@@ -112,6 +112,9 @@ public class DmProject {
         private boolean nameVisible;
         /** Optional light attached to this instance only (not part of the token definition); {@code null} when absent. */
         private LightSource light;
+        /** Equipment-derived light, independent of any manually attached token light. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private LightSource equipmentLight;
         /** Online Play actor this token represents (id of a campaign actor); {@code null} for ordinary tokens. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String actorId;
@@ -130,6 +133,14 @@ public class DmProject {
                 light.setY(y);
             }
             return light;
+        }
+
+        public LightSource getEquipmentLight() {
+            if (equipmentLight != null) {
+                equipmentLight.setX(x);
+                equipmentLight.setY(y);
+            }
+            return equipmentLight;
         }
     }
 
@@ -153,7 +164,7 @@ public class DmProject {
     /** Lights placed on the map plus the lights attached to tokens, in that order. */
     public List<LightSource> effectiveLights() {
         List<LightSource> free = lighting.getLights();
-        if (tokens == null || tokens.stream().noneMatch(t -> t.getLight() != null)) {
+        if (tokens == null || tokens.stream().noneMatch(t -> t.getLight() != null || t.getEquipmentLight() != null)) {
             return free;
         }
         List<LightSource> all = new ArrayList<>(free);
@@ -162,6 +173,7 @@ public class DmProject {
             if (attached != null) {
                 all.add(attached);
             }
+            if (token.getEquipmentLight() != null) all.add(token.getEquipmentLight());
         }
         return all;
     }

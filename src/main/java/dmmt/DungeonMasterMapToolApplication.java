@@ -3918,7 +3918,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 clearSingleSelection();
                 selectedTokenId = token.getId();
                 tokenDragBefore = cloneToken(token);
-                tokenDragFogBefore = token.getLight() == null ? null : snapshotFog();
+                tokenDragFogBefore = token.getLight() == null && token.getEquipmentLight() == null ? null : snapshotFog();
                 tokenPressX = world.x();
                 tokenPressY = world.y();
                 draggingToken = !handle && !rotationHandle;
@@ -9472,6 +9472,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (copy.getLight() != null) {
                 copy.getLight().setId(DmProject.tokenLightId(copy.getId()));
             }
+            if (copy.getEquipmentLight() != null) copy.getEquipmentLight().setId("equipment-torch-" + copy.getId());
             copy.setX(copy.getX() + dx);
             copy.setY(copy.getY() + dy);
             tokens.add(copy);
@@ -9850,7 +9851,8 @@ public class DungeonMasterMapToolApplication extends Application {
                         : new dmmt.model.DaggerheartAdversary.CombatState(token.getAdversaryState().getMarkedHp(),
                         token.getAdversaryState().getMarkedStress(), token.getAdversaryState().getTokens(),
                         token.getAdversaryState().isDead()))
-                .light(token.getLight() == null ? null : cloneLight(token.getLight())).build();
+                .light(token.getLight() == null ? null : cloneLight(token.getLight()))
+                .equipmentLight(token.getEquipmentLight() == null ? null : cloneLight(token.getEquipmentLight())).build();
     }
 
                     private void applyTokenState(String id, DmProject.TokenInstance state) {

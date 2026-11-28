@@ -37,6 +37,39 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OnlineSessionServerTest {
     @Test
+    void torchInventoryMigratesAndVersionedDeletesSynchronizeBothSurfaces() throws Exception {
+        compendiumDir = Path.of("dmmap-daggerheart");
+        campaign.getActors().add(Campaign.Actor.builder().id("torch-hero").name("Hero").ownerId(playerId()).build());
+        ObjectNode initial = performanceSheet();
+        initial.putArray("inventory").addObject().put("name", "Torch").put("type", "gear").put("qty", 3);
+        initial.putArray("activeWeapons");
+        initial.putArray("carriedWeapons");
+        store.saveSheet(campaign.getId(), "torch-hero", initial.toString());
+        String cookie = cookie();
+        JsonNode loaded = MAPPER.readTree(sheetRead(cookie, "torch-hero").body());
+        assertEquals(3, loaded.path("sheet").path("carriedWeapons").size());
+        ObjectNode patch = MAPPER.createObjectNode();
+        ArrayNode weapons = loaded.path("sheet").withArray("carriedWeapons").deepCopy();
+        weapons.remove(0);
+        patch.putArray("removed");
+        patch.putObject("fields").set("carriedWeapons", weapons);
+        var saved = patchSheet(cookie, "torch-hero", patch, loaded.path("version").asText());
+        assertEquals(200, saved.statusCode(), saved.body());
+        JsonNode stored = MAPPER.readTree(store.loadSheet(campaign.getId(), "torch-hero"));
+        assertEquals(2, stored.path("inventory").get(0).path("qty").asInt());
+        assertEquals(2, stored.path("carriedWeapons").size());
+        loaded = MAPPER.readTree(sheetRead(cookie, "torch-hero").body());
+        patch = MAPPER.createObjectNode();
+        patch.putArray("removed");
+        patch.putObject("fields").putArray("inventory");
+        saved = patchSheet(cookie, "torch-hero", patch, loaded.path("version").asText());
+        assertEquals(200, saved.statusCode(), saved.body());
+        stored = MAPPER.readTree(store.loadSheet(campaign.getId(), "torch-hero"));
+        assertTrue(stored.path("inventory").isEmpty());
+        assertTrue(stored.path("carriedWeapons").isEmpty());
+    }
+
+    @Test
     void helpDiceFollowActiveHelperFeaturesAndRemainSnapshottedInTheBuff() throws Exception {
         for (String id : List.of("helper", "ally")) {
             campaign.getActors().add(Campaign.Actor.builder().id(id).name(id).ownerId(playerId()).build());

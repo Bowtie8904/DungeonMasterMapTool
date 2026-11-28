@@ -446,6 +446,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                 app.changed();
             }
             var actorSheets = synchronizeActorConditions(project);
+            if (app.project() != null && app.project() != project) synchronizeActorConditions(app.project());
             OnlineStateBuilder.Context ctx = new OnlineStateBuilder.Context(map.mapId(), map.levelId(),
                     map.mapName(), map.projectFile(), weatherSeed, current.isPaused(), map.showGrid());
             ObjectNode state = builder.build(project, ctx, campaign, assets, java.util.List.copyOf(chatTail), actorSheets);
@@ -471,11 +472,21 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         var sheets = new java.util.HashMap<String, JsonNode>();
         for (var token : project.getTokens()) {
             Campaign.Actor actor = OnlineStateBuilder.actorOf(token, campaign);
-            if (actor == null) continue;
+            if (actor == null) {
+                if (ActorEquipmentLights.synchronize(token, null, project.getMap().getGrid().getPixelsPerCell())) {
+                    app.playerStateChanged();
+                    app.changed();
+                }
+                continue;
+            }
             if (!sheets.containsKey(actor.getId())) {
                 sheets.put(actor.getId(), sheetSnapshot(campaign.getId(), actor.getId()));
             }
             JsonNode sheet = sheets.get(actor.getId());
+            if (ActorEquipmentLights.synchronize(token, sheet, project.getMap().getGrid().getPixelsPerCell())) {
+                app.playerStateChanged();
+                app.changed();
+            }
             if (sheet != null) {
                 var conditions = OnlineTokenConditions.actorConditions(sheet);
                 if (!java.util.Objects.equals(token.getConditions(), conditions)) {

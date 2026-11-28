@@ -17,7 +17,7 @@ import {
 import { comboDie, criticalMeleeBonus, refocus, shiftStance } from './brawler';
 import { chooseStance } from './brawler-view';
 import { activateAura, assumeBeastform, canCastDomain, catalogBeastforms, channelElement, transformBeastform } from './druid';
-import { cachedInventoryRarity, fetchCompendiumCategory } from './compendium';
+import { cachedInventoryRarity, fetchCompendiumCategory, syncPairedEquipment } from './compendium';
 import { gradedItemName, rarityGrade, tierGrade } from './inventory-grade';
 import { chooseBeastform } from './druid-view';
 import { channelRawPower, chooseActionEffects } from './sorcerer';
@@ -1070,6 +1070,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     return b;
   }
 
+  let previousEquipment = structuredClone({ inventory: c.inventory, activeWeapons: c.activeWeapons, carriedWeapons: c.carriedWeapons });
   const render = (save = true) => {
     hideSourceTooltip();
     cardLayoutObserver.disconnect();
@@ -1078,6 +1079,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const readOnly = opts.readOnly?.() === true;
     const bonded = readOnly ? null : resolveBonded(c, rollLocal);
     if (bonded) opts.onLog?.(bonded);
+    syncPairedEquipment(c, previousEquipment);
+    previousEquipment = structuredClone({ inventory: c.inventory, activeWeapons: c.activeWeapons, carriedWeapons: c.carriedWeapons });
     syncDerived(c);
     const ready = isReady();
     if (opts.visible?.() === false) {
@@ -2038,6 +2041,21 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   }
 
   function itemActions(i: InventoryItem, quick = false): HTMLElement {
+      const matches = (w: Weapon) => !!w.pairedItem && (w.catalog?.id === i.pairedWeapon
+        || w.pairedItem === i.catalog?.id || w.name === i.name);
+      const active = i.pairedWeapon ? c.activeWeapons.find(matches) : undefined;
+      const carried = i.pairedWeapon ? c.carriedWeapons.find(matches) : undefined;
+      const equip = i.pairedWeapon ? el('button', { class: 'small', type: 'button' }, active ? 'Unequip' : 'Equip') : null;
+      if (equip) {
+        equip.disabled = !active && (i.qty <= 0 || !carried);
+        equip.addEventListener('click', () => {
+          if (active) {
+            c.activeWeapons.splice(c.activeWeapons.indexOf(active), 1);
+            c.carriedWeapons.push(active);
+            render();
+          } else if (carried) equipWeapon(carried);
+        });
+      }
       const use = i.use && !i.custom ? el('button', { class: 'small', type: 'button' }, 'Use') : null;
       if (use) {
         use.disabled = i.qty <= 0 || !!c.pendingDeathRoll;
@@ -2058,7 +2076,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         attach.title = attach.disabled ? `No ${attachDef.to === 'weapon' ? 'weapon' : 'armor'} can receive ${i.name}.` : `Attach ${i.name} to ${attachDef.to === 'weapon' ? 'a weapon' : 'armor'}`;
         attach.addEventListener('click', () => openAttachDialog(i));
       }
-      return el('div', { class: 'inventory-controls loot-actions' }, ...(use ? [use] : []), ...(attach ? [attach] : []), ...(actions ? [actions] : []));
+      return el('div', { class: 'inventory-controls loot-actions' }, ...(equip ? [equip] : []), ...(use ? [use] : []), ...(attach ? [attach] : []), ...(actions ? [actions] : []));
   }
 
   function lootPage(): HTMLElement {

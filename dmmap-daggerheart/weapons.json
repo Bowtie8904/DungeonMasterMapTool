@@ -5,6 +5,22 @@
  "label": "Weapons",
  "entries": [
   {
+   "id": "torch",
+   "image": "/item-icons/delapouite/torch.svg",
+   "name": "Torch",
+   "tier": 1,
+   "pairedItem": "torch",
+   "weapon": {
+    "slot": "secondary",
+    "trait": "Presence",
+    "range": "Melee",
+    "damage": { "dice": "1d4", "bonus": 0, "type": "physical" },
+    "burden": "One-Handed"
+   },
+   "feature": { "name": "Light", "text": "Grants torch light while equipped." },
+   "automation": { "tokenLight": "torch" }
+  },
+  {
    "id": "broadsword",
    "image": "/item-icons/lorc/broadsword.svg",
    "name": "Broadsword",

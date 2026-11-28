@@ -30,7 +30,10 @@ const data = (): RulesData => ({
     { id: 'v1', name: 'Valor one', domain: 'Valor', level: 1 },
     { id: 'a3', name: 'Arcana higher', domain: 'Arcana', level: 2 },
   ],
-  weapons: [{ id: 'weapon', name: 'Sword', weapon: { slot: 'primary', trait: 'Agility', range: 'Melee', damage: { dice: 'd6', bonus: 0, type: 'physical' }, burden: 'One-Handed' } }],
+  weapons: [
+    { id: 'weapon', name: 'Sword', weapon: { slot: 'primary', trait: 'Agility', range: 'Melee', damage: { dice: 'd6', bonus: 0, type: 'physical' }, burden: 'One-Handed' } },
+    JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/weapons.json', import.meta.url), 'utf8')).entries.find((entry: CompendiumEntry) => entry.id === 'torch'),
+  ],
   armor: [{ id: 'armor', name: 'Leather', armor: { score: 2, major: 6, severe: 12 } }],
   consumables: [],
 });

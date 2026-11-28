@@ -404,6 +404,8 @@ export interface RollTrigger extends ActionDef {
 export type RollActionSection = 'result' | 'feature' | 'other';
 
 export interface Automation {
+  /** Attached token light preset while this weapon is equipped. */
+  tokenLight?: 'torch';
   helpAllyEvasion?: number;
   helpAllyExperience?: boolean;
   helpAllyDie?: { die: import('./data').AdvantageDie; markedHp?: number };

@@ -12,6 +12,10 @@ final class CatalogSheets {
     private CatalogSheets() { }
 
     static void refresh(ObjectNode sheet, List<ObjectNode> files) {
+        refresh(sheet, files, null);
+    }
+
+    static void refresh(ObjectNode sheet, List<ObjectNode> files, JsonNode previous) {
         for (ObjectNode file : files) {
             String category = file.path("category").asText();
             switch (category) {
@@ -37,6 +41,7 @@ final class CatalogSheets {
             }
             for (JsonNode entry : file.path("entries")) renameSelections(sheet, category, entry);
         }
+        PairedEquipment.synchronize(sheet, previous, files);
     }
 
     private static void syncLearnedBlocks(ObjectNode sheet, ObjectNode file) {
@@ -167,7 +172,7 @@ final class CatalogSheets {
         }
     }
 
-    private static ObjectNode values(ObjectNode sheet, JsonNode entry, String category) {
+    static ObjectNode values(ObjectNode sheet, JsonNode entry, String category) {
         ObjectNode values = sheet.objectNode();
         copy(entry, values, "name", "automation", "image");
         switch (category) {
@@ -176,6 +181,7 @@ final class CatalogSheets {
                 copy(entry, values, "tier", "feature");
             }
             case "weapons" -> {
+                copy(entry, values, "pairedItem");
                 JsonNode weapon = entry.path("weapon");
                 values.put("slot", "secondary".equals(weapon.path("slot").asText()) ? "Secondary" : "Primary");
                 values.put("damageType", "magic".equals(weapon.path("damage").path("type").asText()) ? "magic" : "phys");
@@ -187,6 +193,7 @@ final class CatalogSheets {
                 copy(entry, values, "tier", "feature");
             }
             case "items", "consumables" -> {
+                copy(entry, values, "pairedWeapon");
                 if (entry.has("text")) values.set("note", entry.get("text").deepCopy());
             }
             case "domain-cards" -> {

@@ -23,6 +23,15 @@ Each file: `{ "format": "dmmap-daggerheart", "version": 1, "category", "label", 
 
 `starter: true` (weapons, armor) marks the basic gear the Character Mancer offers.
 
+Items can declare `pairedWeapon: "<weapon entry id>"`; the weapon declares the reciprocal
+`pairedItem: "<item entry id>"`. Each owned item quantity unit has one weapon in active/carried
+equipment. Loads repair legacy inventory; additions, quantity changes, deletion and transfers keep
+both surfaces synchronized without duplicating stock. Custom inventory is excluded.
+Weapon `automation.tokenLight: "torch"` grants the configured torch preset to actor tokens while
+equipped. The derived `equipmentLight` is separate from a token's manual `light`, follows its
+center, and is saved with the map and included in effective lights. These optional additive fields
+preserve existing Online Play and DM Link compatibility versions.
+
 Class-guide keepsakes are matched to `items.json` by name (case-insensitive; curly and straight apostrophes
 are equivalent). Items includes the SRD 2 keepsakes for every guided class, including Assassin, Brawler,
 Warlock and Witch; keep those names when editing so Mancer and Demiplane grants stay catalog-backed.

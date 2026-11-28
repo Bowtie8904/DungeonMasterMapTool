@@ -3,6 +3,8 @@ import { emptyCharacter, type CharacterSheet, type Feature } from './data';
 import { favoriteKey } from './quick-access';
 import { renderSheetView, SheetBus } from './view';
 import { openDamageDialog } from './damage-view';
+import { weaponFrom } from './compendium';
+import { readFileSync } from 'node:fs';
 
 vi.mock('./damage-view', () => ({ openDamageDialog: vi.fn() }));
 
@@ -120,6 +122,27 @@ it('does not open damage mitigation for read-only or unfinished characters', () 
     setup(false, c => { c.transformation = 'Shapeshifter'; c.ancestryFeature = undefined; }),
   ]) expect(test.bus.takeDamage?.()).toBe(false);
   expect(openDamageDialog).not.toHaveBeenCalled();
+});
+
+it('equips and unequips a torch from Loot, making room under normal weapon burden rules', () => {
+  const torch = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/weapons.json', import.meta.url), 'utf8'))
+    .entries.find((entry: { id: string }) => entry.id === 'torch');
+  const test = setup(false, c => {
+    c.inventory = [{ name: 'Torch', type: 'gear', qty: 1, pairedWeapon: 'torch' }];
+    c.carriedWeapons = [weaponFrom(torch)];
+    c.activeWeapons = [{ name: 'Greatsword', slot: 'Primary', trait: 'Strength', damageType: 'phys',
+      damage: '1d12', range: 'Melee', hands: 2, tier: 1 }];
+  }, true);
+  const button = (label: string) => test.view.all().find(node => node.tag === 'button' && node.text === label)!;
+  button('Loot').click();
+  button('Equip').click();
+  expect(test.c.activeWeapons.map(w => w.name)).toEqual(['Torch']);
+  expect(test.c.carriedWeapons.map(w => w.name)).toEqual(['Greatsword']);
+  expect(test.c.inventory[0].qty).toBe(1);
+  button('Unequip').click();
+  expect(test.c.activeWeapons).toHaveLength(0);
+  expect(test.c.carriedWeapons.map(w => w.name)).toEqual(['Greatsword', 'Torch']);
+  expect(button('Equip').disabled).toBe(false);
 });
 
 it('uses multiline Background fields and preserves edits, pronouns and blur-only renames', () => {

@@ -16,6 +16,7 @@ This is a short reference to durable project structure and cross-cutting contrac
 - DM Link and Online Play are distinct protocols. `RemoteCompatibility.VERSION` governs DM Link compatibility; `OnlineProtocol.VERSION` governs browser/host HTTP and WebSocket compatibility. Increment only the affected version for incompatible contract changes, not for compatible fixes or unrelated application changes. Keep mismatch errors actionable and cover rejection behavior with tests.
 - The local control API is opt-in and unauthenticated. Document its trusted-network scope; never describe it as safe to expose to the public internet.
 - Catalog automation is data-driven. Do not infer executable rules from names or prose; use the documented metadata shapes and host validation. Keep schema guidance in `docs/DAGGERHEART_DATA.md`, not in the user-facing README.
+- Reciprocal item/weapon catalog pairs represent the same inventory stock, one weapon per item unit. Reconcile edits against the previous hydrated sheet before legacy repair so deletion and transfers cannot recreate stock. Equipped weapon lights use the token's separate `equipmentLight`, never replacing its manual `light`.
 - The launcher sets a default JavaFX texture-pool limit before JavaFX starts, while preserving an explicit user override.
 
 ## Browser resources and validation

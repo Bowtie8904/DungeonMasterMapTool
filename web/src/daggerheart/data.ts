@@ -24,6 +24,7 @@ export interface Track {
 }
 
 export interface Weapon {
+  pairedItem?: string;
   image?: string;
   catalog?: CatalogLink;
   generated?: string;
@@ -70,6 +71,7 @@ export interface GearAttachment {
 }
 
 export interface InventoryItem {
+  pairedWeapon?: string;
   image?: string;
   witchTalisman?: { sourceActorId: string; activationId: string };
   catalog?: CatalogLink;

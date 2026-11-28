@@ -4,7 +4,7 @@
 import {
   Advancement, AdvancementType, CharacterSheet, CreationChoices, Feature, LevelUpRecord, TRAIT_ORDER, TraitName, emptyCharacter, tierOf,
 } from './data';
-import { CompendiumEntry, addToSheet, armorFrom, cardFrom, fetchCompendiumCategory, weaponFrom } from './compendium';
+import { CompendiumEntry, addToSheet, armorFrom, cardFrom, fetchCompendiumCategory, weaponFrom, syncPairedEquipment } from './compendium';
 import { Automation, syncDerived } from './engine';
 import { CLASS_GUIDES, ClassGuide, GENERIC_GUIDE } from './guide';
 import { martialStances, stanceProblems } from './brawler';
@@ -378,6 +378,10 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
   c.connections = qa(ch.connections);
 
   c.mancer = { done: true, choices: structuredClone(ch) };
+  syncPairedEquipment(c, undefined, [
+    { format: 'dmmap-daggerheart', version: 1, category: 'items', label: 'Items', entries: d.items },
+    { format: 'dmmap-daggerheart', version: 1, category: 'weapons', label: 'Weapons', entries: d.weapons },
+  ]);
   syncDerived(c);
   return c;
 }

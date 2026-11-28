@@ -13,6 +13,8 @@ export interface CompendiumFeature {
 }
 
 export interface CompendiumEntry {
+  pairedWeapon?: string;
+  pairedItem?: string;
   image?: string;
   id: string;
   name: string;
@@ -209,11 +211,14 @@ export function armorFrom(e: CompendiumEntry): Armor {
 
 export function weaponFrom(e: CompendiumEntry): Weapon {
   const w = e.weapon!;
-  return {
+  const weapon: Weapon = {
+    ...(e.pairedItem ? { pairedItem: e.pairedItem } : {}),
     name: e.name, image: e.image, slot: w.slot === 'secondary' ? 'Secondary' : 'Primary', damageType: w.damage.type === 'magic' ? 'magic' : 'phys',
     trait: w.trait as Weapon['trait'], range: w.range, damage: damageText(w), hands: /two/i.test(w.burden) ? 2 : 1, tier: e.tier ?? 1,
     feature: e.feature, automation: e.automation,
   };
+  if (e.pairedItem) weapon.catalog = { category: 'weapons', id: e.id, values: { ...structuredClone(weapon) } };
+  return weapon;
 }
 
 export function cardFrom(e: CompendiumEntry, c: CharacterSheet): DomainCard {
@@ -232,17 +237,22 @@ export function addToSheet(c: CharacterSheet, category: string, e: CompendiumEnt
     return 'carried armor';
   }
   if (category === 'weapons' && e.weapon) {
+    const before = e.pairedItem ? structuredClone({ inventory: c.inventory, activeWeapons: c.activeWeapons, carriedWeapons: c.carriedWeapons }) : undefined;
     c.carriedWeapons.push(weaponFrom(e));
+    if (before) syncPairedEquipment(c, before);
     return 'carried weapons';
   }
   if (category === 'consumables' || category === 'items') {
+    const before = e.pairedWeapon ? structuredClone({ inventory: c.inventory, activeWeapons: c.activeWeapons, carriedWeapons: c.carriedWeapons }) : undefined;
     const consumable = category === 'consumables';
-    const existing = c.inventory.find((i) => i.name === e.name && i.type === (consumable ? 'consumable' : 'gear'));
+    const existing = c.inventory.find((i) => !i.custom && i.name === e.name && i.type === (consumable ? 'consumable' : 'gear'));
     if (existing) existing.qty = Math.min(consumable ? 5 : 99, existing.qty + 1);
     else {
       const item: InventoryItem = { name: e.name, image: e.image, note: e.text, type: consumable ? 'consumable' : 'gear', qty: 1, capped: consumable, automation: e.automation };
+      if (e.pairedWeapon) item.pairedWeapon = e.pairedWeapon;
       c.inventory.push(item);
     }
+    if (before) syncPairedEquipment(c, before);
     return 'inventory';
   }
   if (category === 'domain-cards' && e.domain) {
@@ -257,10 +267,59 @@ export function addToSheet(c: CharacterSheet, category: string, e: CompendiumEnt
   return null;
 }
 
+/** Each inventory unit has one weapon; compare both surfaces before repairing a legacy sheet. */
+export function syncPairedEquipment(c: CharacterSheet, previous?: Pick<CharacterSheet, 'inventory' | 'activeWeapons' | 'carriedWeapons'>, files?: CompendiumFile[]): void {
+  const cache = currentInventoryCache();
+  const entries = (category: string) => files?.find(file => file.category === category)?.entries
+    ?? (cache?.entries.get(`/api/compendium/${category}`)?.value as CompendiumFile | undefined)?.entries ?? [];
+  for (const itemEntry of entries('items').filter(entry => entry.pairedWeapon)) {
+    const weaponEntry = entries('weapons').find(entry => entry.id === itemEntry.pairedWeapon && entry.pairedItem === itemEntry.id);
+    if (!weaponEntry?.weapon) throw new Error(`Missing paired weapon for ${itemEntry.name}. Restore its compendium entry.`);
+    const itemMatches = (item: InventoryItem) => !item.custom
+      && (item.catalog ? item.catalog.category === 'items' && item.catalog.id === itemEntry.id : item.name === itemEntry.name);
+    const weaponMatches = (weapon: Weapon) => !weapon.generated
+      && (weapon.catalog ? weapon.catalog.category === 'weapons' && weapon.catalog.id === weaponEntry.id : weapon.name === weaponEntry.name);
+    const items = (sheet: Pick<CharacterSheet, 'inventory'>) => sheet.inventory.filter(itemMatches);
+    const weapons = (sheet: Pick<CharacterSheet, 'activeWeapons' | 'carriedWeapons'>) => [...sheet.activeWeapons, ...sheet.carriedWeapons].filter(weaponMatches);
+    const itemCount = (sheet: Pick<CharacterSheet, 'inventory'>) => items(sheet).reduce((sum, item) => sum + Math.max(0, item.qty), 0);
+    const count = itemCount(c), held = weapons(c).length;
+    const target = previous && count !== itemCount(previous) ? count
+      : previous && held !== weapons(previous).length ? held : Math.max(count, held);
+    let left = count - target;
+    for (const item of [...items(c)].reverse()) {
+      item.pairedWeapon = weaponEntry.id;
+      const take = Math.min(Math.max(0, left), Math.max(0, item.qty));
+      item.qty -= take; left -= take;
+      if (take > 0 && item.qty === 0) c.inventory.splice(c.inventory.indexOf(item), 1);
+    }
+    if (count < target) {
+      const item = items(c)[0];
+      if (item) item.qty = Math.max(0, item.qty) + target - count;
+      else c.inventory.push({ name: itemEntry.name, image: itemEntry.image, note: itemEntry.text, type: 'gear',
+        qty: target - count, pairedWeapon: weaponEntry.id, automation: structuredClone(itemEntry.automation) });
+    }
+    for (const weapon of weapons(c)) {
+      weapon.pairedItem = itemEntry.id;
+      if (weaponEntry.automation?.tokenLight && !weapon.automation?.tokenLight) {
+        weapon.automation ??= {};
+        weapon.automation.tokenLight = weaponEntry.automation.tokenLight;
+      }
+    }
+    left = held - target;
+    for (const list of [c.carriedWeapons, c.activeWeapons]) {
+      for (let index = list.length - 1; index >= 0 && left > 0; index--) {
+        if (weaponMatches(list[index])) { list.splice(index, 1); left--; }
+      }
+    }
+    for (let index = held; index < target; index++) c.carriedWeapons.push(weaponFrom(structuredClone(weaponEntry)));
+  }
+}
+
 /** One line per automated behaviour, for the compendium detail view. */
 export function describeAutomation(a?: Automation): string[] {
   if (!a) return [];
   const out: string[] = [];
+  if (a.tokenLight) out.push(`Equipped token light: ${a.tokenLight}`);
   for (const m of a.modifiers ?? []) {
     const v = typeof m.value === 'number' ? (m.value >= 0 ? `+${m.value}` : `${m.value}`) : m.dice ? `+${m.dice}` : String(m.value);
     if (m.stat) out.push(`${m.stat} ${v}${m.hopeMin === undefined ? '' : ` (while at ${m.hopeMin}+ Hope)`}`);

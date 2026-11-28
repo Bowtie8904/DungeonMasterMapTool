@@ -117,6 +117,10 @@ final class HostCatalog {
         }
 
         void refresh(ObjectNode sheet) throws IOException {
+            refresh(sheet, null);
+        }
+
+        void refresh(ObjectNode sheet, JsonNode previous) throws IOException {
             List<ObjectNode> files = new ArrayList<>();
             for (String category : CatalogEditor.CATEGORIES) {
                 Document document = documents.get(category + ".json");
@@ -129,7 +133,7 @@ final class HostCatalog {
                 files.add(object);
             }
             SheetReferences.resolve(sheet, files);
-            CatalogSheets.refresh(sheet, files);
+            CatalogSheets.refresh(sheet, files, previous);
         }
 
         JsonNode automation(String key, String name, JsonNode fallback) {

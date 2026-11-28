@@ -512,12 +512,16 @@ public final class OnlineSessionServer {
     }
 
     private void refreshCatalogSheet(ObjectNode sheet) throws IOException {
+        refreshCatalogSheet(sheet, null);
+    }
+
+    private void refreshCatalogSheet(ObjectNode sheet, JsonNode previous) throws IOException {
         java.nio.file.Path directory = host.compendiumDirectory();
         if (directory == null || !java.nio.file.Files.isDirectory(directory)) {
             SheetReferences.resolve(sheet, List.of());
             return;
         }
-        catalogs().refresh(sheet);
+        catalogs().refresh(sheet, previous);
         for (String location : List.of("loadout", "vault"))
             for (JsonNode node : sheet.path(location)) {
                 if (!(node instanceof ObjectNode card) || !"Copycat".equals(card.path("name").asText())
@@ -564,7 +568,9 @@ public final class OnlineSessionServer {
                 if (actor == null || campaign.player(actor.getOwnerId()) == null)
                     throw new IllegalArgumentException("Choose a player-owned campaign character.");
                 ObjectNode sheet = storedSheet(actor.getId());
+                ObjectNode before = sheet.deepCopy();
                 String target = CompendiumEntries.add(sheet, category, entry);
+                refreshCatalogSheet(sheet, before);
                 sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong() + 1);
                 if ("domain-cards".equals(category))
                     sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
@@ -1675,7 +1681,7 @@ public final class OnlineSessionServer {
                     return;
                 }
             }
-            refreshCatalogSheet((ObjectNode) sheet);
+            refreshCatalogSheet((ObjectNode) sheet, previous);
             if (sheet.path("inventoryRevision").asLong(0) != previous.path("inventoryRevision").asLong(0)
                     || sheet.path("compendiumRevision").asLong(0) != previous.path("compendiumRevision").asLong(0)
                     || sheet.path("featureRevision").asLong(0) != previous.path("featureRevision").asLong(0)) {
@@ -6145,7 +6151,10 @@ public final class OnlineSessionServer {
             if (remaining <= 0)
                 throw new IllegalArgumentException("This is not an available transfer offer. Ask the owner to offer the item.");
             int quantity = grabQuantity(request, requested, remaining);
+            ObjectNode beforeSource = source.deepCopy(), beforeTarget = target.deepCopy();
             ChatCards.transfer(source, target, card.path("category").asText(), card.path("item"), quantity);
+            refreshCatalogSheet(source, beforeSource);
+            refreshCatalogSheet(target, beforeTarget);
             String cardId = card.path("cardId").asText();
             ObjectNode claims = source.withObject("/transferClaims");
             claims.put(cardId, claims.path(cardId).asInt(0) + quantity);

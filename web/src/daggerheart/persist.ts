@@ -2,7 +2,7 @@
 
 import { acceptSheetVersion, getSheet, InventoryConflict, saveSheet, sheetVersion, useFeature, type CommittedSheetState, type FeatureRequest } from '../api';
 import { CharacterSheet, emptyCharacter, multiclassesOf, normalizeSheet } from './data';
-import { CompendiumFile, fetchCompendiumCategory, fetchCompendiumIndex } from './compendium';
+import { CompendiumFile, fetchCompendiumCategory, fetchCompendiumIndex, syncPairedEquipment } from './compendium';
 import { syncResources } from './engine';
 import { applyTestingBuild, defaultTestingBuild } from './testing';
 import { loadRulesData } from './rules';
@@ -11,6 +11,7 @@ import { syncBackgroundDetails } from './background';
 
 /** Refresh copied rule metadata without rebuilding a character or resetting spent resources/advancements. */
 export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFile[]): void {
+  syncPairedEquipment(c, undefined, files);
   const entries = (category: string) => files.find((f) => f.category === category)?.entries ?? [];
   if (files.some(file => file.category === 'classes')) syncBackgroundDetails(entries('classes'), c);
   const equipment = (category: string, items: Array<{ name: string; automation?: import('./engine').Automation }>) => {
