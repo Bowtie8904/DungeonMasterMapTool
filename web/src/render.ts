@@ -1,6 +1,6 @@
 import { base64ToBytes, bitsToFlags } from './bitset';
 import { flickerAmount } from './flicker';
-import { FogState } from './fogstate';
+import { FogState, FogVisibilityArea } from './fogstate';
 import { TokenMotion } from './motion';
 import { stopAtObstacle } from './movement';
 import { LIGHT_FALLOFF_STOPS, lightActive, lightFalloff, lightMapScaleFor, rasterLightTint, rasterShapeGlow, TintEnvironment, TintScratch } from './lighting';
@@ -154,6 +154,7 @@ export class MapView {
   private static readonly MAX_TILES = 128;
   private lightPolys = new Map<string, Polygon>();
   private sights: Array<{ token: Token; sight: Polygon }> = [];
+  private fogVisibilityAreas: FogVisibilityArea[] = [];
   private segmentsCache: number[] = [];
   private movementSegments: number[] = [];
   private fitted = '';
@@ -1032,6 +1033,7 @@ export class MapView {
 
   /** Recomputes sight polygons, visible cells and queues explored cells. */
   private recomputeVision(s: GameState): void {
+    this.fogVisibilityAreas = [];
     this.segmentsCache = blockingSegments(s.walls, s.doors);
     const ppc = s.grid.pixelsPerCell;
     const mine = s.tokens.filter((t) => this.isMine(t));
@@ -1061,6 +1063,13 @@ export class MapView {
       const polygons = this.liveLights(s)
         .filter((l) => l.on && (dmControlled ? l.revealMode === 'WHILE_LIT' && revealsForMe(l.id) : dark))
         .map((l) => this.lightPolygon(l));
+      if (dmControlled) {
+        this.fogVisibilityAreas.push(...polygons.map((polygon) => ({ polygons: [polygon] })));
+      } else if (dark) {
+        this.fogVisibilityAreas.push(...this.sights.map(({ sight }) => ({ clip: sight, polygons })));
+      } else {
+        this.fogVisibilityAreas.push(...this.sights.map(({ sight }) => ({ polygons: [sight] })));
+      }
       const exploredVisible = dmControlled
         ? cellsInPolygons(grid, polygons)
         : computeVisibleCells({
@@ -1071,7 +1080,12 @@ export class MapView {
           lightPolygons: polygons,
         });
       const visible = dmControlled ? exploredVisible : exploredVisible.slice();
-      for (const sight of actorSights.values()) fillPolygonCells(grid, sight, visible);
+      for (const sight of actorSights.values()) {
+        fillPolygonCells(grid, sight, visible);
+        if (dark || dmControlled || !this.sights.some((source) => source.sight === sight)) {
+          this.fogVisibilityAreas.push({ polygons: [sight] });
+        }
+      }
       if (this.fog.setVisible(visible, !dmControlled && !this.tentative(), exploredVisible)) this.onExplored();
     }
   }
@@ -2276,6 +2290,7 @@ export class MapView {
       softCells: grid && soft > 0 ? (soft * s.grid.pixelsPerCell * 0.5) / grid.cellSize : 0,
       fade: v?.fogFade ? { reveal: v.fogRevealSeconds ?? 0.5, hide: v.fogHideSeconds ?? 0.5 } : undefined,
       nowMs: performance.now(),
+      visibilityAreas: this.fogVisibilityAreas,
     });
     if (!grid || !bmp) return;
     ctx.save();

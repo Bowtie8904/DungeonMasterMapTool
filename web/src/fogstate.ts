@@ -1,7 +1,17 @@
-import { Grid } from './vision';
+import { Grid, Polygon } from './vision';
 
 export function gridKey(g: Grid): string {
   return `${g.originX},${g.originY},${g.cellSize},${g.cols},${g.rows}`;
+}
+
+export interface FogVisibilityArea {
+  /** Optional line-of-sight boundary that constrains the visible polygons. */
+  clip?: Polygon;
+  polygons: Polygon[];
+}
+
+function validPolygon(polygon: Polygon): boolean {
+  return polygon.xs.length >= 3 && polygon.xs.length === polygon.ys.length;
 }
 
 /** Explored/visible/revealed cell sets for one fog grid, plus the offscreen fog bitmap. */
@@ -17,6 +27,9 @@ export class FogState {
   private pending: Uint8Array = new Uint8Array(0);
   private hasPending = false;
   private canvas: HTMLCanvasElement | null = null;
+  private edgeCanvas: HTMLCanvasElement | null = null;
+  private edgeMaskDirty = true;
+  private edgeMaskPresent = false;
   private softCanvas: HTMLCanvasElement | null = null;
   private softCells = 0;
   private current: Float32Array = new Float32Array(0);
@@ -43,6 +56,9 @@ export class FogState {
     this.pending = new Uint8Array(n);
     this.hasPending = false;
     this.canvas = null;
+    this.edgeCanvas = null;
+    this.edgeMaskDirty = true;
+    this.edgeMaskPresent = false;
     this.softCanvas = null;
     this.bitmapDirty = true;
     return true;
@@ -77,6 +93,7 @@ export class FogState {
     }
     this.hasPending ||= added;
     this.bitmapDirty = true;
+    this.edgeMaskDirty = true;
     return added;
   }
 
@@ -138,7 +155,12 @@ export class FogState {
    * Alpha per cell: visible 0, remembered/revealed ~55% black, unknown opaque. With `fade` the alpha eases towards
    * that target (linear, like the desktop), and `softCells` blurs the edge. Check `animating` to keep redrawing.
    */
-  bitmap(opts: { softCells?: number; fade?: { reveal: number; hide: number }; nowMs?: number } = {}): HTMLCanvasElement | null {
+  bitmap(opts: {
+    softCells?: number;
+    fade?: { reveal: number; hide: number };
+    nowMs?: number;
+    visibilityAreas?: FogVisibilityArea[];
+  } = {}): HTMLCanvasElement | null {
     const g = this.grid;
     if (!g || g.cols <= 0 || g.rows <= 0) return null;
     const n = g.cols * g.rows;
@@ -183,8 +205,11 @@ export class FogState {
       const ctx = this.canvas.getContext('2d')!;
       const img = ctx.createImageData(g.cols, g.rows);
       const d = img.data;
-      for (let i = 0; i < n; i++) d[i * 4 + 3] = Math.round(cur[i]);
+      const areas = opts.visibilityAreas ?? [];
+      const hasVisibilityAreas = this.hasVisibilityAreas(areas);
+      for (let i = 0; i < n; i++) d[i * 4 + 3] = hasVisibilityAreas && this.visible[i] ? 255 : Math.round(cur[i]);
       ctx.putImageData(img, 0, 0);
+      this.applyVisibilityEdges(ctx, g, areas);
       this.bitmapDirty = false;
       this.softCanvas = null;
     }
@@ -219,5 +244,56 @@ export class FogState {
       this.softCanvas = out;
     }
     return this.softCanvas;
+  }
+
+  private applyVisibilityEdges(ctx: CanvasRenderingContext2D, g: Grid, areas: FogVisibilityArea[]): void {
+    if (this.edgeMaskDirty) {
+      this.edgeMaskPresent = this.hasVisibilityAreas(areas);
+      if (this.edgeMaskPresent) {
+        if (!this.edgeCanvas) {
+          this.edgeCanvas = document.createElement('canvas');
+          this.edgeCanvas.width = g.cols;
+          this.edgeCanvas.height = g.rows;
+        }
+        const mask = this.edgeCanvas.getContext('2d')!;
+        mask.clearRect(0, 0, g.cols, g.rows);
+        mask.fillStyle = '#fff';
+        for (const area of areas) {
+          mask.save();
+          if (area.clip) {
+            if (!this.tracePolygon(mask, area.clip, g)) {
+              mask.restore();
+              continue;
+            }
+            mask.clip();
+          }
+          for (const polygon of area.polygons) {
+            if (this.tracePolygon(mask, polygon, g)) mask.fill();
+          }
+          mask.restore();
+        }
+      }
+      this.edgeMaskDirty = false;
+    }
+
+    if (!this.edgeMaskPresent || !this.edgeCanvas) return;
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.drawImage(this.edgeCanvas, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  private hasVisibilityAreas(areas: FogVisibilityArea[]): boolean {
+    return areas.some((area) => (!area.clip || validPolygon(area.clip)) && area.polygons.some(validPolygon));
+  }
+
+  private tracePolygon(ctx: CanvasRenderingContext2D, polygon: Polygon, g: Grid): boolean {
+    if (!validPolygon(polygon)) return false;
+    ctx.beginPath();
+    ctx.moveTo((polygon.xs[0] - g.originX) / g.cellSize, (polygon.ys[0] - g.originY) / g.cellSize);
+    for (let i = 1; i < polygon.xs.length; i++) {
+      ctx.lineTo((polygon.xs[i] - g.originX) / g.cellSize, (polygon.ys[i] - g.originY) / g.cellSize);
+    }
+    ctx.closePath();
+    return true;
   }
 }
