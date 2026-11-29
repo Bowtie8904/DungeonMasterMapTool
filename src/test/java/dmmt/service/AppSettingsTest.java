@@ -396,6 +396,7 @@ class AppSettingsTest {
         for (AppSettings.SettingInfo info : AppSettings.editableSettings()) {
             assertFalse(info.keywords().isBlank(), "no keywords for " + info.key());
         }
+        assertTrue(AppSettings.keywords("online.characterLightControls").contains("torch"));
         assertTrue(AppSettings.keywords("texture.fire.layer2.scale").contains("scroll speed"));
         assertTrue(AppSettings.keywords("timeOfDay.dusk.red").contains("sunset"));
     }

@@ -174,7 +174,7 @@ public class CanvasMapRenderer {
 
     public static final double MIN_BRIGHT_CORE = 0.0;
     /** Built-in bright core default; use {@link #defaultBrightCore()} for the configured current default. */
-    public static final double DEFAULT_BRIGHT_CORE = 0.10;
+    public static final double DEFAULT_BRIGHT_CORE = 0.15;
 
     /** Highest bright core strength (setting lighting.brightCore.max). */
     public static double maxBrightCore() {
