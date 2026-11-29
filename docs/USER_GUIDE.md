@@ -2,6 +2,9 @@
 
 > Tip: every button in the application has a tooltip that names its function and shortcut.
 
+The application interface is English regardless of the system language. Native file and folder dialogs may use the
+operating system's language.
+
 ## 1. Window layout
 
 - **Left:** the collapsible **map browser** (library and map actions).

@@ -18,6 +18,7 @@ This is a short reference to durable project structure and cross-cutting contrac
 - Catalog automation is data-driven. Do not infer executable rules from names or prose; use the documented metadata shapes and host validation. Keep schema guidance in `docs/DAGGERHEART_DATA.md`, not in the user-facing README.
 - Reciprocal item/weapon catalog pairs represent the same inventory stock, one weapon per item unit. Reconcile edits against the previous hydrated sheet before legacy repair so deletion and transfers cannot recreate stock. Equipped weapon lights use catalog `automation.tokenLightSettings` and the token's separate `equipmentLight`, never replacing its manual `light`. DM character-light overrides belong to the campaign actor, not the player sheet or map token; store their radius in tiles and apply them to every representation only while light-granting equipment is equipped. DM Link edits use host-owned operations, never replica-owned campaign state. Online light snapshots default missing `castsShadows` to true for older hosts.
 - The launcher sets a default JavaFX texture-pool limit before JavaFX starts, while preserving an explicit user override.
+- The launcher sets the general and display locales to English before JavaFX starts, while preserving the system's format locale. JavaFX resource bundles use the general locale for built-in control text; JavaFX test startup uses the same policy.
 
 ## Browser resources and validation
 

@@ -10,6 +10,7 @@ public final class FxTestSupport {
     }
 
     public static void startJavaFx() throws Exception {
+        DungeonMasterMapToolLauncher.configureDisplayLocale();
         FutureTask<Void> ready = new FutureTask<>(() -> {
             Platform.setImplicitExit(false);
             return null;

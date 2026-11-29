@@ -13,9 +13,9 @@ public final class DungeonMasterMapToolLauncher {
     }
 
     public static void main(String[] args) {
+        configureDisplayLocale();
         configureLogging();
         configureTextureMemory();
-        configureDisplayLocale();
         Log log = Log.of(DungeonMasterMapToolLauncher.class);
         log.info("Starting Dungeon Master Map Tool (Java {}, {} {}, log folder {})", System.getProperty("java.version"),
                 System.getProperty("os.name"), System.getProperty("os.arch"), LogSetup.logFolder());
@@ -35,7 +35,9 @@ public final class DungeonMasterMapToolLauncher {
     }
 
     static void configureDisplayLocale() {
-        // JavaFX localizes built-in controls from DISPLAY; the authored application UI is English.
-        Locale.setDefault(Locale.Category.DISPLAY, Locale.ENGLISH);
+        // JavaFX resource bundles use the general default, not just the DISPLAY category.
+        Locale format = Locale.getDefault(Locale.Category.FORMAT);
+        Locale.setDefault(Locale.ENGLISH);
+        Locale.setDefault(Locale.Category.FORMAT, format);
     }
 }
