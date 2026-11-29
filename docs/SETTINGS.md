@@ -253,6 +253,16 @@ API endpoint.
 
 Settings of the optional Online Play web server (the **Online Play** tab). Nothing listens until you click **Start online session**. Online Play is for players in browsers and is not the DM Link (LAN remote control between two DM machines). See the [Online Play guide](ONLINE_PLAY.md) for connection and tunnel setup.
 
+### `online.characterLightControls`
+
+**Default:** `true`. **Applies:** Live.
+
+Shows the equipped character-light submenu in token right-click menus. Edits affect every token
+for the character, across maps. Hiding this menu does not disable equipment lights, manual token
+light menus, or the local API.
+
+**Keywords:** torch, character, equipment, light, token, context menu.
+
 ### `online.autoPullPlayers`
 
 **Default:** `false`. **Applies:** Live.

@@ -27,6 +27,25 @@ class CampaignStoreTest {
     Path dir;
 
     @Test
+    void characterLightOverridesSurviveCampaignReloadAndPlayerSheetSaves() throws Exception {
+        var store = new CampaignStore(dir);
+        var campaign = store.create("Character lights");
+        var settings = new Campaign.ActorLightSettings(12, "#A8C8FF", 0.4, false, false,
+                dmmt.model.DmProject.RevealMode.NONE, 0, 1.4);
+        campaign.getActors().add(Campaign.Actor.builder().id("hero").equipmentLightSettings(settings).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("plain").build());
+        store.save(campaign);
+        store.saveSheet(campaign.getId(), "hero", "{\"activeWeapons\":[]}");
+        var reopened = new CampaignStore(dir);
+        assertEquals(settings, reopened.load(campaign.getId()).actor("hero").getEquipmentLightSettings());
+        assertNull(reopened.load(campaign.getId()).actor("plain").getEquipmentLightSettings());
+        store.saveSheet(campaign.getId(), "hero", "{\"activeWeapons\":[],\"equipmentLightSettings\":{\"rangeTiles\":1}}");
+        assertEquals(settings, reopened.load(campaign.getId()).actor("hero").getEquipmentLightSettings());
+        assertThrows(IllegalArgumentException.class, () -> new Campaign.ActorLightSettings(Double.NaN,
+                "#A8C8FF", 0.4, true, true, dmmt.model.DmProject.RevealMode.WHILE_LIT, 0.22, 1.4));
+    }
+
+    @Test
     void fullStressProvenanceSurvivesReloadAndAllSheetPersistencePaths() throws Exception {
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
         CampaignStore store = new CampaignStore(dir);

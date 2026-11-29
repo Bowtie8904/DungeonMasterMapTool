@@ -5,16 +5,28 @@ import dmmt.model.DmProject;
 import dmmt.service.Tuning;
 
 import java.util.Objects;
+import java.util.Set;
 
 final class ActorEquipmentLights {
+    private static final Set<String> SETTINGS = Set.of("rangeTiles", "color", "brightness", "flicker",
+            "flickerSpeed", "castsShadows", "revealMode");
+
     private ActorEquipmentLights() { }
 
     static boolean synchronize(DmProject.TokenInstance token, JsonNode sheet, double pixelsPerCell) {
-        boolean torch = false;
+        return synchronize(token, sheet, pixelsPerCell, null);
+    }
+
+    static boolean synchronize(DmProject.TokenInstance token, JsonNode sheet, double pixelsPerCell,
+                               Campaign.ActorLightSettings override) {
+        JsonNode torch = null;
         if (sheet != null) for (JsonNode weapon : sheet.path("activeWeapons"))
-            if ("torch".equals(weapon.path("automation").path("tokenLight").asText())) torch = true;
+            if ("torch".equals(weapon.path("automation").path("tokenLight").asText())) {
+                torch = weapon.path("automation");
+                break;
+            }
         DmProject.LightSource light = null;
-        if (torch) {
+        if (torch != null) {
             var preset = Tuning.lightPreset("torch");
             double strength = preset.flicker().get(), speed = preset.flickerSpeed().get();
             light = DmProject.LightSource.builder().id("equipment-torch-" + token.getId())
@@ -24,9 +36,51 @@ final class ActorEquipmentLights {
                             .strength(strength > 0 ? strength : Tuning.LIGHT_DEFAULT_FLICKER.get())
                             .speed(strength > 0 && speed > 0 ? speed : Tuning.LIGHT_DEFAULT_FLICKER_SPEED.get()).build())
                     .build();
+            JsonNode settings = torch.path("tokenLightSettings");
+            if (!settings.isMissingNode()) {
+                validateSettings(settings);
+                if (settings.has("rangeTiles")) light.setRange(pixelsPerCell * settings.get("rangeTiles").asDouble());
+                if (settings.has("color")) light.setColor(settings.get("color").asText());
+                if (settings.has("brightness")) light.setIntensity(settings.get("brightness").asDouble());
+                if (settings.has("castsShadows")) light.setCastsShadows(settings.get("castsShadows").asBoolean());
+                if (settings.has("revealMode"))
+                    light.setRevealMode(DmProject.RevealMode.valueOf(settings.get("revealMode").asText()));
+                if (settings.has("flicker")) {
+                    light.getFlicker().setStrength(settings.get("flicker").asDouble());
+                    light.getFlicker().setEnabled(light.getFlicker().getStrength() > 0);
+                }
+                if (settings.has("flickerSpeed")) light.getFlicker().setSpeed(settings.get("flickerSpeed").asDouble());
+            }
+            if (override != null) override.applyTo(light, pixelsPerCell);
         }
         if (Objects.equals(token.getEquipmentLight(), light)) return false;
         token.setEquipmentLight(light);
         return true;
+    }
+
+    static void validateSettings(JsonNode settings) {
+        if (!settings.isObject()) throw new IllegalArgumentException("tokenLightSettings must be a group.");
+        settings.fieldNames().forEachRemaining(key -> {
+            if (!SETTINGS.contains(key)) throw new IllegalArgumentException("Unknown tokenLightSettings field: " + key + ".");
+        });
+        number(settings, "rangeTiles", 0.5, 1000);
+        number(settings, "brightness", 0, 1);
+        number(settings, "flicker", 0, 1);
+        number(settings, "flickerSpeed", 0.05, 20);
+        if (settings.has("color") && (!settings.get("color").isTextual()
+                || !settings.get("color").asText().matches("#[0-9a-fA-F]{6}")))
+            throw new IllegalArgumentException("tokenLightSettings.color must use #RRGGBB.");
+        if (settings.has("castsShadows") && !settings.get("castsShadows").isBoolean())
+            throw new IllegalArgumentException("tokenLightSettings.castsShadows must be true or false.");
+        if (settings.has("revealMode") && (!settings.get("revealMode").isTextual()
+                || !Set.of("WHILE_LIT", "PERSISTENT", "NONE").contains(settings.get("revealMode").asText())))
+            throw new IllegalArgumentException("tokenLightSettings.revealMode must be WHILE_LIT, PERSISTENT or NONE.");
+    }
+
+    private static void number(JsonNode settings, String key, double min, double max) {
+        if (!settings.has(key)) return;
+        JsonNode value = settings.get(key);
+        if (!value.isNumber() || !Double.isFinite(value.asDouble()) || value.asDouble() < min || value.asDouble() > max)
+            throw new IllegalArgumentException("tokenLightSettings." + key + " must be a number between " + min + " and " + max + ".");
     }
 }

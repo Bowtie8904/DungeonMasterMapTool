@@ -49,8 +49,9 @@ final class PairedEquipment {
                 for (ObjectNode row : rows(sheet, field)) {
                     if (!matches(row, weapon, "weapons") || row.has("generated")) continue;
                     row.set("pairedItem", weapon.get("pairedItem"));
-                    if (weapon.path("automation").has("tokenLight") && !row.path("automation").has("tokenLight"))
-                        row.withObject("/automation").set("tokenLight", weapon.path("automation").get("tokenLight"));
+                    for (String key : List.of("tokenLight", "tokenLightSettings"))
+                        if (weapon.path("automation").has(key) && !row.path("automation").has(key))
+                            row.withObject("/automation").set(key, weapon.path("automation").get(key).deepCopy());
                     if (left > 0) { remove(sheet, field, row); left--; }
                 }
             }

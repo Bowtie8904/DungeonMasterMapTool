@@ -272,6 +272,8 @@ public final class Tuning {
             "Let players' browsers play the DM's music and sound effects during an online session (the DM can toggle it per session).");
     public static final Setting<Boolean> ONLINE_AUTO_PULL_PLAYERS = bool(ONLINE, "online.autoPullPlayers", false, false,
             "Automatically move online players to the DM's map and level when the DM switches; otherwise wait for Pull players.");
+    public static final Setting<Boolean> ONLINE_CHARACTER_LIGHT_CONTROLS = bool(ONLINE, "online.characterLightControls", true, false,
+            "Show character light editing in token right-click menus. Hiding the menu does not disable equipped lights or API access.");
     public static final Setting<String> ONLINE_CAMPAIGNS_DIR = text(ONLINE, "online.campaignsDirectory", "", false,
             "Folder holding the Online Play campaigns. Empty uses a dmmap-campaigns folder beside the settings file.");
     public static final Setting<String> ONLINE_DAGGERHEART_DIR = text(ONLINE, "online.daggerheartDirectory", "", false,

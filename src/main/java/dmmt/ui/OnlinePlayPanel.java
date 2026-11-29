@@ -508,6 +508,12 @@ public final class OnlinePlayPanel extends VBox {
         }
     }
 
+    public void actorLightSettingsChanged(String campaignId, String actorId, Campaign.ActorLightSettings settings) {
+        if (current == null || !current.getId().equals(campaignId)) return;
+        var actor = current.actor(actorId);
+        if (actor != null) actor.setEquipmentLightSettings(settings);
+    }
+
     private void refreshRoster() {
         boolean running = controller.running() && controller.server() != null;
         List<OnlineSessionServer.RosterEntry> entries = running ? controller.server().roster() : List.of();

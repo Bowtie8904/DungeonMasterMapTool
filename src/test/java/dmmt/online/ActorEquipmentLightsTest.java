@@ -1,11 +1,15 @@
 package dmmt.online;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.model.DmProject;
 import dmmt.remote.RemoteProjectDocument;
 import dmmt.service.JsonMappers;
 import dmmt.service.Tuning;
 import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -36,12 +40,78 @@ class ActorEquipmentLightsTest {
     }
 
     @Test
+    void catalogLightSettingsRepairLegacyTorchesAndRefreshExistingEquippedLights() throws Exception {
+        var items = (ObjectNode) MAPPER.readTree(Path.of("dmmap-daggerheart", "items.json").toFile());
+        var weapons = (ObjectNode) MAPPER.readTree(Path.of("dmmap-daggerheart", "weapons.json").toFile());
+        var files = List.of(items, weapons);
+        var sheet = (ObjectNode) MAPPER.readTree("""
+                {"activeWeapons":[{"name":"Torch","automation":{"tokenLight":"torch"}}],
+                 "carriedWeapons":[],"inventory":[]}
+                """);
+        CatalogSheets.refresh(sheet, files);
+        var token = DmProject.TokenInstance.builder().id("hero").x(10).y(20).build();
+        ActorEquipmentLights.synchronize(token, sheet, 50);
+        var original = token.getEquipmentLight();
+        assertEquals(300, original.getRange());
+        assertEquals("#FFB35C", original.getColor());
+        assertEquals(1, original.getIntensity());
+        assertTrue(original.isCastsShadows());
+        assertEquals(DmProject.RevealMode.WHILE_LIT, original.getRevealMode());
+        assertTrue(original.getFlicker().isEnabled());
+        assertEquals(0.22, original.getFlicker().getStrength());
+        assertEquals(1.4, original.getFlicker().getSpeed());
+
+        var settings = (ObjectNode) weapons.path("entries").get(0).path("automation").path("tokenLightSettings");
+        settings.put("rangeTiles", 12.5).put("color", "#CFE4FF").put("brightness", 0.65)
+                .put("flicker", 0).put("flickerSpeed", 2.6).put("castsShadows", false).put("revealMode", "NONE");
+        CatalogSheets.refresh(sheet, files);
+        assertTrue(ActorEquipmentLights.synchronize(token, sheet, 50));
+        var changed = token.getEquipmentLight();
+        assertEquals(original.getId(), changed.getId());
+        assertEquals(625, changed.getRange());
+        assertEquals("#CFE4FF", changed.getColor());
+        assertEquals(0.65, changed.getIntensity());
+        assertFalse(changed.isCastsShadows());
+        assertEquals(DmProject.RevealMode.NONE, changed.getRevealMode());
+        assertFalse(changed.getFlicker().isEnabled());
+        assertEquals(0, changed.getFlicker().getStrength());
+        assertEquals(2.6, changed.getFlicker().getSpeed());
+        assertFalse(ActorEquipmentLights.synchronize(token, sheet, 50));
+    }
+
+    @Test
+    void partialSettingsKeepPresetDefaultsAndRejectInvalidValuesWithoutChangingTheToken() throws Exception {
+        var sheet = (ObjectNode) MAPPER.readTree("""
+                {"activeWeapons":[{"automation":{"tokenLight":"torch","tokenLightSettings":{"rangeTiles":9}}}]}
+                """);
+        var token = DmProject.TokenInstance.builder().id("hero").build();
+        ActorEquipmentLights.synchronize(token, sheet, 40);
+        var light = token.getEquipmentLight();
+        assertEquals(360, light.getRange());
+        assertEquals(Tuning.lightPreset("torch").color().get(), light.getColor());
+        assertEquals(Tuning.lightPreset("torch").flicker().get(), light.getFlicker().getStrength());
+        var automation = (ObjectNode) sheet.path("activeWeapons").get(0).path("automation");
+        for (String invalid : List.of("null", "[]", "{\"rangeTiles\":\"9\"}", "{\"rangeTiles\":0}",
+                "{\"rangeTiles\":1001}", "{\"brightness\":1.1}", "{\"flicker\":-1}", "{\"flickerSpeed\":0}",
+                "{\"color\":\"orange\"}", "{\"castsShadows\":1}", "{\"revealMode\":\"sometimes\"}", "{\"radius\":9}")) {
+            automation.set("tokenLightSettings", MAPPER.readTree(invalid));
+            assertThrows(IllegalArgumentException.class, () -> ActorEquipmentLights.synchronize(token, sheet, 40), invalid);
+            assertSame(light, token.getEquipmentLight());
+        }
+        for (String valid : List.of("{}", "{\"rangeTiles\":0.5,\"brightness\":0,\"flicker\":0,\"flickerSpeed\":0.05}",
+                "{\"rangeTiles\":1000,\"brightness\":1,\"flicker\":1,\"flickerSpeed\":20}",
+                "{\"revealMode\":\"PERSISTENT\"}"))
+            assertDoesNotThrow(() -> ActorEquipmentLights.validateSettings(MAPPER.readTree(valid)), valid);
+    }
+
+    @Test
     void equipmentLightsJoinEffectiveLightsAndSurviveMapAndRemoteSnapshots() throws Exception {
         var project = DmProject.builder().build();
         project.getTokenDefinitions().put("hero-art", DmProject.TokenDefinition.builder().id("hero-art").build());
         var token = DmProject.TokenInstance.builder().id("hero").definitionId("hero-art").x(30).y(40).build();
         ActorEquipmentLights.synchronize(token, MAPPER.readTree("""
-                {"activeWeapons":[{"automation":{"tokenLight":"torch"}}]}
+                {"activeWeapons":[{"automation":{"tokenLight":"torch","tokenLightSettings":{
+                  "rangeTiles":8,"color":"#112233","brightness":0.5,"flicker":0,"castsShadows":false,"revealMode":"NONE"}}}]}
                 """), 50);
         project.getTokens().add(token);
         assertEquals(1, project.effectiveLights().size());
@@ -52,5 +122,35 @@ class ActorEquipmentLightsTest {
         assertEquals(project.effectiveLights(), remote.effectiveLights());
         assertTrue(ActorEquipmentLights.synchronize(token, null, 50));
         assertTrue(project.effectiveLights().isEmpty());
+    }
+
+    @Test
+    void characterOverridesFollowEveryRepresentationAndRequireEquippedLightGrantingEquipment() throws Exception {
+        var settings = new Campaign.ActorLightSettings(12.5, "#A8C8FF", 0.4, false, false,
+                DmProject.RevealMode.NONE, 0, 1.4);
+        var sheet = MAPPER.readTree("""
+                {"activeWeapons":[{"automation":{"tokenLight":"torch","tokenLightSettings":{"rangeTiles":6}}}]}
+                """);
+        var manual = DmProject.LightSource.builder().id("manual").build();
+        var first = DmProject.TokenInstance.builder().id("first").x(10).y(20).light(manual).build();
+        var second = DmProject.TokenInstance.builder().id("second").build();
+        ActorEquipmentLights.synchronize(first, sheet, 50, settings);
+        ActorEquipmentLights.synchronize(second, sheet, 100, settings);
+        assertEquals(625, first.getEquipmentLight().getRange());
+        assertEquals(1250, second.getEquipmentLight().getRange());
+        assertEquals(settings, Campaign.ActorLightSettings.from(first.getEquipmentLight(), 50));
+        assertEquals(settings, Campaign.ActorLightSettings.from(second.getEquipmentLight(), 100));
+        first.setX(70);
+        assertEquals(70, first.getEquipmentLight().getX());
+        assertSame(manual, first.getLight());
+        assertFalse(ActorEquipmentLights.synchronize(first, sheet, 50, settings));
+        ActorEquipmentLights.synchronize(first, MAPPER.readTree("{\"activeWeapons\":[]}"), 50, settings);
+        assertNull(first.getEquipmentLight());
+        ActorEquipmentLights.synchronize(first, sheet, 50, settings);
+        assertEquals(settings, Campaign.ActorLightSettings.from(first.getEquipmentLight(), 50));
+        ActorEquipmentLights.synchronize(first, sheet, 50, null);
+        assertEquals(300, first.getEquipmentLight().getRange());
+        assertTrue(first.getEquipmentLight().isEnabled());
+        assertSame(manual, first.getLight());
     }
 }

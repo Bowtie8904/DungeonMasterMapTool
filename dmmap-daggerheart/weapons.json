@@ -18,7 +18,18 @@
     "burden": "One-Handed"
    },
    "feature": { "name": "Light", "text": "Grants torch light while equipped." },
-   "automation": { "tokenLight": "torch" }
+   "automation": {
+    "tokenLight": "torch",
+    "tokenLightSettings": {
+     "rangeTiles": 6,
+     "color": "#FFB35C",
+     "brightness": 1,
+     "flicker": 0.22,
+     "flickerSpeed": 1.4,
+     "castsShadows": true,
+     "revealMode": "WHILE_LIT"
+    }
+   }
   },
   {
    "id": "broadsword",

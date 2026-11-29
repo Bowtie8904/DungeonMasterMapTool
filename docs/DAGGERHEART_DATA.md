@@ -27,10 +27,47 @@ Items can declare `pairedWeapon: "<weapon entry id>"`; the weapon declares the r
 `pairedItem: "<item entry id>"`. Each owned item quantity unit has one weapon in active/carried
 equipment. Loads repair legacy inventory; additions, quantity changes, deletion and transfers keep
 both surfaces synchronized without duplicating stock. Custom inventory is excluded.
-Weapon `automation.tokenLight: "torch"` grants the configured torch preset to actor tokens while
-equipped. The derived `equipmentLight` is separate from a token's manual `light`, follows its
-center, and is saved with the map and included in effective lights. These optional additive fields
-preserve existing Online Play and DM Link compatibility versions.
+Weapon `automation.tokenLight: "torch"` grants light to actor tokens while equipped. Configure its
+values with `automation.tokenLightSettings` in `weapons.json`; the maintained Torch entry starts
+with the current torch values:
+
+```json
+{
+  "tokenLight": "torch",
+  "tokenLightSettings": {
+    "rangeTiles": 6,
+    "color": "#FFB35C",
+    "brightness": 1,
+    "flicker": 0.22,
+    "flickerSpeed": 1.4,
+    "castsShadows": true,
+    "revealMode": "WHILE_LIT"
+  }
+}
+```
+
+`rangeTiles` is the **radius** in grid tiles (0.5–1000), not pixels or diameter.
+`color` is `#RRGGBB`; `brightness` and `flicker` are 0–1; `flicker: 0` disables flicker;
+`flickerSpeed` is 0.05–20 (1 = normal). `castsShadows` controls wall blocking.
+`revealMode` is `WHILE_LIT` (temporary fog reveal), `PERSISTENT` (retained exploration), or
+`NONE` (no fog reveal). Invalid settings are rejected with an error.
+Every field is optional; omitted fields and legacy entries without this group keep the settings
+torch preset defaults. Explicit catalog values are independent of the **Add light** preset.
+Catalog edits refresh linked weapons when their sheets are loaded/saved; after a direct file edit,
+reload the character sheet and save an equipment change to update existing map tokens.
+If multiple light-granting weapons are equipped, the first in `activeWeapons` supplies the light.
+
+The DM can override the effective light from a token's **Light** submenu (**Character light**
+when the token also has a manually attached light). This stores a full `equipmentLightSettings`
+override on the campaign actor, not on the player-owned weapon or sheet. Its radius is in tiles;
+all tokens for that character use the same values even on maps with different grid scales.
+The override survives restarts, sheet saves, and unequip/re-equip; it does not grant a light
+while the character has no light-granting weapon equipped. **Reset character light** removes
+the override and restores the equipped weapon's saved light values. Manual token lights remain independent.
+
+The derived `equipmentLight` is separate from a token's manual `light`, follows its center, and is
+saved with the map and included in effective lights. These optional additive fields preserve
+existing Online Play and DM Link compatibility versions; older hosts ignore the new settings.
 
 Class-guide keepsakes are matched to `items.json` by name (case-insensitive; curly and straight apostrophes
 are equivalent). Items includes the SRD 2 keepsakes for every guided class, including Assassin, Brawler,

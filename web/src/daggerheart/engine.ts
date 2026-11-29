@@ -404,8 +404,17 @@ export interface RollTrigger extends ActionDef {
 export type RollActionSection = 'result' | 'feature' | 'other';
 
 export interface Automation {
-  /** Attached token light preset while this weapon is equipped. */
+  /** Attached token light while this weapon is equipped; settings override the legacy preset. */
   tokenLight?: 'torch';
+  tokenLightSettings?: {
+    rangeTiles?: number;
+    color?: string;
+    brightness?: number;
+    flicker?: number;
+    flickerSpeed?: number;
+    castsShadows?: boolean;
+    revealMode?: 'WHILE_LIT' | 'PERSISTENT' | 'NONE';
+  };
   helpAllyEvasion?: number;
   helpAllyExperience?: boolean;
   helpAllyDie?: { die: import('./data').AdvantageDie; markedHp?: number };

@@ -24,6 +24,30 @@ class OnlineLightingStateTest {
     }
 
     @Test
+    void publishesConfiguredEquipmentLightValuesIncludingWallBlocking() throws Exception {
+        var project = new DmProject();
+        var token = DmProject.TokenInstance.builder().id("hero").build();
+        ActorEquipmentLights.synchronize(token, new com.fasterxml.jackson.databind.ObjectMapper().readTree("""
+                {"activeWeapons":[{"automation":{"tokenLight":"torch","tokenLightSettings":{
+                  "rangeTiles":12,"brightness":0.65,"color":"#112233","flicker":0.3,"flickerSpeed":2,
+                  "castsShadows":false,"revealMode":"NONE"}}}]}
+                """), 50);
+        project.getTokens().add(token);
+        var state = new OnlineStateBuilder(file -> null).build(project,
+                new OnlineStateBuilder.Context("map", "level", "Map", null, 0, false, false), null,
+                new AssetRegistry(temp.resolve("cache"), 2048, null), List.of());
+        var light = state.path("lights").get(0);
+        assertEquals("equipment-torch-hero", light.path("id").asText());
+        assertEquals(600, light.path("range").asDouble());
+        assertEquals(0.65, light.path("brightness").asDouble());
+        assertEquals("#112233", light.path("color").asText());
+        assertEquals(false, light.path("castsShadows").asBoolean());
+        assertEquals("NONE", light.path("revealMode").asText());
+        assertEquals(0.3, light.path("flicker").path("strength").asDouble());
+        assertEquals(2, light.path("flicker").path("speed").asDouble());
+    }
+
+    @Test
     void publishesConfiguredActorSightInView() {
         var builder = new OnlineStateBuilder(file -> null);
         var project = new DmProject();

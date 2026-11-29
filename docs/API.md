@@ -50,6 +50,27 @@ Tool buttons arm tools as usual; they do not place an object without a canvas in
 Buttons that normally open a dialog still open that dialog and may need DM input. Further action commands are
 rejected while a modal DM dialog or another API action is in progress.
 
+## Character lights
+
+`GET /api/character-lights` lists equipped character lights on the current DM map, with token,
+actor and campaign IDs and their current settings. `GET /api/character-lights/<tokenId>` reads one.
+Add any of these query parameters to edit it through the same character-wide, undoable operation
+as the token context menu: `rangeTiles` (radius, 0.1–10000), `color` (`#RRGGBB`), `brightness`
+(0–1), `enabled` (`true`/`false`), `castsShadows` (`true`/`false`), `revealMode`
+(`WHILE_LIT`/`PERSISTENT`/`NONE`), `flicker` (0–1; 0 = off), and `flickerSpeed` (0.05–20).
+Unspecified parameters retain current values. `?reset=true` alone removes the character override.
+The campaign stores these DM-owned settings; they affect every representation across maps, not
+manual token lights or the player's sheet. Hiding the menu in Settings does not disable this API.
+
+```text
+/api/character-lights/<tokenId>?rangeTiles=12&brightness=0.75
+/api/character-lights/<tokenId>?color=%23A8C8FF
+/api/character-lights/<tokenId>?reset=true
+```
+
+On a DM Link client, updates are forwarded to the host and return `accepted: true` while awaiting
+host confirmation. Older hosts without this optional operation report an unsupported-operation error.
+
 ## Control key images
 
 `GET /api/controls/<path>/image` returns a control's key artwork as a raw `image/png` body. Right-click any

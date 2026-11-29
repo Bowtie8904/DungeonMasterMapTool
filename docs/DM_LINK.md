@@ -9,6 +9,12 @@ run only on A. A remains authoritative when edits overlap.
 Drag maps, multilevel maps or folders in B's map library onto a folder or the library root
 to move them on A. Multiple selected items move together; B's local library is not changed.
 
+Equipped character lights use the token's normal light context-menu controls on B.
+Edits and resets are host-owned operations saved on A's campaign actor, apply across maps,
+and use A's shared Undo/Redo. No campaign files or player sheets are replaced on B.
+This optional operation keeps the compatibility version unchanged; an older host that does
+not support it reports an explicit operation error rather than accepting a map-only light edit.
+
 Compatibility is defined by `RemoteCompatibility.VERSION`, not an application-content hash or release number. Increment this version when changes to remote messages,
 commands, snapshots, settings or asset transfers break compatibility; compatible fixes and unrelated
 application changes keep the version. Different application builds and packaging can connect when

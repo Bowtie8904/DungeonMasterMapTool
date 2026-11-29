@@ -92,6 +92,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         /** Something about the session changed (roster, running state, messages). */
         void changed();
         default void actorResourcesChanged() { }
+        default void actorLightSettingsChanged(String campaignId, String actorId, Campaign.ActorLightSettings settings) { }
+        default void equipmentLightRevealChanged(DmProject project, String lightId) { }
     }
 
     private final Path root;
@@ -225,6 +227,68 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         if (server != null && edited == campaign) {
             server.setCampaign(edited);
             publishNow();
+        }
+    }
+
+    private Campaign lightCampaign(String campaignId) throws IOException {
+        if (running()) {
+            if (campaign == null || !campaign.getId().equals(campaignId))
+                throw new IllegalArgumentException("The hosted campaign changed; reopen the token menu.");
+            return campaign;
+        }
+        return store.load(campaignId);
+    }
+
+    public Campaign.ActorLightSettings actorLightSettings(String campaignId, String actorId) throws IOException {
+        var actor = lightCampaign(campaignId).actor(actorId);
+        if (actor == null) throw new IllegalArgumentException("This character no longer exists in its campaign.");
+        return actor.getEquipmentLightSettings();
+    }
+
+    /** Saves the DM's character-wide override, without changing any player-owned sheet or manual token light. */
+    public void setActorLightSettings(String campaignId, String actorId, Campaign.ActorLightSettings settings) throws IOException {
+        Campaign edited = lightCampaign(campaignId);
+        var updates = new java.util.ArrayList<EquipmentLightUpdate>();
+        synchronized (running() ? server : store) {
+            var actor = edited.actor(actorId);
+            if (actor == null) throw new IllegalArgumentException("This character no longer exists in its campaign.");
+            prepareActorLights(app.project(), edited, actorId, settings, updates);
+            var players = app.playerMap();
+            if (players != null && players.project() != app.project())
+                prepareActorLights(players.project(), edited, actorId, settings, updates);
+            var previous = actor.getEquipmentLightSettings();
+            actor.setEquipmentLightSettings(settings);
+            try {
+                store.save(edited);
+            } catch (IOException ex) {
+                actor.setEquipmentLightSettings(previous);
+                throw ex;
+            }
+        }
+        for (var update : updates) {
+            var before = update.token().getEquipmentLight();
+            if (before != null && update.light() != null && before.getRevealMode() != update.light().getRevealMode())
+                app.equipmentLightRevealChanged(update.project(), before.getId());
+            update.token().setEquipmentLight(update.light());
+        }
+        app.actorLightSettingsChanged(campaignId, actorId, settings);
+        if (!updates.isEmpty()) app.playerStateChanged();
+        if (running()) publishNow();
+        app.changed();
+    }
+
+    private record EquipmentLightUpdate(DmProject project, DmProject.TokenInstance token, DmProject.LightSource light) { }
+
+    private void prepareActorLights(DmProject project, Campaign source, String actorId,
+                                    Campaign.ActorLightSettings settings, java.util.List<EquipmentLightUpdate> updates) throws IOException {
+        if (project == null) return;
+        JsonNode sheet = sheetSnapshot(source.getId(), actorId);
+        for (var token : project.getTokens()) {
+            var actor = OnlineStateBuilder.actorOf(token, source);
+            if (actor == null || !actorId.equals(actor.getId())) continue;
+            var prepared = DmProject.TokenInstance.builder().id(token.getId()).x(token.getX()).y(token.getY()).build();
+            ActorEquipmentLights.synchronize(prepared, sheet, project.getMap().getGrid().getPixelsPerCell(), settings);
+            updates.add(new EquipmentLightUpdate(project, token, prepared.getEquipmentLight()));
         }
     }
 
@@ -468,6 +532,39 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         }
     }
 
+    public void inheritActorConditions(Campaign source, DmProject.TokenInstance token, double pixelsPerCell) throws IOException {
+        inheritActorConditions(source, token);
+        var actor = OnlineStateBuilder.actorOf(token, source);
+        if (actor != null)
+            ActorEquipmentLights.synchronize(token, sheetSnapshot(source.getId(), actor.getId()), pixelsPerCell,
+                    actor.getEquipmentLightSettings());
+    }
+
+    /** Refreshes derived lights when opening a map, including before Online Play starts. */
+    public void refreshEquipmentLights(DmProject project) throws IOException {
+        var tokens = project.getTokens().stream().filter(token -> token.getCampaignId() != null && token.getActorId() != null).toList();
+        if (tokens.isEmpty()) return;
+        var available = store.list().stream().map(CampaignStore.Summary::id).collect(java.util.stream.Collectors.toSet());
+        var campaigns = new java.util.HashMap<String, Campaign>();
+        var sheets = new java.util.HashMap<String, JsonNode>();
+        for (var token : tokens) {
+            if (!available.contains(token.getCampaignId())) continue;
+            Campaign source = campaigns.get(token.getCampaignId());
+            if (source == null) {
+                source = store.load(token.getCampaignId());
+                campaigns.put(source.getId(), source);
+            }
+            var actor = source.actor(token.getActorId());
+            String key = source.getId() + ":" + token.getActorId();
+            if (!sheets.containsKey(key)) {
+                String saved = actor == null ? null : store.loadSheet(source.getId(), actor.getId());
+                sheets.put(key, saved == null ? null : MAPPER.readTree(saved));
+            }
+            ActorEquipmentLights.synchronize(token, sheets.get(key), project.getMap().getGrid().getPixelsPerCell(),
+                    actor == null ? null : actor.getEquipmentLightSettings());
+        }
+    }
+
     private java.util.Map<String, JsonNode> synchronizeActorConditions(DmProject project) throws IOException {
         var sheets = new java.util.HashMap<String, JsonNode>();
         for (var token : project.getTokens()) {
@@ -483,7 +580,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                 sheets.put(actor.getId(), sheetSnapshot(campaign.getId(), actor.getId()));
             }
             JsonNode sheet = sheets.get(actor.getId());
-            if (ActorEquipmentLights.synchronize(token, sheet, project.getMap().getGrid().getPixelsPerCell())) {
+            if (ActorEquipmentLights.synchronize(token, sheet, project.getMap().getGrid().getPixelsPerCell(),
+                    actor.getEquipmentLightSettings())) {
                 app.playerStateChanged();
                 app.changed();
             }

@@ -120,6 +120,7 @@ public final class OnlineStateBuilder {
             node.put("brightness", light.getIntensity());
             node.put("color", light.getColor());
             node.put("on", light.isEnabled());
+            node.put("castsShadows", light.isCastsShadows());
             node.put("revealMode", light.getRevealMode() == null ? "WHILE_LIT" : light.getRevealMode().name());
             if (light.getFlicker() != null && light.getFlicker().isEnabled()) {
                 node.putObject("flicker").put("strength", light.getFlicker().getStrength())

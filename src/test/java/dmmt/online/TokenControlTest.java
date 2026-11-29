@@ -28,6 +28,105 @@ class TokenControlTest {
     }
 
     @Test
+    void characterLightsPersistAcrossMapsRestartAndEquipmentChangesAndFailedSavesDoNotApply() throws Exception {
+        var players = new DmProject();
+        players.getMap().getGrid().setPixelsPerCell(100);
+        TestApp app = new TestApp() {
+            @Override public OnlineSessionController.PlayerMap playerMap() {
+                return new OnlineSessionController.PlayerMap(players, null, "players", "level", "Players", false);
+            }
+            @Override public void status(String text) {
+                if (text.startsWith("Online Play: could not publish")) fail(text);
+            }
+        };
+        var controller = new OnlineSessionController(temp, app);
+        var reopened = new OnlineSessionController(temp, app);
+        var campaign = controller.store().create("Character lights");
+        campaign.getActors().add(Campaign.Actor.builder().id("actor").name("Actor").build());
+        controller.store().save(campaign);
+        for (var token : app.project.getTokens()) {
+            token.setActorId("actor");
+            token.setCampaignId(campaign.getId());
+        }
+        var playerToken = DmProject.TokenInstance.builder().id("player-token").definitionId("image")
+                .actorId("actor").campaignId(campaign.getId()).build();
+        players.getTokens().add(playerToken);
+        var manual = DmProject.LightSource.builder().id("manual").build();
+        var first = app.project.getTokens().getFirst();
+        first.setLight(manual);
+        String sheet = """
+                {"activeWeapons":[{"automation":{"tokenLight":"torch","tokenLightSettings":{"rangeTiles":6}}}]}
+                """;
+        controller.store().saveSheet(campaign.getId(), "actor", sheet);
+        var settings = new Campaign.ActorLightSettings(12.5, "#A8C8FF", 0.4, false, false,
+                DmProject.RevealMode.NONE, 0, 1.4);
+        try {
+            onFx(() -> {
+                try (var socket = new java.net.ServerSocket(0)) {
+                    String port = String.valueOf(socket.getLocalPort());
+                    Tuning.apply(key -> "online.port".equals(key) ? port : null);
+                }
+                controller.start(campaign);
+                controller.setActorLightSettings(campaign.getId(), "actor", settings);
+                assertEquals(1250, playerToken.getEquipmentLight().getRange());
+                for (var token : app.project.getTokens())
+                    assertEquals(settings, Campaign.ActorLightSettings.from(token.getEquipmentLight(),
+                            app.project.getMap().getGrid().getPixelsPerCell()));
+                assertSame(manual, first.getLight());
+                assertEquals(settings, controller.store().load(campaign.getId()).actor("actor").getEquipmentLightSettings());
+                var visited = new DmProject();
+                visited.getMap().getGrid().setPixelsPerCell(80);
+                var visitedToken = DmProject.TokenInstance.builder().id("visited").definitionId("image")
+                        .actorId("actor").campaignId(campaign.getId()).build();
+                visited.getTokens().add(visitedToken);
+                reopened.refreshEquipmentLights(visited);
+                assertEquals(settings, Campaign.ActorLightSettings.from(visitedToken.getEquipmentLight(), 80));
+                var placed = DmProject.TokenInstance.builder().id("placed").definitionId("image")
+                        .actorId("actor").campaignId(campaign.getId()).build();
+                reopened.inheritActorConditions(reopened.store().load(campaign.getId()), placed,
+                        app.project.getMap().getGrid().getPixelsPerCell());
+                assertEquals(settings, Campaign.ActorLightSettings.from(placed.getEquipmentLight(),
+                        app.project.getMap().getGrid().getPixelsPerCell()));
+                controller.store().saveSheet(campaign.getId(), "actor", "{\"activeWeapons\":[]}");
+                controller.publishNow();
+                assertNull(first.getEquipmentLight());
+                assertNull(playerToken.getEquipmentLight());
+                assertSame(manual, first.getLight());
+                controller.store().saveSheet(campaign.getId(), "actor", sheet);
+                controller.publishNow();
+                assertEquals(settings, Campaign.ActorLightSettings.from(playerToken.getEquipmentLight(), 100));
+                var future = DmProject.TokenInstance.builder().id("future").definitionId("image")
+                        .actorId("actor").campaignId(campaign.getId()).build();
+                app.project.getTokens().add(future);
+                controller.publishNow();
+                assertEquals(settings, Campaign.ActorLightSettings.from(future.getEquipmentLight(),
+                        app.project.getMap().getGrid().getPixelsPerCell()));
+                controller.stop();
+                reopened.start(reopened.store().load(campaign.getId()));
+                assertEquals(settings, Campaign.ActorLightSettings.from(playerToken.getEquipmentLight(), 100));
+                var before = first.getEquipmentLight();
+                Path blocked = temp.resolve(campaign.getId()).resolve("campaign.json.tmp");
+                Files.createDirectory(blocked);
+                try {
+                    assertThrows(IOException.class, () -> reopened.setActorLightSettings(campaign.getId(), "actor", null));
+                    assertEquals(settings, reopened.campaign().actor("actor").getEquipmentLightSettings());
+                    assertSame(before, first.getEquipmentLight());
+                    assertEquals(settings, reopened.store().load(campaign.getId()).actor("actor").getEquipmentLightSettings());
+                } finally {
+                    Files.delete(blocked);
+                }
+                reopened.setActorLightSettings(campaign.getId(), "actor", null);
+                assertNull(reopened.store().load(campaign.getId()).actor("actor").getEquipmentLightSettings());
+                assertEquals(600, playerToken.getEquipmentLight().getRange());
+                assertSame(manual, first.getLight());
+                return null;
+            });
+        } finally {
+            onFx(() -> { controller.stop(); reopened.stop(); Tuning.reset(); return null; });
+        }
+    }
+
+    @Test
     void freshActorTokensInheritPersistedConditionsAndRevisitedTokensFollowSheetRemovals() throws Exception {
         var controller = new OnlineSessionController(temp, new TestApp());
         Campaign campaign = controller.store().create("Conditions");

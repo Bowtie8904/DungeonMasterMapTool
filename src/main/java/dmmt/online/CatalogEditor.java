@@ -285,6 +285,13 @@ final class CatalogEditor {
                     throw new Rejected(400, "Reserved field name: " + key);
                 if (ruleFields && "automation".equals(key) && !value.isObject())
                     throw new Rejected(400, path + ".automation must be a group.");
+                if (ruleFields && "tokenLightSettings".equals(key)) {
+                    try {
+                        ActorEquipmentLights.validateSettings(value);
+                    } catch (IllegalArgumentException ex) {
+                        throw new Rejected(400, path + ": " + ex.getMessage());
+                    }
+                }
                 if (ruleFields && List.of("actions", "steps", "modifiers", "resources", "rollOptions", "rollTriggers", "features", "spells",
                         "mitigation", "stances", "beastforms", "manual", "domains", "grantsFeatures").contains(key)
                         && !("features".equals(key) && path.endsWith(".hybrid")) && !value.isArray())

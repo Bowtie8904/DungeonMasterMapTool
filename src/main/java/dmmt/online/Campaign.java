@@ -1,6 +1,8 @@
 package dmmt.online;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import dmmt.model.DmProject;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -118,8 +120,49 @@ public class Campaign {
         /** sha256 hex of the re-encoded PNG in {@code artwork/}; {@code null} when none. */
         private String artwork;
         private ActorArtwork tokenArtwork;
+        /** DM-owned character light override; independent of the player's inventory and individual map tokens. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private ActorLightSettings equipmentLightSettings;
         /** Folder path ("a/b") in the DM's actor tree; empty or {@code null} for the root. */
         private String folder;
+    }
+
+    public record ActorLightSettings(double rangeTiles, String color, double brightness, boolean enabled,
+                                    boolean castsShadows, DmProject.RevealMode revealMode,
+                                    double flicker, double flickerSpeed) {
+        public ActorLightSettings {
+            if (!Double.isFinite(rangeTiles) || rangeTiles < 0.1 || rangeTiles > 10000)
+                throw new IllegalArgumentException("Light radius must be between 0.1 and 10000 tiles.");
+            if (color == null || !color.matches("#[0-9a-fA-F]{6}"))
+                throw new IllegalArgumentException("Light color must use #RRGGBB.");
+            if (!Double.isFinite(brightness) || brightness < 0 || brightness > 1)
+                throw new IllegalArgumentException("Light brightness must be between 0 and 1.");
+            if (revealMode == null) throw new IllegalArgumentException("Choose a light fog reveal mode.");
+            if (!Double.isFinite(flicker) || flicker < 0 || flicker > 1)
+                throw new IllegalArgumentException("Light flicker must be between 0 and 1.");
+            if (!Double.isFinite(flickerSpeed) || flickerSpeed < 0.05 || flickerSpeed > 20)
+                throw new IllegalArgumentException("Light flicker speed must be between 0.05 and 20.");
+        }
+
+        public static ActorLightSettings from(DmProject.LightSource light, double pixelsPerCell) {
+            var animation = light.getFlicker();
+            return new ActorLightSettings(light.getRange() / pixelsPerCell, light.getColor(), light.getIntensity(),
+                    light.isEnabled(), light.isCastsShadows(),
+                    light.getRevealMode() == null ? DmProject.RevealMode.WHILE_LIT : light.getRevealMode(),
+                    animation != null && animation.isEnabled() ? animation.getStrength() : 0,
+                    animation == null ? 1.5 : Math.max(0.05, animation.getSpeed()));
+        }
+
+        public void applyTo(DmProject.LightSource light, double pixelsPerCell) {
+            light.setRange(rangeTiles * pixelsPerCell);
+            light.setColor(color);
+            light.setIntensity(brightness);
+            light.setEnabled(enabled);
+            light.setCastsShadows(castsShadows);
+            light.setRevealMode(revealMode);
+            light.setFlicker(DmProject.Flicker.builder().enabled(flicker > 0)
+                    .strength(flicker).speed(flickerSpeed).build());
+        }
     }
 
     @Data

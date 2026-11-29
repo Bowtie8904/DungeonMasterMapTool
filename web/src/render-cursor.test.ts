@@ -314,8 +314,8 @@ describe('map interaction cursors', () => {
     expect(openActor).not.toHaveBeenCalled();
   });
 
-  it('keeps attached lights and fog vision at the token position after release', () => {
-    current.lights = [{ id: 'token-light-token', x: 0, y: 0, range: 200, on: true,
+  it.each(['token-light-token', 'equipment-torch-token'])('keeps attached lights and fog vision at the token position after release (%s)', lightId => {
+    current.lights = [{ id: lightId, x: 0, y: 0, range: 200, on: true,
       color: '#ffffff', brightness: 1, revealMode: 'WHILE_LIT' }];
     view.onMove = vi.fn();
     canvas.pointer('pointerdown', 100, 100);
@@ -329,6 +329,38 @@ describe('map interaction cursors', () => {
     current.dmFog = { originX: 0, originY: 0, cellSize: 25, cols: 40, rows: 40, revealed: '' };
     Reflect.get(view, 'recomputeVision').call(view, current);
     expect(polygon).toHaveBeenCalledWith(expect.objectContaining({ x: current.tokens[0].x, y: current.tokens[0].y }));
+  });
+
+  it.each(['token-light-other', 'equipment-torch-other'])("does not use another player's attached light to reveal fog (%s)", lightId => {
+    current.lights = [{ id: lightId, x: 600, y: 100, range: 200, on: true,
+      color: '#ffffff', brightness: 1, revealMode: 'WHILE_LIT' }];
+    current.dmFog = { originX: 0, originY: 0, cellSize: 25, cols: 40, rows: 40, revealed: '' };
+    const polygon = vi.fn(() => ({ xs: [], ys: [] }));
+    Reflect.set(view, 'lightPolygon', polygon);
+    Reflect.get(view, 'recomputeVision').call(view, current);
+    expect(polygon).not.toHaveBeenCalled();
+  });
+
+  it.each(['token-light-token', 'equipment-torch-token'])('throttles shadow updates for moving attached lights (%s)', lightId => {
+    const light = { id: lightId, x: 100, y: 100, range: 200 };
+    const cached = { xs: [], ys: [] };
+    Reflect.get(view, 'movingPolys').set(lightId, { time: performance.now(), range: 200, poly: cached });
+    view.setMovesInFlight(1);
+    expect(Reflect.get(view, 'lightPolygon').call(view, light)).toBe(cached);
+  });
+
+  it.each([true, undefined])('honors equipped-light wall blocking and invalidates cached shadows when it changes (%s)', castsShadows => {
+    current.walls = [150, -10000, 150, 10000];
+    view.setState(current);
+    Reflect.get(view, 'recomputeVision').call(view, current);
+    const light = { id: 'equipment-torch-token', x: 100, y: 100, range: 200, castsShadows };
+    const polygon = Reflect.get(view, 'lightPolygon');
+    const blocked = polygon.call(view, light);
+    expect(Math.max(...blocked.xs)).toBeLessThanOrEqual(150.000001);
+    view.setMovesInFlight(1);
+    const unblocked = polygon.call(view, { ...light, castsShadows: false });
+    expect(Math.max(...unblocked.xs)).toBeGreaterThan(250);
+    expect(polygon.call(view, light)).toBe(blocked);
   });
 
   it('does not persist tentative vision before authoritative movement catches up', () => {

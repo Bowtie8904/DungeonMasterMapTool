@@ -70,7 +70,21 @@ describe('paired torches', () => {
     c.activeWeapons = [weapon];
     sync(c);
     expect(c.activeWeapons[0].automation?.tokenLight).toBe('torch');
+    expect(c.activeWeapons[0].automation?.tokenLightSettings).toEqual(torch.automation?.tokenLightSettings);
     expect(c.inventory[0].qty).toBe(1);
+  });
+
+  it('repairs missing light settings without replacing explicit equipment overrides', () => {
+    const c = emptyCharacter('Hero');
+    const weapon = weaponFrom(torch);
+    weapon.automation = { tokenLight: 'torch' };
+    c.activeWeapons = [weapon];
+    sync(c);
+    expect(weapon.automation.tokenLightSettings?.rangeTiles).toBe(6);
+    expect(weapon.automation.tokenLightSettings).not.toBe(torch.automation?.tokenLightSettings);
+    weapon.automation.tokenLightSettings = { rangeTiles: 12, color: '#ffffff' };
+    sync(c);
+    expect(weapon.automation.tokenLightSettings).toEqual({ rangeTiles: 12, color: '#ffffff' });
   });
 
   it('keeps distinct item and weapon display names linked by catalog identity', () => {

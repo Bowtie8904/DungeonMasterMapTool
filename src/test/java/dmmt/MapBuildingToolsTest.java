@@ -46,6 +46,149 @@ class MapBuildingToolsTest {
     }
 
     @Test
+    void characterLightsShareTokenMenusAndPersistThroughHistoryAndHiddenMenuApiEdits() throws Exception {
+        onFx(() -> {
+            Fixture f = fixture();
+            dmmt.service.Tuning.apply(key -> "online.campaignsDirectory".equals(key)
+                    ? directory.resolve("campaigns").toString() : null);
+            try {
+                invoke(f.app, "createOnlinePlay");
+                var controller = (dmmt.online.OnlineSessionController) get(f.app, "onlineController");
+                var panel = (dmmt.ui.OnlinePlayPanel) get(f.app, "onlinePanel");
+                var campaign = controller.store().create("Lights");
+                campaign.getActors().add(dmmt.online.Campaign.Actor.builder().id("actor").name("Actor").build());
+                controller.store().save(campaign);
+                set(panel, "current", campaign);
+                controller.store().saveSheet(campaign.getId(), "actor", """
+                        {"activeWeapons":[{"automation":{"tokenLight":"torch","tokenLightSettings":{
+                        "rangeTiles":6,"color":"#FFB35C","brightness":1,"flicker":0.22,"flickerSpeed":1.4}}}]}
+                        """);
+                var manual = DmProject.LightSource.builder().id("manual").build();
+                var first = DmProject.TokenInstance.builder().id("first").definitionId("image").campaignId(campaign.getId())
+                        .actorId("actor").light(manual).build();
+                var second = DmProject.TokenInstance.builder().id("second").definitionId("image")
+                        .campaignId(campaign.getId()).actorId("actor").build();
+                f.project.getTokens().addAll(java.util.List.of(first, second));
+                var players = new DmProject();
+                players.getMap().getGrid().setPixelsPerCell(100);
+                players.getFog().setEnabled(true);
+                players.getFog().setMask(new FogMask(0, 0, 10, 30, 30));
+                var playerToken = DmProject.TokenInstance.builder().id("players").definitionId("image")
+                        .campaignId(campaign.getId()).actorId("actor").build();
+                players.getTokens().add(playerToken);
+                set(f.app, "project", players);
+                var playerMap = invoke(f.app, "currentOnlineMap");
+                set(f.app, "project", f.project);
+                set(f.app, "onlinePlayerMap", playerMap);
+                controller.setActorLightSettings(campaign.getId(), "actor", null);
+                var menus = (java.util.List<?>) invoke(f.app, "tokenLightMenuItems", first);
+                var character = menus.stream().filter(javafx.scene.control.Menu.class::isInstance)
+                        .map(javafx.scene.control.Menu.class::cast).filter(m -> "Character light".equals(m.getText())).findFirst().orElseThrow();
+                assertTrue(menus.stream().filter(javafx.scene.control.Menu.class::isInstance)
+                        .map(javafx.scene.control.Menu.class::cast).anyMatch(m -> "Light".equals(m.getText())));
+                var range = character.getItems().stream().filter(javafx.scene.control.Menu.class::isInstance)
+                        .map(javafx.scene.control.Menu.class::cast).filter(m -> m.getText().startsWith("Range")).findFirst().orElseThrow();
+                assertEquals("Range (6 tiles)", range.getText());
+                range.getItems().stream().filter(i -> "12 tiles".equals(i.getText())).findFirst().orElseThrow().fire();
+                assertEquals(12, controller.store().load(campaign.getId()).actor("actor").getEquipmentLightSettings().rangeTiles());
+                assertEquals(12, campaign.actor("actor").getEquipmentLightSettings().rangeTiles(),
+                        "Offline panel saves must not overwrite the override with stale campaign metadata");
+                double cell = f.project.getMap().getGrid().getPixelsPerCell();
+                assertEquals(12 * cell, second.getEquipmentLight().getRange());
+                assertEquals(1200, playerToken.getEquipmentLight().getRange());
+                assertSame(manual, first.getLight());
+                Path blocked = directory.resolve("campaigns").resolve(campaign.getId()).resolve("campaign.json.tmp");
+                java.nio.file.Files.createDirectory(blocked);
+                int undoSize = ((Deque<?>) get(f.app, "undoStack")).size();
+                try {
+                    invoke(f.app, "undo");
+                    assertEquals(undoSize, ((Deque<?>) get(f.app, "undoStack")).size());
+                    assertEquals(12 * cell, first.getEquipmentLight().getRange());
+                } finally {
+                    java.nio.file.Files.delete(blocked);
+                }
+                invoke(f.app, "undo");
+                assertNull(campaign.actor("actor").getEquipmentLightSettings());
+                assertEquals(6 * cell, second.getEquipmentLight().getRange());
+                invoke(f.app, "redo");
+                assertEquals(12 * cell, second.getEquipmentLight().getRange());
+                for (String option : new String[]{"Light on", "Blocked by walls"}) {
+                    var check = (javafx.scene.control.CheckMenuItem) character.getItems().stream()
+                            .filter(i -> option.equals(i.getText())).findFirst().orElseThrow();
+                    check.setSelected(false);
+                    check.fire();
+                }
+                for (var option : Map.of("Brightness", "Dim", "Color", "Moonlight", "Flicker", "Off",
+                        "Fog reveal", "Keep revealed").entrySet()) {
+                    var submenu = character.getItems().stream().filter(javafx.scene.control.Menu.class::isInstance)
+                            .map(javafx.scene.control.Menu.class::cast).filter(m -> m.getText().startsWith(option.getKey()))
+                            .findFirst().orElseThrow();
+                    submenu.getItems().stream().filter(i -> option.getValue().equals(i.getText())).findFirst().orElseThrow().fire();
+                }
+                assertEquals(new dmmt.online.Campaign.ActorLightSettings(12, "#A8C8FF", 0.4, false, false,
+                        DmProject.RevealMode.PERSISTENT, 0, 1.4), campaign.actor("actor").getEquipmentLightSettings());
+                character.getItems().stream().filter(i -> "Reset character light".equals(i.getText())).findFirst().orElseThrow().fire();
+                assertNull(campaign.actor("actor").getEquipmentLightSettings());
+                assertEquals(6 * cell, first.getEquipmentLight().getRange());
+                invoke(f.app, "undo");
+                assertEquals(12 * cell, first.getEquipmentLight().getRange());
+                invoke(f.app, "redo");
+                assertEquals(6 * cell, first.getEquipmentLight().getRange());
+                var equipmentOnly = (java.util.List<?>) invoke(f.app, "tokenLightMenuItems", second);
+                assertTrue(equipmentOnly.stream().filter(javafx.scene.control.Menu.class::isInstance)
+                        .map(javafx.scene.control.Menu.class::cast).anyMatch(m -> "Light".equals(m.getText())));
+                assertTrue((boolean) invoke(f.app, "movesFogLight", java.util.List.of("token:second")));
+                dmmt.service.Tuning.apply(key -> "online.characterLightControls".equals(key) ? "false" : null);
+                var hidden = (java.util.List<?>) invoke(f.app, "tokenLightMenuItems", first);
+                assertEquals(java.util.List.of("Light"), hidden.stream().filter(javafx.scene.control.Menu.class::isInstance)
+                        .map(javafx.scene.control.Menu.class::cast).map(javafx.scene.control.Menu::getText).toList());
+                var listed = (java.util.List<?>) invoke(f.app, "handleLocalApi", "/api/character-lights", Map.of());
+                assertEquals(2, listed.size());
+                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("rangeTiles", "9.5", "enabled", "false",
+                        "color", "#A8C8FF", "brightness", "0.4", "castsShadows", "false", "revealMode", "NONE",
+                        "flicker", "0", "flickerSpeed", "2"));
+                var state = (Map<?, ?>) invoke(f.app, "handleLocalApi", "/api/character-lights/second", Map.of());
+                assertEquals(new dmmt.online.Campaign.ActorLightSettings(9.5, "#A8C8FF", 0.4, false, false,
+                        DmProject.RevealMode.NONE, 0, 2), state.get("settings"));
+                for (var invalid : java.util.List.of(Map.of("enabled", "0"), Map.of("rangeTiles", "NaN"),
+                        Map.of("unknown", "1"), Map.of("reset", "true", "enabled", "true"))) {
+                    var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                            () -> invoke(f.app, "handleLocalApi", "/api/character-lights/first", invalid));
+                    assertInstanceOf(dmmt.api.LocalApiServer.ApiException.class, failure.getCause());
+                }
+                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("reset", "true"));
+                assertEquals(6 * cell, second.getEquipmentLight().getRange());
+                assertSame(manual, first.getLight());
+                f.project.getFog().setEnabled(true);
+                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
+                var fog = f.project.getFog().getMask();
+                assertFalse(fog.getRevealedEncoded().isEmpty());
+                var playerFog = players.getFog().getMask();
+                assertFalse(playerFog.getRevealedEncoded().isEmpty());
+                fog.setRevealedEncoded("");
+                playerFog.setRevealedEncoded("");
+                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("color", "#A8C8FF"));
+                assertTrue(fog.getRevealedEncoded().isEmpty(), "Color edits must not re-clear deliberately covered fog");
+                assertTrue(playerFog.getRevealedEncoded().isEmpty());
+                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("revealMode", "NONE"));
+                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
+                assertFalse(fog.getRevealedEncoded().isEmpty(), "Re-enabling persistent reveal must invalidate every character light");
+                invoke(f.app, "undo");
+                assertTrue(fog.getRevealedEncoded().isEmpty());
+                assertTrue(playerFog.getRevealedEncoded().isEmpty(), "Undo must restore the separate player map's fog");
+                invoke(f.app, "redo");
+                assertFalse(fog.getRevealedEncoded().isEmpty());
+                assertFalse(playerFog.getRevealedEncoded().isEmpty());
+                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("reset", "true"));
+                controller.campaignEdited(campaign);
+                assertNull(controller.store().load(campaign.getId()).actor("actor").getEquipmentLightSettings());
+            } finally {
+                dmmt.service.Tuning.reset();
+            }
+        });
+    }
+
+    @Test
     void plainHoverDoesNotBoostEitherRenderModeButMapPreviewsAndRealInputDo() throws Exception {
         onFx(() -> {
             Fixture f = fixture();

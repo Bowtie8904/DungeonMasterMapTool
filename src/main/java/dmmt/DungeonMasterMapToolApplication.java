@@ -2150,6 +2150,19 @@ public class DungeonMasterMapToolApplication extends Application {
                     }
                 });
             }
+            if (path.equals("/api/character-lights")) {
+                requireApiParameters(query, Set.of());
+                return FxApiDispatcher.call(() -> project.getTokens().stream()
+                        .filter(token -> token.getActorId() != null && token.getCampaignId() != null
+                                && token.getEquipmentLight() != null)
+                        .map(this::characterLightApiState).toList());
+            }
+            if (path.startsWith("/api/character-lights/")) {
+                requireApiParameters(query, Set.of("rangeTiles", "color", "brightness", "enabled", "castsShadows",
+                        "revealMode", "flicker", "flickerSpeed", "reset"));
+                String tokenId = path.substring("/api/character-lights/".length());
+                return FxApiDispatcher.call(() -> characterLightApi(tokenId, query));
+            }
             if (path.equals("/api/maps")) {
                 requireApiParameters(query, Set.of());
                 FxApiDispatcher.call(() -> {
@@ -2238,6 +2251,61 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
+    private Map<String, Object> characterLightApiState(DmProject.TokenInstance token) {
+        return Map.of("tokenId", token.getId(), "actorId", token.getActorId(), "campaignId", token.getCampaignId(),
+                "lightId", token.getEquipmentLight().getId(), "settings",
+                dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(), project.getMap().getGrid().getPixelsPerCell()));
+    }
+
+    private Object characterLightApi(String tokenId, Map<String, String> query) {
+        var token = findToken(tokenId);
+        if (token == null || token.getEquipmentLight() == null || token.getActorId() == null || token.getCampaignId() == null)
+            throw new LocalApiServer.ApiException(404, "Token has no equipped character light.");
+        if (query.isEmpty()) return characterLightApiState(token);
+        ensureApiCanAct(true);
+        var current = dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(),
+                project.getMap().getGrid().getPixelsPerCell());
+        try {
+            dmmt.online.Campaign.ActorLightSettings next;
+            if (query.containsKey("reset")) {
+                if (query.size() != 1 || !"true".equals(query.get("reset")))
+                    throw new IllegalArgumentException("Use reset=true alone to restore the equipped weapon's light values.");
+                next = null;
+            } else {
+                next = new dmmt.online.Campaign.ActorLightSettings(
+                        characterLightApiNumber(query, "rangeTiles", current.rangeTiles()), query.getOrDefault("color", current.color()),
+                        characterLightApiNumber(query, "brightness", current.brightness()),
+                        characterLightApiBoolean(query, "enabled", current.enabled()),
+                        characterLightApiBoolean(query, "castsShadows", current.castsShadows()),
+                        DmProject.RevealMode.valueOf(query.getOrDefault("revealMode", current.revealMode().name())),
+                        characterLightApiNumber(query, "flicker", current.flicker()),
+                        characterLightApiNumber(query, "flickerSpeed", current.flickerSpeed()));
+            }
+            setCharacterLight(token.getEquipmentLight().getId(), next, next == null ? "Reset character light" : "Change character light");
+            return Map.of("accepted", true, "actorId", token.getActorId(), "campaignId", token.getCampaignId());
+        } catch (IllegalArgumentException ex) {
+            throw new LocalApiServer.ApiException(400, ex.getMessage());
+        } catch (IOException ex) {
+            throw new LocalApiServer.ApiException(500, "Could not save the character light: " + ex.getMessage());
+        }
+    }
+
+    private static double characterLightApiNumber(Map<String, String> query, String key, double current) {
+        if (!query.containsKey(key)) return current;
+        try {
+            return Double.parseDouble(query.get(key));
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException(key + " must be a number.");
+        }
+    }
+
+    private static boolean characterLightApiBoolean(Map<String, String> query, String key, boolean current) {
+        if (!query.containsKey(key)) return current;
+        if (!"true".equals(query.get(key)) && !"false".equals(query.get(key)))
+            throw new IllegalArgumentException(key + " must be true or false.");
+        return Boolean.parseBoolean(query.get(key));
+    }
+
     private static void requireApiParameters(Map<String, String> query, Set<String> allowed) {
         if (!allowed.containsAll(query.keySet())) {
             throw new LocalApiServer.ApiException(400, "Unsupported query parameter.");
@@ -2289,7 +2357,11 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void ensureApiCanAct() {
-        if (remoteWorkspaceReplica != null || ioBusy || apiActionRunning || canvasMouseDown || fogDragging) {
+        ensureApiCanAct(false);
+    }
+
+    private void ensureApiCanAct(boolean allowRemote) {
+        if ((!allowRemote && remoteWorkspaceReplica != null) || ioBusy || apiActionRunning || canvasMouseDown || fogDragging) {
             throw new LocalApiServer.ApiException(409, "A DM operation is in progress.");
         }
         boolean modalDialog = javafx.stage.Window.getWindows().stream()
@@ -5731,6 +5803,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private LoadedProject prepareLoadedProject(DmProject loaded, Path file, LevelContext level,
                                                ImagePyramidStore.Viewport dm, ImagePyramidStore.Viewport player)
             throws IOException {
+        if (onlineController != null) onlineController.refreshEquipmentLights(loaded);
         centerUnsetCameras(loaded);
         ImagePyramidStore.PreparedImages images = ImagePyramidStore.shared().prepareProject(
                 loaded, file, dm, player, false, () -> false);
@@ -9988,7 +10061,8 @@ public class DungeonMasterMapToolApplication extends Application {
     /** True when moving these group keys can change persistent light reveals (free lights or tokens with a light). */
     private boolean movesFogLight(java.util.Collection<String> keys) {
         return keys.stream().anyMatch(key -> key.startsWith("light:")
-                || key.startsWith("token:") && findToken(keyId(key)) != null && findToken(keyId(key)).getLight() != null);
+                || key.startsWith("token:") && findToken(keyId(key)) != null
+                && (findToken(keyId(key)).getLight() != null || findToken(keyId(key)).getEquipmentLight() != null));
     }
 
     private void finishTokenDrag() {
@@ -10050,9 +10124,21 @@ public class DungeonMasterMapToolApplication extends Application {
             String mapId = multiLevelManifest != null ? multiLevelManifest.getId() : project.getId();
             items.add(onlinePanel.tokenControlMenu(mapId, token));
         }
+        items.addAll(tokenLightMenuItems(token));
+        items.add(new SeparatorMenuItem());
+        items.add(remove);
+        hideLightMenu();
+        activeLightMenu = new ContextMenu(items.toArray(new MenuItem[0]));
+        activeLightMenu.show(dmCanvas, screenX, screenY);
+    }
+
+    private java.util.List<MenuItem> tokenLightMenuItems(DmProject.TokenInstance token) {
+        String id = token.getId();
+        var items = new java.util.ArrayList<MenuItem>();
         DmProject.LightSource attached = token.getLight();
+        DmProject.LightSource equipment = token.getEquipmentLight();
         if (attached == null) {
-            MenuItem addLight = new MenuItem("Add light (torch)");
+            MenuItem addLight = new MenuItem(equipment == null ? "Add light (torch)" : "Add additional light (torch)");
             addLight.setOnAction(e -> addTokenLight(id));
             items.add(addLight);
         } else {
@@ -10060,11 +10146,21 @@ public class DungeonMasterMapToolApplication extends Application {
             lightMenu.getItems().addAll(lightMenuItems(attached, false));
             items.add(lightMenu);
         }
-        items.add(new SeparatorMenuItem());
-        items.add(remove);
-        hideLightMenu();
-        activeLightMenu = new ContextMenu(items.toArray(new MenuItem[0]));
-        activeLightMenu.show(dmCanvas, screenX, screenY);
+        if (equipment != null && Tuning.ONLINE_CHARACTER_LIGHT_CONTROLS.get()) {
+            Menu lightMenu = new Menu(attached == null ? "Light" : "Character light");
+            lightMenu.getItems().addAll(lightMenuItems(equipment, false));
+            MenuItem reset = new MenuItem("Reset character light");
+            reset.setOnAction(e -> {
+                try {
+                    setCharacterLight(equipment.getId(), null, "Reset character light");
+                } catch (IOException | IllegalArgumentException ex) {
+                    Dialogs.error(primaryStage, "Could not reset character light", ex.getMessage());
+                }
+            });
+            lightMenu.getItems().addAll(new SeparatorMenuItem(), reset);
+            items.add(lightMenu);
+        }
+        return items;
     }
 
     /** Quick HP / Stress marking for an adversary token, so the statblock does not need to be open. */
@@ -10782,9 +10878,9 @@ public class DungeonMasterMapToolApplication extends Application {
             revealMenu.getItems().add(item);
         }
 
-        Menu rangeMenu = new Menu("Range");
-        ToggleGroup rangeGroup = new ToggleGroup();
         double cell = project.getMap().getGrid().getPixelsPerCell();
+        Menu rangeMenu = new Menu("Range (" + lightValue(light.getRange() / cell) + " tiles)");
+        ToggleGroup rangeGroup = new ToggleGroup();
         for (double tiles : Tuning.lightMenuRanges()) {
             RadioMenuItem item = new RadioMenuItem((tiles == Math.floor(tiles) ? String.valueOf((int) tiles) : String.valueOf(tiles)) + " tiles");
             item.setToggleGroup(rangeGroup);
@@ -10793,7 +10889,9 @@ public class DungeonMasterMapToolApplication extends Application {
             rangeMenu.getItems().add(item);
         }
 
-        Menu flickerMenu = new Menu("Flicker");
+        var currentFlicker = light.getFlicker();
+        Menu flickerMenu = new Menu(currentFlicker == null || !currentFlicker.isEnabled() ? "Flicker (off)"
+                : "Flicker (" + lightValue(currentFlicker.getStrength()) + ", speed " + lightValue(currentFlicker.getSpeed()) + ")");
         ToggleGroup flickerGroup = new ToggleGroup();
         for (Tuning.Choice<double[]> preset : Tuning.lightMenuFlicker()) {
             String name = preset.name();
@@ -10819,7 +10917,7 @@ public class DungeonMasterMapToolApplication extends Application {
             flickerMenu.getItems().add(item);
         }
 
-        Menu colorMenu = new Menu("Color");
+        Menu colorMenu = new Menu("Color (" + light.getColor() + ")");
         ToggleGroup colorGroup = new ToggleGroup();
         for (Tuning.Choice<String> option : Tuning.lightMenuColors()) {
             String color = option.value();
@@ -10832,7 +10930,7 @@ public class DungeonMasterMapToolApplication extends Application {
             colorMenu.getItems().add(item);
         }
 
-        Menu brightnessMenu = new Menu("Brightness");
+        Menu brightnessMenu = new Menu("Brightness (" + lightValue(light.getIntensity() * 100) + "%)");
         ToggleGroup brightnessGroup = new ToggleGroup();
         for (Tuning.Choice<Double> option : Tuning.lightMenuBrightness()) {
             double value = option.value();
@@ -10855,6 +10953,10 @@ public class DungeonMasterMapToolApplication extends Application {
             items.add(remove);
         }
         return items;
+    }
+
+    private static String lightValue(double value) {
+        return value == Math.rint(value) ? Long.toString((long) value) : Double.toString(value);
     }
 
     private void showOverlayContextMenu(DmProject.OverlayShape shape, double screenX, double screenY) {
@@ -10896,8 +10998,80 @@ public class DungeonMasterMapToolApplication extends Application {
         DmProject.LightSource before = cloneLight(light);
         DmProject.LightSource after = cloneLight(light);
         mutator.accept(after);
+        if (equipmentLightToken(id) != null) {
+            try {
+                setCharacterLight(id, dmmt.online.Campaign.ActorLightSettings.from(after,
+                        project.getMap().getGrid().getPixelsPerCell()), label);
+            } catch (IOException | IllegalArgumentException ex) {
+                Dialogs.error(primaryStage, "Could not change character light", ex.getMessage());
+            }
+            return;
+        }
         executeWithFogHistory(label, () -> applyLightState(after), () -> applyLightState(before));
         status(label + ".");
+    }
+
+    private DmProject.TokenInstance equipmentLightToken(String lightId) {
+        return project == null ? null : project.getTokens().stream()
+                .filter(token -> token.getActorId() != null && token.getCampaignId() != null
+                        && token.getEquipmentLight() != null && lightId.equals(token.getEquipmentLight().getId()))
+                .findFirst().orElse(null);
+    }
+
+    private void setCharacterLight(String lightId, dmmt.online.Campaign.ActorLightSettings settings, String label) throws IOException {
+        var token = equipmentLightToken(lightId);
+        if (token == null) throw new IllegalArgumentException("This token no longer has an equipped character light.");
+        if (remoteWorkspaceReplica != null) {
+            if (!remoteEditsReady() || remoteWorkspaceGestureInProgress() || remoteOperationLink == null)
+                throw new IOException("Wait for host confirmation and finish the current edit before changing character lights.");
+            var mapper = dmmt.service.JsonMappers.create();
+            var payload = mapper.createObjectNode().put("context", remoteWorkspaceReplica.accepted().contextId().toString())
+                    .put("lightId", lightId);
+            payload.set("before", mapper.valueToTree(dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(),
+                    project.getMap().getGrid().getPixelsPerCell())));
+            payload.set("after", mapper.valueToTree(settings));
+            remoteOperationLink.command("actorLights", "update", payload).whenComplete((reply, failure) -> Platform.runLater(() -> {
+                if (failure != null) reportRemoteError(new IOException("Could not change character light.", failure));
+                else status(label + ".");
+            }));
+            return;
+        }
+        if (onlineController == null) throw new IllegalArgumentException("Open Online Play before editing character lights.");
+        String campaignId = token.getCampaignId(), actorId = token.getActorId();
+        var previous = onlineController.actorLightSettings(campaignId, actorId);
+        DmProject players = onlinePlayerMap == null ? null : onlinePlayerMap.project();
+        FogMask.Snapshot playerBefore = players == null || players == project || players.getFog().getMask() == null
+                ? null : players.getFog().getMask().snapshot();
+        var playerAfter = new java.util.concurrent.atomic.AtomicReference<FogMask.Snapshot>();
+        try {
+            executeWithFogHistory(label, () -> {
+                applyCharacterLight(campaignId, actorId, settings);
+                if (playerBefore != null) {
+                    if (playerAfter.get() == null) playerAfter.set(players.getFog().getMask().snapshot());
+                    else restoreCharacterLightPlayerFog(players, playerAfter.get());
+                }
+            }, () -> {
+                applyCharacterLight(campaignId, actorId, previous);
+                if (playerBefore != null) restoreCharacterLightPlayerFog(players, playerBefore);
+            });
+        } catch (java.io.UncheckedIOException ex) {
+            throw ex.getCause();
+        }
+        status(label + ". Applies to every token for this character.");
+    }
+
+    private void restoreCharacterLightPlayerFog(DmProject players, FogMask.Snapshot snapshot) {
+        players.getFog().getMask().restore(snapshot);
+        if (onlinePlayerMap != null && players == onlinePlayerMap.project())
+            onlinePlayerLighting.markPersistentRevealsApplied(players);
+    }
+
+    private void applyCharacterLight(String campaignId, String actorId, dmmt.online.Campaign.ActorLightSettings settings) {
+        try {
+            onlineController.setActorLightSettings(campaignId, actorId, settings);
+        } catch (IOException | IllegalArgumentException ex) {
+            throw new java.io.UncheckedIOException(ex instanceof IOException io ? io : new IOException(ex.getMessage(), ex));
+        }
     }
 
     private void applyLightState(DmProject.LightSource state) {
@@ -11680,9 +11854,23 @@ public class DungeonMasterMapToolApplication extends Application {
                 updateOnlineMapControls();
                 if (mapBrowser != null) mapBrowser.updateCurrentMap();
             }
+            @Override public void actorLightSettingsChanged(String campaignId, String actorId,
+                                                           dmmt.online.Campaign.ActorLightSettings settings) {
+                if (onlinePanel != null) onlinePanel.actorLightSettingsChanged(campaignId, actorId, settings);
+            }
+            @Override public void equipmentLightRevealChanged(DmProject changedProject, String lightId) {
+                if (changedProject == project) lightingEngine.invalidatePersistentReveal(lightId);
+                if (onlinePlayerMap != null && changedProject == onlinePlayerMap.project())
+                    onlinePlayerLighting.invalidatePersistentReveal(lightId);
+            }
         });
         onlineController.setCompendiumDirectory(() -> AppSettings.resolveConfiguredFolder(preferences.getFile(),
                 Tuning.ONLINE_DAGGERHEART_DIR.get(), "dmmap-daggerheart"));
+        try {
+            onlineController.refreshEquipmentLights(project);
+        } catch (IOException | IllegalArgumentException ex) {
+            statusFailure("Could not refresh character lights: " + ex.getMessage(), ex);
+        }
         onlinePanel = new dmmt.ui.OnlinePlayPanel(onlineController, new dmmt.ui.OnlinePlayPanel.Actions() {
             @Override public void rosterChanged(List<dmmt.online.OnlineSessionServer.RosterEntry> entries) {
                 if (connectedPlayersOverlay != null) {
@@ -11759,9 +11947,9 @@ public class DungeonMasterMapToolApplication extends Application {
                 .sizeTiles(definition.getSizeTiles())
                 .actorId(actor.getId()).campaignId(campaign.getId()).build();
         try {
-            onlineController.inheritActorConditions(campaign, token);
+            onlineController.inheritActorConditions(campaign, token, project.getMap().getGrid().getPixelsPerCell());
         } catch (IOException | IllegalArgumentException ex) {
-            status("Could not place actor: could not load character conditions: " + ex.getMessage());
+            status("Could not place actor: could not load character conditions or lights: " + ex.getMessage());
             return;
         }
         executeWithHistory("Place actor", () -> applyTokenState(token.getId(), token),
@@ -12889,6 +13077,18 @@ public class DungeonMasterMapToolApplication extends Application {
                 store, cache.resolve("audio"), workerExecutor, Platform::runLater, this::status);
         audio.configureSettings(preferences);
         saveHost.operations().register("audio", audio);
+        saveHost.operations().register("actorLights", new dmmt.remote.RemoteActorLights(
+                () -> saveHost.state().contextId(), (lightId, expected, settings) -> {
+                    finishNudge();
+                    flushRemoteWorkspaceCommit();
+                    if (stopping || ioBusy || remoteCommitPending || remoteWorkspaceGestureInProgress() || remoteModalShowing())
+                        throw new IOException("The host is finishing an edit; wait and reopen the token menu.");
+                    var token = equipmentLightToken(lightId);
+                    if (token == null || !expected.equals(dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(),
+                            project.getMap().getGrid().getPixelsPerCell())))
+                        throw new IOException("The character light changed; reopen the token menu.");
+                    setCharacterLight(lightId, settings, "Change character light");
+                }));
         saveHost.operations().register("workspace", new dmmt.remote.RemoteOperations.Endpoint() {
             @Override public java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode> query(
                     String action, com.fasterxml.jackson.databind.JsonNode payload) {
@@ -13192,10 +13392,18 @@ public class DungeonMasterMapToolApplication extends Application {
             status("Nothing to undo.");
             return;
         }
-        HistoryAction action = undoStack.pop();
-        historyVersion++;
+        HistoryAction action = undoStack.peek();
         HistoryFeedback.Snapshot before = HistoryFeedback.capture(project, renderer.isWallLayerVisible());
-        action.undo.run();
+        try {
+            action.undo.run();
+        } catch (java.io.UncheckedIOException ex) {
+            LOG.error("Could not undo character light change", ex);
+            if (applyingRemoteWorkspace) throw ex;
+            status("Could not undo " + action.label + ": " + ex.getCause().getMessage());
+            return;
+        }
+        undoStack.pop();
+        historyVersion++;
         historyFeedback.show(before, HistoryFeedback.capture(project, renderer.isWallLayerVisible()), System.nanoTime());
         redoStack.push(action);
         requestRemoteWorkspaceCommit();
@@ -13218,10 +13426,18 @@ public class DungeonMasterMapToolApplication extends Application {
             status("Nothing to redo.");
             return;
         }
-        HistoryAction action = redoStack.pop();
-        historyVersion++;
+        HistoryAction action = redoStack.peek();
         HistoryFeedback.Snapshot before = HistoryFeedback.capture(project, renderer.isWallLayerVisible());
-        action.redo.run();
+        try {
+            action.redo.run();
+        } catch (java.io.UncheckedIOException ex) {
+            LOG.error("Could not redo character light change", ex);
+            if (applyingRemoteWorkspace) throw ex;
+            status("Could not redo " + action.label + ": " + ex.getCause().getMessage());
+            return;
+        }
+        redoStack.pop();
+        historyVersion++;
         historyFeedback.show(before, HistoryFeedback.capture(project, renderer.isWallLayerVisible()), System.nanoTime());
         undoStack.push(action);
         requestRemoteWorkspaceCommit();

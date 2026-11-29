@@ -26,6 +26,12 @@ const MIN_FRAME_MS = 33;
 const HEAVY_MOVE_INTERVAL_MS = 66;
 const MOVE_TICK_MS = 50;
 
+function attachedLightTokenId(lightId: string): string | null {
+  if (lightId.startsWith('token-light-')) return lightId.slice('token-light-'.length);
+  if (lightId.startsWith('equipment-torch-')) return lightId.slice('equipment-torch-'.length);
+  return null;
+}
+
 export function canvasBackingScale(devicePixelRatio: number, lowResource = false): number {
   if (lowResource) return 1;
   return Math.max(1, Math.min(2, Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1));
@@ -145,7 +151,7 @@ export class MapView {
   private inFlight = 0;
   private lastFrame = 0;
   private lastVision = 0;
-  private movingPolys = new Map<string, { time: number; range: number; poly: Polygon }>();
+  private movingPolys = new Map<string, { time: number; range: number; castsShadows?: boolean; poly: Polygon }>();
   private tintScratch: TintScratch = { size: 0, total: new Float32Array(0), red: new Float32Array(0), green: new Float32Array(0), blue: new Float32Array(0) };
   private tintKey = '';
   private tintTime = 0;
@@ -986,8 +992,8 @@ export class MapView {
     const dragged = d?.kind === 'token' && d.token ? d.token : null;
     const tokens = new Map(s.tokens.map(t => [t.id, t]));
     return s.lights.map((l) => {
-      if (!l.id.startsWith('token-light-')) return l;
-      const id = l.id.slice('token-light-'.length);
+      const id = attachedLightTokenId(l.id);
+      if (id === null) return l;
       const p = dragged?.id === id ? dragged : (shown ? this.shown.get(id) : undefined) ?? tokens.get(id);
       return p && (p.x !== l.x || p.y !== l.y) ? { ...l, x: p.x, y: p.y } : l;
     });
@@ -1010,18 +1016,20 @@ export class MapView {
     this.moving = this.motion.animating;
   }
 
-  private lightPolygon(l: { id: string; x: number; y: number; range: number }): Polygon {
-    const key = `${l.id}:${l.x},${l.y},${l.range}`;
+  private lightPolygon(l: { id: string; x: number; y: number; range: number; castsShadows?: boolean }): Polygon {
+    const castsShadows = l.castsShadows !== false;
+    const key = `${l.id}:${l.x},${l.y},${l.range},${castsShadows}`;
     let p = this.lightPolys.get(key);
     if (!p) {
       // A token light changes position every frame while it moves; recompute its shadows only at a reduced rate.
-      const recent = l.id.startsWith('token-light-') && this.motionActive() ? this.movingPolys.get(l.id) : undefined;
+      const recent = attachedLightTokenId(l.id) !== null && this.motionActive() ? this.movingPolys.get(l.id) : undefined;
       const now = performance.now();
-      if (recent && recent.range === l.range && now - recent.time < HEAVY_MOVE_INTERVAL_MS) return recent.poly;
+      if (recent && recent.range === l.range && (recent.castsShadows !== false) === castsShadows
+          && now - recent.time < HEAVY_MOVE_INTERVAL_MS) return recent.poly;
       if (this.lightPolys.size > 400) this.lightPolys.clear();
-      p = computeVisibility(l.x, l.y, l.range, this.segmentsCache);
+      p = computeVisibility(l.x, l.y, l.range, castsShadows ? this.segmentsCache : []);
       this.lightPolys.set(key, p);
-      this.movingPolys.set(l.id, { time: now, range: l.range, poly: p });
+      this.movingPolys.set(l.id, { time: now, range: l.range, castsShadows, poly: p });
     }
     return p;
   }
@@ -1059,7 +1067,10 @@ export class MapView {
       const dark = s.lighting.ambient < 0.5;
       const mineIds = new Set(mine.map((t) => t.id));
       // Lights attached to another player's token must not clear fog for this player.
-      const revealsForMe = (id: string): boolean => !id.startsWith('token-light-') || mineIds.has(id.slice('token-light-'.length));
+      const revealsForMe = (id: string): boolean => {
+        const tokenId = attachedLightTokenId(id);
+        return tokenId === null || mineIds.has(tokenId);
+      };
       const polygons = this.liveLights(s)
         .filter((l) => l.on && (dmControlled ? l.revealMode === 'WHILE_LIT' && revealsForMe(l.id) : dark))
         .map((l) => this.lightPolygon(l));

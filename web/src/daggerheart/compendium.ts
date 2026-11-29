@@ -304,6 +304,10 @@ export function syncPairedEquipment(c: CharacterSheet, previous?: Pick<Character
         weapon.automation ??= {};
         weapon.automation.tokenLight = weaponEntry.automation.tokenLight;
       }
+      if (weaponEntry.automation?.tokenLightSettings && !weapon.automation?.tokenLightSettings) {
+        weapon.automation ??= {};
+        weapon.automation.tokenLightSettings = structuredClone(weaponEntry.automation.tokenLightSettings);
+      }
     }
     left = held - target;
     for (const list of [c.carriedWeapons, c.activeWeapons]) {

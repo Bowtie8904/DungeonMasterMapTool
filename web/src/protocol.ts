@@ -29,6 +29,8 @@ export interface Light {
   y: number;
   range: number;
   brightness: number;
+  /** Missing on older hosts; defaults to wall blocking. */
+  castsShadows?: boolean;
   revealMode?: 'PERSISTENT' | 'WHILE_LIT' | 'NONE';
   color?: string;
   on: boolean;

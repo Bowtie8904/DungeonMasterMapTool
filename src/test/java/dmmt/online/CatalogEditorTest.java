@@ -47,6 +47,19 @@ class CatalogEditorTest {
     }
 
     @Test
+    void rejectsInvalidEquippedLightSettingsWithAnActionableCatalogError() throws Exception {
+        var catalog = file("""
+                [{"id":"torch","name":"Torch","automation":{"tokenLight":"torch","tokenLightSettings":{"rangeTiles":6}}}]
+                """);
+        assertDoesNotThrow(() -> CatalogEditor.validate(catalog, "items"));
+        var settings = (ObjectNode) catalog.path("entries").get(0).path("automation").path("tokenLightSettings");
+        settings.put("rangeTiles", -1);
+        var rejected = assertThrows(CatalogEditor.Rejected.class, () -> CatalogEditor.validate(catalog, "items"));
+        assertEquals(400, rejected.status());
+        assertTrue(rejected.getMessage().contains("tokenLightSettings.rangeTiles"));
+    }
+
+    @Test
     void editsAndCreatesInTheActualJsonPreservingOtherDataAndRejectingStaleDrafts() throws Exception {
         ObjectNode original = file(""" 
                 [{"id":"one","name":"One","text":"Old","extra":{"keep":42}},{"id":"two","name":"Two","text":"Untouched"}]
