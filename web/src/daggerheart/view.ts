@@ -7,7 +7,7 @@ import { chooseActionAmount } from './amount-view';
 import { chooseSpecialCard, type SpecialCardChoice } from './special-card-view';
 import {
   Advantage, Armor, CharacterSheet, DomainCard, Feature, InventoryItem, Spell, Track, TRAIT_ACTIONS, TRAIT_ORDER, TraitName, Weapon,
-  dualityExpression, handsUsed, ignoresWeaponBurden, multiclassesOf, shortTrait, signed, tierOf,
+  dualityExpression, handsUsed, ignoresWeaponBurden, multiclassesOf, signed, tierOf,
 } from './data';
 import {
   ActionDef, ActiveEffect, Automation, RollBonus, StatSource, activeFeatures, activeWeapons, actionBlocker, actionCost, addEffect, asksSpellcastRoll, consumeBonus, costText,
@@ -199,7 +199,7 @@ export function pips(track: Track, kind: string, color: string, round = false, o
 const tag = (text: string, cls = '') => el('span', { class: `tag ${cls}`.trim() }, text);
 
 function weaponBadges(w: Weapon): HTMLElement {
-  return el('div', { class: 'badges' }, tag(w.damageType, w.damageType), tag(w.slot), tag(shortTrait(w.trait)), tag(w.range), tag(w.damage), tag(`${w.hands}H`), tag(`T${w.tier}`));
+  return el('div', { class: 'badges' }, tag(w.damageType, w.damageType), tag(w.slot), tag(w.trait), tag(w.range), tag(w.damage), tag(`${w.hands}H`), tag(`T${w.tier}`));
 }
 
 function armorBadges(a: Armor): HTMLElement {
@@ -2098,9 +2098,10 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       gold.querySelectorAll('.qty button').forEach(b => b.addEventListener('click', () => { transfer.disabled = c.gold <= 0; }));
       gold.append(transfer);
     }
-    const rows = c.inventory.map((i) => {
+    const items = [...c.inventory].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+    const rows = items.map((i) => {
       const grade = rarityGrade(cachedInventoryRarity(i));
-      const name = el('div', { class: 'loot-name' }, el('b', {}, gradedItemName(i, grade, INVENTORY_ITEM_ICONS[i.type])), tag(i.type));
+      const name = el('div', { class: 'loot-name' }, el('b', {}, gradedItemName(i, grade, INVENTORY_ITEM_ICONS[i.type])));
       const description = i.note ? el('div', { class: 'loot-description muted' }, i.note) : null;
       const row = share(el('tr', {},
         el('td', {}, name, ...(description ? [description] : [])),
@@ -2111,7 +2112,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       if (description) {
         const key = `${i.name}\n${i.note}`;
         const toggle = el('button', { type: 'button', class: 'loot-description-toggle' }, gradedItemName(i, grade, INVENTORY_ITEM_ICONS[i.type]));
-        name.replaceChildren(toggle, tag(i.type));
+        name.replaceChildren(toggle);
         row.classList.add('loot-expandable');
         const paint = () => {
           const expanded = expandedDescriptions.has(key);
@@ -2133,7 +2134,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       }
       return row;
     });
-    const search = inventorySearch('loot', rows.map((node, i) => ({ node, text: `${c.inventory[i].name} ${c.inventory[i].note ?? ''}` })));
+    const search = inventorySearch('loot', rows.map((node, i) => ({ node, text: `${items[i].name} ${items[i].note ?? ''}` })));
     const addItem = iconButton('add', 'Add custom item', addCustomItem);
     addItem.classList.add('share-icon', 'add-custom-item');
     return el(

@@ -9,3 +9,5 @@ Online Play lets the DM host a browser session for players. It is separate from 
 Players on the same local network can connect using the address shown by the app. For players outside the network, use a trusted VPN or a secure tunnel to the configured Online Play port. For example, Cloudflare Tunnel can forward to `http://localhost:<port>`; the port is set by `online.port`. Do not expose an unprotected session or forward the port directly from your router.
 
 Online Play is an optional browser interface, not video streaming. Players connect to the host's session while the desktop app remains in control of the game. See [settings](SETTINGS.md#online-play) for server and player preferences, or [DM Link](DM_LINK.md) for remote desktop control.
+
+On the character sheet, the **Loot** tab lists inventory items alphabetically and can be searched by name or description. Weapon traits are written out in full in **Equipment**.

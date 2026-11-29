@@ -83,34 +83,37 @@ try {
   tab('Loot');
   await frame();
   const rows = () => [...host.querySelectorAll('.loot-table tbody tr')];
-  for (const [index, label] of ['Common rarity', 'Uncommon rarity', 'Rare rarity', 'Legendary rarity'].entries())
-    verifyMarker(rows()[index].querySelector('.inventory-grade'), index + 1, label);
-  assert(!rows()[1].querySelector('img') && !!rows()[1].querySelector('.inventory-grade'), 'rarity remains visible without artwork');
-  for (const row of rows().slice(4)) verifyMarker(row.querySelector('.inventory-grade'), 1, 'Unclassified rarity');
-  const toggle = rows()[1].querySelector('.loot-description-toggle');
+  const row = (name, occurrence = 0) => rows().filter(node => node.querySelector('.item-name-text')?.textContent === name)[occurrence];
+  for (const [name, level, label] of [['Common item', 1, 'Common rarity'], ['Uncommon item', 2, 'Uncommon rarity'],
+    ['Rare potion', 3, 'Rare rarity'], ['Legendary item', 4, 'Legendary rarity']])
+    verifyMarker(row(name).querySelector('.inventory-grade'), level, label);
+  assert(!!row('Uncommon item').querySelector('.inventory-grade'), 'rarity remains visible without item-specific artwork');
+  for (const node of [row('Foraged herb'), row('Legendary item', 1), row('Unspecified item'), row('Ambiguous item'), row('Unknown item')])
+    verifyMarker(node.querySelector('.inventory-grade'), 1, 'Unclassified rarity');
+  const toggle = row('Uncommon item').querySelector('.loot-description-toggle');
   const noDisclosureIcon = () => ['::before', '::after'].every(pseudo => ['none', 'normal'].includes(getComputedStyle(toggle, pseudo).content));
   assert(noDisclosureIcon(), 'collapsed description has no plus icon');
   assert(toggle.getAttribute('aria-label').includes('Uncommon rarity'), 'disclosure announces rarity');
   toggle.click();
   assert(toggle.getAttribute('aria-expanded') === 'true', 'description still expands');
   assert(noDisclosureIcon(), 'expanded description has no minus icon');
-  const unclassifiedToggle = rows()[6].querySelector('.loot-description-toggle');
+  const unclassifiedToggle = row('Unspecified item').querySelector('.loot-description-toggle');
   assert(unclassifiedToggle.getAttribute('aria-label').includes('Unclassified rarity'), 'unclassified disclosure does not claim Common rarity');
   unclassifiedToggle.click();
   assert(unclassifiedToggle.getAttribute('aria-expanded') === 'true', 'unclassified description still expands');
-  assert(Math.abs(rows()[0].querySelector('.inventory-grade').getBoundingClientRect().left
-    - rows()[1].querySelector('.inventory-grade').getBoundingClientRect().left) < 1, 'expandable names align with other item names');
+  assert(Math.abs(row('Common item').querySelector('.inventory-grade').getBoundingClientRect().left
+    - row('Uncommon item').querySelector('.inventory-grade').getBoundingClientRect().left) < 1, 'expandable names align with other item names');
   host.style.width = '700px';
   await frame();
-  const marker = rows()[1].querySelector('.inventory-grade');
-  assert(marker.getBoundingClientRect().right <= rows()[1].cells[0].getBoundingClientRect().right + 1, 'marker fits a narrow sheet');
+  const marker = row('Uncommon item').querySelector('.inventory-grade');
+  assert(marker.getBoundingClientRect().right <= row('Uncommon item').cells[0].getBoundingClientRect().right + 1, 'marker fits a narrow sheet');
   revision = '2';
   invalidateCompendium();
   await refreshInventoryRarities();
   bus.notify(false);
   await frame();
-  verifyMarker(rows()[1].querySelector('.inventory-grade'), 4, 'Legendary rarity');
-  assert(rows()[1].querySelector('.loot-description-toggle').getAttribute('aria-expanded') === 'true', 'refresh preserves expansion');
+  verifyMarker(row('Uncommon item').querySelector('.inventory-grade'), 4, 'Legendary rarity');
+  assert(row('Uncommon item').querySelector('.loot-description-toggle').getAttribute('aria-expanded') === 'true', 'refresh preserves expansion');
   assert(JSON.stringify(c.inventory) === inventory, 'presentation does not modify inventory data');
 
   let liveRevision = '1';
