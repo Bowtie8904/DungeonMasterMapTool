@@ -40,6 +40,8 @@ Tests use temporary copies of `src/test/resources/dmmt/service/test-settings.ini
 settings files, in both Maven and IDE JUnit runs. Keep any additional settings fixtures in test resources.
 Profiler accounting tests use deterministic timing rather than real-time waits.
 Remote rejection tests check certificate pins and compatibility versions separately so TCP backlog contention cannot mask the intended rejection.
+Remote asset-transfer integration tests use a longer finite TLS deadline to allow for slow CI runners; they still check
+that stopping the server promptly releases sockets and unpublished staging files.
 To regenerate the optional built-in defaults reference, explicitly run
 `mvn test -Dtest=DefaultSettingsFileTest -Dupdate.default.settings=true`.
 

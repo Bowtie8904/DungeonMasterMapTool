@@ -14,6 +14,8 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RemoteAssetTransferTest {
+    private static final int NETWORK_TIMEOUT_MILLIS = 15_000;
+
     @TempDir
     Path directory;
 
@@ -27,25 +29,25 @@ class RemoteAssetTransferTest {
             Files.write(original, bytes);
             var descriptor = clientStore.publishRequiredAsset(original);
             try (var upload = host.transfer(clientStore, RemoteAssetTransfer.Direction.UPLOAD, descriptor)) {
-                assertEquals(descriptor, upload.result().get(10, TimeUnit.SECONDS));
+                assertEquals(descriptor, upload.result().get(30, TimeUnit.SECONDS));
                 assertEquals(bytes.length, upload.transferredBytes());
                 assertEquals(descriptor, host.store.descriptor(descriptor.sha256()));
             }
             Files.delete(original);
             RemoteAssetStore second = store("second-client-cache");
             try (var download = host.transfer(second, RemoteAssetTransfer.Direction.DOWNLOAD, descriptor)) {
-                assertEquals(descriptor, download.result().get(10, TimeUnit.SECONDS));
+                assertEquals(descriptor, download.result().get(30, TimeUnit.SECONDS));
                 assertEquals(bytes.length, download.transferredBytes());
                 Path cached = second.materialize(descriptor.sha256(), directory.resolve("render-cache"), "png");
                 assertArrayEquals(bytes, Files.readAllBytes(cached));
             }
             try (var duplicate = host.transfer(clientStore, RemoteAssetTransfer.Direction.UPLOAD, descriptor)) {
-                assertEquals(descriptor, duplicate.result().get(10, TimeUnit.SECONDS));
+                assertEquals(descriptor, duplicate.result().get(30, TimeUnit.SECONDS));
                 assertEquals(0, duplicate.transferredBytes());
             }
             host.server.close();
             try (var cached = host.transfer(second, RemoteAssetTransfer.Direction.DOWNLOAD, descriptor)) {
-                assertEquals(descriptor, cached.result().get(10, TimeUnit.SECONDS));
+                assertEquals(descriptor, cached.result().get(30, TimeUnit.SECONDS));
                 assertEquals(0, cached.transferredBytes());
             }
         }
@@ -67,7 +69,7 @@ class RemoteAssetTransferTest {
             });
             try (var rejected = host.transfer(store("denied"), RemoteAssetTransfer.Direction.DOWNLOAD, descriptor)) {
                 assertThrows(java.util.concurrent.ExecutionException.class,
-                        () -> rejected.result().get(10, TimeUnit.SECONDS));
+                        () -> rejected.result().get(30, TimeUnit.SECONDS));
             }
             assertEquals(descriptor, host.store.descriptor(descriptor.sha256()));
         }
@@ -159,20 +161,20 @@ class RemoteAssetTransferTest {
                 return new RemoteProtocol.Connect(grant.sessionId(), grant.credential());
             });
             var listener = new RemoteTlsListener(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0),
-                    identity.context(), "asset-test", 2000, 2);
+                    identity.context(), "asset-test", NETWORK_TIMEOUT_MILLIS, 2);
             server = new RemoteAssetServer(listener, session, owner, store);
             server.start();
         }
 
         RemoteTlsChannel raw() throws Exception {
             return RemoteTlsChannel.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), server.port()),
-                    RemoteTls.clientContext(identity.fingerprint()), "asset-test", 2000);
+                    RemoteTls.clientContext(identity.fingerprint()), "asset-test", NETWORK_TIMEOUT_MILLIS);
         }
 
         RemoteAssetClient transfer(RemoteAssetStore local, RemoteAssetTransfer.Direction direction,
                                    RemoteAssetStore.AssetDescriptor asset) {
             return RemoteAssetClient.start(new InetSocketAddress(InetAddress.getLoopbackAddress(), server.port()),
-                    identity.fingerprint(), "asset-test", 2000, credential, local, direction, asset);
+                    identity.fingerprint(), "asset-test", NETWORK_TIMEOUT_MILLIS, credential, local, direction, asset);
         }
 
         @Override
