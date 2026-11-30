@@ -1,0 +1,82 @@
+{
+  "format": "dmmap-daggerheart",
+  "version": 2,
+  "category": "classes",
+  "label": "Example classes",
+  "attribution": { "fixture": true },
+  "entries": [{
+    "id": "trail-guide",
+    "name": "Trail Guide",
+    "kind": "class",
+    "domains": ["Sage", "Valor"],
+    "startingHp": 6,
+    "startingEvasion": 10,
+    "features": [{
+      "name": "Resolve",
+      "text": "An original fixture for resource, cost, limit and roll contracts.",
+      "_catalogFeatureId": "stable-resolve",
+      "automation": {
+        "texts": { "reportTitle": "{source} - {label}" },
+        "notes": ["Confirm situational prerequisites at the table."],
+        "rules": [{
+          "id": "limits",
+          "trigger": { "type": "passive" },
+          "steps": [
+            { "type": "counter", "id": "source", "max": 1, "per": "rest" },
+            { "type": "counter", "id": "option-guide-die", "max": 2, "per": "longRest" }
+          ]
+        }, {
+          "id": "resources",
+          "trigger": { "type": "passive" },
+          "steps": [{ "type": "resource", "id": "resolve", "label": "Resolve", "initial": 3, "max": 10 }]
+        }, {
+          "id": "modifiers-0",
+          "trigger": { "type": "passive" },
+          "steps": [{ "type": "modify", "stat": "evasion", "value": { "expr": "actor.tier" } }]
+        }, {
+          "id": "conditionalModifiers-0",
+          "trigger": { "type": "passive" },
+          "condition": { "expr": "(loadoutCount(\"Sage\") >= 3)" },
+          "steps": [{ "type": "modify", "stat": "thresholds", "value": { "expr": "actor.stats.proficiency" } }]
+        }, {
+          "id": "action-mend",
+          "label": "Mend",
+          "trigger": { "type": "action", "timing": "action", "visibility": "sheet" },
+          "steps": [
+            { "type": "spend", "resource": { "track": "hope" }, "amount": 1 },
+            { "type": "roll", "dice": { "count": 1, "sides": 4, "bonus": 1 }, "as": "stepRoll0" },
+            { "type": "change", "operation": "clear", "resource": { "track": "hp" }, "amount": { "expr": "max(0, results.stepRoll0.total)" } },
+            { "type": "change", "operation": "gain", "resource": { "resource": "resolve" }, "amount": 2 }
+          ]
+        }, {
+          "id": "action-release",
+          "label": "Release resolve",
+          "trigger": { "type": "action", "timing": "action", "visibility": "sheet" },
+          "steps": [
+            { "type": "let", "as": "reportAmount", "value": { "expr": "max(0, resources[\"resolve\"]) * 2" } },
+            { "type": "spend", "resource": { "resource": "resolve" }, "amount": 1 },
+            { "type": "use", "counter": "source" },
+            { "type": "change", "operation": "clear", "resource": { "resource": "resolve" }, "amount": "all" },
+            { "type": "report", "text": "Released {amount} points.", "values": { "amount": { "expr": "max(0, results.reportAmount)" } } }
+          ]
+        }, {
+          "id": "option-guide-die",
+          "label": "Guide Die",
+          "description": "Only while guiding others.",
+          "trigger": { "type": "roll", "phase": "before", "on": "action", "activation": "optional", "audience": "self", "scope": "any", "defaultOn": false },
+          "steps": [
+            { "type": "rollModifier", "value": { "expr": "actor.base.proficiency" }, "dice": { "count": 1, "sides": { "expr": "actor.level >= 5 ? (8) : (6)" } } },
+            { "type": "spend", "resource": { "resource": "resolve" }, "amount": 1 },
+            { "type": "use", "counter": "option-guide-die" }
+          ]
+        }, {
+          "id": "trigger-regroup",
+          "label": "Regroup",
+          "trigger": { "type": "roll", "phase": "after", "on": "action", "activation": "optional", "audience": "self", "scope": "any" },
+          "condition": { "expr": "(loadoutCount(\"Sage\") >= 2) && (event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))" },
+          "steps": [{ "type": "change", "operation": "gain", "resource": { "resource": "resolve" }, "amount": 1 }]
+        }]
+      }
+    }]
+  }]
+}

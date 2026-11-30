@@ -1,0 +1,32 @@
+{
+  "format": "dmmap-daggerheart",
+  "version": 1,
+  "category": "consumables",
+  "label": "Example consumables",
+  "entries": [{
+    "id": "steady-draught",
+    "name": "Steady Draught",
+    "text": "An original fixture for temporary effects and stock consumption.",
+    "rarity": "Common",
+    "image": "/item-icons/lorc/standing-potion.svg",
+    "variantOf": "fixture-base",
+    "extra": { "preserve": [false, null, "text"] },
+    "automation": {
+      "actions": [{
+        "id": "drink",
+        "label": "Drink",
+        "texts": { "button": "Drink {item}", "report": ["{effects}"] },
+        "steps": [{
+          "op": "effect",
+          "effect": {
+            "name": "Steady",
+            "kind": "buff",
+            "until": "shortRest",
+            "text": "A temporary, replace-by-key bonus.",
+            "modifiers": [{ "stat": "evasion", "value": 1 }]
+          }
+        }]
+      }]
+    }
+  }]
+}

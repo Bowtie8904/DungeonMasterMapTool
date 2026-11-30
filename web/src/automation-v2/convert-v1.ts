@@ -1,0 +1,514 @@
+import { CatalogValidationError, isObject, pointer, reject } from './diagnostics';
+import { CATEGORIES, TRAITS, type Automation, type Catalog, type Category, type Dice, type Effect,
+  type Expression, type NumberValue, type ResourceRef, type RollTarget, type Rule, type Stat, type Step,
+  type Texts, type Trigger, type ValidationOptions } from './schema';
+import { requireEnvelope, validateCatalog } from './validate';
+import { validateTexts } from '../daggerheart/texts';
+
+type LegacyObject = Record<string, unknown>;
+const COMMON = ['id', 'label', 'description', 'texts', 'uses', 'usesSource', 'cost', 'steps',
+  'requiresResource', 'resourceEmpty', 'requiresEffect', 'excludesEffect', 'requiresFeature',
+  'excludesFeature', 'minimumHope', 'requiresZeroHope', 'loadoutDomain'];
+const WINDOWS = ['shortRest', 'longRest', 'rest', 'scene', 'session'] as const;
+const CORE = ['hp', 'stress', 'hope', 'armor'] as const;
+const STATS: readonly string[] = ['evasion', 'armorScore', 'majorThreshold', 'severeThreshold', 'thresholds',
+  'proficiency', 'loadoutMax', 'traits', ...TRAITS.map(trait => `trait.${trait}`)];
+
+function object(value: unknown, path: string, keys?: readonly string[]): LegacyObject {
+  if (!isObject(value)) reject(path, 'v1-shape', 'Expected an object');
+  if (keys) for (const key of Object.keys(value))
+    if (!keys.includes(key)) reject(pointer(path, key), 'v1-unsupported', `Unsupported v1 field "${key}"; no lossless conversion is defined`);
+  return value;
+}
+
+function array(value: unknown, path: string): unknown[] {
+  if (!Array.isArray(value)) reject(path, 'v1-shape', 'Expected an array');
+  return value;
+}
+
+function text(value: unknown, path: string, blank = false): string {
+  if (typeof value !== 'string' || !blank && !value.trim()) reject(path, 'v1-shape', 'Expected a nonblank string');
+  return value;
+}
+
+function numeric(value: unknown, path: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) reject(path, 'v1-shape', 'Expected a finite number');
+  return value;
+}
+
+function flag(value: unknown, path: string): boolean {
+  if (typeof value !== 'boolean') reject(path, 'v1-shape', 'Expected a boolean');
+  return value;
+}
+
+function oneOf<const T extends string>(value: unknown, options: readonly T[], path: string): T {
+  for (const option of options) if (value === option) return option;
+  return reject(path, 'v1-shape', `Expected one of ${JSON.stringify(options)}`);
+}
+
+function identifier(value: unknown, path: string): string {
+  const id = text(value, path);
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id))
+    reject(path, 'v1-id', 'Expected an ID of 1-128 letters, digits, underscores or hyphens, not a reserved name');
+  return id;
+}
+
+function expression(value: NumberValue): string { return typeof value === 'number' ? String(value) : value.expr; }
+function formula(expr: string): Expression { return { expr }; }
+function nonnegative(value: NumberValue, minimum = 0): NumberValue {
+  return typeof value === 'number' ? Math.max(minimum, value) : formula(`max(${minimum}, ${value.expr})`);
+}
+
+function texts(value: unknown, path: string): Texts {
+  const input = object(value, path);
+  const issues = validateTexts(input, path);
+  if (issues.length) reject(path, 'v1-text', issues[0]);
+  const result: Texts = {};
+  for (const key of ['button', 'blocked', 'chatButton', 'roll', 'reportTitle', 'name', 'option', 'optionNote', 'applied'] as const)
+    if (input[key] !== undefined) result[key] = text(input[key], pointer(path, key), true);
+  if (input.report !== undefined) result.report = array(input.report, `${path}/report`).map((line, i) => text(line, `${path}/report/${i}`, true));
+  return result;
+}
+
+class SourceConverter {
+  private readonly resources = new Set<string>();
+  private readonly counters: Step[] = [];
+  private readonly ids = new Set<string>();
+  private sourceLimit = false;
+
+  constructor(private readonly category?: Category) {}
+
+  convert(value: unknown, path: string): Automation {
+    const input = object(value, path, ['modifiers', 'conditionalModifiers', 'resources', 'uses', 'actions',
+      'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers', 'manual', 'texts']);
+    const result: Automation = { rules: [] };
+    if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
+    if (input.manual !== undefined)
+      result.notes = array(input.manual, `${path}/manual`).map((note, i) => text(note, `${path}/manual/${i}`, true));
+    if (input.resources !== undefined) {
+      const definitions = array(input.resources, `${path}/resources`).map((value, i) => {
+        const at = `${path}/resources/${i}`;
+        const definition = object(value, at, ['id', 'label', 'initial', 'max']);
+        const id = identifier(definition.id, `${at}/id`);
+        if (CORE.some(track => track === id.toLowerCase()))
+          reject(`${at}/id`, 'v1-ambiguous', `Resource "${id}" collides with a core track`);
+        if ([...this.resources].some(existing => existing.toLowerCase() === id.toLowerCase()))
+          reject(`${at}/id`, 'v1-ambiguous', `Duplicate or case-ambiguous resource "${id}"`);
+        this.resources.add(id);
+        return { definition, id, at };
+      });
+      const steps: Step[] = definitions.map(({ definition, id, at }) => {
+        const initial = this.amount(definition.initial, `${at}/initial`);
+        const step: Extract<Step, { type: 'resource' }> = { type: 'resource', id,
+          label: text(definition.label, `${at}/label`), initial: nonnegative(initial) };
+        if (definition.max !== undefined) {
+          step.max = nonnegative(this.amount(definition.max, `${at}/max`));
+          // v1 initializes through syncResources, which clamps to the declared cap.
+          if (typeof step.initial === 'number' && typeof step.max === 'number') step.initial = Math.min(step.initial, step.max);
+          else step.initial = formula(`min(${expression(step.initial)}, ${expression(step.max)})`);
+        }
+        return step;
+      });
+      result.rules.push({ id: 'resources', trigger: { type: 'passive' }, steps });
+    }
+    if (input.uses !== undefined) {
+      this.limit(input.uses, `${path}/uses`, 'source');
+      this.sourceLimit = true;
+    }
+    for (const key of ['modifiers', 'conditionalModifiers'] as const) {
+      if (input[key] === undefined) continue;
+      array(input[key], `${path}/${key}`).forEach((modifier, i) =>
+        result.rules.push(this.modifier(modifier, `${path}/${key}/${i}`, `${key}-${i}`)));
+    }
+    for (const key of ['actions', 'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers'] as const) {
+      if (input[key] === undefined) continue;
+      const kind = key.endsWith('Actions') || key === 'actions' ? 'action'
+        : key.endsWith('Options') ? 'option' : 'trigger';
+      array(input[key], `${path}/${key}`).forEach((action, i) =>
+        result.rules.push(this.action(action, `${path}/${key}/${i}`, kind)));
+    }
+    if (this.counters.length) result.rules.unshift({ id: 'limits', trigger: { type: 'passive' }, steps: this.counters });
+    return result;
+  }
+
+  private amount(value: unknown, path: string, report = false): NumberValue {
+    if (typeof value === 'number') return numeric(value, path);
+    const input = text(value, path).trim();
+    if (/^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(input)) return numeric(Number(input), path);
+    const match = /^([+-]?)@([\w-]+)$/.exec(input);
+    if (!match) reject(path, 'v1-expression', 'Expected a number or a supported single @value; v1 does not evaluate arithmetic expressions here');
+    const key = match[2].toLowerCase();
+    const values: Record<string, string> = {
+      level: 'actor.level', tier: 'actor.tier', fear: 'gm.fear', hope: 'actor.tracks.hope.current',
+      proficiency: 'actor.base.proficiency', spellcast: 'actor.base.spellcast',
+      total_proficiency: 'actor.stats.proficiency', total_spellcast: 'actor.stats.spellcast',
+      armor_available: 'actor.tracks.armor.available', armor_score: 'actor.stats.armorScore',
+    };
+    let expr: string;
+    const trait = TRAITS.find(trait => trait.toLowerCase() === key.replace(/^total_/, ''));
+    if (Object.hasOwn(values, key)) expr = values[key];
+    else if (trait) expr = `actor.${key.startsWith('total_') || report && input === `@${trait}` ? 'stats' : 'base'}.traits.${trait}`;
+    else if (key.startsWith('cards_') && key.length > 6) expr = `cardCount(${JSON.stringify(key.slice(6))})`;
+    else {
+      const id = [...this.resources].find(id => id === match[2])
+        ?? [...this.resources].find(id => id.toLowerCase() === key);
+      if (!id) reject(path, 'v1-reference', `Unknown @value "${match[2]}"; external resources require an explicit source binding before conversion`);
+      expr = `resources[${JSON.stringify(id)}]`;
+    }
+    return formula(match[1] === '-' ? `-(${expr})` : expr);
+  }
+
+  private resource(value: unknown, path: string): ResourceRef {
+    const id = text(value, path);
+    for (const track of CORE) if (id === track) return { track };
+    if (!this.resources.has(id))
+      reject(path, 'v1-reference', `Undeclared resource "${id}"; cross-source/global v1 pools cannot be silently made source-local`);
+    return { resource: id };
+  }
+
+  private customResource(value: unknown, path: string): string {
+    const ref = this.resource(value, path);
+    if (!('resource' in ref)) reject(path, 'v1-resource', 'This v1 field reads a custom pool, not a core track');
+    return ref.resource;
+  }
+
+  private dice(value: unknown, path: string, option = false): Dice {
+    const input = text(value, path).trim();
+    const match = /^(\d*|@tier|@fear)d(\d+)([+-]\d+)?$/i.exec(input);
+    if (!match || match[1].startsWith('@') && (!option || !['@tier', '@fear'].includes(match[1])))
+      reject(path, 'v1-dice', 'Supported dice are a single NdS pool with an optional integer bonus; roll options also support @tier/@fear counts');
+    const count = match[1].startsWith('@') ? nonnegative(this.amount(match[1], path)) : Number(match[1] || 1);
+    const sides = Number(match[2]);
+    if (sides < 2 || sides > 1000 || typeof count === 'number' && (count < 0 || count > 1000))
+      reject(path, 'v1-dice', 'Dice require 0-1000 dice and 2-1000 sides');
+    return { count, sides, ...(match[3] ? { bonus: Number(match[3]) } : {}) };
+  }
+
+  private scaledDice(input: LegacyObject, path: string, option = true): Dice | undefined {
+    if (input.dice === undefined) {
+      if (input.diceByLevel !== undefined) reject(`${path}/dice`, 'v1-ambiguous', 'Level-scaled dice require an explicit fallback');
+      return undefined;
+    }
+    const base = this.dice(input.dice, `${path}/dice`, option);
+    if (input.diceByLevel === undefined) return base;
+    const levels = object(input.diceByLevel, `${path}/diceByLevel`);
+    const entries = Object.entries(levels).map(([key, value]) => {
+      if (!/^(?:[1-9]|10)$/.test(key)) reject(pointer(`${path}/diceByLevel`, key), 'v1-level', 'Expected a level threshold from 1 to 10');
+      return { level: Number(key), dice: this.dice(value, pointer(`${path}/diceByLevel`, key), option) };
+    }).sort((a, b) => a.level - b.level);
+    const result = { ...base };
+    for (const entry of entries) for (const key of ['count', 'sides', 'bonus'] as const) {
+      const before = result[key] ?? 0;
+      const next = entry.dice[key] ?? 0;
+      if (expression(before) !== expression(next))
+        result[key] = formula(`actor.level >= ${entry.level} ? (${expression(next)}) : (${expression(before)})`);
+    }
+    return result;
+  }
+
+  private limit(value: unknown, path: string, id: string): void {
+    const input = object(value, path, ['max', 'per']);
+    const max = numeric(input.max, `${path}/max`);
+    if (!Number.isInteger(max) || max < 1 || max > 1000) reject(`${path}/max`, 'v1-bounds', 'Use limits must be integers from 1 to 1000');
+    this.counters.push({ type: 'counter', id, max, per: oneOf(input.per, WINDOWS, `${path}/per`) });
+  }
+
+  private gates(input: LegacyObject, path: string): string[] {
+    const conditions: string[] = [];
+    for (const [key, fn, negate] of [
+      ['requiresFeature', 'hasFeature', false], ['excludesFeature', 'hasFeature', true],
+      ['requiresEffect', 'hasEffect', false], ['excludesEffect', 'hasEffect', true],
+    ] as const) if (input[key] !== undefined)
+      conditions.push(`${negate ? '!' : ''}${fn}(${JSON.stringify(text(input[key], pointer(path, key)))})`);
+    for (const key of ['requiresResource', 'resourceEmpty'] as const) if (input[key] !== undefined) {
+      const id = this.customResource(input[key], pointer(path, key));
+      conditions.push(`resources[${JSON.stringify(id)}] ${key === 'requiresResource' ? '>' : '=='} 0`);
+    }
+    if (input.minimumHope !== undefined) conditions.push(`actor.tracks.hope.current >= ${numeric(input.minimumHope, `${path}/minimumHope`)}`);
+    if (input.requiresZeroHope !== undefined && flag(input.requiresZeroHope, `${path}/requiresZeroHope`))
+      conditions.push('actor.tracks.hope.current == 0');
+    if (input.loadoutDomain !== undefined) {
+      const gate = object(input.loadoutDomain, `${path}/loadoutDomain`, ['domain', 'min']);
+      const min = numeric(gate.min, `${path}/loadoutDomain/min`);
+      if (!Number.isInteger(min) || min < 0) reject(`${path}/loadoutDomain/min`, 'v1-bounds', 'Domain count must be a nonnegative integer');
+      conditions.push(`loadoutCount(${JSON.stringify(text(gate.domain, `${path}/loadoutDomain/domain`))}) >= ${min}`);
+    }
+    return conditions;
+  }
+
+  private rollTarget(value: unknown, path: string): RollTarget {
+    const target = text(value, path);
+    const simple = ['any', 'duality', 'trait', 'action', 'reaction', 'attack', 'damage', 'spellcast'] as const;
+    for (const entry of simple) if (target === entry) return entry;
+    for (const trait of TRAITS) if (target === `trait:${trait}`) return `trait:${trait}`;
+    return reject(path, 'v1-reference', 'Source-tag roll selectors require an explicit identity mapping; only standard roll/trait targets convert automatically');
+  }
+
+  private modifier(value: unknown, path: string, id: string): Rule {
+    const input = object(value, path, ['stat', 'roll', 'value', 'dice', 'diceByLevel', 'traitValue', 'divisor', 'round',
+      'min', 'max', 'hopeMin', 'loadoutDomain', 'requiresEffect', 'requiresArmor', 'armorFull', 'weapon', 'consume']);
+    if ((input.stat === undefined) === (input.roll === undefined)) reject(path, 'v1-ambiguous', 'A modifier must select exactly one of stat or roll');
+    if (input.consume !== undefined && flag(input.consume, `${path}/consume`))
+      reject(`${path}/consume`, 'v1-unsupported', 'Consumable/prepared modifiers require their selection and expiration workflow');
+    const gates = this.gates(input, path);
+    if (input.hopeMin !== undefined) gates.push(`actor.tracks.hope.current >= ${numeric(input.hopeMin, `${path}/hopeMin`)}`);
+    if (input.requiresArmor !== undefined && flag(input.requiresArmor, `${path}/requiresArmor`))
+      reject(`${path}/requiresArmor`, 'v1-unsupported', 'Equipped-armor predicates are not in the initial conversion subset');
+    if (input.armorFull !== undefined && flag(input.armorFull, `${path}/armorFull`))
+      gates.push('actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max');
+    let amount = input.value === undefined ? 0 : this.amount(input.value, `${path}/value`);
+    if (input.traitValue !== undefined) {
+      if (input.value !== undefined) reject(`${path}/value`, 'v1-ambiguous', 'Specify either value or traitValue, not both');
+      if (input.roll !== undefined && ['divisor', 'round', 'min', 'max'].some(key => input[key] !== undefined))
+        reject(path, 'v1-ambiguous', 'v1 traitValue roll bonuses ignore modifier scaling; remove inert scaling fields before conversion');
+      amount = formula(`actor.stats.traits.${oneOf(input.traitValue, TRAITS, `${path}/traitValue`)}`);
+    }
+    if (input.round !== undefined && input.divisor === undefined) reject(`${path}/round`, 'v1-ambiguous', 'round requires divisor');
+    if (input.divisor !== undefined) {
+      const divisor = numeric(input.divisor, `${path}/divisor`);
+      if (divisor <= 0) reject(`${path}/divisor`, 'v1-bounds', 'divisor must be positive');
+      const round = input.round === undefined ? 'down' : oneOf(input.round, ['up', 'down'], `${path}/round`);
+      amount = formula(`${round === 'up' ? 'ceil' : 'floor'}((${expression(amount)}) / ${divisor})`);
+    }
+    const min = input.min === undefined ? undefined : numeric(input.min, `${path}/min`);
+    const max = input.max === undefined ? undefined : numeric(input.max, `${path}/max`);
+    if (min !== undefined && max !== undefined && min > max) reject(`${path}/max`, 'v1-bounds', 'Maximum cannot be below minimum');
+    if (min !== undefined) amount = formula(`max(${min}, ${expression(amount)})`);
+    if (max !== undefined) amount = formula(`min(${max}, ${expression(amount)})`);
+    let trigger: Trigger;
+    let step: Step;
+    if (input.stat !== undefined) {
+      if (input.dice !== undefined || input.diceByLevel !== undefined || input.weapon !== undefined)
+        reject(path, 'v1-ambiguous', 'Stat modifiers cannot carry roll-only dice or weapon scope');
+      const stat = text(input.stat, `${path}/stat`);
+      if (!STATS.includes(stat)) reject(`${path}/stat`, 'v1-stat', `Unknown stat "${stat}"`);
+      trigger = { type: 'passive' };
+      step = { type: 'modify', stat: stat as Stat, value: amount };
+    } else {
+      const on = this.rollTarget(input.roll, `${path}/roll`);
+      if (['any', 'trait', 'duality'].includes(on))
+        reject(`${path}/roll`, 'v1-unsupported', 'v1 passive roll modifiers require a specific roll or trait target');
+      trigger = { type: 'roll', phase: 'before', on, activation: 'automatic',
+        scope: input.weapon === undefined ? this.category === 'weapons' ? 'sourceWeapon' : 'any'
+          : oneOf(input.weapon, ['primary', 'secondary'], `${path}/weapon`) === 'primary' ? 'primaryWeapon' : 'secondaryWeapon' };
+      step = { type: 'rollModifier', value: amount };
+      const dice = this.scaledDice(input, path, false);
+      if (dice) step.dice = dice;
+    }
+    return { id, trigger, ...(gates.length ? { condition: formula(gates.map(gate => `(${gate})`).join(' && ')) } : {}), steps: [step] };
+  }
+
+  private effect(value: unknown, path: string): Effect {
+    const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers']);
+    const name = text(input.name, `${path}/name`);
+    const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
+      duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
+      stacking: 'replaceKey' };
+    if (input.text !== undefined) effect.text = text(input.text, `${path}/text`, true);
+    if (input.modifiers !== undefined)
+      effect.automation = new SourceConverter().convert({ modifiers: input.modifiers }, path);
+    return effect;
+  }
+
+  private steps(value: unknown, path: string): Step[] {
+    return array(value, path).flatMap((value, i): Step[] => {
+      const at = pointer(path, i);
+      const input = object(value, at, ['op', 'resource', 'amount', 'minimumAmount', 'effect']);
+      const op = oneOf(input.op, ['clear', 'gain', 'mark', 'effect'], `${at}/op`);
+      if (op === 'effect') {
+        for (const field of ['resource', 'amount', 'minimumAmount'])
+          if (input[field] !== undefined) reject(pointer(at, field), 'v1-ambiguous', 'Effect steps cannot also change a resource');
+        return [{ type: 'applyEffect', effect: this.effect(input.effect, `${at}/effect`) }];
+      }
+      if (input.effect !== undefined) reject(`${at}/effect`, 'v1-ambiguous', 'Resource steps cannot also apply an effect');
+      const resource = this.resource(input.resource, `${at}/resource`);
+      if ('track' in resource && op === 'gain' && resource.track !== 'hope')
+        reject(`${at}/op`, 'v1-ambiguous', 'Use mark for HP/Stress/Armor and gain for Hope');
+      if ('track' in resource && resource.track === 'hope' && op !== 'gain')
+        reject(`${at}/op`, 'v1-ambiguous', 'This subset gains Hope via steps and spends Hope via cost');
+      let amount: NumberValue | 'all';
+      const steps: Step[] = [];
+      const minimum = input.minimumAmount === undefined ? 0 : Math.max(0, numeric(input.minimumAmount, `${at}/minimumAmount`));
+      if (input.amount === 'all') {
+        if (op === 'gain') reject(`${at}/amount`, 'v1-ambiguous', '"all" is only supported for clear or mark');
+        amount = 'all';
+      } else if (typeof input.amount === 'string' && /\d*d\d+/i.test(input.amount)) {
+        const as = `stepRoll${i}`;
+        steps.push({ type: 'roll', dice: this.dice(input.amount, `${at}/amount`), as });
+        amount = nonnegative(formula(`results.${as}.total`), minimum);
+      } else amount = nonnegative(input.amount === undefined ? 1 : this.amount(input.amount, `${at}/amount`), minimum);
+      steps.push({ type: 'change', operation: op, resource, amount });
+      return steps;
+    });
+  }
+
+  private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger'): Rule {
+    const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'report']
+      : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem']
+        : ['on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
+          'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon'];
+    const input = object(value, path, [...COMMON, ...extra]);
+    const legacyId = identifier(input.id, `${path}/id`);
+    const id = `${kind}-${legacyId}`;
+    if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its action/option/trigger namespace in v2');
+    if (this.ids.has(id)) reject(`${path}/id`, 'v1-ambiguous', `Duplicate ${kind} ID "${legacyId}", including conditional entries`);
+    this.ids.add(id);
+    const gates = this.gates(input, path);
+    let trigger: Trigger;
+    if (kind === 'action') trigger = { type: 'action',
+      timing: input.timing === undefined ? 'action' : oneOf(input.timing, ['action', 'downtime', 'rest'], `${path}/timing`),
+      visibility: input.chatOnly !== undefined && flag(input.chatOnly, `${path}/chatOnly`) ? 'chat' : 'sheet' };
+    else {
+      const required = kind === 'option' && input.required !== undefined && flag(input.required, `${path}/required`);
+      const automatic = kind === 'trigger' && input.automatic !== undefined && flag(input.automatic, `${path}/automatic`);
+      trigger = { type: 'roll', phase: kind === 'option' ? 'before' : 'after',
+        on: this.rollTarget(input[kind === 'option' ? 'roll' : 'on'], `${path}/${kind === 'option' ? 'roll' : 'on'}`),
+        activation: automatic ? 'automatic' : required ? 'required' : 'optional',
+        audience: input.audience === undefined ? 'self' : oneOf(input.audience, ['self', 'ally', 'any'], `${path}/audience`),
+        scope: this.category === 'weapons' ? 'sourceWeapon' : 'any' };
+      if (kind === 'option' && trigger.on === 'any')
+        reject(`${path}/roll`, 'v1-unsupported', 'v1 options do not have an any-roll selector');
+      if (kind === 'option' && input.weapon !== undefined) {
+        const weapon = oneOf(input.weapon, ['source', 'primary', 'secondary', 'any'], `${path}/weapon`);
+        trigger.scope = weapon === 'source' ? 'sourceWeapon' : weapon === 'primary' ? 'primaryWeapon' : weapon === 'secondary' ? 'secondaryWeapon' : 'anyWeapon';
+      }
+      if (input.anyWeapon !== undefined && flag(input.anyWeapon, `${path}/anyWeapon`)) trigger.scope = 'anyWeapon';
+      if (input.primaryWeapon !== undefined && flag(input.primaryWeapon, `${path}/primaryWeapon`)) trigger.scope = 'primaryWeapon';
+      if (input.defaultOn !== undefined) {
+        const defaultOn = flag(input.defaultOn, `${path}/defaultOn`);
+        if (!required) trigger.defaultOn = defaultOn;
+      }
+      if (input.rollSection !== undefined) trigger.section = oneOf(input.rollSection, ['result', 'feature', 'other'], `${path}/rollSection`);
+      if (kind === 'trigger') this.triggerGates(input, path, gates);
+    }
+    const rule: Rule = { id, label: text(input.label, `${path}/label`), trigger, steps: [] };
+    if (input.description !== undefined) rule.description = text(input.description, `${path}/description`, true);
+    if (input.texts !== undefined) rule.texts = texts(input.texts, `${path}/texts`);
+    if (kind === 'option') {
+      const dice = this.scaledDice(input, path);
+      if (input.value !== undefined || dice) rule.steps.push({ type: 'rollModifier',
+        ...(input.value === undefined ? {} : { value: this.amount(input.value, `${path}/value`) }), ...(dice ? { dice } : {}) });
+    }
+    const report = input.report === undefined ? undefined : object(input.report, `${path}/report`, ['text', 'amount', 'dice', 'resource', 'per']);
+    if (report) {
+      if (['amount', 'dice', 'resource'].filter(key => report[key] !== undefined).length > 1)
+        reject(`${path}/report`, 'v1-ambiguous', 'A report must select only one amount source');
+      if (report.per !== undefined && report.resource === undefined)
+        reject(`${path}/report/per`, 'v1-ambiguous', 'per requires resource');
+      if (report.resource !== undefined) {
+        const resource = this.customResource(report.resource, `${path}/report/resource`);
+        const per = report.per === undefined ? 1 : numeric(report.per, `${path}/report/per`);
+        rule.steps.push({ type: 'let', as: 'reportAmount', value: formula(`max(0, resources[${JSON.stringify(resource)}]) * ${per}`) });
+      }
+    }
+    if (input.cost !== undefined) for (const [key, value] of Object.entries(object(input.cost, `${path}/cost`))) {
+      const amount = this.amount(value, pointer(`${path}/cost`, key));
+      if (typeof amount === 'number' && amount < 0) reject(pointer(`${path}/cost`, key), 'v1-cost', 'Costs cannot be negative');
+      rule.steps.push({ type: 'spend', resource: this.resource(key, pointer(`${path}/cost`, key)), amount });
+    }
+    const usesSource = input.usesSource === undefined || flag(input.usesSource, `${path}/usesSource`);
+    if (input.uses !== undefined) {
+      this.limit(input.uses, `${path}/uses`, id);
+      rule.steps.push({ type: 'use', counter: id });
+    } else if (usesSource && this.sourceLimit) rule.steps.push({ type: 'use', counter: 'source' });
+    if (report && report.resource === undefined) {
+      if (report.dice !== undefined) {
+        rule.steps.push({ type: 'roll', dice: this.dice(report.dice, `${path}/report/dice`), as: 'reportRoll' });
+        rule.steps.push({ type: 'let', as: 'reportAmount', value: formula('results.reportRoll.total') });
+      } else rule.steps.push({ type: 'let', as: 'reportAmount',
+        value: report.amount === undefined ? 0 : this.amount(report.amount, `${path}/report/amount`, true) });
+    }
+    if (input.addDice !== undefined) {
+      const addDice = text(input.addDice, `${path}/addDice`);
+      if (/d/i.test(addDice)) rule.steps.push({ type: 'rollModifier', dice: this.dice(addDice, `${path}/addDice`) });
+      else if (/^[+-]?\d+$/.test(addDice)) rule.steps.push({ type: 'rollModifier', value: Number(addDice) });
+      else reject(`${path}/addDice`, 'v1-unsupported', 'Post-roll bonuses require literal dice or a literal integer in this conversion subset');
+    }
+    if (input.outcome !== undefined) {
+      rule.steps.push({ type: 'rollOutcome', outcome: oneOf(input.outcome, ['hope', 'fear'], `${path}/outcome`) });
+      gates.push('event.roll.hasDuality && !event.roll.critical');
+    }
+    if (input.steps !== undefined) rule.steps.push(...this.steps(input.steps, `${path}/steps`));
+    if (report) rule.steps.push({ type: 'report', text: text(report.text, `${path}/report/text`, true),
+      values: { amount: formula('max(0, results.reportAmount)') } });
+    if (kind === 'option' && input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`)
+        && this.category !== 'items' && this.category !== 'consumables')
+      reject(`${path}/consumeItem`, 'v1-ambiguous', 'Only an inventory source can consume its own stock');
+    if (kind === 'action' && this.category === 'consumables'
+        && !(input.keepItem !== undefined && flag(input.keepItem, `${path}/keepItem`))
+        || kind === 'option' && input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`))
+      rule.steps.push({ type: 'consumeItem', amount: 1 });
+    else if (input.keepItem !== undefined) flag(input.keepItem, `${path}/keepItem`);
+    if (gates.length) rule.condition = formula(gates.map(gate => `(${gate})`).join(' && '));
+    return rule;
+  }
+
+  private triggerGates(input: LegacyObject, path: string, gates: string[]): void {
+    const when = input.when === undefined ? 'always'
+      : oneOf(input.when, ['always', 'fear', 'hope', 'hopeOrCritical', 'failure', 'success', 'hopeDie', 'dieMatches'], `${path}/when`);
+    if (when !== 'always') gates.push('event.roll.kind != "damage"');
+    if (when === 'fear' || when === 'hope') gates.push(`!event.roll.critical && event.roll.outcome == "${when}"`);
+    if (when === 'hopeOrCritical') gates.push('(event.roll.critical || event.roll.outcome == "hope")');
+    // "failure" is deliberately table-confirmed in v1, including rolls with Hope.
+    if (when === 'success') {
+      if (input.difficulty !== undefined)
+        gates.push(`(event.roll.critical || event.roll.total >= ${numeric(input.difficulty, `${path}/difficulty`)})`);
+      else gates.push('event.roll.successKnown && (event.roll.critical || event.roll.success)');
+    } else if (input.difficulty !== undefined) reject(`${path}/difficulty`, 'v1-ambiguous', 'difficulty is only read by when: success');
+    if (when === 'hopeDie') gates.push(`event.roll.hope == ${numeric(input.die, `${path}/die`)}`);
+    else if (input.die !== undefined) reject(`${path}/die`, 'v1-ambiguous', 'die requires when: hopeDie');
+    if (when === 'dieMatches') {
+      const id = this.customResource(input.matchResource, `${path}/matchResource`);
+      const value = `resources[${JSON.stringify(id)}]`;
+      gates.push(`${value} > 0 && (event.roll.hope == ${value} || event.roll.fear == ${value})`);
+    } else if (input.matchResource !== undefined) reject(`${path}/matchResource`, 'v1-ambiguous', 'matchResource requires when: dieMatches');
+    if (input.criticalOnly !== undefined && flag(input.criticalOnly, `${path}/criticalOnly`))
+      gates.push('event.roll.hasDuality && event.roll.critical');
+    if (input.successIfKnown !== undefined && flag(input.successIfKnown, `${path}/successIfKnown`))
+      gates.push('!event.roll.successKnown || event.roll.critical || event.roll.success');
+    if (input.failedOnly !== undefined && flag(input.failedOnly, `${path}/failedOnly`))
+      gates.push('!event.roll.critical && (!event.roll.successKnown || !event.roll.success)');
+    if (input.weaponAttack !== undefined && flag(input.weaponAttack, `${path}/weaponAttack`))
+      gates.push('event.roll.weapon && contains(event.roll.tags, "attack")');
+    if (input.excludeRolls !== undefined)
+      array(input.excludeRolls, `${path}/excludeRolls`).forEach((target, i) =>
+        gates.push(`!contains(event.roll.tags, ${JSON.stringify(text(target, `${path}/excludeRolls/${i}`))})`));
+  }
+}
+
+/** Converts only the documented, losslessly representable subset. Never wraps legacy payloads in a handler. */
+export function convertV1Catalog(value: unknown, options: ValidationOptions = {}): Catalog {
+  try {
+    requireEnvelope(value, 1);
+    const category = oneOf(value.category, CATEGORIES, '/category');
+    if (value.templates !== undefined) reject('/templates', 'v1-ambiguous', 'v1 templates metadata conflicts with the v2 template namespace');
+    const result = structuredClone(value);
+    const resourceOwners = new Map<string, string>();
+    const visit = (value: unknown, path: string, entry = false): LegacyObject => {
+      const source = object(value, path);
+      text(source.name, `${path}/name`);
+      if (entry) identifier(source.id, `${path}/id`);
+      if (source.automation !== undefined) {
+        const automation = object(source.automation, `${path}/automation`);
+        if (Array.isArray(automation.resources)) automation.resources.forEach((resource: unknown, i) => {
+          if (!isObject(resource) || typeof resource.id !== 'string') return;
+          const id = resource.id.toLowerCase();
+          const owner = resourceOwners.get(id);
+          if (owner && owner !== path)
+            reject(`${path}/automation/resources/${i}/id`, 'v1-ambiguous', `Global v1 resource "${resource.id}" is also declared at ${owner}; choose an explicit shared-source binding`);
+          resourceOwners.set(id, path);
+        });
+        source.automation = new SourceConverter(category).convert(automation, `${path}/automation`);
+      }
+      for (const key of ['features', 'spells'] as const) if (source[key] !== undefined)
+        source[key] = array(source[key], `${path}/${key}`).map((child, i) => visit(child, `${path}/${key}/${i}`));
+      return source;
+    };
+    result.entries = array(result.entries, '/entries').map((entry, i) => visit(entry, `/entries/${i}`, true));
+    result.version = 2;
+    return validateCatalog(result, options);
+  } catch (error) {
+    if (!(error instanceof CatalogValidationError)) throw error;
+    throw new CatalogValidationError(error.diagnostics, value);
+  }
+}

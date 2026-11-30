@@ -1,0 +1,28 @@
+{
+  "format": "dmmap-daggerheart",
+  "version": 1,
+  "category": "domain-cards",
+  "label": "Example cards",
+  "entries": [{
+    "id": "travel-notes",
+    "name": "Travel Notes",
+    "cardType": "Grimoire",
+    "domain": "Sage",
+    "level": 1,
+    "recall": 0,
+    "spells": [{
+      "name": "Pause",
+      "text": "An original nested-source fixture.",
+      "automation": {
+        "uses": { "max": 1, "per": "longRest" },
+        "actions": [{
+          "id": "rest",
+          "label": "Pause",
+          "timing": "downtime",
+          "steps": [{ "op": "clear", "resource": "stress", "amount": 1 }]
+        }]
+      }
+    }],
+    "_editorOriginal": { "automation": { "notExecutable": true } }
+  }]
+}

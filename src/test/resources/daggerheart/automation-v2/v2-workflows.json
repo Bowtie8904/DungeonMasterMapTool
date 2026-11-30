@@ -1,0 +1,89 @@
+{
+  "format": "dmmap-daggerheart",
+  "version": 2,
+  "category": "items",
+  "label": "Original workflow fixtures",
+  "templates": [{
+    "id": "restore",
+    "parameters": { "target": "actor", "amount": "number" },
+    "steps": [{
+      "type": "change",
+      "resource": { "track": "hp" },
+      "operation": "clear",
+      "amount": { "expr": "params.amount" },
+      "target": { "expr": "params.target" },
+      "as": "cleared"
+    }],
+    "returns": { "type": "number", "value": { "expr": "results.cleared" } }
+  }, {
+    "id": "roll-and-restore",
+    "parameters": { "sides": "number", "target": "actor" },
+    "steps": [
+      { "type": "roll", "dice": { "count": 1, "sides": { "expr": "params.sides" } }, "as": "healing" },
+      { "type": "call", "template": "restore", "args": { "target": { "expr": "params.target" }, "amount": { "expr": "results.healing.total" } }, "as": "restored" }
+    ],
+    "returns": { "type": "number", "value": { "expr": "results.restored" } }
+  }],
+  "entries": [{
+    "id": "field-kit",
+    "name": "Field Kit",
+    "automation": {
+      "rules": [{
+        "id": "capacity",
+        "trigger": { "type": "passive" },
+        "steps": [
+          { "type": "resource", "id": "supplies", "label": "Supplies", "initial": 2, "max": 3 },
+          { "type": "counter", "id": "shared", "max": 1, "per": "rest" },
+          { "type": "grant", "stat": "stress", "amount": 1, "lifetime": "source" }
+        ]
+      }, {
+        "id": "aid",
+        "label": "Aid",
+        "trigger": { "type": "action" },
+        "condition": { "expr": "resources.supplies > 0" },
+        "steps": [
+          { "type": "choose", "prompt": "Approach", "options": [{ "id": "quiet", "label": "Quiet" }, { "id": "quick", "label": "Quick" }], "min": 1, "max": 1, "as": "approach" },
+          { "type": "selectTargets", "prompt": "Recipients", "from": "allActors", "includeSelf": true, "min": 1, "max": 2, "filter": { "expr": "candidate.tracks.hp.marked > 0" }, "as": "targets" },
+          { "type": "spend", "resource": { "resource": "supplies" }, "amount": 1 },
+          { "type": "use", "counter": "shared" },
+          { "type": "let", "value": { "expr": "contains(results.approach, \"quiet\") ? 8 : 6" }, "as": "sides" },
+          { "type": "forEach", "collection": { "expr": "results.targets" }, "item": "target", "maxIterations": 2, "steps": [
+            { "type": "call", "template": "roll-and-restore", "args": { "sides": { "expr": "results.sides" }, "target": { "expr": "locals.target" } }, "as": "restored" }
+          ] },
+          { "type": "branch", "condition": { "expr": "count(results.targets) > 1" }, "then": [
+            { "type": "report", "text": "Aided {count} recipients.", "values": { "count": { "expr": "count(results.targets)" } } }
+          ], "else": [{ "type": "report", "text": "Aided one recipient." }] },
+          { "type": "handler", "handler": "bounded-pool", "args": { "dice": { "count": 2, "sides": 6 }, "targets": { "expr": "results.targets" } }, "as": "pool" },
+          { "type": "report", "text": "Pool result: {total}.", "values": { "total": { "expr": "results.pool.total" } } }
+        ]
+      }, {
+        "id": "refresh",
+        "trigger": { "type": "event", "event": "rest.completed" },
+        "condition": { "expr": "event.rest.kind == \"long\"" },
+        "steps": [{ "type": "change", "resource": { "resource": "supplies" }, "operation": "set", "amount": 2 }]
+      }]
+    }
+  }, {
+    "id": "signal-lantern",
+    "name": "Signal Lantern",
+    "automation": {
+      "rules": [{
+        "id": "signal",
+        "label": "Signal",
+        "trigger": { "type": "action" },
+        "steps": [
+          { "type": "call", "template": "roll-and-restore", "args": { "sides": 10, "target": { "expr": "actor" } }, "as": "restored" },
+          { "type": "selectTargets", "prompt": "Watchers", "from": "connectedParty", "includeSelf": false, "min": 1, "max": 2, "as": "watchers" },
+          { "type": "handler", "handler": "bounded-pool", "args": { "dice": { "count": 3, "sides": 10 }, "targets": { "expr": "results.watchers" } } },
+          { "type": "createEntity", "kind": "scout", "name": "Mote", "stats": { "evasion": 8, "stress": 2 }, "as": "scout" },
+          { "type": "applyEffect", "effect": { "key": "steady", "name": "Steady", "kind": "buff", "duration": "rest", "stacking": "replaceSource",
+            "bindings": { "bonus": { "expr": "max(1, floor(results.restored / 2))" } }, "automation": { "rules": [
+            { "id": "evasion", "trigger": { "type": "passive" }, "steps": [{ "type": "modify", "stat": "evasion", "value": { "expr": "params.bonus" } }] }
+          ] } }, "as": "protection" },
+          { "type": "removeEffect", "key": "old-signal" },
+          { "type": "setMode", "group": "approach", "mode": "watchful", "effect": { "key": "watchful", "name": "Watchful", "kind": "buff", "duration": "scene", "stacking": "replaceSource" } }
+        ]
+      }]
+    }
+  }]
+}

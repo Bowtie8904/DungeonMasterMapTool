@@ -2,7 +2,7 @@
 
 ## Status and purpose
 
-This document records the agreed target for replacing the current Daggerheart automation model and orders the work so it can be delivered in bounded tasks by multiple contributors. It is a design contract, not a claim that v2 is implemented. Until migration is complete, `docs/DAGGERHEART_DATA.md` describes current behavior and the catalogs continue to use their version-1 envelope.
+This document records the agreed target for replacing the current Daggerheart automation model and orders the work so it can be delivered in bounded tasks by multiple contributors. Task A's schema foundation has isolated TypeScript validation/conversion APIs and a shared JSON Schema; it does not activate a v2 runtime. Its technical contract is in `docs/AUTOMATION_V2_SCHEMA.md`. Until migration is complete, `docs/DAGGERHEART_DATA.md` describes live behavior and the maintained catalogs and existing browser/host loaders continue to use their version-1 envelope.
 
 The goal is that adding or extending content which uses an existing behavior requires catalog JSON changes only. A genuinely new mechanical primitive may require code once, but it must be reusable by other content and must not be keyed to one feature's name or ID.
 
@@ -17,7 +17,7 @@ The goal is that adding or extending content which uses an existing behavior req
 - Prefer generic configurable UI components for migrated behavior. Preserve current functions, labels, placement and interaction flow; minor visual differences are acceptable. Retire bespoke feature views when their behavior has migrated.
 - Make invalid configuration fail visibly with an actionable error identifying the catalog entry and field. Do not silently skip an invalid rule or return a success-shaped fallback.
 
-The exact v2 field names and TypeScript/Java types are to be fixed in the schema-foundation task. They must satisfy the semantics and acceptance criteria in this document; examples in future implementation discussions are not a reason to change those semantics implicitly.
+The schema reference fixes the v2 JSON shapes, TypeScript types and language-neutral contract for future Java consumers. Changes to that shared contract must be explicit; examples in future implementation discussions are not a reason to change its semantics implicitly.
 
 ## Catalog and editor contract
 
@@ -25,6 +25,17 @@ The exact v2 field names and TypeScript/Java types are to be fixed in the schema
 - Automatically convert supported v1 catalogs on load, preserving existing behavior and data. Conversion must be covered by fixtures and tests; errors must identify unsupported or ambiguous input rather than discarding it.
 - The existing in-app **Edit JSON catalogs** editor is not part of the target. Remove it as part of this migration, including its entry points and obsolete documentation. Until a replacement is separately designed, contributors edit the maintained JSON catalog files directly. A future editor may be redesigned for v2; it is not a deliverable here.
 - This contract does not add a separate runtime homebrew-pack system or an in-app visual workflow builder.
+
+## Schema reference and foundation boundary
+
+The normative v2 shapes, TypeScript types, trigger and step semantics, expression language, validation
+errors, conversion subset and test guidance live in the focused
+[automation v2 schema reference](AUTOMATION_V2_SCHEMA.md). Task A owns that technical contract; tasks
+that consume or produce v2 data must consult the relevant sections rather than duplicating the full
+specification here. The isolated foundation does not activate a v2 runtime or change the current
+version-1 catalog loaders. Its primitive set and converter cover only a subset of the maintained
+catalogs; task A2 completes coverage and defines v1/v2 coexistence before dependent runtime, state and
+host work starts.
 
 ## State, workflows and execution
 
@@ -104,23 +115,24 @@ The tasks below are intentionally bounded. A task may be split further, but a co
 
 | ID | Task | Depends on | Exit criteria |
 |---|---|---|---|
-| A | **Define v2 schema, validator and v1 converter.** Specify the unified rule/step/template shapes, safe expression grammar, supported primitives and actionable diagnostics. Add representative catalog fixtures and v1-to-v2 conversion tests. | This contract | Invalid inputs report a precise path/reason; valid v1 fixtures convert without losing semantics; catalog version handling is covered. |
-| B | **Implement generic persisted state and migration.** Add source-namespaced state, entity/mode structures and migrations for existing feature state. Keep core tracks first-class. | A | Round-trip, legacy migration, isolation between sources/instances, and load/save tests pass. |
-| C | **Implement expression, rule and workflow runtime.** Evaluate triggers/conditions, named step outputs, branches, finite iteration and composable parameterized templates. Enforce type/shape validation and bounded execution. | A | Unit tests cover formulas, conditions, step composition, invalid references, and termination bounds. |
-| D | **Implement generic configurable UI surfaces.** Render workflow actions, choices, options, reports and state using shared widgets; retain agreed interactions and text. | C | Generic UI behavior is tested; one configured feature can be represented without a bespoke view. |
+| A | **Define v2 schema, validator and v1 converter.** Specify the unified rule/step/template shapes, safe expression grammar, supported primitives and actionable diagnostics. Add representative catalog fixtures and v1-to-v2 conversion tests. | This contract; own [schema reference](AUTOMATION_V2_SCHEMA.md) | Invalid inputs report a precise path/reason; valid v1 fixtures convert without losing semantics; catalog version handling is covered. |
+| A2 | **Complete schema coverage and v1/v2 coexistence.** Map every v1 automation field to a v2 primitive, a reusable handler owned by a later task, or core-owned configuration. Define how v1 and v2 sources coexist so one source can migrate without converting its whole catalog file. Extend the schema with: generic primitives for v1 mechanics that have none (incoming-damage mitigation, action/attack rolls, advantage/disadvantage and Duality-die changes, spellcast difficulty, damage rolls and damage rules, weapon profiles, attachments, reloading, rest/death-move configuration, Fear changes, roll tables, chat rolls); handler parameters that carry typed definitions (effects, rules, optional fields, enumerations, catalog references) with load-time validation; templates shared across catalog files; persisted choices/state, entity and mode lifecycle, and expression access to them; data-driven choice options, expression-valued selection bounds and entity targets; state-watch and effect-lifecycle triggers plus effect end conditions; `forEach` result collection and array aggregation; expression access to equipment, cards, class/ancestry/community and effects through stable identifiers; and presentation hints required for UI parity. Add a test that loads every `dmmap-daggerheart/*.json` entry and records the converted count, which may only increase. | A; own [schema reference](AUTOMATION_V2_SCHEMA.md) | Every v1 field has a documented v2 mapping or named owning task; entries using only generic mechanics convert, and the coverage test lists each remaining unconverted entry with its owning task; the coexistence strategy is specified and tested; the schema reference documents every extension. |
+| B | **Implement generic persisted state and migration.** Add source-namespaced state, entity/mode structures and migrations for existing feature state. Keep core tracks first-class. | A2 | Round-trip, legacy migration, isolation between sources/instances, and load/save tests pass. |
+| C | **Implement expression, rule and workflow runtime.** Evaluate triggers/conditions, named step outputs, branches, finite iteration and composable parameterized templates. Enforce type/shape validation and bounded execution. | A2; read schema reference expressions, steps and templates | Unit tests cover formulas, conditions, step composition, invalid references, and termination bounds. |
+| D | **Implement generic configurable UI surfaces.** Render workflow actions, choices, options, reports and state using shared widgets; retain agreed interactions and text. | C; read schema reference triggers and relevant step shapes | Generic UI behavior is tested; one configured feature can be represented without a bespoke view. |
 | E | **Remove the legacy catalog editor.** Remove its UI entry points and obsolete editing paths/docs; retain direct JSON catalog loading and validation. No replacement editor is included. | A | No old editor entry point remains; catalog and automation validation errors remain actionable through the supported runtime/tooling. |
-| F | **Pilot: migrate Brawler.** Express stance definitions and supported Focus/stance behavior through the v2 model and reusable handlers. | B, C, D | Existing behavior passes parity tests; a differently named stance/mode feature can reuse the same handler with JSON-only parameter changes. |
-| G | **Implement atomic host batch transactions.** Define the batch operation contract, generic validation, stale-state rejection, and all-or-nothing commit. Test the agreed client-trusted roll boundary and update `OnlineProtocol.VERSION` only if the wire change is incompatible. | A, C | No per-step host round trips; valid batches commit once; invalid/stale batches change no state and return actionable errors. |
-| H | **Pilot: migrate Deathrun/Bone-Valor.** Use a reusable multi-target dice handler with parameterized dice, costs, targets and effects; remove the Deathrun-only path. | F, G | Existing feature passes parity tests; a differently named multi-target feature reuses the handler with altered JSON parameters. |
-| I | **Migrate straightforward JSON behaviors.** Move ancestry choices, Vitality, Warlock progression, Druid Channel/Aura and Slayer Die rerolls to generic primitives. | F | Tests demonstrate each behavior is driven by data and no feature-name branch remains. |
-| J | **Migrate transformation, companion and card workflows.** Migrate Wildshape/forms, companion lifecycle/training, Copycat and Sorcerer/Mutagen workflows using the approved handler boundaries. | H | Existing interactions pass; each handler has a reuse fixture under a different source/name. |
-| K | **Migrate host-linked, reactive and custom-effect workflows.** Migrate Splendor, Witch/Invisibility linked grants, Help Ally, party grants, reactive armor, resource-overflow handlers and the typed DM Custom Effects lifecycle to generic parameterized host/browser paths. | G, H | Cross-actor ownership, lifecycle, authorization, atomicity and reuse tests pass. |
-| L | **Migrate core-rule extension points and progression.** Keep core state transitions in code while moving supported death/rest/damage options to configuration; make Mancer progression data-driven and external-import aliases configurable. | B, C, H | Core invariants remain code-owned; configurable extensions and progression/import cases have parity and validation coverage. |
+| F | **Pilot: migrate Brawler.** Express stance definitions and supported Focus/stance behavior through the v2 model and reusable handlers. | B, C, D; read relevant schema reference rules, state and steps | Existing behavior passes parity tests; a differently named stance/mode feature can reuse the same handler with JSON-only parameter changes. |
+| G | **Implement atomic host batch transactions.** Define the batch operation contract, generic validation, stale-state rejection, and all-or-nothing commit. Test the agreed client-trusted roll boundary and update `OnlineProtocol.VERSION` only if the wire change is incompatible. | A2, C; read schema reference resource/step contracts | No per-step host round trips; valid batches commit once; invalid/stale batches change no state and return actionable errors. |
+| H | **Pilot: migrate Deathrun/Bone-Valor.** Use a reusable multi-target dice handler with parameterized dice, costs, targets and effects; remove the Deathrun-only path. | F, G; read schema reference roll, target and handler shapes | Existing feature passes parity tests; a differently named multi-target feature reuses the handler with altered JSON parameters. |
+| I | **Migrate straightforward JSON behaviors.** Move ancestry choices, Vitality, Warlock progression, Druid Channel/Aura and Slayer Die rerolls to generic primitives. | F; read relevant schema reference rule/step shapes | Tests demonstrate each behavior is driven by data and no feature-name branch remains. |
+| J | **Migrate transformation, companion and card workflows.** Migrate Wildshape/forms, companion lifecycle/training, Copycat and Sorcerer/Mutagen workflows using the approved handler boundaries. | H; read relevant schema reference handler and step shapes | Existing interactions pass; each handler has a reuse fixture under a different source/name. |
+| K | **Migrate host-linked, reactive and custom-effect workflows.** Migrate Splendor, Witch/Invisibility linked grants, Help Ally, party grants, reactive armor, resource-overflow handlers and the typed DM Custom Effects lifecycle to generic parameterized host/browser paths. | G, H; read relevant schema reference handlers, effects and resource handles | Cross-actor ownership, lifecycle, authorization, atomicity and reuse tests pass. |
+| L | **Migrate core-rule extension points and progression.** Keep core state transitions in code while moving supported death/rest/damage options to configuration; make Mancer progression data-driven and external-import aliases configurable. | B, C, H; read relevant schema reference events and workflow shapes | Core invariants remain code-owned; configurable extensions and progression/import cases have parity and validation coverage. |
 | M | **Integration, cleanup and documentation.** Remove migrated legacy fields/branches/views only after replacement coverage exists. Update `docs/DAGGERHEART_DATA.md`, user/Online Play docs and compatibility documentation to describe the actual shipped format. Run focused and full relevant suites. | E–L | No stale v1-only claims, dead special paths or undocumented user-visible changes; builds/tests pass. |
 
 ### Multi-agent coordination
 
-- Assign one lead to own A, the shared TypeScript/Java contracts, integration and this document.
+- Assign one lead to own A and A2, the shared TypeScript/Java contracts, integration and this document.
 - Do not let independent agents edit shared schema/runtime/protocol files concurrently. Parallelize migrations only after the pilot interfaces are stable, with one behavior family and disjoint owned files per task.
 - Give each implementation task this contract plus its exact backlog row, dependencies, owned files, acceptance tests and explicit non-goals. Require changes to pass locally before integration.
 - Integrate frequently. If a behavior cannot fit the agreed generic handler or primitives, stop and propose a reusable extension to this contract before adding a feature-specific exception.
@@ -131,5 +143,5 @@ The tasks below are intentionally bounded. A task may be split further, but a co
 - Current automation interpreter: `web/src/daggerheart/engine.ts`.
 - Character data and persisted feature state: `web/src/daggerheart/data.ts`, `web/src/daggerheart/persist.ts`.
 - Current sheet and specialized workflow views: `web/src/daggerheart/view.ts` and adjacent `*-view.ts` / feature modules.
-- Current automation catalog reference: `docs/DAGGERHEART_DATA.md`.
+- Current automation catalog reference: `docs/DAGGERHEART_DATA.md`; v2 technical contract: `docs/AUTOMATION_V2_SCHEMA.md`.
 - Online Play and protocol invariants: `docs/ARCHITECTURE.md`, `docs/ONLINE_PLAY.md`.

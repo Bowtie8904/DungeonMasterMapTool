@@ -12,7 +12,11 @@ folder beside their settings file, or an explicit `online.daggerheartDirectory` 
 
 Each file: `{ "format": "dmmap-daggerheart", "version": 1, "category", "label", "entries": [] }`.
 
-The current automation model and editor are described below. The agreed target for a unified v2 automation model, including its migration contract and dependency-ordered backlog, is in [Daggerheart automation v2](AUTOMATION_V2.md); it is a future design until implemented.
+The live version-1 automation model and editor are described below. The [Daggerheart automation v2 contract](AUTOMATION_V2.md)
+and its [technical schema reference](AUTOMATION_V2_SCHEMA.md) define the separate v2 JSON Schema, strict TypeScript validator and conservative v1 converter, plus the migration backlog.
+These foundation APIs are not wired into the current browser/host loaders: keep maintained catalogs at version 1.
+Unsupported or ambiguous legacy automation is rejected by the converter rather than approximated; no saved-state,
+feature, editor or protocol migration is implied by the schema.
 
 | File | Notable entry fields |
 |---|---|

@@ -1,0 +1,333 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:dmmap:daggerheart:automation:2",
+  "title": "Daggerheart catalog and automation v2",
+  "description": "Structural contract. Expression typing, references, template cycles and execution bounds also require semantic validation described in docs/AUTOMATION_V2.md.",
+  "type": "object",
+  "required": ["format", "version", "category", "entries"],
+  "properties": {
+    "format": { "const": "dmmap-daggerheart" },
+    "version": { "const": 2 },
+    "category": { "enum": ["ancestries", "armor", "classes", "communities", "consumables", "domain-cards", "items", "transformations", "weapons"] },
+    "label": { "$ref": "#/$defs/label" },
+    "entries": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/entry" } },
+    "templates": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/template" } }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$", "not": { "enum": ["__proto__", "prototype", "constructor"] } },
+    "binding": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$", "not": { "enum": ["__proto__", "prototype", "constructor"] } },
+    "label": { "type": "string", "minLength": 1, "maxLength": 240, "pattern": "\\S" },
+    "text": { "type": "string", "maxLength": 16000 },
+    "expression": {
+      "type": "object", "required": ["expr"], "additionalProperties": false,
+      "properties": { "expr": { "type": "string", "minLength": 1, "maxLength": 4096 } }
+    },
+    "number": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/expression" }] },
+    "nonnegative": { "anyOf": [{ "type": "number", "minimum": 0 }, { "$ref": "#/$defs/expression" }] },
+    "positiveInteger": { "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 1000 }, { "$ref": "#/$defs/expression" }] },
+    "boolean": { "anyOf": [{ "type": "boolean" }, { "$ref": "#/$defs/expression" }] },
+    "value": {
+      "anyOf": [
+        { "type": ["string", "number", "boolean"] },
+        { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/value" } },
+        {
+          "type": "object",
+          "if": { "required": ["expr"] },
+          "then": { "$ref": "#/$defs/expression" },
+          "else": { "additionalProperties": { "$ref": "#/$defs/value" } }
+        }
+      ]
+    },
+    "valueType": {
+      "anyOf": [
+        { "enum": ["number", "boolean", "string", "actor", "roll", "entity", "effect", "resource"] },
+        {
+          "type": "object", "required": ["array", "maxItems"], "additionalProperties": false,
+          "properties": { "array": { "$ref": "#/$defs/valueType" }, "maxItems": { "type": "integer", "minimum": 1, "maximum": 1000 } }
+        },
+        {
+          "type": "object", "required": ["object"], "additionalProperties": false,
+          "properties": { "object": { "$ref": "#/$defs/parameters" } }
+        }
+      ]
+    },
+    "parameters": {
+      "type": "object", "maxProperties": 64, "propertyNames": { "$ref": "#/$defs/binding" },
+      "additionalProperties": { "$ref": "#/$defs/valueType" }
+    },
+    "arguments": {
+      "type": "object", "maxProperties": 64, "propertyNames": { "$ref": "#/$defs/binding" },
+      "additionalProperties": { "$ref": "#/$defs/value" }
+    },
+    "signature": {
+      "type": "object", "required": ["parameters"], "additionalProperties": false,
+      "properties": { "parameters": { "$ref": "#/$defs/parameters" }, "output": { "$ref": "#/$defs/valueType" } }
+    },
+    "texts": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "button": { "$ref": "#/$defs/text" }, "blocked": { "$ref": "#/$defs/text" },
+        "chatButton": { "$ref": "#/$defs/text" }, "roll": { "$ref": "#/$defs/text" },
+        "reportTitle": { "$ref": "#/$defs/text" },
+        "report": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/text" } },
+        "name": { "$ref": "#/$defs/text" }, "option": { "$ref": "#/$defs/text" },
+        "optionNote": { "$ref": "#/$defs/text" }, "applied": { "$ref": "#/$defs/text" }
+      }
+    },
+    "source": {
+      "type": "object", "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/label" }, "automation": { "$ref": "#/$defs/automation" },
+        "features": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/source" } },
+        "spells": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/source" } }
+      },
+      "additionalProperties": true
+    },
+    "entry": {
+      "allOf": [{ "$ref": "#/$defs/source" }],
+      "type": "object", "required": ["id"], "properties": { "id": { "$ref": "#/$defs/id" } }
+    },
+    "automation": {
+      "type": "object", "required": ["rules"], "additionalProperties": false,
+      "properties": {
+        "rules": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/rule" } },
+        "notes": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/text" } },
+        "texts": { "$ref": "#/$defs/texts" }
+      }
+    },
+    "rule": {
+      "type": "object", "required": ["id", "trigger", "steps"], "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "trigger": { "$ref": "#/$defs/trigger" },
+        "condition": { "$ref": "#/$defs/boolean" }, "label": { "$ref": "#/$defs/label" },
+        "description": { "$ref": "#/$defs/text" }, "texts": { "$ref": "#/$defs/texts" },
+        "steps": { "$ref": "#/$defs/steps" }
+      }
+    },
+    "trigger": {
+      "type": "object", "required": ["type"],
+      "properties": { "type": { "enum": ["passive", "action", "roll", "event"] } },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "passive" } }, "required": ["type"] },
+          "then": { "additionalProperties": false, "properties": { "type": { "const": "passive" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "action" } }, "required": ["type"] },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "type": { "const": "action" }, "timing": { "enum": ["action", "downtime", "rest"] },
+              "visibility": { "enum": ["sheet", "chat", "both"] }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "roll" } }, "required": ["type"] },
+          "then": {
+            "required": ["phase", "on", "activation"], "additionalProperties": false,
+            "properties": {
+              "type": { "const": "roll" }, "phase": { "enum": ["before", "after"] },
+              "on": { "type": "string", "maxLength": 512, "pattern": "^(any|duality|trait|action|reaction|attack|damage|spellcast|trait:(Agility|Strength|Finesse|Instinct|Presence|Knowledge)|source:.+)$" },
+              "activation": { "enum": ["automatic", "optional", "required"] },
+              "audience": { "enum": ["self", "ally", "any"] },
+              "scope": { "enum": ["any", "sourceWeapon", "primaryWeapon", "secondaryWeapon", "anyWeapon"] },
+              "defaultOn": { "type": "boolean" }, "section": { "enum": ["result", "feature", "other"] }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "event" } }, "required": ["type"] },
+          "then": {
+            "required": ["event"], "additionalProperties": false,
+            "properties": {
+              "type": { "const": "event" },
+              "event": { "enum": ["source.acquired", "source.removed", "character.created", "character.leveled", "rest.completed", "scene.ended", "session.started", "damage.before", "damage.after"] }
+            }
+          }
+        }
+      ]
+    },
+    "resourceRef": {
+      "anyOf": [
+        {
+          "type": "object", "required": ["track"], "additionalProperties": false,
+          "properties": { "track": { "enum": ["hp", "stress", "hope", "armor"] } }
+        },
+        {
+          "type": "object", "required": ["resource"], "additionalProperties": false,
+          "properties": { "resource": { "$ref": "#/$defs/id" } }
+        },
+        { "$ref": "#/$defs/expression" }
+      ]
+    },
+    "stat": { "enum": ["evasion", "armorScore", "majorThreshold", "severeThreshold", "thresholds", "proficiency", "loadoutMax", "traits", "trait.Agility", "trait.Strength", "trait.Finesse", "trait.Instinct", "trait.Presence", "trait.Knowledge"] },
+    "duration": { "enum": ["manual", "rest", "shortRest", "longRest", "scene", "session"] },
+    "dice": {
+      "type": "object", "required": ["count", "sides"], "additionalProperties": false,
+      "properties": {
+        "count": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 1000 }, { "$ref": "#/$defs/expression" }] },
+        "sides": { "anyOf": [{ "type": "integer", "minimum": 2, "maximum": 1000 }, { "$ref": "#/$defs/expression" }] },
+        "bonus": { "$ref": "#/$defs/number" }
+      }
+    },
+    "effect": {
+      "type": "object", "required": ["key", "name", "kind", "duration", "stacking"], "additionalProperties": false,
+      "properties": {
+        "key": { "$ref": "#/$defs/label" }, "name": { "$ref": "#/$defs/label" },
+        "kind": { "enum": ["buff", "debuff"] }, "duration": { "$ref": "#/$defs/duration" },
+        "stacking": { "enum": ["stack", "replaceSource", "replaceKey"] },
+        "text": { "$ref": "#/$defs/text" }, "bindings": { "$ref": "#/$defs/arguments" }, "automation": { "$ref": "#/$defs/automation" }
+      }
+    },
+    "template": {
+      "type": "object", "required": ["id", "parameters", "steps"], "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "parameters": { "$ref": "#/$defs/parameters" },
+        "steps": { "$ref": "#/$defs/steps" },
+        "returns": {
+          "type": "object", "required": ["type", "value"], "additionalProperties": false,
+          "properties": { "type": { "$ref": "#/$defs/valueType" }, "value": { "$ref": "#/$defs/value" } }
+        }
+      }
+    },
+    "steps": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/step" } },
+    "step": {
+      "type": "object", "required": ["type"],
+      "properties": {
+        "type": { "enum": ["resource", "counter", "modify", "grant", "spend", "change", "use", "consumeItem", "roll", "rollModifier", "rollOutcome", "editDice", "choose", "selectTargets", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "setMode", "report"] }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "resource" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/resourceStep" } },
+        { "if": { "properties": { "type": { "const": "counter" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/counterStep" } },
+        { "if": { "properties": { "type": { "const": "modify" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/modifyStep" } },
+        { "if": { "properties": { "type": { "const": "grant" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/grantStep" } },
+        { "if": { "properties": { "type": { "const": "spend" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/spendStep" } },
+        { "if": { "properties": { "type": { "const": "change" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/changeStep" } },
+        { "if": { "properties": { "type": { "const": "use" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/useStep" } },
+        { "if": { "properties": { "type": { "const": "consumeItem" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/consumeItemStep" } },
+        { "if": { "properties": { "type": { "const": "roll" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/rollStep" } },
+        { "if": { "properties": { "type": { "const": "rollModifier" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/rollModifierStep" } },
+        { "if": { "properties": { "type": { "const": "rollOutcome" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/rollOutcomeStep" } },
+        { "if": { "properties": { "type": { "const": "editDice" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/editDiceStep" } },
+        { "if": { "properties": { "type": { "const": "choose" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/chooseStep" } },
+        { "if": { "properties": { "type": { "const": "selectTargets" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/selectTargetsStep" } },
+        { "if": { "properties": { "type": { "const": "let" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/letStep" } },
+        { "if": { "properties": { "type": { "const": "branch" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/branchStep" } },
+        { "if": { "properties": { "type": { "const": "forEach" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/forEachStep" } },
+        { "if": { "properties": { "type": { "const": "call" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/callStep" } },
+        { "if": { "properties": { "type": { "const": "handler" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/handlerStep" } },
+        { "if": { "properties": { "type": { "const": "applyEffect" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/applyEffectStep" } },
+        { "if": { "properties": { "type": { "const": "removeEffect" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/removeEffectStep" } },
+        { "if": { "properties": { "type": { "const": "createEntity" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/createEntityStep" } },
+        { "if": { "properties": { "type": { "const": "setMode" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/setModeStep" } },
+        { "if": { "properties": { "type": { "const": "report" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/reportStep" } }
+      ]
+    },
+    "resourceStep": {
+      "type": "object", "required": ["type", "id", "label", "initial"], "additionalProperties": false,
+      "properties": { "type": { "const": "resource" }, "id": { "$ref": "#/$defs/id" }, "label": { "$ref": "#/$defs/label" }, "initial": { "$ref": "#/$defs/nonnegative" }, "max": { "$ref": "#/$defs/nonnegative" } }
+    },
+    "counterStep": {
+      "type": "object", "required": ["type", "id", "max", "per"], "additionalProperties": false,
+      "properties": { "type": { "const": "counter" }, "id": { "$ref": "#/$defs/id" }, "max": { "$ref": "#/$defs/positiveInteger" }, "per": { "enum": ["rest", "shortRest", "longRest", "scene", "session"] } }
+    },
+    "modifyStep": {
+      "type": "object", "required": ["type", "stat", "value"], "additionalProperties": false,
+      "properties": { "type": { "const": "modify" }, "stat": { "$ref": "#/$defs/stat" }, "value": { "$ref": "#/$defs/number" } }
+    },
+    "grantStep": {
+      "type": "object", "required": ["type", "stat", "amount", "lifetime"], "additionalProperties": false,
+      "properties": { "type": { "const": "grant" }, "stat": { "anyOf": [{ "$ref": "#/$defs/stat" }, { "enum": ["hp", "stress", "hope", "armor"] }] }, "amount": { "$ref": "#/$defs/number" }, "lifetime": { "enum": ["source", "permanent"] } }
+    },
+    "spendStep": {
+      "type": "object", "required": ["type", "resource", "amount"], "additionalProperties": false,
+      "properties": { "type": { "const": "spend" }, "resource": { "$ref": "#/$defs/resourceRef" }, "amount": { "$ref": "#/$defs/nonnegative" } }
+    },
+    "changeStep": {
+      "type": "object", "required": ["type", "resource", "operation", "amount"], "additionalProperties": false,
+      "properties": { "type": { "const": "change" }, "resource": { "$ref": "#/$defs/resourceRef" }, "operation": { "enum": ["gain", "clear", "mark", "set"] }, "amount": { "anyOf": [{ "$ref": "#/$defs/nonnegative" }, { "const": "all" }] }, "target": { "$ref": "#/$defs/expression" }, "as": { "$ref": "#/$defs/binding" } }
+    },
+    "useStep": {
+      "type": "object", "required": ["type", "counter"], "additionalProperties": false,
+      "properties": { "type": { "const": "use" }, "counter": { "$ref": "#/$defs/id" } }
+    },
+    "consumeItemStep": {
+      "type": "object", "required": ["type", "amount"], "additionalProperties": false,
+      "properties": { "type": { "const": "consumeItem" }, "amount": { "$ref": "#/$defs/positiveInteger" } }
+    },
+    "rollStep": {
+      "type": "object", "required": ["type", "dice", "as"], "additionalProperties": false,
+      "properties": { "type": { "const": "roll" }, "dice": { "$ref": "#/$defs/dice" }, "label": { "$ref": "#/$defs/label" }, "as": { "$ref": "#/$defs/binding" } }
+    },
+    "rollModifierStep": {
+      "type": "object", "required": ["type"], "anyOf": [{ "required": ["value"] }, { "required": ["dice"] }], "additionalProperties": false,
+      "properties": { "type": { "const": "rollModifier" }, "value": { "$ref": "#/$defs/number" }, "dice": { "$ref": "#/$defs/dice" } }
+    },
+    "rollOutcomeStep": {
+      "type": "object", "required": ["type", "outcome"], "additionalProperties": false,
+      "properties": { "type": { "const": "rollOutcome" }, "outcome": { "enum": ["hope", "fear"] } }
+    },
+    "editDiceStep": {
+      "type": "object", "required": ["type", "roll", "operation", "where"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "editDice" }, "roll": { "$ref": "#/$defs/expression" },
+        "operation": { "enum": ["reroll", "double", "set", "remove"] }, "where": { "$ref": "#/$defs/boolean" },
+        "value": { "$ref": "#/$defs/nonnegative" }, "as": { "$ref": "#/$defs/binding" }
+      }
+    },
+    "chooseStep": {
+      "type": "object", "required": ["type", "prompt", "options", "min", "max", "as"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "choose" }, "prompt": { "$ref": "#/$defs/label" },
+        "options": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "type": "object", "required": ["id", "label"], "additionalProperties": false, "properties": { "id": { "$ref": "#/$defs/id" }, "label": { "$ref": "#/$defs/label" }, "condition": { "$ref": "#/$defs/boolean" } } } },
+        "min": { "type": "integer", "minimum": 0, "maximum": 256 }, "max": { "type": "integer", "minimum": 1, "maximum": 256 }, "as": { "$ref": "#/$defs/binding" }
+      }
+    },
+    "selectTargetsStep": {
+      "type": "object", "required": ["type", "prompt", "from", "includeSelf", "min", "max", "as"], "additionalProperties": false,
+      "properties": { "type": { "const": "selectTargets" }, "prompt": { "$ref": "#/$defs/label" }, "from": { "enum": ["connectedParty", "allActors"] }, "includeSelf": { "type": "boolean" }, "min": { "type": "integer", "minimum": 0, "maximum": 1000 }, "max": { "type": "integer", "minimum": 1, "maximum": 1000 }, "filter": { "$ref": "#/$defs/boolean" }, "as": { "$ref": "#/$defs/binding" } }
+    },
+    "letStep": {
+      "type": "object", "required": ["type", "value", "as"], "additionalProperties": false,
+      "properties": { "type": { "const": "let" }, "value": { "$ref": "#/$defs/value" }, "as": { "$ref": "#/$defs/binding" } }
+    },
+    "branchStep": {
+      "type": "object", "required": ["type", "condition", "then"], "additionalProperties": false,
+      "properties": { "type": { "const": "branch" }, "condition": { "$ref": "#/$defs/boolean" }, "then": { "$ref": "#/$defs/steps" }, "else": { "$ref": "#/$defs/steps" } }
+    },
+    "forEachStep": {
+      "type": "object", "required": ["type", "collection", "item", "maxIterations", "steps"], "additionalProperties": false,
+      "properties": { "type": { "const": "forEach" }, "collection": { "$ref": "#/$defs/expression" }, "item": { "$ref": "#/$defs/binding" }, "maxIterations": { "type": "integer", "minimum": 1, "maximum": 1000 }, "steps": { "$ref": "#/$defs/steps" } }
+    },
+    "callStep": {
+      "type": "object", "required": ["type", "template", "args"], "additionalProperties": false,
+      "properties": { "type": { "const": "call" }, "template": { "$ref": "#/$defs/id" }, "args": { "$ref": "#/$defs/arguments" }, "as": { "$ref": "#/$defs/binding" } }
+    },
+    "handlerStep": {
+      "type": "object", "required": ["type", "handler", "args"], "additionalProperties": false,
+      "properties": { "type": { "const": "handler" }, "handler": { "$ref": "#/$defs/id" }, "args": { "$ref": "#/$defs/arguments" }, "as": { "$ref": "#/$defs/binding" } }
+    },
+    "applyEffectStep": {
+      "type": "object", "required": ["type", "effect"], "additionalProperties": false,
+      "properties": { "type": { "const": "applyEffect" }, "effect": { "$ref": "#/$defs/effect" }, "target": { "$ref": "#/$defs/expression" }, "as": { "$ref": "#/$defs/binding" } }
+    },
+    "removeEffectStep": {
+      "type": "object", "required": ["type", "key"], "additionalProperties": false,
+      "properties": { "type": { "const": "removeEffect" }, "key": { "$ref": "#/$defs/label" }, "target": { "$ref": "#/$defs/expression" } }
+    },
+    "createEntityStep": {
+      "type": "object", "required": ["type", "kind", "name", "stats", "as"], "additionalProperties": false,
+      "properties": { "type": { "const": "createEntity" }, "kind": { "$ref": "#/$defs/id" }, "name": { "$ref": "#/$defs/label" }, "stats": { "type": "object", "maxProperties": 64, "propertyNames": { "$ref": "#/$defs/binding" }, "additionalProperties": { "$ref": "#/$defs/number" } }, "as": { "$ref": "#/$defs/binding" } }
+    },
+    "setModeStep": {
+      "type": "object", "required": ["type", "group", "mode", "effect"], "additionalProperties": false,
+      "properties": { "type": { "const": "setMode" }, "group": { "$ref": "#/$defs/id" }, "mode": { "$ref": "#/$defs/id" }, "effect": { "$ref": "#/$defs/effect" } }
+    },
+    "reportStep": {
+      "type": "object", "required": ["type", "text"], "additionalProperties": false,
+      "properties": { "type": { "const": "report" }, "text": { "$ref": "#/$defs/text" }, "values": { "$ref": "#/$defs/arguments" } }
+    }
+  }
+}
