@@ -359,7 +359,8 @@ it.each([
   Reflect.apply(form.listeners.get('submit')!, form, [{ preventDefault() {} }]);
   const item = c.inventory.at(-1)!;
   expect(item).toEqual({ name: 'New custom item', note: 'A description.', type, qty: 1, custom: true, image });
-  expect(normalizeSheet(JSON.parse(JSON.stringify(c)), 'Collector').inventory.at(-1)).toEqual(item);
+  expect(normalizeSheet(JSON.parse(JSON.stringify(c)), 'Collector').inventory.at(-1))
+    .toEqual({ ...item, instanceId: expect.stringMatching(/^item-/) });
   expect(onChange).toHaveBeenCalled();
   const newRow = row('New custom item');
   expect(newRow.querySelectorAll('img')[0].src).toBe(image);

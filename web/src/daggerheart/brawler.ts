@@ -27,8 +27,9 @@ export function syncBrawler(c: CharacterSheet): void {
     return;
   }
   const trait = c.brawlerTrait ?? c.activeWeapons.find(w => w.generated)?.trait ?? TRAIT_ORDER.reduce((best, name) => traitTotal(c, name) > traitTotal(c, best) ? name : best);
+  const instanceId = c.activeWeapons.find(w => w.generated === 'brawler')?.instanceId;
   c.brawlerTrait = trait;
-  c.activeWeapons = [{ ...structuredClone(spec), trait, generated: 'brawler' }];
+  c.activeWeapons = [{ ...structuredClone(spec), trait, generated: 'brawler', ...(instanceId ? { instanceId } : {}) }];
   if (!c.effects.some(e => e.source === 'Brawler unarmed weapon')) addEffect(c, {
     name: 'I Am The Weapon', kind: 'buff', text: '+1 Evasion while Brawler\'s Strike is your only active weapon.',
     modifiers: [{ stat: 'evasion', value: 1 }],

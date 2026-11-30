@@ -21,8 +21,8 @@ it('retains favorites through equipment/loadout swaps and saved-sheet reloads', 
   [c.loadout, c.vault] = [c.vault, c.loadout];
   const reloaded = normalizeSheet(JSON.parse(JSON.stringify(c)), c.name);
   expect(reloaded.quickAccessFavorites).toEqual(c.quickAccessFavorites);
-  expect(quickAccessEntries(reloaded).weapons).toEqual([bow]);
-  expect(quickAccessEntries(reloaded).cards).toEqual([otherCard]);
+  expect(quickAccessEntries(reloaded).weapons).toEqual([{ ...bow, instanceId: expect.stringMatching(/^weapon-/) }]);
+  expect(quickAccessEntries(reloaded).cards).toEqual([{ ...otherCard, instanceId: expect.stringMatching(/^card-/) }]);
   [c.activeWeapons, c.carriedWeapons] = [c.carriedWeapons, c.activeWeapons];
   [c.loadout, c.vault] = [c.vault, c.loadout];
   expect(quickAccessEntries(c).weapons).toEqual([sword]);

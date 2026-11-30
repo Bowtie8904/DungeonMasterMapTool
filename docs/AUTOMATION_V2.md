@@ -2,7 +2,7 @@
 
 ## Status and purpose
 
-This document records the agreed target for replacing the current Daggerheart automation model and orders the work so it can be delivered in bounded tasks by multiple contributors. Task A's schema foundation has isolated TypeScript validation/conversion APIs and a shared JSON Schema; it does not activate a v2 runtime. Its technical contract is in `docs/AUTOMATION_V2_SCHEMA.md`. Until migration is complete, `docs/DAGGERHEART_DATA.md` describes live behavior and the maintained catalogs and existing browser/host loaders continue to use their version-1 envelope.
+This document records the agreed target for replacing the current Daggerheart automation model and orders the work so it can be delivered in bounded tasks by multiple contributors. Task A's schema foundation has isolated TypeScript validation/conversion APIs and a shared JSON Schema; it does not activate a v2 runtime. Its technical contract is in `docs/AUTOMATION_V2_SCHEMA.md`. Task B adds source-namespaced saved state (`automationState`) and per-sheet row instance IDs, mirrored from the legacy feature fields without changing behavior. Until migration is complete, `docs/DAGGERHEART_DATA.md` describes live behavior and the maintained catalogs and existing browser/host loaders continue to use their version-1 envelope.
 
 The goal is that adding or extending content which uses an existing behavior requires catalog JSON changes only. A genuinely new mechanical primitive may require code once, but it must be reusable by other content and must not be keyed to one feature's name or ID.
 
@@ -48,7 +48,7 @@ Standard effects and simple behaviors should use declarative JSON primitives. A 
 
 ### Character and host state
 
-Move feature-local flags/counters into generic source-namespaced state; represent reusable entities (for example companions) and active modes (for example stances or forms) through generic structures. Preserve core tracks and existing user data. Add persistence migration and compatibility tests before deleting legacy state fields.
+Move feature-local flags/counters into generic source-namespaced state; represent reusable entities (for example companions) and active modes (for example stances or forms) through generic structures. Preserve core tracks and existing user data. Add persistence migration and compatibility tests before deleting legacy state fields. The saved shape, source-instance identity, legacy mapping and the fields that remain legacy-only are specified in the schema reference's [Persisted automation state](AUTOMATION_V2_SCHEMA.md#persisted-automation-state); a behavior migration switches its source to read and write that state and then removes the legacy field.
 
 ### Online Play transaction boundary
 
@@ -142,7 +142,7 @@ The tasks below are intentionally bounded. A task may be split further, but a co
 ## Current implementation references
 
 - Current automation interpreter: `web/src/daggerheart/engine.ts`.
-- Character data and persisted feature state: `web/src/daggerheart/data.ts`, `web/src/daggerheart/persist.ts`.
+- Character data and persisted feature state: `web/src/daggerheart/data.ts`, `web/src/daggerheart/persist.ts`; generic source-namespaced state and its legacy mirror: `web/src/daggerheart/automation-state.ts`.
 - Current sheet and specialized workflow views: `web/src/daggerheart/view.ts` and adjacent `*-view.ts` / feature modules.
 - Current automation catalog reference: `docs/DAGGERHEART_DATA.md`; v2 technical contract: `docs/AUTOMATION_V2_SCHEMA.md`.
 - Online Play and protocol invariants: `docs/ARCHITECTURE.md`, `docs/ONLINE_PLAY.md`.

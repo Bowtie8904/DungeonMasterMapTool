@@ -4,6 +4,7 @@
 import type { ActiveEffect, Automation } from './engine';
 import { syncDeathState } from './death';
 import { migrateVitality } from './vitality';
+import { syncAutomationState, type AutomationState } from './automation-state';
 
 export type TraitName = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 
@@ -24,6 +25,8 @@ export interface Track {
 }
 
 export interface Weapon {
+  /** Per-sheet source instance identity of an owned row (automation-state.ts). */
+  instanceId?: string;
   pairedItem?: string;
   image?: string;
   catalog?: CatalogLink;
@@ -50,6 +53,7 @@ export interface Weapon {
 }
 
 export interface Armor {
+  instanceId?: string;
   image?: string;
   catalog?: CatalogLink;
   name: string;
@@ -71,6 +75,7 @@ export interface GearAttachment {
 }
 
 export interface InventoryItem {
+  instanceId?: string;
   pairedWeapon?: string;
   image?: string;
   witchTalisman?: { sourceActorId: string; activationId: string };
@@ -96,6 +101,7 @@ export interface Spell {
 }
 
 export interface DomainCard {
+  instanceId?: string;
   catalog?: CatalogLink;
   level: number;
   domain: string;
@@ -113,6 +119,7 @@ export interface DomainCard {
 }
 
 export interface Feature {
+  instanceId?: string;
   catalog?: CatalogLink;
   source: string;
   name: string;
@@ -241,6 +248,10 @@ export interface CharacterSheet {
   usage: Record<string, { used: number; per: NonNullable<Automation['uses']>['per'] }>;
   /** Current custom spendable pools. Definitions live on active automation sources. */
   resources?: Record<string, number>;
+  /** Generic source-namespaced automation state; unreadable values are preserved (see automation-state.ts). */
+  automationState?: AutomationState;
+  /** Next free row `instanceId` number; IDs are never reused within a sheet (see automation-state.ts). */
+  nextInstanceId?: number;
   armorTrack: Track;
   hp: Track;
   stress: Track;
@@ -443,6 +454,7 @@ export function normalizeSheet(stored: Partial<CharacterSheet>, name: string): C
   if (!stored.mancer) sheet.mancer = { done: true };
   migrateVitality(sheet);
   syncDeathState(sheet);
+  syncAutomationState(sheet, { copyRows: true });
   return sheet;
 }
 

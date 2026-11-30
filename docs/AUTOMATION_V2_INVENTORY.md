@@ -78,9 +78,9 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `endOnMarkedHp` | primitive | effect.ends | C | no | End condition on event hp.marked. |
 | `endOnDealtDamage` | primitive | effect.ends | C | no | End condition on event damage.dealt. |
 | `partyDowntimeGrant` | handler | handler:party-grant | K | no |  |
-| `dicePool` | primitive | expr:state | B | no | References the pool of Automation.dicePool by id. |
+| `dicePool` | primitive | expr:state | B | no | References the pool of Automation.dicePool by id; faces persist as number-array state pool-&lt;id&gt; on the declaring source. |
 | `requiresCompanion` | handler | handler:companion-lifecycle | J | no |  |
-| `counter` | primitive | step:counter | B | no | Persisted effect counter with value, max and maxByLevel. |
+| `counter` | primitive | step:state + effect.automation | B | no | Persisted as effect-owned number state counter; max and maxByLevel are derived, not saved. |
 | `earthAuraGrant` | primitive | step:applyEffect + step:selectTargets | I | no | Druid Aura grant. |
 | `group` | primitive | effect.stacking | C | no | Applying an effect replaces non-DM-managed effects with the same group. |
 | `requiresEffect` | primitive | effect.ends + expr:hasEffect | C | no | The effect is removed when its parent effect is gone. |

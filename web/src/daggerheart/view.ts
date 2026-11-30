@@ -430,7 +430,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
 
   function offerEntry(entry: SharedEntry): void {
     const identity = (item: SharedEntry['item']) => {
-      const fields = Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'qty' && key !== 'image'));
+      const fields = Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'qty' && key !== 'image' && key !== 'instanceId'));
       if ('catalog' in item && item.catalog?.values) {
         fields.catalog = { ...item.catalog, values: Object.fromEntries(
           Object.entries(item.catalog.values).filter(([key]) => key !== 'image'),

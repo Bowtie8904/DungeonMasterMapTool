@@ -122,12 +122,14 @@ final class ChatCards {
         throw new IllegalArgumentException("Unknown compendium entry.");
     }
 
+    /** Shareable identity of a sheet row: per-sheet quantity and automation-state {@code instanceId} are excluded. */
     static ObjectNode identity(JsonNode item) {
         if (!(item instanceof ObjectNode object) || object.path("name").asText("").isBlank()) {
             throw new IllegalArgumentException("Invalid shared entry");
         }
         ObjectNode copy = object.deepCopy();
         copy.remove("qty");
+        copy.remove("instanceId");
         return copy;
     }
 

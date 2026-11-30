@@ -3,6 +3,7 @@ import { cardFrom, CompendiumEntry } from './compendium';
 import { resourceDefinitions, syncDerived } from './engine';
 import { martialStances } from './brawler';
 import { syncBackgroundDetails } from './background';
+import { carryInstanceIds } from './automation-state';
 import { tierOf } from './data';
 import {
   buildCharacter, classEntries, creationAllowances, emptyChoices, findClass, guideFor, MAX_LEVEL, RulesData,
@@ -116,6 +117,9 @@ export function applyTestingBuild(d: RulesData, c: CharacterSheet, build: Testin
   c.stress.on = Math.min(c.stress.on, c.stress.slots);
   c.proficiency.on = b.level < 2 ? 1 : b.level < 5 ? 2 : b.level < 8 ? 3 : 4;
   c.traits = base.traits;
+  carryInstanceIds(c.features, base.features);
+  carryInstanceIds(c.heritage, base.heritage);
+  carryInstanceIds([...c.loadout, ...c.vault], base.loadout);
   c.features = base.features;
   const stances = martialStances(c);
   c.knownStances = stances.length ? stances.filter(s => s.tier <= tierOf(b.level)).map(s => s.name) : undefined;

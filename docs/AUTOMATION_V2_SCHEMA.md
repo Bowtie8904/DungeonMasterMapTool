@@ -2,9 +2,10 @@
 
 This is the normative technical reference for the isolated v2 schema foundation. It defines catalog
 shapes, validation and conversion semantics for tasks that consume or produce v2 automation data.
-It does not mean that v2 is wired into the live catalog loaders, runtime, persistence, editor or host.
-Backlog task A2 completes the schema foundation and defines incremental v1/v2 coexistence; runtime,
-state, UI and host work remains in later tasks.
+It does not mean that v2 is wired into the live catalog loaders, runtime, editor or host.
+Backlog task A2 completes the schema foundation and defines incremental v1/v2 coexistence; task B
+adds the persisted generic state described under [Persisted automation state](#persisted-automation-state).
+Runtime, UI and host work remains in later tasks.
 The product-level design decisions and dependency-ordered backlog remain in
 [`AUTOMATION_V2.md`](AUTOMATION_V2.md).
 
@@ -17,7 +18,7 @@ The product-level design decisions and dependency-ordered backlog remain in
 - JSON text loading rejects duplicate keys, including escaped spellings of the same key. Errors throw `CatalogValidationError` with `diagnostics[] {path, code, message, category?, entryId?, entryName?}`. `path` is an RFC 6901 JSON Pointer; expression errors additionally identify a 1-based column. No coercion, automatic defaults, dropped properties or partial converted result are returned.
 - The envelope is `{format: "dmmap-daggerheart", version: 2, category, label?, entries, templates?}`. Categories remain the nine existing categories; subclasses remain entries in `classes`. Entry `id` and `name`, nested `features[]`/`spells[]` names, and all their explicit `automation` positions are checked.
 - Automation, steps, triggers, templates, expressions and handler signatures are closed shapes: unknown fields are errors. Non-automation catalog/entry metadata remains opaque JSON and is preserved, including artwork, category statistics, legacy `_catalogFeatureId` identities and `_editorOriginal` snapshots written by the removed catalog editor. Arbitrary metadata containing an `automation` key is **not** an executable source. This schema is not a replacement for all category-specific content validation.
-- Do not feed the result to the legacy `engine.ts`, sheet persistence or host catalog loader. Wiring v2 execution, saved-state migration, UI and host commits remains in the subsequent tasks; the legacy catalog editor has been removed (task E). There is no Online Play or DM Link wire change or version increment here.
+- Do not feed the result to the legacy `engine.ts`, sheet persistence or host catalog loader. Wiring v2 execution, UI and host commits remains in the subsequent tasks; saved generic state is described under [Persisted automation state](#persisted-automation-state); the legacy catalog editor has been removed (task E). There is no Online Play or DM Link wire change or version increment here.
 
 ### Incremental v1/v2 coexistence
 
@@ -68,8 +69,9 @@ weapon scopes exclude unrelated spell-damage rolls. `sourceWeapon` means the ori
 not whichever weapon is equipped first. An after-roll rule has one claim per source/rule/roll;
 this does not bypass its configured counters or imply an implemented host transaction.
 
-Resource and counter IDs are **source-local**, not new global sheet keys. The eventual source/instance
-identity and its persistence are supplied by task B, not inferred from a feature's display name.
+Resource and counter IDs are **source-local**, not new global sheet keys. Source/instance identity and
+its persistence are defined under [Persisted automation state](#persisted-automation-state), not inferred
+from a feature's display name.
 An explicit resource handle can be passed to a template/registered handler for cross-source work;
 there is no implicit fallback to another source's pool. Core tracks stay first-class.
 `resource`/`counter` declarations occur directly in unconditional passive rules. Resource initialization
@@ -124,7 +126,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `resource {id, label, initial, max?}` | Declare a numeric local pool with minimum zero. |
 | `resource {reset?, loss?, group?, groupMax?, cardOnly?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. |
 | `counter {id, max, per}` / `use {counter}` | Declare and consume a shared use limit. `per` is `rest`, `shortRest`, `longRest`, `scene` or `session`. A long rest satisfies short-rest/rest limits; scene limits also reset on rests/new sessions; session limits only on new sessions. Reconnects reset nothing. |
-| `state {id, valueType, initial, reset?}` / `setState {state, value}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Persistence is task B, not implemented here. |
+| `state {id, valueType, initial, reset?}` / `setState {state, value}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). |
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
 | `grant {stat, amount, lifetime}` | Capacity/stat grant. `lifetime: "source"` is passive and reversed on removal; `"permanent"` is an explicit non-passive grant. This declares intent, not a new persistence implementation. |
 | `spend {resource, amount}` | Pay a nonnegative cost: mark HP/Stress/Armor; subtract Hope/custom points. Unpayable costs fail, never clamp to a partial payment. |
@@ -148,7 +150,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `forEach {collection, item, maxIterations, steps, collect?, as?}` | Iterate a finite typed collection. Optional `collect` plus `as` returns a bounded array from body scope; both are required together. If the collection exceeds its cap, fail rather than truncate. There is no `while`, recursive call or unbounded repeat. |
 | `call` / `handler` | Invoke the validated template/signature above. `as` is invalid when no output is declared. |
 | `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` | Apply/remove typed effects subject to core ownership/protection. An effect is `{key, name, kind, duration, stacking, text?, bindings?, ends?, automation?}`. Each end condition has a lifecycle `event`, optional boolean `when`, optional `count` and optional `actor: "holder"|"source"`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. |
-| `createEntity`, `selectEntities`, `updateEntity`, `removeEntity`, `setMode`, `clearMode` | Describe bounded source-owned entities and mutually exclusive named modes; entity stats are declared and validated per source. These shapes do not introduce persistence or UI. |
+| `createEntity`, `selectEntities`, `updateEntity`, `removeEntity`, `setMode`, `clearMode` | Describe bounded source-owned entities and mutually exclusive named modes; entity stats are declared and validated per source. They persist in the source's `entities`/`modes` (see [Persisted automation state](#persisted-automation-state)); these shapes do not introduce UI. |
 | `report {text, values?}` | Format explicit scalar substitutions using the existing brace escaping. Missing substitutions fail; report text never executes mechanics. |
 
 `resource` references are `{track: "hp"|"stress"|"hope"|"armor"}`, `{resource: "<local ID>"}`,
@@ -156,6 +158,123 @@ or an expression returning a typed resource handle. Actor targets are expression
 Primitive calculations use the staged local state in order, except the documented pre-payment roll
 snapshot. Cancellation or rejection must not leak staged costs, uses, inventory or effects; this is a
 requirement on tasks C/G, **not** a claim that an atomic executor exists here.
+
+### Persisted automation state
+
+Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
+implemented in `web/src/daggerheart/automation-state.ts`. No v2 runtime reads or writes it yet; it is
+a persisted, validated mirror of legacy feature state.
+
+```json
+{"version": 1, "sources": {"<instance key>": {
+  "source": {"kind": "feature", "name": "Rally"},
+  "legacy": true,
+  "resources": {"rally": 3},
+  "counters": {"source": {"used": 1, "per": "session"}, "action-roll": {"used": 2, "per": "shortRest"}},
+  "state": {"element": "Fire", "pool-prayer": [3, 1]},
+  "entities": [{"id": "wolf-1", "kind": "wolf", "name": "Wolf", "stats": {"hp": 3}}],
+  "modes": {"stance": {"mode": "Reliable", "effect": "<effect id>"}}
+}}}
+```
+
+- Core tracks stay first-class sheet fields (`hp`, `stress`, `hope`, `armorTrack`) and are never stored
+  here. `automationState` is omitted when no source has state.
+- The shape is closed and validated by `validateAutomationState` (JSON Pointer errors). Map keys,
+  entity IDs/kinds and mode IDs are local IDs `[A-Za-z0-9_-]{1,128}` other than `__proto__`,
+  `prototype` and `constructor`. `source.kind` is `feature`, `heritage`, `card`, `spell`, `borrowed`,
+  `weapon`, `armor`, `item`, `training`, `effect` or `effectFeature`; `source.name` is informational
+  (at most 1024 characters). Counter `used` is a nonnegative integer and `per` is a counter reset.
+  State values are a finite number, boolean, string of at most 1024 characters or a homogeneous array
+  of one of them. Entities have unique IDs per source, non-blank names of at most 240 characters and
+  at most 64 finite `stats` with binding-name keys. A mode's optional `effect` is the 1-300 character
+  ID of the effect it applied. Maps, arrays and entity lists hold at most 1000 items; a sheet holds at
+  most 5000 sources (`MAX_STATE_SOURCES`) with keys of 1-300 characters. When a refresh would need more
+  records, including retained ones, the whole saved state is kept unchanged and an actionable problem
+  names the count and the limit; nothing is truncated.
+- Invalid state, or state with a newer `version`, is preserved unchanged and no longer refreshed.
+  `automationStateProblem` returns an actionable message: the JSON Pointer path and a repair hint for
+  invalid state, both versions and an update hint for a newer version. `readAutomationState` returns
+  `undefined` for it. `syncAutomationState` returns the same problem (or the limit problem). Sheet loads
+  (`loadCharacter`, the pop-out sheet) show it through the load warning prefixed with the character name,
+  and autosave reports a problem through its error callback only when it differs from the last one
+  reported for that sheet.
+
+**Source instances.** Top-level rows in `features`, `heritage`, `loadout`, `vault`, `activeWeapons`,
+`carriedWeapons`, `activeArmor`, `carriedArmor` and `inventory` carry an opaque per-sheet `instanceId`
+(`[A-Za-z0-9_-]{1,64}`). Missing, invalid or duplicate IDs are assigned on normalize/load/save; the first
+valid occurrence in that row order keeps a shared ID. New IDs are `<prefix>-<n>` (`feat`, `heritage`,
+`card`, `weapon`, `armor`, `item`) drawn from the sheet's `nextInstanceId` sequence and above every number
+held by a row or by a saved state key (read even from invalid or newer state), so an ID is never reused:
+a removed row's retained record is never inherited by a later same-name row. Assigned IDs are saved and
+stay stable across reloads; allocation depends only on the sheet, so every client assigns the same IDs.
+`nextInstanceId` is not host-authoritative; the floor above existing IDs keeps merged sheets unique.
+Rebuilds that replace a row the character keeps (Brawler's generated unarmed weapon, a reapplied testing
+build, a kept ancestry or transformation feature) carry the replaced row's ID by name
+(`carryInstanceIds`); a new acquisition, character-builder rebuild or import gets new IDs. Do not derive
+meaning from an ID. Nested spells, attachments and borrowed-card snapshots have no `instanceId`.
+
+`instanceId` is not part of item, weapon or armor identity: shared offers, availability, transfers and
+stacking (`ChatCards.identity` on the host, offer entries in the browser) ignore it, copies sent to
+another sheet omit it, and a receiving row keeps its own ID. Record keys, with the legacy `usage` key
+each mirrors:
+
+| Source | Record key | Legacy usage key |
+|---|---|---|
+| feature, heritage, card, weapon, armor or item row | `<instanceId>` | `feat:`, `card:`, `weapon:`, `armor:` or `item:<name>` |
+| grimoire spell | `<card instanceId>/spell:<spell name>` | `card:<card>/<spell>` |
+| Copycat borrowed card / its spells | `<card instanceId>/borrowed[/spell:<spell name>]` | `card:Copycat/<card>[/<spell>]` |
+| companion training | `<companion feature instanceId>/training:<option id>` | `feat:<option name>` |
+| active effect / its granted features | `effect:<effect id>[/feature:<index>]` | `effect:<id>` / `feat:<name>` |
+
+Spell state follows the spell's name, not its position, so reordering a Grimoire keeps it; as with the
+legacy usage key, the first of two same-name spells on a card owns the record.
+
+The same local ID in different records, and records of two instances of the same named source, are
+independent. Legacy fields that share state by name keep that sharing in their mirrored records.
+
+**Migration.** Until a behavior migrates, its legacy sheet fields remain authoritative and are kept.
+Every normalize, load and save refreshes the mirror:
+
+- A v1 source's record is rebuilt with `legacy: true` from legacy fields; no record is written when it
+  has no slots. A non-legacy record already saved for a v1 instance is kept unchanged.
+- A v2 source (own `rules`) ignores legacy-flagged records. Declared slots (unconditional top-level
+  `resource`/`counter`/`state` declarations and `setMode` groups) absent from its record are seeded
+  from the same legacy fields; existing values are never overwritten and no empty record is created.
+- Records of absent instances are dropped if legacy-flagged and retained otherwise.
+- A `usage` entry with the exact legacy key becomes counter `source`. `<key>:roll:<id>` becomes
+  `option-<id>` and `<key>:mitigation:<id>` becomes `mitigation-<id>`. `<key>:action:<id>` is shared by
+  v1 actions and roll triggers, so it becomes the converter's ID for that shape: `action-<id>` for an ID in
+  `actions`/`conditionalActions` (or an effect's `actions`), `trigger-<id>` for an ID in
+  `rollTriggers`/`conditionalRollTriggers` (or an effect's `rollTriggers`), both when the ID is in both,
+  and `action-<id>` otherwise. A v2 source is seeded from it into whichever of `action-<id>` and
+  `trigger-<id>` it declares, so a converted limited roll trigger keeps its spent uses. v1
+  `automation.resources` (an effect's `resources`) and v2
+  declared resources read `resources` from the sheet, with Copycat's `Copycat/<card>/` prefix removed.
+
+Reserved legacy fields map to the owning source (v1 owners are recognized by their automation shape;
+v2 owners declare the slot):
+
+| Legacy field | Generic slot | v1 owner |
+|---|---|---|
+| `knownStances` | `state.knownStances` | `automation.stances` |
+| first active effect with `stance: true` | `modes.stance {mode: <effect name>, effect: <effect id>}` | `automation.stances` |
+| `brawlerTrait` | `state.unarmedTrait` | `automation.unarmedWeapon` |
+| `element` | `state.element` | `automation.elementChoice` |
+| `vitalityBenefits`, `vitalityEffectRemoved` | `state.vitalityBenefits`, `state.vitalityEffectRemoved` | an action with `specialAction: "vitality"` |
+| card `banishDifficulty` | `state.banishDifficulty` | that owned or borrowed card |
+| `counter.value` of effects whose `dicePool` is the pool | `state["pool-<pool id>"]` (faces in effect order) | `automation.dicePool` |
+| an effect's `counter.value` (no `dicePool`) | `state.counter` on that effect | the effect |
+
+These remain legacy-only until their owning task migrates them: `companion` (J), the borrowed-card
+snapshot (J/K), `witchTalisman` (K), Lunar Phases, channel and beastform effect groups (I/J/K),
+`permanentlyVaulted`, `resurrectionVaulted`, `transferClaims`, `featureRevision`, `vitalityRemoval`,
+effect weapons, and effect resources whose IDs are not local IDs. Summons remain counted resources; no
+legacy shape fills `entities`. Remove a legacy field only after its owner reads generic state and
+migration/compatibility tests cover the removal.
+
+The browser treats `automationState` as host-authoritative when merging save conflicts. Host partial
+feature-state messages do not carry it; the mirror catches up on the next browser normalize or save.
+The host stores it as part of the opaque sheet JSON; there is no Online Play or DM Link wire change.
 
 ### Expression grammar, values and bounds
 
@@ -260,7 +379,8 @@ dice, explicit costs and common feature/effect/resource/loadout gates convert. D
 - `uses` becomes a declared `source` counter. An action/option/trigger's own `uses` overrides that
   source limit with an independent counter, as in the current interpreter; `usesSource: false`
   bypasses only the source counter. IDs use `action-`, `option-`, `trigger-` prefixes; passive IDs use
-  their original array/index. This supplies deterministic definitions, not saved-counter migration.
+  their original array/index. Saved legacy counters are mirrored to these IDs (see
+  [Persisted automation state](#persisted-automation-state)).
 - Roll option contributions precede payment. Level dice select the highest matching threshold, with
   an explicit fallback; only options support current v1 `@tier`/`@fear` dice counts. Weapon-owned
   scopes, required/default selections and after-roll audiences remain explicit.

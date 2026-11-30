@@ -258,4 +258,67 @@ class ChatCardsTest {
         assertThrows(IllegalArgumentException.class, () -> ChatCards.resolve(source, "feature", sheet("{\"name\":\"Feature\",\"text\":\"Forged\"}")));
         assertThrows(IllegalArgumentException.class, () -> ChatCards.transfer(source, sheet("{}"), "feature", feature));
     }
+
+    @Test
+    void existingOffersStillMatchRowsMigratedWithInstanceIds() throws Exception {
+        ObjectNode offered = sheet("""
+                {"inventory":[{"name":"Potion","type":"consumable","qty":3}],
+                 "carriedWeapons":[{"name":"Blade","damage":"d8","trait":"Agility"}],
+                 "carriedArmor":[{"name":"Leather","score":3}]}
+                """);
+        ObjectNode item = ChatCards.identity(offered.path("inventory").get(0));
+        ObjectNode weapon = ChatCards.identity(offered.path("carriedWeapons").get(0));
+        ObjectNode armor = ChatCards.identity(offered.path("carriedArmor").get(0));
+        ObjectNode source = sheet("""
+                {"inventory":[{"name":"Potion","type":"consumable","qty":3,"instanceId":"item-4"}],
+                 "carriedWeapons":[{"name":"Blade","damage":"d8","trait":"Agility","instanceId":"weapon-2"}],
+                 "carriedArmor":[{"name":"Leather","score":3,"instanceId":"armor-3"}]}
+                """);
+        ObjectNode card = sheet("{\"cardId\":\"offer\",\"category\":\"item\",\"offerQuantity\":2}");
+        card.set("item", item);
+        assertEquals(3, ChatCards.available(source, "item", item));
+        assertEquals(2, ChatCards.remaining(source, card));
+        assertEquals(1, ChatCards.available(source, "weapon", weapon));
+        assertEquals(1, ChatCards.available(source, "armor", armor));
+        assertEquals(item, ChatCards.resolve(source, "item", item), "Shared cards never carry a per-sheet instance ID");
+        assertEquals(weapon, ChatCards.resolve(source, "weapon", weapon));
+        assertEquals(armor, ChatCards.resolve(source, "armor", armor));
+
+        ObjectNode target = sheet("{}");
+        ChatCards.transfer(source, target, "item", item, 2);
+        ChatCards.transfer(source, target, "weapon", weapon);
+        ChatCards.transfer(source, target, "armor", armor);
+        assertEquals(1, source.path("inventory").get(0).path("qty").asInt());
+        assertEquals("item-4", source.path("inventory").get(0).path("instanceId").asText());
+        assertTrue(source.path("carriedWeapons").isEmpty());
+        assertTrue(source.path("carriedArmor").isEmpty());
+        assertEquals(2, target.path("inventory").get(0).path("qty").asInt());
+        for (String field : List.of("inventory", "carriedWeapons", "carriedArmor"))
+            assertFalse(target.path(field).get(0).has("instanceId"), field + " copies get a fresh ID on the receiving sheet");
+    }
+
+    @Test
+    void identicalItemsWithDifferentInstanceIdsStackAcrossSheets() throws Exception {
+        ObjectNode source = sheet("""
+                {"inventory":[{"name":"Rope","type":"gear","qty":2,"instanceId":"item-1"},
+                  {"name":"Rope","type":"gear","qty":1,"instanceId":"item-5"}]}
+                """);
+        ObjectNode target = sheet("""
+                {"inventory":[{"name":"Rope","type":"gear","qty":1,"instanceId":"item-7"}]}
+                """);
+        ObjectNode row = (ObjectNode) source.path("inventory").get(0).deepCopy();
+        assertEquals(3, ChatCards.available(source, "item", row), "Rows differing only by instance ID are one stock");
+        ObjectNode foreign = row.deepCopy().put("instanceId", "item-99");
+        assertEquals(3, ChatCards.available(source, "item", foreign));
+        ChatCards.transfer(source, target, "item", row, 3);
+        assertTrue(source.path("inventory").isEmpty());
+        assertEquals(1, target.path("inventory").size());
+        assertEquals(4, target.path("inventory").get(0).path("qty").asInt());
+        assertEquals("item-7", target.path("inventory").get(0).path("instanceId").asText(), "The receiving row keeps its own ID");
+        ObjectNode back = sheet("{\"inventory\":[{\"name\":\"Rope\",\"type\":\"gear\",\"qty\":1,\"instanceId\":\"item-2\"}]}");
+        ChatCards.transfer(target, back, "item", target.path("inventory").get(0), 2);
+        assertEquals(3, back.path("inventory").get(0).path("qty").asInt());
+        assertEquals("item-2", back.path("inventory").get(0).path("instanceId").asText());
+        assertEquals(2, target.path("inventory").get(0).path("qty").asInt());
+    }
 }

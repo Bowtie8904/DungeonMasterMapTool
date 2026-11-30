@@ -3,7 +3,7 @@ import { Connection } from './net';
 import { el, showLogin } from './login';
 import { Store } from './store';
 import { CharacterSheet, emptyCharacter, normalizeSheet } from './daggerheart/data';
-import { applyFeatureState, applyInventory, autosave, featureTarget, isLifeWard, rememberLoadedCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from './daggerheart/persist';
+import { applyFeatureState, applyInventory, autosave, featureTarget, isLifeWard, rememberLoadedCharacter, saveImportedCharacter, syncLoadedAutomationState, useSheetAction, type SheetSave } from './daggerheart/persist';
 import { basicDeathOptions } from './daggerheart/death';
 import { refreshCharacterAutomation } from './daggerheart/persist';
 import { renderSheetView, SheetBus } from './daggerheart/view';
@@ -32,7 +32,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
   let transferOffers = false;
   let goldTransfers = false;
   const connectedPlayers = new Set<string>();
-  let rulesWarning = '';
+  const loadWarnings: string[] = [];
   let actorName = 'Character';
   let disabled = false;
   let artwork: string | undefined;
@@ -226,7 +226,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     });
     view.classList.add('dh-popout');
     root.replaceChildren(view);
-    if (rulesWarning) report(rulesWarning);
+    if (loadWarnings.length) report(loadWarnings.join(' '));
     changed();
   };
   root.replaceChildren(el('div', { class: 'center' }, el('p', { class: 'muted' }, 'Loading sheet...')));
@@ -321,8 +321,9 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     character.testingCharacter = res.testingCharacter === true;
     if (res.sheet) {
       try { await refreshCharacterAutomation(character); }
-      catch (e) { rulesWarning = `Could not refresh compendium rules; using saved rules: ${(e as Error).message}`; }
+      catch (e) { loadWarnings.push(`Could not refresh compendium rules; using saved rules: ${(e as Error).message}`); }
     }
+    syncLoadedAutomationState(character, message => loadWarnings.push(message));
     rememberLoadedCharacter(character, res.sheet);
     allowed = true;
     if (!unauthorized) refresh();

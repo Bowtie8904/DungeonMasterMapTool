@@ -11,6 +11,7 @@ import { martialStances, stanceProblems } from './brawler';
 import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionRules, companionTrainingProblems } from './companion';
 import type { CompanionRules } from './companion';
 import { syncBackgroundDetails } from './background';
+import { carryInstanceIds } from './automation-state';
 
 export interface RulesData {
   classes: CompendiumEntry[];
@@ -46,10 +47,14 @@ export function setTransformation(d: RulesData, c: CharacterSheet, name: string,
     const old = c.heritage.filter((f) => f.source.startsWith(TRANSFORMATION_SOURCE)).map((f) => f.name);
     c.effects = c.effects.filter((e) => !old.some((name) => e.source === name || e.source?.startsWith(`${name} - `)));
   }
+  const retained = c.transformation === entry?.name ? c.heritage.filter((f) => f.source.startsWith(TRANSFORMATION_SOURCE)) : [];
   c.heritage = c.heritage.filter((f) => !f.source.startsWith(TRANSFORMATION_SOURCE));
   c.transformation = entry?.name;
-  if (entry?.automation) c.heritage.push({ source: `${TRANSFORMATION_SOURCE}${entry.name}`, name: entry.name, text: entry.text ?? '', automation: entry.automation });
-  for (const f of entry?.features ?? []) c.heritage.push(toFeature(`${TRANSFORMATION_SOURCE}${entry!.name}`, f));
+  const added: Feature[] = [];
+  if (entry?.automation) added.push({ source: `${TRANSFORMATION_SOURCE}${entry.name}`, name: entry.name, text: entry.text ?? '', automation: entry.automation });
+  for (const f of entry?.features ?? []) added.push(toFeature(`${TRANSFORMATION_SOURCE}${entry!.name}`, f));
+  carryInstanceIds(retained, added);
+  c.heritage.push(...added);
   if (c.mancer?.choices) c.mancer.choices.transformation = entry?.name;
 }
 
@@ -69,6 +74,7 @@ export function replaceAncestry(entries: CompendiumEntry[], c: CharacterSheet, a
   const entry = entries.find((e) => e.name === ancestry);
   if (!feature && entry?.automation) next.push({ source: `Ancestry - ${ancestry}`, name: entry.name, text: entry.text ?? '', automation: entry.automation });
   const old = c.heritage.filter((f) => f.source.startsWith('Ancestry - '));
+  carryInstanceIds(old, next);
   const removed = old.filter((f) => !next.some((n) => n.name === f.name)).map((f) => f.name);
   c.effects = c.effects.filter((e) => !removed.some((name) => e.source === name || e.source?.startsWith(`${name} - `)));
   const grant = (features: Feature[], stat: 'hp' | 'stress' | 'evasion') => features.reduce((n, f) => n + (f.automation?.creation?.[stat] ?? 0), 0);

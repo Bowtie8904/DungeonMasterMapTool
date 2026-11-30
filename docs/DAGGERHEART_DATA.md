@@ -1197,6 +1197,18 @@ or Strength attack on the throwing ally's own sheet. Damage uses that ally's Pro
 ends after damage or at scene end. An interrupted throw remains available in Effects. Ordinary healing/song
 claims retain their prior per-player behavior.
 
+## Saved automation state
+
+Saved sheets carry an opaque per-sheet `instanceId` on top-level feature, heritage, card, weapon, armor and
+inventory rows, and an `automationState` object with source-namespaced resources, counters, state values, entities
+and modes. Both are assigned and refreshed automatically when a sheet is loaded or saved; catalog entries never
+contain them. An `instanceId` is never reused, so a reacquired item or card starts with fresh state; shared offers,
+transfers and stacking ignore it. During the automation v2 migration, the existing sheet fields (`usage`,
+`resources`, `knownStances`, `element`, effect counters and so on) remain authoritative and `automationState`
+mirrors them. If saved `automationState` is invalid or from a newer app version, the sheet shows a load warning
+and keeps it unchanged. HP, Stress, Hope and Armor stay ordinary sheet tracks. The format and legacy mapping are in
+[`AUTOMATION_V2_SCHEMA.md`](AUTOMATION_V2_SCHEMA.md#persisted-automation-state).
+
 ## Maintenance and validation
 
 Maintain entries and automation directly in `dmmap-daggerheart/*.json`; do not infer conditional rules from prose.

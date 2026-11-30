@@ -194,7 +194,7 @@ describe('DM-marked testing characters', () => {
       const loaded = await loadCharacter('a', 'Test hero');
       expect(loaded.testingCharacter).toBe(true);
       expect(loaded.testingBuild).toEqual(c.testingBuild);
-      expect(loaded.loadout).toEqual(c.loadout);
+      expect(loaded.loadout).toEqual(c.loadout.map((card) => ({ ...card, instanceId: expect.stringMatching(/^card-/) })));
       fetch.mockImplementation(async (url: string) => {
         if (url.startsWith('/api/sheet/')) return { ok: true, json: async () => ({ sheet: c, testingCharacter: false }) };
         if (url === '/api/compendium') return { ok: true, json: async () => ({ categories: [] }) };

@@ -8,6 +8,7 @@ import { applyTestingBuild, defaultTestingBuild } from './testing';
 import { loadRulesData } from './rules';
 import { activeCardSources, prepareBorrowedCard } from './copycat';
 import { syncBackgroundDetails } from './background';
+import { syncAutomationState } from './automation-state';
 
 /** Refresh copied rule metadata without rebuilding a character or resetting spent resources/advancements. */
 export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFile[]): void {
@@ -262,8 +263,26 @@ export async function loadCharacter(actorId: string, actorName: string, onWarnin
       onWarning(`Could not refresh compendium rules; using saved rules: ${(e as Error).message}`);
     }
   }
+  syncLoadedAutomationState(c, onWarning);
   rememberLoadedCharacter(c, res.sheet);
   return c;
+}
+
+const reportedStateProblems = new WeakMap<CharacterSheet, string>();
+
+/**
+ * Refreshes a freshly loaded sheet's generic automation state and reports invalid, newer or over-limit saved state
+ * through the load warning path; autosave then repeats a problem only after it changes.
+ */
+export function syncLoadedAutomationState(c: CharacterSheet, onWarning?: (message: string) => void): string | undefined {
+  const problem = syncAutomationState(c);
+  if (problem) {
+    reportedStateProblems.set(c, problem);
+    const message = `${c.name}: ${problem}`;
+    if (onWarning) onWarning(message);
+    else console.warn(message);
+  } else reportedStateProblems.delete(c);
+  return problem;
 }
 
 const loadedBaselines = new WeakMap<CharacterSheet, string>();
@@ -277,7 +296,7 @@ const hostAuthoritativeFields = new Set([
   'name', 'testingCharacter', 'gold', 'hp', 'stress', 'hope', 'armorTrack', 'effects', 'usage', 'resources',
   'companion', 'featureRevision', 'inventoryRevision', 'compendiumRevision', 'longRestRevision',
   'shortRestsInRow', 'permanentHp', 'pendingDeathRoll', 'deathNarrative', 'spectralBlocked', 'scars',
-  'vitalityBenefits', 'vitalityEffectRemoved', 'transferClaims',
+  'vitalityBenefits', 'vitalityEffectRemoved', 'transferClaims', 'automationState',
 ]);
 
 function sameValue(a: unknown, b: unknown): boolean { return canonical(a) === canonical(b); }
@@ -372,6 +391,7 @@ export async function saveImportedCharacter(c: CharacterSheet, imported: Charact
   }
   Object.keys(c).forEach(key => Reflect.deleteProperty(c, key));
   Object.assign(c, replacement);
+  syncAutomationState(c);
   const pending = JSON.stringify(c);
   try {
     await save.flush({ mergeConflicts: false });
@@ -407,6 +427,12 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
   let actionTail: Promise<void> = Promise.resolve();
   let currentVersion = sheetVersion(actorId);
   let requestedVersion: string | undefined;
+  const syncState = () => {
+    const problem = syncAutomationState(c);
+    if (problem === reportedStateProblems.get(c)) return;
+    if (problem) { reportedStateProblems.set(c, problem); onError(problem); }
+    else reportedStateProblems.delete(c);
+  };
   const replace = (sheet: Partial<CharacterSheet>, version?: string, acceptedSheet: Partial<CharacterSheet> = sheet) => {
     const normalized = normalizeSheet(sheet, c.name);
     normalized.testingCharacter = c.testingCharacter;
@@ -465,6 +491,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
           if (data.sheet && applyFeatureState(c, { ...data.sheet, actorId,
             featureRevision: (data.sheet as { featureRevision?: number }).featureRevision ?? 0 }))
             document.dispatchEvent(new CustomEvent('dmmt-feature-refreshed', { detail: actorId }));
+          syncState();
           last = JSON.stringify(c);
         }
         if (requestedVersion === currentVersion) refreshPending = false;
@@ -478,6 +505,8 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
     if (readOnly()) return;
     while (saving) await saving;
     if (readOnly()) return;
+    // Keep saved mirrors current without a later save that would differ only in derived state.
+    syncState();
     const initial = JSON.stringify(c);
     if (initial === last) return;
     const operation = async () => {
