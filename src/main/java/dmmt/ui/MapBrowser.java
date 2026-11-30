@@ -1333,9 +1333,10 @@ public class MapBrowser extends VBox
             return null;
         }
 
-        default Path playerMapFile() { return null; }
-
-        default String playerLevelName() { return null; }
+        /**
+         * Where online players currently are; several entries when the DM split them across maps or levels.
+         */
+        default java.util.List<PlayerLocation> playerLocations() { return java.util.List.of(); }
 
         /**
          * Imports several dd2vtt files as the levels of one multilevel map.
@@ -1403,14 +1404,31 @@ public class MapBrowser extends VBox
     private static final PseudoClass DROP_TARGET = PseudoClass.getPseudoClass("drop-target");
     private static final PseudoClass MERGE_TARGET = PseudoClass.getPseudoClass("merge-target");
 
+    /**
+     * A map (or manifest) online players are on, with the level name for multilevel maps and the players' names
+     * when only some of them are there.
+     */
+    public record PlayerLocation(Path file, String levelName, String playerNames)
+    {
+    }
+
     private Label playerMapBadge(Path file)
     {
-        Path player = host.playerMapFile();
-        if (remoteCatalog != null || player == null || file == null
-                || !player.toAbsolutePath().normalize().equals(file.toAbsolutePath().normalize()))
-            return null;
-        String level = host.playerLevelName();
-        String description = "Players are here" + (level == null ? "" : " - " + level);
+        if (remoteCatalog != null || file == null) return null;
+        Path wanted = file.toAbsolutePath().normalize();
+        var parts = new java.util.ArrayList<String>();
+        boolean found = false;
+        for (PlayerLocation location : host.playerLocations())
+        {
+            if (location.file() == null || !location.file().toAbsolutePath().normalize().equals(wanted)) continue;
+            found = true;
+            String part = location.levelName() == null ? "" : location.levelName();
+            if (location.playerNames() != null && !location.playerNames().isBlank())
+                part = part.isEmpty() ? location.playerNames() : part + " (" + location.playerNames() + ")";
+            if (!part.isEmpty()) parts.add(part);
+        }
+        if (!found) return null;
+        String description = "Players are here" + (parts.isEmpty() ? "" : " - " + String.join(", ", parts));
         Label badge = new Label("", Icons.icon(MaterialDesignA.ACCOUNT_GROUP));
         badge.getStyleClass().add("player-map-badge");
         badge.setMinWidth(Region.USE_PREF_SIZE);

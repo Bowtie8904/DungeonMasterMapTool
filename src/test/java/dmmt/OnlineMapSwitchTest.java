@@ -82,7 +82,7 @@ class OnlineMapSwitchTest {
                 playerMap.getMap().setTags(java.util.List.of("Changed while away"));
                 f.switchTo(f.projects.load(f.initialFile), f.initialFile);
                 assertSame(playerMap, f.get("project"), "return must not replace the live map with a stale load");
-                assertNull(f.get("onlinePlayerMap"));
+                assertNull(f.parkedProject());
                 assertEquals(java.util.List.of("CHANGED WHILE AWAY"), f.projects.load(f.initialFile).getMap().getTags());
             } finally {
                 f.close();
@@ -98,7 +98,7 @@ class OnlineMapSwitchTest {
             try {
                 f.initial.getMap().setTags(java.util.List.of("Latest state"));
                 f.switchTo(f.other, f.otherFile);
-                assertNull(f.get("onlinePlayerMap"));
+                assertNull(f.parkedProject());
                 assertSame(f.other, f.get("project"));
                 assertEquals(java.util.List.of("LATEST STATE"), f.projects.load(f.initialFile).getMap().getTags());
 
@@ -107,7 +107,7 @@ class OnlineMapSwitchTest {
                         () -> f.switchTo(f.initial, f.initialFile));
                 assertTrue(failure.getCause().getMessage().contains("players' map"));
                 assertSame(f.other, f.get("project"));
-                assertNull(f.get("onlinePlayerMap"), "a failed switch must not leave the current map parked");
+                assertNull(f.parkedProject(), "a failed switch must not leave the current map parked");
             } finally {
                 f.close();
             }
@@ -139,7 +139,7 @@ class OnlineMapSwitchTest {
                 assertFalse(pull.isDisabled());
                 assertTrue(api.describe().stream().anyMatch(value -> "online.pullPlayers".equals(value.get("id"))));
                 api.execute("online.pullPlayers", java.util.Map.of());
-                assertNull(f.get("onlinePlayerMap"));
+                assertNull(f.parkedProject());
                 assertSame(f.other, f.get("project"));
                 assertTrue(pull.isDisabled());
                 assertTrue(returnToPlayers.isDisabled());
@@ -185,7 +185,7 @@ class OnlineMapSwitchTest {
                         f.call("pullOnlinePlayers");
                     }
                     assertSame(f.other, f.get("project"));
-                    assertNull(f.get("onlinePlayerMap"));
+                    assertNull(f.parkedProject());
                 } finally {
                     f.close();
                 }
@@ -273,7 +273,7 @@ class OnlineMapSwitchTest {
                 f.switchTo(f.other, f.otherFile);
                 live.stop();
                 assertFalse(live.running());
-                assertNull(f.get("onlinePlayerMap"));
+                assertNull(f.parkedProject());
             } finally {
                 if (live != null && live.running()) live.stop();
                 f.close();
@@ -328,6 +328,58 @@ class OnlineMapSwitchTest {
                 assertEquals(java.util.List.of("PLAYER EDIT"),
                         levels.loadLevelForPreparation(manifest, groundId).project().getMap().getTags());
             } finally {
+                f.close();
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void subgroupPullScattersPlayersAcrossSeveralParkedMaps() throws Exception {
+        onFx(() -> {
+            Fixture f = new Fixture(false);
+            OnlineSessionController live = null;
+            try {
+                f.controller.stop();
+                f.call("createOnlinePlay");
+                live = (OnlineSessionController) f.get("onlineController");
+                Campaign campaign = live.store().create("Scattered");
+                campaign.getPlayers().add(Campaign.Player.builder().id("a").name("Alice").build());
+                campaign.getPlayers().add(Campaign.Player.builder().id("b").name("Bob").build());
+                live.start(campaign);
+                Path thirdFile = temp.resolve("third.dmmap");
+                DmProject third = project();
+                f.projects.save(thirdFile, third);
+                String initialKey = f.initial.getId() + "/" + f.initial.getId();
+                String otherKey = f.other.getId() + "/" + f.other.getId();
+
+                f.switchTo(f.other, f.otherFile);
+                var pull = DungeonMasterMapToolApplication.class.getDeclaredMethod("pullOnlinePlayers", java.util.Set.class);
+                pull.setAccessible(true);
+                pull.invoke(f.app, java.util.Set.of("a"));
+                assertEquals(java.util.List.of(f.initial), f.parkedProjects());
+                assertEquals(otherKey, live.server().mapKeyOf("a"));
+                assertEquals(initialKey, live.server().mapKeyOf("b"));
+
+                f.switchTo(third, thirdFile);
+                assertEquals(java.util.List.of(f.initial, f.other), f.parkedProjects());
+                assertEquals(java.util.Set.of(initialKey, otherKey), live.server().publishedMapKeys());
+                assertEquals(otherKey, live.server().mapKeyOf("a"));
+                assertEquals(initialKey, live.server().mapKeyOf("b"));
+
+                f.switchTo(f.projects.load(f.otherFile), f.otherFile);
+                assertSame(f.other, f.get("project"), "returning must reuse the parked map");
+                assertEquals(java.util.List.of(f.initial), f.parkedProjects());
+                assertEquals(otherKey, live.server().mapKeyOf("a"));
+
+                f.initial.getMap().setTags(java.util.List.of("Bob was here"));
+                f.call("pullOnlinePlayers");
+                assertNull(f.parkedProject());
+                assertEquals(otherKey, live.server().mapKeyOf("a"));
+                assertEquals(otherKey, live.server().mapKeyOf("b"));
+                assertEquals(java.util.List.of("BOB WAS HERE"), f.projects.load(f.initialFile).getMap().getTags());
+            } finally {
+                if (live != null && live.running()) live.stop();
                 f.close();
             }
             return null;
@@ -419,11 +471,23 @@ class OnlineMapSwitchTest {
         }
 
         DmProject parkedProject() throws Exception {
-            Object parked = get("onlinePlayerMap");
-            if (parked == null) return null;
-            var accessor = parked.getClass().getDeclaredMethod("project");
-            accessor.setAccessible(true);
-            return (DmProject) accessor.invoke(parked);
+            var maps = (java.util.Map<?, ?>) get("onlinePlayerMaps");
+            if (maps.isEmpty()) return null;
+            return parkedProjects().getFirst();
+        }
+
+        java.util.List<DmProject> parkedProjects() throws Exception {
+            var maps = (java.util.Map<?, ?>) get("onlinePlayerMaps");
+            java.util.List<DmProject> projects = new java.util.ArrayList<>();
+            for (Object entry : maps.values()) {
+                Field mapField = entry.getClass().getDeclaredField("map");
+                mapField.setAccessible(true);
+                Object parked = mapField.get(entry);
+                var accessor = parked.getClass().getDeclaredMethod("project");
+                accessor.setAccessible(true);
+                projects.add((DmProject) accessor.invoke(parked));
+            }
+            return projects;
         }
 
         void switchTo(DmProject next, Path path) throws Exception {

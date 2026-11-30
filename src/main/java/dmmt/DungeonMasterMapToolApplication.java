@@ -263,16 +263,33 @@ public class DungeonMasterMapToolApplication extends Application {
     private Path multiLevelFile;
     private MultiLevelManifest multiLevelManifest;
     private String currentLevelId;
-    private OnlinePlayerMap onlinePlayerMap;
-    private final LightingEngine onlinePlayerLighting = new LightingEngine();
+    /** Maps online players are on other than the open DM map, keyed by {@link OnlinePlayerMap#key()}. */
+    private final Map<String, ParkedOnlineMap> onlinePlayerMaps = new LinkedHashMap<>();
+    /** Player id to map key for players explicitly placed on a map; others use {@link #onlineDefaultMapKey}. */
+    private final Map<String, String> onlinePlayerLocations = new LinkedHashMap<>();
+    /** Map key for players without an explicit location; {@code null} means the open DM map. */
+    private String onlineDefaultMapKey;
     private HBox onlineMapControls;
     private Button pullPlayersButton;
     private Button returnToPlayersButton;
-    private boolean onlinePlayerMapDirty;
     private long lastOnlineMapSaveNanos = System.nanoTime();
 
     private record OnlinePlayerMap(DmProject project, SaveTarget target, String mapId, String levelId,
-                                   String mapName, String levelName, boolean showGrid) { }
+                                   String mapName, String levelName, boolean showGrid) {
+        String key() {
+            return mapId + "/" + levelId;
+        }
+    }
+
+    private static final class ParkedOnlineMap {
+        final OnlinePlayerMap map;
+        final LightingEngine lighting = new LightingEngine();
+        boolean dirty = true;
+
+        ParkedOnlineMap(OnlinePlayerMap map) {
+            this.map = map;
+        }
+    }
     private HBox levelSwitcher;
     private ComboBox<MultiLevelManifest.Level> levelSelector;
     private Button levelDownButton;
@@ -1030,7 +1047,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 status("Wait for the current file operation before closing.");
                 return;
             }
-            if (onlinePlayerMap != null) {
+            if (!onlinePlayerMaps.isEmpty()) {
                 try {
                     saveOnlinePlayerMap();
                 } catch (IOException | RuntimeException ex) {
@@ -3324,17 +3341,20 @@ public class DungeonMasterMapToolApplication extends Application {
             }
 
             @Override
-            public Path playerMapFile() {
-                if (onlineController == null || !onlineController.running()) return null;
-                OnlinePlayerMap map = onlinePlayerMap == null ? currentOnlineMap() : onlinePlayerMap;
-                if (map.target() == null) return null;
-                return map.target().manifest() == null ? map.target().file() : map.target().manifest();
-            }
-
-            @Override
-            public String playerLevelName() {
-                if (onlineController == null || !onlineController.running()) return null;
-                return (onlinePlayerMap == null ? currentOnlineMap() : onlinePlayerMap).levelName();
+            public List<MapBrowser.PlayerLocation> playerLocations() {
+                if (!onlineHosted() || project == null) return List.of();
+                OnlinePlayerMap live = currentOnlineMap();
+                List<OnlinePlayerMap> maps = new ArrayList<>();
+                if (onlineMapOccupied(live.key(), live.key())) maps.add(live);
+                for (ParkedOnlineMap entry : onlinePlayerMaps.values()) maps.add(entry.map);
+                List<MapBrowser.PlayerLocation> locations = new ArrayList<>();
+                for (OnlinePlayerMap map : maps) {
+                    if (map.target() == null) continue;
+                    Path file = map.target().manifest() == null ? map.target().file() : map.target().manifest();
+                    String names = onlinePlayerMaps.isEmpty() ? "" : onlinePlayerNamesOn(map.key(), live.key());
+                    locations.add(new MapBrowser.PlayerLocation(file, map.levelName(), names));
+                }
+                return locations;
             }
 
             @Override
@@ -3475,8 +3495,8 @@ public class DungeonMasterMapToolApplication extends Application {
         dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
             if (measureMode == null || project == null || onlineController == null || onlineController.server() == null
                     || event.getButton() != javafx.scene.input.MouseButton.PRIMARY) return;
-            if (onlinePlayerMap != null) {
-                status("Return to the players' map before using online measurements.");
+            if (!onlineController.server().isPublished(onlineController.mapKey())) {
+                status("Go to a map online players are on before using online measurements.");
                 event.consume();
                 return;
             }
@@ -3529,8 +3549,9 @@ public class DungeonMasterMapToolApplication extends Application {
             renderDm();
         });
         dmCanvas.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> {
-            if (project == null || activeTool != EditorTool.SELECT || measureMode != null || onlinePlayerMap != null || onlineController == null
-                    || onlineController.server() == null) return;
+            if (project == null || activeTool != EditorTool.SELECT || measureMode != null || onlineController == null
+                    || onlineController.server() == null
+                    || !onlineController.server().isPublished(onlineController.mapKey())) return;
             var camera = project.getViews().getDmCamera();
             var point = renderer.screenToWorld(event.getX(), event.getY(), dmCanvas.getWidth(), dmCanvas.getHeight(), camera);
             var deleteHit = dmmt.ui.OnlineMeasurementOverlay.pickDelete(onlineController.server().measurements(),
@@ -4779,7 +4800,8 @@ public class DungeonMasterMapToolApplication extends Application {
                         project.getOverlays(), project.getTokens()),
                 Tuning.DOOR_OPEN_COLOR.get(), Tuning.DOOR_CLOSED_COLOR.get(),
                 Tuning.WINDOW_OPEN_COLOR.get(), Tuning.WINDOW_CLOSED_COLOR.get());
-        var onlineMeasurements = onlinePlayerMap != null || onlineController == null || onlineController.server() == null
+        var onlineMeasurements = onlineController == null || onlineController.server() == null
+                || !onlineController.server().isPublished(onlineController.mapKey())
                 ? java.util.List.<dmmt.online.OnlineMeasurement>of() : onlineController.server().measurements();
         if (selectedMeasurementId != null && onlineMeasurements.stream().noneMatch(m -> m.id().equals(selectedMeasurementId))) {
             selectedMeasurementId = null;
@@ -5528,13 +5550,16 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void autoSaveTick() {
         long intervalNanos = autoSaveMinutes() * 60_000_000_000L;
-        if (onlinePlayerMap != null && onlinePlayerMapDirty && onlinePlayerMap.target() != null
+        if (onlinePlayerMaps.values().stream().anyMatch(entry -> entry.dirty && entry.map.target() != null)
                 && !ioBusy && System.nanoTime() - lastOnlineMapSaveNanos >= intervalNanos) {
             lastOnlineMapSaveNanos = System.nanoTime();
-            try {
-                saveOnlinePlayerMap();
-            } catch (IOException | RuntimeException ex) {
-                statusFailure("Could not save the players' map: " + ex.getMessage(), ex);
+            for (ParkedOnlineMap entry : List.copyOf(onlinePlayerMaps.values())) {
+                if (entry.map.target() == null) continue;
+                try {
+                    saveOnlinePlayerMap(entry);
+                } catch (IOException | RuntimeException ex) {
+                    statusFailure("Could not save the players' map: " + ex.getMessage(), ex);
+                }
             }
         }
         if (System.nanoTime() - lastAutoSaveNanos >= intervalNanos) {
@@ -6931,22 +6956,124 @@ public class DungeonMasterMapToolApplication extends Application {
                 : java.util.Objects.equals(map.target().levelId(), level.levelId());
     }
 
-    private void saveOnlinePlayerMap() throws IOException {
-        if (onlinePlayerMap == null || !onlinePlayerMapDirty) return;
-        SaveTarget target = onlinePlayerMap.target();
-        if (target == null && onlinePlayerMap.project().getId().equals(startupProjectId)
-                && !hasContent(onlinePlayerMap.project()) && onlinePlayerMap.project().getInteractables().isEmpty()) {
+    private boolean onlineHosted() {
+        return onlineController != null && onlineController.running();
+    }
+
+    private String liveOnlineMapKey() {
+        return currentOnlineMap().key();
+    }
+
+    private List<dmmt.online.Campaign.Player> onlineCampaignPlayers() {
+        var campaign = onlineController == null ? null : onlineController.campaign();
+        return campaign == null || campaign.getPlayers() == null ? List.of() : campaign.getPlayers();
+    }
+
+    private String validOnlineMapKey(String key, String live) {
+        return key != null && (key.equals(live) || onlinePlayerMaps.containsKey(key)) ? key : null;
+    }
+
+    /** The map key a player is on; {@code null} resolves the default location for players without one. */
+    private String onlineMapKeyOf(String playerId, String live) {
+        String key = playerId == null ? null : validOnlineMapKey(onlinePlayerLocations.get(playerId), live);
+        if (key == null) key = validOnlineMapKey(onlineDefaultMapKey, live);
+        return key == null ? live : key;
+    }
+
+    private boolean onlineMapOccupied(String key, String live) {
+        List<dmmt.online.Campaign.Player> players = onlineCampaignPlayers();
+        if (players.isEmpty()) return key.equals(onlineMapKeyOf(null, live));
+        return players.stream().anyMatch(player -> key.equals(onlineMapKeyOf(player.getId(), live)));
+    }
+
+    private String onlinePlayerNamesOn(String key, String live) {
+        return onlineCampaignPlayers().stream()
+                .filter(player -> key.equals(onlineMapKeyOf(player.getId(), live)))
+                .map(player -> player.getName() == null || player.getName().isBlank() ? player.getId() : player.getName())
+                .collect(java.util.stream.Collectors.joining(", "));
+    }
+
+    private static String onlineMapLabel(OnlinePlayerMap map) {
+        return map.levelName() == null || map.levelName().isBlank() ? map.mapName() : map.mapName() + " - " + map.levelName();
+    }
+
+    private ParkedOnlineMap parkedOnlineMap(DmProject candidate) {
+        if (candidate == null) return null;
+        for (ParkedOnlineMap entry : onlinePlayerMaps.values()) {
+            if (entry.map.project() == candidate) return entry;
+        }
+        return null;
+    }
+
+    private ParkedOnlineMap parkedOnlineMap(Path file, LevelContext level, DmProject next) {
+        for (ParkedOnlineMap entry : onlinePlayerMaps.values()) {
+            if (sameOnlineMap(entry.map, file, level, next)) return entry;
+        }
+        return null;
+    }
+
+    private static dmmt.online.OnlineSessionController.PlayerMap toControllerMap(OnlinePlayerMap map) {
+        return new dmmt.online.OnlineSessionController.PlayerMap(map.project(),
+                map.target() == null ? null : map.target().file(), map.mapId(), map.levelId(),
+                map.mapName(), map.showGrid());
+    }
+
+    private void clearOnlinePlayerMaps() {
+        onlinePlayerMaps.clear();
+        onlinePlayerLocations.clear();
+        onlineDefaultMapKey = null;
+    }
+
+    private void saveOnlinePlayerMap(ParkedOnlineMap entry) throws IOException {
+        if (!entry.dirty) return;
+        OnlinePlayerMap map = entry.map;
+        SaveTarget target = map.target();
+        if (target == null && map.project().getId().equals(startupProjectId)
+                && !hasContent(map.project()) && map.project().getInteractables().isEmpty()) {
             return;
         }
         if (target == null) throw new IOException("The players' map has not been saved. Return to it and save it first.");
         if (!Files.isRegularFile(target.file()) || target.manifest() != null && !Files.isRegularFile(target.manifest())) {
             throw new IOException("The players' map no longer exists at " + target.displayName() + ".");
         }
-        DmProject snapshot = projectService.copy(onlinePlayerMap.project());
+        DmProject snapshot = projectService.copy(map.project());
         if (target.manifest() == null) projectService.save(target.file(), snapshot);
         else mapLibrary.multiLevels().saveInactiveLevel(target.manifest(), target.levelId(), snapshot);
-        onlinePlayerMapDirty = false;
+        entry.dirty = false;
         lastOnlineMapSaveNanos = System.nanoTime();
+    }
+
+    /** Saves every changed map online players are on but the DM is not; reports the first failure after trying all. */
+    private void saveOnlinePlayerMap() throws IOException {
+        IOException failure = null;
+        for (ParkedOnlineMap entry : List.copyOf(onlinePlayerMaps.values())) {
+            try {
+                saveOnlinePlayerMap(entry);
+            } catch (IOException ex) {
+                if (failure == null) failure = ex;
+            }
+        }
+        if (failure != null) throw failure;
+    }
+
+    /** Saves and drops parked maps no player is on and forgets stale locations; nothing is dropped if a save fails. */
+    private void pruneOnlinePlayerMaps() throws IOException {
+        String live = liveOnlineMapKey();
+        List<ParkedOnlineMap> unused = new ArrayList<>();
+        for (ParkedOnlineMap entry : onlinePlayerMaps.values()) {
+            if (!onlineMapOccupied(entry.map.key(), live)) unused.add(entry);
+        }
+        for (ParkedOnlineMap entry : unused) saveOnlinePlayerMap(entry);
+        for (ParkedOnlineMap entry : unused) onlinePlayerMaps.remove(entry.map.key());
+        onlinePlayerLocations.values().removeIf(key -> validOnlineMapKey(key, live) == null);
+        if (live.equals(onlineDefaultMapKey) || validOnlineMapKey(onlineDefaultMapKey, live) == null) {
+            onlineDefaultMapKey = null;
+        }
+        List<dmmt.online.Campaign.Player> players = onlineCampaignPlayers();
+        if (onlineDefaultMapKey != null && !players.isEmpty() && players.stream()
+                .noneMatch(player -> onlineDefaultMapKey.equals(onlineMapKeyOf(player.getId(), live)))) {
+            onlineDefaultMapKey = null;
+        }
     }
 
     private void reportOnlineMapFailure(String header, Throwable failure) {
@@ -6956,20 +7083,50 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
+    /** Pulls every online player to the open map and level. */
     private void pullOnlinePlayers() {
-        if (onlineController == null || !onlineController.running() || onlinePlayerMap == null) return;
+        pullOnlinePlayers(null);
+    }
+
+    /** Pulls the given players (all when {@code null}) to the open map and level; others stay where they are. */
+    private void pullOnlinePlayers(Set<String> selected) {
+        if (!onlineHosted() || project == null) return;
         if (ioBusy) {
             status("Wait for the current map operation before pulling players.");
             return;
         }
         try {
-            saveOnlinePlayerMap();
-            onlinePlayerMap = null;
-            onlinePlayerLighting.reset();
+            String live = liveOnlineMapKey();
+            List<dmmt.online.Campaign.Player> players = onlineCampaignPlayers();
+            boolean all = selected == null
+                    || players.stream().allMatch(player -> selected.contains(player.getId()));
+            Map<String, String> previousLocations = new LinkedHashMap<>(onlinePlayerLocations);
+            String previousDefault = onlineDefaultMapKey;
+            if (all) {
+                onlinePlayerLocations.clear();
+                onlineDefaultMapKey = null;
+            } else {
+                Map<String, String> pinned = new LinkedHashMap<>();
+                for (var player : players) {
+                    pinned.put(player.getId(), selected.contains(player.getId())
+                            ? live : onlineMapKeyOf(player.getId(), live));
+                }
+                onlinePlayerLocations.clear();
+                onlinePlayerLocations.putAll(pinned);
+            }
+            try {
+                pruneOnlinePlayerMaps();
+            } catch (IOException | RuntimeException failure) {
+                onlinePlayerLocations.clear();
+                onlinePlayerLocations.putAll(previousLocations);
+                onlineDefaultMapKey = previousDefault;
+                throw failure;
+            }
             onlineController.publishNow();
             updateOnlineMapControls();
             if (mapBrowser != null) mapBrowser.updateCurrentMap();
-            status("Players moved to the current map and level.");
+            status(all ? "Players moved to the current map and level."
+                    : "Selected players moved to the current map and level.");
         } catch (IOException | RuntimeException ex) {
             reportOnlineMapFailure("Could not pull players", ex);
             if (apiActionRunning) {
@@ -6978,32 +7135,119 @@ public class DungeonMasterMapToolApplication extends Application {
         }
     }
 
+    /** Menus only open for a click on a visible button; API commands and hidden controls act directly. */
+    private boolean canShowOnlineMapMenu(Button button) {
+        return !apiActionRunning && button.isVisible() && button.getScene() != null
+                && button.getScene().getWindow() != null && button.getScene().getWindow().isShowing();
+    }
+
+    private void showPullPlayersMenu() {
+        if (!onlineHosted() || ioBusy || project == null) return;
+        if (!canShowOnlineMapMenu(pullPlayersButton)) {
+            pullOnlinePlayers();
+            return;
+        }
+        List<dmmt.online.Campaign.Player> players = onlineCampaignPlayers();
+        if (players.isEmpty()) {
+            pullOnlinePlayers();
+            return;
+        }
+        String live = liveOnlineMapKey();
+        Set<String> connected = new HashSet<>();
+        for (var entry : onlineController.roster()) {
+            if (entry.connections() > 0 && entry.playerId() != null) connected.add(entry.playerId());
+        }
+        ContextMenu menu = new ContextMenu();
+        javafx.scene.control.CheckBox selectAll = new javafx.scene.control.CheckBox("Select all");
+        List<javafx.scene.control.CheckBox> boxes = new ArrayList<>();
+        Button pull = new Button("Pull");
+        pull.setDefaultButton(true);
+        pull.setDisable(true);
+        Runnable sync = () -> {
+            long count = boxes.stream().filter(javafx.scene.control.CheckBox::isSelected).count();
+            selectAll.setIndeterminate(count > 0 && count < boxes.size());
+            selectAll.setSelected(count == boxes.size());
+            pull.setDisable(count == 0);
+        };
+        VBox list = new VBox(4);
+        for (var player : players) {
+            String key = onlineMapKeyOf(player.getId(), live);
+            ParkedOnlineMap parked = onlinePlayerMaps.get(key);
+            String where = key.equals(live) || parked == null ? "this map" : onlineMapLabel(parked.map);
+            String name = player.getName() == null || player.getName().isBlank() ? player.getId() : player.getName();
+            javafx.scene.control.CheckBox box = new javafx.scene.control.CheckBox(name + " (" + where
+                    + (connected.contains(player.getId()) ? "" : ", offline") + ")");
+            box.setUserData(player.getId());
+            box.setOnAction(event -> sync.run());
+            boxes.add(box);
+            list.getChildren().add(box);
+        }
+        selectAll.setOnAction(event -> {
+            boolean select = selectAll.isSelected();
+            boxes.forEach(box -> box.setSelected(select));
+            sync.run();
+        });
+        pull.setOnAction(event -> {
+            Set<String> chosen = new HashSet<>();
+            for (var box : boxes) if (box.isSelected()) chosen.add((String) box.getUserData());
+            menu.hide();
+            pullOnlinePlayers(chosen);
+        });
+        VBox content = new VBox(6, selectAll, new javafx.scene.control.Separator(), list, pull);
+        content.setPadding(new Insets(4));
+        javafx.scene.control.CustomMenuItem item = new javafx.scene.control.CustomMenuItem(content, false);
+        menu.getItems().add(item);
+        menu.show(pullPlayersButton, javafx.geometry.Side.BOTTOM, 0, 0);
+    }
+
     private void returnToOnlinePlayers() {
-        if (onlinePlayerMap == null || ioBusy) return;
-        SaveTarget target = onlinePlayerMap.target();
+        if (ioBusy || onlinePlayerMaps.isEmpty()) return;
+        returnToOnlinePlayers(onlinePlayerMaps.values().iterator().next());
+    }
+
+    private void returnToOnlinePlayers(ParkedOnlineMap entry) {
+        if (ioBusy || !onlinePlayerMaps.containsValue(entry)) return;
+        SaveTarget target = entry.map.target();
         if (target == null) {
-            leaveCurrentMap(() -> switchProject(onlinePlayerMap.project(), null));
+            leaveCurrentMap(() -> switchProject(entry.map.project(), null));
         } else {
             switchToMap(target.manifest() == null ? target.file() : target.manifest(), target.levelId());
         }
     }
 
+    private void showReturnToPlayersMenu() {
+        if (ioBusy || onlinePlayerMaps.isEmpty()) return;
+        if (onlinePlayerMaps.size() == 1 || !canShowOnlineMapMenu(returnToPlayersButton)) {
+            returnToOnlinePlayers();
+            return;
+        }
+        String live = liveOnlineMapKey();
+        ContextMenu menu = new ContextMenu();
+        for (ParkedOnlineMap entry : onlinePlayerMaps.values()) {
+            String names = onlinePlayerNamesOn(entry.map.key(), live);
+            MenuItem item = new MenuItem(onlineMapLabel(entry.map) + (names.isEmpty() ? "" : " (" + names + ")"));
+            item.setOnAction(event -> returnToOnlinePlayers(entry));
+            menu.getItems().add(item);
+        }
+        menu.show(returnToPlayersButton, javafx.geometry.Side.BOTTOM, 0, 0);
+    }
+
     private void updateOnlineMapControls() {
         if (onlineMapControls == null) return;
-        boolean hosted = onlineController != null && onlineController.running();
+        boolean hosted = onlineHosted();
         onlineMapControls.setVisible(hosted);
         onlineMapControls.setManaged(hosted);
-        pullPlayersButton.setDisable(!hosted || onlinePlayerMap == null || ioBusy);
-        returnToPlayersButton.setDisable(!hosted || onlinePlayerMap == null || ioBusy);
+        pullPlayersButton.setDisable(!hosted || onlinePlayerMaps.isEmpty() || ioBusy);
+        returnToPlayersButton.setDisable(!hosted || onlinePlayerMaps.isEmpty() || ioBusy);
     }
 
     private HBox createOnlineMapControls() {
         pullPlayersButton = new Button("Pull players");
-        Icons.tooltip(pullPlayersButton, "Pull online players to this map and level");
-        pullPlayersButton.setOnAction(event -> pullOnlinePlayers());
+        Icons.tooltip(pullPlayersButton, "Choose online players to pull to this map and level");
+        pullPlayersButton.setOnAction(event -> showPullPlayersMenu());
         returnToPlayersButton = new Button("Return to players' map");
-        Icons.tooltip(returnToPlayersButton, "Return to the online players' map and level");
-        returnToPlayersButton.setOnAction(event -> returnToOnlinePlayers());
+        Icons.tooltip(returnToPlayersButton, "Return to a map and level online players are on");
+        returnToPlayersButton.setOnAction(event -> showReturnToPlayersMenu());
         dmControlVisibility.register("online.pullPlayers", pullPlayersButton);
         dmControlVisibility.register("online.returnToPlayers", returnToPlayersButton);
         HBox controls = new HBox(6, pullPlayersButton, returnToPlayersButton);
@@ -7017,25 +7261,28 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     private void prepareOnlineMapSwitch(DmProject next, Path file, LevelContext level) throws IOException {
-        if (onlineController != null && onlineController.running() && project != null && next != project) {
-            boolean parkedHere = onlinePlayerMap == null;
+        if (onlineHosted() && project != null && next != project) {
+            OnlinePlayerMap live = currentOnlineMap();
+            String previousDefault = onlineDefaultMapKey;
+            boolean parkedHere = false;
             try {
-                if (parkedHere) {
-                    onlinePlayerMap = currentOnlineMap();
-                    onlinePlayerMapDirty = true;
-                    onlinePlayerLighting.acceptCommittedState(onlinePlayerMap.project());
+                if (!onlinePlayerMaps.containsKey(live.key()) && onlineMapOccupied(live.key(), live.key())) {
+                    ParkedOnlineMap entry = new ParkedOnlineMap(live);
+                    entry.lighting.acceptCommittedState(live.project());
+                    onlinePlayerMaps.put(live.key(), entry);
+                    parkedHere = true;
+                    if (onlineDefaultMapKey == null) onlineDefaultMapKey = live.key();
                 }
-                boolean returning = sameOnlineMap(onlinePlayerMap, file, level, next);
-                if (returning && onlinePlayerMap.target() != null
-                        || !returning && Tuning.ONLINE_AUTO_PULL_PLAYERS.get()) {
-                    saveOnlinePlayerMap();
+                ParkedOnlineMap returning = parkedOnlineMap(file, level, next);
+                if (returning != null && returning.map.target() != null) saveOnlinePlayerMap(returning);
+                if (Tuning.ONLINE_AUTO_PULL_PLAYERS.get()) {
+                    for (ParkedOnlineMap entry : List.copyOf(onlinePlayerMaps.values())) {
+                        if (entry != returning) saveOnlinePlayerMap(entry);
+                    }
                 }
             } catch (IOException | RuntimeException failure) {
-                if (parkedHere) {
-                    onlinePlayerMap = null;
-                    onlinePlayerMapDirty = false;
-                    onlinePlayerLighting.reset();
-                }
+                if (parkedHere) onlinePlayerMaps.remove(live.key());
+                onlineDefaultMapKey = previousDefault;
                 throw failure;
             }
         }
@@ -7051,19 +7298,16 @@ public class DungeonMasterMapToolApplication extends Application {
             reportOnlineMapFailure("Could not save the players' map", ex);
             throw new IllegalStateException("Could not save the players' map: " + ex.getMessage(), ex);
         }
-        if (onlineController != null && onlineController.running() && onlinePlayerMap != null
-                && project != null && next != project) {
-            if (onlinePlayerMap != null && sameOnlineMap(onlinePlayerMap, file, level, next)) {
-                next = onlinePlayerMap.project();
+        if (onlineHosted() && project != null && next != project) {
+            ParkedOnlineMap returning = parkedOnlineMap(file, level, next);
+            if (returning != null) {
+                next = returning.map.project();
                 if (level != null && level.manifest().getShared() != null) {
                     mapLibrary.multiLevels().applyShared(level.manifest().getShared(), next);
                 }
-                onlinePlayerMap = null;
-                onlinePlayerLighting.reset();
-            } else if (onlinePlayerMap != null && Tuning.ONLINE_AUTO_PULL_PLAYERS.get()) {
-                onlinePlayerMap = null;
-                onlinePlayerLighting.reset();
+                onlinePlayerMaps.remove(returning.map.key());
             }
+            if (Tuning.ONLINE_AUTO_PULL_PLAYERS.get()) clearOnlinePlayerMaps();
         }
         LOG.info("Activating map {}{}", file, level == null ? "" : " (level " + level.levelId() + " of " + level.manifestFile() + ")");
         if (remoteMapsHost != null) remoteMapsHost.invalidate();
@@ -7876,11 +8120,8 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
                 completion.complete(null);
             } catch (IOException | RuntimeException failure) {
-                if (onlinePlayerMap != null && onlinePlayerMap.project() == project) {
-                    onlinePlayerMap = null;
-                    onlinePlayerMapDirty = false;
-                    onlinePlayerLighting.reset();
-                }
+                ParkedOnlineMap failedParked = parkedOnlineMap(project);
+                if (failedParked != null) onlinePlayerMaps.remove(failedParked.map.key());
                 completion.completeExceptionally(failure);
                 reportOnlineMapFailure("Could not display the map", failure);
             } finally {
@@ -11039,20 +11280,26 @@ public class DungeonMasterMapToolApplication extends Application {
         if (onlineController == null) throw new IllegalArgumentException("Open Online Play before editing character lights.");
         String campaignId = token.getCampaignId(), actorId = token.getActorId();
         var previous = onlineController.actorLightSettings(campaignId, actorId);
-        DmProject players = onlinePlayerMap == null ? null : onlinePlayerMap.project();
-        FogMask.Snapshot playerBefore = players == null || players == project || players.getFog().getMask() == null
-                ? null : players.getFog().getMask().snapshot();
-        var playerAfter = new java.util.concurrent.atomic.AtomicReference<FogMask.Snapshot>();
+        List<DmProject> players = new ArrayList<>();
+        List<FogMask.Snapshot> playerBefore = new ArrayList<>();
+        for (ParkedOnlineMap entry : onlinePlayerMaps.values()) {
+            DmProject parked = entry.map.project();
+            if (parked == project || parked.getFog().getMask() == null) continue;
+            players.add(parked);
+            playerBefore.add(parked.getFog().getMask().snapshot());
+        }
+        List<FogMask.Snapshot> playerAfter = new ArrayList<>();
         try {
             executeWithFogHistory(label, () -> {
                 applyCharacterLight(campaignId, actorId, settings);
-                if (playerBefore != null) {
-                    if (playerAfter.get() == null) playerAfter.set(players.getFog().getMask().snapshot());
-                    else restoreCharacterLightPlayerFog(players, playerAfter.get());
+                if (playerAfter.isEmpty()) {
+                    for (DmProject parked : players) playerAfter.add(parked.getFog().getMask().snapshot());
+                } else {
+                    for (int i = 0; i < players.size(); i++) restoreCharacterLightPlayerFog(players.get(i), playerAfter.get(i));
                 }
             }, () -> {
                 applyCharacterLight(campaignId, actorId, previous);
-                if (playerBefore != null) restoreCharacterLightPlayerFog(players, playerBefore);
+                for (int i = 0; i < players.size(); i++) restoreCharacterLightPlayerFog(players.get(i), playerBefore.get(i));
             });
         } catch (java.io.UncheckedIOException ex) {
             throw ex.getCause();
@@ -11062,8 +11309,8 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void restoreCharacterLightPlayerFog(DmProject players, FogMask.Snapshot snapshot) {
         players.getFog().getMask().restore(snapshot);
-        if (onlinePlayerMap != null && players == onlinePlayerMap.project())
-            onlinePlayerLighting.markPersistentRevealsApplied(players);
+        ParkedOnlineMap parked = parkedOnlineMap(players);
+        if (parked != null) parked.lighting.markPersistentRevealsApplied(players);
     }
 
     private void applyCharacterLight(String campaignId, String actorId, dmmt.online.Campaign.ActorLightSettings settings) {
@@ -11745,10 +11992,27 @@ public class DungeonMasterMapToolApplication extends Application {
                 return projectFile == null ? "" : MapBrowser.displayName(multiLevelFile != null ? multiLevelFile : projectFile);
             }
             @Override public dmmt.online.OnlineSessionController.PlayerMap playerMap() {
-                OnlinePlayerMap map = onlinePlayerMap == null ? currentOnlineMap() : onlinePlayerMap;
-                return new dmmt.online.OnlineSessionController.PlayerMap(map.project(),
-                        map.target() == null ? null : map.target().file(), map.mapId(), map.levelId(),
-                        map.mapName(), map.showGrid());
+                OnlinePlayerMap live = currentOnlineMap();
+                ParkedOnlineMap parked = onlinePlayerMaps.get(onlineMapKeyOf(null, live.key()));
+                return toControllerMap(parked == null ? live : parked.map);
+            }
+            @Override public List<dmmt.online.OnlineSessionController.PlayerMap> playerMaps() {
+                OnlinePlayerMap live = currentOnlineMap();
+                List<dmmt.online.OnlineSessionController.PlayerMap> maps = new ArrayList<>();
+                if (onlineMapOccupied(live.key(), live.key())) maps.add(toControllerMap(live));
+                for (ParkedOnlineMap entry : onlinePlayerMaps.values()) {
+                    if (!entry.map.key().equals(live.key())) maps.add(toControllerMap(entry.map));
+                }
+                if (maps.isEmpty()) maps.add(playerMap());
+                return maps;
+            }
+            @Override public Map<String, String> playerMapAssignments() {
+                String live = liveOnlineMapKey();
+                Map<String, String> assignments = new LinkedHashMap<>();
+                onlinePlayerLocations.forEach((playerId, key) -> {
+                    if (validOnlineMapKey(key, live) != null) assignments.put(playerId, key);
+                });
+                return assignments;
             }
             @Override public void applyMove(String tokenId, double x, double y) {
                 DungeonMasterMapToolApplication.this.applyPlayerMove(tokenId, x, y);
@@ -11770,40 +12034,46 @@ public class DungeonMasterMapToolApplication extends Application {
                 renderDm();
                 renderPlayer();
             }
-            @Override public void applyPlayerMove(String tokenId, double x, double y) {
-                if (onlinePlayerMap == null) {
+            private ParkedOnlineMap requireParked(DmProject target) {
+                ParkedOnlineMap entry = parkedOnlineMap(target);
+                if (entry == null) throw new IllegalStateException("Players are no longer on that map.");
+                return entry;
+            }
+            @Override public void applyPlayerMove(DmProject target, String tokenId, double x, double y) {
+                if (target == project) {
                     applyMove(tokenId, x, y);
                 } else {
-                    var token = onlinePlayerMap.project().getTokens().stream()
+                    var token = requireParked(target).map.project().getTokens().stream()
                             .filter(t -> tokenId.equals(t.getId())).findFirst().orElseThrow();
                     token.setX(x);
                     token.setY(y);
-                    playerStateChanged();
+                    playerStateChanged(target);
                 }
             }
-            @Override public void applyPlayerRotation(String tokenId, double rotationDeg) {
-                if (onlinePlayerMap == null) {
+            @Override public void applyPlayerRotation(DmProject target, String tokenId, double rotationDeg) {
+                if (target == project) {
                     applyRotation(tokenId, rotationDeg);
                 } else {
-                    var token = onlinePlayerMap.project().getTokens().stream()
+                    var token = requireParked(target).map.project().getTokens().stream()
                             .filter(t -> tokenId.equals(t.getId())).findFirst().orElseThrow();
                     token.setRotationDeg(rotationDeg);
-                    playerStateChanged();
+                    playerStateChanged(target);
                 }
             }
-            @Override public void togglePlayerPortal(DmProject.Interactable portal) {
-                if (onlinePlayerMap == null) {
+            @Override public void togglePlayerPortal(DmProject target, DmProject.Interactable portal) {
+                if (target == project) {
                     togglePortal(portal);
                 } else {
+                    requireParked(target);
                     portal.setState("open".equalsIgnoreCase(portal.getState()) ? "closed" : "open");
-                    playerStateChanged();
+                    playerStateChanged(target);
                 }
             }
-            @Override public void applyPlayerOverlay(String id, DmProject.OverlayShape shape) {
-                if (onlinePlayerMap == null) {
+            @Override public void applyPlayerOverlay(DmProject target, String id, DmProject.OverlayShape shape) {
+                if (target == project) {
                     applyOverlay(id, shape);
                 } else {
-                    var overlays = onlinePlayerMap.project().getOverlays();
+                    var overlays = requireParked(target).map.project().getOverlays();
                     int index = -1;
                     for (int i = 0; i < overlays.size(); i++) {
                         if (id.equals(overlays.get(i).getId())) { index = i; break; }
@@ -11815,13 +12085,14 @@ public class DungeonMasterMapToolApplication extends Application {
                     } else {
                         overlays.add(cloneOverlay(shape));
                     }
-                    playerStateChanged();
+                    playerStateChanged(target);
                 }
             }
-            @Override public void playerStateChanged() {
-                if (onlinePlayerMap != null) {
-                    onlinePlayerMapDirty = true;
-                    onlinePlayerLighting.update(onlinePlayerMap.project());
+            @Override public void playerStateChanged(DmProject changed) {
+                ParkedOnlineMap entry = parkedOnlineMap(changed);
+                if (entry != null) {
+                    entry.dirty = true;
+                    entry.lighting.update(entry.map.project());
                 }
             }
             @Override public void beforeStop() throws IOException {
@@ -11832,8 +12103,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     reportOnlineMapFailure("Could not stop Online Play", ex);
                     throw ex;
                 }
-                onlinePlayerMap = null;
-                onlinePlayerLighting.reset();
+                clearOnlinePlayerMaps();
             }
             @Override public void measurementsChanged() {
                 if (dmBaseCanvas != null) renderDm();
@@ -11860,8 +12130,8 @@ public class DungeonMasterMapToolApplication extends Application {
             }
             @Override public void equipmentLightRevealChanged(DmProject changedProject, String lightId) {
                 if (changedProject == project) lightingEngine.invalidatePersistentReveal(lightId);
-                if (onlinePlayerMap != null && changedProject == onlinePlayerMap.project())
-                    onlinePlayerLighting.invalidatePersistentReveal(lightId);
+                ParkedOnlineMap parked = parkedOnlineMap(changedProject);
+                if (parked != null) parked.lighting.invalidatePersistentReveal(lightId);
             }
         });
         onlineController.setCompendiumDirectory(() -> AppSettings.resolveConfiguredFolder(preferences.getFile(),

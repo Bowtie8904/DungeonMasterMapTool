@@ -543,17 +543,21 @@ class TokenControlTest {
             @Override public OnlineSessionController.PlayerMap playerMap() {
                 return new OnlineSessionController.PlayerMap(playerMap, null, "players", "floor", "Player map", true);
             }
-            @Override public void applyPlayerMove(String id, double x, double y) {
+            @Override public void applyPlayerMove(DmProject target, String id, double x, double y) {
+                assertSame(playerMap, target);
                 playerToken.setX(x);
                 playerToken.setY(y);
             }
-            @Override public void applyPlayerRotation(String id, double rotation) {
+            @Override public void applyPlayerRotation(DmProject target, String id, double rotation) {
+                assertSame(playerMap, target);
                 playerToken.setRotationDeg(rotation);
             }
-            @Override public void togglePlayerPortal(DmProject.Interactable target) {
+            @Override public void togglePlayerPortal(DmProject map, DmProject.Interactable target) {
+                assertSame(playerMap, map);
                 target.setState("open".equals(target.getState()) ? "closed" : "open");
             }
-            @Override public void applyPlayerOverlay(String id, DmProject.OverlayShape shape) {
+            @Override public void applyPlayerOverlay(DmProject target, String id, DmProject.OverlayShape shape) {
+                assertSame(playerMap, target);
                 playerMap.getOverlays().removeIf(item -> id.equals(item.getId()));
                 if (shape != null) playerMap.getOverlays().add(shape);
             }
@@ -569,9 +573,14 @@ class TokenControlTest {
                     Tuning.apply(key -> "online.port".equals(key) ? port : null);
                 }
                 controller.start(campaign);
-                var field = OnlineSessionServer.class.getDeclaredField("current");
+                var field = OnlineSessionServer.class.getDeclaredField("channels");
                 field.setAccessible(true);
-                var state = (com.fasterxml.jackson.databind.JsonNode) field.get(controller.server());
+                var channels = (java.util.Map<?, ?>) field.get(controller.server());
+                assertEquals(java.util.Set.of("players/floor"), channels.keySet());
+                var channel = channels.get("players/floor");
+                var currentField = channel.getClass().getDeclaredField("current");
+                currentField.setAccessible(true);
+                var state = (com.fasterxml.jackson.databind.JsonNode) currentField.get(channel);
                 assertEquals("players", state.path("mapId").asText());
                 assertEquals("floor", state.path("levelId").asText());
                 assertEquals("Player map", state.path("mapName").asText());

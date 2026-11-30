@@ -7876,6 +7876,43 @@ class OnlineSessionServerTest {
     }
 
     @Test
+    void playersOnDifferentMapsOnlyReceiveTheirOwnMapAndMovedPlayersGetSnapshots() throws Exception {
+        Campaign.Player bob = Campaign.Player.builder().name("Bob")
+                .passwordHash(PasswordHasher.hash("secret", 64, 1, 1)).build();
+        campaign.getPlayers().add(bob);
+        server.publishMaps(Map.of("m1/l1", state("m1", 0), "m2/l1", state("m2", 0)),
+                Map.of(bob.getId(), "m2/l1"), "m1/l1", "m1/l1");
+        Inbox aliceInbox = new Inbox();
+        Inbox bobInbox = new Inbox();
+        WebSocket alice = connect(cookie(), aliceInbox);
+        WebSocket bobSocket = connect(playerCookie(bob), bobInbox);
+        try {
+            assertEquals("m1", aliceInbox.next("snapshot").path("state").path("mapId").asText());
+            assertEquals("m2", bobInbox.next("snapshot").path("state").path("mapId").asText());
+            assertEquals("m2/l1", server.mapKeyOf(bob.getId()));
+            assertEquals("m1/l1", server.mapKeyOf(playerId()));
+
+            server.publishMaps(Map.of("m1/l1", state("m1", 0), "m2/l1", state("m2", 5)),
+                    Map.of(bob.getId(), "m2/l1"), "m1/l1", "m1/l1");
+            JsonNode bobDelta = bobInbox.next("delta");
+            assertFalse(bobDelta.path("ops").isEmpty());
+            server.dmChat("barrier", null);
+            while (true) {
+                JsonNode seen = aliceInbox.messages.poll(5, TimeUnit.SECONDS);
+                assertNotNull(seen, "Alice receives the barrier");
+                assertFalse(java.util.Set.of("delta", "snapshot").contains(seen.path("type").asText()),
+                        "Alice must not receive changes of Bob's map");
+                if ("barrier".equals(seen.path("text").asText())) break;
+            }
+
+            server.publishMaps(Map.of("m2/l1", state("m2", 5)), Map.of(), "m2/l1", "m2/l1");
+            assertEquals("m2", aliceInbox.next("snapshot").path("state").path("mapId").asText());
+            assertEquals(java.util.Set.of("m2/l1"), server.publishedMapKeys());
+            assertFalse(server.isPublished("m1/l1"));
+        } finally { alice.abort(); bobSocket.abort(); }
+    }
+
+    @Test
     void failedDeletionKeepsMessagesAndDeletingSharedOffersRevokesCachedAccess() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("source").name("Mara").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("target").name("Rook").ownerId(playerId()).build());

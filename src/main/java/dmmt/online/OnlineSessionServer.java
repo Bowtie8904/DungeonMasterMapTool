@@ -194,16 +194,35 @@ public final class OnlineSessionServer {
     }
 
     static final long LOGIN_RESERVATION_MILLIS = 30_000;
-    private final Deque<long[]> logSeqs = new ArrayDeque<>();
-    private final Deque<String> logJson = new ArrayDeque<>();
+
+    /** Published state of one map; players assigned to the same map share its sequence, delta log and measurements. */
+    private static final class MapChannel {
+        final String key;
+        ObjectNode current;
+        long seq;
+        final Deque<long[]> logSeqs = new ArrayDeque<>();
+        final Deque<String> logJson = new ArrayDeque<>();
+        final Map<String, OnlineMeasurement> measurements = new java.util.LinkedHashMap<>();
+
+        MapChannel(String key, ObjectNode state, long seq) {
+            this.key = key;
+            this.current = state;
+            this.seq = seq;
+        }
+    }
 
     private volatile Campaign campaign;
     private volatile boolean paused;
     private volatile String audioJson;
     private Javalin app;
-    private ObjectNode current;
-    private String currentMapKey;
-    private long seq;
+    private final Map<String, MapChannel> channels = new java.util.LinkedHashMap<>();
+    /** Explicit player map assignments; players without one (or whose map is not published) use {@link #defaultMapKey}. */
+    private final Map<String, String> playerMapKeys = new java.util.HashMap<>();
+    private String defaultMapKey;
+    /** The DM's open map; DM measurement edits target its channel. */
+    private String dmMapKey;
+    /** Highest sequence number handed out so far; new channels continue above it. */
+    private long seqHigh;
     private long chatId;
     private final Map<String, JsonNode> sharedCards = new java.util.LinkedHashMap<>(64, 0.75f, true) {
         @Override
@@ -211,7 +230,6 @@ public final class OnlineSessionServer {
             return size() > 512;
         }
     };
-    private final Map<String, OnlineMeasurement> measurements = new java.util.LinkedHashMap<>();
     private static final int OUTBOX_MAX_MESSAGES = 512;
     private static final long OUTBOX_MAX_BYTES = 8L * 1024 * 1024;
     private final Map<String, OnlineOutbox> outboxes = new java.util.concurrent.ConcurrentHashMap<>();
@@ -435,12 +453,11 @@ public final class OnlineSessionServer {
         sessionRolls.clear();
         app.stop();
         app = null;
-        current = null;
-        currentMapKey = null;
-        measurements.clear();
+        channels.clear();
+        playerMapKeys.clear();
+        defaultMapKey = null;
+        dmMapKey = null;
         host.measurementsChanged();
-        logSeqs.clear();
-        logJson.clear();
     }
 
     public boolean isRunning() {
@@ -701,39 +718,103 @@ public final class OnlineSessionServer {
 
     public synchronized void setPaused(boolean paused) {
         this.paused = paused;
-        if (current != null) {
-            current.put("paused", paused);
-        }
+        for (MapChannel channel : channels.values()) channel.current.put("paused", paused);
         broadcast("{\"type\":\"pause\",\"paused\":" + paused + "}");
     }
 
+    /** Sequence of the DM's open map (or the default map when the DM's map has no players). */
     public synchronized long seq() {
-        return seq;
+        MapChannel channel = channels.get(dmMapKey);
+        if (channel == null) channel = channels.get(defaultMapKey);
+        return channel == null ? 0 : channel.seq;
+    }
+
+    private synchronized long seq(Client client) {
+        MapChannel channel = channelOf(client);
+        return channel == null ? 0 : channel.seq;
+    }
+
+    /** Map keys currently published to at least one assigned player or the default map. */
+    public synchronized Set<String> publishedMapKeys() {
+        return Set.copyOf(channels.keySet());
+    }
+
+    /** True when players can currently see the given map, so DM measurements on it are shared. */
+    public synchronized boolean isPublished(String mapKey) {
+        return mapKey != null && channels.containsKey(mapKey);
+    }
+
+    /** Key of the map the given player currently sees, or null before anything is published. */
+    public synchronized String mapKeyOf(String playerId) {
+        String assigned = playerId == null ? null : playerMapKeys.get(playerId);
+        if (assigned != null && channels.containsKey(assigned)) return assigned;
+        return channels.containsKey(defaultMapKey) ? defaultMapKey : null;
     }
 
     /**
-     * Publishes the latest host state. A different map key sends fresh snapshots; otherwise the changes against the
-     * previous state are serialised once and broadcast as one delta.
+     * Publishes the latest host state of a single map that all players share. A different map key sends fresh
+     * snapshots; otherwise the changes against the previous state are serialised once and broadcast as one delta.
      */
     public synchronized void publish(ObjectNode state, String mapKey) {
-        state.put("paused", paused);
-        if (current == null || !mapKey.equals(currentMapKey)) {
-            measurements.clear();
-            current = state;
-            currentMapKey = mapKey;
-            seq++;
-            logSeqs.clear();
-            logJson.clear();
-            for (Client client : clients.values()) {
-                sendTo(client.ctx, snapshotJson(client));
+        publishMaps(Map.of(mapKey, state), Map.of(), mapKey, mapKey);
+    }
+
+    /**
+     * Publishes every map players are on. {@code assignments} maps player ids to map keys; unassigned players, and
+     * players whose map is not in {@code states}, see {@code defaultKey}. Players whose map changes receive a fresh
+     * snapshot; players that stay receive deltas of their own map only.
+     */
+    public synchronized void publishMaps(Map<String, ObjectNode> states, Map<String, String> assignments,
+                                         String defaultKey, String dmKey) {
+        if (!states.containsKey(defaultKey)) throw new IllegalArgumentException("The default map must be published.");
+        Map<Client, String> before = new java.util.HashMap<>();
+        for (Client client : clients.values()) before.put(client, channelKey(client));
+        playerMapKeys.clear();
+        playerMapKeys.putAll(assignments);
+        defaultMapKey = defaultKey;
+        String previousDmKey = dmMapKey;
+        dmMapKey = dmKey;
+        boolean measurementsChanged = !java.util.Objects.equals(previousDmKey, dmKey);
+        if (channels.keySet().retainAll(states.keySet())) measurementsChanged = true;
+        List<MapChannel> created = new ArrayList<>();
+        for (var entry : states.entrySet()) {
+            ObjectNode state = entry.getValue();
+            state.put("paused", paused);
+            if (!channels.containsKey(entry.getKey())) {
+                MapChannel channel = new MapChannel(entry.getKey(), state, ++seqHigh);
+                channels.put(entry.getKey(), channel);
+                created.add(channel);
+                measurementsChanged = true;
             }
-            publishMeasurements();
-            host.measurementsChanged();
-            return;
         }
+        Set<Client> moved = new java.util.HashSet<>();
+        for (Client client : clients.values()) {
+            if (!java.util.Objects.equals(before.get(client), channelKey(client))) moved.add(client);
+        }
+        for (var entry : states.entrySet()) {
+            MapChannel channel = channels.get(entry.getKey());
+            if (!created.contains(channel)) publishDelta(channel, entry.getValue(), moved);
+        }
+        for (Client client : moved) {
+            sendTo(client.ctx, snapshotJson(client));
+            sendTo(client.ctx, measurementsJson(channelOf(client)));
+        }
+        if (measurementsChanged) host.measurementsChanged();
+    }
+
+    /** Applies a campaign-wide change (fear, countdowns) to every published map. */
+    private synchronized void patchAllMaps(java.util.function.Consumer<ObjectNode> patch) {
+        for (MapChannel channel : List.copyOf(channels.values())) {
+            ObjectNode next = channel.current.deepCopy();
+            patch.accept(next);
+            publishDelta(channel, next, Set.of());
+        }
+    }
+
+    private void publishDelta(MapChannel channel, ObjectNode state, Set<Client> excluded) {
         ArrayNode ops = MAPPER.createArrayNode();
         for (String category : DIFF_CATEGORIES) {
-            JsonNode before = current.get(category);
+            JsonNode before = channel.current.get(category);
             JsonNode after = state.get(category);
             if (before == null ? after != null : !before.equals(after)) {
                 ObjectNode op = ops.addObject();
@@ -741,26 +822,45 @@ public final class OnlineSessionServer {
                 op.set("value", after == null ? MAPPER.nullNode() : after);
             }
         }
-        ObjectNode tokenOp = diffTokens(current.get("tokens"), state.get("tokens"));
+        ObjectNode tokenOp = diffTokens(channel.current.get("tokens"), state.get("tokens"));
         if (tokenOp != null) {
             ops.add(tokenOp);
         }
-        current = state;
+        channel.current = state;
         if (ops.isEmpty()) {
             return;
         }
-        seq++;
+        channel.seq++;
+        seqHigh = Math.max(seqHigh, channel.seq);
         ObjectNode delta = MAPPER.createObjectNode();
-        delta.put("type", "delta").put("seq", seq);
+        delta.put("type", "delta").put("seq", channel.seq);
         delta.set("ops", ops);
         String json = delta.toString();
-        logSeqs.addLast(new long[]{seq});
-        logJson.addLast(json);
-        while (logJson.size() > Math.max(1, config.changeLogSize())) {
-            logSeqs.removeFirst();
-            logJson.removeFirst();
+        channel.logSeqs.addLast(new long[]{channel.seq});
+        channel.logJson.addLast(json);
+        while (channel.logJson.size() > Math.max(1, config.changeLogSize())) {
+            channel.logSeqs.removeFirst();
+            channel.logJson.removeFirst();
         }
-        broadcast(json);
+        for (Client client : clients.values()) {
+            if (!excluded.contains(client) && channel.key.equals(channelKey(client))) sendTo(client.ctx, json);
+        }
+    }
+
+    /** Key of the published map a connection sees, or null before anything is published. */
+    private String channelKey(Client client) {
+        return mapKeyOf(client.playerId);
+    }
+
+    private MapChannel channelOf(Client client) {
+        String key = channelKey(client);
+        return key == null ? null : channels.get(key);
+    }
+
+    private void sendToChannel(MapChannel channel, String json) {
+        for (Client client : clients.values()) {
+            if (channel.key.equals(channelKey(client))) sendTo(client.ctx, json);
+        }
     }
 
     private static ObjectNode diffTokens(JsonNode before, JsonNode after) {
@@ -792,7 +892,8 @@ public final class OnlineSessionServer {
     }
 
     private String snapshotJson(Client client) {
-        ObjectNode state = current.deepCopy();
+        MapChannel channel = channelOf(client);
+        ObjectNode state = channel.current.deepCopy();
         state.put("paused", paused);
         Campaign c = campaign;
         if (c != null) {
@@ -814,7 +915,7 @@ public final class OnlineSessionServer {
             }
         }
         ObjectNode message = MAPPER.createObjectNode();
-        message.put("type", "snapshot").put("seq", seq);
+        message.put("type", "snapshot").put("seq", channel.seq);
         message.set("state", state);
         return message.toString();
     }
@@ -906,46 +1007,53 @@ public final class OnlineSessionServer {
         return previous >= 0 && Math.abs(previous - current) >= 20;
     }
 
+    /** Measurements on the DM's open map; empty while no players are on it. */
     public synchronized List<OnlineMeasurement> measurements() {
-        return List.copyOf(measurements.values());
+        MapChannel channel = channels.get(dmMapKey);
+        return channel == null ? List.of() : List.copyOf(channel.measurements.values());
     }
 
-    /** DM edits bypass player ownership, but still target only the currently open session map. */
+    /** DM edits bypass player ownership, but still target only the DM's open map. */
     public synchronized void dmMeasurement(OnlineMeasurement value, boolean delete) {
-        if (!measurements.containsKey(value.id())) return;
-        if (delete) measurements.remove(value.id());
-        else measurements.put(value.id(), value);
-        publishMeasurements();
+        MapChannel channel = channels.get(dmMapKey);
+        if (channel == null || !channel.measurements.containsKey(value.id())) return;
+        if (delete) channel.measurements.remove(value.id());
+        else channel.measurements.put(value.id(), value);
+        publishMeasurements(channel);
         host.measurementsChanged();
     }
 
-    /** DM-created measurement (new or updated); returns false when the session limit is reached. */
+    /** DM-created measurement (new or updated); returns false when the map has no players or the limit is reached. */
     public synchronized boolean dmMeasurementUpsert(OnlineMeasurement value) {
-        if (!measurements.containsKey(value.id()) && measurements.size() >= 500) return false;
-        measurements.put(value.id(), value);
-        publishMeasurements();
+        MapChannel channel = channels.get(dmMapKey);
+        if (channel == null) return false;
+        if (!channel.measurements.containsKey(value.id()) && channel.measurements.size() >= 500) return false;
+        channel.measurements.put(value.id(), value);
+        publishMeasurements(channel);
         host.measurementsChanged();
         return true;
     }
 
-    private synchronized void publishMeasurements() {
-        broadcast(measurementsJson());
+    private synchronized void publishMeasurements(MapChannel channel) {
+        sendToChannel(channel, measurementsJson(channel));
     }
 
-    private String measurementsJson() {
+    private String measurementsJson(MapChannel channel) {
         ObjectNode out = MAPPER.createObjectNode().put("type", "measurements")
-                .put("mapKey", currentMapKey);
-        out.set("items", MAPPER.valueToTree(measurements.values()));
+                .put("mapKey", channel == null ? null : channel.key);
+        out.set("items", MAPPER.valueToTree(channel == null ? List.of() : channel.measurements.values()));
         return out.toString();
     }
 
     private synchronized void onMeasurement(Client client, JsonNode msg) {
         String cmdId = msg.path("cmdId").asText("");
+        MapChannel channel = channelOf(client);
         try {
             if (paused) throw new IllegalArgumentException("paused");
-            if (!java.util.Objects.equals(currentMapKey, msg.path("mapKey").asText())) {
+            if (channel == null || !channel.key.equals(msg.path("mapKey").asText())) {
                 throw new IllegalArgumentException("Map changed");
             }
+            Map<String, OnlineMeasurement> measurements = channel.measurements;
             String id = msg.path("id").asText("");
             OnlineMeasurement before = measurements.get(id);
             if (before != null && !before.ownerId().equals(client.playerId)) {
@@ -962,11 +1070,11 @@ public final class OnlineSessionServer {
                 measurements.put(id, OnlineMeasurement.parse(msg, client.playerId,
                         before == null ? campaign.player(client.playerId).getColor() : before.color()));
             } else throw new IllegalArgumentException("Unknown measurement action");
-            publishMeasurements();
+            publishMeasurements(channel);
             host.measurementsChanged();
         } catch (IllegalArgumentException ex) {
             sendTo(client.ctx, reject(cmdId, ex.getMessage(), null));
-            sendTo(client.ctx, measurementsJson());
+            sendTo(client.ctx, measurementsJson(channel));
         }
     }
 
@@ -2153,12 +2261,10 @@ public final class OnlineSessionServer {
         store.saveSpecialCardAction(campaign.getId(), actor.getId(), sheet, report, result.fear(), result.countdowns());
         campaign.setFear(result.fear());
         campaign.setCountdowns(result.countdowns());
-        if (current != null) {
-            ObjectNode next = current.deepCopy();
+        patchAllMaps(next -> {
             next.put("fear", result.fear());
             next.set("countdowns", MAPPER.valueToTree(result.countdowns()));
-            publish(next, currentMapKey);
-        }
+        });
         host.campaignChanged(campaign);
         sendFeatureState(actor, sheet);
         deliver(report, null, false);
@@ -3056,11 +3162,7 @@ public final class OnlineSessionServer {
                 if (!deathReports.isEmpty()) reports.add(deathStateMessage("dm", "DM", "Party", deathReports));
                 store.saveFearReward(c.getId(), changedSheets, originalRoll, reports, fear);
                 c.setFear(fear);
-                if (current != null) {
-                    ObjectNode next = current.deepCopy();
-                    next.put("fear", fear);
-                    publish(next, currentMapKey);
-                }
+                patchAllMaps(next -> next.put("fear", fear));
                 host.campaignChanged(c);
                 for (int i = 1; i < reports.size(); i++) deliver(reports.get(i), null, false);
             } else if (benefitReport != null && originalRoll != null) {
@@ -3289,11 +3391,7 @@ public final class OnlineSessionServer {
         for (ObjectNode sheet : changed.values()) sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
         store.saveFearReward(campaign.getId(), changed, null, List.of(message), fear);
         campaign.setFear(fear);
-        if (current != null && fearGrant > 0) {
-            ObjectNode snapshot = current.deepCopy();
-            snapshot.put("fear", fear);
-            publish(snapshot, currentMapKey);
-        }
+        if (fearGrant > 0) patchAllMaps(snapshot -> snapshot.put("fear", fear));
         host.campaignChanged(campaign);
         for (var entry : changed.entrySet()) sendFeatureState(campaign.actor(entry.getKey()), entry.getValue());
         deliver(message, null, false);
@@ -4773,11 +4871,7 @@ public final class OnlineSessionServer {
                         configuredLines(alternative, alternativeLines, alternativeVars), roll);
                 store.saveFearReward(campaign.getId(), Map.of(actor.getId(), sheet), roll, List.of(report), remaining);
                 campaign.setFear(remaining);
-                if (current != null) {
-                    ObjectNode next = current.deepCopy();
-                    next.put("fear", remaining);
-                    publish(next, currentMapKey);
-                }
+                patchAllMaps(next -> next.put("fear", remaining));
                 host.campaignChanged(campaign);
                 sendFeatureState(actor, sheet);
                 broadcastRollUpdate(roll);
@@ -6540,10 +6634,10 @@ public final class OnlineSessionServer {
             if (audioJson != null) {
                 sendTo(ctx, audioJson);
             }
-            if (current != null) {
+            if (channelOf(client) != null) {
                 sendTo(ctx, snapshotJson(client));
             }
-            sendTo(ctx, measurementsJson());
+            sendTo(ctx, measurementsJson(channelOf(client)));
         }
         host.rosterChanged();
         publishRoster();
@@ -6644,7 +6738,7 @@ public final class OnlineSessionServer {
                         if (error != null || result == null || !result.ok()) {
                             sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Map ping failed" : result.reason(), null));
                         } else {
-                            sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq()).toString());
+                            sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
                         }
                     });
             return;
@@ -6672,7 +6766,7 @@ public final class OnlineSessionServer {
                                     error != null || result == null ? "Condition update failed" : result.reason(), null));
                         } else {
                             sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack")
-                                    .put("cmdId", cmdId).put("seq", seq()).toString());
+                                    .put("cmdId", cmdId).put("seq", seq(client)).toString());
                         }
                     });
             return;
@@ -6690,7 +6784,7 @@ public final class OnlineSessionServer {
                         if (error != null || result == null || !result.ok()) {
                             sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Portal interaction failed" : result.reason(), null));
                         } else {
-                            sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq()).toString());
+                            sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
                         }
                     });
             return;
@@ -6709,7 +6803,7 @@ public final class OnlineSessionServer {
                         if (error != null || result == null || !result.ok()) {
                             sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Rotation failed" : result.reason(), null));
                         } else {
-                            sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq()).toString());
+                            sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
                         }
                     });
             return;
@@ -6723,7 +6817,7 @@ public final class OnlineSessionServer {
                 if (error != null || result == null || !result.ok()) {
                     sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Drawing failed" : result.reason(), null));
                 } else {
-                    sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq()).toString());
+                    sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
                 }
             });
             return;
@@ -6735,15 +6829,15 @@ public final class OnlineSessionServer {
         String tokenId = msg.path("tokenId").asText("");
         double x = msg.path("x").asDouble(Double.NaN);
         double y = msg.path("y").asDouble(Double.NaN);
+        String moveMapKey = lockedChannelKey(client);
         if (paused) {
-            sendTo(client.ctx, reject(cmdId, "paused", tokenId));
+            sendTo(client.ctx, reject(cmdId, "paused", tokenId, moveMapKey));
             return;
         }
         if (tokenId.isEmpty() || !Double.isFinite(x) || !Double.isFinite(y)) {
-            sendTo(client.ctx, reject(cmdId, "invalid", tokenId));
+            sendTo(client.ctx, reject(cmdId, "invalid", tokenId, moveMapKey));
             return;
         }
-        String moveMapKey = currentMapKey();
         if (moveMapKey == null || msg.has("mapKey") && (!msg.path("mapKey").isTextual()
                 || !java.util.Objects.equals(moveMapKey, msg.path("mapKey").asText()))) {
             sendTo(client.ctx, reject(cmdId, "Map changed", null));
@@ -6751,33 +6845,34 @@ public final class OnlineSessionServer {
         }
         host.moveToken(client.playerId, tokenId, x, y, moveMapKey).orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
             if (error != null || result == null) {
-                sendTo(client.ctx, reject(cmdId, "failed", tokenId));
+                sendTo(client.ctx, reject(cmdId, "failed", tokenId, moveMapKey));
             } else if (result.ok()) {
                 ObjectNode ack = MAPPER.createObjectNode();
-                ack.put("type", "ack").put("cmdId", cmdId).put("seq", seq());
+                ack.put("type", "ack").put("cmdId", cmdId).put("seq", seq(client));
                 sendTo(client.ctx, ack.toString());
                 relayTokenMove(client, tokenId, x, y, moveMapKey);
             } else {
-                sendTo(client.ctx, reject(cmdId, result.reason(), tokenId, result.x(), result.y()));
+                sendTo(client.ctx, reject(cmdId, result.reason(), tokenId, result.x(), result.y(), moveMapKey));
             }
         });
     }
 
-    private synchronized String currentMapKey() {
-        return currentMapKey;
+    private synchronized String lockedChannelKey(Client client) {
+        return channelKey(client);
     }
 
     /**
-     * Forwards an accepted move to the other browser connections at once instead of waiting for the next published
-     * delta. Only tokens in the published player state are relayed, so hidden tokens never leak; the authoritative
-     * position still arrives with the next delta.
+     * Forwards an accepted move to the other browser connections on the same map at once instead of waiting for the
+     * next published delta. Only tokens in the published player state are relayed, so hidden tokens never leak; the
+     * authoritative position still arrives with the next delta.
      */
     private synchronized void relayTokenMove(Client sender, String tokenId, double x, double y, String moveMapKey) {
-        if (current == null || currentMapKey == null || !currentMapKey.equals(moveMapKey)) {
+        MapChannel channel = moveMapKey == null ? null : channels.get(moveMapKey);
+        if (channel == null) {
             return;
         }
         boolean published = false;
-        for (JsonNode token : current.path("tokens")) {
+        for (JsonNode token : channel.current.path("tokens")) {
             if (tokenId.equals(token.path("id").asText())) {
                 published = true;
                 break;
@@ -6786,20 +6881,24 @@ public final class OnlineSessionServer {
         if (!published) {
             return;
         }
-        String json = MAPPER.createObjectNode().put("type", "tokenMoved").put("mapKey", currentMapKey)
+        String json = MAPPER.createObjectNode().put("type", "tokenMoved").put("mapKey", channel.key)
                 .put("id", tokenId).put("x", x).put("y", y).toString();
         for (Client other : clients.values()) {
-            if (other != sender) {
+            if (other != sender && channel.key.equals(channelKey(other))) {
                 sendLatestTo(other.ctx, moveMapKey.length() + ":" + moveMapKey + tokenId, json);
             }
         }
     }
 
     private String reject(String cmdId, String reason, String tokenId) {
-        return reject(cmdId, reason, tokenId, Double.NaN, Double.NaN);
+        return reject(cmdId, reason, tokenId, Double.NaN, Double.NaN, null);
     }
 
-    private String reject(String cmdId, String reason, String tokenId, double hostX, double hostY) {
+    private String reject(String cmdId, String reason, String tokenId, String mapKey) {
+        return reject(cmdId, reason, tokenId, Double.NaN, Double.NaN, mapKey);
+    }
+
+    private String reject(String cmdId, String reason, String tokenId, double hostX, double hostY, String mapKey) {
         ObjectNode out = MAPPER.createObjectNode();
         out.put("type", "reject").put("cmdId", cmdId).put("reason", reason);
         if (tokenId != null && Double.isFinite(hostX) && Double.isFinite(hostY)) {
@@ -6809,8 +6908,9 @@ public final class OnlineSessionServer {
         } else if (tokenId != null) {
             ObjectNode state = null;
             synchronized (this) {
-                if (current != null) {
-                    for (JsonNode token : current.path("tokens")) {
+                MapChannel channel = mapKey == null ? null : channels.get(mapKey);
+                if (channel != null) {
+                    for (JsonNode token : channel.current.path("tokens")) {
                         if (tokenId.equals(token.path("id").asText())) {
                             state = MAPPER.createObjectNode();
                             state.put("id", tokenId).put("x", token.path("x").asDouble()).put("y", token.path("y").asDouble());
@@ -7682,20 +7782,23 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void onResync(Client client, long lastSeq) {
-        if (current == null) {
+        MapChannel channel = channelOf(client);
+        if (channel == null) {
             return;
         }
+        long seq = channel.seq;
         if (lastSeq == seq) {
             return;
         }
         long first = lastSeq + 1;
-        boolean contiguous = lastSeq > 0 && lastSeq < seq && !logSeqs.isEmpty() && logSeqs.peekFirst()[0] <= first;
+        boolean contiguous = lastSeq > 0 && lastSeq < seq && !channel.logSeqs.isEmpty()
+                && channel.logSeqs.peekFirst()[0] <= first;
         if (!contiguous) {
             sendTo(client.ctx, snapshotJson(client));
             return;
         }
-        Iterator<long[]> s = logSeqs.iterator();
-        Iterator<String> j = logJson.iterator();
+        Iterator<long[]> s = channel.logSeqs.iterator();
+        Iterator<String> j = channel.logJson.iterator();
         while (s.hasNext()) {
             long n = s.next()[0];
             String json = j.next();
@@ -7773,7 +7876,7 @@ public final class OnlineSessionServer {
     private String resyncSnapshot(String sessionId) {
         synchronized (this) {
             Client client = clients.get(sessionId);
-            return client == null || current == null ? null : snapshotJson(client);
+            return client == null || channelOf(client) == null ? null : snapshotJson(client);
         }
     }
 

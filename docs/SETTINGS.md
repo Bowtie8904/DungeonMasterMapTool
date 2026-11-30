@@ -267,8 +267,9 @@ light menus, or the local API.
 
 **Default:** `false`. **Applies:** Live.
 
-When false, opening another map or level in the DM view leaves online players on their current map until the DM
-pulls them. When true, map and level switches automatically pull players to the DM's newly opened map.
+When false, opening another map or level in the DM view leaves online players on their current maps until the DM
+pulls them; the DM can pull all players or a chosen subgroup. When true, map and level switches automatically pull all
+players to the DM's newly opened map.
 Token placement is always manual.
 
 **Keywords:** online, players, map, level, switch, automatic pull.

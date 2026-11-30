@@ -8,6 +8,15 @@ Online Play lets the DM host a browser session for players. It is separate from 
 
 Players on the same local network can connect using the address shown by the app. For players outside the network, use a trusted VPN or a secure tunnel to the configured Online Play port. For example, Cloudflare Tunnel can forward to `http://localhost:<port>`; the port is set by `online.port`. Do not expose an unprotected session or forward the port directly from your router.
 
+## Players on different maps
+
+Opening another map or level in the DM view leaves online players where they are unless `online.autoPullPlayers` is on.
+
+- **Pull players to DM map** opens a checklist of campaign players, showing where each one currently is. Tick individual players, or use **Select all**, then choose **Pull**. Only the ticked players move to the DM's current map and level; the others stay where they are, so the party can be split across several maps.
+- **Return to players' map** opens the map players are on. When players are spread across several maps, it lists every occupied map and level with the players on it so you can pick one.
+
+Maps that players are on but the DM is not viewing stay live: player moves, portals and lighting keep working there and are saved when the DM switches away, when the map empties, and when the session stops. Shared measurements are only available on maps at least one player can see. With `online.autoPullPlayers` on, every switch pulls all players to the newly opened map.
+
 Online Play is an optional browser interface, not video streaming. Players connect to the host's session while the desktop app remains in control of the game. See [settings](SETTINGS.md#online-play) for server and player preferences, or [DM Link](DM_LINK.md) for remote desktop control.
 
 On the character sheet, the **Loot** tab lists inventory items alphabetically and can be searched by name or description. Weapon traits are written out in full in **Equipment**.

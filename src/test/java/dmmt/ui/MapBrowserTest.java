@@ -1321,8 +1321,9 @@ class MapBrowserTest {
         @Override public void rotateMap(boolean clockwise) {}
         @Override public void openMap(Path file) { opened = file; }
         @Override public Path currentMapFile() { return current; }
-        @Override public Path playerMapFile() { return player; }
-        @Override public String playerLevelName() { return playerLevel; }
+        @Override public java.util.List<MapBrowser.PlayerLocation> playerLocations() {
+            return player == null ? List.of() : List.of(new MapBrowser.PlayerLocation(player, playerLevel, null));
+        }
         @Override public void importMultiLevelMap(Path folder) {}
         @Override public void mergeIntoMultiLevelMap(List<Entry> maps) { merged = maps; }
         @Override public void manageLevels(Path file) {}

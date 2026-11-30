@@ -23,6 +23,9 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     public record PlayerMap(DmProject project, Path projectFile, String mapId, String levelId,
                             String mapName, boolean showGrid) {
+        public String key() {
+            return mapId + "/" + levelId;
+        }
     }
 
     /** What the controller needs from the running application; all calls happen on the JavaFX thread. */
@@ -42,9 +45,19 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         /** Whether the DM's player-grid toggle is on; browsers only draw the grid when it is. */
         boolean showGrid();
 
-        /** The live map published to online players; normally this is the open DM map. */
+        /** The default map for online players without an explicit location; normally the open DM map. */
         default PlayerMap playerMap() {
             return new PlayerMap(project(), projectFile(), mapId(), levelId(), mapName(), showGrid());
+        }
+
+        /** Every map online players are on, including {@link #playerMap()}. */
+        default java.util.List<PlayerMap> playerMaps() {
+            return java.util.List.of(playerMap());
+        }
+
+        /** Player id to {@link PlayerMap#key()} for players placed on a map other than the default one. */
+        default java.util.Map<String, String> playerMapAssignments() {
+            return java.util.Map.of();
         }
 
         /** Applies an already validated move with undo history. */
@@ -54,30 +67,32 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
 
         void applyOverlay(String id, DmProject.OverlayShape shape);
 
-        private void requireOpenPlayerMap() {
-            if (playerMap().project() != project()) {
+        private void requireOpenMap(DmProject target) {
+            if (target != project()) {
                 throw new IllegalStateException("Player map actions require a separate map handler");
             }
         }
 
-        default void applyPlayerMove(String tokenId, double x, double y) {
-            requireOpenPlayerMap();
+        /** Applies a validated player action to {@code target}, which is the open map or a map players are on. */
+        default void applyPlayerMove(DmProject target, String tokenId, double x, double y) {
+            requireOpenMap(target);
             applyMove(tokenId, x, y);
         }
-        default void applyPlayerRotation(String tokenId, double rotationDeg) {
-            requireOpenPlayerMap();
+        default void applyPlayerRotation(DmProject target, String tokenId, double rotationDeg) {
+            requireOpenMap(target);
             applyRotation(tokenId, rotationDeg);
         }
-        default void togglePlayerPortal(DmProject.Interactable portal) {
-            requireOpenPlayerMap();
+        default void togglePlayerPortal(DmProject target, DmProject.Interactable portal) {
+            requireOpenMap(target);
             togglePortal(portal);
         }
-        default void applyPlayerOverlay(String id, DmProject.OverlayShape shape) {
-            requireOpenPlayerMap();
+        default void applyPlayerOverlay(DmProject target, String id, DmProject.OverlayShape shape) {
+            requireOpenMap(target);
             applyOverlay(id, shape);
         }
 
-        default void playerStateChanged() { }
+        /** A map players are on was changed outside the DM editor (no-op for the open map). */
+        default void playerStateChanged(DmProject changed) { }
         default void beforeStop() throws IOException { }
 
         void measurementsChanged();
@@ -253,9 +268,9 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             var actor = edited.actor(actorId);
             if (actor == null) throw new IllegalArgumentException("This character no longer exists in its campaign.");
             prepareActorLights(app.project(), edited, actorId, settings, updates);
-            var players = app.playerMap();
-            if (players != null && players.project() != app.project())
-                prepareActorLights(players.project(), edited, actorId, settings, updates);
+            for (var players : app.playerMaps())
+                if (players.project() != app.project())
+                    prepareActorLights(players.project(), edited, actorId, settings, updates);
             var previous = actor.getEquipmentLightSettings();
             actor.setEquipmentLightSettings(settings);
             try {
@@ -272,7 +287,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             update.token().setEquipmentLight(update.light());
         }
         app.actorLightSettingsChanged(campaignId, actorId, settings);
-        if (!updates.isEmpty()) app.playerStateChanged();
+        for (var project : updates.stream().map(EquipmentLightUpdate::project).distinct().toList())
+            app.playerStateChanged(project);
         if (running()) publishNow();
         app.changed();
     }
@@ -499,25 +515,52 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
 
     public void publishNow() {
         OnlineSessionServer current = server;
-        PlayerMap map = app.playerMap();
-        DmProject project = map.project();
-        if (current == null || project == null || campaign == null) {
+        PlayerMap primary = app.playerMap();
+        if (current == null || primary.project() == null || campaign == null) {
             return;
         }
         try {
-            if (ActorTokenArtwork.synchronize(project, campaign, store)) {
-                app.playerStateChanged();
-                app.changed();
+            var maps = new java.util.LinkedHashMap<String, PlayerMap>();
+            maps.put(primary.key(), primary);
+            for (PlayerMap map : app.playerMaps()) {
+                if (map.project() != null) maps.putIfAbsent(map.key(), map);
             }
-            var actorSheets = synchronizeActorConditions(project);
-            if (app.project() != null && app.project() != project) synchronizeActorConditions(app.project());
-            OnlineStateBuilder.Context ctx = new OnlineStateBuilder.Context(map.mapId(), map.levelId(),
-                    map.mapName(), map.projectFile(), weatherSeed, current.isPaused(), map.showGrid());
-            ObjectNode state = builder.build(project, ctx, campaign, assets, java.util.List.copyOf(chatTail), actorSheets);
-            current.publish(state, map.mapId() + "/" + map.levelId());
+            var states = new java.util.LinkedHashMap<String, ObjectNode>();
+            boolean openPublished = false;
+            for (PlayerMap map : maps.values()) {
+                DmProject project = map.project();
+                openPublished |= project == app.project();
+                if (ActorTokenArtwork.synchronize(project, campaign, store)) {
+                    app.playerStateChanged(project);
+                    app.changed();
+                }
+                var actorSheets = synchronizeActorConditions(project);
+                OnlineStateBuilder.Context ctx = new OnlineStateBuilder.Context(map.mapId(), map.levelId(),
+                        map.mapName(), map.projectFile(), weatherSeed, current.isPaused(), map.showGrid());
+                states.put(map.key(), builder.build(project, ctx, campaign, assets, java.util.List.copyOf(chatTail),
+                        actorSheets));
+            }
+            if (!openPublished && app.project() != null) synchronizeActorConditions(app.project());
+            current.publishMaps(states, app.playerMapAssignments(), primary.key(), app.mapId() + "/" + app.levelId());
         } catch (IOException | RuntimeException ex) {
             app.status("Online Play: could not publish the map state: " + ex.getMessage());
         }
+    }
+
+    /** The map the given player currently sees, or null when it is no longer available. */
+    private PlayerMap playerMapFor(String playerId) {
+        OnlineSessionServer current = server;
+        String key = current == null ? null : current.mapKeyOf(playerId);
+        if (key == null) return null;
+        for (PlayerMap map : app.playerMaps()) {
+            if (key.equals(map.key())) return map;
+        }
+        PlayerMap primary = app.playerMap();
+        return key.equals(primary.key()) ? primary : null;
+    }
+
+    private static boolean sameMap(PlayerMap map, String mapId, String levelId) {
+        return map != null && map.mapId().equals(mapId) && map.levelId().equals(levelId);
     }
 
     public void inheritActorConditions(Campaign source, DmProject.TokenInstance token) throws IOException {
@@ -571,7 +614,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             Campaign.Actor actor = OnlineStateBuilder.actorOf(token, campaign);
             if (actor == null) {
                 if (ActorEquipmentLights.synchronize(token, null, project.getMap().getGrid().getPixelsPerCell())) {
-                    app.playerStateChanged();
+                    app.playerStateChanged(project);
                     app.changed();
                 }
                 continue;
@@ -582,14 +625,14 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             JsonNode sheet = sheets.get(actor.getId());
             if (ActorEquipmentLights.synchronize(token, sheet, project.getMap().getGrid().getPixelsPerCell(),
                     actor.getEquipmentLightSettings())) {
-                app.playerStateChanged();
+                app.playerStateChanged(project);
                 app.changed();
             }
             if (sheet != null) {
                 var conditions = OnlineTokenConditions.actorConditions(sheet);
                 if (!java.util.Objects.equals(token.getConditions(), conditions)) {
                     token.setConditions(conditions);
-                    app.playerStateChanged();
+                    app.playerStateChanged(project);
                 }
             }
         }
@@ -628,8 +671,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         Platform.runLater(() -> {
             if (result.isDone()) return;
             try {
-                PlayerMap map = app.playerMap();
-                if (!running() || paused() || !map.mapId().equals(mapId) || !map.levelId().equals(levelId)) {
+                PlayerMap map = playerMapFor(playerId);
+                if (!running() || paused() || !sameMap(map, mapId, levelId)) {
                     result.complete(OnlineSessionServer.MoveResult.rejected("Map changed or game paused"));
                     return;
                 }
@@ -658,15 +701,15 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         Platform.runLater(() -> {
             if (result.isDone()) return;
             try {
-                PlayerMap map = app.playerMap();
-                if (!running() || paused() || !map.mapId().equals(command.path("mapId").asText())
-                        || !map.levelId().equals(command.path("levelId").asText())) {
+                PlayerMap map = playerMapFor(playerId);
+                if (!running() || paused() || !sameMap(map, command.path("mapId").asText(),
+                        command.path("levelId").asText())) {
                     throw new IllegalArgumentException("Map changed or game paused");
                 }
                 String id = command.path("id").asText("");
                 DmProject project = map.project();
                 DmProject.OverlayShape shape = OnlineDrawingEdits.prepare(project, campaign.getId(), playerId, command);
-                app.applyPlayerOverlay(id, shape);
+                app.applyPlayerOverlay(project, id, shape);
                 publishNow();
                 result.complete(OnlineSessionServer.MoveResult.accepted());
             } catch (IllegalArgumentException ex) {
@@ -701,8 +744,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         Platform.runLater(() -> {
             if (result.isDone()) return;
             try {
-                PlayerMap map = app.playerMap();
-                if (!running() || paused() || !map.mapId().equals(mapId) || !map.levelId().equals(levelId)) {
+                PlayerMap map = playerMapFor(playerId);
+                if (!running() || paused() || !sameMap(map, mapId, levelId)) {
                     result.complete(OnlineSessionServer.MoveResult.rejected("Map changed or game paused"));
                     return;
                 }
@@ -713,7 +756,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                     result.complete(OnlineSessionServer.MoveResult.rejected(portal == null ? "Portal not found" : "locked"));
                     return;
                 }
-                app.togglePlayerPortal(portal);
+                app.togglePlayerPortal(project, portal);
                 publishNow();
                 result.complete(OnlineSessionServer.MoveResult.accepted());
             } catch (RuntimeException ex) {
@@ -731,8 +774,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         Platform.runLater(() -> {
             if (result.isDone()) return;
             try {
-                PlayerMap map = app.playerMap();
-                if (!running() || paused() || !map.mapId().equals(mapId) || !map.levelId().equals(levelId)) {
+                PlayerMap map = playerMapFor(playerId);
+                if (!running() || paused() || !sameMap(map, mapId, levelId)) {
                     result.complete(OnlineSessionServer.MoveResult.rejected("Map changed or game paused"));
                     return;
                 }
@@ -745,7 +788,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                     result.complete(OnlineSessionServer.MoveResult.rejected(problem));
                     return;
                 }
-                app.applyPlayerRotation(tokenId, (rotationDeg % 360 + 360) % 360);
+                app.applyPlayerRotation(project, tokenId, (rotationDeg % 360 + 360) % 360);
                 publishNow();
                 result.complete(OnlineSessionServer.MoveResult.accepted());
             } catch (RuntimeException ex) {
@@ -789,8 +832,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         Platform.runLater(() -> {
             if (result.isDone()) return;
             try {
-                PlayerMap map = app.playerMap();
-                if (expectedMapKey != null && !expectedMapKey.equals(map.mapId() + "/" + map.levelId())) {
+                PlayerMap map = playerMapFor(playerId);
+                if (map == null || expectedMapKey != null && !expectedMapKey.equals(map.key())) {
                     result.complete(OnlineSessionServer.MoveResult.rejected("Map changed"));
                     return;
                 }
@@ -803,7 +846,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                     var conditions = OnlineTokenConditions.actorConditions(sheet);
                     if (!java.util.Objects.equals(token.getConditions(), conditions)) {
                         token.setConditions(conditions);
-                        app.playerStateChanged();
+                        app.playerStateChanged(project);
                     }
                 }
                 String problem = project == null ? "No map open" : movementBlockReason(sheet);
@@ -814,7 +857,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                             : OnlineSessionServer.MoveResult.rejected(problem, token.getX(), token.getY()));
                     return;
                 }
-                app.applyPlayerMove(tokenId, x, y);
+                app.applyPlayerMove(project, tokenId, x, y);
                 result.complete(OnlineSessionServer.MoveResult.accepted());
             } catch (IOException ex) {
                 result.complete(OnlineSessionServer.MoveResult.rejected("Could not verify this character's movement effects."));
@@ -834,8 +877,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             try {
                 PlayerMap map = playerId == null
                         ? new PlayerMap(app.project(), app.projectFile(), app.mapId(), app.levelId(), app.mapName(), app.showGrid())
-                        : app.playerMap();
-                if (!running() || map.project() == null || !map.mapId().equals(mapId) || !map.levelId().equals(levelId)
+                        : playerMapFor(playerId);
+                if (!running() || map == null || map.project() == null || !sameMap(map, mapId, levelId)
                         || playerId != null && paused()) {
                     result.complete(OnlineSessionServer.MoveResult.rejected("Map changed, game paused, or session stopped"));
                     return;
@@ -857,7 +900,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                 var previousConditions = token.getConditions();
                 inheritActorConditions(campaign, token);
                 if (playerId != null && !java.util.Objects.equals(previousConditions, token.getConditions())) {
-                    app.playerStateChanged();
+                    app.playerStateChanged(project);
                 }
                 String resolvedName = name == null ? "" : name.trim();
                 String problem = OnlineTokenConditions.validationProblem(type, resolvedName);
@@ -906,7 +949,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                     return;
                 }
                 token.setConditions(conditions);
-                if (playerId != null) app.playerStateChanged();
+                app.playerStateChanged(project);
                 app.changed();
                 publishNow();
                 result.complete(OnlineSessionServer.MoveResult.accepted());
@@ -964,9 +1007,10 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     public void campaignChanged(Campaign changed) {
         Platform.runLater(() -> {
             if (app.project() != null) ActorTokenArtwork.synchronize(app.project(), changed, store);
-            DmProject playerProject = app.playerMap().project();
-            if (playerProject != null && playerProject != app.project()) {
-                if (ActorTokenArtwork.synchronize(playerProject, changed, store)) app.playerStateChanged();
+            for (PlayerMap map : app.playerMaps()) {
+                DmProject playerProject = map.project();
+                if (playerProject != null && playerProject != app.project()
+                        && ActorTokenArtwork.synchronize(playerProject, changed, store)) app.playerStateChanged(playerProject);
             }
             app.actorResourcesChanged();
             app.changed();
