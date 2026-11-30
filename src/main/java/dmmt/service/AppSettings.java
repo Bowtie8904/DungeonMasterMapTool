@@ -67,7 +67,9 @@ public final class AppSettings {
     private static List<SidebarControl> sidebarControls() {
         List<SidebarControl> controls = new ArrayList<>();
         addControls(controls, "session", "browser|DM Link tab");
-        addControls(controls, "online", "browser|Online Play tab", "start|Start online session",
+        addControls(controls, "online",         "browser|Online Play tab",
+                "party|Party list above the library tabs", "party.showDisabled|Show disabled actors toggle",
+                "start|Start online session",
                 "stop|Stop online session", "pause|Pause online play (API only; use the pause key)", "copyLink|Copy online invite link",
                 "customEffects|Custom player buffs and debuffs",
                 "fearDown|Fear counter minus", "fearUp|Fear counter plus", "endScene|End scene (shown while hosting)",
@@ -139,7 +141,8 @@ public final class AppSettings {
             "ui.section.building.expanded", "ui.section.player.expanded", "ui.section.performance.expanded");
 
     private static final Set<String> CLIENT_LOCAL_KEYS = Set.of("import.lastDirectory", "audio.lastDirectory",
-            "ui.chat.secretRoll");
+            "ui.chat.secretRoll", "ui.party.collapsed", "ui.party.showDisabled", "ui.party.height",
+            "online.lastCampaign");
 
     private static final class SharedMetadata {
         private static final Map<String, Entry> ENTRIES = entries();
@@ -967,6 +970,10 @@ public final class AppSettings {
         sections.add(new Section(Tuning.WINDOW, List.of(
                 new Entry("ui.sidebarVisible", "true", "Show the sidebar (true/false)."),
                 new Entry("ui.chat.secretRoll", "false", "Last DM chat secret-roll toggle selection (true/false; local only)."),
+                new Entry("ui.party.collapsed", "false", "Collapse the Online Play party list in the sidebar to its header (true/false; local only)."),
+                new Entry("ui.party.showDisabled", "false", "List disabled actors in the Online Play party list (true/false; local only)."),
+                new Entry("ui.party.height", "0", "Height in pixels of the Online Play party list; 0 fits it to its actors (managed by the app; local only)."),
+                new Entry("online.lastCampaign", "", "Id of the Online Play campaign selected when the app was last used (managed by the app; local only)."),
                 new Entry("ui.performanceMode", "false", "Performance mode for slow machines (true/false); see the Performance mode section."),
                 new Entry("ui.effectAnimations", "true", "Animate effect textures and weather on all maps (true/false)."),
                 new Entry("ui.lightFlicker", "true", "Light flicker on / off for all maps (true/false); lights flicker according to their own flicker setting while on."),

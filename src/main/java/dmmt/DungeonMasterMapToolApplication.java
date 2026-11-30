@@ -176,6 +176,10 @@ public class DungeonMasterMapToolApplication extends Application {
     private static final int DEFAULT_FPS_ANIMATION = 30;
     private static final int DEFAULT_FPS_IDLE = 10;
     private static final String PREF_SIDEBAR_VISIBLE = "ui.sidebarVisible";
+    private static final String PREF_PARTY_COLLAPSED = "ui.party.collapsed";
+    private static final String PREF_PARTY_SHOW_DISABLED = "ui.party.showDisabled";
+    private static final String PREF_PARTY_HEIGHT = "ui.party.height";
+    private static final String PREF_ONLINE_LAST_CAMPAIGN = "online.lastCampaign";
     private static final String PREF_PERFORMANCE_MODE = "ui.performanceMode";
     private static final String PREF_LIGHT_FLICKER = "ui.lightFlicker";
     private static final String PREF_EFFECT_ANIMATIONS = "ui.effectAnimations";
@@ -223,9 +227,12 @@ public class DungeonMasterMapToolApplication extends Application {
     private ToggleButton sessionToggle;
     private ToggleButton onlineToggle;
     private dmmt.ui.OnlinePlayPanel onlinePanel;
+    private VBox leftColumn;
     private Region onlineScroll;
     private dmmt.online.OnlineSessionController onlineController;
     private final dmmt.online.ActorTokenResources.Reader actorResourceReader = new dmmt.online.ActorTokenResources.Reader();
+    private Map<String, dmmt.online.ActorTokenResources> actorResourceCache = Map.of();
+    private String actorResourceCampaignId;
     private RemoteSessionPanel sessionPanel;
     private ScrollPane sessionScroll;
     private dmmt.ui.RemoteBusyDialog remoteBusyDialog;
@@ -279,6 +286,7 @@ public class DungeonMasterMapToolApplication extends Application {
         String key() {
             return mapId + "/" + levelId;
         }
+
     }
 
     private static final class ParkedOnlineMap {
@@ -813,7 +821,8 @@ public class DungeonMasterMapToolApplication extends Application {
         dmFogCanvas.heightProperty().bind(center.heightProperty());
         root.setCenter(center);
 
-        root.setLeft(createLibrarySidebar());
+        createLibrarySidebar();
+        root.setLeft(leftColumn);
 
         statusLabel = new Label("Ready");
         statusLabel.setMinWidth(0);
@@ -825,7 +834,7 @@ public class DungeonMasterMapToolApplication extends Application {
         sidebarToggle = Icons.toggle(MaterialDesignD.DOCK_LEFT, "Show / hide the map and token libraries");
         sidebarToggle.setSelected(preferences.getBoolean(PREF_SIDEBAR_VISIBLE, true));
         sidebarToggle.selectedProperty().addListener((obs, was, visible) -> {
-            root.setLeft(visible ? librarySidebar : null);
+            root.setLeft(visible ? leftColumn : null);
             preferences.putBoolean(PREF_SIDEBAR_VISIBLE, visible);
         });
         if (!sidebarToggle.isSelected()) {
@@ -2469,6 +2478,7 @@ public class DungeonMasterMapToolApplication extends Application {
             onlineToggle.setManaged(visible);
             if (!visible && onlineToggle.isSelected()) mapBrowserToggle.setSelected(true);
         }
+        updateOnlineSidebarVisibility();
         dmSections.forEach((id, section) -> {
             boolean hostingNow = onlineController != null && onlineController.running() && onlineController.campaign() != null;
             boolean show = "chat".equals(id)
@@ -2507,6 +2517,19 @@ public class DungeonMasterMapToolApplication extends Application {
             boolean hosting = onlineController != null && onlineController.running() && onlineController.campaign() != null;
             handoutsPanel.bind(hosting ? onlineController.server() : null);
         }
+    }
+
+    private void updateOnlineSidebarVisibility() {
+        if (onlinePanel == null || onlineController == null || leftColumn == null) return;
+        java.util.Set<String> hiddenSections = preferences.hiddenSections();
+        java.util.Set<String> hiddenControls = preferences.hiddenControls();
+        boolean available = onlineController.running()
+                || !hiddenSections.contains("online") && !hiddenControls.contains("online.browser");
+        dmmt.ui.PartyDock dock = onlinePanel.partyDock();
+        boolean showParty = available && !hiddenControls.contains("online.party")
+                && onlinePanel.selectedCampaign() != null;
+        dock.setVisible(showParty);
+        dock.setManaged(showParty);
     }
 
     private HBox row(javafx.scene.Node... nodes) {
@@ -3286,8 +3309,26 @@ public class DungeonMasterMapToolApplication extends Application {
         dmControlVisibility.register("online.customEffects", customEffectsButton);
         handoutsPanel.controls().forEach((id, node) -> dmControlVisibility.register(id, node));
         onlinePanel.controls().forEach((id, node) -> dmControlVisibility.register(id, node));
+        dmControlVisibility.register("online.party", onlinePanel.partyDock().collapseToggle());
+        dmControlVisibility.register("online.party.showDisabled", onlinePanel.partyDock().showDisabledToggle());
         if (fearOverlay != null) fearOverlay.controls().forEach((id, node) -> dmControlVisibility.register(id, node));
         tokenBrowser.controls().forEach((id, node) -> dmControlVisibility.register(id, node));
+        dmmt.ui.PartyDock partyDock = onlinePanel.partyDock();
+        partyDock.collapsedProperty().set(preferences.getBoolean(PREF_PARTY_COLLAPSED, false));
+        partyDock.showDisabledProperty().set(preferences.getBoolean(PREF_PARTY_SHOW_DISABLED, false));
+        partyDock.userHeightProperty().set(preferences.getDouble(PREF_PARTY_HEIGHT, 0));
+        partyDock.collapsedProperty().addListener((obs, oldValue, value) ->
+                preferences.putBoolean(PREF_PARTY_COLLAPSED, value));
+        partyDock.showDisabledProperty().addListener((obs, oldValue, value) ->
+                preferences.putBoolean(PREF_PARTY_SHOW_DISABLED, value));
+        partyDock.userHeightProperty().addListener((obs, oldValue, value) ->
+                preferences.putDouble(PREF_PARTY_HEIGHT, value.doubleValue()));
+        leftColumn = new VBox(partyDock, librarySidebar);
+        leftColumn.getStyleClass().add("left-column");
+        leftColumn.setPrefWidth(290);
+        VBox.setVgrow(partyDock, Priority.NEVER);
+        VBox.setVgrow(librarySidebar, Priority.ALWAYS);
+        partyDock.maxHeightProperty().bind(leftColumn.heightProperty().multiply(0.45));
         applySectionVisibility();
         return librarySidebar;
     }
@@ -12158,11 +12199,24 @@ public class DungeonMasterMapToolApplication extends Application {
                 return project == null ? 0 : (int) project.getTokens().stream()
                         .filter(t -> isForeignActorToken(t, campaign)).count();
             }
+            @Override public java.util.Set<String> actorsOnMap(dmmt.online.Campaign campaign) {
+                if (project == null || campaign == null) return java.util.Set.of();
+                return project.getTokens().stream()
+                        .filter(t -> t.getActorId() != null && campaign.getId().equals(t.getCampaignId()))
+                        .map(DmProject.TokenInstance::getActorId)
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            }
+            @Override public Map<String, dmmt.online.ActorTokenResources> actorResources(
+                    dmmt.online.Campaign campaign) {
+                return campaign != null && campaign.getId().equals(actorResourceCampaignId)
+                        ? actorResourceCache : Map.of();
+            }
             @Override public void removeForeignActorTokens(dmmt.online.Campaign campaign) {
                 removeForeignActorTokensOf(campaign);
             }
             @Override public void campaignSelected(dmmt.online.Campaign campaign) {
                 refreshActorTokenResources(campaign);
+                updateOnlineSidebarVisibility();
                 String id = campaign == null ? null : campaign.getId();
                 if (java.util.Objects.equals(colorCampaignId, id)) return;
                 colorCampaignId = id;
@@ -12176,6 +12230,8 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
             }
         });
+        onlinePanel.restoreCampaign(preferences.get(PREF_ONLINE_LAST_CAMPAIGN, ""));
+        onlinePanel.setCampaignMemory(id -> preferences.put(PREF_ONLINE_LAST_CAMPAIGN, id));
         onlineScroll = onlinePanel;
         onlineController.addChatListener(message -> {
             if (chatPanel != null) chatPanel.onMessage(message);
@@ -12230,13 +12286,17 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void refreshActorTokenResources() {
         refreshActorTokenResources(onlinePanel == null ? null : onlinePanel.selectedCampaign());
+        if (onlinePanel != null) onlinePanel.actorResourcesChanged();
     }
 
     private void refreshActorTokenResources(dmmt.online.Campaign campaign) {
         try {
-            renderer.setActorResources(campaign == null ? null : campaign.getId(),
-                    actorResourceReader.load(campaign, onlineController.store()));
+            actorResourceCampaignId = campaign == null ? null : campaign.getId();
+            actorResourceCache = actorResourceReader.load(campaign, onlineController.store());
+            renderer.setActorResources(actorResourceCampaignId, actorResourceCache);
         } catch (IOException ex) {
+            actorResourceCampaignId = campaign == null ? null : campaign.getId();
+            actorResourceCache = Map.of();
             renderer.setActorResources(null, Map.of());
             status("Could not load actor token HP and Stress: " + ex.getMessage());
         }

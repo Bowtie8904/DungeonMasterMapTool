@@ -119,4 +119,27 @@ class OnlinePlayPanelTest {
         Platform.runLater(task);
         task.get(15, TimeUnit.SECONDS);
     }
+
+    @Test
+    void restoresTheRememberedCampaign() throws Exception {
+        FutureTask<Void> task = new FutureTask<>(() -> {
+            OnlineSessionController controller = new OnlineSessionController(temp, null);
+            Campaign saved = controller.store().create("Remembered");
+            var actions = new OnlinePlayPanel.Actions() {
+                @Override public void placeActor(Campaign campaign, Campaign.Actor actor) { }
+                @Override public void openSheet(Campaign campaign, Campaign.Actor actor) { }
+                @Override public int foreignActorTokens(Campaign campaign) { return 0; }
+                @Override public void removeForeignActorTokens(Campaign campaign) { }
+            };
+            OnlinePlayPanel panel = new OnlinePlayPanel(controller, actions);
+
+            panel.restoreCampaign(saved.getId());
+
+            assertNotNull(panel.selectedCampaign());
+            assertEquals(saved.getId(), panel.selectedCampaign().getId());
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(15, TimeUnit.SECONDS);
+    }
 }

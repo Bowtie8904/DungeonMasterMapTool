@@ -19,4 +19,10 @@ Maps that players are on but the DM is not viewing stay live: player moves, port
 
 Online Play is an optional browser interface, not video streaming. Players connect to the host's session while the desktop app remains in control of the game. See [settings](SETTINGS.md#online-play) for server and player preferences, or [DM Link](DM_LINK.md) for remote desktop control.
 
+## Sidebar session and party
+
+While a campaign is selected, the left sidebar keeps the campaign's party list visible above the library tabs. With no campaign selected, for example during in-person play, it stays hidden. Session state, Start/Stop and the invite link stay in the Online Play tab, together with campaign, player and connected-player management.
+
+The party list shows enabled actors by default. Use the eye toggle to include disabled actors, search by actor or owner, and drag the bottom grip to resize the list; its collapse toggle, disabled-actor choice and custom height are remembered. Actor rows show owner presence, whether the actor has a token on the current map, and available character resources. Disabled actors remain placeable and openable when shown. The selected campaign is remembered and restored when it is available on the next launch.
+
 On the character sheet, the **Loot** tab lists inventory items alphabetically and can be searched by name or description. Weapon traits are written out in full in **Equipment**.
