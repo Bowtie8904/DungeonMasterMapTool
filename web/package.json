@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "automation:inventory": "vite-node src/automation-v2/inventory-doc.ts"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",

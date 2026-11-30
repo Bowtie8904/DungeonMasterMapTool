@@ -98,8 +98,9 @@ describe('versioned catalog foundation', () => {
     invalid({ ...catalog(), format: 'something-else' }, '/format');
     invalid({ ...catalog(), category: 'unknown' }, '/category');
     invalid({ ...catalog(), entries: 'wrong' }, '/entries');
-    invalid({ ...catalog(), entries: [{ id: 'a', name: 'A', automation: { actions: [] } }] }, '/entries/0/automation/actions');
-    invalid(legacy({ rules: [] }), '/entries/0/automation/rules', 'v1-unsupported');
+    invalid({ ...catalog(), entries: [{ id: 'a', name: 'A', automation: { actions: [] } }] }, '/entries/0/automation', 'v1-source');
+    expect(loadCatalog(legacy({ rules: [] })).entries[0].automation?.rules).toEqual([]);
+    invalid(legacy({ rules: [], actions: [] }), '/entries/0/automation/actions');
     invalid({ ...legacy({}), templates: [] }, '/templates', 'v1-ambiguous');
     expect(() => convertV1Catalog(catalog())).toThrow('Expected catalog version 1');
   });
@@ -412,6 +413,34 @@ describe('lossless v1 conversion boundaries', () => {
       .toEqual([{ type: 'rollModifier', value: 1 }]);
     expect(rules(loadCatalog(legacy({ rollOptions: [{ id: 'use', label: 'Use', roll: 'action', value: 1, consumeItem: true }] }, 'items')))[0].steps.at(-1))
       .toEqual({ type: 'consumeItem', amount: 1 });
+  });
+
+  it('converts source-local resource reset, loss, group and presentation declarations exactly', () => {
+    const result = loadCatalog(legacy({ resources: [{
+      id: 'circle', label: 'Circle', initial: 1, max: '@level', resetOn: 'shortRest',
+      longRestLoss: 2, group: 'Summoning Circles', groupMax: 4, cardOnly: true,
+    }] }));
+    expect(rules(result)[0].steps).toEqual([{
+      type: 'resource', id: 'circle', label: 'Circle',
+      initial: { expr: 'min(1, max(0, actor.level))' }, max: { expr: 'max(0, actor.level)' },
+      reset: { per: 'shortRest' }, loss: 2, group: 'Summoning Circles', groupMax: 4, cardOnly: true,
+    }]);
+    invalid(legacy({ resources: [{ id: 'circle', label: 'Circle', initial: 1, longRestLoss: -1 }] }),
+      '/entries/0/automation/resources/0/longRestLoss', 'v1-bounds');
+  });
+
+  it('converts declarative weapon damage rules and damage-type choice to a passive generic primitive', () => {
+    const result = loadCatalog(legacy({
+      damage: { extraDice: 1, dropLowest: 1, maximumOnes: true, proficiencyOnly: true,
+        onesAs: 8, onesBonus: 10, explode: 'repeat', label: 'Brutal' },
+      damageTypeChoice: true,
+    }, 'weapons'));
+    expect(rules(result)).toContainEqual({
+      id: 'damage-rules', trigger: passive, steps: [{
+        type: 'damageRules', extraDice: 1, dropLowest: 1, maximumOnes: true, proficiencyOnly: true,
+        onesAs: 8, onesBonus: 10, explode: 'repeat', label: 'Brutal', typeChoice: true,
+      }],
+    });
   });
 
   it.each([

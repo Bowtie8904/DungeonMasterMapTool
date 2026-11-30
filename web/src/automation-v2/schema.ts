@@ -13,9 +13,15 @@ export type Expression = { expr: string };
 export type NumberValue = number | Expression;
 export type BooleanValue = boolean | Expression;
 export type Value = string | number | boolean | Expression | Value[] | { [key: string]: Value };
+export type DefinitionKind = 'effect' | 'rule';
 export type ValueType = 'number' | 'boolean' | 'string' | 'actor' | 'roll' | 'entity' | 'effect' | 'resource'
   | { array: ValueType; maxItems: number }
-  | { object: Record<string, ValueType> };
+  | { object: Record<string, ValueType> }
+  | { enum: string[] }
+  | { optional: ValueType }
+  | { definition: DefinitionKind }
+  | { catalog: Category };
+export type CatalogIds = Partial<Record<Category, readonly string[]>>;
 export type ResourceRef = { track: Track } | { resource: string } | Expression;
 export type Stat = 'evasion' | 'armorScore' | 'majorThreshold' | 'severeThreshold' | 'thresholds'
   | 'proficiency' | 'loadoutMax' | 'traits' | `trait.${Trait}`;
@@ -35,15 +41,32 @@ export interface Texts {
   applied?: string;
 }
 
+export const TRIGGER_EVENTS = ['source.acquired', 'source.removed', 'character.created', 'character.leveled',
+  'rest.started', 'rest.move', 'rest.completed', 'scene.ended', 'session.started', 'damage.before', 'damage.after',
+  'damage.dealt', 'hp.marked', 'action.used', 'attack.made', 'effect.applied', 'effect.expired', 'effect.removed'] as const;
+export const END_EVENTS = ['rest.started', 'rest.move', 'rest.completed', 'scene.ended', 'session.started',
+  'damage.before', 'damage.after', 'damage.dealt', 'hp.marked', 'action.used', 'attack.made', 'effect.applied',
+  'effect.removed'] as const;
+export type TriggerEvent = typeof TRIGGER_EVENTS[number];
+export type EndEvent = typeof END_EVENTS[number];
+export type Activation = 'automatic' | 'optional' | 'required';
+
 export type Trigger =
   | { type: 'passive' }
   | { type: 'action'; timing?: 'action' | 'downtime' | 'rest'; visibility?: 'sheet' | 'chat' | 'both' }
   | { type: 'roll'; phase: 'before' | 'after'; on: RollTarget;
-      activation: 'automatic' | 'optional' | 'required'; audience?: 'self' | 'ally' | 'any';
+      activation: Activation; audience?: 'self' | 'ally' | 'any';
       scope?: 'any' | 'sourceWeapon' | 'primaryWeapon' | 'secondaryWeapon' | 'anyWeapon';
       defaultOn?: boolean; section?: 'result' | 'feature' | 'other' }
-  | { type: 'event'; event: 'source.acquired' | 'source.removed' | 'character.created' | 'character.leveled'
-      | 'rest.completed' | 'scene.ended' | 'session.started' | 'damage.before' | 'damage.after' };
+  | { type: 'event'; event: TriggerEvent; activation?: Activation; defaultOn?: boolean }
+  | { type: 'watch'; condition: Expression; edge: 'enter' | 'exit' };
+
+export interface RulePresentation {
+  hidden?: boolean;
+  cardOnly?: boolean;
+  keepItem?: boolean;
+  confirm?: string;
+}
 
 export interface Rule {
   id: string;
@@ -52,6 +75,7 @@ export interface Rule {
   label?: string;
   description?: string;
   texts?: Texts;
+  presentation?: RulePresentation;
   steps: Step[];
 }
 
@@ -59,6 +83,13 @@ export interface Dice {
   count: NumberValue;
   sides: NumberValue;
   bonus?: NumberValue;
+}
+
+export interface EffectEnd {
+  event: EndEvent;
+  when?: BooleanValue;
+  count?: number;
+  actor?: 'holder' | 'source';
 }
 
 export interface Effect {
@@ -69,44 +100,93 @@ export interface Effect {
   stacking: 'stack' | 'replaceSource' | 'replaceKey';
   text?: string;
   bindings?: Record<string, Value>;
+  ends?: EffectEnd[];
   automation?: Automation;
 }
 
+export const DAMAGE_ADJUSTMENTS = ['reduce', 'halve', 'double', 'negate', 'thresholds', 'severity', 'hp',
+  'replaceHp', 'armorSlots', 'anyArmorSlots', 'armorSeverity', 'saveArmor', 'blockArmor'] as const;
+export const DUALITY_OPERATIONS = ['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
+  'disadvantageDie', 'replaceDie', 'extraDie', 'bonus', 'swap', 'reroll'] as const;
+export const DEATH_MOVE_KINDS = ['hopeBonus', 'hopeSpend', 'mask', 'undying', 'spectral', 'egg',
+  'battleHardened', 'lifeWard', 'unbreakable'] as const;
+export const ROLL_TRAITS = [...TRAITS, 'highest', 'spellcast', 'beastform'] as const;
+export type StateType = 'number' | 'boolean' | 'string' | { enum: string[] } | { array: 'number' | 'boolean' | 'string'; maxItems: number };
+export type TableOutcome = { min: number; max?: number; text: string; steps?: Step[] };
+
 export type Step =
-  | { type: 'resource'; id: string; label: string; initial: NumberValue; max?: NumberValue }
+  | { type: 'resource'; id: string; label: string; initial: NumberValue; max?: NumberValue;
+      reset?: { per: Reset; to?: NumberValue }; loss?: NumberValue; group?: string; groupMax?: NumberValue;
+      cardOnly?: boolean }
   | { type: 'counter'; id: string; max: NumberValue; per: Reset }
+  | { type: 'state'; id: string; valueType: StateType; initial: Value; reset?: Reset }
+  | { type: 'setState'; state: string; value: Value }
   | { type: 'modify'; stat: Stat; value: NumberValue }
   | { type: 'grant'; stat: 'hp' | 'stress' | 'hope' | 'armor' | Stat; amount: NumberValue;
       lifetime: 'source' | 'permanent' }
   | { type: 'spend'; resource: ResourceRef; amount: NumberValue }
   | { type: 'change'; resource: ResourceRef; operation: 'gain' | 'clear' | 'mark' | 'set';
       amount: NumberValue | 'all'; target?: Expression; as?: string }
+  | { type: 'changeFear'; operation: 'gain' | 'clear' | 'set'; amount: NumberValue }
   | { type: 'use'; counter: string }
   | { type: 'consumeItem'; amount: NumberValue }
   | { type: 'roll'; dice: Dice; label?: string; as: string }
+  | { type: 'chatRoll'; dice: Dice; label: string; as?: string }
+  | { type: 'table'; dice: Dice; outcomes: TableOutcome[]; as?: string }
+  | { type: 'requestRoll'; trait?: string | Expression; attack?: boolean; reaction?: boolean;
+      difficulty?: NumberValue; as: string }
+  | { type: 'requestAmount'; prompt: string; min: NumberValue; max: NumberValue; maxLimit?: number; as: string }
+  | { type: 'rollDifficulty'; value: NumberValue }
   | { type: 'rollModifier'; value?: NumberValue; dice?: Dice }
   | { type: 'rollOutcome'; outcome: 'hope' | 'fear' }
+  | { type: 'dualityDice'; operation: typeof DUALITY_OPERATIONS[number]; die?: 'hope' | 'fear' | 'duality';
+      size?: number; value?: NumberValue; withDisadvantage?: boolean }
   | { type: 'editDice'; roll: Expression; operation: 'reroll' | 'double' | 'set' | 'remove';
       where: BooleanValue; value?: NumberValue; as?: string }
-  | { type: 'choose'; prompt: string; options: { id: string; label: string; condition?: BooleanValue }[];
-      min: number; max: number; as: string }
+  | { type: 'damageRoll'; dice: Dice; proficiency?: boolean; damageType?: string; as?: string }
+  | { type: 'damageRules'; extraDice?: NumberValue; dropLowest?: NumberValue; maximumOnes?: boolean;
+      proficiencyOnly?: boolean; onesAs?: number; onesBonus?: number; explode?: 'once' | 'repeat';
+      typeChoice?: boolean; label?: string }
+  | { type: 'adjustDamage'; operation: typeof DAMAGE_ADJUSTMENTS[number]; amount?: NumberValue }
+  | { type: 'weaponProfile'; label: string; trait: Trait; range: string; damage: Dice; damageType?: 'phys' | 'magic' }
+  | { type: 'weaponRestriction'; trait: Trait; min?: number; max?: number }
+  | { type: 'reloading'; dice: Dice; fail: number }
+  | { type: 'attach'; to: 'weapon' | 'armor';
+      requires?: { noFeature?: boolean; range?: string; nameIncludes?: string[]; damageType?: 'phys' | 'magic' };
+      trait?: Trait; feature?: { name: string; text: string }; automation?: Automation }
+  | { type: 'restConfig'; extraMoves?: number; longMovesInShort?: boolean }
+  | { type: 'deathMove'; kind: typeof DEATH_MOVE_KINDS[number]; moves?: ('risk' | 'avoid')[]; bonus?: number }
+  | { type: 'choose'; prompt: string; options?: { id: string; label: string; condition?: BooleanValue }[];
+      optionsFrom?: { collection: Expression; item: string; id: Expression; label: Expression; condition?: BooleanValue };
+      min: NumberValue; max: NumberValue; maxLimit?: number; as: string }
   | { type: 'selectTargets'; prompt: string; from: 'connectedParty' | 'allActors'; includeSelf: boolean;
-      min: number; max: number; filter?: BooleanValue; as: string }
+      min: NumberValue; max: NumberValue; maxLimit?: number; filter?: BooleanValue; as: string }
+  | { type: 'selectEntities'; prompt: string; kind: string; min: NumberValue; max: NumberValue; maxLimit?: number;
+      filter?: BooleanValue; as: string }
   | { type: 'let'; value: Value; as: string }
   | { type: 'branch'; condition: BooleanValue; then: Step[]; else?: Step[] }
-  | { type: 'forEach'; collection: Expression; item: string; maxIterations: number; steps: Step[] }
+  | { type: 'forEach'; collection: Expression; item: string; maxIterations: number; steps: Step[];
+      collect?: Value; as?: string }
   | { type: 'call'; template: string; args: Record<string, Value>; as?: string }
   | { type: 'handler'; handler: string; args: Record<string, Value>; as?: string }
   | { type: 'applyEffect'; effect: Effect; target?: Expression; as?: string }
   | { type: 'removeEffect'; key: string; target?: Expression }
   | { type: 'createEntity'; kind: string; name: string; stats: Record<string, NumberValue>; as: string }
+  | { type: 'updateEntity'; entity: Expression; operation: 'set' | 'add'; stats: Record<string, NumberValue> }
+  | { type: 'removeEntity'; entity: Expression }
   | { type: 'setMode'; group: string; mode: string; effect: Effect }
+  | { type: 'clearMode'; group: string }
   | { type: 'report'; text: string; values?: Record<string, Value> };
+
+export interface AutomationPresentation {
+  hideProseControls?: boolean;
+}
 
 export interface Automation {
   rules: Rule[];
   notes?: string[];
   texts?: Texts;
+  presentation?: AutomationPresentation;
 }
 
 export interface Signature {
@@ -142,6 +222,18 @@ export interface Catalog extends Record<string, unknown> {
   templates?: Template[];
 }
 
+export interface TemplateLibrary extends Record<string, unknown> {
+  format: typeof CATALOG_FORMAT;
+  version: typeof CATALOG_VERSION;
+  kind: 'templates';
+  label?: string;
+  templates: Template[];
+}
+
 export interface ValidationOptions {
   handlers?: Readonly<Record<string, Signature>>;
+  /** Templates from shared libraries; they share one namespace with the catalog's own templates. */
+  templates?: readonly Template[];
+  /** When present, literal catalog references are checked against these IDs. */
+  catalogs?: CatalogIds;
 }

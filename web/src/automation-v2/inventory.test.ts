@@ -1,0 +1,280 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import ts from 'typescript';
+import { INVENTORY_DOC, renderInventory } from './inventory-doc';
+import { INVENTORY, OVERRIDES, PARENTS, ROOT, UNDECLARED, inspectAutomation, owningTasks, resolveField, unconverted, type FieldMapping } from './inventory';
+
+const here = (relative: string): string => fileURLToPath(new URL(relative, import.meta.url));
+const SOURCES = ['engine.ts', 'damage.ts', 'companion.ts'].map(file => here(`../daggerheart/${file}`));
+const SCHEMA = JSON.parse(readFileSync(here('../../../src/main/resources/daggerheart/automation-v2.schema.json'), 'utf8')) as Record<string, any>;
+const CATALOG_DIR = here('../../../dmmap-daggerheart/');
+const INVENTORIED = [
+  'Modifier', 'EffectDef', 'ChatBenefit', 'Step', 'ActionDef', 'ResourceDef', 'RollOption', 'RollTrigger', 'Automation', 'AttachmentDef',
+  'WeaponProfile', 'BeastformDef', 'RestBenefit', 'RestMoveModifier', 'SheetCondition', 'MitigationWhen', 'MitigationRoll', 'MitigationOption',
+  'CompanionRules', 'CompanionOption',
+];
+
+interface ParsedInterface { name: string; properties: string[]; extends: string[] }
+
+function parseInterfaces(): Map<string, ParsedInterface> {
+  const result = new Map<string, ParsedInterface>();
+  for (const file of SOURCES) {
+    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    source.forEachChild(node => {
+      if (!ts.isInterfaceDeclaration(node)) return;
+      const properties: string[] = [];
+      for (const member of node.members) {
+        if (!ts.isPropertySignature(member) && !ts.isMethodSignature(member)) continue;
+        const name = member.name;
+        if (ts.isIdentifier(name) || ts.isStringLiteral(name)) properties.push(name.text);
+      }
+      const extended = (node.heritageClauses ?? []).flatMap(clause => clause.types.map(type => type.expression.getText(source)));
+      result.set(node.name.text, { name: node.name.text, properties, extends: extended });
+    });
+  }
+  return result;
+}
+
+const interfaces = parseInterfaces();
+const entries = Object.entries(INVENTORY);
+
+describe('v1 inventory completeness', () => {
+  it('finds every inventoried interface in the v1 sources', () => {
+    expect(INVENTORIED.filter(name => !interfaces.has(name))).toEqual([]);
+  });
+
+  it('has an entry for every own property of every inventoried interface and no stale entries', () => {
+    const expected = new Set(INVENTORIED.flatMap(name => interfaces.get(name)!.properties.map(property => `${name}.${property}`)));
+    const missing = [...expected].filter(key => !(key in INVENTORY));
+    const stale = Object.keys(INVENTORY).filter(key => !expected.has(key));
+    expect({ missing, stale }).toEqual({ missing: [], stale: [] });
+  });
+
+  it('keeps PARENTS in line with the interface extends clauses', () => {
+    const actual: Record<string, string> = {};
+    for (const name of INVENTORIED) {
+      const parents = interfaces.get(name)!.extends;
+      if (parents.length > 1) throw new Error(`${name} extends several interfaces: ${parents.join(', ')}`);
+      if (parents.length === 1 && INVENTORIED.includes(parents[0])) actual[name] = parents[0];
+    }
+    expect(PARENTS).toEqual(actual);
+    for (const parent of Object.values(PARENTS)) expect(INVENTORIED).toContain(parent);
+  });
+
+  it('keeps the root interface inventoried', () => {
+    expect(INVENTORIED).toContain(ROOT);
+  });
+
+  it('keeps inherited overrides and undeclared fields consistent', () => {
+    const inherited = (type: string, property: string): boolean => {
+      for (let parent = PARENTS[type]; parent; parent = PARENTS[parent]) if (`${parent}.${property}` in INVENTORY) return true;
+      return false;
+    };
+    for (const key of Object.keys(OVERRIDES)) {
+      const [type, property] = key.split('.');
+      expect(type in PARENTS, `${key} overrides a field of a type without a parent`).toBe(true);
+      expect(key in INVENTORY, `${key} is declared and must not be an override`).toBe(false);
+      expect(inherited(type, property), `${key} does not override an inherited field`).toBe(true);
+    }
+    for (const key of Object.keys(UNDECLARED)) {
+      expect(key in INVENTORY || key in OVERRIDES, `${key} is not undeclared`).toBe(false);
+      const [type, property] = key.split('.');
+      expect(INVENTORIED, `${key} belongs to an unknown interface`).toContain(type);
+      expect(interfaces.get(type)!.properties, `${key} is declared by the interface`).not.toContain(property);
+    }
+  });
+
+  it('resolves inherited properties through PARENTS and redeclared ones to their own entry', () => {
+    expect(resolveField('RollOption', 'cost')?.key).toBe('ActionDef.cost');
+    expect(resolveField('RollTrigger', 'steps')?.key).toBe('ActionDef.steps');
+    expect(resolveField('RollOption', 'description')?.key).toBe('RollOption.description');
+    expect(resolveField('RollOption', 'noSuchField')).toBeUndefined();
+    expect(resolveField('RollOption', 'timing')?.mapping.converts).toBe(false);
+  });
+});
+
+function schemaSets() {
+  const defs = SCHEMA.$defs as Record<string, any>;
+  const keys = (name: string): Set<string> => new Set(Object.keys(defs[name]?.properties ?? {}));
+  const events = new Set<string>();
+  const collect = (node: unknown): void => {
+    if (Array.isArray(node)) node.forEach(collect);
+    else if (node && typeof node === 'object') {
+      const record = node as Record<string, any>;
+      if (Array.isArray(record.properties?.event?.enum)) for (const name of record.properties.event.enum) events.add(name);
+      Object.values(record).forEach(collect);
+    }
+  };
+  collect(defs.trigger);
+  return {
+    step: new Set<string>(defs.step?.properties?.type?.enum ?? []),
+    trigger: new Set<string>(defs.trigger?.properties?.type?.enum ?? []),
+    events,
+    effect: keys('effect'),
+    resource: new Set([...keys('resourceStep'), 'reset', 'loss', 'group', 'groupMax', 'cardOnly']),
+    rule: keys('rule'),
+    rulePresentation: keys('rulePresentation'),
+    automation: keys('automation'),
+    automationPresentation: keys('automationPresentation'),
+  };
+}
+
+const EXPRESSIONS = new Set([
+  'actor', 'source', 'gm', 'resources', 'params', 'results', 'locals', 'event', 'state', 'entities', 'modes', 'character', 'equipped', 'hasCard',
+  'inLoadout', 'hasFeature', 'hasEffect', 'loadoutCount', 'cardCount', 'track', 'resource', 'sum', 'minOf', 'maxOf', 'anyOf', 'allOf', 'present',
+  'coalesce', 'first', 'at', 'entityStat', 'min', 'max', 'floor', 'ceil', 'abs', 'clamp', 'count', 'contains',
+]);
+const TYPES = new Set(['enum', 'optional', 'definition', 'catalog']);
+const NAME = /^[a-z][a-z0-9-]*$/;
+
+function invalidToken(token: string, sets: ReturnType<typeof schemaSets>): string | undefined {
+  const separator = token.search(/[:.]/);
+  if (separator < 0) return 'no namespace';
+  const space = token.slice(0, separator + 1);
+  const rest = token.slice(separator + 1);
+  const known = (set: Set<string>, value: string): string | undefined => (set.has(value) ? undefined : `unknown ${space}${value}`);
+  switch (space) {
+    case 'step:': return known(sets.step, rest);
+    case 'trigger:': return known(sets.trigger, rest);
+    case 'event:': return known(sets.events, rest);
+    case 'expr:': return known(EXPRESSIONS, rest);
+    case 'type:': return known(TYPES, rest);
+    case 'handler:': case 'core:': case 'none:': return NAME.test(rest) ? undefined : `bad name ${token}`;
+    case 'effect.': return known(sets.effect, rest);
+    case 'resource.': return known(sets.resource, rest);
+    case 'rule.':
+      return rest.startsWith('presentation.') ? known(sets.rulePresentation, rest.slice('presentation.'.length)) : known(sets.rule, rest);
+    case 'automation.':
+      return rest.startsWith('presentation.') ? known(sets.automationPresentation, rest.slice('presentation.'.length)) : known(sets.automation, rest);
+    default: return `unknown namespace ${space}`;
+  }
+}
+
+const everyMapping: Array<[string, FieldMapping]> = [...entries, ...Object.entries(OVERRIDES), ...Object.entries(UNDECLARED)];
+
+describe('v1 inventory vocabulary', () => {
+  it('uses only v2 tokens that exist in the schema or the documented vocabulary', () => {
+    const sets = schemaSets();
+    for (const [name, set] of Object.entries(sets)) expect(set.size, `schema vocabulary "${name}" could not be loaded`).toBeGreaterThan(0);
+    const failures: string[] = [];
+    for (const [key, mapping] of everyMapping)
+      for (const token of mapping.target.split(' + ')) {
+        const problem = invalidToken(token.trim(), sets);
+        if (problem) failures.push(`${key}: ${token} (${problem})`);
+      }
+    expect(failures).toEqual([]);
+  });
+
+  it('keeps mapsTo consistent with the target tokens', () => {
+    const failures: string[] = [];
+    for (const [key, mapping] of everyMapping) {
+      const tokens = mapping.target.split(' + ').map(token => token.trim());
+      const has = (prefix: string): boolean => tokens.some(token => token.startsWith(prefix));
+      if (mapping.mapsTo === 'handler' && !has('handler:')) failures.push(`${key}: handler needs a handler: token`);
+      if (mapping.mapsTo === 'core' && !has('core:')) failures.push(`${key}: core needs a core: token`);
+      if (mapping.mapsTo === 'primitive' && (has('handler:') || has('core:'))) failures.push(`${key}: primitive must not use handler:/core:`);
+      if (!/^[A-Z][A-Za-z]+\.[A-Za-z]+$/.test(key)) failures.push(`${key}: malformed key`);
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('keeps ownership and conversion flags consistent', () => {
+    const failures: string[] = [];
+    const handlerOwners = new Set(['F', 'H', 'I', 'J', 'K', 'L']);
+    for (const [key, mapping] of everyMapping) {
+      if (mapping.converts) {
+        if (mapping.mapsTo !== 'primitive') failures.push(`${key}: converting fields must map to primitives`);
+        if (mapping.owner !== 'A2') failures.push(`${key}: converting fields are owned by A2`);
+      } else if (mapping.owner === 'A2' && !mapping.note) failures.push(`${key}: an unconverted A2 field needs a note`);
+      if (mapping.mapsTo === 'handler' && !handlerOwners.has(mapping.owner) && !mapping.note)
+        failures.push(`${key}: handler owner ${mapping.owner} needs a justification in the note`);
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('describes every child reference with an inventoried interface', () => {
+    const failures: string[] = [];
+    for (const [key, mapping] of everyMapping)
+      for (const ref of [...(mapping.child ? [mapping.child] : []), ...(mapping.more ?? [])])
+        if (!INVENTORIED.includes(ref.type)) failures.push(`${key}: unknown child type ${ref.type}`);
+    expect(failures).toEqual([]);
+  });
+});
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function catalogAutomations(): Array<{ file: string; entry: string; automation: unknown }> {
+  const found: Array<{ file: string; entry: string; automation: unknown }> = [];
+  for (const file of readdirSync(CATALOG_DIR).filter(name => name.endsWith('.json')).sort()) {
+    const catalog = JSON.parse(readFileSync(`${CATALOG_DIR}${file}`, 'utf8')) as { entries?: unknown[] };
+    const visit = (node: unknown, entry: string): void => {
+      if (Array.isArray(node)) { node.forEach(item => visit(item, entry)); return; }
+      if (!isRecord(node)) return;
+      for (const [key, value] of Object.entries(node)) {
+        if (key === 'automation' && isRecord(value)) found.push({ file, entry, automation: value });
+        else visit(value, entry);
+      }
+    };
+    for (const entry of catalog.entries ?? []) visit(entry, isRecord(entry) ? String(entry.id ?? entry.name) : '?');
+  }
+  return found;
+}
+
+describe('v1 inventory against the real catalogs', () => {
+  const automations = catalogAutomations();
+  const findings = automations.flatMap(item => inspectAutomation(item.automation).map(finding => ({ ...item, finding })));
+
+  it('finds automation blocks in all nine catalogs', () => {
+    expect(new Set(automations.map(item => item.file)).size).toBe(9);
+    expect(automations.length).toBeGreaterThan(100);
+  });
+
+  it('maps every field path used by the shipped catalogs', () => {
+    const unknown = new Map<string, string>();
+    for (const { file, entry, finding } of findings)
+      if (!finding.mapping && !unknown.has(finding.path)) unknown.set(finding.path, `${file}:${entry}`);
+    expect([...unknown].map(([path, where]) => `${path} (first in ${where})`)).toEqual([]);
+  });
+
+  it('reports unconverted fields and their owning tasks', () => {
+    const all = findings.map(item => item.finding);
+    const open = unconverted(all);
+    expect(open.every(finding => !finding.mapping || !finding.mapping.converts)).toBe(true);
+    const owners = owningTasks(all);
+    expect([...owners].sort()).toEqual(owners);
+    expect(new Set(owners).size).toBe(owners.length);
+  });
+});
+
+describe('inspectAutomation', () => {
+  it('walks nested arrays, maps and child objects with index-free paths', () => {
+    const findings = inspectAutomation({
+      actions: [{ id: 'a', label: 'A', actionRoll: { trait: 'agility' }, steps: [{ op: 'gain', resource: 'r', amount: 1 }] }],
+      resources: [{ id: 'r', label: 'R', initial: 1, max: 2, resetOn: 'rest' }],
+      bogus: true,
+    });
+    const byPath = new Map(findings.map(finding => [finding.path, finding]));
+    expect(byPath.get('automation.actions[].id')?.mapping?.converts).toBe(true);
+    expect(byPath.get('automation.actions[].actionRoll')?.key).toBe('ActionDef.actionRoll');
+    expect(byPath.get('automation.actions[].actionRoll')?.mapping?.converts).toBe(false);
+    expect(byPath.get('automation.actions[].steps[].op')?.key).toBe('Step.op');
+    expect(byPath.get('automation.resources[].resetOn')?.mapping?.converts).toBe(true);
+    expect(byPath.get('automation.bogus')?.mapping).toBeUndefined();
+    expect(unconverted(findings).map(finding => finding.path).sort())
+      .toEqual(['automation.actions[].actionRoll', 'automation.bogus']);
+    expect(owningTasks(findings)).not.toContain('A2');
+  });
+});
+
+describe('v1 inventory document', () => {
+  it('matches docs/AUTOMATION_V2_INVENTORY.md', () => {
+    const committed = readFileSync(INVENTORY_DOC, 'utf8').replace(/\r\n/g, '\n');
+    expect(
+      renderInventory() === committed,
+      'docs/AUTOMATION_V2_INVENTORY.md is out of date. Regenerate it with `npm run automation:inventory` in the `web` directory.',
+    ).toBe(true);
+  });
+});

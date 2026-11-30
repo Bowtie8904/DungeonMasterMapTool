@@ -1,4 +1,4 @@
-import type { ValueType } from './schema';
+import type { Category, CatalogIds, ValueType } from './schema';
 
 export type ExpressionNode =
   | { kind: 'literal'; value: string | number | boolean; offset: number }
@@ -160,6 +160,16 @@ const SHAPES: Readonly<Record<string, ValueType>> = {
 };
 
 export function isAssignable(actual: ValueType, expected: ValueType): boolean {
+  if (typeof expected === 'object' && 'optional' in expected)
+    return isAssignable(typeof actual === 'object' && 'optional' in actual ? actual.optional : actual, expected.optional);
+  if (typeof actual === 'object' && 'optional' in actual) return false;
+  if (typeof expected === 'object' && 'definition' in expected)
+    return typeof actual === 'object' && 'definition' in actual && actual.definition === expected.definition;
+  if (typeof expected === 'object' && 'enum' in expected)
+    return typeof actual === 'object' && 'enum' in actual && actual.enum.every(value => expected.enum.includes(value));
+  if (typeof expected === 'object' && 'catalog' in expected)
+    return typeof actual === 'object' && 'catalog' in actual && actual.catalog === expected.catalog;
+  actual = scalarOf(actual);
   if (typeof actual === 'string' || typeof expected === 'string') return actual === expected;
   if ('array' in actual && 'array' in expected)
     return actual.maxItems <= expected.maxItems && (actual.maxItems === 0 || isAssignable(actual.array, expected.array));
@@ -171,6 +181,11 @@ export function isAssignable(actual: ValueType, expected: ValueType): boolean {
   return false;
 }
 
+/** Enumerations and catalog references behave as strings wherever a plain string is expected. */
+export function scalarOf(type: ValueType): ValueType {
+  return typeof type === 'object' && ('enum' in type || 'catalog' in type) ? 'string' : type;
+}
+
 function joinTypes(a: ValueType, b: ValueType): ValueType | undefined {
   if (isAssignable(a, b)) return b;
   if (isAssignable(b, a)) return a;
@@ -178,13 +193,28 @@ function joinTypes(a: ValueType, b: ValueType): ValueType | undefined {
 }
 
 export function typeName(type: ValueType): string {
-  return typeof type === 'string' ? type : 'array' in type ? `array<${typeName(type.array)}> (at most ${type.maxItems})` : 'object';
+  if (typeof type === 'string') return type;
+  if ('array' in type) return `array<${typeName(type.array)}> (at most ${type.maxItems})`;
+  if ('enum' in type) return `one of ${JSON.stringify(type.enum)}`;
+  if ('optional' in type) return `optional ${typeName(type.optional)}`;
+  if ('definition' in type) return `${type.definition} definition`;
+  if ('catalog' in type) return `${type.catalog} catalog ID`;
+  return 'object';
 }
 
-export function expressionType(node: ExpressionNode, scope: Readonly<Record<string, ValueType>>): ValueType {
+export interface ExpressionEnv {
+  /** Stat names declared by createEntity steps of the source; omitted for templates, which cannot know them. */
+  stats?: ReadonlySet<string>;
+  catalogs?: CatalogIds;
+}
+
+const EQUIPMENT: Readonly<Record<string, Category>> = { weapons: 'weapons', armor: 'armor', items: 'items' };
+
+export function expressionType(node: ExpressionNode, scope: Readonly<Record<string, ValueType>>, env: ExpressionEnv = {}): ValueType {
   const error = (reason: string): never => { throw new ExpressionError(reason, node.offset); };
+  const typeOf = (child: ExpressionNode) => expressionType(child, scope, env);
   const check = (child: ExpressionNode, expected: ValueType) => {
-    const actual = expressionType(child, scope);
+    const actual = typeOf(child);
     if (!isAssignable(actual, expected))
       throw new ExpressionError(`Expected ${typeName(expected)}, got ${typeName(actual)}`, child.offset);
   };
@@ -208,7 +238,7 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         check(node.left, 'boolean'); check(node.right, 'boolean'); return 'boolean';
       }
       if (['==', '!='].includes(node.operator)) {
-        const left = expressionType(node.left, scope);
+        const left = scalarOf(typeOf(node.left));
         if (typeof left !== 'string') return error('Equality requires scalar values or identity handles');
         check(node.right, left);
         return 'boolean';
@@ -220,13 +250,29 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
     }
     case 'conditional': {
       check(node.condition, 'boolean');
-      return joinTypes(expressionType(node.yes, scope), expressionType(node.no, scope))
+      return joinTypes(typeOf(node.yes), typeOf(node.no))
         ?? error('Conditional branches must have the same type');
     }
     case 'call': {
       const arity = (minimum: number, maximum = minimum) => {
         if (node.args.length < minimum || node.args.length > maximum)
           error(`${node.name} expects ${minimum === maximum ? minimum : `${minimum}-${maximum}`} arguments`);
+      };
+      const literal = (index: number): string => {
+        const arg = node.args[index];
+        if (arg.kind !== 'literal' || typeof arg.value !== 'string') return error(`${node.name} requires a literal key`);
+        return arg.value;
+      };
+      const array = (index: number): { array: ValueType; maxItems: number } => {
+        const type = typeOf(node.args[index]);
+        if (typeof type === 'string' || !('array' in type)) return error(`${node.name} requires a bounded array`);
+        return type;
+      };
+      const known = (category: Category, index: number) => {
+        const arg = node.args[index];
+        const ids = env.catalogs?.[category];
+        if (ids && arg.kind === 'literal' && typeof arg.value === 'string' && !ids.includes(arg.value))
+          error(`Unknown ${category} ID "${arg.value}"`);
       };
       if (['min', 'max', 'floor', 'ceil', 'abs', 'clamp'].includes(node.name)) {
         if (node.name === 'min' || node.name === 'max') arity(2, 16);
@@ -238,25 +284,74 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         arity(1); check(node.args[0], 'string');
         return node.name.startsWith('has') ? 'boolean' : 'number';
       }
+      if (node.name === 'hasCard' || node.name === 'inLoadout') {
+        arity(1); check(node.args[0], 'string'); known('domain-cards', 0);
+        return 'boolean';
+      }
+      if (node.name === 'equipped') {
+        arity(2);
+        const kind = literal(0);
+        if (!Object.hasOwn(EQUIPMENT, kind)) return error(`equipped requires "weapons", "armor" or "items", not "${kind}"`);
+        check(node.args[1], 'string'); known(EQUIPMENT[kind], 1);
+        return 'boolean';
+      }
       if (node.name === 'track' || node.name === 'resource') {
         arity(1);
-        const arg = node.args[0];
-        if (arg.kind !== 'literal' || typeof arg.value !== 'string') return error(`${node.name} requires a literal key`);
+        const key = literal(0);
         if (node.name === 'track') {
-          if (!['hp', 'stress', 'hope', 'armor'].includes(arg.value)) return error(`Unknown core track "${arg.value}"`);
+          if (!['hp', 'stress', 'hope', 'armor'].includes(key)) return error(`Unknown core track "${key}"`);
         } else {
           const resources = scope.resources;
-          if (!resources || typeof resources === 'string' || !('object' in resources) || !Object.hasOwn(resources.object, arg.value))
-            return error(`Undeclared source resource "${arg.value}"`);
+          if (!resources || typeof resources === 'string' || !('object' in resources) || !Object.hasOwn(resources.object, key))
+            return error(`Undeclared source resource "${key}"`);
         }
         return 'resource';
       }
       if (node.name === 'count' || node.name === 'contains') {
         arity(node.name === 'count' ? 1 : 2);
-        const array = expressionType(node.args[0], scope);
-        if (typeof array === 'string' || !('array' in array)) return error(`${node.name} requires a bounded array`);
-        if (node.name === 'contains') check(node.args[1], array.array);
+        const items = array(0);
+        if (node.name === 'contains') check(node.args[1], items.array);
         return node.name === 'count' ? 'number' : 'boolean';
+      }
+      if (['sum', 'anyOf', 'allOf'].includes(node.name)) {
+        arity(1);
+        const items = array(0);
+        const element = node.name === 'sum' ? 'number' : 'boolean';
+        if (items.maxItems > 0 && !isAssignable(items.array, element))
+          return error(`${node.name} requires an array of ${element} values`);
+        return element;
+      }
+      if (node.name === 'minOf' || node.name === 'maxOf') {
+        arity(2);
+        const items = array(0);
+        if (items.maxItems > 0 && !isAssignable(items.array, 'number')) return error(`${node.name} requires an array of number values`);
+        check(node.args[1], 'number');
+        return 'number';
+      }
+      if (node.name === 'first' || node.name === 'at') {
+        arity(node.name === 'first' ? 1 : 2);
+        const items = array(0);
+        if (node.name === 'at') check(node.args[1], 'number');
+        return { optional: items.array };
+      }
+      if (node.name === 'present') {
+        arity(1);
+        const type = typeOf(node.args[0]);
+        if (typeof type === 'string' || !('optional' in type)) return error('present requires an optional value');
+        return 'boolean';
+      }
+      if (node.name === 'coalesce') {
+        arity(2);
+        const type = typeOf(node.args[0]);
+        if (typeof type === 'string' || !('optional' in type)) return error('coalesce requires an optional value');
+        check(node.args[1], type.optional);
+        return type.optional;
+      }
+      if (node.name === 'entityStat') {
+        arity(2); check(node.args[0], 'entity');
+        const stat = literal(1);
+        if (env.stats && !env.stats.has(stat)) return error(`No createEntity step of this source declares the stat "${stat}"`);
+        return 'number';
       }
       return error(`Function "${node.name}" is not allowed`);
     }

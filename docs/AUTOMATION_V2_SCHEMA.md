@@ -3,8 +3,8 @@
 This is the normative technical reference for the isolated v2 schema foundation. It defines catalog
 shapes, validation and conversion semantics for tasks that consume or produce v2 automation data.
 It does not mean that v2 is wired into the live catalog loaders, runtime, persistence, editor or host.
-Its primitive set and converter currently cover only a subset of the maintained catalogs; backlog task
-A2 extends them and defines v1/v2 coexistence.
+Backlog task A2 completes the schema foundation and defines incremental v1/v2 coexistence; runtime,
+state, UI and host work remains in later tasks.
 The product-level design decisions and dependency-ordered backlog remain in
 [`AUTOMATION_V2.md`](AUTOMATION_V2.md).
 
@@ -19,22 +19,46 @@ The product-level design decisions and dependency-ordered backlog remain in
 - Automation, steps, triggers, templates, expressions and handler signatures are closed shapes: unknown fields are errors. Non-automation catalog/entry metadata remains opaque JSON and is preserved, including artwork, category statistics, stable editor identities and `_editorOriginal` snapshots. Arbitrary metadata containing an `automation` key is **not** an executable source. This schema is not a replacement for all category-specific content validation.
 - Do not feed the result to the legacy `engine.ts`, sheet persistence or host catalog loader. Wiring v2 execution, saved-state migration, UI, editor removal and host commits remains in the subsequent tasks. There is no Online Play or DM Link wire change or version increment here.
 
+### Incremental v1/v2 coexistence
+
+The envelope version identifies the catalog migration boundary; automation is discriminated per
+explicit source. An automation object with its own `rules` property is v2. Any other automation
+object—including `{}`—is v1. A v1 envelope may therefore contain already-migrated v2 source blocks
+beside unconverted v1 blocks. `loadCatalogSources(input, options?)` converts each v1 source it can,
+validates the resulting v2 blocks together, and returns `{catalog, sources, legacy}`. Each source
+report has its JSON Pointer and `converted`, `v2` or `legacy` status. Each `legacy` item retains the
+verbatim v1 automation, its diagnostics, unsupported field paths and owning backlog tasks. Its
+automation is omitted from the partial v2 `catalog`, so callers must not mistake that catalog for a
+complete runtime-ready migration.
+
+`loadCatalog` is the strict convenience API: it returns a v2 envelope only if every v1 source
+converts; otherwise it throws the collected diagnostics. `version: 2` catalogs may contain only v2
+sources; a source without `rules` fails with diagnostic code `v1-source`. A v2 source that also
+contains any legacy fields fails the closed v2 shape check. The envelope becomes version 2 only
+after the final source has migrated. This structural boundary is groundwork only: existing app
+loaders still consume v1, and no maintained catalog should be migrated before task C adds runtime
+dispatch.
+
 ### Rules, source scope and templates
 
-An automation block is `{rules: Rule[], notes?: string[], texts?: Texts}`. A rule is
-`{id, trigger, condition?, label?, description?, texts?, steps}`. `notes` are non-executable
+An automation block is `{rules: Rule[], notes?: string[], texts?: Texts, presentation?}`. A rule is
+`{id, trigger, condition?, label?, description?, texts?, presentation?, steps}`. `notes` are non-executable
 table guidance. `texts` retains the existing presentation-only fields, allowed placeholders and
 cost-appending semantics from `DAGGERHEART_DATA.md`; unknown fields/placeholders now fail validation.
 User-invoked rules require a label. Conditions are booleans or `{expr: "..."}`, never truthy strings.
 An intentionally empty action is valid and retains its normal labeled "used" report; it is not an
-invalid-configuration fallback.
+invalid-configuration fallback. Presentation hints include hidden/card-only controls, item-retention
+and confirmation text for user-invoked rules, and hiding prose controls; they describe UI parity but
+do not implement UI behavior.
 
 | Trigger | Meaning |
 |---|---|
 | `{type: "passive"}` | Collect declarations and reversible modifiers while the source is active; never spend, roll or perform an action on a render. |
 | `{type: "action", timing?, visibility?}` | Explicit invocation. `timing` is `action` (default), `downtime` or `rest`; `visibility` is `sheet` (default), `chat` or `both`. Timing and presentation do not grant extra rest slots. |
 | `{type: "roll", phase, on, activation, audience?, scope?, defaultOn?, section?}` | `phase` is `before` or `after`; `activation` is `automatic`, `optional` or before-roll `required`. `audience` defaults to `self`, with `ally` and `any` supported. `defaultOn` is only for optional before-roll choices; `section` (`result`, `feature`, `other`) is only for after-roll controls. |
-| `{type: "event", event}` | Core-owned lifecycle notifications: `source.acquired`, `source.removed`, `character.created`, `character.leveled`, `rest.completed`, `scene.ended`, `session.started`, `damage.before`, `damage.after`. They configure extensions, not replacement core state transitions. |
+| `{type: "event", event}` | Core-owned notifications: `source.acquired`, `source.removed`, `character.created`, `character.leveled`, `rest.started`, `rest.move`, `rest.completed`, `scene.ended`, `session.started`, `damage.before`, `damage.after`, `damage.dealt`, `hp.marked`, `action.used`, `attack.made`, `effect.applied`, `effect.expired`, `effect.removed`. They configure extensions, not replacement core state transitions. |
+| `{type: "event", event, activation?, defaultOn?}` | Optional/default activation is valid only for the choice events `damage.before` and `rest.started`. Other events remain automatic. |
+| `{type: "watch", condition, edge}` | Observes a typed boolean state condition on `enter` or `exit`; it does not poll arbitrary expressions or replace core lifecycle events. |
 
 Roll `on` accepts `any`, `duality`, `trait`, `action`, `reaction`, `attack`, `damage`, `spellcast`,
 `trait:<Trait>` or `source:<exact source tag>`. `action` excludes reactions and damage;
@@ -59,12 +83,24 @@ Parameters are required and exact; defaults and untyped extension bags are delib
 A `call` supplies `{template, args, as?}`. Templates may call other templates, but cycles, including
 calls hidden in branches or effect definitions, fail validation even when currently unreachable.
 Shared use across categories is demonstrated by placing the same template definition in those catalogs;
-there is no implicit cross-file template lookup or homebrew-pack loader.
+there is no implicit cross-file template lookup or homebrew-pack loader. For reusable definitions
+across files, a standalone library uses
+`{format: "dmmap-daggerheart", version: 2, kind: "templates", templates: Template[]}`.
+`loadTemplateLibrary(input, options?)` validates it; `options.templates` supplies other loaded
+libraries. All libraries and a catalog's local templates share one ID namespace during validation.
+Duplicate IDs, unknown calls and cycles across library boundaries fail. No implicit filesystem
+lookup or homebrew-pack loader is introduced.
 
 `ValueType` is `number`, `boolean`, `string`, `actor`, `roll`, `entity`, `effect`, `resource`,
-`{array: ValueType, maxItems: 1..1000}`, or `{object: {field: ValueType}}`. Object fields are exact.
-Arrays are homogeneous and bounded; empty array arguments adopt their declared element type.
-Handle types are distinct from strings and arbitrary JSON objects.
+`{array: ValueType, maxItems: 1..1000}`, `{object: {field: ValueType}}`,
+`{enum: string[]}`, `{optional: ValueType}`, `{definition: "effect"|"rule"}` or
+`{catalog: Category}`. Object fields are exact. Arrays are homogeneous and bounded; empty array
+arguments adopt their declared element type. Optional handler parameters may be omitted and are
+accessed only with `present()` or `coalesce()`. Enum and catalog-reference literals are checked at
+load time; catalog membership is checked when the caller supplies `options.catalogs`. A definition
+parameter accepts a complete effect or rule, which is structurally and semantically validated at
+load time. Definitions are permitted only in registered handler signatures, not template parameters
+or outputs. Handle types are distinct from strings and arbitrary JSON objects.
 
 A `handler` step supplies `{handler, args, as?}`. Its behavior ID must be registered in
 `options.handlers` with `{parameters, output?}` using those same types. Catalog data cannot
@@ -86,7 +122,9 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | Primitive | Contract |
 |---|---|
 | `resource {id, label, initial, max?}` | Declare a numeric local pool with minimum zero. |
+| `resource {reset?, loss?, group?, groupMax?, cardOnly?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. |
 | `counter {id, max, per}` / `use {counter}` | Declare and consume a shared use limit. `per` is `rest`, `shortRest`, `longRest`, `scene` or `session`. A long rest satisfies short-rest/rest limits; scene limits also reset on rests/new sessions; session limits only on new sessions. Reconnects reset nothing. |
+| `state {id, valueType, initial, reset?}` / `setState {state, value}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Persistence is task B, not implemented here. |
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
 | `grant {stat, amount, lifetime}` | Capacity/stat grant. `lifetime: "source"` is passive and reversed on removal; `"permanent"` is an explicit non-passive grant. This declares intent, not a new persistence implementation. |
 | `spend {resource, amount}` | Pay a nonnegative cost: mark HP/Stress/Armor; subtract Hope/custom points. Unpayable costs fail, never clamp to a partial payment. |
@@ -95,15 +133,22 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `roll {dice, label?, as}` | Roll the explicit pool, returning a `roll` handle. `dice` is `{count, sides, bonus?}`; no random expression functions or implicit Proficiency multiplication. |
 | `rollModifier {value?, dice?}` | Add at least one flat/dice contribution to the current roll, before or after as selected by its trigger. Before-roll selection computes contributions against the pre-payment roll snapshot; combined costs/uses are checked before submission. |
 | `rollOutcome {outcome}` | Change a noncritical Duality outcome to Hope/Fear, not dice, total or automatic Hope rewards. Critical resolution stays core-owned. |
+| `changeFear {operation, amount}` | Gain, clear or set Fear through the core-owned Fear track. |
+| `chatRoll`, `table`, `requestRoll`, `requestAmount`, `rollDifficulty` | Represent plain chat rolls, bounded inclusive outcome tables, requested Duality/action rolls, bounded numeric input and a before-roll difficulty adjustment. |
+| `dualityDice {operation, ...}` | Configure advantage/disadvantage, die replacement/addition, flat bonuses, swaps and rerolls without feature-specific flags. Context rules distinguish before-roll edits from after-roll edits. |
+| `damageRoll`, `damageRules`, `adjustDamage` | Describe damage rolls, passive weapon damage rules and incoming-damage adjustment operations. Resolution and severity application remain code-owned. |
+| `weaponProfile`, `weaponRestriction`, `reloading`, `attach` | Describe alternate weapon profiles, trait bounds, reload rules and attachment payloads as generic data. |
+| `restConfig`, `deathMove` | Configure supported rest slots/moves and death-move choices; lifecycle and resolution remain code-owned. |
 | `editDice {roll, operation, where, value?, as?}` | Select from the finite referenced roll pool using a boolean `where` predicate with `die` in scope. `reroll`, `double`, `set` or `remove` edits only selected dice; only `set` takes `value`. Preserve unaffected dice and provenance. This is the declarative surface for dice-pool/reroll predicates, not a feature-specific handler or implemented roll editor. |
 | `choose {prompt, options, min, max, as}` | Select distinct IDs from explicit `{id, label, condition?}` options. Returns a bounded string array; labels never determine availability. |
+| `choose.optionsFrom` / `selectEntities` | Derive bounded choices from catalog data or a declared entity collection; validate IDs, labels, filters and entity kind. |
 | `selectTargets {prompt, from, includeSelf, min, max, filter?, as}` | Select a bounded actor array from `connectedParty` or `allActors` (including offline saved actors). Optional `filter` sees `candidate`; `includeSelf` is explicit. |
 | `let {value, as}` | Bind a typed value at this step, including snapshots needed before later spending/changing a pool. |
 | `branch {condition, then, else?}` | Execute exactly one ordered branch; omitted `else` is empty. Both branches are validated. |
-| `forEach {collection, item, maxIterations, steps}` | Iterate a finite typed collection. If its size exceeds the declared cap, fail rather than truncate. There is no `while`, recursive call or unbounded repeat. |
+| `forEach {collection, item, maxIterations, steps, collect?, as?}` | Iterate a finite typed collection. Optional `collect` plus `as` returns a bounded array from body scope; both are required together. If the collection exceeds its cap, fail rather than truncate. There is no `while`, recursive call or unbounded repeat. |
 | `call` / `handler` | Invoke the validated template/signature above. `as` is invalid when no output is declared. |
-| `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` | Apply/remove typed effects subject to core ownership/protection. An effect is `{key, name, kind, duration, stacking, text?, bindings?, automation?}`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. |
-| `createEntity {kind, name, stats, as}` / `setMode {group, mode, effect}` | Describe a source-owned entity with numeric stats, or replace that source's active mode in a group. No entity/mode persistence or UI is introduced by these shapes. |
+| `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` | Apply/remove typed effects subject to core ownership/protection. An effect is `{key, name, kind, duration, stacking, text?, bindings?, ends?, automation?}`. Each end condition has a lifecycle `event`, optional boolean `when`, optional `count` and optional `actor: "holder"|"source"`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. |
+| `createEntity`, `selectEntities`, `updateEntity`, `removeEntity`, `setMode`, `clearMode` | Describe bounded source-owned entities and mutually exclusive named modes; entity stats are declared and validated per source. These shapes do not introduce persistence or UI. |
 | `report {text, values?}` | Format explicit scalar substitutions using the existing brace escaping. Missing substitutions fail; report text never executes mechanics. |
 
 `resource` references are `{track: "hp"|"stress"|"hope"|"armor"}`, `{resource: "<local ID>"}`,
@@ -157,12 +202,21 @@ Allowlisted context:
   invented Duality dice.
 - `rest.completed` provides `event.rest.kind`; damage events provide
   `event.damage.{amount,severity,markedHp,type}`. `candidate` exists only in target filters,
-  and `die` only in dice-edit predicates/value expressions. Unavailable contexts are validation errors.
+  and `die` only in dice-edit predicates/value expressions. Additional event scopes include
+  `rest.move` (`event.rest.move`), `damage.dealt` (`event.damage.amount/type`), `hp.marked`
+  (`event.marked.count`), `action.used`, `attack.made` and effect lifecycle events. Unavailable
+  contexts are validation errors.
 
 Functions are `min`/`max` (2-16 numbers), `floor`/`ceil`/`abs` (one number), `clamp` (three numbers),
-`count(array)`, `contains(array, element)`, `hasFeature(name)`, `hasEffect(key)`, `loadoutCount(domain)`
-and `cardCount(domain)`. Feature/effect tests are explicit data references, never prose inference or
-feature-name switches. Domain counts are case-insensitive: loadout-only (including the source when
+`count(array)`, `contains(array, element)`, `sum(number[])`, `minOf(number[], fallback)`,
+`maxOf(number[], fallback)`, `anyOf(boolean[])`, `allOf(boolean[])`, `first(array)`, `at(array,index)`,
+`present(optional)`, `coalesce(optional,fallback)`, `entityStat(entity,key)`, `equipped(kind,id)`,
+`hasCard(id)`, `inLoadout(id)`, `hasFeature(name)`, `hasEffect(key)`, `loadoutCount(domain)` and
+`cardCount(domain)`. `equipped` accepts `weapons`, `armor` or `items`; card/equipment IDs are stable
+catalog identities and are optionally checked against supplied catalog ID sets. `state`, `entities`,
+`modes` and `character.{class,subclass,ancestries,community}` expose declared persisted data and
+stable character identity. Feature/effect tests are explicit data references, never prose inference
+or feature-name switches. Domain counts are case-insensitive: loadout-only (including the source when
 applicable) versus loadout plus vault. `track("...")` and `resource("...")` require known literal keys
 and return handles; the latter requires a declaration in the current source.
 
@@ -174,6 +228,10 @@ numeric ceilings. When changing a bound, update its enforcing code/schema and te
 update this reference if the supported input contract changes. Runtime handlers must enforce the same
 execution ceilings; static validation cannot evaluate parameter-dependent values.
 
+`choose` may use explicit `options` or a bounded `optionsFrom` collection with expressions for each
+ID, label and optional condition. `choose`, `selectTargets`, `selectEntities` and `requestAmount`
+accept expression-valued bounds only when a finite `maxLimit` is supplied.
+
 ### v1 conversion subset and parity fixtures
 
 Conversion is conservative, deterministic and non-mutating. It changes the envelope version and the
@@ -183,7 +241,9 @@ features, conditional passives/options/reactions, resource costs, limits, effect
 nested grimoire spells. A native v2 workflow fixture exercises template and typed-handler reuse with
 different names/parameters. TypeScript tests also exercise all nine categories and malformed input.
 
-Supported automation fields are `resources` (`id`, `label`, `initial`, optional `max`), `uses`,
+Supported automation fields are `resources` (`id`, `label`, `initial`, optional `max`, plus supported
+`resetOn`, `longRestLoss`, `group`, `groupMax` and `cardOnly`), `uses`, `damage` and
+`damageTypeChoice`,
 `modifiers`, `actions`, `rollOptions`, `rollTriggers`, their corresponding `conditional*` arrays,
 `manual`, and `texts`. Ordinary action resource steps and simple modifier effects, literal single-pool
 dice, explicit costs and common feature/effect/resource/loadout gates convert. Details:
@@ -213,12 +273,20 @@ dice, explicit costs and common feature/effect/resource/loadout gates convert. D
   Consumable actions consume one unit unless `keepItem`; options consume only when explicitly
   configured, never just because the source is a consumable.
 
-Unsupported fields/combinations fail at their original field path, including stateful recharge/group
-rules, cross-source/tag identity resolution, preparation/consumption workflows, creation/progression,
-attachments, specialized features/handlers and complex action-roll/damage/rest workflows. Numeric
+Unsupported fields/combinations fail at their original field path, including unimplemented
+source-shared pools, cross-source/tag identity resolution, preparation/consumption workflows,
+creation/progression, attachments, specialized features/handlers and complex action-roll/rest/
+mitigation workflows. Numeric
 strings or old formulas are accepted only where their v1 meaning is known. Ambiguous mixed modifier
 targets, inert/conflicting fields and duplicate IDs are errors. Expanding the converter requires a
 lossless fixture; do not approximate behavior to make the maintained catalogs pass.
+
+The maintained-field-by-field mapping (including each remaining owner) is generated in
+[`AUTOMATION_V2_INVENTORY.md`](AUTOMATION_V2_INVENTORY.md). The coverage test loads every
+automation-bearing maintained entry independently, names each unsupported entry and owner on
+failure, and enforces a monotonic floor of **406/994** converted entries (up from the initial
+379/994 baseline). A conversion counts only when the whole entry's automation converts; unsupported
+or ambiguous sources remain visible through `loadCatalogSources` and are never silently approximated.
 
 Run the focused foundation checks with `npm test -- automation-v2` in `web`.
 Build/resource validation follows the browser contract in [`ARCHITECTURE.md`](ARCHITECTURE.md#browser-resources-and-validation).

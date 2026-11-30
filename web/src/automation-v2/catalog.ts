@@ -1,7 +1,8 @@
 import { assertJson, CatalogValidationError, isObject, pointer, reject } from './diagnostics';
-import { convertV1Catalog } from './convert-v1';
-import { validateCatalog } from './validate';
-import type { Catalog, ValidationOptions } from './schema';
+import { convertV1Automation } from './convert-v1';
+import { inspectAutomation, owningTasks } from './inventory';
+import { validateCatalog, validateTemplateLibrary } from './validate';
+import type { Catalog, CatalogSource, Category, TemplateLibrary, ValidationOptions } from './schema';
 
 /** JSON.parse alone would silently replace duplicate automation keys before validation could see them. */
 export function parseCatalogJson(text: string): unknown {
@@ -58,15 +59,132 @@ export function parseCatalogJson(text: string): unknown {
   }
 }
 
-/** Foundation entry point only: existing browser/host compendium loaders remain on v1. */
-export function loadCatalog(input: unknown, options: ValidationOptions = {}): Catalog {
+export type AutomationKind = 'v1' | 'v2' | undefined;
+export interface SourceReport {
+  path: string;
+  status: 'converted' | 'v2' | 'legacy';
+  entryId?: string;
+  name?: string;
+}
+export interface LegacySource extends SourceReport {
+  status: 'legacy';
+  automation: unknown;
+  diagnostics: CatalogValidationError['diagnostics'];
+  fields: string[];
+  owners: string[];
+}
+export interface CatalogSources {
+  catalog: Catalog;
+  sources: SourceReport[];
+  legacy: LegacySource[];
+}
+
+/** Rules is a reserved v2 discriminator; an empty object remains a v1 source. */
+export function automationKind(automation: unknown): AutomationKind {
+  if (!isObject(automation)) return 'v1';
+  return Object.hasOwn(automation, 'rules') ? 'v2' : 'v1';
+}
+
+/** Malformed containers are skipped here; the structural validator that runs afterwards reports them with their JSON Pointer. */
+function visitSources(
+  entries: unknown[],
+  visit: (source: CatalogSource, path: string, entry: boolean) => void,
+): void {
+  const walk = (source: unknown, path: string, entry: boolean): void => {
+    if (!isObject(source)) return;
+    visit(source as CatalogSource, path, entry);
+    for (const key of ['features', 'spells'] as const) {
+      const children = source[key];
+      if (Array.isArray(children)) children.forEach((child, i) => walk(child, `${path}/${key}/${i}`, false));
+    }
+  };
+  entries.forEach((entry, i) => walk(entry, `/entries/${i}`, true));
+}
+
+/** Converts/validates each explicit source independently and returns unsupported v1 sources separately. */
+export function loadCatalogSources(input: unknown, options: ValidationOptions = {}): CatalogSources {
   const value = typeof input === 'string' ? parseCatalogJson(input) : input;
   try {
     assertJson(value);
     if (!isObject(value)) reject('', 'catalog', 'Expected a catalog object');
-    if (value.version === 1) return convertV1Catalog(value, options);
-    if (value.version === 2) return structuredClone(validateCatalog(value, options));
+    if (value.version !== 1 && value.version !== 2)
+      reject('/version', 'version', `Supported catalog versions are 1 and 2; received ${JSON.stringify(value.version) ?? 'missing'}`);
+    if (value.version === 1 && value.templates !== undefined)
+      reject('/templates', 'v1-ambiguous', 'v1 templates metadata conflicts with the v2 template namespace');
+    const result = structuredClone(value) as Record<string, unknown>;
+    result.version = 2;
+    const sources: SourceReport[] = [];
+    const legacy: LegacySource[] = [];
+    const resourceOwners = new Map<string, string>();
+    if (Array.isArray(result.entries)) visitSources(result.entries, (source, path, entry) => {
+      const automation = source.automation;
+      if (automation === undefined) return;
+      const identity = {
+        path: `${path}/automation`,
+        ...(entry && typeof source.id === 'string' ? { entryId: source.id } : {}),
+        ...(typeof source.name === 'string' ? { name: source.name } : {}),
+      };
+      if (automationKind(automation) === 'v2') {
+        sources.push({ ...identity, status: 'v2' });
+        return;
+      }
+      if (value.version === 2) {
+        reject(`${path}/automation`, 'v1-source', 'Version-2 catalogs cannot contain a version-1 automation source; migrate this source or keep the catalog envelope at version 1');
+      }
+      try {
+        source.automation = convertV1Automation(automation, value.category as Category, identity.path, resourceOwners);
+        sources.push({ ...identity, status: 'converted' });
+      } catch (error) {
+        if (!(error instanceof CatalogValidationError)) throw error;
+        const findings = inspectAutomation(automation);
+        const unsupported = findings.filter(finding => !finding.mapping || !finding.mapping.converts);
+        const fields = unsupported.map(finding => finding.path);
+        const owners = owningTasks(unsupported);
+        legacy.push({ ...identity, status: 'legacy', automation: structuredClone(automation),
+          diagnostics: error.diagnostics, fields, owners: owners.length ? owners : ['A2'] });
+        sources.push({ ...identity, status: 'legacy' });
+        delete source.automation;
+      }
+    });
+    const catalog = structuredClone(validateCatalog(result, options));
+    return { catalog, sources, legacy };
+  } catch (error) {
+    if (!(error instanceof CatalogValidationError)) throw error;
+    throw new CatalogValidationError(error.diagnostics, value);
+  }
+}
+
+/** Foundation entry point only: existing browser/host compendium loaders remain on v1. */
+export function loadCatalog(input: unknown, options: ValidationOptions = {}): Catalog {
+  const value = typeof input === 'string' ? parseCatalogJson(input) : input;
+  try {
+    if (isObject(value) && value.version === 1) {
+      const result = loadCatalogSources(value, options);
+      if (result.legacy.length) {
+        throw new CatalogValidationError(result.legacy.flatMap(source => source.diagnostics), value);
+      }
+      return result.catalog;
+    }
+    if (isObject(value) && value.version === 2) {
+      if (Array.isArray(value.entries)) visitSources(value.entries, (source, path) => {
+        if (source.automation !== undefined && automationKind(source.automation) === 'v1')
+          reject(`${path}/automation`, 'v1-source', 'Version-2 catalogs cannot contain a version-1 automation source; migrate this source or keep the catalog envelope at version 1');
+      });
+      return structuredClone(validateCatalog(value, options));
+    }
+    if (!isObject(value)) reject('', 'catalog', 'Expected a catalog object');
     reject('/version', 'version', `Supported catalog versions are 1 and 2; received ${JSON.stringify(value.version) ?? 'missing'}`);
+  } catch (error) {
+    if (!(error instanceof CatalogValidationError)) throw error;
+    throw new CatalogValidationError(error.diagnostics, value);
+  }
+}
+
+/** Loads one shared template library; callers supply already-loaded libraries through options.templates. */
+export function loadTemplateLibrary(input: unknown, options: ValidationOptions = {}): TemplateLibrary {
+  const value = typeof input === 'string' ? parseCatalogJson(input) : input;
+  try {
+    return structuredClone(validateTemplateLibrary(value, options));
   } catch (error) {
     if (!(error instanceof CatalogValidationError)) throw error;
     throw new CatalogValidationError(error.diagnostics, value);

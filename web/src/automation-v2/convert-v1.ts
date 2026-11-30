@@ -80,7 +80,8 @@ class SourceConverter {
 
   convert(value: unknown, path: string): Automation {
     const input = object(value, path, ['modifiers', 'conditionalModifiers', 'resources', 'uses', 'actions',
-      'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers', 'manual', 'texts']);
+      'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers',
+      'manual', 'texts', 'damage', 'damageTypeChoice']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.manual !== undefined)
@@ -88,7 +89,8 @@ class SourceConverter {
     if (input.resources !== undefined) {
       const definitions = array(input.resources, `${path}/resources`).map((value, i) => {
         const at = `${path}/resources/${i}`;
-        const definition = object(value, at, ['id', 'label', 'initial', 'max']);
+        const definition = object(value, at, ['id', 'label', 'initial', 'max', 'resetOn', 'longRestLoss',
+          'group', 'groupMax', 'cardOnly']);
         const id = identifier(definition.id, `${at}/id`);
         if (CORE.some(track => track === id.toLowerCase()))
           reject(`${at}/id`, 'v1-ambiguous', `Resource "${id}" collides with a core track`);
@@ -107,9 +109,41 @@ class SourceConverter {
           if (typeof step.initial === 'number' && typeof step.max === 'number') step.initial = Math.min(step.initial, step.max);
           else step.initial = formula(`min(${expression(step.initial)}, ${expression(step.max)})`);
         }
+        if (definition.resetOn !== undefined)
+          step.reset = { per: oneOf(definition.resetOn, ['rest', 'shortRest', 'longRest'], `${at}/resetOn`) };
+        if (definition.longRestLoss !== undefined) {
+          const loss = numeric(definition.longRestLoss, `${at}/longRestLoss`);
+          if (loss < 0) reject(`${at}/longRestLoss`, 'v1-bounds', 'Long-rest loss cannot be negative');
+          step.loss = loss;
+        }
+        if (definition.group !== undefined) step.group = text(definition.group, `${at}/group`);
+        if (definition.groupMax !== undefined) step.groupMax = nonnegative(this.amount(definition.groupMax, `${at}/groupMax`));
+        if (definition.cardOnly !== undefined) step.cardOnly = flag(definition.cardOnly, `${at}/cardOnly`);
         return step;
       });
       result.rules.push({ id: 'resources', trigger: { type: 'passive' }, steps });
+    }
+    if (input.damage !== undefined || input.damageTypeChoice !== undefined) {
+      const definition = input.damage === undefined ? {} : object(input.damage, `${path}/damage`,
+        ['extraDice', 'dropLowest', 'maximumOnes', 'proficiencyOnly', 'onesAs', 'onesBonus', 'explode', 'label']);
+      const step: Extract<Step, { type: 'damageRules' }> = { type: 'damageRules' };
+      for (const key of ['extraDice', 'dropLowest'] as const) {
+        if (input.damage !== undefined) {
+          const amount = numeric(definition[key], `${path}/damage/${key}`);
+          if (amount < 0) reject(`${path}/damage/${key}`, 'v1-bounds', `${key} cannot be negative`);
+          step[key] = amount;
+        }
+      }
+      if (definition.maximumOnes !== undefined) step.maximumOnes = flag(definition.maximumOnes, `${path}/damage/maximumOnes`);
+      if (definition.proficiencyOnly !== undefined) step.proficiencyOnly = flag(definition.proficiencyOnly, `${path}/damage/proficiencyOnly`);
+      if (definition.onesAs !== undefined) step.onesAs = numeric(definition.onesAs, `${path}/damage/onesAs`);
+      if (definition.onesBonus !== undefined) step.onesBonus = numeric(definition.onesBonus, `${path}/damage/onesBonus`);
+      if (definition.explode !== undefined) step.explode = oneOf(definition.explode, ['once', 'repeat'], `${path}/damage/explode`);
+      if (definition.label !== undefined) step.label = text(definition.label, `${path}/damage/label`);
+      if (input.damageTypeChoice !== undefined && flag(input.damageTypeChoice, `${path}/damageTypeChoice`))
+        step.typeChoice = true;
+      if (Object.keys(step).length > 1)
+        result.rules.push({ id: 'damage-rules', trigger: { type: 'passive' }, steps: [step] });
     }
     if (input.uses !== undefined) {
       this.limit(input.uses, `${path}/uses`, 'source');
@@ -476,6 +510,21 @@ class SourceConverter {
   }
 }
 
+/** Converts one legacy source while preserving the catalog-wide identity check for v1 pools. */
+export function convertV1Automation(value: unknown, category: Category | undefined, path: string,
+  resourceOwners = new Map<string, string>()): Automation {
+  const input = object(value, path);
+  if (Array.isArray(input.resources)) input.resources.forEach((resource: unknown, i: number) => {
+    if (!isObject(resource) || typeof resource.id !== 'string') return;
+    const id = resource.id.toLowerCase();
+    const owner = resourceOwners.get(id);
+    if (owner && owner !== path)
+      reject(`${path}/resources/${i}/id`, 'v1-ambiguous', `Global v1 resource "${resource.id}" is also declared at ${owner}; choose an explicit shared-source binding`);
+    resourceOwners.set(id, path);
+  });
+  return new SourceConverter(category).convert(input, path);
+}
+
 /** Converts only the documented, losslessly representable subset. Never wraps legacy payloads in a handler. */
 export function convertV1Catalog(value: unknown, options: ValidationOptions = {}): Catalog {
   try {
@@ -488,7 +537,8 @@ export function convertV1Catalog(value: unknown, options: ValidationOptions = {}
       const source = object(value, path);
       text(source.name, `${path}/name`);
       if (entry) identifier(source.id, `${path}/id`);
-      if (source.automation !== undefined) {
+      if (source.automation !== undefined
+          && !(isObject(source.automation) && Object.hasOwn(source.automation, 'rules'))) {
         const automation = object(source.automation, `${path}/automation`);
         if (Array.isArray(automation.resources)) automation.resources.forEach((resource: unknown, i) => {
           if (!isObject(resource) || typeof resource.id !== 'string') return;

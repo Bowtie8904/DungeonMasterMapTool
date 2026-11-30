@@ -3,12 +3,18 @@ import sharedSchema from '../../../src/main/resources/daggerheart/automation-v2.
 import { templatePlaceholders, validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, isObject, pointer, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
-import type { Automation, Catalog, CatalogSource, Dice, ResourceRef, Rule, Signature, Step, Template,
-  Trigger, ValidationOptions, Value, ValueType } from './schema';
+import type { Automation, Catalog, CatalogIds, CatalogSource, Category, DefinitionKind, Dice, Effect, ResourceRef, Rule,
+  Signature, StateType, Step, Template, TemplateLibrary, Trigger, ValidationOptions, Value, ValueType } from './schema';
 
 const ajv = new Ajv2020({ strict: true, strictRequired: false, allErrors: true, allowUnionTypes: true });
 const catalogShape = ajv.compile<Catalog>(sharedSchema);
 const signatureShape = ajv.compile<Signature>({ $ref: `${sharedSchema.$id}#/$defs/signature` });
+const libraryShape = ajv.compile<TemplateLibrary>({ $ref: `${sharedSchema.$id}#/$defs/templateLibrary` });
+const templateShape = ajv.compile<Template>({ $ref: `${sharedSchema.$id}#/$defs/template` });
+const definitionShapes = {
+  effect: ajv.compile<Effect>({ $ref: `${sharedSchema.$id}#/$defs/effect` }),
+  rule: ajv.compile<Rule>({ $ref: `${sharedSchema.$id}#/$defs/rule` }),
+};
 export const MAX_EXPANDED_STEPS = 10000;
 export const MAX_WORKFLOW_DEPTH = 32;
 
@@ -28,26 +34,68 @@ function shapeDiagnostics(errors: readonly ErrorObject[], prefix = ''): Diagnost
   });
 }
 
-interface Context {
-  scope: Record<string, ValueType>;
+interface Declarations {
   resources: Set<string>;
   counters: Set<string>;
-  trigger?: Trigger;
-  inventory?: boolean;
+  states: Map<string, ValueType>;
+  entities: Map<string, Set<string>>;
+  modes: Set<string>;
 }
 
-function scopeFor(resources: Set<string>, parameters: Record<string, ValueType>, trigger?: Trigger): Record<string, ValueType> {
+function declarations(): Declarations {
+  return { resources: new Set(), counters: new Set(), states: new Map(), entities: new Map(), modes: new Set() };
+}
+
+interface Context {
+  scope: Record<string, ValueType>;
+  declared: Declarations;
+  trigger?: Trigger;
+  inventory?: boolean;
+  /** Stat names every createEntity step of the source declares; unknown inside templates. */
+  stats?: ReadonlySet<string>;
+}
+
+const DECLARATIONS = ['resource', 'counter', 'state'] as const;
+const PASSIVE_ONLY = new Set<string>(['resource', 'counter', 'state', 'modify', 'damageRules', 'weaponProfile',
+  'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove']);
+const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
+const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
+  'disadvantageDie', 'replaceDie', 'extraDie']);
+const AFTER_ROLL_DICE = new Set<string>(['bonus', 'swap', 'reroll']);
+const DAMAGE_AMOUNT = new Set<string>(['reduce', 'thresholds', 'severity', 'hp', 'armorSlots', 'armorSeverity', 'saveArmor']);
+const DAMAGE_SCOPE: ValueType = { object: { amount: 'number', severity: 'number', markedHp: 'number', type: 'string' } };
+
+function eventScope(event: string): ValueType | undefined {
+  switch (event) {
+    case 'rest.started': case 'rest.completed': return { object: { rest: { object: { kind: 'string' } } } };
+    case 'rest.move': return { object: { rest: { object: { kind: 'string', move: 'string' } } } };
+    case 'damage.before': case 'damage.after': return { object: { damage: DAMAGE_SCOPE } };
+    case 'damage.dealt': return { object: { damage: { object: { amount: 'number', type: 'string' } } } };
+    case 'hp.marked': return { object: { marked: { object: { count: 'number' } } } };
+    case 'action.used': return { object: { action: { object: { source: 'string' } } } };
+    case 'attack.made': return { object: { roll: 'roll' } };
+    case 'effect.applied': case 'effect.expired': case 'effect.removed':
+      return { object: { effect: { object: { key: 'string', kind: 'string' } } } };
+    default: return undefined;
+  }
+}
+
+function scopeFor(declared: Declarations, parameters: Record<string, ValueType>, trigger?: Trigger): Record<string, ValueType> {
   const scope: Record<string, ValueType> = {
     actor: 'actor', source: { object: { id: 'string', name: 'string', category: 'string' } },
     gm: { object: { fear: 'number' } },
-    resources: { object: Object.fromEntries([...resources].map(id => [id, 'number' as const])) },
+    resources: { object: Object.fromEntries([...declared.resources].map(id => [id, 'number' as const])) },
+    state: { object: Object.fromEntries(declared.states) },
+    entities: { object: Object.fromEntries([...declared.entities.keys()].map(kind => [kind, { array: 'entity' as const, maxItems: 1000 }])) },
+    modes: { object: Object.fromEntries([...declared.modes].map(group => [group, 'string' as const])) },
+    character: { object: { class: 'string', subclass: 'string', ancestries: { array: 'string', maxItems: 2 }, community: 'string' } },
     params: { object: parameters }, results: { object: {} }, locals: { object: {} },
   };
   if (trigger?.type === 'roll') scope.event = { object: { roll: trigger.phase === 'before' ? ROLL_CONTEXT : 'roll' } };
-  if (trigger?.type === 'event' && trigger.event === 'rest.completed')
-    scope.event = { object: { rest: { object: { kind: 'string' } } } };
-  if (trigger?.type === 'event' && trigger.event.startsWith('damage.'))
-    scope.event = { object: { damage: { object: { amount: 'number', severity: 'number', markedHp: 'number', type: 'string' } } } };
+  if (trigger?.type === 'event') {
+    const event = eventScope(trigger.event);
+    if (event) scope.event = event;
+  }
   return scope;
 }
 
@@ -55,28 +103,92 @@ function fork(context: Context): Context {
   return { ...context, scope: structuredClone(context.scope) };
 }
 
+function storable(type: StateType): ValueType {
+  return typeof type === 'object' && 'array' in type ? { array: type.array, maxItems: type.maxItems } : type;
+}
+
+function nested(step: Step): Step[][] {
+  switch (step.type) {
+    case 'branch': return [step.then, step.else ?? []];
+    case 'forEach': return [step.steps];
+    case 'table': return step.outcomes.map(outcome => outcome.steps ?? []);
+    default: return [];
+  }
+}
+
+function walk(steps: Step[], visit: (step: Step) => void): void {
+  for (const step of steps) {
+    visit(step);
+    nested(step).forEach(children => walk(children, visit));
+  }
+}
+
+function checkType(type: ValueType, path: string, definitions: boolean, inOptional = false): void {
+  if (typeof type === 'string') return;
+  if ('definition' in type) {
+    if (!definitions) reject(path, 'type', 'Effect and rule definitions are only available to registered handlers');
+    return;
+  }
+  if ('optional' in type) {
+    if (inOptional) reject(path, 'type', 'Optional types cannot be nested');
+    checkType(type.optional, `${path}/optional`, definitions, true);
+  } else if ('array' in type) checkType(type.array, `${path}/array`, definitions);
+  else if ('object' in type)
+    for (const [key, child] of Object.entries(type.object)) checkType(child, pointer(`${path}/object`, key), definitions);
+}
+
+function isOptional(type: ValueType): boolean {
+  return typeof type === 'object' && 'optional' in type;
+}
+
+function definitionKind(type: ValueType): DefinitionKind | undefined {
+  const inner = typeof type === 'object' && 'optional' in type ? type.optional : type;
+  return typeof inner === 'object' && 'definition' in inner ? inner.definition : undefined;
+}
+
+const userInvoked = (trigger: Trigger): boolean => trigger.type === 'action'
+  || trigger.type === 'roll' && trigger.activation !== 'automatic'
+  || trigger.type === 'event' && trigger.activation !== undefined && trigger.activation !== 'automatic';
+
 class Validator {
   private readonly templates = new Map<string, { value: Template; path: string }>();
+  private readonly own: string[] = [];
   private readonly sizes = new Map<string, { count: number; depth: number }>();
   private readonly templateContexts = new Set<string>();
+  private readonly handlers: Readonly<Record<string, Signature>>;
+  private readonly catalogs?: CatalogIds;
 
-  constructor(private readonly catalog: Catalog, private readonly handlers: Readonly<Record<string, Signature>>) {
-    for (const [i, template] of (catalog.templates ?? []).entries()) {
+  constructor(private readonly category: Category | undefined, templates: readonly Template[] | undefined,
+    options: ValidationOptions) {
+    this.handlers = options.handlers ?? {};
+    this.catalogs = options.catalogs;
+    for (const [i, template] of (options.templates ?? []).entries()) {
+      if (this.templates.has(template.id)) reject(`/options/templates/${i}/id`, 'duplicate', `Duplicate template "${template.id}"`);
+      this.templates.set(template.id, { value: template, path: `/options/templates/${i}` });
+    }
+    for (const [i, template] of (templates ?? []).entries()) {
       const path = `/templates/${i}`;
       if (this.templates.has(template.id)) reject(`${path}/id`, 'duplicate', `Duplicate template "${template.id}"`);
       this.templates.set(template.id, { value: template, path });
+      this.own.push(template.id);
     }
   }
 
-  validate(): void {
-    for (const [id, template] of this.templates) this.templateSize(id, `${template.path}/id`, []);
-    for (const { value, path } of this.templates.values()) {
-      const context: Context = { scope: scopeFor(new Set(), value.parameters), resources: new Set(), counters: new Set() };
+  validateTemplates(): void {
+    for (const id of this.own) this.templateSize(id, `${this.templates.get(id)!.path}/id`, []);
+    for (const id of this.own) {
+      const { value, path } = this.templates.get(id)!;
+      for (const [name, type] of Object.entries(value.parameters)) checkType(type, pointer(`${path}/parameters`, name), false);
+      if (value.returns) checkType(value.returns.type, `${path}/returns/type`, false);
+      const context: Context = { scope: scopeFor(declarations(), value.parameters), declared: declarations() };
       this.steps(value.steps, `${path}/steps`, context);
       if (value.returns) this.value(value.returns.value, `${path}/returns/value`, context, value.returns.type);
     }
+  }
+
+  validateEntries(entries: Catalog['entries']): void {
     const ids = new Set<string>();
-    for (const [i, entry] of this.catalog.entries.entries()) {
+    for (const [i, entry] of entries.entries()) {
       if (ids.has(entry.id)) reject(`/entries/${i}/id`, 'duplicate', `Duplicate entry ID "${entry.id}"`);
       ids.add(entry.id);
       this.source(entry, `/entries/${i}`);
@@ -90,35 +202,46 @@ class Validator {
   }
 
   private automation(automation: Automation, path: string,
-    inventory = this.catalog.category === 'items' || this.catalog.category === 'consumables',
-    parameters: Record<string, ValueType> = {}): void {
-    const resources = new Set<string>();
-    const counters = new Set<string>();
+    inventory = this.category === 'items' || this.category === 'consumables',
+    parameters: Record<string, ValueType> = {}, singleRulePath?: string): void {
+    const declared = declarations();
     const ids = new Set<string>();
     for (const [i, rule] of automation.rules.entries()) {
       if (ids.has(rule.id)) reject(`${path}/rules/${i}/id`, 'duplicate', `Duplicate rule "${rule.id}"`);
       ids.add(rule.id);
       for (const [j, step] of rule.steps.entries()) {
-        if (step.type !== 'resource' && step.type !== 'counter') continue;
-        const declarationPath = `${path}/rules/${i}/steps/${j}`;
+        if (!(DECLARATIONS as readonly string[]).includes(step.type)) continue;
+        const declarationPath = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
         if (rule.trigger.type !== 'passive' || rule.condition !== undefined)
-          reject(declarationPath, 'declaration', 'Resources and counters require an unconditional passive rule');
-        const names = step.type === 'resource' ? resources : counters;
-        if (names.has(step.id)) reject(`${declarationPath}/id`, 'duplicate', `Duplicate ${step.type} "${step.id}"`);
-        names.add(step.id);
+          reject(declarationPath, 'declaration', 'Resources, counters and state require an unconditional passive rule');
+        const declaration = step as Extract<Step, { type: typeof DECLARATIONS[number] }>;
+        const duplicate = declaration.type === 'resource' ? declared.resources.has(declaration.id)
+          : declaration.type === 'counter' ? declared.counters.has(declaration.id) : declared.states.has(declaration.id);
+        if (duplicate) reject(`${declarationPath}/id`, 'duplicate', `Duplicate ${declaration.type} "${declaration.id}"`);
+        if (declaration.type === 'resource') declared.resources.add(declaration.id);
+        else if (declaration.type === 'counter') declared.counters.add(declaration.id);
+        else declared.states.set(declaration.id, storable(declaration.valueType));
       }
+      walk(rule.steps, step => {
+        if (step.type === 'createEntity') {
+          const stats = declared.entities.get(step.kind) ?? new Set<string>();
+          Object.keys(step.stats).forEach(stat => stats.add(stat));
+          declared.entities.set(step.kind, stats);
+        } else if (step.type === 'setMode') declared.modes.add(step.group);
+      });
     }
     this.texts(automation.texts, `${path}/texts`);
+    const stats = new Set([...declared.entities.values()].flatMap(set => [...set]));
     automation.rules.forEach((rule, i) => {
-      const rulePath = `${path}/rules/${i}`;
+      const rulePath = singleRulePath ?? `${path}/rules/${i}`;
       this.measure(rule.steps, `${rulePath}/steps`, []);
-      const context: Context = { scope: scopeFor(resources, parameters, rule.trigger), resources, counters, trigger: rule.trigger, inventory };
+      const context: Context = { scope: scopeFor(declared, parameters, rule.trigger), declared, trigger: rule.trigger, inventory, stats };
       this.rule(rule, rulePath, context);
     });
   }
 
   private rule(rule: Rule, path: string, context: Context): void {
-    if ((rule.trigger.type === 'action' || rule.trigger.type === 'roll' && rule.trigger.activation !== 'automatic') && !rule.label)
+    if (userInvoked(rule.trigger) && !rule.label)
       reject(`${path}/label`, 'label', 'User-invoked rules require a label');
     if (rule.trigger.type === 'roll') {
       if (rule.trigger.defaultOn !== undefined && (rule.trigger.phase !== 'before' || rule.trigger.activation !== 'optional'))
@@ -128,6 +251,17 @@ class Validator {
       if (rule.trigger.section !== undefined && rule.trigger.phase !== 'after')
         reject(`${path}/trigger/section`, 'trigger', 'Chat sections only apply after a roll');
     }
+    if (rule.trigger.type === 'event') {
+      const { activation, defaultOn, event } = rule.trigger;
+      if ((activation !== undefined || defaultOn !== undefined) && event !== 'damage.before' && event !== 'rest.started')
+        reject(`${path}/trigger/${activation !== undefined ? 'activation' : 'defaultOn'}`, 'trigger',
+          'Activation only applies to damage.before and rest.started choices');
+      if (defaultOn !== undefined && activation !== 'optional')
+        reject(`${path}/trigger/defaultOn`, 'trigger', 'defaultOn is only valid for optional choices');
+    }
+    if (rule.trigger.type === 'watch') this.value(rule.trigger.condition, `${path}/trigger/condition`, context, 'boolean');
+    if (rule.presentation?.confirm !== undefined && !userInvoked(rule.trigger))
+      reject(`${path}/presentation/confirm`, 'presentation', 'Confirmation text only applies to user-invoked rules');
     this.texts(rule.texts, `${path}/texts`);
     if (rule.condition !== undefined) this.value(rule.condition, `${path}/condition`, context, 'boolean');
     this.steps(rule.steps, `${path}/steps`, context, true);
@@ -139,13 +273,48 @@ class Validator {
     if (issues.length) reject(path, 'text', issues[0]);
   }
 
+  private literal(value: string, expected: ValueType | undefined, path: string): ValueType {
+    if (typeof expected === 'object' && 'enum' in expected) {
+      if (!expected.enum.includes(value)) reject(path, 'enum', `Expected one of ${JSON.stringify(expected.enum)}`);
+      return expected;
+    }
+    if (typeof expected === 'object' && 'catalog' in expected) {
+      const ids = this.catalogs?.[expected.catalog];
+      if (ids && !ids.includes(value)) reject(path, 'catalog', `Unknown ${expected.catalog} ID "${value}"`);
+      return expected;
+    }
+    return 'string';
+  }
+
+  private definition(value: Value, kind: DefinitionKind, path: string, context: Context): ValueType {
+    const shape = definitionShapes[kind] as (value: unknown) => boolean;
+    if (!shape(value)) throw new CatalogValidationError(shapeDiagnostics(definitionShapes[kind].errors ?? [], path));
+    if (kind === 'effect') this.effect(value as unknown as Effect, path, context);
+    else this.automation({ rules: [value as unknown as Rule] }, path, false, {}, path);
+    return { definition: kind };
+  }
+
+  private effect(effect: Effect, path: string, context: Context): void {
+    const bindings = Object.fromEntries(Object.entries(effect.bindings ?? {})
+      .map(([key, value]) => [key, this.value(value, pointer(`${path}/bindings`, key), context)]));
+    effect.ends?.forEach((end, i) => {
+      if (end.when === undefined) return;
+      const trigger: Trigger = { type: 'event', event: end.event };
+      this.value(end.when, `${path}/ends/${i}/when`,
+        { ...context, scope: scopeFor(declarations(), bindings, trigger), trigger }, 'boolean');
+    });
+    if (effect.automation) this.automation(effect.automation, `${path}/automation`, false, bindings);
+  }
+
   private value(value: Value, path: string, context: Context, expected?: ValueType): ValueType {
+    const target = typeof expected === 'object' && 'optional' in expected ? expected.optional : expected;
+    if (typeof target === 'object' && 'definition' in target) return this.definition(value, target.definition, path, context);
     let actual: ValueType;
     if (typeof value === 'number') actual = 'number';
     else if (typeof value === 'boolean') actual = 'boolean';
-    else if (typeof value === 'string') actual = 'string';
+    else if (typeof value === 'string') actual = this.literal(value, target, path);
     else if (Array.isArray(value)) {
-      const itemType = typeof expected === 'object' && 'array' in expected ? expected.array : undefined;
+      const itemType = typeof target === 'object' && 'array' in target ? target.array : undefined;
       const types = value.map((item, i) => this.value(item, pointer(path, i), context, itemType));
       let element = types[0] ?? itemType ?? 'number';
       for (const type of types) {
@@ -156,13 +325,13 @@ class Validator {
     } else if (Object.hasOwn(value, 'expr')) {
       if (typeof value.expr !== 'string') reject(`${path}/expr`, 'expression', 'Expected an expression string');
       try {
-        actual = expressionType(parseExpression(value.expr), context.scope);
+        actual = expressionType(parseExpression(value.expr), context.scope, { stats: context.stats, catalogs: this.catalogs });
       } catch (error) {
         if (!(error instanceof ExpressionError)) throw error;
         reject(`${path}/expr`, 'expression', error.message);
       }
     } else {
-      const fields = typeof expected === 'object' && 'object' in expected ? expected.object : {};
+      const fields = typeof target === 'object' && 'object' in target ? target.object : {};
       actual = { object: Object.fromEntries(Object.entries(value)
         .map(([key, child]) => [key, this.value(child, pointer(path, key), context, fields[key])])) };
     }
@@ -173,7 +342,7 @@ class Validator {
 
   private resource(ref: ResourceRef, path: string, context: Context): void {
     if ('expr' in ref) this.value(ref, path, context, 'resource');
-    else if ('resource' in ref && !context.resources.has(ref.resource))
+    else if ('resource' in ref && !context.declared.resources.has(ref.resource))
       reject(`${path}/resource`, 'reference', `Undeclared source resource "${ref.resource}"; cross-source resources require an explicit binding`);
   }
 
@@ -191,12 +360,30 @@ class Validator {
   }
 
   private arguments(args: Record<string, Value>, parameters: Record<string, ValueType>, path: string, context: Context): void {
-    for (const key of Object.keys(parameters))
-      if (!Object.hasOwn(args, key)) reject(pointer(path, key), 'argument', `Missing argument "${key}"`);
+    for (const [key, type] of Object.entries(parameters))
+      if (!Object.hasOwn(args, key) && !isOptional(type)) reject(pointer(path, key), 'argument', `Missing argument "${key}"`);
     for (const [key, value] of Object.entries(args)) {
       if (!Object.hasOwn(parameters, key)) reject(pointer(path, key), 'argument', `Unknown argument "${key}"`);
       this.value(value, pointer(path, key), context, parameters[key]);
     }
+  }
+
+  /** Validates min/max selection bounds; an expression-valued maximum must declare the largest value it can take. */
+  private bounds(step: { min: Value; max: Value; maxLimit?: number }, path: string, context: Context,
+    limit: number | undefined, message: string): number {
+    this.value(step.min as Value, `${path}/min`, context, 'number');
+    this.value(step.max as Value, `${path}/max`, context, 'number');
+    let bound: number;
+    if (typeof step.max === 'number') {
+      if (step.maxLimit !== undefined) reject(`${path}/maxLimit`, 'bounds', 'maxLimit only applies to an expression-valued maximum');
+      bound = step.max;
+    } else {
+      if (step.maxLimit === undefined) reject(`${path}/maxLimit`, 'bounds', 'An expression-valued maximum requires maxLimit');
+      bound = step.maxLimit;
+    }
+    if (typeof step.min === 'number' && step.min > bound) reject(`${path}/max`, 'bounds', message);
+    if (limit !== undefined && bound > limit) reject(`${path}/${typeof step.max === 'number' ? 'max' : 'maxLimit'}`, 'bounds', message);
+    return bound;
   }
 
   private allowed(step: Step, trigger: Trigger | undefined, path: string, inventory?: boolean): void {
@@ -204,35 +391,45 @@ class Validator {
       reject(path, 'context', 'consumeItem requires an inventory source, not a feature or effect');
     if (!trigger) return;
     const passive = trigger.type === 'passive';
-    if (['resource', 'counter', 'modify'].includes(step.type) && !passive)
+    if (PASSIVE_ONLY.has(step.type) && !passive)
       reject(path, 'context', `${step.type} requires a passive rule`);
     if (step.type === 'grant' && (step.lifetime === 'source') !== passive)
       reject(`${path}/lifetime`, 'context', 'Source-lifetime grants require a passive rule; permanent grants require an event or action');
-    if (passive && !['resource', 'counter', 'modify', 'grant', 'let', 'branch', 'forEach', 'call'].includes(step.type))
+    if (passive && !PASSIVE_STEPS.has(step.type))
       reject(path, 'context', `${step.type} cannot run in a passive rule`);
     if (step.type === 'rollModifier' && trigger.type !== 'roll')
       reject(path, 'context', 'rollModifier requires a roll trigger');
     if (step.type === 'rollOutcome' && (trigger.type !== 'roll' || trigger.phase !== 'after'))
       reject(path, 'context', 'rollOutcome requires an after-roll trigger');
+    if (step.type === 'rollDifficulty' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
+      reject(path, 'context', 'rollDifficulty requires a before-roll trigger');
+    if (step.type === 'dualityDice') {
+      if (trigger.type !== 'roll') reject(path, 'context', 'dualityDice requires a roll trigger');
+      if (BEFORE_ROLL_DICE.has(step.operation) && trigger.phase !== 'before')
+        reject(`${path}/operation`, 'context', `${step.operation} requires a before-roll trigger`);
+      if (AFTER_ROLL_DICE.has(step.operation) && trigger.phase !== 'after')
+        reject(`${path}/operation`, 'context', `${step.operation} requires an after-roll trigger`);
+    }
+    if (step.type === 'adjustDamage' && (trigger.type !== 'event' || trigger.event !== 'damage.before'))
+      reject(path, 'context', 'adjustDamage requires the damage.before event');
   }
 
   private templateContext(id: string, trigger: Trigger | undefined, path: string, inventory?: boolean): void {
-    const key = `${id}:${trigger?.type ?? 'template'}:${trigger?.type === 'roll' ? trigger.phase : ''}:${inventory}`;
+    const key = `${id}:${trigger?.type ?? 'template'}:${trigger?.type === 'roll' ? trigger.phase : ''}:${trigger?.type === 'event' ? trigger.event : ''}:${inventory}`;
     if (this.templateContexts.has(key)) return;
     this.templateContexts.add(key);
     const visit = (steps: Step[]) => {
       for (const step of steps) {
         this.allowed(step, trigger, path, inventory);
         if (step.type === 'call') this.templateContext(step.template, trigger, path, inventory);
-        else if (step.type === 'branch') { visit(step.then); visit(step.else ?? []); }
-        else if (step.type === 'forEach') visit(step.steps);
+        nested(step).forEach(visit);
       }
     };
     const template = this.templates.get(id);
     if (template) visit(template.value.steps);
   }
 
-  private steps(steps: Step[], path: string, context: Context, declarations = false): void {
+  private steps(steps: Step[], path: string, context: Context, topLevel = false): void {
     steps.forEach((step, i) => {
       const at = pointer(path, i);
       this.allowed(step, context.trigger, at, context.inventory);
@@ -240,15 +437,34 @@ class Validator {
       switch (step.type) {
         case 'resource':
         case 'counter':
-          if (!declarations || !context.trigger)
-            reject(at, 'declaration', 'Declare resources and counters directly in an unconditional passive rule, not a workflow or template');
+        case 'state':
+          if (!topLevel || !context.trigger)
+            reject(at, 'declaration', 'Declare resources, counters and state directly in an unconditional passive rule, not a workflow or template');
           if (step.type === 'resource') {
-            this.value(step.initial, `${at}/initial`, { ...context, scope: { ...context.scope, resources: { object: {} } } }, 'number');
+            const initial = { ...context, scope: { ...context.scope, resources: { object: {} } } };
+            this.value(step.initial, `${at}/initial`, initial, 'number');
             if (step.max !== undefined) this.value(step.max, `${at}/max`, context, 'number');
             if (typeof step.initial === 'number' && typeof step.max === 'number' && step.initial > step.max)
               reject(`${at}/initial`, 'bounds', 'Initial value exceeds the resource maximum');
-          } else this.value(step.max, `${at}/max`, context, 'number');
+            if (step.reset?.to !== undefined) this.value(step.reset.to, `${at}/reset/to`, context, 'number');
+            if (step.loss !== undefined) this.value(step.loss, `${at}/loss`, context, 'number');
+            if (step.groupMax !== undefined) {
+              if (step.group === undefined) reject(`${at}/groupMax`, 'resource', 'groupMax requires group');
+              this.value(step.groupMax, `${at}/groupMax`, context, 'number');
+            }
+          } else if (step.type === 'counter') this.value(step.max, `${at}/max`, context, 'number');
+          else {
+            const initial = { ...context, scope: { ...context.scope, state: { object: {} } } };
+            this.value(step.initial, `${at}/initial`, initial, storable(step.valueType));
+          }
           break;
+        case 'setState': {
+          const type = context.declared.states.get(step.state);
+          if (!type) reject(`${at}/state`, 'reference', `Undeclared state "${step.state}"`);
+          this.value(step.value, `${at}/value`, context, type);
+          break;
+        }
+        case 'changeFear': this.value(step.amount, `${at}/amount`, context, 'number'); break;
         case 'modify': this.value(step.value, `${at}/value`, context, 'number'); break;
         case 'grant': this.value(step.amount, `${at}/amount`, context, 'number'); break;
         case 'spend':
@@ -268,12 +484,83 @@ class Validator {
           if (step.type === 'change') output = 'number';
           break;
         case 'use':
-          if (!context.counters.has(step.counter)) reject(`${at}/counter`, 'reference', `Undeclared counter "${step.counter}"`);
+          if (!context.declared.counters.has(step.counter)) reject(`${at}/counter`, 'reference', `Undeclared counter "${step.counter}"`);
           break;
         case 'consumeItem':
           this.value(step.amount, `${at}/amount`, context, 'number');
           break;
         case 'roll': this.dice(step.dice, `${at}/dice`, context); output = 'roll'; break;
+        case 'chatRoll': this.dice(step.dice, `${at}/dice`, context); output = 'number'; break;
+        case 'table': {
+          this.dice(step.dice, `${at}/dice`, context);
+          const ranges: { min: number; max: number }[] = [];
+          step.outcomes.forEach((outcome, j) => {
+            const max = outcome.max ?? outcome.min;
+            if (max < outcome.min) reject(`${at}/outcomes/${j}/max`, 'bounds', 'Outcome maximum must be at least its minimum');
+            if (ranges.some(range => outcome.min <= range.max && max >= range.min))
+              reject(`${at}/outcomes/${j}/min`, 'bounds', 'Table outcome ranges must not overlap');
+            ranges.push({ min: outcome.min, max });
+            this.steps(outcome.steps ?? [], `${at}/outcomes/${j}/steps`, fork(context));
+          });
+          output = 'number';
+          break;
+        }
+        case 'requestRoll':
+          if (typeof step.trait === 'object') this.value(step.trait, `${at}/trait`, context, 'string');
+          if (step.difficulty !== undefined) this.value(step.difficulty, `${at}/difficulty`, context, 'number');
+          output = 'roll';
+          break;
+        case 'requestAmount':
+          this.bounds(step, at, context, undefined, 'Require min <= max');
+          output = 'number';
+          break;
+        case 'rollDifficulty': this.value(step.value, `${at}/value`, context, 'number'); break;
+        case 'dualityDice': {
+          const operation = step.operation;
+          const needs = (field: 'die' | 'size' | 'value', required: boolean) => {
+            if (required && step[field] === undefined) reject(`${at}/${field}`, 'value', `${operation} requires ${field}`);
+            if (!required && step[field] !== undefined) reject(`${at}/${field}`, 'value', `${operation} does not accept ${field}`);
+          };
+          needs('size', ['advantageDie', 'disadvantageDie', 'replaceDie', 'extraDie'].includes(operation));
+          needs('value', operation === 'bonus');
+          needs('die', ['replaceDie', 'extraDie', 'bonus', 'reroll'].includes(operation));
+          if (step.die === 'duality' && operation !== 'reroll') reject(`${at}/die`, 'value', `${operation} requires the Hope or Fear die`);
+          if (step.withDisadvantage !== undefined && operation !== 'reroll')
+            reject(`${at}/withDisadvantage`, 'value', 'withDisadvantage only applies to reroll');
+          if (step.value !== undefined) this.value(step.value, `${at}/value`, context, 'number');
+          break;
+        }
+        case 'damageRoll':
+          this.dice(step.dice, `${at}/dice`, context);
+          output = 'roll';
+          break;
+        case 'damageRules':
+          if (step.extraDice === undefined && step.dropLowest === undefined && step.maximumOnes === undefined
+              && step.proficiencyOnly === undefined && step.onesAs === undefined && step.onesBonus === undefined
+              && step.explode === undefined && step.typeChoice === undefined)
+            reject(at, 'value', 'damageRules requires at least one rule');
+          if (step.extraDice !== undefined) this.value(step.extraDice, `${at}/extraDice`, context, 'number');
+          if (step.dropLowest !== undefined) this.value(step.dropLowest, `${at}/dropLowest`, context, 'number');
+          break;
+        case 'adjustDamage':
+          if (DAMAGE_AMOUNT.has(step.operation) !== (step.amount !== undefined))
+            reject(`${at}/amount`, 'value', DAMAGE_AMOUNT.has(step.operation)
+              ? `${step.operation} requires amount` : `${step.operation} does not accept amount`);
+          if (step.amount !== undefined) this.value(step.amount, `${at}/amount`, context, 'number');
+          break;
+        case 'weaponProfile': this.dice(step.damage, `${at}/damage`, context); break;
+        case 'weaponRestriction':
+          if (step.min !== undefined && step.max !== undefined && step.min > step.max)
+            reject(`${at}/max`, 'bounds', 'Trait maximum must be at least the minimum');
+          break;
+        case 'reloading': this.dice(step.dice, `${at}/dice`, context); break;
+        case 'attach':
+          if (!step.trait && !step.feature && !step.automation)
+            reject(at, 'value', 'attach requires a trait, feature or automation');
+          if (step.automation) this.automation(step.automation, `${at}/automation`, false);
+          break;
+        case 'restConfig': break;
+        case 'deathMove': break;
         case 'rollModifier':
           if (step.value !== undefined) this.value(step.value, `${at}/value`, context, 'number');
           if (step.dice) this.dice(step.dice, `${at}/dice`, context);
@@ -289,23 +576,48 @@ class Validator {
           output = 'roll';
           break;
         case 'choose': {
-          if (step.min > step.max || step.max > step.options.length)
-            reject(`${at}/max`, 'bounds', 'Require min <= max <= number of distinct options');
-          const ids = new Set<string>();
-          step.options.forEach((option, j) => {
-            if (ids.has(option.id)) reject(`${at}/options/${j}/id`, 'duplicate', `Duplicate choice "${option.id}"`);
-            ids.add(option.id);
-            if (option.condition !== undefined) this.value(option.condition, `${at}/options/${j}/condition`, context, 'boolean');
-          });
-          output = { array: 'string', maxItems: step.max };
+          let limit: number;
+          if (step.options) {
+            limit = step.options.length;
+            const ids = new Set<string>();
+            step.options.forEach((option, j) => {
+              if (ids.has(option.id)) reject(`${at}/options/${j}/id`, 'duplicate', `Duplicate choice "${option.id}"`);
+              ids.add(option.id);
+              if (option.condition !== undefined) this.value(option.condition, `${at}/options/${j}/condition`, context, 'boolean');
+            });
+            if (step.optionsFrom) reject(`${at}/optionsFrom`, 'choice', 'Use either options or optionsFrom, not both');
+          } else {
+            const from = step.optionsFrom;
+            if (!from) reject(at, 'choice', 'A choice requires options or optionsFrom');
+            const type = this.value(from.collection, `${at}/optionsFrom/collection`, context);
+            if (typeof type === 'string' || !('array' in type))
+              reject(`${at}/optionsFrom/collection`, 'type', 'Data-driven options require a bounded collection');
+            limit = type.maxItems;
+            const child = fork(context);
+            this.binding(from.item, type.array, `${at}/optionsFrom/item`, child, 'locals');
+            this.value(from.id, `${at}/optionsFrom/id`, child, 'string');
+            this.value(from.label, `${at}/optionsFrom/label`, child, 'string');
+            if (from.condition !== undefined) this.value(from.condition, `${at}/optionsFrom/condition`, child, 'boolean');
+          }
+          output = { array: 'string', maxItems: this.bounds(step, at, context, limit, 'Require min <= max <= number of distinct options') };
           break;
         }
-        case 'selectTargets':
-          if (step.min > step.max) reject(`${at}/max`, 'bounds', 'Target maximum must be at least the minimum');
+        case 'selectTargets': {
+          const bound = this.bounds(step, at, context, undefined, 'Target maximum must be at least the minimum');
           if (step.filter !== undefined)
             this.value(step.filter, `${at}/filter`, { ...context, scope: { ...context.scope, candidate: 'actor' } }, 'boolean');
-          output = { array: 'actor', maxItems: step.max };
+          output = { array: 'actor', maxItems: bound };
           break;
+        }
+        case 'selectEntities': {
+          if (!context.declared.entities.has(step.kind))
+            reject(`${at}/kind`, 'reference', `No createEntity step of this source creates "${step.kind}" entities`);
+          const bound = this.bounds(step, at, context, undefined, 'Entity maximum must be at least the minimum');
+          if (step.filter !== undefined)
+            this.value(step.filter, `${at}/filter`, { ...context, scope: { ...context.scope, candidate: 'entity' } }, 'boolean');
+          output = { array: 'entity', maxItems: bound };
+          break;
+        }
         case 'let': output = this.value(step.value, `${at}/value`, context); break;
         case 'branch':
           this.value(step.condition, `${at}/condition`, context, 'boolean');
@@ -315,9 +627,13 @@ class Validator {
         case 'forEach': {
           const type = this.value(step.collection, `${at}/collection`, context);
           if (typeof type === 'string' || !('array' in type)) reject(`${at}/collection`, 'type', 'Iteration requires a bounded collection');
+          if ((step.collect === undefined) !== (step.as === undefined))
+            reject(`${at}/${step.collect === undefined ? 'collect' : 'as'}`, 'collect', 'collect and as must be used together');
           const child = fork(context);
           this.binding(step.item, type.array, `${at}/item`, child, 'locals');
           this.steps(step.steps, `${at}/steps`, child);
+          if (step.collect !== undefined)
+            output = { array: this.value(step.collect, `${at}/collect`, child), maxItems: step.maxIterations };
           break;
         }
         case 'call': {
@@ -338,10 +654,12 @@ class Validator {
         }
         case 'applyEffect':
         case 'setMode': {
-          if (step.type === 'applyEffect' && step.target) this.value(step.target, `${at}/target`, context, 'actor');
-          const bindings = Object.fromEntries(Object.entries(step.effect.bindings ?? {})
-            .map(([key, value]) => [key, this.value(value, pointer(`${at}/effect/bindings`, key), context)]));
-          if (step.effect.automation) this.automation(step.effect.automation, `${at}/effect/automation`, false, bindings);
+          if (step.type === 'applyEffect' && step.target) {
+            const target = this.value(step.target, `${at}/target`, context);
+            if (!isAssignable(target, 'actor') && !isAssignable(target, 'entity'))
+              reject(`${at}/target`, 'type', `Expected actor or entity, got ${typeName(target)}`);
+          }
+          this.effect(step.effect, `${at}/effect`, context);
           if (step.type === 'applyEffect') output = 'effect';
           break;
         }
@@ -351,6 +669,20 @@ class Validator {
         case 'createEntity':
           for (const [key, value] of Object.entries(step.stats)) this.value(value, pointer(`${at}/stats`, key), context, 'number');
           output = 'entity';
+          break;
+        case 'updateEntity': {
+          this.value(step.entity, `${at}/entity`, context, 'entity');
+          for (const [key, value] of Object.entries(step.stats)) {
+            if (context.stats && !context.stats.has(key))
+              reject(pointer(`${at}/stats`, key), 'reference', `No createEntity step of this source declares the stat "${key}"`);
+            this.value(value, pointer(`${at}/stats`, key), context, 'number');
+          }
+          break;
+        }
+        case 'removeEntity': this.value(step.entity, `${at}/entity`, context, 'entity'); break;
+        case 'clearMode':
+          if (!context.declared.modes.has(step.group))
+            reject(`${at}/group`, 'reference', `No setMode step of this source uses the mode group "${step.group}"`);
           break;
         case 'report': {
           const values = step.values ?? {};
@@ -383,28 +715,47 @@ class Validator {
     return size;
   }
 
+  private automationSize(automation: Automation | undefined, path: string, stack: string[]): { count: number; depth: number } {
+    let size = { count: 0, depth: 0 };
+    for (const [j, rule] of (automation?.rules ?? []).entries()) {
+      const next = this.measure(rule.steps, `${path}/rules/${j}/steps`, stack);
+      size = { count: size.count + next.count, depth: Math.max(size.depth, next.depth) };
+    }
+    return size;
+  }
+
   private measure(steps: Step[], path: string, stack: string[]): { count: number; depth: number } {
     let count = 0;
     let depth = 1;
     steps.forEach((step, i) => {
       const at = pointer(path, i);
-      let nested = { count: 0, depth: 0 };
-      if (step.type === 'call') nested = this.templateSize(step.template, `${at}/template`, stack);
-      else if (step.type === 'branch') {
-        const yes = this.measure(step.then, `${at}/then`, stack);
-        const no = this.measure(step.else ?? [], `${at}/else`, stack);
-        nested = { count: Math.max(yes.count, no.count), depth: Math.max(yes.depth, no.depth) };
-      } else if (step.type === 'forEach') {
-        nested = this.measure(step.steps, `${at}/steps`, stack);
-        nested = { ...nested, count: nested.count * step.maxIterations };
-      } else if ((step.type === 'applyEffect' || step.type === 'setMode') && step.effect.automation) {
-        for (const [j, rule] of step.effect.automation.rules.entries()) {
-          const size = this.measure(rule.steps, `${at}/effect/automation/rules/${j}/steps`, stack);
-          nested = { count: nested.count + size.count, depth: Math.max(nested.depth, size.depth) };
+      let size = { count: 0, depth: 0 };
+      const exclusive = (alternatives: { count: number; depth: number }[]) =>
+        ({ count: Math.max(0, ...alternatives.map(a => a.count)), depth: Math.max(0, ...alternatives.map(a => a.depth)) });
+      if (step.type === 'call') size = this.templateSize(step.template, `${at}/template`, stack);
+      else if (step.type === 'branch')
+        size = exclusive([this.measure(step.then, `${at}/then`, stack), this.measure(step.else ?? [], `${at}/else`, stack)]);
+      else if (step.type === 'table')
+        size = exclusive(step.outcomes.map((outcome, j) => this.measure(outcome.steps ?? [], `${at}/outcomes/${j}/steps`, stack)));
+      else if (step.type === 'forEach') {
+        size = this.measure(step.steps, `${at}/steps`, stack);
+        size = { ...size, count: size.count * step.maxIterations };
+      } else if (step.type === 'applyEffect' || step.type === 'setMode')
+        size = this.automationSize(step.effect.automation, `${at}/effect/automation`, stack);
+      else if (step.type === 'attach') size = this.automationSize(step.automation, `${at}/automation`, stack);
+      else if (step.type === 'handler' && Object.hasOwn(this.handlers, step.handler)) {
+        for (const [name, type] of Object.entries(this.handlers[step.handler].parameters)) {
+          const kind = definitionKind(type);
+          const argument = step.args[name];
+          if (!kind || argument === undefined || !(definitionShapes[kind] as (value: unknown) => boolean)(argument)) continue;
+          const part = kind === 'effect'
+            ? this.automationSize((argument as unknown as Effect).automation, pointer(`${at}/args`, name), stack)
+            : this.measure((argument as unknown as Rule).steps, `${pointer(`${at}/args`, name)}/steps`, stack);
+          size = { count: size.count + part.count, depth: Math.max(size.depth, part.depth) };
         }
       }
-      count += 1 + nested.count;
-      depth = Math.max(depth, 1 + nested.depth);
+      count += 1 + size.count;
+      depth = Math.max(depth, 1 + size.depth);
       if (count > MAX_EXPANDED_STEPS) reject(at, 'limit', `Expanded workflow exceeds ${MAX_EXPANDED_STEPS} steps`);
       if (depth > MAX_WORKFLOW_DEPTH) reject(at, 'limit', `Workflow depth exceeds ${MAX_WORKFLOW_DEPTH}`);
     });
@@ -412,17 +763,48 @@ class Validator {
   }
 }
 
+function checkHandlers(handlers: Readonly<Record<string, Signature>>): void {
+  assertJson(handlers);
+  for (const [key, signature] of Object.entries(handlers)) {
+    if (!signatureShape(signature))
+      throw new CatalogValidationError(shapeDiagnostics(signatureShape.errors ?? [], pointer('/handlers', key)));
+    const path = pointer('/handlers', key);
+    for (const [name, type] of Object.entries(signature.parameters)) checkType(type, pointer(`${path}/parameters`, name), true);
+    if (signature.output) checkType(signature.output, `${path}/output`, false);
+  }
+}
+
+function checkTemplates(templates: readonly Template[], prefix: string): void {
+  templates.forEach((template, i) => {
+    if (!templateShape(template)) throw new CatalogValidationError(shapeDiagnostics(templateShape.errors ?? [], pointer(prefix, i)));
+  });
+}
+
 /** Strict, non-mutating validation. Returns the same object only after structural and semantic checks pass. */
 export function validateCatalog(value: unknown, options: ValidationOptions = {}): Catalog {
   try {
     assertJson(value);
     if (!catalogShape(value)) throw new CatalogValidationError(shapeDiagnostics(catalogShape.errors ?? []));
-    const handlers = options.handlers ?? {};
-    assertJson(handlers);
-    for (const [key, signature] of Object.entries(handlers))
-      if (!signatureShape(signature))
-        throw new CatalogValidationError(shapeDiagnostics(signatureShape.errors ?? [], pointer('/handlers', key)));
-    new Validator(value, handlers).validate();
+    checkHandlers(options.handlers ?? {});
+    checkTemplates(options.templates ?? [], '/options/templates');
+    const validator = new Validator(value.category, value.templates, options);
+    validator.validateTemplates();
+    validator.validateEntries(value.entries);
+    return value;
+  } catch (error) {
+    if (!(error instanceof CatalogValidationError)) throw error;
+    throw new CatalogValidationError(error.diagnostics, value);
+  }
+}
+
+/** Validates a shared template library; `options.templates` supplies the libraries it may call into. */
+export function validateTemplateLibrary(value: unknown, options: ValidationOptions = {}): TemplateLibrary {
+  try {
+    assertJson(value);
+    if (!libraryShape(value)) throw new CatalogValidationError(shapeDiagnostics(libraryShape.errors ?? []));
+    checkHandlers(options.handlers ?? {});
+    checkTemplates(options.templates ?? [], '/options/templates');
+    new Validator(undefined, value.templates, options).validateTemplates();
     return value;
   } catch (error) {
     if (!(error instanceof CatalogValidationError)) throw error;
