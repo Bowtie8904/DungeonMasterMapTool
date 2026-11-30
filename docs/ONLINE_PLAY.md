@@ -21,7 +21,7 @@ Online Play is an optional browser interface, not video streaming. Players conne
 
 ## Sidebar session and party
 
-While a campaign is selected, the left sidebar keeps the campaign's party list visible above the library tabs. With no campaign selected, for example during in-person play, it stays hidden. Session state, Start/Stop and the invite link stay in the Online Play tab, together with campaign, player and connected-player management.
+While a campaign is selected, the left sidebar keeps the campaign's party list visible above the library tabs. Use the close (×) button next to the campaign name in the Online Play tab to hide the party list without deleting the campaign or forgetting which campaign was last used; the app will not restore it on the next startup. Selecting a campaign again restores this startup behavior. Session state, Start/Stop and the invite link stay in the Online Play tab, together with campaign, player and connected-player management.
 
 The party list shows enabled actors by default. Use the eye toggle to include disabled actors, search by actor or owner, and drag the bottom grip to resize the list; its collapse toggle, disabled-actor choice and custom height are remembered. Actor rows show owner presence, whether the actor has a token on the current map, and available character resources. Disabled actors remain placeable and openable when shown. The selected campaign is remembered and restored when it is available on the next launch.
 

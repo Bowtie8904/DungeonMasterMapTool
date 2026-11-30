@@ -78,6 +78,7 @@ public final class OnlinePlayPanel extends VBox {
     private final Label linkText = new Label();
     private final Button start = new Button("Start session");
     private final Button stop = new Button("Stop");
+    private final Button closeCampaign;
     /** Not part of the layout: pausing uses the pause key or the local API ({@code online.pause}). */
     private final ToggleButton pause = new ToggleButton("Pause");
     private final Button copyLink;
@@ -97,6 +98,7 @@ public final class OnlinePlayPanel extends VBox {
     private Campaign current;
     private boolean updating;
     private Consumer<String> campaignMemory;
+    private Runnable campaignCloseHandler;
     private String rememberedCampaign = "";
 
     public OnlinePlayPanel(OnlineSessionController controller, Actions actions) {
@@ -114,6 +116,8 @@ public final class OnlinePlayPanel extends VBox {
         start.setOnAction(e -> startSession());
         stop.setGraphic(Icons.icon(MaterialDesignS.STOP));
         stop.setOnAction(e -> controller.stop());
+        closeCampaign = Icons.button(MaterialDesignC.CLOSE, "Close campaign (hides the party list; stop the session first)",
+                this::closeCampaign);
         pause.setOnAction(e -> controller.setPaused(pause.isSelected()));
 
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
@@ -163,10 +167,19 @@ public final class OnlinePlayPanel extends VBox {
         }
     }
 
-    /** Reports the id of the selected campaign (or an empty string) each time it changes. */
+    /** Reports each newly selected campaign id; closing a campaign does not erase the remembered id. */
     public void setCampaignMemory(Consumer<String> remember) {
         campaignMemory = remember;
         rememberedCampaign = current == null ? "" : current.getId();
+    }
+
+    /** Sets the callback that disables automatic restoration after closing the selected campaign. */
+    public void setCampaignCloseHandler(Runnable handler) {
+        campaignCloseHandler = handler;
+    }
+
+    Button closeCampaignButton() {
+        return closeCampaign;
     }
 
     public Campaign selectedCampaign() {
@@ -228,8 +241,8 @@ public final class OnlinePlayPanel extends VBox {
         campaignSystem.getStyleClass().add("muted");
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
-        HBox nameRow = new HBox(6, campaignName, grow, campaignSystem);
-        nameRow.setAlignment(Pos.BASELINE_LEFT);
+        HBox nameRow = new HBox(6, campaignName, grow, campaignSystem, closeCampaign);
+        nameRow.setAlignment(Pos.CENTER_LEFT);
 
         statusDot.getStyleClass().add("session-status-dot");
         statusText.getStyleClass().add("online-status-text");
@@ -453,6 +466,9 @@ public final class OnlinePlayPanel extends VBox {
             linkText.setText(running ? controller.inviteLink() : "");
             start.setDisable(running || current == null);
             stop.setDisable(!running);
+            closeCampaign.setVisible(current != null);
+            closeCampaign.setManaged(current != null);
+            closeCampaign.setDisable(running);
             pause.setDisable(!running);
             pause.setSelected(running && controller.paused());
             copyLink.setDisable(!running);
@@ -472,9 +488,17 @@ public final class OnlinePlayPanel extends VBox {
 
     private void reportCampaign() {
         String id = current == null ? "" : current.getId();
-        if (campaignMemory == null || id.equals(rememberedCampaign)) return;
+        if (id.isEmpty() || campaignMemory == null || id.equals(rememberedCampaign)) return;
         rememberedCampaign = id;
         campaignMemory.accept(id);
+    }
+
+    private void closeCampaign() {
+        if (current == null || controller.running()) return;
+        current = null;
+        rememberedCampaign = "";
+        if (campaignCloseHandler != null) campaignCloseHandler.run();
+        refresh();
     }
 
     public void actorLightSettingsChanged(String campaignId, String actorId, Campaign.ActorLightSettings settings) {

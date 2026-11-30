@@ -19,6 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
@@ -137,6 +139,42 @@ class OnlinePlayPanelTest {
 
             assertNotNull(panel.selectedCampaign());
             assertEquals(saved.getId(), panel.selectedCampaign().getId());
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(15, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void closingCampaignHidesItWithoutForgettingTheLastCampaign() throws Exception {
+        FutureTask<Void> task = new FutureTask<>(() -> {
+            OnlineSessionController controller = new OnlineSessionController(temp, null);
+            Campaign saved = controller.store().create("Remembered");
+            AtomicReference<Campaign> selected = new AtomicReference<>();
+            var actions = new OnlinePlayPanel.Actions() {
+                @Override public void placeActor(Campaign campaign, Campaign.Actor actor) { }
+                @Override public void openSheet(Campaign campaign, Campaign.Actor actor) { }
+                @Override public int foreignActorTokens(Campaign campaign) { return 0; }
+                @Override public void removeForeignActorTokens(Campaign campaign) { }
+                @Override public void campaignSelected(Campaign campaign) { selected.set(campaign); }
+            };
+            OnlinePlayPanel panel = new OnlinePlayPanel(controller, actions);
+            AtomicBoolean closed = new AtomicBoolean();
+            AtomicReference<String> remembered = new AtomicReference<>(saved.getId());
+            panel.restoreCampaign(saved.getId());
+            panel.setCampaignMemory(remembered::set);
+            panel.setCampaignCloseHandler(() -> closed.set(true));
+
+            panel.closeCampaignButton().fire();
+
+            assertTrue(closed.get());
+            assertNull(panel.selectedCampaign());
+            assertNull(selected.get());
+            assertEquals(saved.getId(), remembered.get());
+            assertFalse(panel.closeCampaignButton().isVisible());
+            panel.restoreCampaign(saved.getId());
+            assertNotNull(panel.selectedCampaign());
+            assertEquals(saved.getId(), remembered.get());
             return null;
         });
         Platform.runLater(task);

@@ -496,7 +496,13 @@ Height of the Online Play party list. `0` fits the list to its visible rows; dra
 ### `online.lastCampaign`
 **Default:** empty · **Values:** campaign id · **Applies:** managed by the app
 
-The last selected Online Play campaign, restored when it is still available.
+The last selected Online Play campaign. Closing the campaign hides the party list but preserves this id.
+
+### `online.restoreLastCampaign`
+**Default:** `true` · **Values:** `true`/`false` · **Applies:** managed by the app
+
+Whether to restore the last selected Online Play campaign at startup. Closing the campaign in the Online Play tab
+turns this off; selecting a campaign again turns it back on.
 
 ### `ui.performanceMode`
 **Default:** `false` · **Values:** `true`/`false` · **Applies:** managed by the app

@@ -180,6 +180,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private static final String PREF_PARTY_SHOW_DISABLED = "ui.party.showDisabled";
     private static final String PREF_PARTY_HEIGHT = "ui.party.height";
     private static final String PREF_ONLINE_LAST_CAMPAIGN = "online.lastCampaign";
+    private static final String PREF_ONLINE_RESTORE_LAST_CAMPAIGN = "online.restoreLastCampaign";
     private static final String PREF_PERFORMANCE_MODE = "ui.performanceMode";
     private static final String PREF_LIGHT_FLICKER = "ui.lightFlicker";
     private static final String PREF_EFFECT_ANIMATIONS = "ui.effectAnimations";
@@ -12230,8 +12231,15 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
             }
         });
-        onlinePanel.restoreCampaign(preferences.get(PREF_ONLINE_LAST_CAMPAIGN, ""));
-        onlinePanel.setCampaignMemory(id -> preferences.put(PREF_ONLINE_LAST_CAMPAIGN, id));
+        if (preferences.getBoolean(PREF_ONLINE_RESTORE_LAST_CAMPAIGN, true)) {
+            onlinePanel.restoreCampaign(preferences.get(PREF_ONLINE_LAST_CAMPAIGN, ""));
+        }
+        onlinePanel.setCampaignMemory(id -> {
+            preferences.put(PREF_ONLINE_LAST_CAMPAIGN, id);
+            preferences.putBoolean(PREF_ONLINE_RESTORE_LAST_CAMPAIGN, true);
+        });
+        onlinePanel.setCampaignCloseHandler(() ->
+                preferences.putBoolean(PREF_ONLINE_RESTORE_LAST_CAMPAIGN, false));
         onlineScroll = onlinePanel;
         onlineController.addChatListener(message -> {
             if (chatPanel != null) chatPanel.onMessage(message);
