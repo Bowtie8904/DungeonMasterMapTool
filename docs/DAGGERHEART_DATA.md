@@ -12,6 +12,8 @@ folder beside their settings file, or an explicit `online.daggerheartDirectory` 
 
 Each file: `{ "format": "dmmap-daggerheart", "version": 1, "category", "label", "entries": [] }`.
 
+The current automation model and editor are described below. The agreed target for a unified v2 automation model, including its migration contract and dependency-ordered backlog, is in [Daggerheart automation v2](AUTOMATION_V2.md); it is a future design until implemented.
+
 | File | Notable entry fields |
 |---|---|
 | armor | `tier`, `armor {score, major, severe}`, `feature`, `automation`, `starter` |
