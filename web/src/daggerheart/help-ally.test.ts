@@ -55,10 +55,12 @@ describe('Help an Ally catalog integration', () => {
       c.loadout.push({ name, domain: entry.domain!, type: 'Ability', level: entry.level!, recall: entry.recall!,
         text: entry.text!, automation: entry.automation });
     }
-    expect(availableRollOptions(c, ['action'])).toHaveLength(0);
+    const runic = () => availableRollOptions(c, ['action']).filter(option => option.option.id === 'advantage');
+    expect(runic()).toHaveLength(0);
+    expect(availableRollOptions(c, ['action']).some(option => option.option.id === 'tag-team' && option.option.hopeDie === 20)).toBe(true);
     expect(helpAllyDie(c)).toBe(6);
     c.hp.on = 1;
-    expect(availableRollOptions(c, ['action'])[0].option.advantageDie).toBe(8);
+    expect(runic()[0].option.advantageDie).toBe(8);
     expect(helpAllyDie(c)).toBe(8);
     c.vault.push(...c.loadout.splice(0, 1));
     expect(helpAllyDie(c)).toBe(6);

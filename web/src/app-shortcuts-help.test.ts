@@ -59,11 +59,12 @@ it('adds a compact informational Shortcuts button to Settings and lists only imp
   expect(reference.tabIndex).toBe(0);
   expect(dialog.children.includes(reference)).toBe(true);
   expect(reference.all().some(node => node.tag === 'button')).toBe(false);
-  for (const key of ['C', 'F', 'D', 'R', 'Space', 'P', 'Arrow keys', 'Ctrl+Z / Cmd+Z', 'Delete / Backspace', 'Escape']) {
+  for (const key of ['C', 'F', 'D', 'R', 'Space', 'P', 'Arrow keys', 'Ctrl+Z / Cmd+Z', 'Delete / Backspace']) {
     expect(dialog.text()).toContain(`${key} -`);
   }
+  expect(dialog.text()).not.toContain('Escape -');
   for (const restriction of ['host permission', 'while paused', 'never tokens']) {
-    expect(dialog.text()).toContain(restriction);
+    expect(dialog.text()).not.toContain(restriction);
   }
   expect(dialog.text()).not.toMatch(/Enter \/ Space on a My actors row|The active character is your first non-disabled character|Shift\+C|hotbar|target the token/i);
   const buttons = dialog.all().filter(node => node.tag === 'button');
