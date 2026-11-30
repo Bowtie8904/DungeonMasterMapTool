@@ -460,12 +460,13 @@
  },
  "armor.json/Love Guard": {
   "action:use": {
-   "button": "Helper: spent Hope to help an ally",
+   "button": "Helper: spent Hope to help an ally (1 Hope)",
    "blocker": null,
    "lines": [
+    "spent 1 Hope",
     "gained Helper"
    ],
-   "report": "ACTION USED\nLove Guard - Helper: spent Hope to help an ally\nMira Ashvale\n• gained Helper"
+   "report": "ACTION USED\nLove Guard - Helper: spent Hope to help an ally\nMira Ashvale\n• spent 1 Hope\n• gained Helper"
   }
  },
  "armor.json/Brightnerv Vest": {
@@ -1307,10 +1308,12 @@
  },
  "classes.json/Enchanted Aid": {
   "action:use": {
-   "button": "Help an Ally: d8",
+   "button": "Help an Ally: d8 (1 Hope)",
    "blocker": null,
-   "lines": [],
-   "report": "ACTION USED\nEnchanted Aid - Help an Ally: d8\nMira Ashvale"
+   "lines": [
+    "spent 1 Hope"
+   ],
+   "report": "ACTION USED\nEnchanted Aid - Help an Ally: d8\nMira Ashvale\n• spent 1 Hope"
   },
   "action:manual-swap": {
    "button": "Swap Duality dice",
@@ -1645,6 +1648,12 @@
    "blocker": null,
    "lines": [],
    "report": "ACTION USED\nEloquent\nMira Ashvale"
+  },
+  "action:help": {
+   "button": "Help an Ally without spending Hope",
+   "blocker": null,
+   "lines": [],
+   "report": "ACTION USED\nEloquent - Help an Ally without spending Hope\nMira Ashvale"
   }
  },
  "classes.json/Rousing Speech": {

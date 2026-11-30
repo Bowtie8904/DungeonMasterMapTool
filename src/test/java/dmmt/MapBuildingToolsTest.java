@@ -79,7 +79,14 @@ class MapBuildingToolsTest {
                 set(f.app, "project", players);
                 var playerMap = invoke(f.app, "currentOnlineMap");
                 set(f.app, "project", f.project);
-                set(f.app, "onlinePlayerMap", playerMap);
+                var parkedType = Class.forName("dmmt.DungeonMasterMapToolApplication$ParkedOnlineMap");
+                var parkedConstructor = parkedType.getDeclaredConstructor(playerMap.getClass());
+                parkedConstructor.setAccessible(true);
+                var keyMethod = playerMap.getClass().getDeclaredMethod("key");
+                keyMethod.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                var parkedMaps = (java.util.Map<String, Object>) get(f.app, "onlinePlayerMaps");
+                parkedMaps.put((String) keyMethod.invoke(playerMap), parkedConstructor.newInstance(playerMap));
                 controller.setActorLightSettings(campaign.getId(), "actor", null);
                 var menus = (java.util.List<?>) invoke(f.app, "tokenLightMenuItems", first);
                 var character = menus.stream().filter(javafx.scene.control.Menu.class::isInstance)

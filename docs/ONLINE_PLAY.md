@@ -2,7 +2,7 @@
 
 Online Play lets the DM host a browser session for players. It is separate from DM Link, which lets another DM control the desktop app over a LAN.
 
-1. In the desktop app, open **Online Play** and start a session.
+1. In the desktop app, open the **Online Play** tab (globe icon at the right of the left sidebar tabs) and start a session.
 2. Create player accounts and share the session address with your group. Use a password for every account that can be reached by other people; passwordless accounts can be claimed by anyone who can reach the session.
 3. Stop the session when the game is over. The server does not start until you explicitly start it.
 
@@ -18,5 +18,11 @@ Opening another map or level in the DM view leaves online players where they are
 Maps that players are on but the DM is not viewing stay live: player moves, portals and lighting keep working there and are saved when the DM switches away, when the map empties, and when the session stops. Shared measurements are only available on maps at least one player can see. With `online.autoPullPlayers` on, every switch pulls all players to the newly opened map.
 
 Online Play is an optional browser interface, not video streaming. Players connect to the host's session while the desktop app remains in control of the game. See [settings](SETTINGS.md#online-play) for server and player preferences, or [DM Link](DM_LINK.md) for remote desktop control.
+
+## Sidebar session and party
+
+While a campaign is selected, the left sidebar keeps the campaign's party list visible above the library tabs. Use the close (×) button next to the campaign name in the Online Play tab to hide the party list without deleting the campaign or forgetting which campaign was last used; the app will not restore it on the next startup. Selecting a campaign again restores this startup behavior. Session state, Start/Stop and the invite link stay in the Online Play tab, together with campaign, player and connected-player management.
+
+The party list shows enabled actors by default. Use the eye toggle to include disabled actors, search by actor or owner, and drag the bottom grip to resize the list; its collapse toggle, disabled-actor choice, density and custom height are remembered. Choose detailed rows or compact chips from **More → Density**. Rows show owner presence, whether the actor has a token on the current map, and available character resources. Hover over the row's map button to locate an existing token or place the actor at the view centre. With a campaign selected, number keys **1–9** locate or place the first nine listed actors alphabetically while the map or party list has focus. **On this map** lists adversary tokens; select one to center it on the map. Disabled actors remain placeable and openable when shown. The last campaign is restored on startup unless you close it.
 
 On the character sheet, the **Loot** tab lists inventory items alphabetically and can be searched by name or description. Weapon traits are written out in full in **Equipment**.

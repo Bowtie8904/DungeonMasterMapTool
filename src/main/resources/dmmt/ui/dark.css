@@ -224,6 +224,10 @@
     -fx-text-fill: -dm-accent;
 }
 
+.library-tabs .library-icon-tab {
+    -fx-padding: 7 10;
+}
+
 .condition-icon-choice {
     -fx-background-color: #252a32;
     -fx-background-radius: 6;
@@ -1763,3 +1767,270 @@
 .adversary-adv-btn:selected.adv { -fx-text-fill: #9fe0b0; -fx-border-color: #4fae6a; -fx-background-color: #4fae6a33; }
 .adversary-adv-btn:selected.norm { -fx-text-fill: #9fc0f7; -fx-border-color: #4a78d4; -fx-background-color: #4a78d433; }
 .adversary-adv-btn:selected.dis { -fx-text-fill: #f29a9f; -fx-border-color: #d66b73; -fx-background-color: #d66b7333; }
+
+/* ---------- Online Play party dock ---------- */
+
+.left-column {
+    -fx-background-color: -dm-surface;
+    -fx-border-color: transparent -dm-border transparent transparent;
+    -fx-border-width: 0 1 0 0;
+}
+.party-dock {
+    -fx-background-color: -dm-surface;
+    -fx-border-color: transparent transparent -dm-border transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.party-header {
+    -fx-padding: 5 7 5 6;
+    -fx-alignment: center-left;
+    -fx-background-color: -dm-surface;
+}
+.party-collapse {
+    -fx-padding: 3 2;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+.party-collapse:hover {
+    -fx-text-fill: -dm-text;
+}
+.party-collapse .ikonli-font-icon {
+    -fx-icon-size: 13px;
+}
+.party-badge {
+    -fx-padding: 1 5;
+    -fx-background-color: -dm-surface-3;
+    -fx-background-radius: 8;
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+.party-header-button {
+    -fx-min-width: 26px;
+    -fx-min-height: 26px;
+    -fx-pref-width: 26px;
+    -fx-pref-height: 26px;
+    -fx-max-width: 26px;
+    -fx-max-height: 26px;
+    -fx-padding: 3px;
+}
+.party-count-badge {
+    -fx-padding: 0 3;
+    -fx-background-color: -dm-accent;
+    -fx-background-radius: 8;
+    -fx-text-fill: #1b1405;
+    -fx-font-size: 8px;
+    -fx-font-weight: bold;
+}
+.party-tree {
+    -fx-background-color: transparent;
+    -fx-padding: 0 3 2 3;
+}
+.party-tree > .virtual-flow > .clipped-container > .sheet > .tree-cell {
+    -fx-padding: 4 5 4 4;
+    -fx-background-color: transparent;
+}
+.party-tree > .virtual-flow > .clipped-container > .sheet > .tree-cell:filled:hover {
+    -fx-background-color: #2a2e36;
+}
+.party-tree > .virtual-flow > .clipped-container > .sheet > .tree-cell:filled:selected {
+    -fx-background-color: #3a3325;
+}
+.party-tree > .virtual-flow > .clipped-container > .sheet > .tree-cell:drop-target {
+    -fx-background-color: #3a3325;
+    -fx-border-color: -dm-accent;
+    -fx-border-width: 1;
+}
+.party-name {
+    -fx-text-fill: -dm-text;
+    -fx-font-weight: bold;
+}
+.party-cell:filled:selected .party-name {
+    -fx-text-fill: -dm-accent;
+}
+.party-owner {
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 10px;
+}
+.party-owner.unassigned {
+    -fx-text-fill: #c4934b;
+}
+.party-tag {
+    -fx-padding: 1 4;
+    -fx-background-color: #3b3030;
+    -fx-background-radius: 3;
+    -fx-text-fill: #e6a19a;
+    -fx-font-size: 8px;
+    -fx-font-weight: bold;
+}
+.party-note {
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 10px;
+}
+.party-pill {
+    -fx-background-color: #121418;
+    -fx-background-radius: 3;
+    -fx-border-radius: 3;
+    -fx-border-color: #3b4049;
+    -fx-border-width: 1;
+}
+.party-pill-fill {
+    -fx-background-radius: 2;
+}
+.party-pill-hp .party-pill-fill {
+    -fx-background-color: #ef5350;
+}
+.party-pill-stress .party-pill-fill {
+    -fx-background-color: #ab7df0;
+}
+.party-pill-text {
+    -fx-text-fill: white;
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+}
+.party-counter {
+    -fx-padding: 0 2;
+    -fx-alignment: center-left;
+}
+.party-counter-icon {
+    -fx-icon-size: 12px;
+    -fx-icon-color: -dm-muted;
+}
+.party-armor {
+    -fx-text-fill: #d5bd8d;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+.party-hope {
+    -fx-text-fill: #e8c66c;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+.party-row-button {
+    -fx-min-width: 27px;
+    -fx-pref-width: 27px;
+    -fx-max-width: 27px;
+    -fx-min-height: 27px;
+    -fx-pref-height: 27px;
+    -fx-max-height: 27px;
+    -fx-padding: 4px;
+    -fx-background-color: -dm-surface-2;
+    -fx-background-radius: 5;
+    -fx-border-color: -dm-border;
+    -fx-border-radius: 5;
+}
+.party-row-button:hover {
+    -fx-background-color: -dm-surface-3;
+    -fx-border-color: -dm-accent;
+}
+.party-row-place .ikonli-font-icon {
+    -fx-icon-color: -dm-accent;
+}
+.party-empty {
+    -fx-padding: 9 10;
+    -fx-spacing: 3;
+}
+.party-empty .hyperlink {
+    -fx-padding: 0;
+    -fx-border-color: transparent;
+    -fx-text-fill: -dm-accent;
+}
+.party-grip {
+    -fx-min-height: 8px;
+    -fx-pref-height: 8px;
+    -fx-max-height: 8px;
+    -fx-background-color: #191c21;
+    -fx-border-color: -dm-border transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-alignment: center;
+}
+.party-grip:hover {
+    -fx-background-color: #22262c;
+}
+.party-grip-handle {
+    -fx-min-width: 34px;
+    -fx-pref-width: 34px;
+    -fx-max-width: 34px;
+    -fx-min-height: 3px;
+    -fx-pref-height: 3px;
+    -fx-max-height: 3px;
+    -fx-background-color: #626a77;
+    -fx-background-radius: 2;
+}
+.party-dock-chips .party-header {
+    -fx-padding: 5 7 5 6;
+}
+.party-chip-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+}
+.party-chip-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+.party-chips {
+    -fx-padding: 4 5 6 5;
+    -fx-alignment: top-left;
+}
+.party-chip {
+    -fx-padding: 3 2;
+    -fx-background-color: -dm-surface-2;
+    -fx-background-radius: 7;
+    -fx-border-color: -dm-border;
+    -fx-border-radius: 7;
+    -fx-alignment: top-center;
+}
+.party-chip:hover {
+    -fx-background-color: -dm-surface-3;
+    -fx-border-color: -dm-accent;
+}
+.party-chip-name {
+    -fx-text-fill: -dm-text;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+    -fx-text-alignment: center;
+}
+.party-chip-avatar {
+    -fx-alignment: center;
+}
+.party-map-adversaries {
+    -fx-padding: 5 8 7 8;
+    -fx-background-color: -dm-surface;
+    -fx-border-color: -dm-border transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+.party-map-heading {
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+}
+.party-map-adversary-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+}
+.party-map-adversary-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+.party-map-adversary-row {
+    -fx-padding: 3 6;
+    -fx-background-color: -dm-surface-2;
+    -fx-background-radius: 4;
+    -fx-border-color: transparent;
+    -fx-alignment: center-left;
+}
+.party-map-adversary-row:hover {
+    -fx-background-color: -dm-surface-3;
+    -fx-border-color: -dm-accent;
+}
+.party-map-adversary-name {
+    -fx-text-fill: -dm-text;
+    -fx-font-size: 10px;
+}
+.party-map-adversary-hp {
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 9px;
+}

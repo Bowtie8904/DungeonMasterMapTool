@@ -82,6 +82,8 @@ import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Menu;
@@ -176,6 +178,13 @@ public class DungeonMasterMapToolApplication extends Application {
     private static final int DEFAULT_FPS_ANIMATION = 30;
     private static final int DEFAULT_FPS_IDLE = 10;
     private static final String PREF_SIDEBAR_VISIBLE = "ui.sidebarVisible";
+    private static final String PREF_PARTY_COLLAPSED = "ui.party.collapsed";
+    private static final String PREF_PARTY_SHOW_DISABLED = "ui.party.showDisabled";
+    private static final String PREF_PARTY_HEIGHT = "ui.party.height";
+    private static final String PREF_PARTY_DENSITY = "ui.party.density";
+    private static final String PREF_LIBRARY_LAST_TAB = "ui.library.lastTab";
+    private static final String PREF_ONLINE_LAST_CAMPAIGN = "online.lastCampaign";
+    private static final String PREF_ONLINE_RESTORE_LAST_CAMPAIGN = "online.restoreLastCampaign";
     private static final String PREF_PERFORMANCE_MODE = "ui.performanceMode";
     private static final String PREF_LIGHT_FLICKER = "ui.lightFlicker";
     private static final String PREF_EFFECT_ANIMATIONS = "ui.effectAnimations";
@@ -223,9 +232,12 @@ public class DungeonMasterMapToolApplication extends Application {
     private ToggleButton sessionToggle;
     private ToggleButton onlineToggle;
     private dmmt.ui.OnlinePlayPanel onlinePanel;
+    private VBox leftColumn;
     private Region onlineScroll;
     private dmmt.online.OnlineSessionController onlineController;
     private final dmmt.online.ActorTokenResources.Reader actorResourceReader = new dmmt.online.ActorTokenResources.Reader();
+    private Map<String, dmmt.online.ActorTokenResources> actorResourceCache = Map.of();
+    private String actorResourceCampaignId;
     private RemoteSessionPanel sessionPanel;
     private ScrollPane sessionScroll;
     private dmmt.ui.RemoteBusyDialog remoteBusyDialog;
@@ -279,6 +291,7 @@ public class DungeonMasterMapToolApplication extends Application {
         String key() {
             return mapId + "/" + levelId;
         }
+
     }
 
     private static final class ParkedOnlineMap {
@@ -813,7 +826,8 @@ public class DungeonMasterMapToolApplication extends Application {
         dmFogCanvas.heightProperty().bind(center.heightProperty());
         root.setCenter(center);
 
-        root.setLeft(createLibrarySidebar());
+        createLibrarySidebar();
+        root.setLeft(leftColumn);
 
         statusLabel = new Label("Ready");
         statusLabel.setMinWidth(0);
@@ -825,7 +839,7 @@ public class DungeonMasterMapToolApplication extends Application {
         sidebarToggle = Icons.toggle(MaterialDesignD.DOCK_LEFT, "Show / hide the map and token libraries");
         sidebarToggle.setSelected(preferences.getBoolean(PREF_SIDEBAR_VISIBLE, true));
         sidebarToggle.selectedProperty().addListener((obs, was, visible) -> {
-            root.setLeft(visible ? librarySidebar : null);
+            root.setLeft(visible ? leftColumn : null);
             preferences.putBoolean(PREF_SIDEBAR_VISIBLE, visible);
         });
         if (!sidebarToggle.isSelected()) {
@@ -940,6 +954,18 @@ public class DungeonMasterMapToolApplication extends Application {
             if (scene.getFocusOwner() instanceof TextInputControl || textEditor.isFocused()) return;
             onlineController.setPaused(!onlineController.paused());
             event.consume();
+        });
+        scene.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
+            int number = dmmt.ui.PartyDock.shortcutNumber(event.getCode());
+            if (number == 0 || event.isControlDown() || event.isAltDown()
+                    || event.isShiftDown() || event.isMetaDown()) return;
+            if (compendiumWindow.containsFocus() || characterSheetHasFocus()
+                    || scene.getFocusOwner() instanceof TextInputControl || textEditor.isFocused()) return;
+            if (activeTool != EditorTool.SELECT || laserToolActive || interactionInProgress()) return;
+            if (onlinePanel == null) return;
+            javafx.scene.Node focus = scene.getFocusOwner();
+            if (focus != dmCanvas && !onlinePanel.partyDock().containsFocus(focus)) return;
+            if (onlinePanel.partyDock().activateNumberShortcut(number)) event.consume();
         });
         scene.setOnKeyPressed(event -> {
             if (compendiumWindow.containsFocus() || characterSheetHasFocus()) return;
@@ -2469,6 +2495,7 @@ public class DungeonMasterMapToolApplication extends Application {
             onlineToggle.setManaged(visible);
             if (!visible && onlineToggle.isSelected()) mapBrowserToggle.setSelected(true);
         }
+        updateOnlineSidebarVisibility();
         dmSections.forEach((id, section) -> {
             boolean hostingNow = onlineController != null && onlineController.running() && onlineController.campaign() != null;
             boolean show = "chat".equals(id)
@@ -2507,6 +2534,19 @@ public class DungeonMasterMapToolApplication extends Application {
             boolean hosting = onlineController != null && onlineController.running() && onlineController.campaign() != null;
             handoutsPanel.bind(hosting ? onlineController.server() : null);
         }
+    }
+
+    private void updateOnlineSidebarVisibility() {
+        if (onlinePanel == null || onlineController == null || leftColumn == null) return;
+        java.util.Set<String> hiddenSections = preferences.hiddenSections();
+        java.util.Set<String> hiddenControls = preferences.hiddenControls();
+        boolean available = onlineController.running()
+                || !hiddenSections.contains("online") && !hiddenControls.contains("online.browser");
+        dmmt.ui.PartyDock dock = onlinePanel.partyDock();
+        boolean showParty = available && !hiddenControls.contains("online.party")
+                && (onlinePanel.selectedCampaign() != null || dock.hasMapAdversaries());
+        dock.setVisible(showParty);
+        dock.setManaged(showParty);
     }
 
     private HBox row(javafx.scene.Node... nodes) {
@@ -3254,10 +3294,17 @@ public class DungeonMasterMapToolApplication extends Application {
         onlineToggle.setToggleGroup(libraryTabs);
         mapBrowserToggle.setSelected(true);
         HBox tabs = new HBox(mapBrowserToggle, tokenBrowserToggle, sessionToggle, onlineToggle);
-        for (ToggleButton tab : List.of(mapBrowserToggle, tokenBrowserToggle, sessionToggle, onlineToggle)) {
+        for (ToggleButton tab : List.of(mapBrowserToggle, tokenBrowserToggle)) {
             tab.setMaxWidth(Double.MAX_VALUE);
             tab.setMinWidth(Region.USE_PREF_SIZE);
             HBox.setHgrow(tab, Priority.ALWAYS);
+        }
+        sessionToggle.setTooltip(new Tooltip("DM Link: let another DM control this app over the LAN"));
+        onlineToggle.setTooltip(new Tooltip("Online Play: campaigns, players and the browser session"));
+        for (ToggleButton tab : List.of(sessionToggle, onlineToggle)) {
+            tab.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            tab.getStyleClass().add("library-icon-tab");
+            tab.setMinWidth(Region.USE_PREF_SIZE);
         }
         tabs.getStyleClass().add("library-tabs");
         librarySidebar = new VBox(tabs, mapBrowser);
@@ -3271,11 +3318,16 @@ public class DungeonMasterMapToolApplication extends Application {
                 libraryTabs.selectToggle(mapBrowserToggle);
                 return;
             }
+            if (selected == mapBrowserToggle || selected == tokenBrowserToggle) {
+                preferences.put(PREF_LIBRARY_LAST_TAB, selected == tokenBrowserToggle ? "tokens" : "maps");
+            }
             if (selected == onlineToggle) onlinePanel.show();
             librarySidebar.getChildren().set(1, selected == tokenBrowserToggle ? tokenBrowser
                     : selected == sessionToggle ? sessionScroll
                     : selected == onlineToggle ? onlineScroll : mapBrowser);
         });
+        libraryTabs.selectToggle("tokens".equalsIgnoreCase(preferences.get(PREF_LIBRARY_LAST_TAB, "maps"))
+                ? tokenBrowserToggle : mapBrowserToggle);
         dmControlVisibility.register("tokens.browser", tokenBrowserToggle);
         dmControlVisibility.register("session.browser", sessionToggle);
         dmControlVisibility.register("online.browser", onlineToggle);
@@ -3286,8 +3338,30 @@ public class DungeonMasterMapToolApplication extends Application {
         dmControlVisibility.register("online.customEffects", customEffectsButton);
         handoutsPanel.controls().forEach((id, node) -> dmControlVisibility.register(id, node));
         onlinePanel.controls().forEach((id, node) -> dmControlVisibility.register(id, node));
+        dmControlVisibility.register("online.party", onlinePanel.partyDock().collapseToggle());
+        dmControlVisibility.register("online.party.showDisabled", onlinePanel.partyDock().showDisabledToggle());
         if (fearOverlay != null) fearOverlay.controls().forEach((id, node) -> dmControlVisibility.register(id, node));
         tokenBrowser.controls().forEach((id, node) -> dmControlVisibility.register(id, node));
+        dmmt.ui.PartyDock partyDock = onlinePanel.partyDock();
+        partyDock.collapsedProperty().set(preferences.getBoolean(PREF_PARTY_COLLAPSED, false));
+        partyDock.showDisabledProperty().set(preferences.getBoolean(PREF_PARTY_SHOW_DISABLED, false));
+        partyDock.userHeightProperty().set(preferences.getDouble(PREF_PARTY_HEIGHT, 0));
+        partyDock.densityProperty().set(dmmt.ui.PartyDock.Density.fromSetting(
+                preferences.get(PREF_PARTY_DENSITY, "rows")));
+        partyDock.collapsedProperty().addListener((obs, oldValue, value) ->
+                preferences.putBoolean(PREF_PARTY_COLLAPSED, value));
+        partyDock.showDisabledProperty().addListener((obs, oldValue, value) ->
+                preferences.putBoolean(PREF_PARTY_SHOW_DISABLED, value));
+        partyDock.userHeightProperty().addListener((obs, oldValue, value) ->
+                preferences.putDouble(PREF_PARTY_HEIGHT, value.doubleValue()));
+        partyDock.densityProperty().addListener((obs, oldValue, value) ->
+                preferences.put(PREF_PARTY_DENSITY, value.settingValue()));
+        leftColumn = new VBox(partyDock, librarySidebar);
+        leftColumn.getStyleClass().add("left-column");
+        leftColumn.setPrefWidth(290);
+        VBox.setVgrow(partyDock, Priority.NEVER);
+        VBox.setVgrow(librarySidebar, Priority.ALWAYS);
+        partyDock.maxHeightProperty().bind(leftColumn.heightProperty().multiply(0.45));
         applySectionVisibility();
         return librarySidebar;
     }
@@ -12151,18 +12225,67 @@ public class DungeonMasterMapToolApplication extends Application {
             @Override public void placeActor(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
                 placeCampaignActor(campaign, actor);
             }
+            @Override public void locateOrPlaceActor(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
+                locateOrPlaceCampaignActor(campaign, actor);
+            }
+            @Override public void selectActorToken(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
+                if (project == null || campaign == null || actor == null) return;
+                project.getTokens().stream()
+                        .filter(token -> actor.getId().equals(token.getActorId())
+                                && campaign.getId().equals(token.getCampaignId()))
+                        .findFirst().ifPresent(token -> {
+                            clearSingleSelection();
+                            selectedTokenId = token.getId();
+                            renderDm();
+                        });
+            }
             @Override public void openSheet(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
                 openCharacterSheet(campaign, actor);
+            }
+            @Override public List<dmmt.ui.OnlinePlayPanel.MapAdversary> mapAdversaries() {
+                if (project == null) return List.of();
+                return project.getTokens().stream().filter(DungeonMasterMapToolApplication.this::isAdversary)
+                        .map(token -> {
+                            DmProject.TokenDefinition definition =
+                                    project.getTokenDefinitions().get(token.getDefinitionId());
+                            dmmt.model.DaggerheartAdversary adversary = definition.getAdversary();
+                            dmmt.model.DaggerheartAdversary.CombatState state = token.getAdversaryState();
+                            return new dmmt.ui.OnlinePlayPanel.MapAdversary(token.getId(),
+                                    java.util.Objects.requireNonNullElse(definition.getName(),
+                                            java.util.Objects.requireNonNullElse(adversary.getName(),
+                                                    token.getDefinitionId())),
+                                    state == null ? 0 : state.getMarkedHp(), adversary.getMaxHp(),
+                                    state != null && state.isDead());
+                        }).toList();
+            }
+            @Override public void locateToken(String tokenId) {
+                focusTokenOnMap(tokenId);
+            }
+            @Override public void mapAdversariesChanged() {
+                updateOnlineSidebarVisibility();
             }
             @Override public int foreignActorTokens(dmmt.online.Campaign campaign) {
                 return project == null ? 0 : (int) project.getTokens().stream()
                         .filter(t -> isForeignActorToken(t, campaign)).count();
+            }
+            @Override public java.util.Set<String> actorsOnMap(dmmt.online.Campaign campaign) {
+                if (project == null || campaign == null) return java.util.Set.of();
+                return project.getTokens().stream()
+                        .filter(t -> t.getActorId() != null && campaign.getId().equals(t.getCampaignId()))
+                        .map(DmProject.TokenInstance::getActorId)
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            }
+            @Override public Map<String, dmmt.online.ActorTokenResources> actorResources(
+                    dmmt.online.Campaign campaign) {
+                return campaign != null && campaign.getId().equals(actorResourceCampaignId)
+                        ? actorResourceCache : Map.of();
             }
             @Override public void removeForeignActorTokens(dmmt.online.Campaign campaign) {
                 removeForeignActorTokensOf(campaign);
             }
             @Override public void campaignSelected(dmmt.online.Campaign campaign) {
                 refreshActorTokenResources(campaign);
+                updateOnlineSidebarVisibility();
                 String id = campaign == null ? null : campaign.getId();
                 if (java.util.Objects.equals(colorCampaignId, id)) return;
                 colorCampaignId = id;
@@ -12176,6 +12299,15 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
             }
         });
+        if (preferences.getBoolean(PREF_ONLINE_RESTORE_LAST_CAMPAIGN, true)) {
+            onlinePanel.restoreCampaign(preferences.get(PREF_ONLINE_LAST_CAMPAIGN, ""));
+        }
+        onlinePanel.setCampaignMemory(id -> {
+            preferences.put(PREF_ONLINE_LAST_CAMPAIGN, id);
+            preferences.putBoolean(PREF_ONLINE_RESTORE_LAST_CAMPAIGN, true);
+        });
+        onlinePanel.setCampaignCloseHandler(() ->
+                preferences.putBoolean(PREF_ONLINE_RESTORE_LAST_CAMPAIGN, false));
         onlineScroll = onlinePanel;
         onlineController.addChatListener(message -> {
             if (chatPanel != null) chatPanel.onMessage(message);
@@ -12194,6 +12326,34 @@ public class DungeonMasterMapToolApplication extends Application {
         var world = renderer.screenToWorld(dmCanvas.getWidth() / 2, dmCanvas.getHeight() / 2, dmCanvas.getWidth(),
                 dmCanvas.getHeight(), project.getViews().getDmCamera());
         placeCampaignActor(campaign, actor, world.x(), world.y());
+    }
+
+    private void locateOrPlaceCampaignActor(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor) {
+        if (project == null || campaign == null || actor == null) return;
+        DmProject.TokenInstance placed = project.getTokens().stream()
+                .filter(token -> actor.getId().equals(token.getActorId())
+                        && campaign.getId().equals(token.getCampaignId()))
+                .filter(token -> token.getId().equals(selectedTokenId))
+                .findFirst()
+                .orElseGet(() -> project.getTokens().stream()
+                        .filter(token -> actor.getId().equals(token.getActorId())
+                                && campaign.getId().equals(token.getCampaignId()))
+                        .findFirst().orElse(null));
+        if (placed == null) placeCampaignActor(campaign, actor);
+        else focusTokenOnMap(placed.getId());
+    }
+
+    private void focusTokenOnMap(String tokenId) {
+        DmProject.TokenInstance token = findToken(tokenId);
+        if (token == null || project == null) return;
+        clearSingleSelection();
+        selectedTokenId = token.getId();
+        DmProject.CameraState camera = project.getViews().getDmCamera();
+        camera.setX(token.getX());
+        camera.setY(token.getY());
+        dmCanvas.requestFocus();
+        renderDm();
+        status("Located " + tokenName(token) + ".");
     }
 
     private void placeCampaignActor(dmmt.online.Campaign campaign, dmmt.online.Campaign.Actor actor,
@@ -12230,13 +12390,17 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void refreshActorTokenResources() {
         refreshActorTokenResources(onlinePanel == null ? null : onlinePanel.selectedCampaign());
+        if (onlinePanel != null) onlinePanel.actorResourcesChanged();
     }
 
     private void refreshActorTokenResources(dmmt.online.Campaign campaign) {
         try {
-            renderer.setActorResources(campaign == null ? null : campaign.getId(),
-                    actorResourceReader.load(campaign, onlineController.store()));
+            actorResourceCampaignId = campaign == null ? null : campaign.getId();
+            actorResourceCache = actorResourceReader.load(campaign, onlineController.store());
+            renderer.setActorResources(actorResourceCampaignId, actorResourceCache);
         } catch (IOException ex) {
+            actorResourceCampaignId = campaign == null ? null : campaign.getId();
+            actorResourceCache = Map.of();
             renderer.setActorResources(null, Map.of());
             status("Could not load actor token HP and Stress: " + ex.getMessage());
         }

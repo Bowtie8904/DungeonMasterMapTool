@@ -1,12 +1,13 @@
 package dmmt.ui;
 
+import dmmt.log.Log;
 import dmmt.model.DmProject;
+import dmmt.online.ActorTokenResources;
 import dmmt.online.Campaign;
 import dmmt.online.CampaignStore;
 import dmmt.online.OnlineSessionController;
 import dmmt.online.OnlineSessionServer;
 import dmmt.online.PasswordHasher;
-import dmmt.render.TokenArt;
 import dmmt.service.Tuning;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -15,8 +16,6 @@ import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.SnapshotParameters;
-import javafx.scene.canvas.Canvas;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
 import javafx.scene.layout.HBox;
@@ -24,27 +23,42 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
-import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import javafx.util.Duration;
-import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.materialdesign2.*;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Sidebar tab for Online Play (3.41): a session header plus sub-tabs for campaigns, players, actors and connected
- * players. Editing happens through tables, a folder tree and context menus. Not DM control (that is DM Link).
+ * Sidebar tab for Online Play (3.41): a session header plus sub-tabs for campaigns, players and connected players.
+ * The actors live in the {@link PartyDock} above the library tabs. Not DM control (that is DM Link).
  */
 public final class OnlinePlayPanel extends VBox {
+    private static final Log LOG = Log.of(OnlinePlayPanel.class);
+
+    public record MapAdversary(String tokenId, String name, int markedHp, int maxHp, boolean dead) { }
+
     /** Map-level actions the panel cannot do on its own. */
     public interface Actions {
         void placeActor(Campaign campaign, Campaign.Actor actor);
         void openSheet(Campaign campaign, Campaign.Actor actor);
+
+        default void locateOrPlaceActor(Campaign campaign, Campaign.Actor actor) {
+            placeActor(campaign, actor);
+        }
+
+        default void selectActorToken(Campaign campaign, Campaign.Actor actor) { }
+
+        default List<MapAdversary> mapAdversaries() {
+            return List.of();
+        }
+
+        default void locateToken(String tokenId) { }
+
+        default void mapAdversariesChanged() { }
 
         /** Number of actor tokens on the open map that belong to another campaign. */
         int foreignActorTokens(Campaign campaign);
@@ -54,22 +68,21 @@ public final class OnlinePlayPanel extends VBox {
         default void campaignSelected(Campaign campaign) { }
 
         default void rosterChanged(List<OnlineSessionServer.RosterEntry> entries) { }
+
+        /** Ids of the actors of the campaign that have a token on the open map. */
+        default Set<String> actorsOnMap(Campaign campaign) {
+            return Set.of();
+        }
+
+        /** Current HP, stress, armor and hope of the actors of the campaign, by actor id. */
+        default Map<String, ActorTokenResources> actorResources(Campaign campaign) {
+            return Map.of();
+        }
     }
 
     /** Drag payload: the id of an actor of {@link #selectedCampaign()}. */
     public static final DataFormat ACTOR = new DataFormat("application/x-dmmt-actor");
-    private static final DataFormat ACTOR_FOLDER = new DataFormat("application/x-dmmt-actor-folder");
-    private static final PseudoClass DROP_TARGET = PseudoClass.getPseudoClass("drop-target");
     private static final PseudoClass ACTIVE = PseudoClass.getPseudoClass("open-map");
-
-    /** A node of the actor tree: a folder ({@code actor == null}) or an actor. */
-    private record ActorItem(String folder, Campaign.Actor actor) {
-        String name() {
-            if (actor != null) return actor.getName();
-            int slash = folder.lastIndexOf('/');
-            return slash < 0 ? folder : folder.substring(slash + 1);
-        }
-    }
 
     private final OnlineSessionController controller;
     private final Actions actions;
@@ -81,31 +94,28 @@ public final class OnlinePlayPanel extends VBox {
     private final Label linkText = new Label();
     private final Button start = new Button("Start session");
     private final Button stop = new Button("Stop");
+    private final Button closeCampaign;
     /** Not part of the layout: pausing uses the pause key or the local API ({@code online.pause}). */
     private final ToggleButton pause = new ToggleButton("Pause");
     private final Button copyLink;
 
     private final TabPane tabs = new TabPane();
     private final Tab playersTab = new Tab("Players");
-    private final Tab actorsTab = new Tab("Actors");
     private final Tab connectedTab = new Tab("Connected");
     private final TableView<CampaignStore.Summary> campaignTable = new TableView<>();
     private final TableView<Campaign.Player> playerTable = new TableView<>();
-    private final TreeView<ActorItem> actorTree = new TreeView<>();
-    private final Label actorEmpty = new Label();
     private final TableView<OnlineSessionServer.RosterEntry> rosterTable = new TableView<>();
-    private final TextField actorSearch = new TextField();
     private final Label playersHeading = new Label();
-    private final Label actorsHeading = new Label();
-    private final HBox foreignBox = new HBox(6);
-    private final Label foreignLabel = new Label();
     private final Label rosterPlaceholder = new Label();
     private final Timeline rosterTimer;
+    private final PartyDock dock;
 
-    private final Set<String> collapsedFolders = new HashSet<>();
     private Map<String, OnlineSessionServer.RosterEntry> rosterByPlayer = Map.of();
     private Campaign current;
     private boolean updating;
+    private Consumer<String> campaignMemory;
+    private Runnable campaignCloseHandler;
+    private String rememberedCampaign = "";
 
     public OnlinePlayPanel(OnlineSessionController controller, Actions actions) {
         this.controller = controller;
@@ -122,16 +132,19 @@ public final class OnlinePlayPanel extends VBox {
         start.setOnAction(e -> startSession());
         stop.setGraphic(Icons.icon(MaterialDesignS.STOP));
         stop.setOnAction(e -> controller.stop());
+        closeCampaign = Icons.button(MaterialDesignC.CLOSE, "Close campaign (hides the party list; stop the session first)",
+                this::closeCampaign);
         pause.setOnAction(e -> controller.setPaused(pause.isSelected()));
 
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         tabs.getStyleClass().add("online-tabs");
         Tab campaignsTab = new Tab("Campaigns", campaignsPage());
         playersTab.setContent(playersPage());
-        actorsTab.setContent(actorsPage());
         connectedTab.setContent(connectedPage());
-        tabs.getTabs().addAll(campaignsTab, playersTab, actorsTab, connectedTab);
+        tabs.getTabs().addAll(campaignsTab, playersTab, connectedTab);
         VBox.setVgrow(tabs, Priority.ALWAYS);
+
+        dock = new PartyDock(controller, actions, () -> current, this::refresh);
 
         getChildren().addAll(header(), tabs);
 
@@ -144,6 +157,45 @@ public final class OnlinePlayPanel extends VBox {
     public Map<String, Node> controls() {
         return Map.of("online.start", start, "online.stop", stop, "online.pause", pause,
                 "online.copyLink", copyLink);
+    }
+
+    /** The party list; the application places it above the library tabs while a campaign is selected. */
+    public PartyDock partyDock() {
+        return dock;
+    }
+
+    /** Called when character resources or the actors on the map changed, so the dock can redraw its rows. */
+    public void actorResourcesChanged() {
+        dock.refreshStats();
+    }
+
+    /** Re-selects a campaign remembered from an earlier run. Ignored while a session runs or the campaign is gone. */
+    public void restoreCampaign(String id) {
+        if (id == null || id.isBlank() || controller.running()) return;
+        try {
+            Campaign loaded = store().load(id);
+            if (loaded != null) {
+                current = loaded;
+                refresh();
+            }
+        } catch (IOException | RuntimeException ex) {
+            LOG.warn("Could not restore the last selected Online Play campaign {}", id, ex);
+        }
+    }
+
+    /** Reports each newly selected campaign id; closing a campaign does not erase the remembered id. */
+    public void setCampaignMemory(Consumer<String> remember) {
+        campaignMemory = remember;
+        rememberedCampaign = current == null ? "" : current.getId();
+    }
+
+    /** Sets the callback that disables automatic restoration after closing the selected campaign. */
+    public void setCampaignCloseHandler(Runnable handler) {
+        campaignCloseHandler = handler;
+    }
+
+    Button closeCampaignButton() {
+        return closeCampaign;
     }
 
     public Campaign selectedCampaign() {
@@ -205,8 +257,8 @@ public final class OnlinePlayPanel extends VBox {
         campaignSystem.getStyleClass().add("muted");
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
-        HBox nameRow = new HBox(6, campaignName, grow, campaignSystem);
-        nameRow.setAlignment(Pos.BASELINE_LEFT);
+        HBox nameRow = new HBox(6, campaignName, grow, campaignSystem, closeCampaign);
+        nameRow.setAlignment(Pos.CENTER_LEFT);
 
         statusDot.getStyleClass().add("session-status-dot");
         statusText.getStyleClass().add("online-status-text");
@@ -346,64 +398,6 @@ public final class OnlinePlayPanel extends VBox {
         return page(bar, playerTable, hint("Double-click a player to set the password. Right-click for more."));
     }
 
-    private Node actorsPage() {
-        Button addActor = Icons.button(MaterialDesignP.PLUS, "New actor", () -> addActor(""));
-        Button addFolder = Icons.button(MaterialDesignF.FOLDER_PLUS_OUTLINE, "New folder", () -> addFolder(""));
-        addActor.disableProperty().bind(actorsHeading.textProperty().isEqualTo(""));
-        addFolder.disableProperty().bind(actorsHeading.textProperty().isEqualTo(""));
-        HBox bar = toolbar(actorsHeading, addActor, addFolder);
-
-        actorSearch.setPromptText("Search actors or owners");
-        actorSearch.textProperty().addListener((obs, was, now) -> rebuildActors());
-        actorSearch.getStyleClass().add("online-search");
-
-        actorTree.setShowRoot(false);
-        actorTree.getStyleClass().add("online-actor-tree");
-        actorTree.setCellFactory(t -> new ActorCell());
-        actorTree.setContextMenu(menu(
-                item("New actor…", MaterialDesignP.PLUS, () -> addActor("")),
-                item("New testing character…", MaterialDesignP.PLUS, () -> addActor("", true)),
-                item("New folder…", MaterialDesignF.FOLDER_PLUS_OUTLINE, () -> addFolder(""))));
-        actorTree.setOnKeyPressed(e -> {
-            TreeItem<ActorItem> selected = actorTree.getSelectionModel().getSelectedItem();
-            if (selected == null || selected.getValue() == null) return;
-            ActorItem item = selected.getValue();
-            if (e.getCode() == KeyCode.F2) {
-                if (item.actor() != null) renameActor(item.actor());
-                else renameFolder(item.folder());
-            } else if (e.getCode() == KeyCode.DELETE) {
-                if (item.actor() != null) removeActor(item.actor());
-                else deleteFolder(item.folder());
-            } else {
-                return;
-            }
-            e.consume();
-        });
-
-        FontIcon warn = Icons.icon(MaterialDesignA.ALERT_CIRCLE_OUTLINE);
-        foreignLabel.setWrapText(true);
-        foreignLabel.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(foreignLabel, Priority.ALWAYS);
-        Hyperlink cleanup = new Hyperlink("Remove");
-        cleanup.setOnAction(e -> {
-            if (current != null) {
-                actions.removeForeignActorTokens(current);
-                refresh();
-            }
-        });
-        foreignBox.getChildren().setAll(warn, foreignLabel, cleanup);
-        foreignBox.setAlignment(Pos.CENTER_LEFT);
-        foreignBox.getStyleClass().add("online-warning");
-        foreignBox.managedProperty().bind(foreignBox.visibleProperty());
-
-        actorEmpty.getStyleClass().add("online-hint");
-        actorEmpty.setMouseTransparent(true);
-        actorEmpty.setWrapText(true);
-        StackPane treeStack = new StackPane(actorTree, actorEmpty);
-        return page(bar, actorSearch, treeStack, foreignBox,
-                hint("Double-click an actor to open its character sheet. Drag onto the map to place it. Right-click for owner, artwork and more."));
-    }
-
     private Node connectedPage() {
         TableColumn<OnlineSessionServer.RosterEntry, String> name = column("Player",
                 RosterNames::displayName);
@@ -488,24 +482,39 @@ public final class OnlinePlayPanel extends VBox {
             linkText.setText(running ? controller.inviteLink() : "");
             start.setDisable(running || current == null);
             stop.setDisable(!running);
+            closeCampaign.setVisible(current != null);
+            closeCampaign.setManaged(current != null);
+            closeCampaign.setDisable(running);
             pause.setDisable(!running);
             pause.setSelected(running && controller.paused());
             copyLink.setDisable(!running);
 
             playersHeading.setText(current == null ? "" : "Players of " + current.getName());
-            actorsHeading.setText(current == null ? "" : "Actors of " + current.getName());
             playerTable.setPlaceholder(new Label(current == null ? "Select a campaign first."
                     : "No players yet. Right-click to add one."));
-            int foreign = current == null ? 0 : actions.foreignActorTokens(current);
-            foreignLabel.setText(foreign + " actor token(s) on this map belong to another campaign.");
-            foreignBox.setVisible(foreign > 0);
             refreshRoster();
-            rebuildActors();
+            dock.refresh();
+            reportCampaign();
             if (running) rosterTimer.play();
             else rosterTimer.stop();
         } finally {
             updating = false;
         }
+    }
+
+    private void reportCampaign() {
+        String id = current == null ? "" : current.getId();
+        if (id.isEmpty() || campaignMemory == null || id.equals(rememberedCampaign)) return;
+        rememberedCampaign = id;
+        campaignMemory.accept(id);
+    }
+
+    private void closeCampaign() {
+        if (current == null || controller.running()) return;
+        current = null;
+        rememberedCampaign = "";
+        if (campaignCloseHandler != null) campaignCloseHandler.run();
+        refresh();
     }
 
     public void actorLightSettingsChanged(String campaignId, String actorId, Campaign.ActorLightSettings settings) {
@@ -529,6 +538,7 @@ public final class OnlinePlayPanel extends VBox {
         rosterPlaceholder.setText(running ? "No players connected yet. Share the invite link."
                 : "Start the session to see connected players.");
         connectedTab.setText(running && !entries.isEmpty() ? "Connected (" + entries.size() + ")" : "Connected");
+        dock.setPresence(running, byPlayer.keySet());
 
         String selectedPlayer = Optional.ofNullable(playerTable.getSelectionModel().getSelectedItem())
                 .map(Campaign.Player::getId).orElse(null);
@@ -565,75 +575,6 @@ public final class OnlinePlayPanel extends VBox {
         return entry.pingMs() < 0 ? "Online" : "Online · " + entry.pingMs() + " ms";
     }
 
-    private void rebuildActors() {
-        String selectedKey = Optional.ofNullable(actorTree.getSelectionModel().getSelectedItem())
-                .map(TreeItem::getValue).map(OnlinePlayPanel::key).orElse(null);
-        TreeItem<ActorItem> root = new TreeItem<>(new ActorItem("", null));
-        root.setExpanded(true);
-        actorTree.setRoot(root);
-        actorEmpty.setText(current == null ? "Select a campaign first."
-                : "No actors yet. Right-click to add one.");
-        actorEmpty.setVisible(current == null || current.getActors().isEmpty() && current.getActorFolders().isEmpty());
-        if (current == null) return;
-        String query = actorSearch.getText() == null ? "" : actorSearch.getText().trim().toLowerCase(Locale.ROOT);
-
-        TreeSet<String> folders = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        for (String f : current.getActorFolders()) addWithParents(folders, normalize(f));
-        for (Campaign.Actor a : current.getActors()) addWithParents(folders, normalize(a.getFolder()));
-        folders.remove("");
-
-        Map<String, TreeItem<ActorItem>> folderItems = new HashMap<>();
-        folderItems.put("", root);
-        for (String folder : folders) {
-            TreeItem<ActorItem> item = new TreeItem<>(new ActorItem(folder, null));
-            item.setExpanded(!query.isEmpty() || !collapsedFolders.contains(folder));
-            item.expandedProperty().addListener((obs, was, now) -> {
-                if (!actorSearch.getText().isBlank()) return;
-                if (now) collapsedFolders.remove(folder);
-                else collapsedFolders.add(folder);
-            });
-            folderItems.put(folder, item);
-        }
-        for (String folder : folders) {
-            folderItems.get(parentOf(folder)).getChildren().add(folderItems.get(folder));
-        }
-        List<Campaign.Actor> actors = new ArrayList<>(current.getActors());
-        actors.sort(Comparator.comparing(a -> Objects.requireNonNullElse(a.getName(), ""), String.CASE_INSENSITIVE_ORDER));
-        for (Campaign.Actor actor : actors) {
-            if (!query.isEmpty() && !matches(actor, query)) continue;
-            TreeItem<ActorItem> parent = folderItems.getOrDefault(normalize(actor.getFolder()), root);
-            parent.getChildren().add(new TreeItem<>(new ActorItem(normalize(actor.getFolder()), actor)));
-        }
-        if (!query.isEmpty()) prune(root);
-        if (selectedKey != null) select(root, selectedKey);
-    }
-
-    private boolean matches(Campaign.Actor actor, String query) {
-        if (actor.getName() != null && actor.getName().toLowerCase(Locale.ROOT).contains(query)) return true;
-        Campaign.Player owner = current.player(actor.getOwnerId());
-        return owner != null && owner.getName().toLowerCase(Locale.ROOT).contains(query);
-    }
-
-    private static boolean prune(TreeItem<ActorItem> item) {
-        item.getChildren().removeIf(child -> child.getValue().actor() == null && !prune(child));
-        return !item.getChildren().isEmpty();
-    }
-
-    private boolean select(TreeItem<ActorItem> item, String key) {
-        for (TreeItem<ActorItem> child : item.getChildren()) {
-            if (key.equals(key(child.getValue()))) {
-                actorTree.getSelectionModel().select(child);
-                return true;
-            }
-            if (select(child, key)) return true;
-        }
-        return false;
-    }
-
-    private static String key(ActorItem item) {
-        return item.actor() != null ? "a:" + item.actor().getId() : "f:" + item.folder();
-    }
-
     // ---------------------------------------------------------------- campaigns
 
     private ContextMenu campaignMenu(CampaignStore.Summary summary) {
@@ -653,7 +594,6 @@ public final class OnlinePlayPanel extends VBox {
         if (controller.running()) return;
         try {
             current = store().load(summary.id());
-            collapsedFolders.clear();
         } catch (IOException ex) {
             Dialogs.error(window(), "Could not open the campaign", ex.getMessage());
             current = null;
@@ -674,10 +614,7 @@ public final class OnlinePlayPanel extends VBox {
         OnlineDialogs.createCampaign(window(), campaignNameProblem(null)).ifPresent(created -> {
             try {
                 Campaign campaign = store().create(created.name(), created.system());
-                if (!controller.running()) {
-                    current = campaign;
-                    collapsedFolders.clear();
-                }
+                if (!controller.running()) current = campaign;
                 refresh();
             } catch (IOException ex) {
                 Dialogs.error(window(), "Could not create the campaign", ex.getMessage());
@@ -804,347 +741,6 @@ public final class OnlinePlayPanel extends VBox {
         return player.getPasswordHash() != null && !player.getPasswordHash().isBlank();
     }
 
-    // ---------------------------------------------------------------- actors
-
-    private ContextMenu actorMenu(Campaign.Actor actor) {
-        Menu owner = new Menu("Owner");
-        owner.setGraphic(Icons.icon(MaterialDesignA.ACCOUNT_CIRCLE_OUTLINE));
-        ToggleGroup group = new ToggleGroup();
-        RadioMenuItem none = new RadioMenuItem("Unassigned");
-        none.setToggleGroup(group);
-        none.setSelected(actor.getOwnerId() == null || current.player(actor.getOwnerId()) == null);
-        none.setOnAction(e -> setOwner(actor, null));
-        owner.getItems().add(none);
-        if (!current.getPlayers().isEmpty()) owner.getItems().add(new SeparatorMenuItem());
-        for (Campaign.Player player : current.getPlayers()) {
-            RadioMenuItem choice = new RadioMenuItem(player.getName());
-            choice.setToggleGroup(group);
-            choice.setSelected(player.getId().equals(actor.getOwnerId()));
-            choice.setOnAction(e -> setOwner(actor, player.getId()));
-            owner.getItems().add(choice);
-        }
-        MenuItem removeArt = item("Remove artwork", MaterialDesignI.IMAGE_OFF_OUTLINE, () -> {
-            actor.setArtwork(null);
-            persist();
-        });
-        removeArt.setDisable(actor.getArtwork() == null);
-        return menu(item("Place at view centre", MaterialDesignM.MAP_MARKER_RADIUS_OUTLINE,
-                        () -> actions.placeActor(current, actor)),
-                item("Open character sheet", MaterialDesignB.BOOK_OPEN_VARIANT, () -> actions.openSheet(current, actor)),
-                item(actor.isDisabled() ? "Enable actor" : "Disable actor", MaterialDesignA.ACCOUNT_CIRCLE_OUTLINE, () -> {
-                    actor.setDisabled(!actor.isDisabled());
-                    try {
-                        controller.campaignEdited(current);
-                    } catch (IOException ex) {
-                        actor.setDisabled(!actor.isDisabled());
-                        Dialogs.error(window(), "Could not save the campaign", ex.getMessage());
-                    }
-                    refresh();
-                }),
-                owner,
-                new SeparatorMenuItem(),
-                item("Change artwork…", MaterialDesignI.IMAGE_PLUS, () -> chooseArtwork(actor)),
-                removeArt,
-                new SeparatorMenuItem(),
-                item("Rename…", MaterialDesignR.RENAME_BOX, () -> renameActor(actor)),
-                item("Remove…", MaterialDesignD.DELETE_OUTLINE, () -> removeActor(actor)));
-    }
-
-    private ContextMenu folderMenu(String folder) {
-        return menu(item("New actor here…", MaterialDesignP.PLUS, () -> addActor(folder)),
-                item("New testing character here…", MaterialDesignP.PLUS, () -> addActor(folder, true)),
-                item("New folder…", MaterialDesignF.FOLDER_PLUS_OUTLINE, () -> addFolder(folder)),
-                new SeparatorMenuItem(),
-                item("Rename…", MaterialDesignR.RENAME_BOX, () -> renameFolder(folder)),
-                item("Delete folder…", MaterialDesignD.DELETE_OUTLINE, () -> deleteFolder(folder)));
-    }
-
-    private static Function<String, String> required(String what) {
-        return name -> name == null || name.isBlank() ? "Enter " + what + "." : null;
-    }
-
-    private void addActor(String folder) {
-        addActor(folder, false);
-    }
-
-    private void addActor(String folder, boolean testing) {
-        if (current == null) return;
-        Dialogs.askText(window(), testing ? "New testing character" : "New actor",
-                testing ? "Testing only: unrestricted character, never a normal actor" : folder.isEmpty() ? "Add an actor" : "Add an actor to " + folder,
-                MaterialDesignP.PLUS, "Add actor", "", required("a name")).ifPresent(name -> {
-            Campaign.Actor actor = Campaign.Actor.builder().name(name).testingCharacter(testing)
-                    .folder(folder.isEmpty() ? null : folder).build();
-            current.getActors().add(actor);
-            if (!folder.isEmpty()) collapsedFolders.remove(folder);
-            persist();
-            select(actorTree.getRoot(), "a:" + actor.getId());
-        });
-    }
-
-    private void renameActor(Campaign.Actor actor) {
-        Dialogs.askText(window(), "Rename actor", "Rename " + actor.getName(), MaterialDesignR.RENAME_BOX,
-                "Rename", actor.getName(), required("a name")).ifPresent(name -> {
-            try {
-                controller.renameActor(current, actor, name);
-            } catch (IOException | IllegalArgumentException ex) {
-                Dialogs.error(window(), "Could not rename the actor", ex.getMessage());
-            }
-            refresh();
-        });
-    }
-
-    private void removeActor(Campaign.Actor actor) {
-        if (!Dialogs.confirmDanger(window(), "Remove actor", "Remove " + actor.getName() + "?",
-                "Tokens of this actor stay on maps but show as an unknown actor.", "Remove")) {
-            return;
-        }
-        current.getActors().remove(actor);
-        persist();
-    }
-
-    private void setOwner(Campaign.Actor actor, String playerId) {
-        actor.setOwnerId(playerId);
-        persist();
-    }
-
-    private void chooseArtwork(Campaign.Actor actor) {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Artwork for " + actor.getName());
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images", "*.png", "*.jpg", "*.jpeg", "*.gif"));
-        java.io.File file = chooser.showOpenDialog(window());
-        if (file == null) return;
-        try {
-            actor.setArtwork(store().storeArtwork(current.getId(), Files.readAllBytes(file.toPath())));
-            persist();
-        } catch (IOException | RuntimeException ex) {
-            Dialogs.error(window(), "Could not use this image", ex.getMessage());
-        }
-    }
-
-    private Function<String, String> folderNameProblem(String parent, String except) {
-        return name -> {
-            if (name == null || name.isBlank()) return "Enter a folder name.";
-            if (name.contains("/") || name.contains("\\")) return "Folder names cannot contain slashes.";
-            String path = join(parent, name.trim());
-            return !path.equalsIgnoreCase(except) && folderExists(path) ? "This folder already exists." : null;
-        };
-    }
-
-    private boolean folderExists(String path) {
-        return current.getActorFolders().stream().anyMatch(f -> normalize(f).equalsIgnoreCase(path))
-                || current.getActors().stream().anyMatch(a -> {
-                    String f = normalize(a.getFolder());
-                    return f.equalsIgnoreCase(path) || f.toLowerCase(Locale.ROOT).startsWith(path.toLowerCase(Locale.ROOT) + "/");
-                });
-    }
-
-    private void addFolder(String parent) {
-        if (current == null) return;
-        Dialogs.askText(window(), "New folder", parent.isEmpty() ? "Create a folder" : "Create a folder in " + parent,
-                MaterialDesignF.FOLDER_PLUS_OUTLINE, "Create", "", folderNameProblem(parent, null)).ifPresent(name -> {
-            String path = join(parent, name);
-            current.getActorFolders().add(path);
-            if (!parent.isEmpty()) collapsedFolders.remove(parent);
-            persist();
-        });
-    }
-
-    private void renameFolder(String folder) {
-        String parent = parentOf(folder);
-        String name = new ActorItem(folder, null).name();
-        Dialogs.askText(window(), "Rename folder", "Rename " + name, MaterialDesignR.RENAME_BOX, "Rename", name,
-                folderNameProblem(parent, folder)).ifPresent(newName -> {
-            moveFolder(folder, join(parent, newName));
-            persist();
-        });
-    }
-
-    private void deleteFolder(String folder) {
-        String parent = parentOf(folder);
-        if (!Dialogs.confirmDanger(window(), "Delete folder", "Delete folder " + new ActorItem(folder, null).name() + "?",
-                "Its actors and sub-folders move to " + (parent.isEmpty() ? "the top level" : parent) + ".", "Delete")) {
-            return;
-        }
-        String prefix = folder + "/";
-        current.getActorFolders().removeIf(f -> normalize(f).equals(folder));
-        for (int i = 0; i < current.getActorFolders().size(); i++) {
-            String f = normalize(current.getActorFolders().get(i));
-            if (f.startsWith(prefix)) current.getActorFolders().set(i, join(parent, f.substring(prefix.length())));
-        }
-        for (Campaign.Actor actor : current.getActors()) {
-            String f = normalize(actor.getFolder());
-            if (f.equals(folder)) actor.setFolder(parent.isEmpty() ? null : parent);
-            else if (f.startsWith(prefix)) actor.setFolder(join(parent, f.substring(prefix.length())));
-        }
-        persist();
-    }
-
-    /** Moves (renames) a folder with its sub-folders and actors. */
-    private void moveFolder(String from, String to) {
-        if (from.equals(to)) return;
-        String prefix = from + "/";
-        List<String> folders = new ArrayList<>();
-        for (String f : current.getActorFolders()) {
-            String n = normalize(f);
-            folders.add(n.equals(from) ? to : n.startsWith(prefix) ? to + "/" + n.substring(prefix.length()) : n);
-        }
-        if (folders.stream().noneMatch(to::equals)) folders.add(to);
-        current.setActorFolders(new ArrayList<>(new LinkedHashSet<>(folders)));
-        for (Campaign.Actor actor : current.getActors()) {
-            String f = normalize(actor.getFolder());
-            if (f.equals(from)) actor.setFolder(to);
-            else if (f.startsWith(prefix)) actor.setFolder(to + "/" + f.substring(prefix.length()));
-        }
-        boolean wasCollapsed = collapsedFolders.remove(from);
-        if (wasCollapsed) collapsedFolders.add(to);
-    }
-
-    private void moveActor(Campaign.Actor actor, String folder) {
-        if (normalize(actor.getFolder()).equals(folder)) return;
-        actor.setFolder(folder.isEmpty() ? null : folder);
-        if (!folder.isEmpty()) collapsedFolders.remove(folder);
-        persist();
-    }
-
-    // ---------------------------------------------------------------- actor tree cell
-
-    private final class ActorCell extends TreeCell<ActorItem> {
-        private final Canvas thumb = new Canvas(32, 32);
-        private final Label name = new Label();
-        private final Label detail = new Label();
-        private final VBox text = new VBox(0, name, detail);
-        private final HBox actorBox = new HBox(8, thumb, text);
-
-        ActorCell() {
-            detail.getStyleClass().add("muted");
-            detail.setStyle("-fx-font-size: 11px;");
-            actorBox.setAlignment(Pos.CENTER_LEFT);
-            text.setAlignment(Pos.CENTER_LEFT);
-
-            setOnDragDetected(e -> {
-                ActorItem item = getItem();
-                if (item == null || current == null) return;
-                ClipboardContent content = new ClipboardContent();
-                Dragboard board;
-                if (item.actor() != null) {
-                    board = startDragAndDrop(TransferMode.COPY_OR_MOVE);
-                    content.put(ACTOR, item.actor().getId());
-                    SnapshotParameters params = new SnapshotParameters();
-                    params.setFill(Color.TRANSPARENT);
-                    board.setDragView(thumb.snapshot(params, null), 16, 16);
-                } else {
-                    board = startDragAndDrop(TransferMode.MOVE);
-                    content.put(ACTOR_FOLDER, item.folder());
-                }
-                board.setContent(content);
-                e.consume();
-            });
-            setOnDragOver(e -> {
-                if (acceptsDrop(e.getDragboard())) e.acceptTransferModes(TransferMode.MOVE);
-                e.consume();
-            });
-            setOnDragEntered(e -> pseudoClassStateChanged(DROP_TARGET, getItem() != null && acceptsDrop(e.getDragboard())));
-            setOnDragExited(e -> pseudoClassStateChanged(DROP_TARGET, false));
-            setOnDragDropped(e -> {
-                boolean done = false;
-                if (acceptsDrop(e.getDragboard())) {
-                    String target = targetFolder();
-                    Dragboard board = e.getDragboard();
-                    if (board.hasContent(ACTOR)) {
-                        Campaign.Actor actor = current.actor((String) board.getContent(ACTOR));
-                        if (actor != null) {
-                            moveActor(actor, target);
-                            done = true;
-                        }
-                    } else if (board.hasContent(ACTOR_FOLDER)) {
-                        String folder = (String) board.getContent(ACTOR_FOLDER);
-                        moveFolder(folder, join(target, new ActorItem(folder, null).name()));
-                        if (!target.isEmpty()) collapsedFolders.remove(target);
-                        persist();
-                        done = true;
-                    }
-                }
-                e.setDropCompleted(done);
-                e.consume();
-            });
-            setOnMouseClicked(e -> {
-                if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2 && getItem() != null && getItem().actor() != null) {
-                    actions.openSheet(current, getItem().actor());
-                    e.consume();
-                }
-            });
-        }
-
-        /** Folder a drop on this cell lands in: the folder itself, an actor's folder, or the root for empty cells. */
-        private String targetFolder() {
-            ActorItem item = getItem();
-            if (item == null) return "";
-            return item.folder();
-        }
-
-        private boolean acceptsDrop(Dragboard board) {
-            if (current == null) return false;
-            String target = targetFolder();
-            if (board.hasContent(ACTOR)) {
-                Campaign.Actor actor = current.actor((String) board.getContent(ACTOR));
-                return actor != null && !normalize(actor.getFolder()).equals(target);
-            }
-            if (board.hasContent(ACTOR_FOLDER)) {
-                String folder = (String) board.getContent(ACTOR_FOLDER);
-                String moved = join(target, new ActorItem(folder, null).name());
-                return !folder.equals(target) && !target.startsWith(folder + "/") && !parentOf(folder).equals(target)
-                        && !folderExists(moved);
-            }
-            return false;
-        }
-
-        @Override protected void updateItem(ActorItem item, boolean empty) {
-            super.updateItem(item, empty);
-            pseudoClassStateChanged(DROP_TARGET, false);
-            if (empty || item == null) {
-                setText(null);
-                setGraphic(null);
-                setContextMenu(null);
-                return;
-            }
-            if (item.actor() == null) {
-                setText(item.name());
-                setGraphic(Icons.icon(getTreeItem() != null && getTreeItem().isExpanded()
-                        ? MaterialDesignF.FOLDER_OPEN_OUTLINE : MaterialDesignF.FOLDER_OUTLINE));
-                setContextMenu(folderMenu(item.folder()));
-                return;
-            }
-            Campaign.Actor actor = item.actor();
-            setText(null);
-            name.setText(actor.getName());
-            Campaign.Player owner = current == null ? null : current.player(actor.getOwnerId());
-            detail.setText((actor.isDisabled() ? "DISABLED - " : "") + (actor.isTestingCharacter() ? "TESTING - " : "") + (owner == null ? "Unassigned" : owner.getName()));
-            drawThumb(actor);
-            setGraphic(actorBox);
-            setContextMenu(actorMenu(actor));
-        }
-
-        private void drawThumb(Campaign.Actor actor) {
-            var gc = thumb.getGraphicsContext2D();
-            gc.clearRect(0, 0, thumb.getWidth(), thumb.getHeight());
-            DmProject.TokenDefinition definition = DmProject.TokenDefinition.builder()
-                    .id("actor:" + actor.getId()).name(actor.getName()).build();
-            if (actor.getArtwork() != null && current != null) {
-                definition.setImage(store().artworkPath(current.getId(), actor.getArtwork()).toUri().toString());
-            }
-            if (actor.getTokenArtwork() != null) {
-                definition.setBorder(false);
-                definition.setColor(actor.getTokenArtwork().getColor());
-            }
-            try {
-                TokenArt.draw(gc, definition, 16, 16, 30);
-            } catch (RuntimeException ex) {
-                definition.setImage(null);
-                TokenArt.draw(gc, definition, 16, 16, 30);
-            }
-        }
-    }
-
     // ---------------------------------------------------------------- helpers
 
     private CampaignStore store() {
@@ -1201,13 +797,6 @@ public final class OnlinePlayPanel extends VBox {
 
     static String join(String parent, String name) {
         return parent == null || parent.isEmpty() ? name : parent + "/" + name;
-    }
-
-    private static void addWithParents(Set<String> folders, String folder) {
-        while (!folder.isEmpty()) {
-            folders.add(folder);
-            folder = parentOf(folder);
-        }
     }
 
     private static Label heading(String text) {
@@ -1278,7 +867,7 @@ public final class OnlinePlayPanel extends VBox {
         table.setFixedCellSize(28);
     }
 
-    private static MenuItem item(String text, org.kordamp.ikonli.Ikon icon, Runnable action) {
+    static MenuItem item(String text, org.kordamp.ikonli.Ikon icon, Runnable action) {
         MenuItem item = new MenuItem(text, Icons.icon(icon));
         item.setOnAction(e -> action.run());
         return item;

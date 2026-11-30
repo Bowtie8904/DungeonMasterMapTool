@@ -162,7 +162,8 @@ it('separates loot tools from limited actions while preserving sharing, usage an
   const row = table.querySelectorAll('tbody')[0].querySelectorAll('tr')[0];
   const cells = row.querySelectorAll('td');
   expect(cells).toHaveLength(4);
-  expect(cells[0].text()).toContain('loot');
+  expect(cells[0].text()).toContain('Wondrous item');
+  expect(cells[0].text()).not.toContain('loot');
   const actions = find(row, 'loot-actions')!;
   expect(actions.querySelectorAll('button').map(button => button.text())).toEqual([label]);
   expect(actions.text()).toContain('3/3 per short rest');
@@ -284,15 +285,20 @@ it('marks loot rarity and carried tiers but keeps active equipment names plain',
   }
   await root.querySelectorAll('button').find(button => button.text() === 'Loot')!.click();
   const rows = () => root.querySelectorAll('tr').filter(node => node.querySelectorAll('td').length);
-  expect(rows().slice(0, 4).map(row => grade(row)?.className.match(/inventory-grade-[1-4]/)?.[0]))
-    .toEqual(['inventory-grade-1', 'inventory-grade-2', 'inventory-grade-3', 'inventory-grade-4']);
-  for (const row of rows().slice(4)) {
+  const sorted = ['Duplicate', 'Herb', 'Plain', 'Potion', 'Relic', 'Treasure', 'Treasure', 'Unknown', 'Without rarity'];
+  sorted.forEach((name, i) => expect(rows()[i].text()).toContain(name));
+  const classified = new Map([[2, 'inventory-grade-1'], [3, 'inventory-grade-3'], [4, 'inventory-grade-2'], [5, 'inventory-grade-4']]);
+  for (const [index, expected] of classified) {
+    expect(grade(rows()[index])?.className.match(/inventory-grade-[1-4]/)?.[0]).toBe(expected);
+    expect(grade(rows()[index])?.title).not.toBe('Unclassified rarity');
+  }
+  for (const row of rows().filter((_, i) => !classified.has(i))) {
     expect(grade(row)?.className.split(' ')).toContain('inventory-grade-1');
     expect(grade(row)?.title).toBe('Unclassified rarity');
     expect(grade(row)?.text()).toContain('(Unclassified rarity)');
   }
-  expect(rows()[1].querySelectorAll('img')[0].src).toBe('/item-icons/delapouite/backpack.svg');
-  const toggle = rows()[1].querySelectorAll('button').find(button => button.className === 'loot-description-toggle')!;
+  expect(rows()[4].querySelectorAll('img')[0].src).toBe('/item-icons/delapouite/backpack.svg');
+  const toggle = rows()[4].querySelectorAll('button').find(button => button.className === 'loot-description-toggle')!;
   expect(toggle.ariaLabel).toBe("Show Relic's description (Uncommon rarity)");
   await toggle.click();
   expect(toggle.ariaLabel).toBe("Hide Relic's description (Uncommon rarity)");
@@ -307,8 +313,8 @@ it('marks loot rarity and carried tiers but keeps active equipment names plain',
   changed.mockClear();
   bus.notify(false);
   await Promise.resolve();
-  expect(grade(rows()[1])?.className.split(' ')).toContain('inventory-grade-4');
-  expect(rows()[1].querySelectorAll('button').find(button => button.className === 'loot-description-toggle')?.ariaLabel)
+  expect(grade(rows()[4])?.className.split(' ')).toContain('inventory-grade-4');
+  expect(rows()[4].querySelectorAll('button').find(button => button.className === 'loot-description-toggle')?.ariaLabel)
     .toBe("Hide Relic's description (Legendary rarity)");
   expect(JSON.stringify(c.inventory)).toBe(before);
   expect(changed).not.toHaveBeenCalled();
@@ -436,7 +442,7 @@ it('opens the same Spellcast-trait Hideous Retribution reaction from its card an
   const root = renderSheetView({ character: c, bus, onRoll: roll }) as unknown as Element;
   await root.querySelectorAll('button').find(b => b.text() === 'Domain Cards')!.click();
   expect(root.querySelectorAll('button').some(b => b.text().includes('Successful reaction'))).toBe(false);
-  await root.querySelectorAll('button').find(b => b.text() === 'Hideous Retribution reaction')!.click();
+  await root.querySelectorAll('button').find(b => b.text() === 'Reaction')!.click();
   const submit = async () => {
     await body.querySelectorAll('button').filter(b => b.text() === 'Roll to chat').at(-1)!.click();
     const request = roll.mock.calls.at(-1)![0] as unknown as RollRequest;
@@ -740,7 +746,7 @@ it('shows Background pronouns in the header, synchronizes edits, and handles leg
   let readOnly = false;
   const root = renderSheetView({ character: c, onRoll: () => true, readOnly: () => readOnly }) as unknown as Element;
   const header = () => root.querySelectorAll('p').find(p => p.className === 'name')!.text();
-  const pronouns = () => root.querySelectorAll('input').find(input => input.ariaLabel === 'Pronouns')!;
+  const pronouns = () => root.querySelectorAll('textarea').find(input => input.ariaLabel === 'Pronouns')!;
   expect(header()).toBe('Hero (they/them)');
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'Edit mode')!.click();
   await root.querySelectorAll('button').find(b => b.text() === 'Background')!.click();
@@ -943,7 +949,7 @@ it('commits header and Background names only on blur, preserving other text edit
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'Edit mode')!.click();
   await root.querySelectorAll('button').find(b => b.text() === 'Background')!.click();
   for (const label of ['Character name', 'Name']) {
-    const input = root.querySelectorAll('input').find(input => input.ariaLabel === label)!;
+    const input = [...root.querySelectorAll('input'), ...root.querySelectorAll('textarea')].find(input => input.ariaLabel === label)!;
     const before = JSON.stringify(c);
     changed.mockClear();
     input.listeners.get('blur')?.();
@@ -968,7 +974,7 @@ it('commits header and Background names only on blur, preserving other text edit
     expect(c.description.Name).toBe('Hero');
     expect(changed).toHaveBeenCalledTimes(2);
   }
-  const other = root.querySelectorAll('input').find(input => input.ariaLabel in c.description && input.ariaLabel !== 'Name')!;
+  const other = root.querySelectorAll('textarea').find(input => input.ariaLabel in c.description && input.ariaLabel !== 'Name')!;
   other.value = 'Updated description';
   other.listeners.get('input')?.();
   expect(c.description[other.ariaLabel]).toBe('Updated description');
@@ -1375,10 +1381,10 @@ it('preserves expanded loadout and vault rows after Rune Ward and chat-triggered
     row.listeners.get('toggle')?.();
   }
   changed.mockClear();
-  await root.querySelectorAll('button').find(button => button.text() === 'Infuse Rune Ward trinket')!.click();
+  await root.querySelectorAll('button').find(button => button.text() === 'Infuse trinket')!.click();
   expect(onFeature).toHaveBeenCalledWith('card:Rune Ward', 'infuse', undefined);
   expect(rows().map(row => row.open)).toEqual([true, true, true]);
-  expect(root.querySelectorAll('button').find(button => button.text() === 'Infuse Rune Ward trinket')!.disabled).toBe(true);
+  expect(root.querySelectorAll('button').find(button => button.text() === 'Infuse trinket')!.disabled).toBe(true);
 
   rows()[0].open = false;
   rows()[0].listeners.get('toggle')?.();
@@ -1593,7 +1599,7 @@ it('swaps Codex-Touched with the selected vault card without paying Recall', asy
   c.vault = [card('Replacement', 'Arcana')];
   const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
   await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  await root.querySelectorAll('button').find(button => button.text() === 'Codex-Touched: swap with vault')!.click();
+  await root.querySelectorAll('button').find(button => button.text() === 'Swap with vault')!.click();
   const dialog = body.querySelectorAll('dialog')[0];
   const replacement = dialog.querySelectorAll('button').find(button => button.text() === 'Replacement')!;
   const fourth = c.loadout.pop()!;
