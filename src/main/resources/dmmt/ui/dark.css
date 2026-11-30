@@ -1959,3 +1959,78 @@
     -fx-background-color: #626a77;
     -fx-background-radius: 2;
 }
+.party-dock-chips .party-header {
+    -fx-padding: 5 7 5 6;
+}
+.party-chip-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+}
+.party-chip-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+.party-chips {
+    -fx-padding: 4 5 6 5;
+    -fx-alignment: top-left;
+}
+.party-chip {
+    -fx-padding: 3 2;
+    -fx-background-color: -dm-surface-2;
+    -fx-background-radius: 7;
+    -fx-border-color: -dm-border;
+    -fx-border-radius: 7;
+    -fx-alignment: top-center;
+}
+.party-chip:hover {
+    -fx-background-color: -dm-surface-3;
+    -fx-border-color: -dm-accent;
+}
+.party-chip-name {
+    -fx-text-fill: -dm-text;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+    -fx-text-alignment: center;
+}
+.party-chip-avatar {
+    -fx-alignment: center;
+}
+.party-map-adversaries {
+    -fx-padding: 5 8 7 8;
+    -fx-background-color: -dm-surface;
+    -fx-border-color: -dm-border transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+.party-map-heading {
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+}
+.party-map-adversary-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+}
+.party-map-adversary-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+.party-map-adversary-row {
+    -fx-padding: 3 6;
+    -fx-background-color: -dm-surface-2;
+    -fx-background-radius: 4;
+    -fx-border-color: transparent;
+    -fx-alignment: center-left;
+}
+.party-map-adversary-row:hover {
+    -fx-background-color: -dm-surface-3;
+    -fx-border-color: -dm-accent;
+}
+.party-map-adversary-name {
+    -fx-text-fill: -dm-text;
+    -fx-font-size: 10px;
+}
+.party-map-adversary-hp {
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 9px;
+}

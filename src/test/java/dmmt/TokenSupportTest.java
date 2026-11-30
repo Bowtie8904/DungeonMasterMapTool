@@ -78,6 +78,26 @@ class TokenSupportTest
     }
 
     @Test
+    void restoresAndRemembersOnlyTheLastMapOrTokenTab() throws Exception
+    {
+        onFx(() -> {
+            Fixture f = fixture();
+            set(f.app, "mapLibrary", new dmmt.service.MapLibraryService(temp.resolve("maps"), new ProjectService()));
+            var settings = (dmmt.service.AppSettings)get(f.app, "preferences");
+            settings.put("ui.library.lastTab", "tokens");
+            var sidebar = (javafx.scene.layout.VBox)invoke(f.app, "createLibrarySidebar");
+            assertSame(get(f.app, "tokenBrowser"), sidebar.getChildren().get(1));
+
+            ((javafx.scene.control.ToggleButton)get(f.app, "sessionToggle")).fire();
+            assertEquals("tokens", settings.get("ui.library.lastTab", null));
+            ((javafx.scene.control.ToggleButton)get(f.app, "mapBrowserToggle")).fire();
+            assertEquals("maps", settings.get("ui.library.lastTab", null));
+            ((javafx.scene.control.ToggleButton)get(f.app, "tokenBrowserToggle")).fire();
+            assertEquals("tokens", settings.get("ui.library.lastTab", null));
+        });
+    }
+
+    @Test
     void adversaryLibraryPlacementNeedsNoCampaignAndCreatesIndependentPersistedEncounters() throws Exception
     {
         onFx(() -> {

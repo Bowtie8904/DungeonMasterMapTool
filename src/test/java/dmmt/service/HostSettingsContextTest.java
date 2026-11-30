@@ -46,6 +46,24 @@ class HostSettingsContextTest {
     }
 
     @Test
+    void partyDensityAndLastLibraryTabRemainClientLocal() {
+        AppSettings settings = localSettings();
+        settings.put("ui.party.density", "chips");
+        settings.put("ui.library.lastTab", "tokens");
+        assertFalse(settings.sharedValues().containsKey("ui.party.density"));
+        assertFalse(settings.sharedValues().containsKey("ui.library.lastTab"));
+        try (var context = settings.useHostSettings(snapshot(1, "ui.party.density", "rows"),
+                edit -> fail("Sidebar preferences must not send a remote edit"))) {
+            assertEquals("chips", settings.get("ui.party.density", "rows"));
+            assertEquals("tokens", settings.get("ui.library.lastTab", "maps"));
+            settings.put("ui.party.density", "rows");
+            settings.put("ui.library.lastTab", "maps");
+            assertEquals("rows", settings.get("ui.party.density", "chips"));
+            assertEquals("maps", settings.get("ui.library.lastTab", "tokens"));
+        }
+    }
+
+    @Test
     void dialogEditRetainsItsOriginalHostRevisionAndCannotEscapeItsContext() throws Exception {
         var settings = localSettings();
         byte[] local = Files.readAllBytes(settings.getFile());

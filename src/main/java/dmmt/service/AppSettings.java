@@ -142,7 +142,7 @@ public final class AppSettings {
 
     private static final Set<String> CLIENT_LOCAL_KEYS = Set.of("import.lastDirectory", "audio.lastDirectory",
             "ui.chat.secretRoll", "ui.party.collapsed", "ui.party.showDisabled", "ui.party.height",
-            "online.lastCampaign", "online.restoreLastCampaign");
+            "ui.party.density", "ui.library.lastTab", "online.lastCampaign", "online.restoreLastCampaign");
 
     private static final class SharedMetadata {
         private static final Map<String, Entry> ENTRIES = entries();
@@ -973,6 +973,8 @@ public final class AppSettings {
                 new Entry("ui.party.collapsed", "false", "Collapse the Online Play party list in the sidebar to its header (true/false; local only)."),
                 new Entry("ui.party.showDisabled", "false", "List disabled actors in the Online Play party list (true/false; local only)."),
                 new Entry("ui.party.height", "0", "Height in pixels of the Online Play party list; 0 fits it to its actors (managed by the app; local only)."),
+                new Entry("ui.party.density", "rows", "Party list layout density: rows or chips (managed by the app; local only)."),
+                new Entry("ui.library.lastTab", "maps", "Last selected library tab, maps or tokens (managed by the app; local only)."),
                 new Entry("online.lastCampaign", "", "Id of the last selected Online Play campaign (managed by the app; local only)."),
                 new Entry("online.restoreLastCampaign", "true", "Restore the last Online Play campaign at startup (managed by the app; local only)."),
                 new Entry("ui.performanceMode", "false", "Performance mode for slow machines (true/false); see the Performance mode section."),

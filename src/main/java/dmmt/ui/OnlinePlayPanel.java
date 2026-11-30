@@ -39,10 +39,26 @@ import java.util.function.Function;
 public final class OnlinePlayPanel extends VBox {
     private static final Log LOG = Log.of(OnlinePlayPanel.class);
 
+    public record MapAdversary(String tokenId, String name, int markedHp, int maxHp, boolean dead) { }
+
     /** Map-level actions the panel cannot do on its own. */
     public interface Actions {
         void placeActor(Campaign campaign, Campaign.Actor actor);
         void openSheet(Campaign campaign, Campaign.Actor actor);
+
+        default void locateOrPlaceActor(Campaign campaign, Campaign.Actor actor) {
+            placeActor(campaign, actor);
+        }
+
+        default void selectActorToken(Campaign campaign, Campaign.Actor actor) { }
+
+        default List<MapAdversary> mapAdversaries() {
+            return List.of();
+        }
+
+        default void locateToken(String tokenId) { }
+
+        default void mapAdversariesChanged() { }
 
         /** Number of actor tokens on the open map that belong to another campaign. */
         int foreignActorTokens(Campaign campaign);

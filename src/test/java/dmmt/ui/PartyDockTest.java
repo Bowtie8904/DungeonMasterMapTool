@@ -10,10 +10,13 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import javafx.scene.input.KeyCode;
 
 class PartyDockTest {
     @TempDir Path temp;
@@ -61,6 +64,65 @@ class PartyDockTest {
             assertEquals("Your only actor is disabled.", dock.emptyMessage());
             dock.showDisabledToggle().fire();
             assertEquals(List.of("Disabled hero"), dock.listedActorNames());
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(15, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void chipsDensityAndNumberShortcutsActivateListedActors() throws Exception {
+        FutureTask<Void> task = new FutureTask<>(() -> {
+            Campaign campaign = Campaign.builder().name("Test").actors(List.of(
+                    Campaign.Actor.builder().id("a").name("Aster").build(),
+                    Campaign.Actor.builder().id("b").name("Bramble").build())).build();
+            AtomicInteger located = new AtomicInteger();
+            OnlinePlayPanel.Actions actions = new OnlinePlayPanel.Actions() {
+                @Override public void placeActor(Campaign c, Campaign.Actor actor) { }
+                @Override public void openSheet(Campaign c, Campaign.Actor actor) { }
+                @Override public int foreignActorTokens(Campaign c) { return 0; }
+                @Override public void removeForeignActorTokens(Campaign c) { }
+                @Override public void locateOrPlaceActor(Campaign c, Campaign.Actor actor) {
+                    located.set(actor.getName().equals("Aster") ? 1 : 2);
+                }
+            };
+            PartyDock dock = new PartyDock(new OnlineSessionController(temp, null), actions, () -> campaign, () -> { });
+
+            assertEquals(1, PartyDock.shortcutNumber(KeyCode.DIGIT1));
+            assertEquals(9, PartyDock.shortcutNumber(KeyCode.NUMPAD9));
+            assertEquals(0, PartyDock.shortcutNumber(KeyCode.A));
+            assertTrue(dock.activateNumberShortcut(1));
+            assertEquals(1, located.get());
+
+            dock.densityProperty().set(PartyDock.Density.CHIPS);
+            assertEquals(2, dock.chipCount());
+            assertFalse(dock.activateNumberShortcut(3));
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(15, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void listsAndLocatesAdversariesOnTheCurrentMapWithoutACampaign() throws Exception {
+        FutureTask<Void> task = new FutureTask<>(() -> {
+            AtomicReference<String> located = new AtomicReference<>();
+            OnlinePlayPanel.Actions actions = new OnlinePlayPanel.Actions() {
+                @Override public void placeActor(Campaign c, Campaign.Actor actor) { }
+                @Override public void openSheet(Campaign c, Campaign.Actor actor) { }
+                @Override public int foreignActorTokens(Campaign c) { return 0; }
+                @Override public void removeForeignActorTokens(Campaign c) { }
+                @Override public List<OnlinePlayPanel.MapAdversary> mapAdversaries() {
+                    return List.of(new OnlinePlayPanel.MapAdversary("token-1", "Goblin", 2, 5, false));
+                }
+                @Override public void locateToken(String tokenId) { located.set(tokenId); }
+            };
+            PartyDock dock = new PartyDock(new OnlineSessionController(temp, null), actions, () -> null, () -> { });
+
+            assertTrue(dock.hasMapAdversaries());
+            assertEquals(1, dock.mapAdversaryCount());
+            dock.mapAdversaryButton(0).fire();
+            assertEquals("token-1", located.get());
             return null;
         });
         Platform.runLater(task);
