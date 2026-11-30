@@ -373,7 +373,7 @@ Maximum number of dice in a single player roll.
 
 **Default:** `5`. **Range:** `1` to `100`. **Applies:** Live.
 
-Failed logins per IP address and per player before a temporary lockout.
+Failed logins per IP address and per player before a temporary lockout. Behind a local tunnel such as cloudflared, the client address from the `CF-Connecting-IP` header is used, so one visitor's failures do not lock out everyone else.
 
 **Keywords:** online, login, rate limit, lockout.
 

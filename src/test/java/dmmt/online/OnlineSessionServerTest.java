@@ -8765,6 +8765,32 @@ class OnlineSessionServerTest {
     }
 
     @Test
+    void tunnelledLoginFailuresAreLimitedPerCloudflareClient() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            assertEquals(401, tunnelLogin("unknown-player", "nope", "203.0.113.7").statusCode());
+        }
+        assertEquals(429, tunnelLogin(playerId(), "secret", "203.0.113.7").statusCode());
+        assertEquals(200, tunnelLogin(playerId(), "secret", "198.51.100.4").statusCode());
+    }
+
+    @Test
+    void cloudflareClientAddressIsTrustedOnlyFromLoopback() {
+        assertEquals("cf:2001:db8::1", OnlineSessionServer.loginClientAddress("127.0.0.1", " 2001:DB8::1 "));
+        assertEquals("cf:203.0.113.7", OnlineSessionServer.loginClientAddress("0:0:0:0:0:0:0:1", "203.0.113.7"));
+        assertEquals("192.168.1.20", OnlineSessionServer.loginClientAddress("192.168.1.20", "203.0.113.7"));
+        assertEquals("127.0.0.1", OnlineSessionServer.loginClientAddress("127.0.0.1", null));
+        assertEquals("127.0.0.1", OnlineSessionServer.loginClientAddress("127.0.0.1", "not an ip"));
+    }
+
+    private HttpResponse<String> tunnelLogin(String player, String password, String clientIp) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/login"))
+                .header("CF-Connecting-IP", clientIp)
+                .POST(HttpRequest.BodyPublishers.ofString(
+                        "{\"playerId\":\"" + player + "\",\"password\":\"" + password + "\"}")).build();
+        return http.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
     void unauthenticatedSocketIsRefused() {
         assertThrows(Exception.class, () -> connect("dmmt_online=bogus", new Inbox()));
     }

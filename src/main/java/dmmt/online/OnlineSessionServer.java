@@ -1218,6 +1218,27 @@ public final class OnlineSessionServer {
         json(ctx, 200, body);
     }
 
+    /**
+     * Address used for login rate limiting. A local tunnel such as cloudflared makes every request arrive from
+     * loopback, so the client address Cloudflare reports is trusted only on loopback connections.
+     */
+    static String loginClientAddress(String remoteAddr, String cfConnectingIp) {
+        String remote = remoteAddr == null ? "" : remoteAddr;
+        if (!isLoopbackLiteral(remote) || cfConnectingIp == null) {
+            return remote;
+        }
+        String forwarded = cfConnectingIp.strip();
+        if (forwarded.isEmpty() || forwarded.length() > 45 || !forwarded.matches("[0-9A-Fa-f:.]+")) {
+            return remote;
+        }
+        return "cf:" + forwarded.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static boolean isLoopbackLiteral(String address) {
+        String a = address.startsWith("[") && address.endsWith("]") ? address.substring(1, address.length() - 1) : address;
+        return a.startsWith("127.") || a.equals("::1") || a.equals("0:0:0:0:0:0:0:1") || a.startsWith("::ffff:127.");
+    }
+
     private void handleLogin(Context ctx) {
         JsonNode body;
         try {
@@ -1228,7 +1249,7 @@ public final class OnlineSessionServer {
         }
         String playerId = body.path("playerId").asText("");
         String password = body.path("password").asText("");
-        String ipKey = "ip:" + ctx.ip();
+        String ipKey = "ip:" + loginClientAddress(ctx.req().getRemoteAddr(), ctx.header("CF-Connecting-IP"));
         String playerKey = "player:" + playerId;
         long wait = Math.max(limiter.retryAfterSeconds(ipKey), limiter.retryAfterSeconds(playerKey));
         if (wait > 0) {
