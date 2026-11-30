@@ -2,7 +2,7 @@
 
 Online Play lets the DM host a browser session for players. It is separate from DM Link, which lets another DM control the desktop app over a LAN.
 
-1. In the desktop app, open **Online Play** and start a session.
+1. In the desktop app, open the **Online Play** tab (globe icon at the right of the left sidebar tabs) and start a session.
 2. Create player accounts and share the session address with your group. Use a password for every account that can be reached by other people; passwordless accounts can be claimed by anyone who can reach the session.
 3. Stop the session when the game is over. The server does not start until you explicitly start it.
 

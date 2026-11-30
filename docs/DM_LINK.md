@@ -1,6 +1,6 @@
 # DM Link (LAN remote control)
 
-Open the **DM Link** tab (formerly "Session") in the left sidebar (next to Tokens; hideable via Settings > DM controls tabs) to control a host PC (A) from another PC (B) running the
+Open the **DM Link** tab (network icon at the right of the left sidebar tabs, formerly "Session"; hideable via Settings > DM controls tabs) to control a host PC (A) from another PC (B) running the
 same remote compatibility version. Both use the normal DM interface, with independent cameras, tools and
 selections. Completed edits, shared Undo/Redo, map/token libraries and settings synchronize; there is
 no video streaming and unfinished drawing previews stay local. Player windows and all audio output

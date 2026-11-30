@@ -224,6 +224,10 @@
     -fx-text-fill: -dm-accent;
 }
 
+.library-tabs .library-icon-tab {
+    -fx-padding: 7 10;
+}
+
 .condition-icon-choice {
     -fx-background-color: #252a32;
     -fx-background-radius: 6;

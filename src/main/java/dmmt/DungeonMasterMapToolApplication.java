@@ -82,6 +82,8 @@ import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Menu;
@@ -3278,10 +3280,17 @@ public class DungeonMasterMapToolApplication extends Application {
         onlineToggle.setToggleGroup(libraryTabs);
         mapBrowserToggle.setSelected(true);
         HBox tabs = new HBox(mapBrowserToggle, tokenBrowserToggle, sessionToggle, onlineToggle);
-        for (ToggleButton tab : List.of(mapBrowserToggle, tokenBrowserToggle, sessionToggle, onlineToggle)) {
+        for (ToggleButton tab : List.of(mapBrowserToggle, tokenBrowserToggle)) {
             tab.setMaxWidth(Double.MAX_VALUE);
             tab.setMinWidth(Region.USE_PREF_SIZE);
             HBox.setHgrow(tab, Priority.ALWAYS);
+        }
+        sessionToggle.setTooltip(new Tooltip("DM Link: let another DM control this app over the LAN"));
+        onlineToggle.setTooltip(new Tooltip("Online Play: campaigns, players and the browser session"));
+        for (ToggleButton tab : List.of(sessionToggle, onlineToggle)) {
+            tab.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            tab.getStyleClass().add("library-icon-tab");
+            tab.setMinWidth(Region.USE_PREF_SIZE);
         }
         tabs.getStyleClass().add("library-tabs");
         librarySidebar = new VBox(tabs, mapBrowser);
