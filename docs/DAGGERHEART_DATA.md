@@ -1,7 +1,7 @@
 # Daggerheart data format
 
 `dmmap-daggerheart/*.json` is the maintained Daggerheart catalog and source of truth. Edit these files directly
-when correcting data or adding entries, or use **DM Compendium > Edit JSON catalogs**; there is no converter or source-export dependency. The folder is configured
+when correcting data or adding entries; there is no in-app catalog editor, converter or source-export dependency. The folder is configured
 with `online.daggerheartDirectory`. The host serves it at `GET /api/compendium` and
 `GET /api/compendium/{category}`.
 
@@ -12,11 +12,11 @@ folder beside their settings file, or an explicit `online.daggerheartDirectory` 
 
 Each file: `{ "format": "dmmap-daggerheart", "version": 1, "category", "label", "entries": [] }`.
 
-The live version-1 automation model and editor are described below. The [Daggerheart automation v2 contract](AUTOMATION_V2.md)
+The live version-1 automation model is described below. The [Daggerheart automation v2 contract](AUTOMATION_V2.md)
 and its [technical schema reference](AUTOMATION_V2_SCHEMA.md) define the separate v2 JSON Schema, strict TypeScript validator and conservative v1 converter, plus the migration backlog.
 These foundation APIs are not wired into the current browser/host loaders: keep maintained catalogs at version 1.
 Unsupported or ambiguous legacy automation is rejected by the converter rather than approximated; no saved-state,
-feature, editor or protocol migration is implied by the schema.
+feature or protocol migration is implied by the schema.
 
 | File | Notable entry fields |
 |---|---|
@@ -83,14 +83,14 @@ the class feature's `unarmedWeapon` automation and requires no other active weap
 
 ## Item artwork
 
-Catalog entries accept optional `image` metadata, editable in the guided editor's **Overview** tab:
+Catalog entries accept optional `image` metadata:
 
 ```json
 { "id": "example", "name": "Example", "image": "/item-icons/lorc/standing-potion.svg" }
 ```
 
 Choose an existing bundled icon from `web\public\item-icons\<author>\<name>.svg`.
-The editor validates the path and bundled resource; remove the field or leave it empty for no artwork.
+Catalog validation checks the path and bundled resource; remove the field or leave it empty for no artwork.
 Only `/item-icons/<author>/<name>.svg` paths with lowercase letters, digits and hyphens are accepted:
 no external URLs, filesystem paths, SVG markup or traversal. To bundle additional icons, copy the
 selected SVGs into that public folder, update its attribution, rebuild `web`, and run `mvn process-resources`.
@@ -98,8 +98,8 @@ Icons are served locally and work offline in both embedded desktop views and pla
 
 Every maintained armor, weapon, item and consumable has an explicitly selected icon. Related weapon
 tiers and potion families share silhouettes; poisons and distinct item/equipment subcategories use
-different artwork. Icons appear beside names in Equipment, Loot, compendium rows/details, editor
-previews and shared/transfer chat cards, including native desktop chat. Existing catalog-linked
+different artwork. Icons appear beside names in Equipment, Loot, compendium rows/details and shared/transfer
+chat cards, including native desktop chat. Existing catalog-linked
 characters refresh artwork without resetting quantities or mechanics; custom items remain independent.
 Image-less inventory items, including imports and previously saved items, use a type-based default in
 Loot and browser shared/transfer cards without changing their saved data. Invalid explicit artwork remains
@@ -120,36 +120,43 @@ modifiers. The metadata enables combined display and reversal on removal; return
 zero removes the effect. It appears in the sheet Effects tab, not the map overlay. Older hosts retain the
 authoritative base values and existing Armor modifier; no compatibility-version change is required.
 
-## Guided DM editor and live catalog links
+## Editing catalogs, compendium copies and live catalog links
 
-While hosting, the DM compendium's **Edit JSON catalogs** view edits all nine files above, including automation,
-features and grimoire spells. In the DM compendium, the copy button on armor, weapons, consumables and items rows opens a flat
-customize-copy dialog (name, descriptions, numbers, dice) and saves the copy with a generated id and `variantOf: <base id>`;
+Edit the JSON files directly with a text editor; the app has no general catalog editor. While hosting, the DM
+compendium checks the catalog revision every few seconds and reloads after a direct edit. Keep each entry's `id`
+stable: sheets saved since an entry was added link it by ID (older unlinked copies match its exact name), so
+changing an ID detaches existing copies.
+
+In the DM compendium, the copy button on armor, weapons, consumables and items rows opens a flat
+customize-copy dialog (name, descriptions, numbers, dice) and appends the copy with a generated id and `variantOf: <base id>`;
 effect names it creates get a " (New name)" suffix (hidden in the UI) so its buffs stack separately from the base item's.
-It is a snapshot of the base. In the JSON editor, select an entry or use **New entry** / **Duplicate as new**. Plain-language field
-help explains scope, costs and limits. **Overview** holds identity, category statistics and a live formatted preview;
-**Features** presents named features/spells in a list with a dedicated editor. **Automation** selects entry-wide
-or feature/spell-owned rules and presents cards with focused activation, conditions, effects and costs/limits.
-**Advanced** holds uncommon entry fields and custom keys. Deeper groups open breadcrumb-addressable panels,
-not nested accordions. Save/draft status remain outside the scrollable content, and same-panel structural edits
-retain scroll position. Typed inputs, optional-field pickers and ordered-list controls edit the existing structure
-without requiring JSON syntax. List templates come from maintained rules;
-review their IDs, labels, prerequisites and costs rather than treating a copied example as a new mechanic.
-Action effects also offer **Add effect** presets for restoring tracks, gaining/spending Hope, changing a custom
-resource or applying a modifier effect; edit their amounts, pool IDs and durations to match the intended rule.
-Custom resource-map keys are supported, but an arbitrary field name does not invent runtime behavior.
+It is a snapshot of the base. Customize copy is append-only: `GET/PUT /api/dm/catalog/{category}` serves only those four
+catalogs, rejects requests that name an existing entry, requires `variantOf` to name an existing entry, checks the file's
+content revision and replaces the file atomically. Other entries, file metadata, unknown fields and formatting are preserved.
+Player cookies and character-sheet DM grants cannot authorize it; it requires the loopback DM-compendium capability.
 
-The compendium and editor explicitly theme all input types, feature text areas, dropdowns and placeholders,
+The compendium and customize-copy dialog explicitly theme all input types, text areas, dropdowns and placeholders,
 including disabled fields, with contrasting light text on dark backgrounds in both browsers and the embedded DM view.
 
-**Save to JSON** updates the actual configured file with validation, a content-revision check and atomic replacement.
-It preserves other entries, file metadata and unknown fields. Existing entry IDs are immutable; new IDs must be
-unique. Names must be unique within a category (subclass stages may share a name). Failed saves keep the draft.
-**Reload file**, navigation and closing protect unsaved work. Player cookies and character-sheet DM grants cannot
-authorize catalog edits: `GET/PUT /api/dm/catalog/{category}` requires the loopback DM-compendium capability.
+### Catalog validation
 
-Catalog writes emit an additive `catalogChanged` notification. Browser/DM compendiums reload their caches;
-open sheets flush pending player edits and request current rules. The host also resolves rules on sheet reads,
+The host loads catalog files directly; nothing is converted. A file that is not valid JSON, is larger than 8 MB or lacks
+an `entries` list cannot be used: sheet loads, saves and catalog-backed feature actions fail with an error naming the file and, for
+JSON syntax, its line and column. Fix the file and reload. Other validation problems do not block loading; the host logs
+`Catalog validation warning:` with the file, entry index, ID, name and field path, for example
+`items.json entries[3] (id "torch", name "Torch"): automation.uses.max must be a whole number between 1 and 1000.`
+Customize copy rejects the same problems before writing. To check every maintained catalog, run
+`mvn "-Dtest=CatalogFilesTest" test` from the project root.
+
+Validation requires the envelope fields above, entry IDs of 1-128 letters, digits, underscores or hyphens, unique IDs,
+and names unique within a category (subclass stages may share a name). It also checks each category's required statistics,
+bundled `image` paths, `tokenLightSettings`, list-shaped rule fields, action/resource IDs and labels, and `uses` limits.
+
+### Live catalog links
+
+Customize-copy writes emit an additive `catalogChanged` notification. Browser/DM compendiums reload their caches;
+open sheets flush pending player edits and request current rules. Direct file edits do not send this notification;
+reload open sheets to apply them. The host also resolves rules on sheet reads,
 saves and authoritative feature actions, so closed/offline sheets use current JSON after reopening/restarting.
 Sheet reads project the latest rules without rewriting character files. On the next save, unchanged
 catalog-backed class/heritage features and domain-card text, automation and grimoire spells are stored as
@@ -163,11 +170,13 @@ and notes remain intact. Class starting values and `automation.creation` grants 
 
 Optional sheet `catalog: {category, id, values, featureId?}` links retain the last catalog-owned field values.
 Only unchanged catalog-owned values are replaced, preserving manual overrides. Legacy sheets match exact
-equipment/card names or learned feature names and sources. Custom inventory is excluded. The editor retains
-an internal `_editorOriginal` entry snapshot to refresh legacy copies and resolve renames, and assigns hidden
-`_catalogFeatureId` identities to feature/spell blocks so ordered-list edits do not change a learned block's identity.
-Do not edit these internal fields by hand. Entry/feature renames keep linked counters; fields such as
-`requiresFeature` that explicitly reference a feature name still need their exact references updated.
+equipment/card names or learned feature names and sources. Custom inventory is excluded. Some maintained entries
+still carry internal fields written by the removed in-app editor: an `_editorOriginal` entry snapshot that refreshes
+legacy copies and resolves renames, and hidden `_catalogFeatureId` feature/spell identities. They are still honored;
+do not edit them by hand, and keep each `_catalogFeatureId` with its feature when moving it. A feature without one is
+identified by its entry ID, list position and name, so renaming or reordering it detaches learned copies on existing
+sheets; edit text and automation in place and add new features at the end of the list. Entry renames keep linked
+counters; fields such as `requiresFeature` that explicitly reference a feature name still need their exact references updated.
 
 No new setting or rail tool is introduced: hide/open access remains `online.compendium`, including the local API.
 The optional notification and sheet metadata are backward-compatible; neither Online Play nor DM Link compatibility
@@ -699,7 +708,7 @@ Actions, roll options, roll triggers, mitigation options and feature `automation
 (`button`, `blocked`, `chatButton`, `roll`, `reportTitle`, `report`, `name`, `option`, `optionNote`, `applied`) with `{placeholder}`
 templates that change displayed wording only; costs are always appended by the app. See the README section
 "Configurable automation texts" for the field and placeholder tables. Unknown fields or placeholders are logged as
-warnings (host) and shown after saving in the catalog editor; they never block loading.
+host warnings; they never block loading.
 
 ```json
 {

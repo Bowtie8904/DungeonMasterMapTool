@@ -70,7 +70,7 @@ final class SheetReferences {
                 int index = 0;
                 for (JsonNode feature : entry.path("features")) {
                     boolean match = link.has("featureId")
-                            ? link.path("featureId").asText().equals(CatalogEditor.featureId(entry, feature, "features", index))
+                            ? link.path("featureId").asText().equals(CatalogFiles.featureId(entry, feature, "features", index))
                             : link.path("feature").asInt(-1) == index;
                     if (match) { definition = feature; break; }
                     index++;

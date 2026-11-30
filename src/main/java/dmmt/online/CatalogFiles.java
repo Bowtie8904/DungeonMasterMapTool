@@ -1,0 +1,369 @@
+package dmmt.online;
+
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.core.JsonLocation;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.core.util.DefaultIndenter;
+import com.fasterxml.jackson.core.util.DefaultPrettyPrinter;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.logging.Logger;
+
+/**
+ * The maintained Daggerheart catalog files: reading, validation with file/entry context, learned-feature
+ * identities and the append-only path behind the compendium's "Customize copy". Existing entries are
+ * edited directly in the JSON files, never rewritten by the app.
+ */
+final class CatalogFiles {
+    static final List<String> CATEGORIES = List.of("ancestries", "armor", "classes", "communities",
+            "consumables", "domain-cards", "items", "transformations", "weapons");
+    /** Categories whose compendium rows offer "Customize copy". */
+    static final List<String> COPY_CATEGORIES = List.of("armor", "weapons", "consumables", "items");
+    static final int MAX_BYTES = 8 * 1024 * 1024;
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Logger LOG = Logger.getLogger(CatalogFiles.class.getName());
+
+    private CatalogFiles() { }
+
+    record Document(ObjectNode file, String revision, byte[] bytes) {
+        Document(ObjectNode file, String revision) { this(file, revision, new byte[0]); }
+    }
+
+    static final class Rejected extends IllegalArgumentException {
+        private final int status;
+        Rejected(int status, String message) { super(message); this.status = status; }
+        int status() { return status; }
+    }
+
+    /** Pretty printer that mimics compact hand-written JSON: "key": value and [] / {} for empty containers. */
+    private static final class CatalogPrinter extends DefaultPrettyPrinter {
+        CatalogPrinter(String indent, String linefeed) {
+            DefaultIndenter indenter = new DefaultIndenter(indent, linefeed);
+            indentArraysWith(indenter);
+            indentObjectsWith(indenter);
+        }
+
+        private CatalogPrinter(CatalogPrinter base) { super(base); }
+
+        @Override public DefaultPrettyPrinter createInstance() { return new CatalogPrinter(this); }
+
+        @Override public void writeObjectFieldValueSeparator(JsonGenerator g) throws IOException { g.writeRaw(": "); }
+
+        @Override public void writeEndArray(JsonGenerator g, int values) throws IOException {
+            if (values == 0) { _nesting--; g.writeRaw(']'); } else super.writeEndArray(g, values);
+        }
+
+        @Override public void writeEndObject(JsonGenerator g, int fields) throws IOException {
+            if (fields == 0) { _nesting--; g.writeRaw('}'); } else super.writeEndObject(g, fields);
+        }
+    }
+
+    private static Path path(Path directory, String category) {
+        if (directory == null) throw new Rejected(404, "Configure the Daggerheart data directory first.");
+        if (!CATEGORIES.contains(category)) throw new Rejected(404, "Unknown Daggerheart catalog.");
+        return directory.resolve(category + ".json");
+    }
+
+    static Document read(Path directory, String category) throws IOException {
+        Path path = path(directory, category);
+        String name = category + ".json";
+        if (!Files.isRegularFile(path))
+            throw new Rejected(404, name + " is missing. Restore it in the configured Daggerheart data folder.");
+        if (Files.size(path) > MAX_BYTES) throw new Rejected(413, tooLarge(name));
+        byte[] bytes = Files.readAllBytes(path);
+        return new Document(parse(name, bytes), CampaignStore.sha256(bytes), bytes);
+    }
+
+    /** Parses one catalog file; a malformed file is reported with its name and JSON position. */
+    static ObjectNode parse(String name, byte[] bytes) throws IOException {
+        try {
+            return requireEnvelope(name, MAPPER.readTree(bytes));
+        } catch (JsonProcessingException e) {
+            throw new Rejected(400, syntaxError(name, e));
+        }
+    }
+
+    static String syntaxError(String name, JsonProcessingException e) {
+        JsonLocation location = e.getLocation();
+        String where = location == null || location.getLineNr() < 1 ? ""
+                : " at line " + location.getLineNr() + ", column " + location.getColumnNr();
+        return name + " is not valid JSON" + where + ": " + e.getOriginalMessage() + ". Fix the file, then reload.";
+    }
+
+    static ObjectNode requireEnvelope(String name, JsonNode file) {
+        if (!(file instanceof ObjectNode object) || !file.path("entries").isArray())
+            throw new Rejected(400, name + " must be a JSON object with an \"entries\" list.");
+        return object;
+    }
+
+    static String tooLarge(String name) {
+        return name + " exceeds the " + MAX_BYTES / (1024 * 1024) + " MB catalog size limit.";
+    }
+
+    /** Reads a catalog that offers "Customize copy"; other catalogs are only edited as files. */
+    static Document readCopyable(Path directory, String category) throws IOException {
+        if (CATEGORIES.contains(category) && !COPY_CATEGORIES.contains(category))
+            throw new Rejected(404, "Only armor, weapons, consumables and items offer Customize copy. Edit "
+                    + category + ".json directly.");
+        return read(directory, category);
+    }
+
+    /** Appends a customized copy of an existing entry. Existing entries are never rewritten. */
+    static synchronized Document appendCopy(Path directory, String category, String revision,
+                                            ObjectNode entry) throws IOException {
+        Document before = readCopyable(directory, category);
+        String name = category + ".json";
+        if (!before.revision().equals(revision))
+            throw new Rejected(409, name + " changed since this copy was started. Reload the compendium, then customize the copy again.");
+        String base = entry.path("variantOf").asText();
+        boolean found = false;
+        for (JsonNode existing : before.file().path("entries"))
+            found |= !base.isBlank() && base.equals(existing.path("id").asText());
+        if (!found)
+            throw new Rejected(400, "A customized copy must name an existing " + name + " entry ID in variantOf.");
+        ObjectNode file = before.file().deepCopy();
+        ObjectNode saved = entry.deepCopy();
+        saved.remove("_editorOriginal");
+        file.withArray("entries").add(saved);
+        validate(file, category);
+        for (String problem : TextTemplates.diagnostics(name, saved)) LOG.warning("Catalog text warning: " + problem);
+        byte[] bytes = append(before.bytes(), saved, file);
+        if (bytes.length > MAX_BYTES) throw new Rejected(413, tooLarge(name));
+        Path target = path(directory, category);
+        Path temporary = Files.createTempFile(target.getParent(), category + "-", ".tmp");
+        try {
+            Files.write(temporary, bytes);
+            // Recheck after validation/staging so external edits are not knowingly overwritten.
+            if (!CampaignStore.sha256(Files.readAllBytes(target)).equals(revision))
+                throw new Rejected(409, name + " changed while the copy was being saved. Reload the compendium before retrying.");
+            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+        return new Document(file, CampaignStore.sha256(bytes));
+    }
+
+    /** Appends one entry inside the original text so the rest of the file keeps its formatting. */
+    private static byte[] append(byte[] original, ObjectNode saved, ObjectNode expected) throws IOException {
+        try {
+            String text = new String(original, StandardCharsets.UTF_8);
+            List<int[]> spans = entrySpans(text);
+            if (spans.isEmpty()) return fullWrite(expected);
+            int first = spans.get(0)[0];
+            int lineStart = text.lastIndexOf('\n', first) + 1;
+            String lead = text.substring(lineStart, first);
+            if (!lead.isBlank()) return fullWrite(expected);
+            String linefeed = text.contains("\r\n") ? "\r\n" : "\n";
+            int unitLength = Math.max(1, lead.replace("\t", "").length() == 0 ? 1 : lead.length() / 2);
+            String unit = lead.contains("\t") ? "\t" : " ".repeat(unitLength);
+            String body = MAPPER.writer(new CatalogPrinter(unit, linefeed)).writeValueAsString(saved)
+                    .replace(linefeed, linefeed + lead);
+            int end = spans.get(spans.size() - 1)[1];
+            String result = text.substring(0, end) + "," + linefeed + lead + body + text.substring(end);
+            byte[] bytes = result.getBytes(StandardCharsets.UTF_8);
+            return MAPPER.readTree(bytes).equals(expected) ? bytes : fullWrite(expected);
+        } catch (IOException | RuntimeException ex) {
+            return fullWrite(expected);
+        }
+    }
+
+    private static byte[] fullWrite(ObjectNode file) throws IOException {
+        return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsBytes(file);
+    }
+
+    /** Character offsets [start, end) of each element of the top-level "entries" array. */
+    private static List<int[]> entrySpans(String text) throws IOException {
+        List<int[]> spans = new ArrayList<>();
+        try (JsonParser parser = MAPPER.getFactory().createParser(text)) {
+            if (parser.nextToken() != JsonToken.START_OBJECT) return spans;
+            while (parser.nextToken() == JsonToken.FIELD_NAME) {
+                boolean entries = "entries".equals(parser.getCurrentName());
+                JsonToken value = parser.nextToken();
+                if (entries && value == JsonToken.START_ARRAY) {
+                    while (parser.nextToken() != JsonToken.END_ARRAY) {
+                        int start = (int) parser.getTokenLocation().getCharOffset();
+                        parser.skipChildren();
+                        spans.add(new int[]{start, (int) parser.getCurrentLocation().getCharOffset()});
+                    }
+                    return spans;
+                }
+                parser.skipChildren();
+            }
+        }
+        return spans;
+    }
+
+    /**
+     * Stable learned-feature identity: an explicit {@code _catalogFeatureId}, otherwise derived from the entry ID,
+     * list, position and feature name.
+     */
+    static String featureId(JsonNode entry, JsonNode feature, String field, int index) {
+        String id = feature.path("_catalogFeatureId").asText();
+        return id.isBlank() ? UUID.nameUUIDFromBytes((entry.path("id").asText() + ":" + field + ":" + index
+                + ":" + feature.path("name").asText()).getBytes(StandardCharsets.UTF_8)).toString() : id;
+    }
+
+    /** Validates one catalog file; errors name the file, entry index/ID/name and field path. */
+    static void validate(ObjectNode file, String category) {
+        String name = category + ".json";
+        if (!"dmmap-daggerheart".equals(file.path("format").asText()) || file.path("version").asInt() != 1
+                || !category.equals(file.path("category").asText()))
+            throw new Rejected(400, name + ": expected \"format\": \"dmmap-daggerheart\", \"version\": 1 and \"category\": \""
+                    + category + "\".");
+        if (!file.path("entries").isArray()) throw new Rejected(400, name + ": \"entries\" must be a list.");
+        Set<String> ids = new HashSet<>();
+        Set<String> names = new HashSet<>();
+        int index = 0;
+        for (JsonNode entry : file.path("entries")) {
+            try {
+                validateEntry(entry, category, ids, names);
+            } catch (Rejected e) {
+                throw new Rejected(e.status(), describe(name, index, entry) + ": " + e.getMessage());
+            }
+            index++;
+        }
+    }
+
+    private static String describe(String name, int index, JsonNode entry) {
+        List<String> identity = new ArrayList<>();
+        for (String key : List.of("id", "name"))
+            if (entry.path(key).isTextual() && !entry.path(key).asText().isBlank())
+                identity.add(key + " \"" + entry.path(key).asText() + "\"");
+        return name + " entries[" + index + "]" + (identity.isEmpty() ? "" : " (" + String.join(", ", identity) + ")");
+    }
+
+    private static void validateEntry(JsonNode entry, String category, Set<String> ids, Set<String> names) {
+        if (!entry.isObject()) throw new Rejected(400, "Every catalog entry must be an object.");
+        text(entry, "", "id"); text(entry, "", "name");
+        if (entry.has("image") && (!entry.get("image").isTextual()
+                || !entry.path("image").asText().isEmpty() && ItemArtwork.resource(entry.path("image").asText()) == null))
+            throw new Rejected(400, "image must be empty or reference an existing bundled /item-icons/<author>/<icon-name>.svg.");
+        if (!entry.path("id").asText().matches("[a-zA-Z0-9_-]{1,128}"))
+            throw new Rejected(400, "id must use 1-128 letters, digits, underscores or hyphens.");
+        if (!ids.add(entry.path("id").asText()))
+            throw new Rejected(400, "Duplicate id; entry IDs must be unique within the file.");
+        String nameKey = entry.path("name").asText() + ("classes".equals(category) ? ":" + entry.path("stage").asText() : "");
+        if (!names.add(nameKey))
+            throw new Rejected(400, "Duplicate name; entry names must be unique within the file (subclasses may repeat at different stages).");
+        switch (category) {
+            case "armor" -> {
+                object(entry, "", "armor");
+                integer(entry.path("armor"), "armor.", "score", 0, 100);
+                integer(entry.path("armor"), "armor.", "major", 0, 1000);
+                integer(entry.path("armor"), "armor.", "severe", 0, 1000);
+                if (entry.path("armor").path("severe").asInt() < entry.path("armor").path("major").asInt())
+                    throw new Rejected(400, "armor.severe cannot be below armor.major.");
+            }
+            case "weapons" -> {
+                JsonNode weapon = entry.path("weapon");
+                object(entry, "", "weapon"); object(weapon, "weapon.", "damage");
+                oneOf(weapon, "weapon.", "slot", "primary", "secondary");
+                oneOf(weapon.path("damage"), "weapon.damage.", "type", "physical", "magic");
+                text(weapon, "weapon.", "trait"); text(weapon, "weapon.", "range");
+                text(weapon, "weapon.", "burden"); text(weapon.path("damage"), "weapon.damage.", "dice");
+                integer(weapon.path("damage"), "weapon.damage.", "bonus", -1000, 1000);
+            }
+            case "domain-cards" -> {
+                text(entry, "", "domain"); oneOf(entry, "", "cardType", "Ability", "Spell", "Grimoire");
+                integer(entry, "", "level", 1, 10); integer(entry, "", "recall", 0, 100);
+            }
+            case "classes" -> {
+                oneOf(entry, "", "kind", "class", "subclass");
+                if ("class".equals(entry.path("kind").asText())) {
+                    integer(entry, "", "startingHp", 1, 100); integer(entry, "", "startingEvasion", 0, 100);
+                    if (!entry.path("domains").isArray()) throw new Rejected(400, "domains must be a list.");
+                    if (entry.has("backgroundFields")) {
+                        JsonNode fields = entry.path("backgroundFields");
+                        boolean valid = fields.isArray();
+                        for (JsonNode field : fields) valid &= field.isTextual() && !field.asText().isBlank();
+                        if (!valid) throw new Rejected(400, "backgroundFields must be a list of non-empty text labels.");
+                    }
+                } else {
+                    text(entry, "", "parent"); oneOf(entry, "", "stage", "foundation", "specialization", "mastery");
+                }
+            }
+            default -> { }
+        }
+        validateTree(entry, "", 0);
+    }
+
+    /** {@code path} is "" for the entry itself, otherwise a dot-prefixed field path such as ".automation.actions[]". */
+    private static void validateTree(JsonNode node, String path, int depth) {
+        if (depth > 40) throw new Rejected(400, "Automation nesting is too deep at " + path.substring(1) + ".");
+        if (node.isObject()) {
+            boolean namedMap = path.matches(".*\\.(cost|extraBenefitCost|usesOverrides|diceByLevel|diceByFeature|maxByLevel|traitBonusByFeature|maxBenefitsByFeature|actionBenefits)$");
+            boolean ruleFields = !namedMap && (depth == 0 || path.contains(".automation")
+                    || path.endsWith(".features[]") || path.endsWith(".spells[]"));
+            String where = path.isEmpty() ? "" : path.substring(1) + ".";
+            var fields = node.fields();
+            while (fields.hasNext()) {
+                var field = fields.next();
+                String key = field.getKey();
+                JsonNode value = field.getValue();
+                if ("_editorOriginal".equals(key)) continue;
+                if (List.of("__proto__", "prototype", "constructor").contains(key))
+                    throw new Rejected(400, where + key + " uses a reserved field name.");
+                if (ruleFields && "automation".equals(key) && !value.isObject())
+                    throw new Rejected(400, where + "automation must be a group.");
+                if (ruleFields && "tokenLightSettings".equals(key)) {
+                    try {
+                        ActorEquipmentLights.validateSettings(value);
+                    } catch (IllegalArgumentException ex) {
+                        throw new Rejected(400, (path.isEmpty() ? "" : path.substring(1) + ": ") + ex.getMessage());
+                    }
+                }
+                if (ruleFields && List.of("actions", "steps", "modifiers", "resources", "rollOptions", "rollTriggers", "features", "spells",
+                        "mitigation", "stances", "beastforms", "manual", "domains", "grantsFeatures").contains(key)
+                        && !("features".equals(key) && path.endsWith(".hybrid")) && !value.isArray())
+                    throw new Rejected(400, where + key + " must be a list.");
+                if (ruleFields && List.of("actions", "rollOptions", "rollTriggers", "resources").contains(key) && value.isArray())
+                    for (JsonNode child : value) {
+                        if (!child.isObject()) throw new Rejected(400, where + key + " items must be groups.");
+                        text(child, where + key + "[].", "id"); text(child, where + key + "[].", "label");
+                    }
+                if (ruleFields && "op".equals(key)) oneOf(node, where, "op", "clear", "gain", "mark", "effect");
+                if (ruleFields && "uses".equals(key) && !"source".equals(value.asText())) {
+                    object(node, where, key); integer(value, where + "uses.", "max", 1, 1000);
+                    oneOf(value, where + "uses.", "per", "shortRest", "longRest", "rest", "scene", "session");
+                }
+                validateTree(value, path + "." + key, depth + 1);
+            }
+        } else if (node.isArray()) {
+            for (JsonNode child : node) validateTree(child, path + "[]", depth + 1);
+        }
+    }
+
+    private static void text(JsonNode node, String where, String key) {
+        if (!node.path(key).isTextual() || node.path(key).asText().isBlank())
+            throw new Rejected(400, where + key + " must be nonblank text.");
+    }
+
+    private static void object(JsonNode node, String where, String key) {
+        if (!node.path(key).isObject()) throw new Rejected(400, where + key + " must be a group.");
+    }
+
+    private static void integer(JsonNode node, String where, String key, int min, int max) {
+        JsonNode value = node.path(key);
+        if (!value.isIntegralNumber() || !value.canConvertToInt() || value.asInt() < min || value.asInt() > max)
+            throw new Rejected(400, where + key + " must be a whole number between " + min + " and " + max + ".");
+    }
+
+    private static void oneOf(JsonNode node, String where, String key, String... choices) {
+        if (!List.of(choices).contains(node.path(key).asText()))
+            throw new Rejected(400, where + key + " must be one of: " + String.join(", ", choices) + ".");
+    }
+}

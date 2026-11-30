@@ -12,10 +12,12 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Logger;
 
 /** Content-revision cache. Snapshots pin one operation's catalog data, never its mutable sheets. */
 final class HostCatalog {
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Logger LOG = Logger.getLogger(HostCatalog.class.getName());
     private final Map<Path, Document> cached = new LinkedHashMap<>();
     private long fileReads;
     private long parses;
@@ -38,7 +40,7 @@ final class HostCatalog {
                         fileReads++;
                         document = cached.get(key);
                         if (document == null || !Arrays.equals(document.bytes, bytes)) {
-                            document = new Document(bytes);
+                            document = new Document(file.getFileName().toString(), bytes);
                             parses++;
                             cached.put(key, document);
                         }
@@ -72,7 +74,7 @@ final class HostCatalog {
             this.error = error;
         }
 
-        Document(byte[] bytes) {
+        Document(String name, byte[] bytes) {
             this.bytes = bytes;
             this.revision = CampaignStore.sha256(bytes);
             JsonNode parsed = null;
@@ -80,19 +82,33 @@ final class HostCatalog {
             try {
                 parsed = MAPPER.readTree(bytes);
                 indexAutomation(parsed);
-                if (parsed != null) for (String problem : TextTemplates.diagnostics("catalog", parsed))
-                    java.util.logging.Logger.getLogger(HostCatalog.class.getName()).warning("Catalog text warning: " + problem);
+                if (parsed != null) for (String problem : TextTemplates.diagnostics(name, parsed))
+                    LOG.warning("Catalog text warning: " + problem);
+                warnIfInvalid(name, parsed);
                 if (parsed != null) for (JsonNode card : parsed.path("entries")) {
                     cards.putIfAbsent(card.path("name").asText(), card);
                     for (JsonNode spell : card.path("spells"))
                         spells.putIfAbsent(card.path("name").asText() + "/" + spell.path("name").asText(),
                                 spell.path("automation"));
                 }
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                failure = new IOException(CatalogFiles.syntaxError(name, e), e);
             } catch (IOException e) {
                 failure = e;
             }
             file = parsed;
             error = failure;
+        }
+
+        /** Direct file edits are not blocked here; validation problems are logged with file and entry context. */
+        private static void warnIfInvalid(String name, JsonNode parsed) {
+            String category = name.endsWith(".json") ? name.substring(0, name.length() - 5) : name;
+            if (!CatalogFiles.CATEGORIES.contains(category) || !(parsed instanceof ObjectNode file)) return;
+            try {
+                CatalogFiles.validate(file, category);
+            } catch (CatalogFiles.Rejected e) {
+                LOG.warning("Catalog validation warning: " + e.getMessage());
+            }
         }
 
         private void indexAutomation(JsonNode node) {
@@ -122,15 +138,14 @@ final class HostCatalog {
 
         void refresh(ObjectNode sheet, JsonNode previous) throws IOException {
             List<ObjectNode> files = new ArrayList<>();
-            for (String category : CatalogEditor.CATEGORIES) {
-                Document document = documents.get(category + ".json");
+            for (String category : CatalogFiles.CATEGORIES) {
+                String name = category + ".json";
+                Document document = documents.get(name);
                 if (document == null) continue;
                 document.readable();
-                if (document.bytes.length > CatalogEditor.MAX_BYTES)
-                    throw new CatalogEditor.Rejected(413, "Catalog file is too large.");
-                if (!(document.file instanceof ObjectNode object) || !object.path("entries").isArray())
-                    throw new CatalogEditor.Rejected(400, "Catalog must be an object with an entries list.");
-                files.add(object);
+                if (document.bytes.length > CatalogFiles.MAX_BYTES)
+                    throw new CatalogFiles.Rejected(413, CatalogFiles.tooLarge(name));
+                files.add(CatalogFiles.requireEnvelope(name, document.file));
             }
             SheetReferences.resolve(sheet, files);
             CatalogSheets.refresh(sheet, files, previous);

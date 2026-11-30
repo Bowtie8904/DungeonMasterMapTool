@@ -1,0 +1,310 @@
+package dmmt.online;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class CatalogFilesTest {
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    @TempDir Path temp;
+
+    private ObjectNode file(String entries) throws Exception {
+        ObjectNode file = (ObjectNode) MAPPER.readTree("""
+                {"format":"dmmap-daggerheart","version":1,"category":"items","label":"Items","extension":{"keep":true},"entries":[]}
+                """);
+        file.set("entries", MAPPER.readTree(entries));
+        return file;
+    }
+
+    private static ObjectNode copyOf(String variantOf, String id, String name) {
+        return MAPPER.createObjectNode().put("id", id).put("name", name).put("variantOf", variantOf);
+    }
+
+    @Test
+    void acceptsAllMaintainedCatalogsIncludingNestedAutomationAndSubclassStages() throws Exception {
+        for (String category : CatalogFiles.CATEGORIES)
+            assertDoesNotThrow(() -> CatalogFiles.validate(CatalogFiles.read(Path.of("dmmap-daggerheart"), category).file(), category), category);
+    }
+
+    @Test
+    void validatesOptionalClassBackgroundFieldsAndPreservesExistingClassContracts() throws Exception {
+        ObjectNode catalog = file("""
+                [{"id":"class","name":"Example","kind":"class","domains":["Sage"],"startingHp":6,"startingEvasion":10}]
+                """);
+        catalog.put("category", "classes");
+        ObjectNode entry = (ObjectNode) catalog.path("entries").get(0);
+        assertDoesNotThrow(() -> CatalogFiles.validate(catalog, "classes"));
+        entry.putArray("backgroundFields").add("Patron").add("Age").add("patron");
+        assertDoesNotThrow(() -> CatalogFiles.validate(catalog, "classes"));
+        for (String invalid : List.of("null", "\"Patron\"", "[42]", "[\"\"]", "[\"  \"]")) {
+            entry.set("backgroundFields", MAPPER.readTree(invalid));
+            var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(catalog, "classes"));
+            assertEquals(400, rejected.status());
+            assertEquals("classes.json entries[0] (id \"class\", name \"Example\"): "
+                    + "backgroundFields must be a list of non-empty text labels.", rejected.getMessage());
+        }
+    }
+
+    @Test
+    void rejectsInvalidEquippedLightSettingsWithAnActionableCatalogError() throws Exception {
+        var catalog = file("""
+                [{"id":"torch","name":"Torch","automation":{"tokenLight":"torch","tokenLightSettings":{"rangeTiles":6}}}]
+                """);
+        assertDoesNotThrow(() -> CatalogFiles.validate(catalog, "items"));
+        var settings = (ObjectNode) catalog.path("entries").get(0).path("automation").path("tokenLightSettings");
+        settings.put("rangeTiles", -1);
+        var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(catalog, "items"));
+        assertEquals(400, rejected.status());
+        assertTrue(rejected.getMessage().startsWith("items.json entries[0] (id \"torch\", name \"Torch\"): automation: "),
+                rejected.getMessage());
+        assertTrue(rejected.getMessage().contains("tokenLightSettings.rangeTiles"));
+    }
+
+    @Test
+    void validationAndReadErrorsNameTheFileEntryAndField() throws Exception {
+        ObjectNode items = file("""
+                [{"id":"one","name":"One"},{"id":"two","name":"Two","automation":{"actions":"not a list"}}]
+                """);
+        assertEquals("items.json entries[1] (id \"two\", name \"Two\"): automation.actions must be a list.",
+                assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(items, "items")).getMessage());
+        ((ObjectNode) items.path("entries").get(1)).remove("automation");
+        ((ObjectNode) items.path("entries").get(1)).put("id", "one");
+        assertEquals("items.json entries[1] (id \"one\", name \"Two\"): Duplicate id; entry IDs must be unique within the file.",
+                assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(items, "items")).getMessage());
+        ((ObjectNode) items.path("entries").get(1)).remove("name");
+        assertEquals("items.json entries[1] (id \"one\"): name must be nonblank text.",
+                assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(items, "items")).getMessage());
+        assertEquals("armor.json: expected \"format\": \"dmmap-daggerheart\", \"version\": 1 and \"category\": \"armor\".",
+                assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(items, "armor")).getMessage());
+
+        ObjectNode weapons = file("""
+                [{"id":"blade","name":"Blade","weapon":{"slot":"primary","trait":"Agility","range":"Melee","burden":"One-Handed",
+                  "damage":{"type":"physical","bonus":0}}}]
+                """);
+        weapons.put("category", "weapons");
+        assertEquals("weapons.json entries[0] (id \"blade\", name \"Blade\"): weapon.damage.dice must be nonblank text.",
+                assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(weapons, "weapons")).getMessage());
+
+        var missing = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.read(temp, "items"));
+        assertEquals(404, missing.status());
+        assertTrue(missing.getMessage().startsWith("items.json is missing."), missing.getMessage());
+        Files.writeString(temp.resolve("items.json"), "{\n  \"entries\": [\n    {\"id\": \"one\",}\n  ]\n}\n");
+        var malformed = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.read(temp, "items"));
+        assertEquals(400, malformed.status());
+        assertTrue(malformed.getMessage().startsWith("items.json is not valid JSON at line 3, column "), malformed.getMessage());
+        Files.writeString(temp.resolve("items.json"), "[]");
+        assertEquals("items.json must be a JSON object with an \"entries\" list.",
+                assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.read(temp, "items")).getMessage());
+    }
+
+    @Test
+    void appendsCustomizedCopiesWithoutRewritingExistingEntries() throws Exception {
+        ObjectNode original = file("""
+                [{"id":"one","name":"One","text":"Old","extra":{"keep":42}},{"id":"two","name":"Two","text":"Untouched"}]
+                """);
+        Path path = temp.resolve("items.json");
+        Files.writeString(path, original.toString());
+        var loaded = CatalogFiles.readCopyable(temp, "items");
+        ObjectNode copy = copyOf("one", "one-custom", "One (custom)").put("text", "Copy");
+        copy.putObject("_editorOriginal").put("name", "Stale snapshot");
+        var saved = CatalogFiles.appendCopy(temp, "items", loaded.revision(), copy);
+        ObjectNode disk = (ObjectNode) MAPPER.readTree(path.toFile());
+        assertEquals(original.path("entries").get(0), disk.path("entries").get(0));
+        assertEquals(original.path("entries").get(1), disk.path("entries").get(1));
+        assertEquals(original.path("extension"), disk.path("extension"));
+        assertEquals("one-custom", disk.path("entries").get(2).path("id").asText());
+        assertEquals("one", disk.path("entries").get(2).path("variantOf").asText());
+        assertFalse(disk.path("entries").get(2).has("_editorOriginal"));
+        assertNotEquals(loaded.revision(), saved.revision());
+        assertEquals(saved.file(), disk);
+
+        var stale = assertThrows(CatalogFiles.Rejected.class,
+                () -> CatalogFiles.appendCopy(temp, "items", loaded.revision(), copyOf("one", "other", "Other")));
+        assertEquals(409, stale.status());
+        assertTrue(stale.getMessage().startsWith("items.json changed"), stale.getMessage());
+        assertEquals(400, assertThrows(CatalogFiles.Rejected.class,
+                () -> CatalogFiles.appendCopy(temp, "items", saved.revision(), copyOf("one", "one-custom", "Another"))).status());
+        for (ObjectNode unrelated : List.of(copyOf("missing", "new", "New"),
+                MAPPER.createObjectNode().put("id", "new").put("name", "New"))) {
+            var rejected = assertThrows(CatalogFiles.Rejected.class,
+                    () -> CatalogFiles.appendCopy(temp, "items", saved.revision(), unrelated));
+            assertEquals(400, rejected.status());
+            assertEquals("A customized copy must name an existing items.json entry ID in variantOf.", rejected.getMessage());
+        }
+        assertEquals(disk, MAPPER.readTree(path.toFile()));
+    }
+
+    @Test
+    void onlyCopyableCatalogsAreServedForCustomizeCopy() throws Exception {
+        ObjectNode classes = (ObjectNode) MAPPER.readTree("""
+                {"format":"dmmap-daggerheart","version":1,"category":"classes","entries":[
+                 {"id":"bard","name":"Bard","kind":"class","domains":["Grace"],"startingHp":5,"startingEvasion":10}]}
+                """);
+        Files.writeString(temp.resolve("classes.json"), classes.toString());
+        var document = CatalogFiles.read(temp, "classes");
+        var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.readCopyable(temp, "classes"));
+        assertEquals(404, rejected.status());
+        assertTrue(rejected.getMessage().contains("Edit classes.json directly"), rejected.getMessage());
+        assertEquals(404, assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.appendCopy(temp, "classes",
+                document.revision(), copyOf("bard", "bard-copy", "Bard Copy"))).status());
+        assertEquals(404, assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.readCopyable(temp, "../items")).status());
+        assertEquals(classes, MAPPER.readTree(temp.resolve("classes.json").toFile()));
+    }
+
+    @Test
+    void addingACopyKeepsTheRestOfTheFileTextIdentical() throws Exception {
+        String head = "{\r\n \"format\": \"dmmap-daggerheart\",\r\n \"version\": 1,\r\n \"category\": \"items\",\r\n \"entries\": [\r\n";
+        String first = "  {\r\n   \"id\": \"one\",\r\n   \"name\": \"One\",\r\n   \"tags\": [\"a\", \"b\"],\r\n   \"empty\": {}\r\n  }";
+        String tail = "\r\n ]\r\n}\r\n";
+        Path path = temp.resolve("items.json");
+        Files.writeString(path, head + first + tail);
+        var loaded = CatalogFiles.read(temp, "items");
+        ObjectNode added = copyOf("one", "two", "Two");
+        added.putObject("extra").putArray("list").add(1);
+        CatalogFiles.appendCopy(temp, "items", loaded.revision(), added);
+        String after = Files.readString(path);
+        assertTrue(after.startsWith(head + first + ","), after);
+        assertTrue(after.endsWith("\r\n  }" + tail), after);
+        assertTrue(after.contains("   \"name\": \"Two\""), after);
+    }
+
+    @Test
+    void rejectsInvalidAutomationAndInvalidNumbersWithoutWriting() throws Exception {
+        ObjectNode original = file("[{\"id\":\"one\",\"name\":\"One\"}]");
+        Files.writeString(temp.resolve("items.json"), original.toString());
+        var loaded = CatalogFiles.read(temp, "items");
+        ObjectNode invalid = copyOf("one", "new", "New");
+        invalid.putObject("automation").putObject("uses").put("max", -1).put("per", "never");
+        var uses = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.appendCopy(temp, "items", loaded.revision(), invalid));
+        assertEquals("items.json entries[1] (id \"new\", name \"New\"): automation.uses.max must be a whole number between 1 and 1000.",
+                uses.getMessage());
+        invalid.remove("automation");
+        invalid.putObject("automation").put("actions", "not a list");
+        assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.appendCopy(temp, "items", loaded.revision(), invalid));
+        assertEquals(original, MAPPER.readTree(temp.resolve("items.json").toFile()));
+    }
+
+    @Test
+    void namedResourceKeysAndUnknownExtensionFieldsAreNotMistakenForRuleBlocks() throws Exception {
+        ObjectNode file = file("""
+                [{"id":"one","name":"One","extension":{"features":42,"uses":"notes"},
+                  "automation":{"resources":[{"id":"actions","label":"Action points","initial":2}],
+                  "actions":[{"id":"use","label":"Use","cost":{"actions":1,"uses":2},"steps":[]}]}}]
+                """);
+        assertDoesNotThrow(() -> CatalogFiles.validate(file, "items"));
+    }
+
+    @Test
+    void refreshesRulesAndNamesWithoutResettingStateOrOverwritingManualEquipmentChanges() throws Exception {
+        ObjectNode before = file("""
+                [{"id":"mask","name":"Mask","text":"Old rules","automation":{"uses":{"max":1,"per":"longRest"}}}]
+                """);
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"className":"Bard","evasion":12,"hp":{"slots":7,"on":4},"stress":{"on":3},"hope":{"on":2},
+                 "usage":{"item:Mask":{"used":1,"per":"longRest"}},"resources":{"favor":2},
+                 "inventory":[{"name":"Mask","note":"Old rules","type":"gear","qty":3,
+                   "automation":{"uses":{"max":1,"per":"longRest"}}},
+                   {"name":"Mask","note":"My custom item","type":"gear","qty":1,"custom":true}],
+                 "features":[],"heritage":[],"notes":"Keep my notes"}
+                """);
+        CatalogSheets.refresh(sheet, List.of(before));
+        ObjectNode after = before.deepCopy();
+        ObjectNode entry = (ObjectNode) after.path("entries").get(0);
+        entry.put("name", "New Mask").put("text", "New rules");
+        entry.putObject("automation").putObject("uses").put("max", 2).put("per", "longRest");
+        CatalogSheets.refresh(sheet, List.of(after));
+        assertEquals("New Mask", sheet.path("inventory").get(0).path("name").asText());
+        assertEquals("New rules", sheet.path("inventory").get(0).path("note").asText());
+        assertEquals(2, sheet.path("inventory").get(0).path("automation").path("uses").path("max").asInt());
+        assertEquals(3, sheet.path("inventory").get(0).path("qty").asInt());
+        assertEquals("My custom item", sheet.path("inventory").get(1).path("note").asText());
+        assertEquals(1, sheet.path("usage").path("item:New Mask").path("used").asInt());
+        assertEquals(4, sheet.path("hp").path("on").asInt());
+        assertEquals(7, sheet.path("hp").path("slots").asInt());
+        assertEquals(12, sheet.path("evasion").asInt());
+        assertEquals(2, sheet.path("resources").path("favor").asInt());
+        ((ObjectNode) sheet.path("inventory").get(0)).put("note", "Manual override");
+        entry.put("text", "Third rules");
+        CatalogSheets.refresh(sheet, List.of(after));
+        assertEquals("Manual override", sheet.path("inventory").get(0).path("note").asText());
+    }
+
+    @Test
+    void legacySheetsRefreshAfterRestartAndArmorOverridesRemainIndependent() throws Exception {
+        ObjectNode catalog = (ObjectNode) MAPPER.readTree("""
+                {"category":"armor","entries":[{"id":"a","name":"New Armor","tier":1,
+                "armor":{"score":4,"major":7,"severe":15},
+                "_editorOriginal":{"id":"a","name":"Armor","tier":1,"armor":{"score":3,"major":5,"severe":12}}}]}
+                """);
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"activeArmor":{"name":"Armor","tier":1,"score":3,"major":99,"severe":12},
+                "armorTrack":{"on":2,"slots":3},"carriedArmor":[]}
+                """);
+        CatalogSheets.refresh(sheet, List.of(catalog));
+        assertEquals("New Armor", sheet.path("activeArmor").path("name").asText());
+        assertEquals(4, sheet.path("activeArmor").path("score").asInt());
+        assertEquals(99, sheet.path("activeArmor").path("major").asInt());
+        assertEquals(15, sheet.path("activeArmor").path("severe").asInt());
+        assertEquals(2, sheet.path("armorTrack").path("on").asInt());
+    }
+
+    @Test
+    void legacyEditorFeatureIdentitiesKeepLearnedFeaturesLinkedAfterRenamingAndReordering() throws Exception {
+        ObjectNode original = (ObjectNode) MAPPER.readTree("""
+                {"format":"dmmap-daggerheart","version":1,"category":"classes","label":"Classes","entries":[
+                 {"id":"sub","name":"Ranger: Example","kind":"subclass","parent":"Ranger","stage":"foundation",
+                  "features":[{"name":"First","text":"Old","automation":{"uses":{"max":1,"per":"longRest"}}},
+                              {"name":"Second","text":"Second rules"}]}]}
+                """);
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"className":"Ranger","subclass":"Example","evasion":13,"hp":{"on":3,"slots":7},
+                "features":[{"name":"First","text":"Old","source":"Subclass foundation - Example",
+                  "automation":{"uses":{"max":1,"per":"longRest"}}}],
+                "usage":{"feat:First":{"used":1,"per":"longRest"}},"heritage":[]}
+                """);
+        CatalogSheets.refresh(sheet, List.of(original));
+
+        // Shape written by the removed in-app editor: hidden feature identities plus an _editorOriginal snapshot.
+        JsonNode before = original.path("entries").get(0);
+        String firstId = CatalogFiles.featureId(before, before.path("features").get(0), "features", 0);
+        String secondId = CatalogFiles.featureId(before, before.path("features").get(1), "features", 1);
+        ObjectNode edited = original.deepCopy();
+        ObjectNode entry = (ObjectNode) edited.path("entries").get(0);
+        ObjectNode snapshot = entry.deepCopy();
+        ((ObjectNode) snapshot.path("features").get(0)).put("_catalogFeatureId", firstId);
+        ((ObjectNode) snapshot.path("features").get(1)).put("_catalogFeatureId", secondId);
+        ObjectNode first = ((ObjectNode) entry.path("features").get(0)).deepCopy()
+                .put("_catalogFeatureId", firstId).put("name", "Renamed").put("text", "New text");
+        first.putObject("automation").putObject("uses").put("max", 2).put("per", "longRest");
+        ObjectNode second = ((ObjectNode) entry.path("features").get(1)).deepCopy().put("_catalogFeatureId", secondId);
+        entry.put("name", "Ranger: Example Plus");
+        entry.putArray("features").add(second).add(first);
+        entry.set("_editorOriginal", snapshot);
+        assertDoesNotThrow(() -> CatalogFiles.validate(edited, "classes"));
+
+        CatalogSheets.refresh(sheet, List.of(edited));
+        assertEquals("Renamed", sheet.path("features").get(0).path("name").asText());
+        assertEquals("New text", sheet.path("features").get(0).path("text").asText());
+        assertEquals(2, sheet.path("features").get(0).path("automation").path("uses").path("max").asInt());
+        assertEquals(1, sheet.path("usage").path("feat:Renamed").path("used").asInt());
+        assertEquals(13, sheet.path("evasion").asInt());
+        assertEquals(3, sheet.path("hp").path("on").asInt());
+        assertEquals("Example Plus", sheet.path("subclass").asText());
+        CatalogSheets.refresh(sheet, List.of(edited));
+        assertEquals("Subclass foundation - Example Plus", sheet.path("features").get(0).path("source").asText());
+        ObjectNode unlinked = (ObjectNode) MAPPER.readTree("""
+                {"className":"Ranger","subclass":"Example","features":[
+                  {"name":"First","text":"Old","source":"Subclass foundation - Example","automation":{"uses":{"max":1,"per":"longRest"}}}]}
+                """);
+        CatalogSheets.refresh(unlinked, List.of(edited));
+        assertEquals("Renamed", unlinked.path("features").get(0).path("name").asText());
+    }
+}

@@ -45,16 +45,16 @@ class ItemArtworkTest {
                  "entries":[{"id":"test","name":"Test"}]}
                 """);
         ObjectNode entry = (ObjectNode) file.path("entries").get(0);
-        assertDoesNotThrow(() -> CatalogEditor.validate(file, "items"));
+        assertDoesNotThrow(() -> CatalogFiles.validate(file, "items"));
         entry.put("image", "");
-        assertDoesNotThrow(() -> CatalogEditor.validate(file, "items"));
+        assertDoesNotThrow(() -> CatalogFiles.validate(file, "items"));
         for (String image : List.of("https://example.org/a.svg", "file:///a.svg", "data:image/svg+xml,x",
                 "/item-icons/../a.svg", "/item-icons/missing/icon.svg")) {
             entry.put("image", image);
-            assertThrows(CatalogEditor.Rejected.class, () -> CatalogEditor.validate(file, "items"), image);
+            assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(file, "items"), image);
         }
         entry.put("image", 123);
-        assertThrows(CatalogEditor.Rejected.class, () -> CatalogEditor.validate(file, "items"));
+        assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(file, "items"));
     }
 
     @Test

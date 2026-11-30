@@ -5468,7 +5468,7 @@ class OnlineSessionServerTest {
     }
 
     @Test
-    void dmCatalogEditsRequireTheHostAndRefreshExistingSheetsWithoutResettingThem() throws Exception {
+    void dmCatalogCopiesRequireTheHostOnlyAppendAndDirectEditsRefreshExistingSheetsWithoutResettingThem() throws Exception {
         String token = dmCompendiumData();
         server.publish(state("m1", 0), "m1/l1");
         Path file = compendiumDir.resolve("items.json");
@@ -5488,22 +5488,52 @@ class OnlineSessionServerTest {
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(200, read.statusCode(), read.body());
         JsonNode loaded = MAPPER.readTree(read.body());
-        ObjectNode entry = ((ObjectNode) loaded.path("file").path("entries").get(0)).deepCopy();
-        entry.put("name", "Renamed torch").put("text", "New rules");
-        entry.putObject("automation").putObject("uses").put("max", 2).put("per", "session");
-        ObjectNode request = MAPPER.createObjectNode().put("revision", loaded.path("revision").asText()).put("existingId", "torch");
-        request.set("entry", entry);
+        assertFalse(loaded.has("editable"));
+        String unchanged = java.nio.file.Files.readString(file);
+        ObjectNode edit = ((ObjectNode) loaded.path("file").path("entries").get(0)).deepCopy();
+        edit.put("name", "Renamed torch").put("text", "New rules");
+        ObjectNode editRequest = MAPPER.createObjectNode().put("revision", loaded.path("revision").asText()).put("existingId", "torch");
+        editRequest.set("entry", edit);
+        var rejectedEdit = http.send(HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Bearer " + token)
+                .PUT(HttpRequest.BodyPublishers.ofString(editRequest.toString())).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(400, rejectedEdit.statusCode(), rejectedEdit.body());
+        assertTrue(rejectedEdit.body().contains("Edit items.json directly"), rejectedEdit.body());
+        assertEquals(unchanged, java.nio.file.Files.readString(file));
+        var classes = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/dm/catalog/classes"))
+                .header("Authorization", "Bearer " + token).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(404, classes.statusCode(), classes.body());
+        ObjectNode copy = MAPPER.createObjectNode().put("id", "torch-custom").put("name", "Host torch (custom)")
+                .put("text", "Brighter.").put("variantOf", "torch");
+        ObjectNode request = MAPPER.createObjectNode().put("revision", loaded.path("revision").asText()).put("existingId", "");
+        request.set("entry", copy);
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
         try {
             inbox.next("hello"); inbox.next("snapshot"); inbox.next("roster");
-            var edit = http.send(HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Bearer " + token)
+            var appended = http.send(HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Bearer " + token)
                     .PUT(HttpRequest.BodyPublishers.ofString(request.toString())).build(), HttpResponse.BodyHandlers.ofString());
-            assertEquals(200, edit.statusCode(), edit.body());
+            assertEquals(200, appended.statusCode(), appended.body());
             assertEquals("catalogChanged", inbox.next("catalogChanged").path("type").asText());
-            assertEquals("New rules", MAPPER.readTree(file.toFile()).path("entries").get(0).path("text").asText());
+            JsonNode disk = MAPPER.readTree(file.toFile());
+            assertEquals(document.path("entries").get(0), disk.path("entries").get(0));
+            assertEquals("torch", disk.path("entries").get(1).path("variantOf").asText());
             assertEquals(409, http.send(HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Bearer " + token)
                     .PUT(HttpRequest.BodyPublishers.ofString(request.toString())).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+
+            // Saving the sheet stores its catalog ID link, so a later direct rename stays attached.
+            var linkedSheet = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/target"))
+                    .header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, linkedSheet.statusCode(), linkedSheet.body());
+            var link = saveDeathSheet(cookie, "target", (ObjectNode) MAPPER.readTree(linkedSheet.body()).path("sheet"));
+            assertEquals(200, link.statusCode(), link.body());
+            assertEquals("torch", MAPPER.readTree(store.loadSheet(campaign.getId(), "target"))
+                    .path("inventory").get(0).path("catalog").path("id").asText());
+
+            ObjectNode edited = (ObjectNode) disk.deepCopy();
+            ObjectNode entry = (ObjectNode) edited.path("entries").get(0);
+            entry.put("name", "Renamed torch").put("text", "New rules");
+            entry.putObject("automation").putObject("uses").put("max", 2).put("per", "session");
+            java.nio.file.Files.writeString(file, edited.toPrettyString());
             var current = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/target"))
                     .header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, current.statusCode(), current.body());

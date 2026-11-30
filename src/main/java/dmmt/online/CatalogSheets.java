@@ -57,7 +57,7 @@ final class CatalogSheets {
             if (learned == null) continue;
             int index = 0;
             for (JsonNode feature : entry.path("features")) {
-                String id = CatalogEditor.featureId(entry, feature, "features", index++);
+                String id = CatalogFiles.featureId(entry, feature, "features", index++);
                 boolean existedBefore = false;
                 for (JsonNode old : entry.path("_editorOriginal").path("features"))
                     existedBefore |= old.path("_catalogFeatureId").asText().equals(id) || old.path("name").equals(feature.path("name"));
@@ -235,7 +235,7 @@ final class CatalogSheets {
                         old = candidateFeature;
                 JsonNode linkedOriginal = original.path("features").path(link.path("feature").asInt(-1));
                 boolean selected = linked && link.has("featureId")
-                        ? link.path("featureId").asText().equals(CatalogEditor.featureId(entry, feature, "features", index - 1))
+                        ? link.path("featureId").asText().equals(CatalogFiles.featureId(entry, feature, "features", index - 1))
                         : linked && link.has("feature") ? linkedOriginal.has("_catalogFeatureId")
                             ? linkedOriginal.path("_catalogFeatureId").equals(feature.path("_catalogFeatureId"))
                             : link.path("feature").asInt(-1) == index - 1
@@ -244,7 +244,7 @@ final class CatalogSheets {
                 ObjectNode values = row.objectNode(); copy(feature, values, "name", "text", "automation");
                 ObjectNode baseline = row.objectNode(); copy(old.isObject() ? old : feature, baseline, "name", "text", "automation");
                 merge(sheet, row, values, baseline, category, entry.path("id").asText());
-                ((ObjectNode) row.get("catalog")).put("featureId", CatalogEditor.featureId(entry, feature, "features", index - 1));
+                ((ObjectNode) row.get("catalog")).put("featureId", CatalogFiles.featureId(entry, feature, "features", index - 1));
                 return;
             }
             if (linked && (link.has("featureId") || link.has("feature"))) {

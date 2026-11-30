@@ -1,12 +1,7 @@
 import { CompendiumPanel } from './compendium';
 import { el } from './login';
-import { CatalogEditor } from './catalog-editor';
 import { openVariantDialog } from './variant-dialog';
 import type { CatalogObject } from './catalog-fields';
-
-declare global {
-  interface Window { dmmtCanCloseCatalog?: () => boolean; dmmtRequestCloseCatalog?: () => Promise<boolean> }
-}
 
 /** Standalone content for the host's JavaFX WebView, not a player login or browser pop-out. */
 export function startDmCompendium(root: HTMLElement): void {
@@ -49,29 +44,7 @@ export function startDmCompendium(root: HTMLElement): void {
       });
     },
   });
-  const editor = new CatalogEditor(request, () => panel.reload());
-  const browse = el('button', { type: 'button', class: 'active' }, 'Browse compendium');
-  const edit = el('button', { type: 'button' }, 'Edit JSON catalogs');
-  const tabs = el('div', { class: 'catalog-tabs' }, browse, edit);
-  let editing = false;
-  browse.onclick = async () => {
-    if (!await editor.requestClose()) return;
-    editor.discard();
-    editing = false;
-    editor.element.remove();
-    body.append(panel.element);
-    browse.classList.add('active'); edit.classList.remove('active');
-  };
-  edit.onclick = () => {
-    editing = true;
-    panel.element.remove();
-    body.append(editor.element);
-    edit.classList.add('active'); browse.classList.remove('active');
-    void editor.open();
-  };
-  window.dmmtCanCloseCatalog = () => editor.canClose();
-  window.dmmtRequestCloseCatalog = () => editor.requestClose();
-  body.append(tabs, panel.element);
+  body.append(panel.element);
   let revision = '';
   let refreshing = false;
   const refresh = async () => {
@@ -83,7 +56,7 @@ export function startDmCompendium(root: HTMLElement): void {
       if (hadActors !== (actors.length > 0)) panel.refreshActors();
       const index = await (await request('/api/compendium')).json() as { revision?: string };
       if (revision && index.revision !== revision) await panel.reload();
-      else if (!editing) await panel.open();
+      else await panel.open();
       revision = index.revision ?? '';
     } catch (error) {
       status.textContent = (error as Error).message;
@@ -91,9 +64,5 @@ export function startDmCompendium(root: HTMLElement): void {
   };
   void refresh();
   const timer = window.setInterval(() => { void refresh(); }, 3000);
-  window.addEventListener('pagehide', () => {
-    clearInterval(timer);
-    delete window.dmmtCanCloseCatalog;
-    delete window.dmmtRequestCloseCatalog;
-  }, { once: true });
+  window.addEventListener('pagehide', () => clearInterval(timer), { once: true });
 }

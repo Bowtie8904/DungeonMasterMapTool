@@ -9,8 +9,13 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -60,26 +65,53 @@ class HostCatalogTest {
     }
 
     @Test
-    void catalogSavesErrorsDeletionAndDirectoryChangesNeverServeStaleMechanics() throws Exception {
+    void directCatalogEditsErrorsDeletionAndDirectoryChangesNeverServeStaleMechanics() throws Exception {
         Path file = directory.resolve("items.json");
         Files.writeString(file, items().toString());
         HostCatalog cache = new HostCatalog();
         cache.snapshot(directory);
-        CatalogEditor.Document before = CatalogEditor.read(directory, "items");
-        ObjectNode entry = (ObjectNode) before.file().path("entries").get(0);
-        entry.withObject("/automation").put("marker", "saved");
-        CatalogEditor.save(directory, "items", before.revision(), "torch", entry);
+        ObjectNode edited = items();
+        ((ObjectNode) edited.path("entries").get(0)).withObject("/automation").put("marker", "saved");
+        Files.writeString(file, edited.toString());
         assertEquals("saved", cache.snapshot(directory).automation("feat:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
         Files.writeString(file, "{broken");
         HostCatalog.Snapshot broken = cache.snapshot(directory);
         assertTrue(broken.automation("item:Torch", "Torch", MAPPER.nullNode()).isNull());
-        assertThrows(IOException.class, () -> broken.refresh(MAPPER.createObjectNode()));
+        IOException error = assertThrows(IOException.class, () -> broken.refresh(MAPPER.createObjectNode()));
+        assertTrue(error.getMessage().startsWith("items.json is not valid JSON at line 1, column "), error.getMessage());
+        assertTrue(error.getMessage().endsWith("Fix the file, then reload."), error.getMessage());
         assertThrows(IOException.class, broken::requireReadable);
+        Files.writeString(file, "{\"entries\":{}}");
+        var envelope = assertThrows(CatalogFiles.Rejected.class, () -> cache.snapshot(directory).refresh(MAPPER.createObjectNode()));
+        assertEquals("items.json must be a JSON object with an \"entries\" list.", envelope.getMessage());
         Files.writeString(file, items().toString());
         assertEquals("old", cache.snapshot(directory).automation("item:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
         Files.delete(file);
         assertNull(cache.snapshot(directory).document("items"));
         assertNull(cache.snapshot(null).card("Torch"));
+    }
+
+    @Test
+    void invalidDirectEditsStayLoadedAndLogActionableValidationWarnings() throws Exception {
+        ObjectNode invalid = items();
+        ((ObjectNode) invalid.path("entries").get(0).path("automation")).put("actions", "not a list");
+        Files.writeString(directory.resolve("items.json"), invalid.toString());
+        Logger logger = Logger.getLogger(HostCatalog.class.getName());
+        List<String> warnings = new ArrayList<>();
+        Handler handler = new Handler() {
+            @Override public void publish(LogRecord record) { warnings.add(record.getMessage()); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        logger.addHandler(handler);
+        try {
+            HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
+            assertEquals("old", snapshot.automation("item:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
+        } finally {
+            logger.removeHandler(handler);
+        }
+        assertTrue(warnings.contains("Catalog validation warning: items.json entries[0] (id \"torch\", name \"Torch\"): "
+                + "automation.actions must be a list."), warnings.toString());
     }
 
     @Test

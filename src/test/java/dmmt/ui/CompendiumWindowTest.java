@@ -50,7 +50,7 @@ class CompendiumWindowTest {
                 .readTree(Path.of("dmmap-daggerheart", "items.json").toFile()).path("entries").get(0).path("image").asText();
         Files.writeString(data.resolve("items.json"), """
                 {"format":"dmmap-daggerheart","version":1,"category":"items","label":"Items","entries":[{
-                  "id":"torch","name":"Embedded torch","image":"%s","text":"Light.","editorExtension":{"note":"Keep me"},
+                  "id":"torch","name":"Embedded torch","image":"%s","text":"Light.",
                   "features":[{"name":"Illuminating","text":"A named feature.","automation":{"actions":[%s]}}]
                 }]}
                 """.formatted(image, java.util.stream.IntStream.range(0, 20).mapToObj(index -> """
@@ -105,181 +105,12 @@ class CompendiumWindowTest {
             assertEquals("1", fx(() -> String.valueOf(web.getEngine().executeScript("document.querySelectorAll('.cmp-table').length"))));
             assertEquals("0", fx(() -> String.valueOf(web.getEngine().executeScript("document.querySelectorAll('.dh-win-minimize, .dh-win-popout').length"))));
             assertReadableCatalogControls(web, ".compendium");
-            for (String category : java.util.List.of("ancestries", "armor", "classes", "communities", "consumables",
-                    "domain-cards", "transformations", "weapons"))
-                Files.writeString(data.resolve(category + ".json"), "{\"format\":\"dmmap-daggerheart\",\"version\":1,\"category\":\""
-                        + category + "\",\"label\":\"" + category + "\",\"entries\":[]}");
-            fx(() -> {
-                web.getEngine().executeScript("document.querySelectorAll('.catalog-tabs button')[1].click()");
-                return null;
-            });
-            for (int attempt = 0; attempt < 100; attempt++) {
-                if ("false".equals(fx(() -> String.valueOf(web.getEngine().executeScript("document.querySelector('.catalog-nav select').disabled"))))) break;
-                Thread.sleep(100);
-            }
-            fx(() -> {
-                web.getEngine().executeScript("""
-                        const category = document.querySelector('.catalog-nav select');
-                        category.value = 'items'; category.dispatchEvent(new Event('change'));
-                        document.querySelector('.catalog-entry-list button').click();
-                        const text = document.querySelector('[data-field="items.text"] textarea');
-                        text.value = 'Edited using guided fields.'; text.dispatchEvent(new Event('input'));
-                        """);
-                return null;
-            });
-            assertReadableCatalogControls(web, ".catalog-editor");
-            assertEquals("4", fx(() -> String.valueOf(web.getEngine().executeScript("document.querySelectorAll('.catalog-view-tabs button').length"))));
-            assertEquals("0", fx(() -> String.valueOf(web.getEngine().executeScript("document.querySelectorAll('.catalog-editor details').length"))),
-                    "The editor must not expose nested accordions");
-            assertEquals("true", fx(() -> String.valueOf(web.getEngine().executeScript(
-                    "document.querySelector('.catalog-preview').textContent.includes('Edited using guided fields.')"))));
-            fx(() -> {
-                web.getEngine().executeScript("""
-                        document.querySelectorAll('.catalog-view-tabs button')[1].click();
-                        const featureText = document.querySelector('.catalog-feature-detail textarea');
-                        featureText.value = 'Edited named feature'; featureText.dispatchEvent(new Event('input'));
-                        document.querySelector('.catalog-feature-detail > button').click();
-                        """);
-                return null;
-            });
-            assertEquals("items.features[0]", fx(() -> String.valueOf(web.getEngine().executeScript(
-                    "document.querySelector('.catalog-source select').value"))), "Feature automation must retain its owner");
-            fx(() -> {
-                web.getEngine().executeScript("""
-                        const main = document.querySelector('.catalog-main');
-                        main.scrollTop = 240;
-                        window.scrollBeforeCatalogEdit = main.scrollTop;
-                        const addField = document.querySelector('.catalog-automation > .catalog-fields > .catalog-add-field');
-                        addField.querySelector('select').value = 'uses'; addField.querySelector('button').click();
-                        """);
-                return null;
-            });
             assertEquals("true", fx(() -> String.valueOf(web.getEngine().executeScript("""
-                    window.scrollBeforeCatalogEdit > 200 &&
-                    Math.abs(document.querySelector('.catalog-main').scrollTop - window.scrollBeforeCatalogEdit) < 2
-                    """))), "Adding a rule must preserve the actual WebView scroll offset");
-            assertEquals("true", fx(() -> String.valueOf(web.getEngine().executeScript("""
-                    document.querySelector('.catalog-save-bar').getBoundingClientRect().bottom <=
-                    document.querySelector('.catalog-main').getBoundingClientRect().top
-                    """))), "Save must remain outside the scrolling pane");
-            fx(() -> {
-                web.getEngine().executeScript("""
-                        document.querySelector('[data-field="items.features[0].automation.actions"] > button:nth-of-type(2)').click();
-                        """);
-                return null;
-            });
-            assertEquals("true", fx(() -> String.valueOf(web.getEngine().executeScript("""
-                    ['When / activation', 'Conditions', 'Costs & limits', 'Effects / results'].every(title =>
-                      Array.from(document.querySelectorAll('.catalog-rule-section h4')).some(h => h.textContent === title))
-                    """))), "Action editors must organize activation, conditions, costs and effects");
-            fx(() -> {
-                web.getEngine().executeScript("""
-                        document.querySelector('[data-field="items.features[0].automation.actions[0].cost"] > button').click();
-                        const hopeCost = document.querySelector('[data-field="items.features[0].automation.actions[0].cost.hope"] input');
-                        hopeCost.value = '2'; hopeCost.dispatchEvent(new Event('input'));
-                        document.querySelectorAll('.catalog-breadcrumbs button')[1].click();
-                        document.querySelector('[data-field="items.features[0].automation.actions[0].steps"] > button').click();
-                        const operation = document.querySelector('.catalog-list > .catalog-list-bar select');
-                        operation.value = String(operation.options.length - 1);
-                        document.querySelector('.catalog-list > .catalog-list-bar button').click();
-                        document.querySelector('[data-field="items.features[0].automation.actions[0].steps[1]"] > button').click();
-                        document.querySelector('[data-field="items.features[0].automation.actions[0].steps[1].effect"] > button').click();
-                        const effectName = document.querySelector('[data-field="items.features[0].automation.actions[0].steps[1].effect.name"] input');
-                        effectName.value = 'Guided protection'; effectName.dispatchEvent(new Event('input'));
-                        document.querySelector('.catalog-breadcrumbs button').click();
-                        """);
-                return null;
-            });
-            assertEquals("true", fx(() -> String.valueOf(web.getEngine().executeScript("""
-                    Math.abs(document.querySelector('.catalog-main').scrollTop - window.scrollBeforeCatalogEdit) < 2
-                    """))), "Returning through breadcrumbs must restore the source panel's scroll position");
-            assertReadableCatalogControls(web, ".catalog-editor");
-            fx(() -> {
-                web.getEngine().executeScript("""
-                        document.querySelectorAll('.catalog-view-tabs button')[3].click();
-                        document.querySelector('[data-field="items.editorExtension"] > button').click();
-                        """);
-                return null;
-            });
-            assertEquals("Keep me", fx(() -> String.valueOf(web.getEngine().executeScript(
-                    "document.querySelector('[data-field=\"items.editorExtension.note\"] input').value"))),
-                    "Unknown nested fields must remain accessible in Advanced");
-            fx(() -> { web.getEngine().executeScript("document.querySelector('.catalog-save-bar button[type=\"submit\"]').click()"); return null; });
-            for (int attempt = 0; attempt < 100 && !Files.readString(data.resolve("items.json")).contains("Edited using guided fields."); attempt++)
-                Thread.sleep(100);
-            assertTrue(Files.readString(data.resolve("items.json")).contains("Edited using guided fields."),
-                    "The real DM editor must write the JSON, not merely change browser state");
-            var edited = new com.fasterxml.jackson.databind.ObjectMapper().readTree(data.resolve("items.json").toFile()).path("entries").get(0);
-            assertEquals("Edited named feature", edited.path("features").get(0).path("text").asText());
-            assertEquals(2, edited.path("features").get(0).path("automation").path("actions").get(0).path("cost").path("hope").asInt());
-            var addedEffect = edited.path("features").get(0).path("automation").path("actions").get(0).path("steps").get(1).path("effect");
-            assertEquals("Guided protection", addedEffect.path("name").asText());
-            assertEquals("rest", addedEffect.path("until").asText());
-            assertEquals(1, addedEffect.path("automation").path("modifiers").get(0).path("value").asInt());
-            assertEquals("Keep me", edited.path("editorExtension").path("note").asText());
-            assertFalse(edited.path("features").get(0).path("_catalogFeatureId").asText().isBlank());
-            for (int attempt = 0; attempt < 100; attempt++) {
-                if ("false".equals(fx(() -> String.valueOf(web.getEngine().executeScript("document.querySelector('.catalog-save-bar button[type=\"submit\"]').disabled"))))) break;
-                Thread.sleep(100);
-            }
-            fx(() -> {
-                web.getEngine().executeScript("""
-                        document.querySelector('.catalog-nav > button').click();
-                        const idInput = document.querySelector('[data-field="items.id"] input');
-                        idInput.value = 'new-entry'; idInput.dispatchEvent(new Event('input'));
-                        const nameInput = document.querySelector('[data-field="items.name"] input');
-                        nameInput.value = 'Created in the DM editor'; nameInput.dispatchEvent(new Event('input'));
-                        document.querySelectorAll('.catalog-view-tabs button')[2].click();
-                        document.querySelector('.catalog-automation > button').click();
-                        """);
-                return null;
-            });
-            for (int attempt = 0; attempt < 100; attempt++) {
-                if ("1".equals(fx(() -> String.valueOf(web.getEngine().executeScript(
-                        "document.querySelectorAll('.catalog-automation > .catalog-fields > .catalog-add-field > select').length"))))) break;
-                Thread.sleep(100);
-            }
-            fx(() -> {
-                web.getEngine().executeScript("""
-                        const automationSelect = document.querySelector('.catalog-automation > .catalog-fields > .catalog-add-field > select');
-                        automationSelect.value = 'uses';
-                        document.querySelector('.catalog-automation > .catalog-fields > .catalog-add-field > button').click();
-                        document.querySelector('[data-field="items.automation.uses"] > button').click();
-                        """);
-                return null;
-            });
-            assertReadableCatalogControls(web, ".catalog-editor");
-            fx(() -> { web.getEngine().executeScript("document.querySelector('.catalog-save-bar button[type=\"submit\"]').click()"); return null; });
-            for (int attempt = 0; attempt < 100 && !Files.readString(data.resolve("items.json")).contains("new-entry"); attempt++)
-                Thread.sleep(100);
-            var editorData = new com.fasterxml.jackson.databind.ObjectMapper().readTree(data.resolve("items.json").toFile());
-            assertEquals(2, editorData.path("entries").size());
-            assertEquals(1, editorData.path("entries").get(1).path("automation").path("uses").path("max").asInt(),
-                    "Nested automation must be editable without raw JSON");
-            for (int attempt = 0; attempt < 100; attempt++) {
-                if ("false".equals(fx(() -> String.valueOf(web.getEngine().executeScript("document.querySelector('.catalog-save-bar button[type=\"submit\"]').disabled"))))) break;
-                Thread.sleep(100);
-            }
-            fx(() -> {
-                web.getEngine().executeScript("""
-                        const originalConfirm = window.confirm;
-                        window.confirm = () => false;
-                        document.querySelectorAll('.catalog-view-tabs button')[0].click();
-                        const pendingName = document.querySelector('[data-field="items.name"] input');
-                        pendingName.value = 'Unsaved draft'; pendingName.dispatchEvent(new Event('input'));
-                        """);
-                window.requestClose();
-                assertTrue(window.isShowing(), "Cancelling discard must keep the editor and its draft open");
-                web.getEngine().executeScript("""
-                        pendingName.value = 'Created in the DM editor'; pendingName.dispatchEvent(new Event('input'));
-                        window.confirm = originalConfirm;
-                        """);
-                return null;
-            });
-            fx(() -> {
-                web.getEngine().executeScript("document.querySelectorAll('.catalog-tabs button')[0].click()");
-                return null;
-            });
+                    document.querySelectorAll('.catalog-tabs, .catalog-editor, .catalog-nav, .catalog-save-bar').length === 0
+                      && !document.body.textContent.includes('Edit JSON catalogs')
+                      && typeof window.dmmtRequestCloseCatalog === 'undefined'
+                      && typeof window.dmmtCanCloseCatalog === 'undefined'
+                    """))), "The legacy JSON catalog editor and its close hooks must not be reachable");
             assertTrue(fx(() -> String.valueOf(web.getEngine().executeScript("document.body.textContent"))).contains("Embedded torch"));
             fx(() -> { web.getEngine().executeScript("document.querySelector('.cmp-add-icon').click()"); return null; });
             for (int attempt = 0; attempt < 50 && !store.loadSheet(campaign.getId(), "hero").contains("Embedded torch"); attempt++)
@@ -359,6 +190,11 @@ class CompendiumWindowTest {
                 window.syncSession(null);
                 assertTrue(closed.get());
                 assertTrue(desktop.getChildren().isEmpty());
+                closed.set(false);
+                window.show(desktop, server, () -> closed.set(true));
+                window.requestClose();
+                assertTrue(closed.get(), "Without the legacy editor, closing the compendium needs no discard guard");
+                assertFalse(window.isShowing());
                 return null;
             });
         } finally {
@@ -397,7 +233,7 @@ class CompendiumWindowTest {
                   return inputs.length ? failures.join('; ') : 'No controls found';
                 })()
                 """.formatted(selector))));
-        assertEquals("", problems, "Compendium/editor controls must have at least 4.5:1 text contrast in the actual WebView");
+        assertEquals("", problems, "Compendium controls must have at least 4.5:1 text contrast in the actual WebView");
     }
 
     private static <T> T fx(Callable<T> action) throws Exception {
