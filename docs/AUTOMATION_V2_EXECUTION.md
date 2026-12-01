@@ -61,7 +61,7 @@ folder's contents, which emptied the main checkout's `node_modules` once.
 | Regenerate inventory doc | `cd web; npm run automation:inventory` (then `git diff --exit-code docs/AUTOMATION_V2_INVENTORY.md` must be clean after committing) |
 | Coverage floor | `cd web; npx vitest run src/automation-v2/coverage.test.ts src/automation-v2/inventory.test.ts` |
 | Focused Java tests | `mvn -q -Dtest=<TestClass>[,<TestClass>] test` |
-| All Java tests | `mvn -q test` |
+| All Java tests | `mvn -q test`. Known flaky on Windows: `OnlineMapSwitchTest` ("Failed to close extension context") and `TokenBrowserTest` (JavaFX `NullPointerException` on `data`). If one of these is the only failure, rerun that class alone and report it. |
 | Before running the Java app | `cd web; npm run build`, then `mvn process-resources` from the root |
 
 Every subtask runs its focused tests, the coverage/inventory tests, `npm run build`, and, if it touches
