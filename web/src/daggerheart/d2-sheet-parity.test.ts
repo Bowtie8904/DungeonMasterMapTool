@@ -674,6 +674,28 @@ describe('D2 real sheet and dialog parity', () => {
     expect(transcripts).toEqual(['Modifier +0; extra dice 1d6', 'Modifier +0; extra dice 1d6']);
   });
 
+  it('blocks converted options when an active effect contains a v2 passive modifier', async () => {
+    const modifier: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }] };
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, version);
+      const effect = { id: 'effect-modifier', name: 'Another Effect', kind: 'buff' as const, until: 'manual' as const,
+        ...(version === 1 ? { modifiers: modifier.modifiers } : { automation: converted(modifier) }) };
+      c.effects.push(effect);
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(version === 2);
+      if (version === 1) expect(dialog.text()).toContain('Modifier +4; extra dice 1d6');
+      else expect(dialog.text()).toContain('v2 passive stat modifiers until they are included in sheet totals');
+    }
+  });
+
   it.each([undefined, 8, 21, 1.5])('matches attack-Fear input initialization for %s', async fear => {
     const original = catalogAutomation('classes.json', 'Venomancer').rollOptions![0];
     const auto: Automation = { resources: [{ id: 'poison', label: 'Poison', initial: 3 }], rollOptions: [original] };

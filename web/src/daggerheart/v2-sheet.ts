@@ -393,7 +393,8 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     try {
       const active = automationSources(c);
       const result = await collectPassive(context(c, opts, sources),
-        sources.filter(source => active.some(automation => Object.is(automation, source.automation))));
+        sources.filter(source => source.kind === 'effect'
+          || active.some(automation => Object.is(automation, source.automation))));
       if (result.diagnostics.length) return `Cannot check v2 passive stats: ${result.diagnostics[0].message}`;
       return result.operations.some(operation => operation.type === 'modify'
         || operation.type === 'grant' && operation.lifetime === 'source') ? UNFOLDED_STATS : undefined;
