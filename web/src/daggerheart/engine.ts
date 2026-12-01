@@ -10,7 +10,7 @@ import { syncBrawler } from './brawler';
 import { clearCompanionStress, companionAvailable, companionFeatures, companionWeapon, returnCompanion, syncCompanion } from './companion';
 import type { CompanionRules } from './companion';
 import { activeCards, activeCardSources, actorAutomationAvailable, clearBorrowedCard } from './copycat';
-import { passiveStatValues } from '../automation-v2/dispatch';
+import { passiveFoldSession, type PassiveFoldSession } from '../automation-v2/dispatch';
 import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
 import { applyReportLines, damageRollLabel, formatText } from './texts';
@@ -839,6 +839,23 @@ function isV2Automation(automation: unknown): automation is object {
   return typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 }
 
+/** Memoized derived-value work for one sheet while it cannot change (see `withDerivedValues`). */
+interface DerivedScope { fold?: PassiveFoldSession }
+const derivedScopes = new WeakMap<CharacterSheet, DerivedScope>();
+
+/**
+ * Runs a read-only derived-value computation with one memo scope for the sheet. Nested calls (a modifier reading
+ * another derived stat, a breakdown reading several) share it; it ends with the outermost call, so the next call
+ * after any sheet change starts fresh. `fn` must not change the sheet.
+ */
+export function withDerivedValues<T>(c: CharacterSheet, fn: (scope: DerivedScope) => T): T {
+  const active = derivedScopes.get(c);
+  if (active) return fn(active);
+  const scope: DerivedScope = {};
+  derivedScopes.set(c, scope);
+  try { return fn(scope); } finally { derivedScopes.delete(c); }
+}
+
 /**
  * Each active source's contribution to the given stats: its active v1 modifiers plus, for a v2 source, its passive
  * `modify`/`grant` operations. A v2 source that cannot be evaluated contributes nothing and carries the problem.
@@ -846,7 +863,8 @@ function isV2Automation(automation: unknown): automation is object {
 function sourceStats(c: CharacterSheet, stats: readonly string[]): StatSource[] {
   const sources = namedSources(c);
   const v2 = sources.flatMap(s => isV2Automation(s.auto) ? [s.auto] : []);
-  const folded = v2.length ? passiveStatValues(c, v2, stats.flatMap(stat => V2_STATS[stat] ?? [stat])) : undefined;
+  const folded = v2.length ? withDerivedValues(c, scope => (scope.fold ??= passiveFoldSession(c))
+    .values(v2, stats.flatMap(stat => V2_STATS[stat] ?? [stat]))) : undefined;
   return sources.map(s => {
     const v2Auto = isV2Automation(s.auto) ? s.auto : undefined;
     const mods = s.mods ?? (v2Auto ? [] : [...(s.auto?.modifiers ?? []), ...(s.auto?.conditionalModifiers ?? [])]);
@@ -876,6 +894,10 @@ export interface DerivedStats {
 
 /** One derived value; computing it reads only the modifiers of that value, so stats may depend on each other. */
 export function derivedStat(c: CharacterSheet, stat: keyof DerivedStats): number {
+  return withDerivedValues(c, () => derivedStatValue(c, stat));
+}
+
+function derivedStatValue(c: CharacterSheet, stat: keyof DerivedStats): number {
   const armor = c.activeArmor;
   switch (stat) {
     case 'evasion': return c.evasion + statTotal(c, 'evasion');
@@ -897,20 +919,20 @@ export function derivedStat(c: CharacterSheet, stat: keyof DerivedStats): number
 
 /** Evasion, armor slots and damage thresholds from the equipped armor, level and all active modifiers. */
 export function derivedStats(c: CharacterSheet): DerivedStats {
-  return {
+  return withDerivedValues(c, () => ({
     evasion: derivedStat(c, 'evasion'),
     armorSlots: derivedStat(c, 'armorSlots'),
     major: derivedStat(c, 'major'),
     severe: derivedStat(c, 'severe'),
     proficiency: derivedStat(c, 'proficiency'),
     loadoutMax: derivedStat(c, 'loadoutMax'),
-  };
+  }));
 }
 
 export function deathrunProficiency(c: CharacterSheet, count: number): number {
   const run = c.effects.find(e => e.deathrun && e.deathrunRoll);
   if (run?.deathrunRemaining) return run.deathrunRemaining.length - 1;
-  return Math.max(0, c.proficiency.on + statTotal(c, 'proficiency')) + 1 - count;
+  return Math.max(0, c.proficiency.on + withDerivedValues(c, () => statTotal(c, 'proficiency'))) + 1 - count;
 }
 
 function unarmoredBase(c: CharacterSheet): { name: string; score: number; thresholds: [number, number] } | undefined {
@@ -949,16 +971,20 @@ function namedSources(c: CharacterSheet): Array<{ key: string; name: string; aut
 
 /** Every non-zero contribution to the given stats, by source name. */
 export function statSources(c: CharacterSheet, ...stats: string[]): StatSource[] {
-  return sourceStats(c, stats).filter(s => s.value).map(({ label, value }) => ({ label, value }));
+  return withDerivedValues(c, () => sourceStats(c, stats)).filter(s => s.value).map(({ label, value }) => ({ label, value }));
 }
 
 /** Breakdown rows of v2 sources whose passive modifiers for these stats could not be evaluated. */
 export function statProblems(c: CharacterSheet, ...stats: string[]): StatSource[] {
-  return sourceStats(c, stats).filter(s => s.problem).map(({ label, problem }) => ({ label, value: 0, problem }));
+  return withDerivedValues(c, () => sourceStats(c, stats)).filter(s => s.problem).map(({ label, problem }) => ({ label, value: 0, problem }));
 }
 
 /** Where evasion, armor slots and the damage thresholds come from, base values first. */
 export function statBreakdown(c: CharacterSheet): Record<'evasion' | 'armor' | 'major' | 'severe', StatSource[]> {
+  return withDerivedValues(c, () => statBreakdownRows(c));
+}
+
+function statBreakdownRows(c: CharacterSheet): Record<'evasion' | 'armor' | 'major' | 'severe', StatSource[]> {
   const armor = c.activeArmor;
   const unarmored = unarmoredBase(c);
   const both = [...statSources(c, 'thresholds'), ...statProblems(c, 'thresholds')];
@@ -975,7 +1001,7 @@ export function statBreakdown(c: CharacterSheet): Record<'evasion' | 'armor' | '
 
 export function traitTotal(c: CharacterSheet, name: TraitName): number {
   const base = c.traits.find((t) => t.name === name)?.mod ?? 0;
-  return base + statTotal(c, `trait.${name}`, 'traits');
+  return base + withDerivedValues(c, () => statTotal(c, `trait.${name}`, 'traits'));
 }
 
 /** Keeps the pip tracks consistent with derived values (armor slots follow the equipped armor). */

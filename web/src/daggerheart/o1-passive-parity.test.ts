@@ -9,12 +9,13 @@ import { installFakeDom, type FakeElement } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, TRAIT_ORDER, type CharacterSheet, type DomainCard, type TraitName } from './data';
 import {
-  derivedStats, deathrunProficiency, setGmFear, statBreakdown, statProblems, statSources, syncDerived, traitContributions,
-  traitTotal, type ActiveEffect, type Automation,
+  derivedStat, derivedStats, deathrunProficiency, setGmFear, statBreakdown, statProblems, statSources, syncDerived,
+  traitContributions, traitTotal, withDerivedValues, type ActiveEffect, type Automation,
 } from './engine';
+import { setDisabledCopycatSources } from './copycat';
 import { renderSheetView, SheetBus } from './view';
 
-afterEach(() => { setGmFear(0); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { setGmFear(0); setDisabledCopycatSources([]); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 type Row = { name: string; automation?: Automation; modifiers?: unknown; instanceId?: string };
 
@@ -322,5 +323,121 @@ describe('O1 v2 passive grants and failures', () => {
       { type: 'modify', stat: 'proficiency', value: 2 }] }]);
     expect(syncAutomationState(c)).toBeUndefined();
     expect(sheetActor(c, 'self').stats).toMatchObject({ proficiency: 3, traits: { Finesse: 2, Agility: 1 } });
+  });
+});
+
+const passive = (id: string, steps: Rule['steps'], condition?: Rule['condition']): Rule =>
+  ({ id, trigger: { type: 'passive' }, ...(condition ? { condition } : {}), steps });
+
+describe('O1 review: cycles, whole numbers, caching and other sources', () => {
+  function crossCycle() {
+    const c = emptyCharacter('Cycle');
+    c.evasion = 8;
+    c.proficiency.on = 1;
+    v2Feature(c, 'Alpha', [passive('a', [{ type: 'modify', stat: 'evasion', value: { expr: 'actor.stats.proficiency' } }])]);
+    v2Feature(c, 'Beta', [passive('b', [{ type: 'modify', stat: 'proficiency', value: { expr: 'actor.stats.evasion' } }])]);
+    v2Feature(c, 'Gamma', [passive('g', [{ type: 'modify', stat: 'severeThreshold', value: { expr: 'actor.stats.evasion' } }])]);
+    expect(syncAutomationState(c)).toBeUndefined();
+    return c;
+  }
+
+  it('reports a cross-source, cross-stat cycle on every stat involved, with no partial contribution, in any order', () => {
+    const orders: Array<(c: CharacterSheet) => number[]> = [
+      c => [derivedStat(c, 'evasion'), derivedStat(c, 'proficiency')],
+      c => [derivedStat(c, 'proficiency'), derivedStat(c, 'evasion')].reverse(),
+      c => withDerivedValues(c, () => [derivedStat(c, 'evasion'), derivedStat(c, 'proficiency')]),
+      c => withDerivedValues(c, () => [derivedStat(c, 'proficiency'), derivedStat(c, 'evasion')].reverse()),
+      c => withDerivedValues(c, () => [derivedStat(c, 'severe'), derivedStat(c, 'evasion'), derivedStat(c, 'proficiency')].slice(1)),
+      c => withDerivedValues(c, () => [derivedStat(c, 'severe'), derivedStat(c, 'proficiency'), derivedStat(c, 'evasion')].slice(1).reverse()),
+    ];
+    for (const read of orders) expect(read(crossCycle())).toEqual([8, 1]);
+    for (const warm of [undefined, 'evasion', 'proficiency', 'severe'] as const) {
+      const c = crossCycle();
+      const problems = withDerivedValues(c, () => {
+        if (warm) derivedStat(c, warm);
+        return { evasion: statProblems(c, 'evasion'), proficiency: statProblems(c, 'proficiency'), severe: statSources(c, 'severeThreshold') };
+      });
+      expect(problems.evasion, `after ${warm}`).toEqual([{ label: 'Alpha', value: 0, problem: expect.stringMatching(/evasion -> proficiency -> evasion/) }]);
+      expect(problems.proficiency, `after ${warm}`).toEqual([{ label: 'Beta', value: 0,
+        problem: expect.stringMatching(/proficiency -> evasion -> proficiency/) }]);
+      // A stat outside the cycle reads the cycle-free total.
+      expect(problems.severe, `after ${warm}`).toEqual([{ label: 'Gamma', value: 8 }]);
+    }
+  });
+
+  it('rejects non-integer v2 values visibly, as v1 values are whole numbers, and keeps explicit rounding', () => {
+    const c = emptyCharacter('Fraction');
+    c.level = 4;
+    c.evasion = 8;
+    v2Feature(c, 'Third', [passive('ok', [{ type: 'modify', stat: 'evasion', value: 1 }]),
+      passive('third', [{ type: 'modify', stat: 'evasion', value: { expr: 'actor.level / 3' } }])]);
+    v2Feature(c, 'Rounded', [passive('r', [{ type: 'modify', stat: 'evasion', value: { expr: 'floor(actor.level / 3)' } }])]);
+    expect(syncAutomationState(c)).toBeUndefined();
+    expect(derivedStats(c).evasion).toBe(9);
+    expect(statSources(c, 'evasion')).toEqual([{ label: 'Rounded', value: 1 }]);
+    expect(statProblems(c, 'evasion')).toEqual([{ label: 'Third', value: 0, problem: expect.stringMatching(/whole number, got 1\.33/) }]);
+  });
+
+  it('does not serve memoized values after the sheet changes', () => {
+    const c = emptyCharacter('Cache');
+    c.evasion = 8;
+    c.mancer = { done: true };
+    v2Feature(c, 'Hopeful', [passive('h', [{ type: 'modify', stat: 'evasion', value: { expr: 'actor.tracks.hope.current' } }])]);
+    expect(syncAutomationState(c)).toBeUndefined();
+    expect(withDerivedValues(c, () => [derivedStat(c, 'evasion'), derivedStat(c, 'evasion')])).toEqual([10, 10]);
+    c.hope.on = 5;
+    expect(derivedStat(c, 'evasion')).toBe(13);
+    expect(statBreakdown(c).evasion).toContainEqual({ label: 'Hopeful', value: 5 });
+    installFakeDom();
+    const evasion = (root: FakeElement) => root.querySelector('.mini-evasion .md')?.text() ?? root.querySelector('.v-e')!.text();
+    const first = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onLog: () => {} }) as unknown as FakeElement;
+    expect(evasion(first)).toContain('13');
+    c.hope.on = 1;
+    const second = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onLog: () => {} }) as unknown as FakeElement;
+    expect(evasion(second)).toContain('9');
+    expect(evasion(second)).not.toContain('13');
+  });
+
+  it('folds v2 companion training and effect features, honoring the disabled source actor gate', () => {
+    const run = (version: 1 | 2, disabled: boolean) => {
+      const c = emptyCharacter('Ranger');
+      c.evasion = 8;
+      const auto = { modifiers: [{ stat: 'evasion', value: 2 }] } as Automation;
+      const make = (path: string) => version === 1 ? structuredClone(auto) : convertV1Automation(auto, 'classes', path) as unknown as Automation;
+      c.features = [{ source: 'Class', name: 'Companion', text: '', automation: { companion: { evasion: 10, stress: 2, maxStress: 6,
+        damage: 'd6', range: 'Melee', dice: [], ranges: [],
+        options: [{ id: 'swift', name: 'Swift', text: '', max: 1, automation: make('/t') }] } } as unknown as Automation }];
+      c.companion = { training: [{ id: 'swift' }] } as unknown as CharacterSheet['companion'];
+      c.effects.push({ id: 'wild', name: 'Wild Form', kind: 'buff', until: 'manual', sourceActorId: 'druid-1',
+        features: [{ source: 'Form', name: 'Thick Fur', text: '', automation: make('/e') }] } as unknown as ActiveEffect);
+      setDisabledCopycatSources(disabled ? ['druid-1'] : []);
+      expect(syncAutomationState(c)).toBeUndefined();
+      return { evasion: derivedStats(c).evasion, rows: statBreakdown(c).evasion, problems: statProblems(c, 'evasion') };
+    };
+    for (const disabled of [false, true]) expect(run(2, disabled)).toEqual(run(1, disabled));
+    expect(run(2, false).evasion).toBe(12);
+    expect(run(2, true).rows).toEqual([{ label: 'Base', value: 8 }, { label: 'Swift', value: 2 }]);
+  });
+
+  it('ignores a passive Hope grant, as documented: v1 has no Hope maximum modifier', () => {
+    const c = emptyCharacter('Hope');
+    v2Feature(c, 'Bright', [passive('h', [{ type: 'grant', stat: 'hope', amount: 2, lifetime: 'source' }])]);
+    expect(syncAutomationState(c)).toBeUndefined();
+    const before = structuredClone(c.hope);
+    syncDerived(c);
+    expect(c.hope).toEqual(before);
+    expect(statProblems(c, 'evasion', 'armorScore', 'hpSlots', 'stressSlots', 'proficiency')).toEqual([]);
+  });
+
+  it('reports a v2 replacement weapon carried on an effect instead of applying it silently', () => {
+    const c = emptyCharacter('Swap');
+    c.evasion = 8;
+    const automation = convertV1Automation({ modifiers: [{ stat: 'evasion', value: 3 }] }, 'weapons', '/w') as unknown as Automation;
+    c.effects.push({ id: 'form', name: 'Form', kind: 'buff', until: 'manual', weapon: { name: 'Claws', slot: 'Primary', damageType: 'phys',
+      trait: 'Strength', range: 'Melee', damage: 'd8', hands: 1, tier: 1, automation } } as unknown as ActiveEffect);
+    expect(syncAutomationState(c)).toBeUndefined();
+    expect(derivedStats(c).evasion).toBe(8);
+    expect(statProblems(c, 'evasion')).toEqual([{ label: 'Claws', value: 0,
+      problem: expect.stringMatching(/replacement weapon granted by an effect/) }]);
   });
 });

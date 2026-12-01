@@ -509,10 +509,16 @@ Armor Score, and stat grants like `modify`. This covers traits, Evasion, thresho
 Armor Score, loadout capacity, breakdown rows, `actor.stats` in workflows and every v1 consumer of these
 totals. `collectPassiveStats` evaluates synchronously and only the requested stat's steps (plus
 `let`/`branch`/`forEach`/`call`), with `actor.stats` read lazily one value at a time, so a modifier may
-read another derived stat as v1 `@total_*`/`traitValue` values do. A modifier that reads its own total,
-an evaluation failure or an unrunnable v2 source contributes nothing and appears as a problem row in
-the stat breakdown. Passive `grant` of `hope` is not folded: v1 has no Hope-maximum modifier. Roll
-bonuses, previews and the roll dialog are task O2. D1's sheet UI
+read another derived stat as v1 `@total_*`/`traitValue` values do. Values must be whole numbers, as
+every v1 modifier value is; fractions need explicit `floor`/`ceil`. A source whose value depends on its
+own stat's total (directly or through other stats and sources), whose evaluation fails, whose value is
+not a whole number, or which cannot run (no instance ID, invalid automation or saved state, or a
+replacement weapon carried on an effect, which has no source instance) contributes nothing to that stat
+and appears as a problem row in its breakdown. Cycle results do not depend on evaluation order.
+`withDerivedValues` memoizes the fold for one read-only computation (each outermost derived-value call,
+and the sheet view's page build); it ends with that computation, so changes are never served stale.
+Passive `grant` of `hope` is not folded: v1 has no Hope-maximum modifier. Roll bonuses, previews and
+the roll dialog are task O2. D1's sheet UI
 surfaces are described below; G1's `buildBatch`/`commitBatch` helpers provide the host commit boundary.
 
 ### Sheet UI surfaces
