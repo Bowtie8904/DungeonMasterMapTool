@@ -150,11 +150,11 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `rollOutcome {outcome}` | Change a noncritical Duality outcome to Hope/Fear, not dice, total or automatic Hope rewards. Critical resolution stays core-owned. |
 | `changeFear {operation, amount}` | Gain, clear or set Fear through the core-owned Fear track. |
 | `chatRoll`, `table`, `requestRoll`, `requestAmount`, `rollDifficulty` | Represent plain chat rolls, bounded inclusive outcome tables, requested Duality/action rolls, bounded numeric input and a before-roll difficulty adjustment. |
-| `dualityDice {operation, ...}` | Configure advantage/disadvantage, die replacement/addition, flat bonuses, swaps and rerolls without feature-specific flags. Context rules distinguish before-roll edits from after-roll edits. |
+| `dualityDice {operation, ...}` | Configure advantage/disadvantage, die replacement/addition, flat bonuses, swaps and rerolls without feature-specific flags. Context rules distinguish before-roll edits from after-roll edits. After a roll, `swap`, `bonus {die, value}` and `reroll {die: hope|fear|duality}` change the posted roll (host-applied) and `repeat {die: duality|hope, withAdvantage?, withDisadvantage?}` posts it again as a new roll; the two `with` flags apply only to a `duality` repeat and exclude each other. See [Posted-roll changes](#posted-roll-changes-g2a). |
 | `damageRoll`, `damageRules`, `adjustDamage` | Describe damage rolls, passive weapon damage rules and incoming-damage adjustment operations. Resolution and severity application remain code-owned. |
 | `weaponProfile`, `weaponRestriction`, `reloading`, `attach` | Describe alternate weapon profiles, trait bounds, reload rules and attachment payloads as generic data. |
 | `restConfig`, `deathMove` | Configure supported rest slots/moves and death-move choices; lifecycle and resolution remain code-owned. |
-| `editDice {roll, operation, where, value?, as?}` | Select from the finite referenced roll pool using a boolean `where` predicate with `die` in scope. `reroll`, `double`, `set` or `remove` edits only selected dice; only `set` takes `value`. Preserve unaffected dice and provenance. This is the declarative surface for dice-pool/reroll predicates, not a feature-specific handler or implemented roll editor. |
+| `editDice {roll, operation, where, value?, as?}` | Select from the finite referenced roll pool using a boolean `where` predicate with `die` in scope. `reroll`, `double`, `set` or `remove` edits only selected dice; only `set` takes `value`. Preserve unaffected dice and provenance. This is the declarative surface for dice-pool/reroll predicates, not a feature-specific handler. An edit of `event.roll` after a roll is applied by the host and binds no `as` ([Posted-roll changes](#posted-roll-changes-g2a)). |
 | `choose {prompt, options, min, max, as}` | Select distinct IDs from explicit `{id, label, condition?}` options. Returns a bounded string array; labels never determine availability. |
 | `choose.optionsFrom` / `selectEntities` | Derive bounded choices from catalog data or a declared entity collection; validate IDs, labels, filters and entity kind. |
 | `selectTargets {prompt, from, includeSelf, min, max, filter?, as}` | Select a bounded actor array from `connectedParty` or `allActors` (including offline saved actors). Optional `filter` sees `candidate`; `includeSelf` is explicit. |
@@ -234,6 +234,76 @@ Link contracts are unaffected. A client against a host without this endpoint rec
 "update the host" error. Since the staged runtime has no saved sheet revisions or HP healing floor,
 the host checks the values available in the batch against current sheets and independently enforces
 the locked-HP floor; unsaved client-side sheet edits can therefore produce a stale conflict.
+
+### Posted-roll changes (G2a)
+
+An after-roll rule may change the roll that triggered it, which is already in chat. The browser runs the rule and
+chooses the change; the host applies it to its stored roll message, persists it with the batch and broadcasts the
+updated roll. Only the host changes a roll in chat, so these changes are host-applied, but they stay inside the roll
+trust boundary above: the client still decides which rule applies (its conditions read `event.roll` in the browser),
+and the host rolls any new faces itself rather than accepting faces from the client.
+
+Posted-roll operations are the after-roll operations that `isPostedRollChange` (`surfaces.ts`) selects:
+
+| Operation | Host change (`PostedRollEdits.java`) |
+|---|---|
+| `rollModifier {value?, dice?}` | Adds the value, and rolls and adds the dice, as one new breakdown entry each (labelled with the batch label), like v1 `addDice`. |
+| `rollOutcome {outcome}` | Sets a noncritical Duality outcome. |
+| `dualityDice {operation: "swap"}` | Swaps different Hope and Fear dice; the total is unchanged and the outcome follows the dice. |
+| `dualityDice {operation: "bonus", die, value}` | Adds a whole `value` from 1 to 100 to that die, the total and the expression, with a note; the outcome follows the dice. |
+| `dualityDice {operation: "reroll", die}` | Rerolls the Hope die, the Fear die or both (`duality`); the total and outcome follow. |
+| `editDice` of `event.roll` | Rerolls, doubles or sets (`values`) the selected dice; `remove` is not available for a posted roll. |
+
+`dualityDice {operation: "repeat", die: "duality" | "hope", withAdvantage?, withDisadvantage?}` is not a change of the
+posted roll: once the run is committed, the roll owner posts the roll again as a new roll tagged `reroll`, or a new
+Hope die alone, exactly as v1's chat card sends a trigger's `reroll` (`rerollRequestFor` in `rollbuttons.ts`). The
+advantage die is the largest of the roll's selected v1 and v2 options (v2 options by their `option:` tag), the
+disadvantage die that of the sheet's effects (v2: automatic, unconditional before-roll rules); both default to d6.
+`commitRun` folds it out of `result.operations`; `buildBatch` rejects it. If it cannot be sent, the sheet shows v1's
+"Not connected. The reroll was not sent." after the commit.
+
+The runtime never learns the new faces of a posted-roll change. An `editDice` of the event roll emits
+`{type: "editDice", source, from: "event-roll", operation, dice, values?}` with the indexes of the selected
+`event.roll.dice` entries and fails when it binds `as` (code `unsupported`); it still cannot select the Hope or Fear
+die, which only `dualityDice` changes. An after-roll `swap`, `bonus` or `reroll` fails the run on a roll without
+Duality dice, and an after-roll `bonus` must evaluate to a whole number from 1 to 100.
+
+**Kept and dropped dice.** `RollDetail` does not transmit kept or dropped status, and the host does not store it
+either. Both sides derive it from each breakdown entry's expression (its keep-highest or keep-lowest term) and the
+current faces: the browser's `event.roll.dice[].kept` when it reconstructs the roll, and the host when it recomputes an
+edited entry's total (`DiceRoller.totalFor`, as v1's damage dice edits do). So:
+
+- predicates and conditions see every face, kept and dropped (`event.roll.dice`, and `event.roll.faces`, every face in
+  order, which v1's `containsDie` reads like the message's `rolls`);
+- a dropped die can be selected and edited; the total changes only if it is kept after the edit;
+- an edit can change which dice of an entry are kept (rerolling the kept die of `2d20kh1` low can make the other one
+  kept), because keep status is recomputed from the new faces, never carried over;
+- an entry's non-dice adjustments are kept: its total changes by the difference of its formula totals.
+
+**Wire.** The G1 request gains an optional `roll: {id, ts, rolls, total}`: the posted roll (its chat message `id` and
+`ts`) with the faces and total the run read. It is required exactly when the operations contain a posted-roll change.
+`V2CommitRun.roll` carries it, plus `dice`, the position of each `event.roll.dice` entry among the message's faces,
+which `buildBatch` uses to turn `editDice` indexes into face positions (the `roll` it sends has no `dice`). The host:
+
+- finds the roll among this session's rolls and requires it to be the acting character's own visible roll (`self`
+  audience; ally and any audiences belong to G2b), and its current `rolls` and `total` to equal the request's (else 409:
+  the roll changed in chat);
+- reads the workflow source's automation through `SourceAutomation` with the action-scope copy rule (the catalog copy
+  when the catalog indexes the source, else the stored copy; effects and spells by their stored or catalog copy),
+  validates it as v2, and requires the batch's `rule` to be an after-roll, `self`-audience rule whose steps (top level,
+  branches, `forEach` and table outcomes; not template bodies) contain a step of the operation's kind: the same
+  `dualityDice` operation and die, the same `rollOutcome`, an `editDice` with the same operation, or a `rollModifier`;
+  every posted-roll operation must come from the workflow source;
+- applies the operations in order to a copy, adds their report lines to the action message, and persists the edited
+  roll in the same store transaction as the sheets (with the Fear update when there is one). A rejected batch changes
+  neither the roll nor any sheet.
+
+This is additive: an older host rejects the request field or the operation types with an error naming them, and no
+existing message changes, so `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged. Posted-roll
+operations are not listed in the message's `automationRolls`. Per-roll claims (v1's `featureUses`, including the
+once-per-effect claim of a `dualityDieBonus` beside `endEffect`) are not recorded for v2 runs yet: the client claims a
+rule once per roll, and the host-side claims belong to G2b. `damageRules`, `rollDifficulty` and `adjustDamage` after a
+roll stay blocked by `postedRollChange`; the validator already rejects all three there.
 
 ### Persisted automation state
 
@@ -394,7 +464,7 @@ Allowlisted context:
 - Roll triggers provide `event.roll.{kind,tags,weapon,magic}` and the producer-supplied identity
   fields `event.roll.{weaponName,weaponRange,ownWeapon,damageSource,spellCard,spellDomain}`. After-roll contexts and `roll` outputs
   also expose `total`, `hasDuality`, `hope`, `fear`, `critical`, `outcome`, `successKnown`, `success`,
-  `difficulty`, and bounded `dice[] {face,sides,kept,source,pool}`. Unknown success is not failure:
+  `difficulty`, bounded `dice[] {face,sides,kept,source,pool}` and `faces` (every `dice[].face` in order, kept and dropped). Unknown success is not failure:
   use `successKnown` to distinguish it. Unavailable difficulty is represented by `successKnown: false`,
   `difficulty: 0`, `success: false`. Non-Duality results additionally have `hasDuality: false`,
   zero Hope/Fear, `critical: false` and `outcome: ""`; these are explicit tagged-record values, not
@@ -729,10 +799,11 @@ applied. The roll is not sent if its commit is declined or fails. State-changing
 specifically blocked within a requested roll, because their separate nested commit would stale the
 outer run's G1 batch.
 
-After a roll, changes to the posted roll are blocked pending host support: `rollModifier`,
-`rollOutcome`, `rollDifficulty`, `damageRules`, `dualityDice`, `adjustDamage`, and `editDice` of the
-event roll. `editDice` of a roll made by the rule itself remains an ordinary operation. A declined or
-failed after-roll run is not reported as applied.
+After a roll, `rollModifier`, `rollOutcome`, the `dualityDice` `swap`, `bonus` and `reroll` operations and
+`editDice` of the event roll stay in the commit run's `result` with the run's `roll`, for the host to apply
+([Posted-roll changes](#posted-roll-changes-g2a)); a `dualityDice` `repeat` is folded and posted by the roll owner
+once the run is committed. `rollDifficulty`, `damageRules` and `adjustDamage` after a roll stay blocked. `editDice` of a
+roll made by the rule itself remains an ordinary operation. A declined or failed after-roll run is not reported as applied.
 
 **Requested rolls.** With a live `SheetBus`, a request opens the roll dialog for the requested trait,
 attack/reaction mode and difficulty, with `texts.roll` as its title when present. The requested reaction
@@ -764,16 +835,17 @@ source and active spell card/domain. After-roll fields are reconstructed from th
 feature or inactive weapons), tags and roll source; otherwise message-based reconstruction remains the
 fallback (weapon lookup is limited to active and companion weapons). Each dice term of a `RollDetail`
 expression claims its own faces in order, with that term's sides and keep/drop rule (as the chat card
-shows them); faces no term accounts for are omitted. `RollDetail` does not transmit kept/dropped status, so the
-inference cannot represent host-only edits not encoded by that expression. Malformed rolls safely produce
+shows them); faces no term accounts for are omitted, and a plain roll without a breakdown is read as one entry of its
+expression. `RollDetail` does not transmit kept/dropped status; the browser and the host both derive it from the
+expression and the current faces, including after host-applied edits ([Posted-roll changes](#posted-roll-changes-g2a)). Malformed rolls safely produce
 no triggers. The schema fields and their producer tests are in `roll-event.ts` and `roll-event.test.ts`.
 
 **Remaining gaps and backlog owners.** F owns the atomic D1/G1 multi-run commit integration (including
 requested-roll batch safety), manual resource adjustment, chat display of G1 `automationRolls`, and
 party inputs for `selectTargets`; host-linked targets move to K if needed. F owns mode display and
-item-use/mode-change reports; J owns entity display and entity-change reports. G2 owns host-applied posted-roll
-changes, durable claims, ally/any audiences and the missing `RollDetail` semantics; it must assess
-`RemoteCompatibility.VERSION` for any protocol change. L owns rest/downtime actions and `adjustDamage`.
+item-use/mode-change reports; J owns entity display and entity-change reports. G2a added host-applied posted-roll
+changes and decided the `RollDetail` kept/dropped semantics; G2 still owns durable claims and ally/any audiences, and
+must assess `RemoteCompatibility.VERSION` for any protocol change. L owns rest/downtime actions and `adjustDamage`.
 M owns a public expression-evaluation API to replace the current trial-run probe. D2/G2 retain their
 converter inventory scopes. The schema permits `activation: required` only on before-roll triggers, so
 after-roll required activation is not a gap.
@@ -896,6 +968,18 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
   dice field, so those reject beside it, and so does `required` (v1 keeps a required row ticked and blocks the whole roll while the pool is empty; v2 leaves a blocked row out). v1 lets the empty-pool row be ticked and blocks the send; v2 shows the row disabled with the same message.
 - `linkedDamageTrait` (with `linkedDamageMultiplier`, default 2, a whole number from 1 to 100, scaled by a `quantity` like v1) and `combo` become the `linkedDamage` and
   `combo` settings of the option's `outgoingDamage` step. A multiplier without a trait rejects (v1 ignores it).
+- Roll trigger posted-roll fields (G2a). `swapDuality` becomes an after-roll `dualityDice swap`, offered only on a Duality roll with
+  different Hope and Fear dice (v1's chat card hides it otherwise). `rerollDualityDie` becomes `dualityDice reroll` of that die and
+  `dualityDieBonus {die, value}` (a whole value from 1 to 100) `dualityDice bonus`; v1's host rejects either on a roll without
+  Duality dice after the click, v2 shows the button disabled with the same message through a leading `require`. `reroll` becomes
+  `dualityDice repeat` with `die` `duality` or `hope` (`advantage` and `disadvantage` become `withAdvantage` and `withDisadvantage`),
+  placed after the spends and uses because v1 pays on the host before the roller's client sends the reroll; `reroll: "fear"`
+  (v1 repeats the whole roll), `advantage`/`disadvantage` without a `duality` reroll or with each other, and `hostRollAction`
+  (G2c) reject. `containsDie` becomes the condition `contains(event.roll.faces, N)` and `weaponDamage` the condition
+  `event.roll.kind == "damage" && event.roll.weapon && !contains(event.roll.tags, "spelldamage")`; v1 reads the message's weapon
+  name, v2 the reconstructed weapon, so a weapon unequipped before the click no longer matches. `rerollAnyDie` and
+  `damageDiceBelow` only parameterize `damageDice` (I4) and `halfProficiencyDamage` needs a weapon damage request from an
+  after-roll rule; all three still reject.
 - `hopeDice` on a roll option or trigger is a documented no-op (only the sheet action button reads it); `resourceRoll` on a roll option disables the row while the resource is empty (see above), and on a trigger rejects (the host runs it).
 - `damage` on a sheet action becomes a `requestDamage` step placed before the action's spends and uses (v1 opens the damage dialog first and charges the
   action once the roll was sent, so a cancelled dialog pays nothing). Literal dice convert, and so does a source resource before the die (`@name`, read when the dialog opens, at least 0). `type` becomes `damageType`,
@@ -942,8 +1026,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **596/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **619/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

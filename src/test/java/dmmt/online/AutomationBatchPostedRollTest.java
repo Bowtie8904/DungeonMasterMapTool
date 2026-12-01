@@ -1,0 +1,233 @@
+package dmmt.online;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.SourceAutomation;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * G2a: changes of a roll in chat carried by an automation batch. The v1 roll triggers apply the same changes through
+ * {@link PostedRollEdits}, so each change is compared with that v1 path on an identical roll and an identically seeded
+ * die roller; the rest covers the authorization, stale and shape checks and the kept/dropped dice decision.
+ */
+class AutomationBatchPostedRollTest {
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final int MAX_DICE = 100;
+
+    private static ObjectNode json(String text) {
+        try { return (ObjectNode) MAPPER.readTree(text); }
+        catch (Exception e) { throw new IllegalStateException(e); }
+    }
+
+    /** A Duality attack roll in chat: Hope 9, Fear 4, +2. */
+    private static ObjectNode dualityRoll() {
+        return json("""
+                {"id":7,"ts":70,"type":"roll","kind":"duality","actorId":"hero","fromId":"p1","expression":"1d12+1d12+2",
+                 "rolls":[9,4],"total":15,"outcome":"hope","source":"attack,action",
+                 "breakdown":[{"label":"Hope die","expression":"1d12","rolls":[9],"total":9},
+                              {"label":"Fear die","expression":"1d12","rolls":[4],"total":4},
+                              {"label":"Modifier","expression":"2","rolls":[],"total":2}]}""");
+    }
+
+    /** A damage roll in chat whose first entry keeps the highest of two d20: 18 kept, 3 dropped. */
+    private static ObjectNode keepRoll() {
+        return json("""
+                {"id":8,"ts":80,"type":"roll","kind":"dice","actorId":"hero","fromId":"p1","expression":"2d20kh1+1d6+1",
+                 "rolls":[18,3,4],"total":23,"source":"damage",
+                 "breakdown":[{"label":"Edge","expression":"2d20kh1","rolls":[18,3],"total":18},
+                              {"label":"Damage","expression":"1d6+1","rolls":[4],"total":5}]}""");
+    }
+
+    private static String rule(String trigger, String steps) {
+        return "{\"rules\":[{\"id\":\"r\",\"label\":\"Trick\",\"trigger\":" + trigger + ",\"steps\":" + steps + "}]}";
+    }
+
+    private static final String AFTER = "{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"any\",\"activation\":\"optional\"}";
+
+    private static SourceAutomation.V2 rules(String automation) {
+        return SourceAutomation.of(json(automation)).v2("classes", "Trick");
+    }
+
+    private static ObjectNode sheet() {
+        ObjectNode sheet = MAPPER.createObjectNode();
+        sheet.putArray("features").addObject().put("instanceId", "f1").put("name", "Trick");
+        sheet.putObject("hope").put("on", 3).put("slots", 6);
+        return sheet;
+    }
+
+    private static ObjectNode request(JsonNode roll, String... operations) {
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "hero").put("rule", "r").put("label", "Trick");
+        request.putObject("source").put("key", "f1").put("name", "Trick");
+        request.putObject("sources").putObject("f1").putNull("expected").put("kind", "feature").put("name", "Trick");
+        ArrayNode ops = request.putArray("operations");
+        for (String op : operations) ops.add(json(op));
+        if (roll != null) {
+            ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            reference.set("rolls", roll.path("rolls").deepCopy());
+            reference.set("total", roll.path("total").deepCopy());
+        }
+        return request;
+    }
+
+    private static AutomationBatch.Result apply(ObjectNode request, ObjectNode roll, SourceAutomation.V2 rules, long seed) {
+        Map<String, ObjectNode> sheets = new java.util.LinkedHashMap<>();
+        sheets.put("hero", sheet());
+        return AutomationBatch.apply(request, "hero", sheets, 0,
+                roll == null ? null : new AutomationBatch.PostedRoll(roll.deepCopy(), rules, MAX_DICE, new Random(seed)));
+    }
+
+    private static int status(Runnable action) {
+        return assertThrows(AutomationBatch.Rejection.class, action::run).status();
+    }
+
+    @Test
+    void swapMatchesTheV1PathAndKeepsTheTotal() {
+        ObjectNode v1 = dualityRoll();
+        List<String> v1Lines = new ArrayList<>();
+        PostedRollEdits.swapDuality(v1, v1Lines);
+        AutomationBatch.Result v2 = apply(request(dualityRoll(), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"swap\"}"),
+                dualityRoll(), rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"swap\"}]")), 1);
+        assertEquals(v1, v2.postedRoll());
+        assertEquals(List.of(4, 9), List.of(v2.postedRoll().path("rolls").get(0).asInt(), v2.postedRoll().path("rolls").get(1).asInt()));
+        assertEquals(15, v2.postedRoll().path("total").asInt());
+        assertEquals("fear", v2.postedRoll().path("outcome").asText());
+        assertEquals(v1Lines, v2.reports());
+    }
+
+    @Test
+    void rerollAndBonusOfADualityDieMatchTheV1Path() {
+        for (String die : List.of("hope", "fear")) {
+            ObjectNode v1 = dualityRoll();
+            List<String> v1Lines = new ArrayList<>();
+            PostedRollEdits.rerollDualityDie(v1, die, "Trick", MAX_DICE, new Random(42), v1Lines);
+            AutomationBatch.Result v2 = apply(request(dualityRoll(), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"reroll\",\"die\":\"" + die + "\"}"),
+                    dualityRoll(), rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"reroll\",\"die\":\"" + die + "\"}]")), 42);
+            assertEquals(v1, v2.postedRoll(), die);
+            assertEquals(v1Lines, v2.reports());
+        }
+        ObjectNode both = dualityRoll();
+        Random random = new Random(5);
+        PostedRollEdits.rerollDualityDie(both, "hope", "Trick", MAX_DICE, random, new ArrayList<>());
+        PostedRollEdits.rerollDualityDie(both, "fear", "Trick", MAX_DICE, random, new ArrayList<>());
+        assertEquals(both, apply(request(dualityRoll(), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"reroll\",\"die\":\"duality\"}"),
+                dualityRoll(), rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"reroll\",\"die\":\"duality\"}]")), 5).postedRoll());
+
+        ObjectNode v1 = dualityRoll();
+        PostedRollEdits.dualityDieBonus(v1, "fear", 6, "Trick", new ArrayList<>());
+        AutomationBatch.Result v2 = apply(request(dualityRoll(), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"bonus\",\"die\":\"fear\",\"value\":6}"),
+                dualityRoll(), rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"bonus\",\"die\":\"fear\",\"value\":{\"expr\":\"3 * 2\"}}]")), 1);
+        assertEquals(v1, v2.postedRoll());
+        assertEquals(10, v2.postedRoll().path("rolls").get(1).asInt());
+        assertEquals(21, v2.postedRoll().path("total").asInt());
+        assertEquals("fear", v2.postedRoll().path("outcome").asText());
+    }
+
+    @Test
+    void modifiersAndOutcomesMatchTheV1PostRollPaths() {
+        ObjectNode v1 = dualityRoll();
+        PostedRollEdits.addDice(v1, "1d6+1", "Trick", MAX_DICE, new Random(3), new ArrayList<>());
+        PostedRollEdits.addDice(v1, "2", "Trick", MAX_DICE, new Random(3), new ArrayList<>());
+        AutomationBatch.Result v2 = apply(request(dualityRoll(),
+                        "{\"type\":\"rollModifier\",\"source\":\"f1\",\"value\":2,\"dice\":{\"count\":1,\"sides\":6,\"bonus\":1}}"),
+                dualityRoll(), rules(rule(AFTER, "[{\"type\":\"rollModifier\",\"value\":2,\"dice\":{\"count\":1,\"sides\":6,\"bonus\":1}}]")), 3);
+        assertEquals(v1, v2.postedRoll());
+
+        AutomationBatch.Result outcome = apply(request(dualityRoll(), "{\"type\":\"rollOutcome\",\"source\":\"f1\",\"outcome\":\"fear\"}"),
+                dualityRoll(), rules(rule(AFTER, "[{\"type\":\"rollOutcome\",\"outcome\":\"fear\"}]")), 1);
+        assertEquals("fear", outcome.postedRoll().path("outcome").asText());
+        assertEquals(dualityRoll().path("rolls"), outcome.postedRoll().path("rolls"));
+        assertEquals(List.of("Changed the original roll to Fear."), outcome.reports());
+    }
+
+    @Test
+    void editsDerivesKeptDiceFromTheExpressionAfterTheEdit() {
+        String edit = rule("{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"damage\",\"activation\":\"optional\"}",
+                "[{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"set\",\"where\":{\"expr\":\"die.kept\"},\"value\":2}]");
+        // Setting the kept 18 to 2 makes the dropped 3 the kept die: the entry and the roll total follow the new faces.
+        AutomationBatch.Result set = apply(request(keepRoll(), "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"set\",\"dice\":[0],\"values\":[2]}"),
+                keepRoll(), rules(edit), 1);
+        assertEquals(List.of(2, 3, 4), faces(set.postedRoll()));
+        assertEquals(3, set.postedRoll().path("breakdown").get(0).path("total").asInt());
+        assertEquals(8, set.postedRoll().path("total").asInt());
+        assertEquals(List.of("Set die 1: 18 -> 2.", "Roll total: 23 -> 8."), set.reports());
+
+        // A dropped die can be edited; it changes the total only if it becomes kept.
+        String reroll = edit.replace("\"set\"", "\"reroll\"").replace(",\"value\":2", "");
+        ObjectNode v1 = keepRoll();
+        int delta = PostedRollEdits.editDice(v1, List.of(1), "reroll", List.of(), "Trick", false, "die", MAX_DICE, new Random(11),
+                new ArrayList<>(), detail -> true);
+        v1.put("total", 23 + delta);
+        AutomationBatch.Result dropped = apply(request(keepRoll(), "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"reroll\",\"dice\":[1]}"),
+                keepRoll(), rules(reroll), 11);
+        assertEquals(v1, dropped.postedRoll());
+        int rerolled = faces(dropped.postedRoll()).get(1);
+        assertEquals(Math.max(18, rerolled) + 5, dropped.postedRoll().path("total").asInt());
+
+        String doubled = edit.replace("\"set\"", "\"double\"").replace(",\"value\":2", "");
+        AutomationBatch.Result twice = apply(request(keepRoll(), "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"double\",\"dice\":[2]}"),
+                keepRoll(), rules(doubled), 1);
+        assertEquals(27, twice.postedRoll().path("total").asInt());
+        assertEquals(9, twice.postedRoll().path("breakdown").get(1).path("total").asInt());
+    }
+
+    private static List<Integer> faces(JsonNode roll) {
+        List<Integer> out = new ArrayList<>();
+        roll.path("rolls").forEach(value -> out.add(value.asInt()));
+        return out;
+    }
+
+    @Test
+    void rejectsChangesTheRuleDoesNotMakeOrThatAreStaleOrMalformed() {
+        SourceAutomation.V2 swap = rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"swap\"}]"));
+        String swapOp = "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"swap\"}";
+        assertEquals(400, status(() -> apply(request(null, swapOp), dualityRoll(), swap, 1)));
+        assertEquals(400, status(() -> apply(request(dualityRoll(), swapOp), null, swap, 1)));
+        assertEquals(403, status(() -> apply(request(dualityRoll(), swapOp), dualityRoll(), null, 1)));
+        ObjectNode stale = dualityRoll();
+        stale.withArray("rolls").set(0, MAPPER.getNodeFactory().numberNode(8));
+        assertEquals(409, status(() -> apply(request(stale, swapOp), dualityRoll(), swap, 1)));
+        assertEquals(403, status(() -> apply(request(dualityRoll(), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"reroll\",\"die\":\"hope\"}"),
+                dualityRoll(), swap, 1)));
+        assertEquals(403, status(() -> apply(request(dualityRoll(), swapOp), dualityRoll(),
+                rules(rule("{\"type\":\"roll\",\"phase\":\"before\",\"on\":\"action\",\"activation\":\"optional\"}", "[{\"type\":\"rollModifier\",\"value\":1}]")), 1)));
+        assertEquals(403, status(() -> apply(request(dualityRoll(), swapOp), dualityRoll(),
+                rules(rule("{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"any\",\"activation\":\"optional\",\"audience\":\"ally\"}",
+                        "[{\"type\":\"dualityDice\",\"operation\":\"swap\"}]")), 1)));
+        ObjectNode otherSource = request(dualityRoll(), swapOp.replace("\"f1\"", "\"f2\""));
+        assertEquals(400, status(() -> apply(otherSource, dualityRoll(), swap, 1)));
+        SourceAutomation.V2 repeat = rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"repeat\",\"die\":\"duality\"}]"));
+        assertEquals(400, status(() -> apply(request(dualityRoll(), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"repeat\",\"die\":\"duality\"}"),
+                dualityRoll(), repeat, 1)));
+        SourceAutomation.V2 edit = rules(rule(AFTER, "[{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"reroll\",\"where\":true}]"));
+        assertEquals(400, status(() -> apply(request(dualityRoll(), "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"reroll\",\"dice\":[0]}"),
+                dualityRoll(), edit, 1)));
+        assertEquals(400, status(() -> apply(request(keepRoll(), "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"reroll\",\"dice\":[3]}"),
+                keepRoll(), edit, 1)));
+        // A roll reference without a change of that roll is not accepted either.
+        assertEquals(400, status(() -> apply(request(dualityRoll(),
+                "{\"type\":\"report\",\"source\":\"f1\",\"text\":\"Hi\"}"), dualityRoll(), swap, 1)));
+        // A swap of matching dice has no effect: the host reports it like v1.
+        ObjectNode matching = dualityRoll();
+        matching.withArray("rolls").set(1, MAPPER.getNodeFactory().numberNode(9));
+        assertThrows(IllegalArgumentException.class, () -> apply(request(matching, swapOp), matching, swap, 1));
+    }
+
+    @Test
+    void keepsBatchesWithoutARollUnchanged() {
+        AutomationBatch.Result result = apply(request(null, "{\"type\":\"report\",\"source\":\"f1\",\"text\":\"Hi\"}"), null, null, 1);
+        assertNull(result.postedRoll());
+        assertTrue(result.reports().contains("Hi"));
+    }
+}

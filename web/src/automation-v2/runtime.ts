@@ -5,7 +5,7 @@
 import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, type EntityState,
   type SourceKind, type SourceState, type StateValue } from '../daggerheart/automation-state';
 import { formatText, templatePlaceholders } from '../daggerheart/texts';
-import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, EffectRef, EntityRef,
+import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, dieRecord, EffectRef, EntityRef, isRecord,
   evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
   toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
@@ -631,7 +631,19 @@ class Execution {
         break;
       }
       case 'rollDifficulty': this.emit({ type: 'rollDifficulty', source, value: this.number(frame, step.value, `${path}/value`) }); break;
-      case 'dualityDice': this.emit({ ...structuredClone(step) as unknown as Operation, source, ...number('value', step.value) }); break;
+      case 'dualityDice': {
+        // After a roll, swap/bonus/reroll change the posted Duality dice, which the host applies; a roll without Duality dice fails here.
+        if (frame.trigger?.type === 'roll' && frame.trigger.phase === 'after' && step.operation !== 'repeat' && !this.eventRoll(frame)?.data.hasDuality)
+          this.fail(frame, path, 'dice', `${step.operation} changes the Duality dice, and this roll has none`);
+        if (step.operation === 'repeat' && step.die === 'duality' && frame.trigger?.type === 'roll' && !this.eventRoll(frame)?.data.hasDuality)
+          this.fail(frame, path, 'dice', 'Only a Duality roll can be repeated');
+        const value = step.value === undefined ? undefined : this.number(frame, step.value, `${path}/value`);
+        if (step.operation === 'bonus' && frame.trigger?.type === 'roll' && frame.trigger.phase === 'after'
+            && (!Number.isInteger(value) || value! < 1 || value! > 100))
+          this.fail(frame, `${path}/value`, 'range', 'A Duality die bonus after the roll must be a whole number from 1 to 100');
+        this.emit({ ...structuredClone(step) as unknown as Operation, source, ...value !== undefined && { value } });
+        break;
+      }
       case 'adjustDamage': this.emit({ type: 'adjustDamage', source, operation: step.operation, ...number('amount', step.amount) }); break;
       case 'damageRules': this.emit({ ...structuredClone(step) as unknown as Operation, source,
         ...number('extraDice', step.extraDice), ...number('dropLowest', step.dropLowest) }); break;
@@ -819,8 +831,44 @@ class Execution {
     return total;
   }
 
-  private async editDice(frame: Frame, step: Extract<Step, { type: 'editDice' }>, path: string): Promise<RollRef> {
+  /** The posted roll of an after-roll rule. */
+  private eventRoll(frame: Frame): RollRef | undefined {
+    const event = frame.event;
+    return event !== undefined && isRecord(event) && event.roll instanceof RollRef ? event.roll : undefined;
+  }
+
+  /**
+   * An edit of the posted roll: the run selects the dice, and the host rolls and applies the change when the batch commits
+   * (see "Posted-roll changes" in the schema reference). The run never learns the new faces, so the step binds no result.
+   */
+  private postedEdit(frame: Frame, step: Extract<Step, { type: 'editDice' }>, path: string, roll: RollRef): undefined {
+    if (step.as !== undefined)
+      this.fail(frame, `${path}/as`, 'unsupported', 'The host applies dice edits of the posted roll, so their result is not available to later steps');
+    if (step.operation === 'remove') this.fail(frame, `${path}/operation`, 'unsupported', 'Dice cannot be removed from a posted roll');
+    const dice: number[] = [];
+    const values: number[] = [];
+    roll.data.dice.forEach((die, i) => {
+      const scoped = child(frame, { die: dieRecord(die) });
+      scoped.depth = frame.depth;
+      if (!this.boolean(scoped, step.where, `${path}/where`)) return;
+      if (die.pool === 'hope' || die.pool === 'fear')
+        this.fail(frame, `${path}/where`, 'dice', `Die ${i} is the ${die.pool === 'hope' ? 'Hope' : 'Fear'} die; edit Duality dice with dualityDice`);
+      dice.push(i);
+      if (step.operation === 'set') {
+        if (step.value === undefined) this.fail(frame, `${path}/value`, 'value', 'Setting a die requires a value');
+        values.push(this.integer(scoped, step.value, `${path}/value`, 1, die.sides));
+      }
+    });
+    if (!dice.length) this.fail(frame, `${path}/where`, 'dice', 'No die of the posted roll matches this edit');
+    this.emit({ type: 'editDice', source: frame.source.key, from: roll.id, operation: step.operation, dice,
+      ...step.operation === 'set' && { values } });
+    return undefined;
+  }
+
+  private async editDice(frame: Frame, step: Extract<Step, { type: 'editDice' }>, path: string): Promise<RollRef | undefined> {
     const roll = this.value(frame, step.roll, `${path}/roll`, 'roll') as RollRef;
+    if (roll.id === 'event-roll' && frame.trigger?.type === 'roll' && frame.trigger.phase === 'after')
+      return this.postedEdit(frame, step, path, roll);
     const before = roll.data;
     const dice = before.dice.map((die, i) => {
       const scoped = child(frame, { die: record({ face: die.face, sides: die.sides, kept: die.kept, source: die.source, pool: die.pool }) });

@@ -160,7 +160,9 @@ export function dieRecord(die: RollDie): RuntimeRecord {
 export function rollRecord(roll: RollData): RuntimeRecord {
   return record({ ...rollContextRecord(roll), total: roll.total, hasDuality: roll.hasDuality, hope: roll.hope, fear: roll.fear,
     critical: roll.critical, outcome: roll.outcome, successKnown: roll.successKnown, success: roll.success,
-    difficulty: roll.difficulty, dice: Object.freeze(roll.dice.map(dieRecord)) });
+    difficulty: roll.difficulty, dice: Object.freeze(roll.dice.map(dieRecord)),
+    // Every face in order, kept and dropped (`dice[i].face`), so conditions can test for a face with `contains`.
+    faces: Object.freeze(roll.dice.map(die => die.face)) });
 }
 
 function fieldsOf(value: RuntimeValue, env: EvalEnv): RuntimeRecord | undefined {

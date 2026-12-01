@@ -7,7 +7,7 @@ import { applyDeathRecovery, claimRollReward } from '../api';
 import { useSheetAction, type SheetSave } from './persist';
 import { openDeathRecovery } from './death-view';
 import type { ChatMessage, RollMessage, RollSource } from '../protocol';
-import type { CharacterSheet } from './data';
+import type { AdvantageDie, CharacterSheet } from './data';
 import { formatText } from './texts';
 import { actionBlocker, actionButtonText, actionTextVars, activeFeatures, activeWeapons, automationSources, availableRollOptions, availableRollTriggers, costText, evalValue, resourceDefinitions, rollAdvantageDie, rollDisadvantageDie, rollTriggerSection, runAction, usesLeft } from './engine';
 import { activeCardSources } from './copycat';
@@ -178,11 +178,25 @@ export function attackDamageContext(m: Pick<RollMessage, 'source'>): { profile?:
   return profile || die ? { ...(profile ? { profile } : {}), ...(die ? { damageDie: die } : {}) } : undefined;
 }
 
+/**
+ * A roll trigger's repeat of a posted roll: `title` names the trigger in the new roll's label, `source` names it in the advantage or
+ * disadvantage contribution. `advantageDie`/`disadvantageDie` are the largest sizes automation v2 sources add to v1's own.
+ */
+export interface RerollSpec { title: string; source: string; die: 'hope' | 'duality'; advantage?: boolean; disadvantage?: boolean;
+  advantageDie?: AdvantageDie; disadvantageDie?: AdvantageDie }
+
 /** Request repeating the roll (optionally with advantage) or rolling only the Hope Die again. */
 export function rerollRequest(m: RollMessage, t: AvailableRollTrigger, original?: RollRequest, roller?: CharacterSheet): RollRequest | null {
-  const label = `${m.label ?? 'Roll'} - ${t.trigger.texts?.roll ? formatText(t.trigger.texts.roll, triggerVars(t)) : t.trigger.label}`.slice(0, 80);
+  return rerollRequestFor(m, { title: t.trigger.texts?.roll ? formatText(t.trigger.texts.roll, triggerVars(t)) : t.trigger.label,
+    source: t.source, die: t.trigger.reroll === 'hope' ? 'hope' : 'duality', advantage: t.trigger.advantage, disadvantage: t.trigger.disadvantage },
+  original, roller);
+}
+
+/** The repeat of a posted roll described by `spec`: v1 roll triggers and automation v2 `dualityDice repeat` post the same request. */
+export function rerollRequestFor(m: RollMessage, spec: RerollSpec, original?: RollRequest, roller?: CharacterSheet): RollRequest | null {
+  const label = `${m.label ?? 'Roll'} - ${spec.title}`.slice(0, 80);
   const base = { ref: newRef(), actorId: m.actorId, weapon: m.weapon, rollSource: m.rollSource ?? original?.rollSource };
-  if (t.trigger.reroll === 'hope') return { ...base, label, expression: m.expression.startsWith('1d20+') ? '1d20' : '1d12',
+  if (spec.die === 'hope') return { ...base, label, expression: m.expression.startsWith('1d20+') ? '1d20' : '1d12',
     source: m.source?.split(',').includes('reaction') ? 'reroll,reaction' : 'reroll' };
   original ??= {
     label: m.label ?? 'Roll',
@@ -202,21 +216,21 @@ export function rerollRequest(m: RollMessage, t: AvailableRollTrigger, original?
       contributions,
       expression: contributions?.length ? contributions.map(part => part.expression).join('+').replace(/\+-/g, '-') : original.expression };
   }
-  const advantage = t.trigger.advantage;
-  const disadvantage = !advantage && t.trigger.disadvantage;
+  const advantage = spec.advantage;
+  const disadvantage = !advantage && spec.disadvantage;
   const tags = (m.source ?? '').split(',').filter(tag => tag && !m.helpAlly?.sourceKeys.some(key => tag.startsWith(`option:${key}:`)));
   const targets = tags.includes('action') || tags.includes('reaction') ? tags : ['action', ...tags];
   const weapon = roller && advantage ? activeWeapons(roller).find(candidate => candidate.name === m.weapon) : undefined;
   const selected = roller && advantage ? availableRollOptions(roller, targets, weapon).filter(option =>
     (option.option.required || tags.includes(`option:${option.key}:${option.option.id}`))
       && !actionBlocker(roller, option.key, option.automation, option.option)) : [];
-  const advantageDie = rollAdvantageDie(selected);
-  const disadvantageDie = roller ? rollDisadvantageDie(roller) : 6;
+  const advantageDie = rollAdvantageDie(selected, spec.advantageDie);
+  const disadvantageDie = roller ? rollDisadvantageDie(roller, spec.disadvantageDie) : spec.disadvantageDie ?? 6;
   return {
     ...original, ...base, label, source: (tags.includes('reroll') || !tags.length ? tags : [...tags, 'reroll']).join(','),
     expression: original.expression + (advantage ? `+1d${advantageDie}` : disadvantage ? `-1d${disadvantageDie}` : ''),
-    contributions: [...(original.contributions ?? []), ...(advantage ? [{ label: `Advantage - ${t.source}`.slice(0, 120), expression: `1d${advantageDie}` }]
-      : disadvantage ? [{ label: `Disadvantage - ${t.source}`.slice(0, 120), expression: `-1d${disadvantageDie}` }] : [])],
+    contributions: [...(original.contributions ?? []), ...(advantage ? [{ label: `Advantage - ${spec.source}`.slice(0, 120), expression: `1d${advantageDie}` }]
+      : disadvantage ? [{ label: `Disadvantage - ${spec.source}`.slice(0, 120), expression: `-1d${disadvantageDie}` }] : [])],
   };
 }
 

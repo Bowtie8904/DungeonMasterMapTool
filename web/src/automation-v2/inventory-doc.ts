@@ -13,7 +13,7 @@ function section(type: string, rows: Array<[string, FieldMapping, string?]>): st
   lines.push('| Field | Maps to | v2 target | Owner | Converts | Note |', '|---|---|---|---|---|---|');
   for (const [field, mapping, tag] of rows) {
     const note = [tag, mapping.note].filter(Boolean).join(' ');
-    lines.push(`| \`${field}\` | ${mapping.mapsTo} | ${cell(mapping.target)} | ${mapping.convertedBy ? `${mapping.owner} (converted in ${mapping.convertedBy}2)` : mapping.owner} | ${mapping.converts ? 'yes' : 'no'} | ${cell(note)} |`);
+    lines.push(`| \`${field}\` | ${mapping.mapsTo} | ${cell(mapping.target)} | ${mapping.convertedBy ? `${mapping.owner} (converted in ${mapping.convertedBy === 'D' ? 'D2' : mapping.convertedBy})` : mapping.owner} | ${mapping.converts ? 'yes' : 'no'} | ${cell(note)} |`);
   }
   lines.push('');
   return lines;

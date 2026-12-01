@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.SourceAutomation;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.staticfiles.Location;
@@ -2524,7 +2525,15 @@ public final class OnlineSessionServer {
                 changedSheets.put(targetId, hydrateSheet(targetId, stored));
             }
 
-            AutomationBatch.Result batch = AutomationBatch.apply(request, actorId, changedSheets, c.getFear());
+            AutomationBatch.PostedRoll posted = null;
+            if (request.has("roll")) {
+                ObjectNode roll = findSessionRoll(request.path("roll"));
+                requireOwnVisibleRoll(sourceActor, roll);
+                posted = new AutomationBatch.PostedRoll(roll.deepCopy(), batchSourceRules(changedSheets.get(actorId),
+                        request.path("source").path("key").asText(""), request.path("source").path("name").asText("")),
+                        config.maxDice(), diceRandom);
+            }
+            AutomationBatch.Result batch = AutomationBatch.apply(request, actorId, changedSheets, c.getFear(), posted);
             List<String> deathReports = normalizeDeathChanges(changedSheets);
             for (ObjectNode sheet : changedSheets.values()) {
                 DmCustomEffects.reconcileCapacity(sheet);
@@ -2549,18 +2558,19 @@ public final class OnlineSessionServer {
             var rollOperations = message.putArray("automationRolls");
             for (JsonNode operation : request.path("operations")) {
                 if (Set.of("roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll")
-                        .contains(operation.path("type").asText()))
+                        .contains(operation.path("type").asText()) && operation.has("roll"))
                     rollOperations.add(operation.deepCopy());
             }
 
             if (batch.fearChanged()) {
-                store.saveFearReward(c.getId(), changedSheets, null, List.of(message), batch.fear());
+                store.saveFearReward(c.getId(), changedSheets, batch.postedRoll(), List.of(message), batch.fear());
                 c.setFear(batch.fear());
                 patchAllMaps(next -> next.put("fear", batch.fear()));
                 host.campaignChanged(c);
             } else {
-                store.saveSheetsAndResults(c.getId(), changedSheets, null, List.of(message));
+                store.saveSheetsAndResults(c.getId(), changedSheets, batch.postedRoll(), List.of(message));
             }
+            if (batch.postedRoll() != null) broadcastRollUpdate(batch.postedRoll());
             batch.stockChanged().forEach(this::stockChanged);
             for (var entry : changedSheets.entrySet()) {
                 Campaign.Actor actor = c.actor(entry.getKey());
@@ -2592,6 +2602,64 @@ public final class OnlineSessionServer {
         } catch (IOException e) {
             json(ctx, 500, errorBody("Could not save the automation batch."));
         }
+    }
+
+    /** A v2 rule changes only its own character's roll, which must be visible to that character's player (G2a: self audience). */
+    private void requireOwnVisibleRoll(Campaign.Actor actor, ObjectNode roll) {
+        String recipient = roll.path("toId").asText("");
+        if (roll.path("secret").asBoolean() || !recipient.isEmpty()
+                && !actor.getOwnerId().equals(recipient) && !actor.getOwnerId().equals(roll.path("fromId").asText()))
+            throw new AutomationBatch.Rejection(403, "This roll is not visible to you.", actor.getId());
+        if (!actor.getId().equals(roll.path("actorId").asText("")))
+            throw new AutomationBatch.Rejection(403, "This feature only applies to your own character's roll.", actor.getId());
+    }
+
+    /**
+     * The validated v2 automation of a batch's workflow source, read with the action-scope copy rule of the host automation
+     * accessor (the catalog copy when the catalog indexes the source, else the stored copy), or null when the source is
+     * not v2 or not a top-level row, effect or spell of the sheet.
+     */
+    private SourceAutomation.V2 batchSourceRules(ObjectNode sheet, String key, String name) {
+        if (key.startsWith("effect:")) {
+            for (JsonNode effect : sheet.path("effects"))
+                if (key.equals("effect:" + effect.path("id").asText())) {
+                    SourceAutomation stored = SourceAutomation.of(effect.path("automation"));
+                    return stored.isV2() ? stored.v2("classes", effect.path("name").asText(name)) : null;
+                }
+            return null;
+        }
+        String root = key.split("/", 2)[0];
+        String spell = key.startsWith(root + "/spell:") ? key.substring((root + "/spell:").length()) : null;
+        if (!key.equals(root) && spell == null) return null;
+        Map<String, String> prefixes = Map.of("features", "feat:", "heritage", "feat:", "loadout", "card:", "vault", "card:",
+                "activeWeapons", "weapon:", "carriedWeapons", "weapon:", "activeArmor", "armor:", "carriedArmor", "armor:", "inventory", "item:");
+        Map<String, String> categories = Map.of("feat:", "classes", "card:", "domain-cards", "weapon:", "weapons", "armor:", "armor", "item:", "items");
+        for (var field : prefixes.entrySet()) {
+            JsonNode value = sheet.path(field.getKey());
+            for (JsonNode row : value.isArray() ? value : value.isObject() ? MAPPER.createArrayNode().add(value) : MAPPER.createArrayNode()) {
+                if (!root.equals(row.path("instanceId").asText(null))) continue;
+                String prefix = field.getValue();
+                JsonNode linked = row.path("catalog").path("category");
+                String category = linked.isTextual() && Set.of("ancestries", "armor", "classes", "communities", "consumables",
+                        "domain-cards", "items", "transformations", "weapons").contains(linked.asText()) ? linked.asText() : categories.get(prefix);
+                if ("heritage".equals(field.getKey()) && !linked.isTextual()) category = "ancestries";
+                JsonNode stored = row.path("automation");
+                String rowName = row.path("name").asText();
+                String legacy = prefix + rowName;
+                String sourceName = rowName;
+                if (spell != null) {
+                    stored = MAPPER.missingNode();
+                    for (JsonNode candidate : row.path("spells"))
+                        if (spell.equals(candidate.path("name").asText())) stored = candidate.path("automation");
+                    legacy = "card:" + rowName + "/" + spell;
+                    sourceName = spell;
+                    category = "domain-cards";
+                }
+                SourceAutomation resolved = SourceAutomation.resolve(catalogAutomation(legacy, sourceName, null), stored);
+                return resolved.isV2() ? resolved.v2(category, sourceName) : null;
+            }
+        }
+        return null;
     }
 
     private Set<String> automationBatchTargetIds(JsonNode request) {
@@ -2688,8 +2756,14 @@ public final class OnlineSessionServer {
 
             ObjectNode sourceSheet = storedSheet(sourceActor.getId());
             JsonNode source = featureSource(sourceSheet, key);
-            JsonNode automation = key.startsWith("effect:") ? source.path("automation")
-                    : catalogAutomation(key, source.path("name").asText(), source.path("automation"));
+            // Every read of the action's v1 fields below (roll triggers included) goes through the v1 view of the source; a
+            // v2 source's posted-roll changes go through the automation batch (POST /api/automation/batch) instead.
+            SourceAutomation resolved = key.startsWith("effect:") ? SourceAutomation.of(source.path("automation"))
+                    : SourceAutomation.resolve(catalogAutomation(key, source.path("name").asText(), null), source.path("automation"));
+            if (resolved.isV2())
+                throw new IllegalArgumentException(source.path("name").asText("This feature")
+                        + " uses automation v2. Use its controls on the character sheet or the roll's chat card.");
+            JsonNode automation = resolved.isV1() ? resolved.v1() : com.fasterxml.jackson.databind.node.MissingNode.getInstance();
             if (request.has("restDie")) {
                 if (!automation.path("restReroll").asBoolean() || !"reroll".equals(actionId))
                     throw new IllegalArgumentException("This feature cannot reroll downtime dice.");
@@ -3080,32 +3154,14 @@ public final class OnlineSessionServer {
                 }
             }
 
-            if (hasRoll && definition.path("swapDuality").asBoolean()) {
-                ArrayNode dice = originalRoll.withArray("rolls");
-                JsonNode hope = dice.get(0);
-                JsonNode fear = dice.get(1);
-                dice.set(0, fear);
-                dice.set(1, hope);
-                originalRoll.put("outcome", fear.asInt() > hope.asInt() ? "hope" : "fear");
-                int index = 0;
-                for (JsonNode detail : originalRoll.path("breakdown")) {
-                    if (!(detail instanceof ObjectNode part)) continue;
-                    ArrayNode values = part.withArray("rolls");
-                    int before = 0, after = 0;
-                    for (int i = 0; i < values.size(); i++, index++) {
-                        before += values.get(i).asInt();
-                        if (index < 2) values.set(i, dice.get(index));
-                        after += values.get(i).asInt();
-                    }
-                    part.put("total", part.path("total").asInt() + after - before);
-                }
-                reportLines.add("Swapped the original Hope and Fear dice; the total is unchanged.");
-            }
+            if (hasRoll && definition.path("swapDuality").asBoolean())
+                PostedRollEdits.swapDuality(originalRoll, reportLines);
             if (hasRoll && definition.has("rerollDualityDie"))
-                rerollFeatureDualityDie(originalRoll, definition.path("rerollDualityDie").asText(), reportLines);
+                PostedRollEdits.rerollDualityDie(originalRoll, definition.path("rerollDualityDie").asText(), actionLabel,
+                        config.maxDice(), diceRandom, reportLines);
             if (hasRoll && (key.equals("card:Reassurance") || key.equals("card:Copycat/Reassurance")) && definition.path("hostRollAction").asBoolean()) {
-                rerollFeatureDualityDie(originalRoll, "hope", reportLines);
-                rerollFeatureDualityDie(originalRoll, "fear", reportLines);
+                PostedRollEdits.rerollDualityDie(originalRoll, "hope", actionLabel, config.maxDice(), diceRandom, reportLines);
+                PostedRollEdits.rerollDualityDie(originalRoll, "fear", actionLabel, config.maxDice(), diceRandom, reportLines);
             }
             if (hasRoll && definition.has("advanceEffect")) {
                 String name = definition.path("advanceEffect").asText();
@@ -3152,60 +3208,11 @@ public final class OnlineSessionServer {
                 String bonusUse = sourceActor.getId() + ":effectBonus:" + effectName;
                 if (!effectName.isEmpty() && containsText(originalRoll.withArray("featureUses"), bonusUse))
                     throw new IllegalArgumentException("This effect was already used on that roll.");
-                ArrayNode dice = originalRoll.withArray("rolls");
-                if (!originalRoll.has("originalDualityDice"))
-                    originalRoll.set("originalDualityDice", MAPPER.createArrayNode().add(dice.get(0)).add(dice.get(1)));
-                if (!originalRoll.path("breakdown").isArray() || originalRoll.path("breakdown").isEmpty()) {
-                    ArrayNode details = originalRoll.putArray("breakdown");
-                    String expression = originalRoll.path("expression").asText();
-                    String hopeExpression = expression.startsWith("1d20+") ? "1d20" : "1d12";
-                    String fearExpression = expression.matches("^1d(?:12|20)\\+1d20.*") ? "1d20" : "1d12";
-                    details.addObject().put("label", "Hope die").put("expression", hopeExpression)
-                            .put("total", dice.get(0).asInt()).putArray("rolls").add(dice.get(0));
-                    details.addObject().put("label", "Fear die").put("expression", fearExpression)
-                            .put("total", dice.get(1).asInt()).putArray("rolls").add(dice.get(1));
-                    ObjectNode other = details.addObject().put("label", "Other modifiers and dice").put("expression", "")
-                            .put("total", originalRoll.path("total").asInt() - dice.get(0).asInt() - dice.get(1).asInt());
-                    ArrayNode otherDice = other.putArray("rolls");
-                    for (int i = 2; i < dice.size(); i++) otherDice.add(dice.get(i));
-                }
-                int target = "hope".equals(die) ? 0 : 1;
-                int oldValue = dice.get(target).asInt();
-                dice.set(target, MAPPER.getNodeFactory().numberNode(Math.addExact(oldValue, value)));
-                originalRoll.put("total", Math.addExact(originalRoll.path("total").asInt(), value));
-                originalRoll.put("expression", originalRoll.path("expression").asText() + "+" + value);
-                int hope = dice.get(0).asInt(), fear = dice.get(1).asInt();
-                if (hope == fear) originalRoll.remove("outcome");
-                else originalRoll.put("outcome", hope > fear ? "hope" : "fear");
-                int index = 0;
-                for (JsonNode detail : originalRoll.path("breakdown")) {
-                    if (!(detail instanceof ObjectNode part)) continue;
-                    ArrayNode values = part.withArray("rolls");
-                    for (int i = 0; i < values.size(); i++, index++) {
-                        if (index == target) {
-                            values.set(i, dice.get(target));
-                            part.put("total", Math.addExact(part.path("total").asInt(), value));
-                            part.withArray("notes").addObject().put("label", actionLabel)
-                                    .put("impact", "+" + value + " to " + die + " die (rolled " + oldValue + ")");
-                        }
-                    }
-                }
-                reportLines.add("Added " + value + " to the " + die + " die (rolled " + oldValue + ").");
+                PostedRollEdits.dualityDieBonus(originalRoll, die, value, actionLabel, reportLines);
                 if (!effectName.isEmpty()) originalRoll.withArray("featureUses").add(bonusUse);
             }
-            if (hasRoll && definition.has("addDice")) {
-                DiceRoller.Result extra = DiceRoller.roll(definition.path("addDice").asText(), config.maxDice(), diceRandom);
-                if (originalRoll.path("rolls").size() + extra.rolls().size() > config.maxDice())
-                    throw new IllegalArgumentException("Adding these dice exceeds the host's dice limit.");
-                originalRoll.put("total", Math.addExact(originalRoll.path("total").asInt(), extra.total()));
-                originalRoll.put("expression", originalRoll.path("expression").asText() + "+" + extra.expression());
-                for (int die : extra.rolls()) originalRoll.withArray("rolls").add(die);
-                ObjectNode detail = originalRoll.withArray("breakdown").addObject()
-                        .put("label", actionLabel).put("expression", extra.expression()).put("total", extra.total());
-                detail.set("rolls", MAPPER.valueToTree(extra.rolls()));
-                String added = extra.rolls().isEmpty() ? String.valueOf(extra.total()) : extra.expression() + " = " + extra.total();
-                reportLines.add("Added " + added + " to the original roll.");
-            }
+            if (hasRoll && definition.has("addDice"))
+                PostedRollEdits.addDice(originalRoll, definition.path("addDice").asText(), actionLabel, config.maxDice(), diceRandom, reportLines);
 
             for (Campaign.Actor target : targets) {
                 ObjectNode targetSheet = changedSheets.get(target.getId());
@@ -4354,40 +4361,13 @@ public final class OnlineSessionServer {
                 throw new IllegalArgumentException("Only eligible damage dice below " + threshold + " can be rerolled.");
         }
 
+        boolean anyDie = definition.path("rerollAnyDie").asBoolean();
+        List<Integer> order = new ArrayList<>();
+        for (JsonNode index : selection) order.add(index.asInt());
+        int delta = PostedRollEdits.editDice(roll, order, reroll ? "reroll" : "double", List.of(), definition.path("label").asText(),
+                anyDie, anyDie ? "die" : "damage die", config.maxDice(), diceRandom, reportLines,
+                detail -> anyDie || !detail.path("label").asText().startsWith("Combo Strike"));
         ArrayNode details = roll.withArray("breakdown");
-        if (details.isEmpty()) {
-            ObjectNode detail = details.addObject().put("label", "Damage").put("expression", roll.path("expression").asText())
-                    .put("total", roll.path("total").asInt());
-            detail.set("rolls", roll.path("rolls").deepCopy());
-        }
-        int offset = 0, delta = 0, changed = 0;
-        for (JsonNode raw : details) {
-            if (!(raw instanceof ObjectNode detail)) throw new IllegalArgumentException("Invalid damage breakdown.");
-            List<Integer> values = new ArrayList<>();
-            for (JsonNode value : detail.path("rolls")) values.add(value.asInt());
-            List<Integer> local = new ArrayList<>();
-            for (int i = 0; i < values.size(); i++) if (selected.contains(offset + i)) local.add(i);
-            if (!local.isEmpty()) {
-                if (detail.path("label").asText().startsWith("Combo Strike") && !definition.path("rerollAnyDie").asBoolean())
-                    throw new IllegalArgumentException("Combo Dice cannot be modified.");
-                DiceRoller.Result before = new DiceRoller.Result(detail.path("expression").asText(), values, detail.path("total").asInt());
-                DiceRoller.Result after = DiceRoller.editDice(before, local, reroll, config.maxDice(), diceRandom, definition.path("rerollAnyDie").asBoolean());
-                for (int i : local) reportLines.add((reroll ? "Rerolled" : "Doubled") + (definition.path("rerollAnyDie").asBoolean() ? " die " : " damage die ") + (offset + i + 1)
-                        + ": " + values.get(i) + " -> " + after.rolls().get(i) + ".");
-                // Preserve non-dice adjustments already recorded on this contribution.
-                int originalFormulaTotal = DiceRoller.totalFor(before.expression(), before.rolls(), config.maxDice());
-                int difference = after.total() - originalFormulaTotal;
-                delta = Math.addExact(delta, difference);
-                detail.put("total", Math.addExact(before.total(), difference));
-                detail.set("rolls", MAPPER.valueToTree(after.rolls()));
-                detail.withArray("notes").addObject().put("label", definition.path("label").asText())
-                        .put("impact", (reroll ? "Rerolled" : "Doubled") + " selected dice: " + values + " -> " + after.rolls());
-                for (int i = 0; i < values.size(); i++) roll.withArray("rolls").set(offset + i, MAPPER.getNodeFactory().numberNode(after.rolls().get(i)));
-                changed += local.size();
-            }
-            offset += values.size();
-        }
-        if (changed != selected.size()) throw new IllegalArgumentException("Some selected dice are no longer available.");
         for (JsonNode raw : details)
             if (List.of("Smite", "Invoke Torment", "First Strike").contains(raw.path("label").asText())
                     && raw.path("rolls").isEmpty() && raw instanceof ObjectNode smite) {
@@ -4407,38 +4387,6 @@ public final class OnlineSessionServer {
             else roll.put("outcome", hope > fear ? "hope" : "fear");
         }
         reportLines.add((definition.path("rerollAnyDie").asBoolean() ? "Roll" : "Damage") + " total: " + previousTotal + " -> " + updatedTotal + ".");
-    }
-
-    private void rerollFeatureDualityDie(ObjectNode roll, String die, List<String> report) {
-        if (!"duality".equals(roll.path("kind").asText()) || !List.of("hope", "fear").contains(die))
-            throw new IllegalArgumentException("Choose a Hope or Fear die from a Duality roll.");
-        int target = "hope".equals(die) ? 0 : 1;
-        ArrayNode values = roll.withArray("rolls");
-        if (values.size() < 2) throw new IllegalArgumentException("The original Duality dice are unavailable.");
-        String expression = roll.path("expression").asText();
-        int sides = target == 0 ? expression.startsWith("1d20+") ? 20 : 12
-                : expression.matches("^1d(?:12|20)\\+1d20.*") ? 20 : 12;
-        int previous = values.get(target).asInt();
-        int replacement = DiceRoller.roll("1d" + sides, config.maxDice(), diceRandom).total();
-        int delta = replacement - previous;
-        values.set(target, MAPPER.getNodeFactory().numberNode(replacement));
-        roll.put("total", Math.addExact(roll.path("total").asInt(), delta));
-        int offset = 0;
-        for (JsonNode raw : roll.path("breakdown")) {
-            if (!(raw instanceof ObjectNode detail)) continue;
-            ArrayNode dice = detail.withArray("rolls");
-            if (target >= offset && target < offset + dice.size()) {
-                dice.set(target - offset, MAPPER.getNodeFactory().numberNode(replacement));
-                detail.put("total", detail.path("total").asInt() + delta);
-                detail.withArray("notes").addObject().put("label", "Endless Charisma")
-                        .put("impact", "Rerolled " + die + " die: " + previous + " -> " + replacement);
-            }
-            offset += dice.size();
-        }
-        int hope = values.get(0).asInt(), fear = values.get(1).asInt();
-        if (hope == fear) roll.remove("outcome");
-        else roll.put("outcome", hope > fear ? "hope" : "fear");
-        report.add("Rerolled the " + die + " die: " + previous + " -> " + replacement + ". Total: " + roll.path("total").asInt() + ".");
     }
 
     private boolean hasPlayerSheet(Campaign.Actor actor) throws IOException {

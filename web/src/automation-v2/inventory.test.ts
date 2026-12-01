@@ -211,8 +211,9 @@ describe('v1 inventory vocabulary', () => {
   });
 
   it('attributes D2-delivered conversions to D2, including the re-triaged pre-send and cost fields', () => {
-    const attributed = everyMapping.filter(([, mapping]) => mapping.convertedBy);
-    expect(attributed.every(([, mapping]) => mapping.converts && mapping.convertedBy === 'D')).toBe(true);
+    const attributed = everyMapping.filter(([, mapping]) => mapping.convertedBy === 'D');
+    expect(everyMapping.filter(([, mapping]) => mapping.convertedBy)
+      .every(([, mapping]) => mapping.converts && (mapping.convertedBy === 'D' || mapping.convertedBy === 'G2'))).toBe(true);
     expect(attributed.map(([key]) => key)).toEqual(expect.arrayContaining([
       'Automation.spellcastDifficulty', 'ActionDef.costConditions', 'RollOption.diceByFeature', 'RollOption.quantity',
       'RollOption.dieSizes', 'RollOption.input',
@@ -225,6 +226,12 @@ describe('v1 inventory vocabulary', () => {
       .filter(key => OVERRIDES[key].convertedBy !== 'D')).toEqual([]);
     for (const key of ['RollTrigger.costConditions', 'RestBenefit.costConditions'])
       expect(OVERRIDES[key].convertedBy, key).toBeUndefined();
+  });
+
+  it('attributes the posted-roll conversions of G2a to G2', () => {
+    expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'G2').map(([key]) => key).sort()).toEqual([
+      'RollTrigger.advantage', 'RollTrigger.containsDie', 'RollTrigger.disadvantage', 'RollTrigger.dualityDieBonus',
+      'RollTrigger.reroll', 'RollTrigger.rerollDualityDie', 'RollTrigger.swapDuality', 'RollTrigger.weaponDamage']);
   });
 
   it('describes every child reference with an inventoried interface', () => {

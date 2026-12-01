@@ -196,6 +196,11 @@ public final class DiceRoller {
         return total(parsed, rolls);
     }
 
+    /** Signed sides of each die of the expression, in order (negative for subtracted dice). */
+    public static List<Integer> sides(String expression, int maxDice) {
+        return List.copyOf(terms(expression, maxDice).dice());
+    }
+
     /** Edits selected damage dice without losing keep-highest or whole-roll multipliers. */
     public static Result editDice(Result result, List<Integer> selected, boolean reroll, int maxDice, Random random) {
         return editDice(result, selected, reroll, maxDice, random, false);

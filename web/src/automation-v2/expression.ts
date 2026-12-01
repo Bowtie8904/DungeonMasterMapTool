@@ -144,7 +144,7 @@ export const ROLL_DIE: ValueType = { object: {
 export const ROLL_RESULT: ValueType = { object: {
   ...ROLL_CONTEXT.object, total: 'number', hasDuality: 'boolean', hope: 'number', fear: 'number',
   critical: 'boolean', outcome: 'string', successKnown: 'boolean', success: 'boolean', difficulty: 'number',
-  dice: { array: ROLL_DIE, maxItems: 1000 },
+  dice: { array: ROLL_DIE, maxItems: 1000 }, faces: { array: 'number', maxItems: 1000 },
 } };
 const SHAPES: Readonly<Record<string, ValueType>> = {
   actor: { object: {

@@ -34,7 +34,7 @@ final class AutomationValidator {
     private static final Set<String> PASSIVE_STEPS = union(PASSIVE_ONLY, Set.of("grant", "let", "branch", "forEach", "call"));
     private static final Set<String> BEFORE_ROLL_DICE = Set.of("advantage", "disadvantage", "ignoreDisadvantage",
             "advantageDie", "disadvantageDie", "replaceDie", "extraDie");
-    private static final Set<String> AFTER_ROLL_DICE = Set.of("bonus", "swap", "reroll");
+    private static final Set<String> AFTER_ROLL_DICE = Set.of("bonus", "swap", "reroll", "repeat");
     private static final Set<String> DAMAGE_AMOUNT = Set.of("reduce", "thresholds", "severity", "hp", "armorSlots",
             "armorSeverity", "saveArmor");
     private static final List<String> TEXT_FIELDS = TextTemplates.FIELDS;
@@ -783,11 +783,16 @@ final class AutomationValidator {
                     String operation = text(step, "operation");
                     needs(step, at, operation, "size", List.of("advantageDie", "disadvantageDie", "replaceDie", "extraDie").contains(operation));
                     needs(step, at, operation, "value", "bonus".equals(operation));
-                    needs(step, at, operation, "die", List.of("replaceDie", "extraDie", "bonus", "reroll").contains(operation));
-                    if ("duality".equals(text(step, "die")) && !"reroll".equals(operation))
+                    needs(step, at, operation, "die", List.of("replaceDie", "extraDie", "bonus", "reroll", "repeat").contains(operation));
+                    if ("duality".equals(text(step, "die")) && !"reroll".equals(operation) && !"repeat".equals(operation))
                         throw reject(at + "/die", "value", operation + " requires the Hope or Fear die");
-                    if (present(step, "withDisadvantage") && !"reroll".equals(operation))
-                        throw reject(at + "/withDisadvantage", "value", "withDisadvantage only applies to reroll");
+                    if ("repeat".equals(operation) && "fear".equals(text(step, "die")))
+                        throw reject(at + "/die", "value", "repeat posts a new Hope die or the whole Duality roll again");
+                    for (String field : List.of("withAdvantage", "withDisadvantage"))
+                        if (present(step, field) && (!"repeat".equals(operation) || !"duality".equals(text(step, "die"))))
+                            throw reject(at + "/" + field, "value", field + " only applies to a repeat of the whole Duality roll");
+                    if (Js.truthy(step.get("withAdvantage")) && Js.truthy(step.get("withDisadvantage")))
+                        throw reject(at + "/withDisadvantage", "value", "A repeat cannot add both an advantage and a disadvantage die");
                     if (present(step, "value")) value(step.get("value"), at + "/value", context, NUMBER);
                 }
                 case "damageRoll" -> { dice(step.get("dice"), at + "/dice", context); output = ROLL; }

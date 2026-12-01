@@ -459,9 +459,9 @@
       "type": "object", "required": ["type", "operation"], "additionalProperties": false,
       "properties": {
         "type": { "const": "dualityDice" },
-        "operation": { "enum": ["advantage", "disadvantage", "ignoreDisadvantage", "advantageDie", "disadvantageDie", "replaceDie", "extraDie", "bonus", "swap", "reroll"] },
+        "operation": { "enum": ["advantage", "disadvantage", "ignoreDisadvantage", "advantageDie", "disadvantageDie", "replaceDie", "extraDie", "bonus", "swap", "reroll", "repeat"] },
         "die": { "enum": ["hope", "fear", "duality"] }, "size": { "type": "integer", "minimum": 2, "maximum": 1000 },
-        "value": { "$ref": "#/$defs/number" }, "withDisadvantage": { "type": "boolean" }
+        "value": { "$ref": "#/$defs/number" }, "withAdvantage": { "type": "boolean" }, "withDisadvantage": { "type": "boolean" }
       }
     },
     "damageRollStep": {

@@ -2,6 +2,7 @@ import { acceptSheetVersion, ApiError, hostFetch } from '../api';
 import type { SourceKind, SourceState } from '../daggerheart/automation-state';
 import type { JsonValue } from './evaluate';
 import type { Operation, RuntimeResult, RuntimeSource, WorkflowState } from './runtime';
+import { isPostedRollChange, type PostedRollRef } from './surfaces';
 
 export interface AutomationBatch {
   version: 1;
@@ -11,6 +12,8 @@ export interface AutomationBatch {
   label?: string;
   sources: Record<string, { expected: SourceState | null; kind: SourceKind; name: string }>;
   operations: ({ [key: string]: JsonValue })[];
+  /** The roll in chat that the posted-roll operations change, with the faces and total the run read (stale check). */
+  roll?: { id: string | number; ts: number; rolls: number[]; total: number };
 }
 
 export interface BatchOptions {
@@ -22,6 +25,8 @@ export interface BatchOptions {
   sources?: readonly RuntimeSource[];
   rule: string;
   label?: string;
+  /** The roll in chat of an after-roll run (`V2CommitRun.roll`); required when the result changes that roll. */
+  roll?: PostedRollRef;
 }
 
 export interface BatchCommitResponse {
@@ -82,6 +87,15 @@ function mapOperation(operation: Operation, options: BatchOptions, result: Compl
   }
   if (mapped.type === 'applyEffect' && mapped.params)
     mapped.params = mapActorHandles(mapped.params, options);
+  if (mapped.type === 'editDice' && mapped.from === 'event-roll') {
+    // The run selected `event.roll.dice` entries; the host addresses the faces of the roll message.
+    const positions = options.roll?.dice ?? [];
+    mapped.dice = (Array.isArray(mapped.dice) ? mapped.dice : []).map(index => {
+      const position = typeof index === 'number' ? positions[index] : undefined;
+      if (position === undefined) throw new Error('An edited die of the roll in chat has no position among its faces.');
+      return position;
+    });
+  }
   if (mapped.type === 'use') {
     const key = typeof mapped.source === 'string' ? mapped.source : '';
     const counter = typeof mapped.counter === 'string' ? mapped.counter : '';
@@ -111,12 +125,17 @@ export function buildBatch(before: WorkflowState, result: Completed, options: Ba
     sources[key] = { expected: expected === null ? null : structuredClone(expected),
       kind: staged?.source.kind ?? source.kind, name: staged?.source.name ?? source.name };
   }
+  if (result.operations.some(operation => operation.type === 'dualityDice' && operation.operation === 'repeat'))
+    throw new Error('A repeated roll is posted by the roll owner after the commit; remove it from the batch operations.');
+  const posted = result.operations.some(isPostedRollChange);
+  if (posted && !options.roll) throw new Error('Changes to a roll in chat need the roll they change.');
   const operations = result.operations.map(operation => mapOperation(operation, options, result));
   const batch: AutomationBatch = {
     version: 1, actorId: actor, source: { key: options.source.key, name: options.source.name }, rule: options.rule,
     sources, operations,
   };
   if (options.label !== undefined) batch.label = options.label;
+  if (posted && options.roll) batch.roll = { id: options.roll.id, ts: options.roll.ts, rolls: [...options.roll.rolls], total: options.roll.total };
   return batch;
 }
 

@@ -5,7 +5,7 @@ import { runRule, type Operation, type RuntimeContext, type RuntimeSource, type 
 import type { Automation, Category, Rule, Step } from './schema';
 import {
   actionReport, applyAfterRoll, commitRun, emptyBeforeRollFold, foldAfterRoll, foldBeforeRoll, FOLDED_OPERATIONS,
-  needsCommit, passiveDamagePools, postedRollChange, resourceViews, rollOptionViews, rollTriggerViews, rollVotes, ruleRollTitle,
+  isPostedRollChange, needsCommit, passiveDamagePools, postedRollChange, resourceViews, rollOptionViews, rollTriggerViews, rollVotes, ruleRollTitle,
   runAndCommit, type Completed, type V2CommitRequest,
 } from './surfaces';
 import { validateCatalog } from './validate';
@@ -244,15 +244,37 @@ describe('v2 surfaces: after-roll fold', () => {
   });
 
   it.each([
-    [op('rollModifier', { value: 2 }), 'total'],
-    [op('rollOutcome', { outcome: 'fear' }), 'outcome'],
     [op('rollDifficulty', { value: 10 }), 'difficulty'],
     [op('damageRules', { extraDice: 1 }), 'damage dice rules'],
-    [duality('reroll'), 'Duality dice: reroll'],
-    [op('editDice', { from: 'event-roll', roll: { id: 'event-roll', roll: roll() } }), 'dice'],
   ])('blocks changing a posted roll with %o', (operation, what) => {
-    expect(postedRollChange([op('spend', { amount: 1 }), operation], 'Opt')).toBe(`Opt changes a roll that is already in chat (${what}). `
-      + 'Changing a posted roll needs the host, which automation v2 cannot do yet. Nothing was applied.');
+    expect(postedRollChange([op('spend', { amount: 1 }), operation], 'Opt'))
+      .toBe(`Opt changes a roll that is already in chat (${what}), which the host cannot apply. Nothing was applied.`);
+  });
+
+  it('lets the host apply modifiers, outcomes, Duality dice changes and dice edits of the posted roll (G2a)', () => {
+    const posted = [op('rollModifier', { value: 2 }), op('rollModifier', { dice: { count: 1, sides: 6 } }), op('rollOutcome', { outcome: 'fear' }),
+      duality('reroll'), duality('swap'), duality('bonus'), op('editDice', { from: 'event-roll', operation: 'reroll', dice: [2] })];
+    expect(postedRollChange([op('spend', { amount: 1 }), ...posted], 'Opt')).toBeUndefined();
+    expect(posted.every(isPostedRollChange)).toBe(true);
+    expect([duality('repeat'), op('editDice', { from: 'r1', roll: { id: 'r1', roll: roll() } }), op('spend', { amount: 1 })]
+      .some(isPostedRollChange)).toBe(false);
+  });
+
+  it('keeps posted-roll changes in an after-roll commit run with the roll they change, and folds a repeat', () => {
+    const rule: Rule = { id: 'r', label: 'R', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional' }, steps: [] };
+    const operations = [op('spend', { amount: 1 }), duality('swap'), duality('repeat')];
+    const ctx = context();
+    const result = { status: 'completed' as const, state: ctx.state, operations, reports: [], results: {} };
+    const ref = { id: 1, ts: 2, rolls: [7, 4], total: 11, dice: [0, 1] };
+    const after = commitRun(ctx, source({ rules: [rule] }), rule, result, labels, { phase: 'after', roll: ref });
+    expect(after.result.operations.map(item => item.type)).toEqual(['spend', 'dualityDice']);
+    expect(after.folded).toEqual([duality('repeat')]);
+    expect(after.roll).toEqual(ref);
+    const before = commitRun(ctx, source({ rules: [rule] }), rule, result, labels, { phase: 'before', roll: ref });
+    expect(before.result.operations.map(item => item.type)).toEqual(['spend']);
+    expect(before.roll).toBeUndefined();
+    const plain = commitRun(ctx, source({ rules: [rule] }), rule, { ...result, operations: [op('spend', { amount: 1 })] }, labels, { phase: 'after', roll: ref });
+    expect(plain.roll).toBeUndefined();
   });
 
   it('allows ordinary state changes and edits of rolls made by the run itself after a posted roll', () => {

@@ -637,7 +637,10 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
     case 'chatRoll': return `${String(op.label)}: ${total(op.roll) ?? 0}`;
     case 'damageRoll': return `rolled ${typeof op.damageType === 'string' ? `${op.damageType} ` : ''}damage = ${total(op.roll) ?? 0}`;
     case 'requestRoll': return undefined;
-    case 'editDice': return `changed the dice; new total ${total(op.roll) ?? 0}`;
+    case 'editDice':
+      // An edit of the posted roll is rolled and reported by the host; only an edit of the rule's own roll has a total here.
+      return op.from === 'event-roll' ? undefined : `changed the dice; new total ${total(op.roll) ?? 0}`;
+    case 'dualityDice': return undefined;
     case 'rollOutcome': return `changed the outcome to With ${op.outcome === 'fear' ? 'Fear' : 'Hope'}`;
     case 'rollModifier': {
       const parts = [number(op.value) ? signed(number(op.value)!) : '', diceText(op.dice) ?? ''].join('');
@@ -683,6 +686,26 @@ export interface V2CommitRun {
   folded: Operation[];
   /** Report of the whole run, folded operations included. */
   report: { title: string; lines: string[] };
+  /**
+   * The roll in chat an after-roll run changes (see `isPostedRollChange`), as the roller saw it. A commit adapter sends it as
+   * the batch's `roll` so the host applies the run's posted-roll operations to that roll.
+   */
+  roll?: PostedRollRef;
+}
+
+/**
+ * A roll in chat: its message identity, the faces (`rolls`) and total the run read, and for each `event.roll.dice` entry its
+ * position among those faces (`dice`), which a commit adapter uses to address the dice an `editDice` of the event roll selected.
+ */
+export interface PostedRollRef { id: string | number; ts: number; rolls: number[]; total: number; dice: number[] }
+
+/**
+ * An after-roll operation that changes the roll in chat, which the host applies (G2a): a roll modifier, an outcome, a Duality
+ * dice swap, bonus or reroll, or a dice edit of the event roll. A `repeat` is not one: the roll owner posts it as a new roll.
+ */
+export function isPostedRollChange(op: Operation): boolean {
+  return op.type === 'rollModifier' || op.type === 'rollOutcome' || op.type === 'dualityDice' && op.operation !== 'repeat'
+    || op.type === 'editDice' && op.from === 'event-roll';
 }
 
 /**
@@ -703,13 +726,16 @@ export type V2Commit = (request: V2CommitRequest) => Promise<boolean>;
 
 /** A commit run of a completed result: folded operations move from the result to `folded`. */
 export function commitRun(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, result: Completed, labels: SurfaceLabels,
-  options: { label?: string; event?: RuntimeEvent; phase?: 'before' | 'after' } = {}): V2CommitRun {
+  options: { label?: string; event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef } = {}): V2CommitRun {
+  // After a roll, changes of the posted roll are state changes the host applies; everything else of the pipeline is folded.
+  const folded = (op: Operation) => FOLDED_OPERATIONS.has(op.type) && !(options.phase === 'after' && isPostedRollChange(op));
   return {
     source, rule: rule.id, label: options.label ?? rule.label ?? source.name,
     ...options.event && { event: options.event }, ...options.phase && { phase: options.phase },
+    ...options.phase === 'after' && options.roll && result.operations.some(isPostedRollChange) && { roll: options.roll },
     before: ctx.state,
-    result: { ...result, operations: result.operations.filter(op => !FOLDED_OPERATIONS.has(op.type)) },
-    folded: result.operations.filter(op => FOLDED_OPERATIONS.has(op.type)),
+    result: { ...result, operations: result.operations.filter(op => !folded(op)) },
+    folded: result.operations.filter(folded),
     report: actionReport(ctx, source, rule, result, labels),
   };
 }
@@ -730,7 +756,7 @@ export type RunOutcome =
  * roll operations, or nothing at all) is applied without calling `commit`.
  */
 export async function runAndCommit(ctx: RuntimeContext, sources: readonly RuntimeSource[], source: RuntimeSource, rule: Rule,
-  labels: SurfaceLabels, commit: V2Commit, options: { event?: RuntimeEvent; phase?: 'before' | 'after';
+  labels: SurfaceLabels, commit: V2Commit, options: { event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef;
     confirm?: (text: string) => Promise<boolean>; check?: (result: Completed) => string | undefined } = {}): Promise<RunOutcome> {
   const label = rule.label ?? source.name;
   const blockerBefore = await ruleBlocker(ctx, source, rule, options.event);
@@ -754,7 +780,7 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   const blocker = options.check?.(result);
   if (blocker) return { status: 'blocked', message: blocker };
   const request: V2CommitRequest = { actor: ctx.actor, sources, label,
-    runs: [commitRun(ctx, source, rule, result, labels, { event: options.event, phase: options.phase })] };
+    runs: [commitRun(ctx, source, rule, result, labels, { event: options.event, phase: options.phase, roll: options.roll })] };
   if (!needsCommit(request)) return { status: 'applied', request };
   return await commit(request) ? { status: 'applied', request } : { status: 'notApplied', request };
 }
@@ -962,22 +988,18 @@ export function foldAfterRoll(operations: readonly Operation[], label: string): 
   return { fold };
 }
 
-const POSTED_CHANGE = new Map([
-  ['rollModifier', 'total'], ['rollOutcome', 'outcome'], ['rollDifficulty', 'difficulty'], ['damageRules', 'damage dice rules'],
-]);
+const POSTED_CHANGE = new Map([['rollDifficulty', 'difficulty'], ['damageRules', 'damage dice rules']]);
 
 /**
- * Why an after-roll run of a roll already in chat cannot be applied: changing its dice, total, outcome,
- * difficulty or damage must be authoritative on the host, and automation v2 has no host path for that yet.
- * Edits of rolls the rule made itself are ordinary operations.
+ * Why an after-roll run of a roll already in chat cannot be applied. The host applies roll modifiers, outcomes, Duality
+ * dice changes and dice edits of the posted roll (`isPostedRollChange`); a difficulty or damage dice rules after the roll,
+ * and damage adjustment outside `damage.before`, have no host path. Edits of rolls the rule made itself are ordinary operations.
  */
 export function postedRollChange(operations: readonly Operation[], label: string): string | undefined {
   for (const op of operations) {
     if (op.type === 'adjustDamage') return adjustDamageBlocker(label);
-    const what = op.type === 'dualityDice' ? `Duality dice: ${String(op.operation)}`
-      : op.type === 'editDice' && op.from === 'event-roll' ? 'dice' : POSTED_CHANGE.get(op.type);
-    if (what) return `${label} changes a roll that is already in chat (${what}). Changing a posted roll needs the host, `
-      + 'which automation v2 cannot do yet. Nothing was applied.';
+    const what = POSTED_CHANGE.get(op.type);
+    if (what) return `${label} changes a roll that is already in chat (${what}), which the host cannot apply. Nothing was applied.`;
   }
   return undefined;
 }
