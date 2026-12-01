@@ -1834,7 +1834,7 @@ public final class OnlineSessionServer {
             SplendorActions.preserveSave((ObjectNode) sheet, previous);
             DmEffectProtection.validate(previous, sheet, null);
             BoneValorRules.validateSave(previous, (ObjectNode) sheet);
-            String problem = CharacterSheetRules.problem(sheet, previous, actor.isTestingCharacter(), c.getFear());
+            String problem = CharacterSheetRules.problem(sheet, previous, actor.isTestingCharacter(), c);
             if (problem != null) {
                 json(ctx, 403, errorBody(problem));
                 return;
@@ -2860,8 +2860,8 @@ public final class OnlineSessionServer {
                     if (!definition.path("hostOwned").asBoolean())
                         throw new IllegalArgumentException("Use the feature damage dialog for this reaction.");
                     boolean spellcast = "spellcast".equals(damage.path("count").asText());
-                    int count = Math.max(0, spellcast ? CharacterSheetRules.spellcastTotal(sourceSheet, c.getFear())
-                            : CharacterSheetRules.proficiencyTotal(sourceSheet, c.getFear()));
+                    int count = Math.max(0, spellcast ? CharacterSheetRules.spellcastTotal(sourceSheet, c)
+                            : CharacterSheetRules.proficiencyTotal(sourceSheet, c));
                     var matcher = java.util.regex.Pattern.compile("(\\d*)d(\\d+)").matcher(expression);
                     expression = matcher.replaceAll(match -> {
                         int dice = spellcast && !match.group(1).isEmpty()
@@ -2909,12 +2909,12 @@ public final class OnlineSessionServer {
             if (InvisibilityEffects.isCast(key, definition)) {
                 if (!hasRoll || targets.size() != 1)
                     throw new IllegalArgumentException("Invisibility requires a successful cast and one recipient.");
-                int tokens = CharacterSheetRules.spellcastTotal(sourceSheet, c.getFear());
+                int tokens = CharacterSheetRules.spellcastTotal(sourceSheet, c);
                 InvisibilityEffects.prepareCast(sourceSheet, key, tokens);
                 reportLines.add("Prepared " + Math.max(0, tokens) + " Invisibility tokens on the caster's card.");
             }
             if (definition.path("banishDifficulty").asBoolean()) {
-                int count = CharacterSheetRules.spellcastTotal(sourceSheet, c.getFear());
+                int count = CharacterSheetRules.spellcastTotal(sourceSheet, c);
                 if (count < 1) throw new IllegalArgumentException("Banish requires a positive Spellcast trait to roll d20s.");
                 banishRoll = DiceRoller.roll(count + "d20", config.maxDice(), diceRandom);
                 int highest = banishRoll.rolls().stream().mapToInt(Integer::intValue).max().orElseThrow();
@@ -3414,7 +3414,7 @@ public final class OnlineSessionServer {
             if (option.has("clearStress")) special = true;
             if (option.path("protectionZone").asBoolean()) special = true;
             if (option.path("hiddenRoll").asBoolean()) {
-                int count = CharacterSheetRules.proficiencyTotal(before, campaign.getFear());
+                int count = CharacterSheetRules.proficiencyTotal(before, campaign);
                 if (count < 1) throw new IllegalArgumentException("Unyielding Armor needs positive current Proficiency.");
                 DiceRoller.Result dice = DiceRoller.roll(count + "d6", config.maxDice(), diceRandom);
                 int saved = dice.rolls().contains(6) ? 1 : 0;
@@ -3717,7 +3717,7 @@ public final class OnlineSessionServer {
                         || input.path("deathrun").path("count").asInt() != run.path("counter").path("value").asInt())
                     throw new IllegalArgumentException("Deathrun changed. Reopen its damage window.");
                 int proficiency = run.has("deathrunRoll") ? run.path("deathrunRemaining").size() - 1
-                        : CharacterSheetRules.proficiencyTotal(sheet, campaign.getFear()) + 1 - run.path("counter").path("value").asInt();
+                        : CharacterSheetRules.proficiencyTotal(sheet, campaign) + 1 - run.path("counter").path("value").asInt();
                 if (proficiency <= 0) throw new IllegalArgumentException("Deathrun is exhausted. End Run before rolling damage.");
                 if (!run.has("deathrunRoll")) BoneValorRules.validateWeaponDice(input, weapon, proficiency, sheet);
             }
@@ -3807,7 +3807,7 @@ public final class OnlineSessionServer {
         }
         ObjectNode deathrunSheet = run != null && !run.has("deathrunRoll") ? sheet.deepCopy() : null;
         int deathrunProficiency = deathrunSheet == null ? 0
-                : CharacterSheetRules.proficiencyTotal(sheet, campaign.getFear()) + 1 - run.path("counter").path("value").asInt();
+                : CharacterSheetRules.proficiencyTotal(sheet, campaign) + 1 - run.path("counter").path("value").asInt();
         roll.put("ref", ref).put("source", input.path("source").asText());
         if (actionDefinition != null && actionDefinition.has("castTokens"))
             roll.putObject("spentTokens").put("key", actionKey).put("amount", actionDefinition.path("selectedAmount").asInt());
@@ -3937,7 +3937,7 @@ public final class OnlineSessionServer {
         DmEffectProtection.validate(before, next, kind);
         if (next.path("featureRevision").asLong() != before.path("featureRevision").asLong())
             throw new IllegalArgumentException("The character changed. Reopen downtime.");
-        String problem = CharacterSheetRules.problem(next, before, actor.isTestingCharacter(), campaign.getFear());
+        String problem = CharacterSheetRules.problem(next, before, actor.isTestingCharacter(), campaign);
         if (problem != null) throw new IllegalArgumentException(problem);
         BoneValorRules.validateRest(before, next, request);
         refreshCatalogSheet(next);
@@ -4125,7 +4125,7 @@ public final class OnlineSessionServer {
         } else for (JsonNode candidate : sheet.path("activeWeapons"))
             if (weaponName.equals(candidate.path("name").asText())) { weapon = candidate; break; }
         if (weapon == null) throw new IllegalArgumentException("The attack's weapon is no longer equipped.");
-        int proficiency = Math.max(1, (CharacterSheetRules.proficiencyTotal(sheet, campaign.getFear()) + 1) / 2);
+        int proficiency = Math.max(1, (CharacterSheetRules.proficiencyTotal(sheet, campaign) + 1) / 2);
         String expression = weapon.path("damage").asText().replaceAll("\\s", "");
         if (!expression.matches("(?i)(?:\\d*d\\d+\\+)*\\d*d\\d+(?:[+-]\\d+)?"))
             throw new IllegalArgumentException("The attack's weapon has no valid damage dice.");
@@ -5430,14 +5430,14 @@ public final class OnlineSessionServer {
             if ("@level".equals(text)) return Math.max(1, sheet.path("level").asInt(1));
             if ("@fear".equals(text)) return campaign.getFear();
             if ("@proficiency".equals(text)) return Math.max(0, sheet.path("proficiency").path("on").asInt());
-            if ("@total_proficiency".equals(text)) return CharacterSheetRules.proficiencyTotal(sheet, campaign.getFear());
+            if ("@total_proficiency".equals(text)) return CharacterSheetRules.proficiencyTotal(sheet, campaign);
             if (text.startsWith("@total_")) {
                 String name = text.substring("@total_".length());
                 name = name.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + name.substring(1);
-                return CharacterSheetRules.traitTotal(sheet, name, campaign.getFear());
+                return CharacterSheetRules.traitTotal(sheet, name, campaign);
             }
             if ("@spellcast".equals(text)) {
-                return CharacterSheetRules.spellcastTotal(sheet, campaign.getFear());
+                return CharacterSheetRules.spellcastTotal(sheet, campaign);
             }
             if ("@tier".equals(text)) {
                 int level = Math.max(1, sheet.path("level").asInt(1));

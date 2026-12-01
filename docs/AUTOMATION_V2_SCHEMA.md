@@ -471,10 +471,12 @@ the transaction boundary in `AUTOMATION_V2.md`), so it supports a subset of the 
   branches that would not run, and fails with code `unsupported` and the construct's column before evaluation
   starts; for step data every `{expr}` in the value is checked before any of it is evaluated. Unknown functions
   and roots are not subset decisions; they fail as in TypeScript (`function`, `reference`).
-- Caller-supplied roots are normalized when the environment is built or a root is read: boxed integers become
-  doubles, maps become records, and any other type fails with a `value` error rather than being coerced. Sheet
-  environments require the session's disabled-actor IDs, the same set the browser passes to
-  `setDisabledCopycatSources`.
+- Caller-supplied roots are normalized when the environment is built (`HostEnv.of`) or a root is read: boxed
+  integers become doubles, maps become records, and any other type (including null, and JSON null at any depth)
+  fails with a `value` error rather than being coerced. A sheet environment (`HostEnv.forSheet`) reads nothing when
+  it is built: the actor, queries and roots are built on first read, so malformed sheet data fails only the
+  expression that reads it, as that expression's `value` diagnostic. Sheet environments require the session's
+  disabled-actor IDs, the same set the browser passes to `setDisabledCopycatSources`.
 
 Inside the subset the results, error codes and messages equal `evaluate.ts`: JavaScript double arithmetic (no integer
 type, real division, `%` with the dividend's sign, `-0` normalized only where `evaluate.ts` does, numbers in
@@ -486,6 +488,23 @@ slot, or 0); malformed sheet fields that the browser code would crash on fail wi
 `src/test/resources/daggerheart/automation-v2/evaluation-conformance.json` is run by both
 `evaluation-conformance.test.ts` and `EvaluationConformanceTest`; `evaluation-coverage.test.ts` requires every
 `evaluate.ts` function, operator and error code to be classified and covered by a shared case.
+
+**Host stat totals (task P3).** `CharacterSheetRules` computes the host's trait totals (including Spellcast),
+Proficiency and loadout capacity as the sheet's base value, plus the v1 `modifiers` read by the host's existing rules,
+plus the v2 passive `modify`/`grant` operations folded by `dmmt.online.automation.PassiveStatFold`. The fold mirrors
+O1: the browser's active-source walk (`namedSources`, with companion training, effect features and the borrowed card
+of disabled actors excluded), its source instances, validation and saved-state checks (`sheetSources`), the
+synchronous passive step runner (`collectPassiveStats`), the whole-number rule and the order-independent cycle
+handling of `passiveFoldSession`, with the same problem messages. `actor.stats` reads these totals lazily; the host
+does not compute Evasion, Armor Score or thresholds, so reading them fails that source with `unsupported`. A source
+that cannot be evaluated contributes nothing to totals other modifiers read, as in the browser, but a total the
+server requests (or the save check's capacity, when it is exceeded) fails with the source's problem instead of
+returning a partial value. The host's v1 rules were not changed by P3 and still differ from the browser's v1 engine
+for some modifier forms (`hopeMin`, `requiresArmor`, `armorFull`, marked HP/Stress values, `min`/`max`, `@hope` and
+`@total_*` values, companion training, disabled source actors, conditional capacity bonuses); a source converted to v2
+matches the browser. The shared fixture `host-stat-parity.json` (v1-only, all-v2 and mixed sheets converted with
+`convert-v1.ts`, plus problem cases) is asserted by `p3-host-stat-parity.test.ts` and `CharacterSheetRulesParityTest`;
+a case's `host` block records the reviewed host outcome where the host differs for one of those reasons.
 
 ### Runtime
 

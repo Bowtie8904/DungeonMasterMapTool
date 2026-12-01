@@ -1,0 +1,932 @@
+package dmmt.online.automation;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Supplier;
+
+/**
+ * Host fold of v2 passive {@code modify}/{@code grant} operations into derived stat totals (task P3), at parity with
+ * the browser's O1 fold: {@code namedSources}/{@code sourceStats} in engine.ts choose the active sources,
+ * {@code sheetSources}/{@code passiveFoldSession} in dispatch.ts map them to runnable source instances and detect
+ * cycles, and {@code collectPassiveStats} in runtime.ts evaluates the requested stats' steps. Expressions run in the
+ * host subset ({@link HostEvaluator}); an expression outside it fails that source with code {@code unsupported}.
+ *
+ * <p>One instance is one fold session over an unchanged sheet: results are memoized per stat set, so create a new
+ * instance after any sheet change. v1 {@code modifiers} are not read here; the caller adds them.
+ *
+ * <p>A source that cannot be evaluated (a cycle, an evaluation failure, a non-integer value, no instance ID, invalid
+ * automation or saved state, or a replacement weapon carried on an effect) contributes nothing and carries a problem
+ * message equal to the browser's breakdown problem row.
+ */
+public final class PassiveStatFold {
+    public static final int MAX_EXPANDED_STEPS = 10000;
+    public static final int MAX_WORKFLOW_DEPTH = 32;
+
+    /** One active v2 source's contribution to a stat set, labelled as in the browser breakdown. */
+    public record Contribution(String label, double value, String problem) { }
+
+    private record Value(double value, String problem) { }
+
+    /** An active source in the browser's {@code namedSources} order; only v2 automations are kept. */
+    private record Named(String label, JsonNode automation) { }
+
+    /** {@code RuntimeSource}. */
+    private record Source(String key, String kind, String id, String name, String category, JsonNode automation,
+                          boolean inventory, Map<String, Object> params) { }
+
+    private record Instance(String key, String kind, String name, JsonNode automation, JsonNode effect) { }
+
+    private static final Map<String, String> KIND_CATEGORY = Map.ofEntries(
+            Map.entry("feature", "classes"), Map.entry("heritage", "ancestries"), Map.entry("card", "domain-cards"),
+            Map.entry("spell", "domain-cards"), Map.entry("borrowed", "domain-cards"), Map.entry("weapon", "weapons"),
+            Map.entry("armor", "armor"), Map.entry("item", "items"), Map.entry("training", "classes"),
+            Map.entry("effect", "classes"), Map.entry("effectFeature", "classes"));
+    private static final List<String> CATEGORIES = List.of("classes", "subclasses", "domain-cards", "ancestries",
+            "communities", "weapons", "armor", "items", "consumables", "transformations", "adversaries", "environments");
+    private static final List<String> ROW_FIELDS = List.of("features", "heritage", "loadout", "vault", "activeWeapons",
+            "carriedWeapons", "activeArmor", "carriedArmor", "inventory");
+    private static final Set<String> PASSIVE_ONLY = Set.of("resource", "counter", "state", "modify", "experienceRefund",
+            "damageRules", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove");
+    private static final Set<String> PASSIVE_STEPS;
+
+    static {
+        Set<String> steps = new HashSet<>(PASSIVE_ONLY);
+        steps.addAll(List.of("grant", "let", "branch", "forEach", "call"));
+        PASSIVE_STEPS = Set.copyOf(steps);
+    }
+
+    private final JsonNode sheet;
+    private final double fear;
+    private final Set<String> disabledActors;
+    private final HostActor.Stats stats;
+
+    private final List<FoldFrame> stack = new ArrayList<>();
+    private final Map<String, FoldResult> memo = new HashMap<>();
+    private Setup setup;
+    private List<Named> named;
+    private HostActor actor;
+    private SheetQueries queries;
+    private HostValues.Fields character;
+    private final Map<JsonNode, String> validation = new IdentityHashMap<>();
+
+    /**
+     * @param fear           the GM's current Fear ({@code gm.fear})
+     * @param disabledActors the session's disabled actor IDs, the same set the browser passes to
+     *                       {@code setDisabledCopycatSources}; required
+     * @param stats          the derived totals {@code actor.stats} reads, computed lazily by the caller (which folds
+     *                       them through this same instance, so cycles are detected)
+     */
+    public PassiveStatFold(JsonNode sheet, double fear, Set<String> disabledActors, HostActor.Stats stats) {
+        if (disabledActors == null) throw new NullPointerException("disabledActors is required (the session's disabled actor IDs)");
+        this.sheet = sheet;
+        this.fear = fear;
+        this.disabledActors = Set.copyOf(disabledActors);
+        this.stats = stats;
+    }
+
+    /** Sum of the active v2 sources' contributions to {@code stats} (v2 stat names), problems counting 0. */
+    public double total(List<String> stats) {
+        double total = 0;
+        for (Contribution contribution : contributions(stats)) total += contribution.value();
+        return total;
+    }
+
+    /** Each active v2 source's contribution to {@code stats} in sheet order ({@code sourceStats}, v2 part). */
+    public List<Contribution> contributions(List<String> stats) {
+        List<Named> sources = activeV2();
+        if (sources.isEmpty()) return List.of();
+        List<JsonNode> automations = new ArrayList<>();
+        for (Named source : sources) automations.add(source.automation());
+        Map<JsonNode, Value> values = values(automations, stats);
+        List<Contribution> out = new ArrayList<>();
+        for (Named source : sources) {
+            Value value = values.get(source.automation());
+            out.add(new Contribution(source.label(), value.value(), value.problem()));
+        }
+        return out;
+    }
+
+    /** Contributions to {@code stats} that could not be evaluated ({@code statProblems}). */
+    public List<Contribution> problems(List<String> stats) {
+        List<Contribution> out = new ArrayList<>();
+        for (Contribution contribution : contributions(stats)) if (contribution.problem() != null) out.add(contribution);
+        return out;
+    }
+
+    // ---- source walk (engine.ts namedSources) ----
+
+    static boolean isV2(JsonNode automation) {
+        return automation != null && automation.isObject() && automation.has("rules");
+    }
+
+    private List<Named> activeV2() {
+        if (named != null) return named;
+        List<Named> out = new ArrayList<>();
+        JsonNode armor = sheet.get("activeArmor");
+        if (Js.truthy(armor)) add(out, name(armor), armor.get("automation"));
+        for (JsonNode weapon : activeWeapons()) {
+            JsonNode feature = weapon.get("feature");
+            String label = Js.truthy(feature) ? name(weapon) + " - " + name(feature) : name(weapon);
+            add(out, label, weapon.get("automation"));
+        }
+        for (JsonNode feature : activeFeatures()) add(out, name(feature), feature.get("automation"));
+        for (JsonNode feature : sheet.path("heritage")) add(out, name(feature), feature.get("automation"));
+        for (JsonNode card : sheet.path("loadout")) {
+            add(out, name(card), card.get("automation"));
+            JsonNode borrowed = card.get("borrowedCard");
+            if ("Copycat".equals(card.path("name").asText(null)) && Js.truthy(borrowed) && copiedCardAvailable(borrowed)) {
+                JsonNode copied = borrowed.get("card");
+                if (copied != null && copied.isObject()) add(out, name(copied), copied.get("automation"));
+            }
+        }
+        for (JsonNode item : sheet.path("inventory")) {
+            JsonNode qty = item.get("qty");
+            if (qty != null && qty.isNumber() && qty.doubleValue() > 0) add(out, name(item), item.get("automation"));
+        }
+        for (JsonNode effect : sheet.path("effects")) add(out, name(effect), effect.get("automation"));
+        named = List.copyOf(out);
+        return named;
+    }
+
+    private static void add(List<Named> out, String label, JsonNode automation) {
+        if (isV2(automation)) out.add(new Named(label, automation));
+    }
+
+    private static String name(JsonNode row) {
+        JsonNode name = row.get("name");
+        return name == null || name.isNull() ? "undefined" : name.isTextual() ? name.textValue() : Js.stringify(name);
+    }
+
+    private boolean copiedCardAvailable(JsonNode borrowed) {
+        JsonNode source = borrowed.get("sourceActorId");
+        return !(source != null && source.isTextual() && disabledActors.contains(source.textValue()));
+    }
+
+    private boolean actorAutomationAvailable(JsonNode source) {
+        return !Js.truthy(source) || !(source.isTextual() && disabledActors.contains(source.textValue()));
+    }
+
+    /** {@code activeWeapons(c)}: the first effect replacement weapon, otherwise the active weapons. */
+    private List<JsonNode> activeWeapons() {
+        for (JsonNode effect : sheet.path("effects"))
+            if (Js.truthy(effect.get("weapon"))) return List.of(effect.get("weapon"));
+        List<JsonNode> weapons = new ArrayList<>();
+        sheet.path("activeWeapons").forEach(weapons::add);
+        return weapons;
+    }
+
+    /** {@code activeFeatures(c)}: features, trained companion options, then features of effects from enabled actors. */
+    private List<JsonNode> activeFeatures() {
+        List<JsonNode> features = new ArrayList<>();
+        sheet.path("features").forEach(features::add);
+        features.addAll(companionFeatures());
+        for (JsonNode effect : sheet.path("effects"))
+            if (actorAutomationAvailable(effect.get("sourceActorId"))) effect.path("features").forEach(features::add);
+        return features;
+    }
+
+    private List<JsonNode> companionFeatures() {
+        JsonNode rules = null;
+        for (JsonNode feature : sheet.path("features")) {
+            JsonNode companion = feature.path("automation").get("companion");
+            if (Js.truthy(companion)) { rules = companion; break; }
+        }
+        List<JsonNode> out = new ArrayList<>();
+        if (rules == null) return out;
+        JsonNode companion = sheet.get("companion");
+        if (!Js.truthy(companion)) return out;
+        for (JsonNode option : rules.path("options")) {
+            for (JsonNode training : companion.path("training")) {
+                if (strictEquals(training.get("id"), option.get("id"))) { out.add(option); break; }
+            }
+        }
+        return out;
+    }
+
+    private static boolean strictEquals(JsonNode a, JsonNode b) {
+        if (a == null || b == null) return a == b;
+        if (a.isNumber() && b.isNumber()) return a.doubleValue() == b.doubleValue();
+        if (a.isContainerNode() || b.isContainerNode() || a.getNodeType() != b.getNodeType()) return false;
+        return a.equals(b);
+    }
+
+    // ---- runnable sources (dispatch.ts sheetSources, automation-state.ts sourceInstances) ----
+
+    private static final class Setup {
+        final Map<JsonNode, Source> byAutomation = new IdentityHashMap<>();
+        final Map<String, String> problems = new LinkedHashMap<>();
+        final Map<JsonNode, String> instances = new IdentityHashMap<>();
+        JsonNode savedSources;
+    }
+
+    private Setup prepare() {
+        if (setup != null) return setup;
+        Setup out = new Setup();
+        Map<String, JsonNode> rows = new HashMap<>();
+        for (String field : ROW_FIELDS) {
+            for (JsonNode row : rowsOf(field)) {
+                JsonNode id = row.get("instanceId");
+                if (id != null && id.isTextual()) rows.put(id.textValue(), row);
+            }
+        }
+        JsonNode saved = sheet.get("automationState");
+        boolean stateProblem = saved != null && !SavedAutomationState.valid(saved);
+        out.savedSources = stateProblem || saved == null ? JsonNodeFactory.instance.objectNode() : saved.get("sources");
+        for (Instance instance : sourceInstances()) {
+            if (instance.automation() != null && !out.instances.containsKey(instance.automation()))
+                out.instances.put(instance.automation(), instance.key());
+            if (!isV2(instance.automation())) continue;
+            JsonNode row = rows.get(instance.key());
+            String category = categoryOf(instance, row);
+            if (stateProblem) {
+                out.problems.putIfAbsent(instance.key(), "Saved automation state is invalid or from a newer version, so v2 sources cannot run");
+                continue;
+            }
+            String problem = validationProblem(instance.automation(), category, instance.name());
+            if (problem != null) {
+                out.problems.putIfAbsent(instance.key(), "Invalid v2 automation: " + problem);
+                continue;
+            }
+            JsonNode catalogId = row == null ? null : row.path("catalog").get("id");
+            String id = catalogId != null && catalogId.isTextual() && !catalogId.textValue().isEmpty() ? catalogId.textValue() : instance.name();
+            out.byAutomation.putIfAbsent(instance.automation(), new Source(instance.key(), instance.kind(), id, instance.name(), category,
+                    instance.automation(), category.equals("items") || category.equals("consumables"), effectParams(instance.effect())));
+        }
+        setup = out;
+        return out;
+    }
+
+    private List<JsonNode> rowsOf(String field) {
+        JsonNode value = sheet.get(field);
+        List<JsonNode> out = new ArrayList<>();
+        if (field.equals("activeArmor")) {
+            if (value != null && value.isObject()) out.add(value);
+        } else if (value != null && value.isArray()) {
+            for (JsonNode row : value) if (row.isObject()) out.add(row);
+        }
+        return out;
+    }
+
+    private static String categoryOf(Instance instance, JsonNode row) {
+        JsonNode linked = row == null ? null : row.path("catalog").get("category");
+        return linked != null && linked.isTextual() && CATEGORIES.contains(linked.textValue()) ? linked.textValue()
+                : KIND_CATEGORY.get(instance.kind());
+    }
+
+    /** {@code validationProblem}: the automation validated as a single-entry catalog, cached per automation object. */
+    private String validationProblem(JsonNode automation, String category, String name) {
+        if (validation.containsKey(automation)) return validation.get(automation);
+        String result = null;
+        ObjectNode catalog = JsonNodeFactory.instance.objectNode();
+        catalog.put("format", "dmmap-daggerheart").put("version", 2).put("category", category);
+        ObjectNode entry = catalog.putArray("entries").addObject();
+        entry.put("id", "source").put("name", name.isEmpty() ? "source" : name).set("automation", automation);
+        try {
+            CatalogSources.validate(catalog, CatalogSources.Options.NONE);
+        } catch (CatalogValidationException e) {
+            List<Diagnostic> diagnostics = e.diagnostics();
+            List<String> parts = new ArrayList<>();
+            for (Diagnostic diagnostic : diagnostics.subList(0, Math.min(5, diagnostics.size()))) {
+                String path = diagnostic.path().replaceFirst("^/entries/0/automation", "");
+                parts.add((path.isEmpty() ? "/" : path) + ": " + diagnostic.message());
+            }
+            result = String.join("; ", parts) + (diagnostics.size() > 5 ? " (and " + (diagnostics.size() - 5) + " more)" : "");
+        }
+        validation.put(automation, result);
+        return result;
+    }
+
+    /** {@code effectParams}: plain scalars of a v2 effect instance's saved {@code params}. */
+    private static Map<String, Object> effectParams(JsonNode effect) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        if (effect == null) return params;
+        JsonNode saved = effect.get("params");
+        if (saved == null || !saved.isObject()) return params;
+        for (String key : Js.keys(saved)) {
+            JsonNode value = saved.get(key);
+            if (value.isNumber() && Double.isFinite(value.doubleValue())) params.put(key, value.doubleValue());
+            else if (value.isBoolean()) params.put(key, value.booleanValue());
+            else if (value.isTextual()) params.put(key, value.textValue());
+        }
+        return params;
+    }
+
+    /** {@code sourceInstances}: source instance keys in sheet order; rows without a valid instance ID are skipped. */
+    private List<Instance> sourceInstances() {
+        List<Instance> out = new ArrayList<>();
+        Set<String> keys = new HashSet<>();
+        java.util.function.Consumer<Instance> push = instance -> {
+            if (instance.key().isEmpty() || instance.key().length() > SavedAutomationState.MAX_SOURCE_KEY || !keys.add(instance.key())) return;
+            out.add(instance);
+        };
+        for (String[] pair : new String[][] {{"features", "feature"}, {"heritage", "heritage"}})
+            for (JsonNode row : instanceRows(pair[0]))
+                push.accept(new Instance(row.get("instanceId").textValue(), pair[1], nameOf(row), row.get("automation"), null));
+        List<JsonNode> cards = new ArrayList<>(instanceRows("loadout"));
+        cards.addAll(instanceRows("vault"));
+        for (JsonNode card : cards) {
+            String key = card.get("instanceId").textValue();
+            push.accept(new Instance(key, "card", nameOf(card), card.get("automation"), null));
+            spells(card, key, push);
+            JsonNode borrowed = card.get("borrowedCard");
+            JsonNode copied = borrowed != null && borrowed.isObject() ? borrowed.get("card") : null;
+            if (copied != null && copied.isObject()) {
+                push.accept(new Instance(key + "/borrowed", "borrowed", nameOf(copied), copied.get("automation"), null));
+                spells(copied, key + "/borrowed", push);
+            }
+        }
+        for (Object[] group : new Object[][] {{List.of("activeWeapons", "carriedWeapons"), "weapon"},
+                {List.of("activeArmor", "carriedArmor"), "armor"}, {List.of("inventory"), "item"}}) {
+            @SuppressWarnings("unchecked") List<String> fields = (List<String>) group[0];
+            for (String field : fields)
+                for (JsonNode row : instanceRows(field))
+                    push.accept(new Instance(row.get("instanceId").textValue(), (String) group[1], nameOf(row), row.get("automation"), null));
+        }
+        JsonNode owner = null;
+        for (JsonNode feature : instanceRows("features")) {
+            JsonNode automation = feature.get("automation");
+            if (automation != null && automation.isObject() && Js.truthy(automation.get("companion"))) { owner = feature; break; }
+        }
+        JsonNode rules = owner == null ? null : owner.get("automation").get("companion");
+        if (rules != null && !rules.isObject()) rules = null;
+        Set<String> trained = new HashSet<>();
+        JsonNode companion = sheet.get("companion");
+        if (companion != null && companion.isObject() && companion.path("training").isArray()) {
+            for (JsonNode training : companion.get("training")) {
+                if (rules == null || !training.isObject() || !training.path("id").isTextual() || !trained.add(training.get("id").textValue())) continue;
+                JsonNode option = null;
+                for (JsonNode candidate : rules.path("options"))
+                    if (candidate.isObject() && strictEquals(candidate.get("id"), training.get("id"))) { option = candidate; break; }
+                if (option != null) push.accept(new Instance(owner.get("instanceId").textValue() + "/training:" + training.get("id").textValue(),
+                        "training", nameOf(option), option.get("automation"), null));
+            }
+        }
+        for (JsonNode effect : sheet.path("effects")) {
+            if (!effect.isObject() || !effect.path("id").isTextual() || effect.get("id").textValue().isEmpty()) continue;
+            String key = "effect:" + effect.get("id").textValue();
+            if (keys.contains(key)) continue;
+            push.accept(new Instance(key, "effect", nameOf(effect), effect.get("automation"), effect));
+            JsonNode features = effect.get("features");
+            if (features != null && features.isArray())
+                for (int i = 0; i < features.size(); i++)
+                    if (features.get(i).isObject())
+                        push.accept(new Instance(key + "/feature:" + i, "effectFeature", nameOf(features.get(i)), features.get(i).get("automation"), null));
+        }
+        return out;
+    }
+
+    private List<JsonNode> instanceRows(String field) {
+        List<JsonNode> out = new ArrayList<>();
+        for (JsonNode row : rowsOf(field)) if (SavedAutomationState.isInstanceId(row.get("instanceId"))) out.add(row);
+        return out;
+    }
+
+    private static void spells(JsonNode owner, String key, java.util.function.Consumer<Instance> push) {
+        JsonNode spells = owner.get("spells");
+        if (spells == null || !spells.isArray()) return;
+        for (JsonNode spell : spells)
+            if (spell.isObject()) push.accept(new Instance(key + "/spell:" + nameOf(spell), "spell", nameOf(spell), spell.get("automation"), null));
+    }
+
+    private static String nameOf(JsonNode row) {
+        JsonNode name = row.get("name");
+        return name != null && name.isTextual() ? name.textValue() : "";
+    }
+
+    private String unrunnable(JsonNode automation) {
+        for (JsonNode effect : sheet.path("effects")) {
+            JsonNode weapon = effect.get("weapon");
+            if (weapon != null && weapon.get("automation") == automation)
+                return "A replacement weapon granted by an effect has no source instance, so its v2 passive modifiers cannot apply";
+        }
+        Setup prepared = prepare();
+        String instance = prepared.instances.get(automation);
+        String problem = instance == null ? null : prepared.problems.get(instance);
+        return problem != null ? problem
+                : "This v2 source has no instance ID yet; sync the sheet automation state before its passive modifiers apply";
+    }
+
+    // ---- fold session (dispatch.ts passiveFoldSession) ----
+
+    /** A derived value that depends on its own total; propagates to the fold that started the cycle. */
+    private static final class CycleError extends RuntimeException {
+        final String root;
+        final List<String> path;
+
+        CycleError(String root, List<String> path) {
+            super("A v2 passive modifier depends on its own total: " + String.join(" -> ", path));
+            this.root = root;
+            this.path = List.copyOf(path);
+        }
+    }
+
+    private record FoldFrame(String key, Set<String> taint) { }
+
+    private record FoldResult(Map<JsonNode, Value> values, Set<String> taint) { }
+
+    private void consume(String key, Set<String> taint) {
+        for (int at = 0; at < stack.size(); at++) {
+            if (taint.contains(stack.get(at).key())) {
+                List<String> path = new ArrayList<>();
+                for (FoldFrame frame : stack.subList(at, stack.size())) path.add(frame.key());
+                path.add(key);
+                path.add(stack.get(at).key());
+                throw new CycleError(stack.get(at).key(), path);
+            }
+        }
+        if (!stack.isEmpty()) stack.get(stack.size() - 1).taint().addAll(taint);
+    }
+
+    private Map<JsonNode, Value> values(List<JsonNode> automations, List<String> statNames) {
+        String key = String.join(",", new TreeSet<>(statNames));
+        FoldResult cached = memo.get(key);
+        if (cached != null && automations.stream().allMatch(cached.values()::containsKey)) {
+            consume(key, cached.taint());
+            return cached.values();
+        }
+        for (int running = 0; running < stack.size(); running++) {
+            if (stack.get(running).key().equals(key)) {
+                List<String> path = new ArrayList<>();
+                for (FoldFrame frame : stack.subList(running, stack.size())) path.add(frame.key());
+                path.add(key);
+                throw new CycleError(key, path);
+            }
+        }
+        FoldFrame frame = new FoldFrame(key, new LinkedHashSet<>());
+        stack.add(frame);
+        try {
+            Map<JsonNode, Value> values = new IdentityHashMap<>();
+            for (JsonNode automation : automations) {
+                if (values.containsKey(automation)) continue;
+                Source source = prepare().byAutomation.get(automation);
+                values.put(automation, source != null ? fold(source, new LinkedHashSet<>(statNames), key, frame)
+                        : new Value(0, unrunnable(automation)));
+            }
+            memo.put(key, new FoldResult(values, frame.taint()));
+            return values;
+        } finally {
+            stack.remove(stack.size() - 1);
+            if (!stack.isEmpty()) stack.get(stack.size() - 1).taint().addAll(frame.taint());
+        }
+    }
+
+    private Value fold(Source source, Set<String> wanted, String key, FoldFrame frame) {
+        Collected result;
+        try {
+            result = collect(source, wanted);
+        } catch (CycleError error) {
+            if (!error.root.equals(key)) throw error;
+            frame.taint().addAll(error.path);
+            return new Value(0, error.getMessage());
+        }
+        if (!result.diagnostics.isEmpty()) {
+            Failure first = result.diagnostics.get(0);
+            return new Value(0, "Passive modifier at " + (first.path.isEmpty() ? "/" : first.path) + " could not be evaluated: "
+                    + first.detail + (result.diagnostics.size() > 1 ? " (and " + (result.diagnostics.size() - 1) + " more)" : ""));
+        }
+        double value = 0;
+        for (Operation operation : result.operations) {
+            // v1 modifiers only produce whole numbers (fractions need an explicit divisor and rounding); keep that.
+            if (!safeInteger(operation.amount))
+                return new Value(0, "Passive " + operation.type + " of " + operation.stat + " must be a whole number, got "
+                        + HostValues.numberText(operation.amount) + "; round it explicitly with floor() or ceil()");
+            value += operation.amount;
+        }
+        return new Value(value, null);
+    }
+
+    private static boolean safeInteger(double value) {
+        return Double.isFinite(value) && value == Math.rint(value) && Math.abs(value) <= 9007199254740991d;
+    }
+
+    // ---- passive stat steps (runtime.ts collectPassiveStats) ----
+
+    private record Operation(String type, String stat, double amount) { }
+
+    /** {@code RuntimeFailure} as a diagnostic: path, code and message. */
+    private static final class Failure extends RuntimeException {
+        final String path;
+        final String code;
+        final String detail;
+
+        Failure(String path, String code, String detail) {
+            super(path + ": " + detail);
+            this.path = path;
+            this.code = code;
+            this.detail = detail;
+        }
+    }
+
+    private static final class Collected {
+        final List<Operation> operations = new ArrayList<>();
+        final List<Failure> diagnostics = new ArrayList<>();
+    }
+
+    private Collected collect(Source source, Set<String> wanted) {
+        Collected out = new Collected();
+        JsonNode rules = source.automation().get("rules");
+        for (int index = 0; index < rules.size(); index++) {
+            JsonNode rule = rules.get(index);
+            if (!"passive".equals(rule.path("trigger").path("type").asText(null)) || !touchesStats(rule.get("steps"), wanted)) continue;
+            String path = "/rules/" + index;
+            try {
+                Exec exec = new Exec(source);
+                Frame frame = exec.frame();
+                JsonNode condition = rule.get("condition");
+                if (condition != null && !exec.bool(frame, condition, path + "/condition")) continue;
+                exec.steps(frame, rule.get("steps"), path + "/steps", wanted);
+                out.operations.addAll(exec.operations);
+            } catch (Failure failure) {
+                out.diagnostics.add(failure);
+            } catch (EvaluationException error) {
+                out.diagnostics.add(new Failure("", error.code(), error.getMessage()));
+            }
+        }
+        return out;
+    }
+
+    private static List<JsonNode> nestedSteps(JsonNode step) {
+        List<JsonNode> out = new ArrayList<>();
+        switch (step.path("type").asText("")) {
+            case "branch" -> {
+                out.add(step.get("then"));
+                out.add(step.has("else") ? step.get("else") : JsonNodeFactory.instance.arrayNode());
+            }
+            case "forEach" -> out.add(step.get("steps"));
+            case "table" -> {
+                for (JsonNode outcome : step.path("outcomes"))
+                    out.add(outcome.has("steps") ? outcome.get("steps") : JsonNodeFactory.instance.arrayNode());
+            }
+            default -> { }
+        }
+        return out;
+    }
+
+    /** {@code touchesStats}; the host has no templates, so a {@code call} always counts (and fails as unknown). */
+    private static boolean touchesStats(JsonNode steps, Set<String> wanted) {
+        if (steps == null || !steps.isArray()) return false;
+        for (JsonNode step : steps) {
+            if (!step.isObject()) continue;
+            String type = step.path("type").asText("");
+            if ((type.equals("modify") || type.equals("grant")) && wanted.contains(step.path("stat").asText(null))) return true;
+            if (type.equals("call")) return true;
+            for (JsonNode nested : nestedSteps(step)) if (touchesStats(nested, wanted)) return true;
+        }
+        return false;
+    }
+
+    private record Declaration(JsonNode step, String path) { }
+
+    private record Declared(Map<String, Declaration> resources, Map<String, Declaration> states, Set<String> modes) { }
+
+    private final Map<JsonNode, Declared> declared = new IdentityHashMap<>();
+
+    /** {@code declarationsOf}: top-level declarations of unconditional passive rules, and mode groups. */
+    private Declared declarationsOf(JsonNode automation) {
+        Declared cached = declared.get(automation);
+        if (cached != null) return cached;
+        Declared out = new Declared(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashSet<>());
+        JsonNode rules = automation.get("rules");
+        for (int i = 0; i < rules.size(); i++) {
+            JsonNode rule = rules.get(i);
+            if ("passive".equals(rule.path("trigger").path("type").asText(null)) && !rule.has("condition")) {
+                JsonNode steps = rule.path("steps");
+                for (int j = 0; j < steps.size(); j++) {
+                    JsonNode step = steps.get(j);
+                    String type = step.path("type").asText("");
+                    Declaration declaration = new Declaration(step, "/rules/" + i + "/steps/" + j);
+                    if (type.equals("resource")) out.resources().put(step.path("id").asText(), declaration);
+                    else if (type.equals("state")) out.states().put(step.path("id").asText(), declaration);
+                }
+            }
+            walkModes(rule.path("steps"), out.modes());
+        }
+        declared.put(automation, out);
+        return out;
+    }
+
+    private static void walkModes(JsonNode steps, Set<String> modes) {
+        if (!steps.isArray()) return;
+        for (JsonNode step : steps) {
+            if ("setMode".equals(step.path("type").asText(null))) modes.add(step.path("group").asText());
+            for (JsonNode nested : nestedSteps(step)) if (nested != null) walkModes(nested, modes);
+        }
+    }
+
+    private static final class Frame {
+        final Declared declared;
+        final Map<String, Object> results;
+        final Map<String, Object> locals;
+        final int depth;
+
+        Frame(Declared declared, Map<String, Object> results, Map<String, Object> locals, int depth) {
+            this.declared = declared;
+            this.results = results;
+            this.locals = locals;
+            this.depth = depth;
+        }
+
+        Frame child() {
+            return new Frame(declared, new LinkedHashMap<>(results), new LinkedHashMap<>(locals), depth + 1);
+        }
+    }
+
+    /** One rule's synchronous passive execution ({@code Execution} with {@code copy: false}). */
+    private final class Exec {
+        final Source source;
+        final List<Operation> operations = new ArrayList<>();
+        private int executed;
+        private final Set<String> computing = new HashSet<>();
+
+        Exec(Source source) {
+            this.source = source;
+        }
+
+        Frame frame() {
+            return new Frame(declarationsOf(source.automation()), new LinkedHashMap<>(), new LinkedHashMap<>(), 1);
+        }
+
+        Failure fail(String path, String code, String message) {
+            return new Failure(path, code, message);
+        }
+
+        <T> T at(String path, Supplier<T> work) {
+            try {
+                return work.get();
+            } catch (EvaluationException error) {
+                throw fail(path, error.code(), error.getMessage());
+            }
+        }
+
+        Object value(Frame frame, JsonNode value, String path) {
+            return at(path, () -> HostEvaluator.evaluateValue(value, env(frame)));
+        }
+
+        double number(Frame frame, JsonNode value, String path) {
+            return at(path, () -> HostEvaluator.number(HostEvaluator.evaluateValue(value, env(frame)), "Value"));
+        }
+
+        boolean bool(Frame frame, JsonNode value, String path) {
+            return at(path, () -> HostEvaluator.bool(HostEvaluator.evaluateValue(value, env(frame)), "Value"));
+        }
+
+        void charge(String path) {
+            if (++executed > MAX_EXPANDED_STEPS) throw fail(path, "limit", "Workflow executed more than " + MAX_EXPANDED_STEPS + " steps");
+        }
+
+        void steps(Frame frame, JsonNode steps, String path, Set<String> wanted) {
+            if (frame.depth > MAX_WORKFLOW_DEPTH) throw fail(path, "limit", "Workflow depth exceeds " + MAX_WORKFLOW_DEPTH);
+            if (steps == null || !steps.isArray()) throw fail(path, "value", "Expected an ordered list of steps");
+            for (int i = 0; i < steps.size(); i++) {
+                String at = path + "/" + i;
+                JsonNode step = steps.get(i);
+                charge(at);
+                if (!step.isObject() || !step.path("type").isTextual()) throw fail(at, "value", "Expected a step object with a type");
+                String problem = contextProblem(step);
+                if (problem != null) throw fail(at, "context", problem);
+                bind(frame, step, at, step(frame, step, at, wanted));
+            }
+        }
+
+        private String contextProblem(JsonNode step) {
+            String type = step.get("type").textValue();
+            if (type.equals("consumeItem") && !source.inventory()) return "consumeItem requires an inventory source, not a feature or effect";
+            if (!PASSIVE_STEPS.contains(type)) return type + " cannot run in a passive rule";
+            if (type.equals("grant") && !"source".equals(step.path("lifetime").asText(null)))
+                return "Source-lifetime grants require a passive rule; permanent grants require an event or action";
+            return null;
+        }
+
+        private void bind(Frame frame, JsonNode step, String path, Object output) {
+            if (!step.has("as")) return;
+            String name = step.get("as").asText();
+            if (output == null) throw fail(path + "/as", "output", step.get("type").textValue() + " does not return a value");
+            if (frame.results.containsKey(name)) throw fail(path + "/as", "duplicate", "Binding \"results." + name + "\" already exists");
+            frame.results.put(name, output);
+        }
+
+        private Object step(Frame frame, JsonNode step, String path, Set<String> wanted) {
+            String type = step.get("type").textValue();
+            switch (type) {
+                case "resource", "counter", "state" -> {
+                    if (frame.depth != 1) throw fail(path, "declaration", "Declarations belong directly in an unconditional passive rule");
+                    return null;
+                }
+                case "modify" -> {
+                    if (wanted.contains(step.path("stat").asText(null)))
+                        operations.add(new Operation("modify", step.get("stat").textValue(), number(frame, step.get("value"), path + "/value")));
+                    return null;
+                }
+                case "grant" -> {
+                    if (wanted.contains(step.path("stat").asText(null)))
+                        operations.add(new Operation("grant", step.get("stat").textValue(), number(frame, step.get("amount"), path + "/amount")));
+                    return null;
+                }
+                case "let" -> {
+                    return value(frame, step.get("value"), path + "/value");
+                }
+                case "branch" -> {
+                    boolean condition = bool(frame, step.get("condition"), path + "/condition");
+                    if (condition) steps(frame.child(), step.get("then"), path + "/then", wanted);
+                    else if (step.has("else")) steps(frame.child(), step.get("else"), path + "/else", wanted);
+                    return null;
+                }
+                case "forEach" -> {
+                    return forEach(frame, step, path, wanted);
+                }
+                case "call" -> throw fail(path + "/template", "reference", "Unknown template \"" + step.path("template").asText() + "\"");
+                default -> {
+                    if (PASSIVE_ONLY.contains(type)) return null;
+                    throw fail(path, "context", type + " cannot run in a passive rule");
+                }
+            }
+        }
+
+        private Object forEach(Frame frame, JsonNode step, String path, Set<String> wanted) {
+            Object items = value(frame, step.get("collection"), path + "/collection");
+            if (!(items instanceof List<?> list))
+                throw fail(path + "/collection", "type", "Expected a collection, got " + HostValues.describe(items));
+            JsonNode max = step.get("maxIterations");
+            if (max == null || !Js.isInteger(max) || max.doubleValue() < 1 || max.doubleValue() > HostEvaluator.MAX_RUNTIME_ITEMS)
+                throw fail(path + "/maxIterations", "limit", "maxIterations must be 1-" + HostEvaluator.MAX_RUNTIME_ITEMS);
+            if (list.size() > max.doubleValue())
+                throw fail(path + "/collection", "limit", "The collection has " + list.size() + " items, more than maxIterations "
+                        + HostValues.numberText(max.doubleValue()));
+            String item = step.path("item").asText();
+            if (frame.locals.containsKey(item)) throw fail(path + "/item", "duplicate", "\"locals." + item + "\" already exists");
+            if (step.has("collect") != step.has("as")) throw fail(path, "collect", "collect and as must be used together");
+            List<Object> collected = new ArrayList<>();
+            for (Object entry : list) {
+                Frame body = frame.child();
+                body.locals.put(item, entry);
+                steps(body, step.get("steps"), path + "/steps", wanted);
+                if (step.has("collect")) collected.add(value(body, step.get("collect"), path + "/collect"));
+            }
+            return step.has("collect") ? Collections.unmodifiableList(collected) : null;
+        }
+
+        // ---- environment ----
+
+        HostEnv env(Frame frame) {
+            return new HostEnv() {
+                @Override public HostActor actor() { return hostActor(); }
+                @Override public Object root(String name) { return Exec.this.root(frame, name); }
+                @Override public SheetQueries queries() { return sheetQueries(); }
+            };
+        }
+
+        private Object root(Frame frame, String name) {
+            JsonNode saved = prepare().savedSources.path(source.key());
+            switch (name) {
+                case "source" -> {
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("id", source.id());
+                    out.put("name", source.name());
+                    out.put("category", source.category());
+                    return HostValues.record(out);
+                }
+                case "gm" -> {
+                    return HostValues.record(Map.of("fear", fear));
+                }
+                case "character" -> {
+                    return characterRoot();
+                }
+                case "params" -> {
+                    return HostValues.record(source.params());
+                }
+                case "results" -> {
+                    return HostValues.record(frame.results);
+                }
+                case "locals" -> {
+                    return HostValues.record(frame.locals);
+                }
+                case "resources" -> {
+                    Map<String, Supplier<Object>> getters = new LinkedHashMap<>();
+                    for (String id : frame.declared.resources().keySet()) getters.put(id, () -> resourceValue(id));
+                    return HostValues.lazy(getters);
+                }
+                case "state" -> {
+                    Map<String, Supplier<Object>> getters = new LinkedHashMap<>();
+                    for (String id : frame.declared.states().keySet()) getters.put(id, () -> stateValue(id));
+                    return HostValues.lazy(getters);
+                }
+                case "modes" -> {
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    for (String group : frame.declared.modes()) {
+                        JsonNode mode = saved.path("modes").path(group).get("mode");
+                        out.put(group, mode != null && mode.isTextual() ? mode.textValue() : "");
+                    }
+                    return HostValues.record(out);
+                }
+                default -> {
+                    return null;
+                }
+            }
+        }
+
+        private <T> T guarded(String key, String path, Supplier<T> work) {
+            if (!computing.add(key)) throw fail(path, "cycle", "Resource \"" + key + "\" depends on itself");
+            try {
+                return work.get();
+            } finally {
+                computing.remove(key);
+            }
+        }
+
+        private Double resourceMax(String id) {
+            Declaration declaration = declarationsOf(source.automation()).resources().get(id);
+            JsonNode max = declaration.step().get("max");
+            if (max == null) return null;
+            Frame frame = frame();
+            String path = declaration.path() + "/max";
+            return guarded(source.key() + "/" + id + "/max", path, () -> {
+                double value = number(frame, max, path);
+                if (value < 0) throw fail(path, "range", "Resource \"" + id + "\" has a negative maximum " + HostValues.numberText(value));
+                return value;
+            });
+        }
+
+        private double resourceValue(String id) {
+            Declaration declaration = declarationsOf(source.automation()).resources().get(id);
+            JsonNode stored = prepare().savedSources.path(source.key()).path("resources").get(id);
+            if (stored != null) return stored.doubleValue();
+            Declared all = declarationsOf(source.automation());
+            Frame frame = new Frame(new Declared(Map.of(), all.states(), all.modes()), new LinkedHashMap<>(), new LinkedHashMap<>(), 1);
+            String path = declaration.path() + "/initial";
+            return guarded(source.key() + "/" + id, path, () -> {
+                double initial = Math.max(0, number(frame, declaration.step().get("initial"), path));
+                Double max = resourceMax(id);
+                return max == null ? initial : Math.min(initial, max);
+            });
+        }
+
+        private Object stateValue(String id) {
+            Declaration declaration = declarationsOf(source.automation()).states().get(id);
+            JsonNode stored = prepare().savedSources.path(source.key()).path("state").get(id);
+            JsonNode type = declaration.step().get("valueType");
+            if (stored != null) return adapt(HostValues.fromJson(stored), type, "Saved state \"" + id + "\"");
+            Declared all = declarationsOf(source.automation());
+            Frame frame = new Frame(new Declared(all.resources(), Map.of(), all.modes()), new LinkedHashMap<>(), new LinkedHashMap<>(), 1);
+            String path = declaration.path() + "/initial";
+            return at(path, () -> adapt(HostEvaluator.evaluateValue(declaration.step().get("initial"), env(frame)), type, "Value"));
+        }
+    }
+
+    /** {@code adapt} for the storable state types: scalars, enums and arrays of them. */
+    static Object adapt(Object value, JsonNode type, String where) {
+        if (type != null && type.isTextual()) {
+            switch (type.textValue()) {
+                case "number" -> { return HostEvaluator.number(value, where); }
+                case "boolean" -> { return HostEvaluator.bool(value, where); }
+                case "string" -> {
+                    if (value instanceof String) return value;
+                    throw new EvaluationException("type", where + ": expected a string, got " + HostValues.describe(value));
+                }
+                default -> { }
+            }
+        } else if (type != null && type.isObject()) {
+            if (type.has("enum")) {
+                if (value instanceof String text) for (JsonNode option : type.get("enum")) if (text.equals(option.asText(null))) return value;
+                throw new EvaluationException("type", where + ": expected one of " + Js.stringify(type.get("enum")) + ", got " + HostValues.describe(value));
+            }
+            if (type.has("array")) {
+                if (!(value instanceof List<?> list)) throw new EvaluationException("type", where + ": expected an array, got " + HostValues.describe(value));
+                double max = type.path("maxItems").asDouble();
+                if (list.size() > max)
+                    throw new EvaluationException("type", where + ": expected at most " + HostValues.numberText(max) + " items, got " + HostValues.describe(value));
+                List<Object> out = new ArrayList<>();
+                for (int i = 0; i < list.size(); i++) out.add(adapt(list.get(i), type.get("array"), where + "[" + i + "]"));
+                return Collections.unmodifiableList(out);
+            }
+        }
+        throw new EvaluationException("unsupported", where + ": the host does not read values of type " + (type == null ? "undefined" : Js.stringify(type)));
+    }
+
+    private HostActor hostActor() {
+        if (actor == null) actor = HostActor.fromSheet(sheet, "self", stats);
+        return actor;
+    }
+
+    private SheetQueries sheetQueries() {
+        if (queries == null) queries = SheetQueries.fromSheet(sheet, disabledActors);
+        return queries;
+    }
+
+    private HostValues.Fields characterRoot() {
+        if (character == null) character = SheetQueries.characterOf(sheet);
+        return character;
+    }
+}

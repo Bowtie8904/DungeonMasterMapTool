@@ -38,6 +38,11 @@ public interface HostEnv {
      * An environment for a saved sheet: the actor read model and queries come from the sheet, {@code character} is the
      * sheet's identity and {@code extra} supplies the remaining roots (an {@code extra} entry wins).
      *
+     * <p>Nothing is read or normalized when the environment is built: the actor, the queries and each root are built
+     * on first use and memoized, so malformed sheet data or an unsupported {@code extra} value (including null) fails
+     * as an {@link EvaluationException} with code {@code value} inside the evaluation that reads it, where the caller
+     * reports it as that expression's diagnostic.
+     *
      * <p>{@code disabledActors} is required and must be the same set the browser uses for this session: the IDs of
      * disabled actors whose copied (copycat) automation is unavailable ({@code setDisabledCopycatSources} in
      * copycat.ts, fed from the actors marked disabled). Passing an empty set when actors are disabled would let
@@ -45,9 +50,33 @@ public interface HostEnv {
      */
     static HostEnv forSheet(JsonNode sheet, String actorId, HostActor.Stats stats, Set<String> disabledActors,
                             Map<String, ?> extra) {
-        Map<String, Object> roots = new LinkedHashMap<>();
-        roots.put("character", SheetQueries.characterOf(sheet));
-        roots.putAll(extra);
-        return of(HostActor.fromSheet(sheet, actorId, stats), SheetQueries.fromSheet(sheet, disabledActors), roots);
+        java.util.Objects.requireNonNull(disabledActors, "disabledActors is required (the session's disabled actor IDs)");
+        Set<String> disabled = Set.copyOf(disabledActors);
+        Map<String, Object> raw = new LinkedHashMap<>(extra);
+        Map<String, Object> normalized = new java.util.HashMap<>();
+        return new HostEnv() {
+            private HostActor actor;
+            private SheetQueries queries;
+
+            @Override public HostActor actor() {
+                if (actor == null) actor = HostActor.fromSheet(sheet, actorId, stats);
+                return actor;
+            }
+
+            @Override public Object root(String name) {
+                if (normalized.containsKey(name)) return normalized.get(name);
+                Object value;
+                if (raw.containsKey(name)) value = HostValues.normalize(raw.get(name), name);
+                else if (name.equals("character")) value = SheetQueries.characterOf(sheet);
+                else return null;
+                normalized.put(name, value);
+                return value;
+            }
+
+            @Override public SheetQueries queries() {
+                if (queries == null) queries = SheetQueries.fromSheet(sheet, disabled);
+                return queries;
+            }
+        };
     }
 }
