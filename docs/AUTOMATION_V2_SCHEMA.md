@@ -517,8 +517,21 @@ replacement weapon carried on an effect, which has no source instance) contribut
 and appears as a problem row in its breakdown. Cycle results do not depend on evaluation order.
 `withDerivedValues` memoizes the fold for one read-only computation (each outermost derived-value call,
 and the sheet view's page build); it ends with that computation, so changes are never served stale.
-Passive `grant` of `hope` is not folded: v1 has no Hope-maximum modifier. Roll bonuses, previews and
-the roll dialog are task O2. D1's sheet UI
+Passive `grant` of `hope` is not folded: v1 has no Hope-maximum modifier.
+
+**Passive roll modifiers (task O2).** A *passive roll modifier* is a before-roll rule with `activation: "automatic"`
+whose steps are all `rollModifier` and which has no `label`, `description`, `texts` or `presentation`
+(`isPassiveRollModifier`); the v1 converter emits exactly this form for a roll-scoped `modifier`. The v1 engine's
+`rollBonus` folds them beside v1 roll modifiers (`passiveRollModifierValues`, which shares O1's fold session and
+`withDerivedValues` scope), so roll defaults, the dialog heading, "Applied:" line, preview, sent expression and breakdown,
+including conditional and effect-gated rules, match the v1-only sheet: same source labels (a weapon is "Name - Feature"),
+chat sources, order (active effects, then gear, features, heritage, cards, items) and whole-number rule. Trigger `on`,
+`scope` and conditions are evaluated against the roll's `event.roll` and weapon (`sheetRollEvent`). A rule that cannot be
+evaluated, or whose value is not a whole number, contributes nothing and is listed in `RollBonus.problems`, which the roll
+dialog shows. Such rules are not listed as roll option rows. Rules with presentation, optional or required activation, or
+other steps stay option rows. v1 matches a roll modifier's target against any roll tag while v2 triggers match the roll kind,
+so the one divergence is the extra `action` tag that reaction buttons seed their first bonus with (v1 applies
+`action`-scoped modifiers there, v2 does not). D1's sheet UI
 surfaces are described below; G1's `buildBatch`/`commitBatch` helpers provide the host commit boundary.
 
 ### Sheet UI surfaces

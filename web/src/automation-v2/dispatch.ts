@@ -8,8 +8,8 @@ import { tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data
 import { derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
 import { automationKind } from './catalog';
 import { CatalogValidationError } from './diagnostics';
-import type { ActorSnapshot } from './evaluate';
-import { availableActions, collectPassiveStats, runRule, type RegisteredHandler, type RuntimeContext, type RuntimeDiagnostic,
+import type { ActorSnapshot, RollContextData } from './evaluate';
+import { availableActions, collectPassiveRollModifiers, collectPassiveStats, isPassiveRollModifier, runRule, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
   type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { CATEGORIES, TRAITS, type Automation, type Category, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
@@ -267,7 +267,22 @@ interface FoldResult { values: Map<object, PassiveStatValue>; taint: ReadonlySet
 export interface PassiveFoldSession {
   /** `stats` are v2 stat names; `automations` are the active v2 automation blocks, keyed in the result by object. */
   values(automations: readonly object[], stats: readonly string[]): Map<object, PassiveStatValue>;
+  /**
+   * Passive roll modifiers (see `isPassiveRollModifier`) of the active v2 automation blocks that apply to one roll,
+   * keyed in the result by object. Roll modifiers are not stats, so they take no part in cycle detection; they read
+   * derived stats lazily through the same actor as the stat fold.
+   */
+  rollModifiers(automations: readonly object[], roll: RollContextData, meta: RollMeta): Map<object, PassiveRollValue>;
 }
+
+/** A passive roll modifier contribution: a whole flat value and/or dice text such as `1d4`. */
+export interface PassiveRollTerm { value: number; dice?: string }
+
+/** A v2 source's passive roll modifiers for one roll; `problem` is set when they could not be evaluated (no terms). */
+export interface PassiveRollValue { terms: PassiveRollTerm[]; problem?: string }
+
+const diceString = (dice: { count: number; sides: number; bonus?: number }): string =>
+  `${dice.count}d${dice.sides}${dice.bonus ? `${dice.bonus > 0 ? '+' : ''}${dice.bonus}` : ''}`;
 
 export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
   const stack: FoldFrame[] = [];
@@ -323,7 +338,36 @@ export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
     }
     return { value };
   };
+  const rollMemo = new Map<string, Map<object, PassiveRollValue>>();
+  const hasPassiveRoll = (automation: object): boolean => {
+    const rules = (automation as { rules?: unknown }).rules;
+    return Array.isArray(rules) && rules.some(rule => typeof rule === 'object' && rule !== null && isPassiveRollModifier(rule as Rule));
+  };
   return {
+    rollModifiers(automations, roll, meta) {
+      const key = JSON.stringify([roll, meta]);
+      const cached = rollMemo.get(key);
+      if (cached && automations.every(automation => cached.has(automation))) return cached;
+      const values = new Map<object, PassiveRollValue>(cached);
+      for (const automation of automations) {
+        if (values.has(automation)) continue;
+        if (!hasPassiveRoll(automation)) { values.set(automation, { terms: [] }); continue; }
+        const source = prepare().byAutomation.get(automation);
+        if (!source) { values.set(automation, { terms: [], problem: unrunnable(automation) }); continue; }
+        const { modifiers, diagnostics } = collectPassiveRollModifiers(prepare().ctx, [source], roll, meta);
+        const diagnostic = diagnostics[0];
+        const fraction = modifiers.find(item => !Number.isSafeInteger(item.value));
+        values.set(automation, diagnostic
+          ? { terms: [], problem: `Passive roll modifier at ${diagnostic.path || '/'} could not be evaluated: ${diagnostic.message}`
+            + (diagnostics.length > 1 ? ` (and ${diagnostics.length - 1} more)` : '') }
+          // v1 modifier values are whole numbers; fractions need an explicit floor() or ceil(), as for stats.
+          : fraction ? { terms: [], problem: `Passive roll modifier must be a whole number, got ${String(fraction.value)}; `
+            + 'round it explicitly with floor() or ceil()' }
+          : { terms: modifiers.map(item => ({ value: item.value, ...item.dice && { dice: diceString(item.dice) } })) });
+      }
+      rollMemo.set(key, values);
+      return values;
+    },
     values(automations, stats) {
       const key = [...new Set(stats)].sort().join(',');
       const cached = memo.get(key);
@@ -362,6 +406,16 @@ export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
 export function passiveStatValues(c: CharacterSheet, automations: readonly object[], stats: readonly string[]):
   Map<object, PassiveStatValue> {
   return withDerivedValues(c, scope => (scope.fold ??= passiveFoldSession(c)).values(automations, stats));
+}
+
+/**
+ * The passive roll modifiers of the given active v2 automation blocks that apply to a roll, keyed by automation
+ * object (task O2). The v1 engine's `rollBonus` folds them beside its own roll modifiers, so both share one
+ * activity, ordering and labelling model. A source that cannot be evaluated contributes nothing and reports why.
+ */
+export function passiveRollModifierValues(c: CharacterSheet, automations: readonly object[], roll: RollContextData, meta: RollMeta):
+  Map<object, PassiveRollValue> {
+  return withDerivedValues(c, scope => (scope.fold ??= passiveFoldSession(c)).rollModifiers(automations, roll, meta));
 }
 
 export interface SheetAction { source: RuntimeSource; rule: Rule }

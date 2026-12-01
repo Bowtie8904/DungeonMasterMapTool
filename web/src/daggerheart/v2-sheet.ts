@@ -10,9 +10,9 @@ import { confirmDialog, noticeDialog } from '../dialogs';
 import { el } from '../login';
 import type { RollContribution, RollMessage, RollSource } from '../protocol';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import type { RollContextData, RollData, RollDie } from '../automation-v2/evaluate';
+import type { RollData, RollDie } from '../automation-v2/evaluate';
 import { dialogInteractions, unavailableCommit } from '../automation-v2/interactions';
-import { rollEventContext, rollEventData, rollKind, type SelectedWeapon } from '../automation-v2/roll-event';
+import { rollEventData } from '../automation-v2/roll-event';
 import { collectPassive, cryptoDie, runRule, type Interactions, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
   type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, rollModifierParts, rollModifierValues,
@@ -24,12 +24,12 @@ import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../a
 import { formatActionReport } from './action-summary';
 import { sourceInstances } from './automation-state';
 import { companionWeapon } from './companion';
-import { activeCards } from './copycat';
 import { canCastDomain } from './druid';
-import type { CharacterSheet, TraitName, Weapon } from './data';
+import type { CharacterSheet, TraitName } from './data';
 import { TRAIT_ORDER } from './data';
 import { activeFeatures, activeWeapons, automationSources, featureRollOrigin, rollOptionSourceIndex, traitTotal, weaponWithProfile, type ExperienceCost, type ExtraDamagePool } from './engine';
 import { rollSourceFor } from './roll-source';
+import { selectedWeapon, sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import type { RollRequest } from './view';
 
 export interface V2SheetOptions {
@@ -50,21 +50,6 @@ export interface V2SheetOptions {
   readOnly?: () => boolean;
 }
 
-/** What the roll owner knows about a roll it is about to make. */
-export interface SheetRollInput {
-  /** Roll tags, as sent with the roll. */
-  tags: readonly string[];
-  /** Selected weapon after any weapon profile. */
-  weapon?: Weapon;
-  /** Feature, card, item or weapon that owns the roll. */
-  rollSource?: RollSource;
-  /** Fear die from the attack that opened a weapon-damage roll. */
-  attackFear?: number;
-}
-
-const CARD_TAG = /^(?:featureAction:)?card:(?:Copycat\/)?([^/:]+)/;
-const NOT_OWN = new Set(['companion', 'feature']);
-
 function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions): RuntimeContext {
   return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions }),
     rollAvailability: request => {
@@ -80,6 +65,8 @@ const interactionsFor = (opts: V2SheetOptions, title: string, rollTitle?: string
   opts.interactions?.(title, rollTitle, rollSource) ?? dialogInteractions({ title, rollTitle, rollSource, performRoll: opts.performRoll });
 
 /** Resolves the v1 action-roll trait aliases using the active sheet and Beastform weapon. */
+export { selectedWeapon, sheetRollEvent, type SheetRollInput };
+
 export function requestedRollTrait(c: CharacterSheet, requested?: string): TraitName | undefined {
   if (requested === undefined) return undefined;
   const explicit = TRAIT_ORDER.find(name => name === requested);
@@ -122,37 +109,6 @@ export function sourceLabels(c: CharacterSheet, source: Pick<RuntimeSource, 'key
 export function v2RollSource(c: CharacterSheet, source: Pick<RuntimeSource, 'key'>): RollSource | undefined {
   const legacyKey = sourceInstances(c).find(instance => instance.key === source.key)?.legacyKey;
   return legacyKey ? rollSourceFor(c, legacyKey) : undefined;
-}
-
-/** The selected weapon as the roll owner reports it. Companion and feature/spell profiles are not own weapons. */
-export function selectedWeapon(weapon: Weapon): SelectedWeapon {
-  return { name: weapon.name, range: weapon.range, damageType: weapon.damageType, own: !NOT_OWN.has(weapon.generated ?? '') };
-}
-
-/** The active domain card whose spellcast or spell damage made this roll, by its card tags or roll source. */
-function spellCard(c: CharacterSheet, tags: readonly string[], rollSource?: RollSource): { id: string; domain: string } | undefined {
-  if (!tags.includes('spellcast') && !tags.includes('spelldamage')) return undefined;
-  const cards = activeCards(c);
-  const names = [...tags.flatMap(tag => CARD_TAG.exec(tag)?.[1] ?? []), ...rollSource ? [rollSource.name] : []];
-  for (const name of names) {
-    const card = cards.find(item => item.name === name) ?? cards.find(item => item.spells?.some(spell => spell.name === name));
-    const id = card?.catalog?.id;
-    if (card && id && card.domain) return { id, domain: card.domain };
-  }
-  return undefined;
-}
-
-/** Before-roll `event.roll` and trigger metadata for a roll made from this sheet. */
-export function sheetRollEvent(c: CharacterSheet, input: SheetRollInput, actor = 'self'): { roll: RollContextData; meta: RollMeta } {
-  const tags = [...input.tags];
-  const spell = spellCard(c, tags, input.rollSource);
-  const selected = input.weapon && selectedWeapon(input.weapon);
-  const roll = rollEventContext({ kind: rollKind(tags), tags, ...selected && { weapon: selected },
-    ...input.rollSource && { damageSource: input.rollSource.name }, ...spell && { spellCard: spell } });
-  const weapon = input.weapon && selected?.own && !tags.includes('spelldamage')
-    ? { slot: input.weapon.slot === 'Secondary' ? 'secondary' as const : 'primary' as const,
-      ...input.weapon.instanceId && { source: input.weapon.instanceId } } : undefined;
-  return { roll, meta: { actor, ...weapon && { weapon } } };
 }
 
 export interface V2Row {
