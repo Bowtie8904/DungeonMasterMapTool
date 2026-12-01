@@ -181,7 +181,7 @@ describe('v1 inventory vocabulary', () => {
 
   it('keeps ownership and conversion flags consistent', () => {
     const failures: string[] = [];
-    const handlerOwners = new Set(['F', 'H', 'I', 'J', 'K', 'L']);
+    const handlerOwners = new Set(['F', 'H', 'I', 'J', 'K', 'L', 'L2']);
     for (const [key, mapping] of everyMapping) {
       if (mapping.converts) {
         if (mapping.mapsTo !== 'primitive') failures.push(`${key}: converting fields must map to primitives`);
