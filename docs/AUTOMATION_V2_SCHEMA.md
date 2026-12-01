@@ -2,10 +2,11 @@
 
 This is the normative technical reference for the isolated v2 schema foundation. It defines catalog
 shapes, validation and conversion semantics for tasks that consume or produce v2 automation data.
-It does not mean that v2 is wired into the live catalog loaders, runtime, editor or host.
+It does not mean that v2 is wired into the live catalog loaders, sheet UI, editor or host.
 Backlog task A2 completes the schema foundation and defines incremental v1/v2 coexistence; task B
-adds the persisted generic state described under [Persisted automation state](#persisted-automation-state).
-Runtime, UI and host work remains in later tasks.
+adds the persisted generic state described under [Persisted automation state](#persisted-automation-state);
+task C adds the isolated workflow runtime and sheet dispatch described under [Runtime](#runtime).
+UI and host work remains in later tasks.
 The product-level design decisions and dependency-ordered backlog remain in
 [`AUTOMATION_V2.md`](AUTOMATION_V2.md).
 
@@ -18,7 +19,7 @@ The product-level design decisions and dependency-ordered backlog remain in
 - JSON text loading rejects duplicate keys, including escaped spellings of the same key. Errors throw `CatalogValidationError` with `diagnostics[] {path, code, message, category?, entryId?, entryName?}`. `path` is an RFC 6901 JSON Pointer; expression errors additionally identify a 1-based column. No coercion, automatic defaults, dropped properties or partial converted result are returned.
 - The envelope is `{format: "dmmap-daggerheart", version: 2, category, label?, entries, templates?}`. Categories remain the nine existing categories; subclasses remain entries in `classes`. Entry `id` and `name`, nested `features[]`/`spells[]` names, and all their explicit `automation` positions are checked.
 - Automation, steps, triggers, templates, expressions and handler signatures are closed shapes: unknown fields are errors. Non-automation catalog/entry metadata remains opaque JSON and is preserved, including artwork, category statistics, legacy `_catalogFeatureId` identities and `_editorOriginal` snapshots written by the removed catalog editor. Arbitrary metadata containing an `automation` key is **not** an executable source. This schema is not a replacement for all category-specific content validation.
-- Do not feed the result to the legacy `engine.ts`, sheet persistence or host catalog loader. Wiring v2 execution, UI and host commits remains in the subsequent tasks; saved generic state is described under [Persisted automation state](#persisted-automation-state); the legacy catalog editor has been removed (task E). There is no Online Play or DM Link wire change or version increment here.
+- Do not feed the result to the legacy `engine.ts`, sheet persistence or host catalog loader. v2 sources run only through the task C runtime ([Runtime](#runtime)); wiring v2 UI and host commits remains in the subsequent tasks; saved generic state is described under [Persisted automation state](#persisted-automation-state); the legacy catalog editor has been removed (task E). There is no Online Play or DM Link wire change or version increment here.
 
 ### Incremental v1/v2 coexistence
 
@@ -36,9 +37,10 @@ complete runtime-ready migration.
 converts; otherwise it throws the collected diagnostics. `version: 2` catalogs may contain only v2
 sources; a source without `rules` fails with diagnostic code `v1-source`. A v2 source that also
 contains any legacy fields fails the closed v2 shape check. The envelope becomes version 2 only
-after the final source has migrated. This structural boundary is groundwork only: existing app
-loaders still consume v1, and no maintained catalog should be migrated before task C adds runtime
-dispatch.
+after the final source has migrated. Existing app loaders still consume v1. Task C's runtime can
+enumerate and run v2 sources on a sheet beside v1 sources (see [Runtime](#runtime)), but nothing in
+the sheet UI or host invokes it yet, so maintained catalogs stay v1 until their migration tasks wire
+the affected surfaces.
 
 ### Rules, source scope and templates
 
@@ -156,14 +158,16 @@ their captured types/values as the effect's `params`; the effect's own actor con
 `resource` references are `{track: "hp"|"stress"|"hope"|"armor"}`, `{resource: "<local ID>"}`,
 or an expression returning a typed resource handle. Actor targets are expressions returning actor handles.
 Primitive calculations use the staged local state in order, except the documented pre-payment roll
-snapshot. Cancellation or rejection must not leak staged costs, uses, inventory or effects; this is a
-requirement on tasks C/G, **not** a claim that an atomic executor exists here.
+snapshot. Cancellation or rejection must not leak staged costs, uses, inventory or effects. The task C
+runtime stages a single rule run (see [Runtime](#runtime)); atomic host commits across actors remain
+task G.
 
 ### Persisted automation state
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
-implemented in `web/src/daggerheart/automation-state.ts`. No v2 runtime reads or writes it yet; it is
-a persisted, validated mirror of legacy feature state.
+implemented in `web/src/daggerheart/automation-state.ts`. It is a persisted, validated mirror of
+legacy feature state. The v2 runtime reads a copy of its `sources` and returns staged non-legacy
+records; no sheet code commits them yet.
 
 ```json
 {"version": 1, "sources": {"<instance key>": {
@@ -279,7 +283,8 @@ The host stores it as part of the opaque sheet JSON; there is no Online Play or 
 ### Expression grammar, values and bounds
 
 A literal string is always data. An expression is exactly `{expr: "<expression>"}`.
-The parser produces an AST and checks types/references; it does not evaluate expressions.
+The parser produces an AST and checks types/references. `web/src/automation-v2/evaluate.ts`
+interprets that AST directly; there is no JavaScript `eval`, `Function` or other dynamic code.
 The grammar, in descending precedence, is:
 
 ```text
@@ -312,13 +317,32 @@ Allowlisted context:
   `tracks.{hp,stress,armor}.{marked,max,available}` and `tracks.hope.{current,max}`.
 - `source.{id,name,category}`, `gm.fear`, declared `resources.<id>` (or `resources["hyphenated-id"]`),
   `params.<name>`, earlier `results.<name>`, and current `locals.<name>`.
-- Roll triggers provide `event.roll.{kind,tags,weapon,magic}`. After-roll contexts and `roll` outputs
+- Roll triggers provide `event.roll.{kind,tags,weapon,magic}` and the producer-supplied identity
+  fields `event.roll.{weaponName,weaponRange,ownWeapon,damageSource,spellCard,spellDomain}`. After-roll contexts and `roll` outputs
   also expose `total`, `hasDuality`, `hope`, `fear`, `critical`, `outcome`, `successKnown`, `success`,
   `difficulty`, and bounded `dice[] {face,sides,kept,source,pool}`. Unknown success is not failure:
   use `successKnown` to distinguish it. Unavailable difficulty is represented by `successKnown: false`,
   `difficulty: 0`, `success: false`. Non-Duality results additionally have `hasDuality: false`,
   zero Hope/Fear, `critical: false` and `outcome: ""`; these are explicit tagged-record values, not
   invented Duality dice.
+- Roll identity is supplied by the event producer (the roll owner), never inferred from catalog IDs,
+  tags or prose:
+  - `weapon`: a weapon is selected for the roll (own, companion, feature or spell weapon profile).
+  - `weaponName`: the selected weapon's display name, matched exactly (case-sensitive).
+  - `weaponRange`: its effective range after any weapon profile (for example a Versatile alternate
+    profile) is applied; `""` if the effective profile has no range. Compare case-insensitively with
+    `lower(...)`.
+  - `ownWeapon`: the selected weapon is one of the actor's own active weapons, including effect
+    replacements; `false` for companion, feature and spell weapon profiles.
+  - `damageSource`: the display name of the feature, card or item whose damage roll this is.
+  - `spellCard`/`spellDomain`: the stable catalog ID and domain of the active domain card whose
+    spellcast or spell damage produced the roll. Both are set or both are empty.
+  - `magic`: the tags include `magicdamage` or `spelldamage`, or `ownWeapon` is true and the selected
+    weapon's effective damage type is magic. A companion's magic damage does not make `magic` true.
+
+  The six identity fields are optional on input and default to `""`/`false`. A present field must
+  have its declared type. A roll with `weapon: false` must not supply a weapon name, range or
+  `ownWeapon: true`, and a half-set `spellCard`/`spellDomain` pair is rejected.
 - `rest.completed` provides `event.rest.kind`; damage events provide
   `event.damage.{amount,severity,markedHp,type}`. `candidate` exists only in target filters,
   and `die` only in dice-edit predicates/value expressions. Additional event scopes include
@@ -330,9 +354,12 @@ Functions are `min`/`max` (2-16 numbers), `floor`/`ceil`/`abs` (one number), `cl
 `count(array)`, `contains(array, element)`, `sum(number[])`, `minOf(number[], fallback)`,
 `maxOf(number[], fallback)`, `anyOf(boolean[])`, `allOf(boolean[])`, `first(array)`, `at(array,index)`,
 `present(optional)`, `coalesce(optional,fallback)`, `entityStat(entity,key)`, `equipped(kind,id)`,
-`hasCard(id)`, `inLoadout(id)`, `hasFeature(name)`, `hasEffect(key)`, `loadoutCount(domain)` and
-`cardCount(domain)`. `equipped` accepts `weapons`, `armor` or `items`; card/equipment IDs are stable
-catalog identities and are optionally checked against supplied catalog ID sets. `state`, `entities`,
+`hasCard(id)`, `inLoadout(id)`, `hasFeature(name)`, `hasEffect(key)`, `loadoutCount(domain)`,
+`cardCount(domain)` and `lower(string)` (locale-independent lowercase, for case-insensitive comparisons).
+`equipped` accepts `weapons`, `armor` or `items` and either one argument
+(`equipped("armor")` tests whether any armor is active) or a stable catalog ID as a second argument
+(`equipped("weapons", "catalog-id")`). Card/equipment IDs are optionally checked against supplied catalog ID sets.
+`state`, `entities`,
 `modes` and `character.{class,subclass,ancestries,community}` expose declared persisted data and
 stable character identity. Feature/effect tests are explicit data references, never prose inference
 or feature-name switches. Domain counts are case-insensitive: loadout-only (including the source when
@@ -350,6 +377,59 @@ execution ceilings; static validation cannot evaluate parameter-dependent values
 `choose` may use explicit `options` or a bounded `optionsFrom` collection with expressions for each
 ID, label and optional condition. `choose`, `selectTargets`, `selectEntities` and `requestAmount`
 accept expression-valued bounds only when a finite `maxLimit` is supplied.
+
+### Runtime
+
+Task C's runtime lives in `web/src/automation-v2/`. It is isolated: no sheet view, roll dialog,
+Online Play host or DM Link path calls it yet, and it has no wire or `RemoteCompatibility` change.
+
+- `evaluate.ts` interprets parsed expressions over typed runtime values (numbers, strings, booleans,
+  arrays, records, `absent` optionals and opaque actor/resource/effect/entity/roll handles). Handles
+  compare by identity only. Type mismatches, missing references, division by zero, nonfinite results,
+  invalid `clamp` ranges and collections over the shared item cap fail with an `EvaluationError`; no
+  value is coerced or defaulted.
+- `runtime.ts` runs one rule as a staged transaction: `runRule(ctx, source, ruleId, event?)` copies
+  `ctx.state` (`actors`, `fear`, the acting character's `automationState.sources` and inventory
+  `quantities`), checks the event data and condition, executes steps in order, and returns
+  `completed {state, operations, reports, results}`, `skipped {reason}` (false condition),
+  `cancelled {path}` or `failed {diagnostics}`. The caller's state is never mutated; only a completed
+  result carries state for its owner to commit. `operations` is an ordered JSON log (`spend`, `change`,
+  `use`, `setState`, `applyEffect`, `removeEffect`, `roll`, `modify`, `rollModifier`, …) for UI/host
+  consumers; legacy-flagged mirror records are never written.
+- Named outputs are visible to later steps in the same scope only. Branch and `forEach` bodies do not
+  leak `results` outward; `forEach` returns data only through `collect`/`as`. A template call sees its
+  `params`, `actor`, `source`, `gm` and its own `results`, never the caller's results, locals,
+  resources or state. Rule-level `resources`/`state` read the staged values of the running source.
+- Event data must match the trigger exactly: roll rules require `{roll}` (roll context before a roll,
+  validated roll data after it); `event` triggers require the fields of their documented scope;
+  other triggers reject non-empty event data. `rollMatches`, `eventRules`, `availableActions`,
+  `ruleCondition`, `collectPassive` (passive operations, no interactions) and `watchTransitions`
+  (`enter`/`exit` edges between two contexts) let callers select rules without running them.
+- Handlers are application code registered by ID as `{signature, run(args, api)}`; arguments are
+  checked against the signature before the call and the returned value against its output type. The
+  `api` can append operations and must charge extra work through `api.consume(n)`.
+- Interactions (`choose`, `selectTargets`, `selectEntities`, `requestAmount`, `requestRoll`) are
+  supplied by the caller. A missing provider fails the step; returning `CANCELLED` cancels the whole
+  run without state. Answers are validated against the request (known distinct IDs, count/amount
+  within bounds, documented roll data).
+- Bounds: each executed step—including template, branch and iteration bodies—charges the
+  `MAX_EXPANDED_STEPS` budget; nested scopes are limited to `MAX_WORKFLOW_DEPTH`; `forEach` rejects
+  collections longer than `maxIterations` (itself at most the runtime item cap) instead of
+  truncating; rolls accept at most `MAX_DICE` dice of at most `MAX_SIDES` sides; expression-valued
+  interaction bounds may not exceed `maxLimit`; staged state obeys task B's per-source and per-sheet
+  limits.
+- Diagnostics are `{path, code, message, source?, calls?}`. `path` is a JSON Pointer into the source
+  automation, or into `/templates/<id>` for template steps, with `calls` listing the template chain.
+  Codes include `reference`, `type`, `value`, `range`, `limit`, `unpayable`, `exhausted`,
+  `interaction`, `handler`, `unsupported` and `source`.
+
+`dispatch.ts` is the minimum sheet dispatch: `sheetSources` enumerates v2 sources in sheet order
+after `syncAutomationState`, validating each block. Rows without an instance ID, invalid blocks and an
+unreadable or newer saved state are reported as problems, never skipped silently; v1 sources are
+ignored and stay on `engine.ts`. `sheetContext`, `v2Actions` and `runSheetRule` build a runtime
+context from the sheet and run a rule without modifying it. v2 passive operations are not folded into
+the sheet's derived stats, Fear and other actors must be supplied by the caller, and there is no
+commit-to-sheet helper; those belong to tasks D and G.
 
 ### v1 conversion subset and parity fixtures
 
@@ -387,6 +467,19 @@ dice, explicit costs and common feature/effect/resource/loadout gates convert. D
 - `when: "failure"` stays table-confirmed, not a newly invented known-failure test.
   `successIfKnown`, `failedOnly`, critical/ordinary Hope distinctions and explicit known-success
   requirements remain separate conditions. Outcome conversion never grants Hope automatically.
+- Weapon and casting identity gates read the producer-supplied `event.roll` fields. `weaponRange` on
+  options and triggers matches any selected weapon (companions included) case-insensitively. Trigger
+  `weaponRanges` requires `ownWeapon`, while option `weaponRanges` accepts any selected weapon but not
+  `spelldamage` rolls. Option `weaponName` requires `ownWeapon` and an exact name, trigger `weapon` requires an
+  exact name, `damageSource` requires a damage roll from that exact source, and `spellDomain`
+  compares the casting card's domain. `magicAction` matches the `spellcast` tag, or the `attack` tag
+  with `event.roll.magic`; magic damage alone does not match. These fields are rejected on plain
+  actions, where v1 ignores them, and an empty `weaponRanges` list is rejected because it never
+  matches.
+- Sheet conditions (`markedHp`, `feature`, `stressFull`, and `unmarkedHp` with both `min` and `max`)
+  become explicit actor/feature tests. A single `unmarkedHp` bound never matched in v1 and is
+  rejected. Effect-owned `resources` are rejected because their pools need a host-managed effect
+  lifecycle.
 - Action dice amounts become named `roll` outputs used by subsequent changes. Reports reading a
   custom resource snapshot it before costs; other report amounts are bound after costs but before
   steps. Effect keys retain v1's actor-wide replace-by-name semantics using `replaceKey`.
@@ -404,7 +497,7 @@ lossless fixture; do not approximate behavior to make the maintained catalogs pa
 The maintained-field-by-field mapping (including each remaining owner) is generated in
 [`AUTOMATION_V2_INVENTORY.md`](AUTOMATION_V2_INVENTORY.md). The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **406/994** converted entries (up from the initial
+failure, and enforces a monotonic floor of **511/994** converted entries (up from the initial
 379/994 baseline). A conversion counts only when the whole entry's automation converts; unsupported
 or ambiguous sources remain visible through `loadCatalogSources` and are never silently approximated.
 

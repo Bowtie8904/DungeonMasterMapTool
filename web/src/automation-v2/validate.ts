@@ -65,7 +65,7 @@ const AFTER_ROLL_DICE = new Set<string>(['bonus', 'swap', 'reroll']);
 const DAMAGE_AMOUNT = new Set<string>(['reduce', 'thresholds', 'severity', 'hp', 'armorSlots', 'armorSeverity', 'saveArmor']);
 const DAMAGE_SCOPE: ValueType = { object: { amount: 'number', severity: 'number', markedHp: 'number', type: 'string' } };
 
-function eventScope(event: string): ValueType | undefined {
+export function eventScope(event: string): ValueType | undefined {
   switch (event) {
     case 'rest.started': case 'rest.completed': return { object: { rest: { object: { kind: 'string' } } } };
     case 'rest.move': return { object: { rest: { object: { kind: 'string', move: 'string' } } } };

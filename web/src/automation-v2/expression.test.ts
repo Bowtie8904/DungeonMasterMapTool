@@ -19,7 +19,14 @@ describe('v2 expression grammar and type checking (without an evaluator)', () =>
     ['clamp(actor.tier, 1, 4)', 'number'],
     ['resources["guide-dice"] > 0 && !params.enabled', 'boolean'],
     ['event.roll.successKnown && (event.roll.critical || event.roll.success)', 'boolean'],
+    ['lower(event.roll.weaponRange) == "melee" && event.roll.weapon && event.roll.ownWeapon', 'boolean'],
+    ['event.roll.weaponName', 'string'],
+    ['event.roll.damageSource == "Siphon Essence" || event.roll.spellCard == "x"', 'boolean'],
+    ['event.roll.spellDomain', 'string'],
+    ['event.roll.magic', 'boolean'],
+    ['lower("Far")', 'string'],
     ['hasFeature("A differently named feature") || hasEffect("Ready")', 'boolean'],
+    ['equipped("armor")', 'boolean'],
     ['loadoutCount("Sage") + cardCount("sage")', 'number'],
     ['count(results.targets)', 'number'],
     ['contains(results.choices, "quiet")', 'boolean'],
@@ -59,6 +66,8 @@ describe('v2 expression grammar and type checking (without an evaluator)', () =>
     'true + 1', '1 && true', '!1', '1 == "1"', 'true ? 1 : "text"',
     'floor()', 'clamp(1, 2)', 'min(1)', 'count(actor)', 'contains(results.choices, 1)',
     'hasFeature(1)', 'resource("missing")', 'resource(params.threshold)', 'track("gold")',
+    'equipped("armor", 1)', 'lower(1)', 'lower("a", "b")', 'lower(event.roll.weapon)', 'event.roll.ownWeapon + 1',
+    'event.roll.weaponName == 1', 'event.roll.unknownField',
     '1 / 0', '1 % 0',
   ])('rejects unsafe, malformed or ill-typed expressions: %s', text => {
     expect(() => expressionType(parseExpression(text), scope)).toThrow(ExpressionError);

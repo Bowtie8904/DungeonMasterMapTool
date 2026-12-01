@@ -135,6 +135,8 @@ const traits: ValueType = { object: {
 const markedTrack: ValueType = { object: { marked: 'number', max: 'number', available: 'number' } };
 export const ROLL_CONTEXT: ValueType = { object: {
   kind: 'string', tags: { array: 'string', maxItems: 1000 }, weapon: 'boolean', magic: 'boolean',
+  weaponName: 'string', weaponRange: 'string', ownWeapon: 'boolean', damageSource: 'string',
+  spellCard: 'string', spellDomain: 'string',
 } };
 export const ROLL_DIE: ValueType = { object: {
   face: 'number', sides: 'number', kept: 'boolean', source: 'string', pool: 'string',
@@ -280,6 +282,10 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         node.args.forEach(arg => check(arg, 'number'));
         return 'number';
       }
+      if (node.name === 'lower') {
+        arity(1); check(node.args[0], 'string');
+        return 'string';
+      }
       if (['hasFeature', 'hasEffect', 'loadoutCount', 'cardCount'].includes(node.name)) {
         arity(1); check(node.args[0], 'string');
         return node.name.startsWith('has') ? 'boolean' : 'number';
@@ -289,10 +295,10 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         return 'boolean';
       }
       if (node.name === 'equipped') {
-        arity(2);
+        arity(1, 2);
         const kind = literal(0);
         if (!Object.hasOwn(EQUIPMENT, kind)) return error(`equipped requires "weapons", "armor" or "items", not "${kind}"`);
-        check(node.args[1], 'string'); known(EQUIPMENT[kind], 1);
+        if (node.args.length === 2) { check(node.args[1], 'string'); known(EQUIPMENT[kind], 1); }
         return 'boolean';
       }
       if (node.name === 'track' || node.name === 'resource') {

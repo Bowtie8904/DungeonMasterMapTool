@@ -65,6 +65,47 @@ describe('versioned catalog foundation', () => {
     expect(loadCatalog(result)).toEqual(result);
   });
 
+  it('converts armor predicates, marked-track modifiers and roll-option die primitives', () => {
+    const result = convertV1Catalog(legacy({ modifiers: [
+      { stat: 'evasion', requiresArmor: true, markedHpMultiplier: 2 },
+    ], rollOptions: [{
+      id: 'edge', label: 'Edge', roll: 'action', advantage: 'advantage', ignoreDisadvantage: true,
+      advantageDie: 8, hopeDie: 20, fearDie: 20, excludeRolls: ['spellcast'],
+    }] }));
+    const convertedRules = rules(result);
+    expect(convertedRules[0].condition).toEqual({ expr: '(equipped("armor"))' });
+    expect(convertedRules[0].steps).toEqual([{
+      type: 'modify', stat: 'evasion', value: { expr: 'actor.tracks.hp.marked * 2' },
+    }]);
+    expect(convertedRules[1].condition).toEqual({ expr: '(!contains(event.roll.tags, "spellcast"))' });
+    expect(convertedRules[1].steps).toEqual([
+      { type: 'dualityDice', operation: 'advantage' },
+      { type: 'dualityDice', operation: 'ignoreDisadvantage' },
+      { type: 'dualityDice', operation: 'advantageDie', size: 8 },
+      { type: 'dualityDice', operation: 'replaceDie', die: 'hope', size: 20 },
+      { type: 'dualityDice', operation: 'replaceDie', die: 'fear', size: 20 },
+    ]);
+  });
+
+  it('converts weapon profiles, requirements, reloading and attachment payloads to passive steps', () => {
+    const result = convertV1Catalog(legacy({
+      alternateProfiles: [{ label: 'Reach', trait: 'Finesse', range: 'Very Far', damage: 'd8+2', damageType: 'magic' }],
+      requirement: { trait: 'Strength', min: 1, max: 4 },
+      reloading: { dice: 'd6', fail: 1 },
+      attach: { to: 'weapon', requires: { damageType: 'phys', nameIncludes: ['bow'] },
+        feature: { name: 'Fitted', text: 'A fitted component.' }, automation: { modifiers: [{ stat: 'evasion', value: 1 }] } },
+    }, 'weapons'));
+    const resultRules = rules(result);
+    expect(resultRules.map(rule => rule.steps[0])).toEqual([
+      { type: 'weaponProfile', label: 'Reach', trait: 'Finesse', range: 'Very Far', damage: { count: 1, sides: 8, bonus: 2 }, damageType: 'magic' },
+      { type: 'weaponRestriction', trait: 'Strength', min: 1, max: 4 },
+      { type: 'reloading', dice: { count: 1, sides: 6 }, fail: 1 },
+      { type: 'attach', to: 'weapon', requires: { damageType: 'phys', nameIncludes: ['bow'] },
+        feature: { name: 'Fitted', text: 'A fitted component.' },
+        automation: { rules: [{ id: 'modifiers-0', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: 1 }] }] } },
+    ]);
+  });
+
   it('validates all nested feature and grimoire source positions with an exact entry-aware path', () => {
     const input = { ...catalog(), entries: [{ id: 'book', name: 'Book', features: [{ name: 'Feature',
       spells: [{ name: 'Spell', automation: { rules: [{
@@ -459,6 +500,16 @@ describe('lossless v1 conversion boundaries', () => {
     [{ modifiers: [{ roll: 'any', value: 1 }] }, '/modifiers/0/roll', 'v1-unsupported'],
     [{ modifiers: [{ roll: 'attack', dice: '@tierd6' }] }, '/modifiers/0/dice', 'v1-dice'],
     [{ rollOptions: [{ id: 'a', label: 'A', roll: 'any', value: 1 }] }, '/rollOptions/0/roll', 'v1-unsupported'],
+    [{ actions: [{ id: 'a', label: 'A', steps: [{ op: 'effect', effect: { name: 'E', kind: 'buff',
+      resources: [{ id: 'charge', label: 'Charge', initial: 1 }] } }] }] }, '/actions/0/steps/0/effect/resources', 'v1-unsupported'],
+    [{ rollOptions: [{ id: 'a', label: 'A', roll: 'action', value: 1, condition: { unmarkedHp: { min: 1 } } }] },
+      '/rollOptions/0/condition/unmarkedHp', 'v1-shape'],
+    [{ rollOptions: [{ id: 'a', label: 'A', roll: 'action', value: 1, condition: { unmarkedHp: { max: 2 } } }] },
+      '/rollOptions/0/condition/unmarkedHp', 'v1-shape'],
+    [{ actions: [{ id: 'a', label: 'A', weaponRange: 'Melee' }] }, '/actions/0/weaponRange', 'v1-ambiguous'],
+    [{ actions: [{ id: 'a', label: 'A', weaponRanges: ['Melee'] }] }, '/actions/0/weaponRanges', 'v1-ambiguous'],
+    [{ rollOptions: [{ id: 'a', label: 'A', roll: 'attack', value: 1, weaponRanges: [] }] }, '/rollOptions/0/weaponRanges', 'v1-shape'],
+    [{ rollTriggers: [{ id: 'a', label: 'A', on: 'attack', weaponRanges: [] }] }, '/rollTriggers/0/weaponRanges', 'v1-shape'],
   ])('rejects unsupported or ambiguous v1 input %# without a success-shaped fallback', (automation, path, code) => {
     invalid(legacy(automation), `/entries/0/automation${path}`, code);
   });

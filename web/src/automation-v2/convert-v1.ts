@@ -8,7 +8,7 @@ import { validateTexts } from '../daggerheart/texts';
 type LegacyObject = Record<string, unknown>;
 const COMMON = ['id', 'label', 'description', 'texts', 'uses', 'usesSource', 'cost', 'steps',
   'requiresResource', 'resourceEmpty', 'requiresEffect', 'excludesEffect', 'requiresFeature',
-  'excludesFeature', 'minimumHope', 'requiresZeroHope', 'loadoutDomain'];
+  'excludesFeature', 'minimumHope', 'requiresZeroHope', 'loadoutDomain', 'report'];
 const WINDOWS = ['shortRest', 'longRest', 'rest', 'scene', 'session'] as const;
 const CORE = ['hp', 'stress', 'hope', 'armor'] as const;
 const STATS: readonly string[] = ['evasion', 'armorScore', 'majorThreshold', 'severeThreshold', 'thresholds',
@@ -81,7 +81,7 @@ class SourceConverter {
   convert(value: unknown, path: string): Automation {
     const input = object(value, path, ['modifiers', 'conditionalModifiers', 'resources', 'uses', 'actions',
       'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers',
-      'manual', 'texts', 'damage', 'damageTypeChoice']);
+      'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.manual !== undefined)
@@ -144,6 +144,62 @@ class SourceConverter {
         step.typeChoice = true;
       if (Object.keys(step).length > 1)
         result.rules.push({ id: 'damage-rules', trigger: { type: 'passive' }, steps: [step] });
+    }
+    if (input.alternateProfiles !== undefined) array(input.alternateProfiles, `${path}/alternateProfiles`).forEach((value, i) => {
+      const at = `${path}/alternateProfiles/${i}`;
+      const profile = object(value, at, ['label', 'trait', 'range', 'damage', 'damageType']);
+      const damage = this.dice(profile.damage, `${at}/damage`);
+      const step: Extract<Step, { type: 'weaponProfile' }> = {
+        type: 'weaponProfile', label: text(profile.label, `${at}/label`),
+        trait: oneOf(profile.trait, TRAITS, `${at}/trait`), range: text(profile.range, `${at}/range`), damage,
+      };
+      if (profile.damageType !== undefined) step.damageType = oneOf(profile.damageType, ['phys', 'magic'], `${at}/damageType`);
+      result.rules.push({ id: `alternate-profile-${i + 1}`, trigger: { type: 'passive' }, steps: [step] });
+    });
+    if (input.requirement !== undefined) {
+      const at = `${path}/requirement`;
+      const requirement = object(input.requirement, at, ['trait', 'min', 'max']);
+      const step: Extract<Step, { type: 'weaponRestriction' }> = { type: 'weaponRestriction',
+        trait: oneOf(requirement.trait, TRAITS, `${at}/trait`) };
+      if (requirement.min !== undefined) step.min = numeric(requirement.min, `${at}/min`);
+      if (requirement.max !== undefined) step.max = numeric(requirement.max, `${at}/max`);
+      if (step.min === undefined && step.max === undefined) reject(at, 'v1-shape', 'A weapon requirement needs min or max');
+      if (step.min !== undefined && step.max !== undefined && step.min > step.max)
+        reject(`${at}/max`, 'v1-bounds', 'Maximum cannot be below minimum');
+      result.rules.push({ id: 'weapon-restriction', trigger: { type: 'passive' }, steps: [step] });
+    }
+    if (input.reloading !== undefined) {
+      const at = `${path}/reloading`;
+      const definition = object(input.reloading, at, ['dice', 'fail']);
+      result.rules.push({ id: 'reloading', trigger: { type: 'passive' }, steps: [{
+        type: 'reloading', dice: this.dice(definition.dice, `${at}/dice`),
+        fail: numeric(definition.fail, `${at}/fail`),
+      }] });
+    }
+    if (input.attach !== undefined) {
+      const at = `${path}/attach`;
+      const definition = object(input.attach, at, ['to', 'requires', 'trait', 'feature', 'automation']);
+      const step: Extract<Step, { type: 'attach' }> = { type: 'attach', to: oneOf(definition.to, ['weapon', 'armor'], `${at}/to`) };
+      if (definition.requires !== undefined) {
+        const requires = object(definition.requires, `${at}/requires`, ['noFeature', 'range', 'nameIncludes', 'damageType']);
+        step.requires = {};
+        if (requires.noFeature !== undefined) step.requires.noFeature = flag(requires.noFeature, `${at}/requires/noFeature`);
+        if (requires.range !== undefined) step.requires.range = text(requires.range, `${at}/requires/range`);
+        if (requires.nameIncludes !== undefined)
+          step.requires.nameIncludes = array(requires.nameIncludes, `${at}/requires/nameIncludes`)
+            .map((item, i) => text(item, `${at}/requires/nameIncludes/${i}`));
+        if (requires.damageType !== undefined)
+          step.requires.damageType = oneOf(requires.damageType, ['phys', 'magic'], `${at}/requires/damageType`);
+      }
+      if (definition.trait !== undefined) step.trait = oneOf(definition.trait, TRAITS, `${at}/trait`);
+      if (definition.feature !== undefined) {
+        const feature = object(definition.feature, `${at}/feature`, ['name', 'text']);
+        step.feature = { name: text(feature.name, `${at}/feature/name`),
+          text: text(feature.text, `${at}/feature/text`, true) };
+      }
+      if (definition.automation !== undefined)
+        step.automation = new SourceConverter().convert(definition.automation, `${at}/automation`);
+      result.rules.push({ id: 'attachment', trigger: { type: 'passive' }, steps: [step] });
     }
     if (input.uses !== undefined) {
       this.limit(input.uses, `${path}/uses`, 'source');
@@ -280,17 +336,32 @@ class SourceConverter {
 
   private modifier(value: unknown, path: string, id: string): Rule {
     const input = object(value, path, ['stat', 'roll', 'value', 'dice', 'diceByLevel', 'traitValue', 'divisor', 'round',
-      'min', 'max', 'hopeMin', 'loadoutDomain', 'requiresEffect', 'requiresArmor', 'armorFull', 'weapon', 'consume']);
+      'min', 'max', 'hopeMin', 'loadoutDomain', 'requiresEffect', 'requiresArmor', 'armorFull', 'weapon', 'consume',
+      'markedHpDivisor', 'markedHpMultiplier', 'markedStressMultiplier']);
     if ((input.stat === undefined) === (input.roll === undefined)) reject(path, 'v1-ambiguous', 'A modifier must select exactly one of stat or roll');
     if (input.consume !== undefined && flag(input.consume, `${path}/consume`))
       reject(`${path}/consume`, 'v1-unsupported', 'Consumable/prepared modifiers require their selection and expiration workflow');
     const gates = this.gates(input, path);
     if (input.hopeMin !== undefined) gates.push(`actor.tracks.hope.current >= ${numeric(input.hopeMin, `${path}/hopeMin`)}`);
     if (input.requiresArmor !== undefined && flag(input.requiresArmor, `${path}/requiresArmor`))
-      reject(`${path}/requiresArmor`, 'v1-unsupported', 'Equipped-armor predicates are not in the initial conversion subset');
+      gates.push('equipped("armor")');
     if (input.armorFull !== undefined && flag(input.armorFull, `${path}/armorFull`))
       gates.push('actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max');
+    const marked = ['markedHpDivisor', 'markedHpMultiplier', 'markedStressMultiplier']
+      .filter(key => input[key] !== undefined);
+    if (marked.length > 1) reject(path, 'v1-ambiguous', 'Only one marked-track modifier may be set');
+    if (marked.length && ['value', 'traitValue', 'divisor', 'round', 'min', 'max'].some(key => input[key] !== undefined))
+      reject(path, 'v1-ambiguous', 'Marked-track modifiers ignore value, traitValue and modifier scaling fields in v1');
     let amount = input.value === undefined ? 0 : this.amount(input.value, `${path}/value`);
+    if (marked[0] === 'markedHpDivisor') {
+      const divisor = numeric(input.markedHpDivisor, `${path}/markedHpDivisor`);
+      if (divisor <= 0) reject(`${path}/markedHpDivisor`, 'v1-bounds', 'markedHpDivisor must be positive');
+      amount = formula(`floor(actor.tracks.hp.marked / ${divisor})`);
+    } else if (marked[0] === 'markedHpMultiplier') {
+      amount = formula(`actor.tracks.hp.marked * ${numeric(input.markedHpMultiplier, `${path}/markedHpMultiplier`)}`);
+    } else if (marked[0] === 'markedStressMultiplier') {
+      amount = formula(`actor.tracks.stress.marked * ${numeric(input.markedStressMultiplier, `${path}/markedStressMultiplier`)}`);
+    }
     if (input.traitValue !== undefined) {
       if (input.value !== undefined) reject(`${path}/value`, 'v1-ambiguous', 'Specify either value or traitValue, not both');
       if (input.roll !== undefined && ['divisor', 'round', 'min', 'max'].some(key => input[key] !== undefined))
@@ -333,14 +404,30 @@ class SourceConverter {
   }
 
   private effect(value: unknown, path: string): Effect {
-    const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers']);
+    const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
+      'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie']);
+    if (input.resources !== undefined)
+      reject(`${path}/resources`, 'v1-unsupported', 'Effect-owned resource pools need host-managed initialization, '
+        + 'persistence and removal with the effect (task G); declare the pool on the source instead or wait for G');
     const name = text(input.name, `${path}/name`);
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
       stacking: 'replaceKey' };
     if (input.text !== undefined) effect.text = text(input.text, `${path}/text`, true);
-    if (input.modifiers !== undefined)
-      effect.automation = new SourceConverter().convert({ modifiers: input.modifiers }, path);
+    const automation: LegacyObject = {};
+    for (const key of ['modifiers', 'rollOptions', 'rollTriggers', 'actions', 'damage'] as const)
+      if (input[key] !== undefined) automation[key] = input[key];
+    if (input.disadvantageDie !== undefined) {
+      const size = numeric(input.disadvantageDie, `${path}/disadvantageDie`);
+      if (![4, 6, 8, 10, 12, 20, 100].includes(size))
+        reject(`${path}/disadvantageDie`, 'v1-bounds', 'disadvantageDie must be one of 4, 6, 8, 10, 12, 20 or 100');
+      const converted = new SourceConverter().convert(automation, path);
+      converted.rules.push({ id: 'effect-disadvantage-die', trigger: { type: 'roll', phase: 'before', on: 'any',
+        activation: 'automatic' }, steps: [{ type: 'dualityDice', operation: 'disadvantageDie', size }] });
+      effect.automation = converted;
+    } else if (Object.keys(automation).length) {
+      effect.automation = new SourceConverter().convert(automation, path);
+    }
     return effect;
   }
 
@@ -377,11 +464,17 @@ class SourceConverter {
   }
 
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger'): Rule {
-    const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'report']
-      : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem']
+    const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges']
+      : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
+        'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
+        'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName']
         : ['on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
-          'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon'];
+          'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
+          'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain'];
     const input = object(value, path, [...COMMON, ...extra]);
+    if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges'])
+      if (input[key] !== undefined)
+        reject(pointer(path, key), 'v1-ambiguous', `${key} is only read by roll options and triggers; v1 actions ignore it, so remove it`);
     const legacyId = identifier(input.id, `${path}/id`);
     const id = `${kind}-${legacyId}`;
     if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its action/option/trigger namespace in v2');
@@ -414,14 +507,45 @@ class SourceConverter {
       }
       if (input.rollSection !== undefined) trigger.section = oneOf(input.rollSection, ['result', 'feature', 'other'], `${path}/rollSection`);
       if (kind === 'trigger') this.triggerGates(input, path, gates);
+      if (kind === 'option' && input.excludeRolls !== undefined)
+        array(input.excludeRolls, `${path}/excludeRolls`).forEach((target, i) =>
+          gates.push(`!contains(event.roll.tags, ${JSON.stringify(text(target, `${path}/excludeRolls/${i}`))})`));
+      if (kind === 'trigger' && input.magicAction !== undefined && flag(input.magicAction, `${path}/magicAction`))
+        gates.push('contains(event.roll.tags, "spellcast") || (contains(event.roll.tags, "attack") && event.roll.magic)');
+      this.weaponGates(input, path, kind, gates);
     }
     const rule: Rule = { id, label: text(input.label, `${path}/label`), trigger, steps: [] };
     if (input.description !== undefined) rule.description = text(input.description, `${path}/description`, true);
     if (input.texts !== undefined) rule.texts = texts(input.texts, `${path}/texts`);
     if (kind === 'option') {
       const dice = this.scaledDice(input, path);
-      if (input.value !== undefined || dice) rule.steps.push({ type: 'rollModifier',
-        ...(input.value === undefined ? {} : { value: this.amount(input.value, `${path}/value`) }), ...(dice ? { dice } : {}) });
+      if (input.value !== undefined || dice || input.traitValue !== undefined
+          || input.derivedProficiency !== undefined && flag(input.derivedProficiency, `${path}/derivedProficiency`))
+        rule.steps.push({ type: 'rollModifier',
+        ...(input.value !== undefined ? { value: this.amount(input.value, `${path}/value`) }
+          : input.traitValue !== undefined ? { value: formula(`actor.stats.traits.${oneOf(input.traitValue, TRAITS, `${path}/traitValue`)}`) }
+          : input.derivedProficiency !== undefined && flag(input.derivedProficiency, `${path}/derivedProficiency`)
+            ? { value: formula('actor.stats.proficiency') } : {}),
+        ...(dice ? { dice } : {}) });
+      if (input.advantage !== undefined) {
+        const advantage = oneOf(input.advantage, ['advantage', 'disadvantage'], `${path}/advantage`);
+        rule.steps.push({ type: 'dualityDice', operation: advantage });
+      }
+      if (input.ignoreDisadvantage !== undefined && flag(input.ignoreDisadvantage, `${path}/ignoreDisadvantage`))
+        rule.steps.push({ type: 'dualityDice', operation: 'ignoreDisadvantage' });
+      if (input.advantageDie !== undefined) {
+        const size = numeric(input.advantageDie, `${path}/advantageDie`);
+        if (![4, 6, 8, 10, 12, 20, 100].includes(size))
+          reject(`${path}/advantageDie`, 'v1-bounds', 'advantageDie must be one of 4, 6, 8, 10, 12, 20 or 100');
+        rule.steps.push({ type: 'dualityDice', operation: 'advantageDie', size });
+      }
+      for (const die of ['hopeDie', 'fearDie'] as const) if (input[die] !== undefined) {
+        if (numeric(input[die], `${path}/${die}`) !== 20) reject(`${path}/${die}`, 'v1-bounds', `${die} must be 20`);
+        rule.steps.push({ type: 'dualityDice', operation: 'replaceDie', die: die === 'hopeDie' ? 'hope' : 'fear', size: 20 });
+      }
+      if (input.condition !== undefined) gates.push(...this.sheetCondition(input.condition, `${path}/condition`));
+      if (input.traitValue !== undefined && input.value !== undefined)
+        reject(`${path}/value`, 'v1-ambiguous', 'Specify either value or traitValue, not both');
     }
     const report = input.report === undefined ? undefined : object(input.report, `${path}/report`, ['text', 'amount', 'dice', 'resource', 'per']);
     if (report) {
@@ -475,6 +599,51 @@ class SourceConverter {
     else if (input.keepItem !== undefined) flag(input.keepItem, `${path}/keepItem`);
     if (gates.length) rule.condition = formula(gates.map(gate => `(${gate})`).join(' && '));
     return rule;
+  }
+
+  private sheetCondition(value: unknown, path: string): string[] {
+    const input = object(value, path, ['markedHp', 'feature', 'unmarkedHp', 'stressFull']);
+    const conditions: string[] = [];
+    if (input.markedHp !== undefined)
+      conditions.push(`actor.tracks.hp.marked >= ${numeric(input.markedHp, `${path}/markedHp`)}`);
+    if (input.feature !== undefined)
+      conditions.push(`hasFeature(${JSON.stringify(text(input.feature, `${path}/feature`))})`);
+    if (input.unmarkedHp !== undefined) {
+      const range = object(input.unmarkedHp, `${path}/unmarkedHp`, ['min', 'max']);
+      if (range.min === undefined || range.max === undefined)
+        reject(`${path}/unmarkedHp`, 'v1-shape', 'v1 unmarkedHp requires both min and max; a single bound never matches');
+      const min = numeric(range.min, `${path}/unmarkedHp/min`);
+      const max = numeric(range.max, `${path}/unmarkedHp/max`);
+      if (min > max) reject(`${path}/unmarkedHp/max`, 'v1-bounds', 'Maximum cannot be below minimum');
+      const unmarked = '(actor.tracks.hp.max - actor.tracks.hp.marked)';
+      conditions.push(`${unmarked} >= ${min}`, `${unmarked} <= ${max}`);
+    }
+    if (input.stressFull !== undefined && flag(input.stressFull, `${path}/stressFull`))
+      conditions.push('actor.tracks.stress.max > 0 && actor.tracks.stress.marked >= actor.tracks.stress.max');
+    return conditions;
+  }
+
+  /** Producer-supplied weapon, damage-source and casting-card identity gates (`event.roll`); ranges match case-insensitively. */
+  private weaponGates(input: LegacyObject, path: string, kind: 'option' | 'trigger', gates: string[]): void {
+    const literal = (value: unknown, at: string) => JSON.stringify(text(value, at));
+    const range = (value: unknown, at: string) => `lower(event.roll.weaponRange) == ${JSON.stringify(text(value, at).toLowerCase())}`;
+    // v1 options read the selected weapon (companion included); triggers accept a companion weapon only for weaponRange.
+    if (input.weaponRange !== undefined) gates.push(`event.roll.weapon && ${range(input.weaponRange, `${path}/weaponRange`)}`);
+    if (input.weaponRanges !== undefined) {
+      const ranges = array(input.weaponRanges, `${path}/weaponRanges`);
+      if (!ranges.length) reject(`${path}/weaponRanges`, 'v1-shape', 'weaponRanges needs at least one range; an empty list never matches');
+      const any = ranges.map((value, i) => range(value, `${path}/weaponRanges/${i}`)).join(' || ');
+      gates.push(kind === 'option' ? `event.roll.weapon && !contains(event.roll.tags, "spelldamage") && (${any})`
+        : `event.roll.ownWeapon && (${any})`);
+    }
+    if (kind === 'option' && input.weaponName !== undefined)
+      gates.push(`event.roll.ownWeapon && event.roll.weaponName == ${literal(input.weaponName, `${path}/weaponName`)}`);
+    if (kind === 'trigger' && input.weapon !== undefined)
+      gates.push(`event.roll.weaponName == ${literal(input.weapon, `${path}/weapon`)}`);
+    if (kind === 'trigger' && input.damageSource !== undefined)
+      gates.push(`event.roll.kind == "damage" && event.roll.damageSource == ${literal(input.damageSource, `${path}/damageSource`)}`);
+    if (kind === 'trigger' && input.spellDomain !== undefined)
+      gates.push(`event.roll.spellDomain == ${literal(input.spellDomain, `${path}/spellDomain`)}`);
   }
 
   private triggerGates(input: LegacyObject, path: string, gates: string[]): void {

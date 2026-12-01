@@ -123,7 +123,7 @@ function schemaSets() {
 const EXPRESSIONS = new Set([
   'actor', 'source', 'gm', 'resources', 'params', 'results', 'locals', 'event', 'state', 'entities', 'modes', 'character', 'equipped', 'hasCard',
   'inLoadout', 'hasFeature', 'hasEffect', 'loadoutCount', 'cardCount', 'track', 'resource', 'sum', 'minOf', 'maxOf', 'anyOf', 'allOf', 'present',
-  'coalesce', 'first', 'at', 'entityStat', 'min', 'max', 'floor', 'ceil', 'abs', 'clamp', 'count', 'contains',
+  'coalesce', 'first', 'at', 'entityStat', 'min', 'max', 'floor', 'ceil', 'abs', 'clamp', 'count', 'contains', 'lower',
 ]);
 const TYPES = new Set(['enum', 'optional', 'definition', 'catalog']);
 const NAME = /^[a-z][a-z0-9-]*$/;
@@ -186,11 +186,21 @@ describe('v1 inventory vocabulary', () => {
       if (mapping.converts) {
         if (mapping.mapsTo !== 'primitive') failures.push(`${key}: converting fields must map to primitives`);
         if (mapping.owner !== 'A2') failures.push(`${key}: converting fields are owned by A2`);
-      } else if (mapping.owner === 'A2' && !mapping.note) failures.push(`${key}: an unconverted A2 field needs a note`);
+      }
       if (mapping.mapsTo === 'handler' && !handlerOwners.has(mapping.owner) && !mapping.note)
         failures.push(`${key}: handler owner ${mapping.owner} needs a justification in the note`);
     }
     expect(failures).toEqual([]);
+  });
+
+  it('has no fields left owned by task C', () => {
+    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'C').map(([key]) => key)).toEqual([]);
+  });
+
+  it('assigns finished task A2 exactly the fields that convert', () => {
+    const mismatched = everyMapping.filter(([, mapping]) => (mapping.owner === 'A2') !== (mapping.converts === true))
+      .map(([key, mapping]) => `${key}: owner ${mapping.owner}, converts ${mapping.converts}`);
+    expect(mismatched).toEqual([]);
   });
 
   it('describes every child reference with an inventoried interface', () => {

@@ -1,0 +1,1341 @@
+// Automation v2 workflow runtime (backlog task C). Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
+// Executes statically validated rules against a staged copy of the workflow state. Nothing is written to
+// the caller's state: a completed run returns the staged state and an operation log for the owner to commit.
+
+import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, type EntityState,
+  type SourceKind, type SourceState, type StateValue } from '../daggerheart/automation-state';
+import { formatText, templatePlaceholders } from '../daggerheart/texts';
+import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, EffectRef, EntityRef,
+  evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
+  toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
+  type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
+import type { Automation, Dice, Effect, NumberValue, ResourceRef, Rule, Signature, StateType, Step, Template, Track,
+  Trigger, Value, ValueType } from './schema';
+import { eventScope, MAX_EXPANDED_STEPS, MAX_WORKFLOW_DEPTH } from './validate';
+
+/** Largest die count and die size a runtime roll accepts. */
+export const MAX_DICE = 1000;
+export const MAX_SIDES = 1000;
+const STAT_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+const MAX_ENTITY_NAME = 240;
+
+/** A source instance whose v2 automation runs. `key` is its `automationState` record key. */
+export interface RuntimeSource {
+  key: string;
+  kind: SourceKind;
+  /** Catalog entry ID when known, otherwise the display name. */
+  id: string;
+  name: string;
+  category: string;
+  automation: Automation;
+  /** Effect automation receives its evaluated `bindings` here as `params`. */
+  params?: Readonly<Record<string, RuntimeValue>>;
+  /** Items and consumables; required by `consumeItem`. */
+  inventory?: boolean;
+}
+
+/** Everything a workflow may read or stage. The runtime never mutates the caller's copy. */
+export interface WorkflowState {
+  actors: Record<string, ActorSnapshot>;
+  fear: { value: number; max: number };
+  /** The acting character's `automationState.sources`. */
+  sources: Record<string, SourceState>;
+  /** Inventory quantities by source key. */
+  quantities: Record<string, number>;
+}
+
+export const CANCELLED: unique symbol = Symbol('automation-v2.cancelled');
+type Answer<T> = T | typeof CANCELLED | Promise<T | typeof CANCELLED>;
+
+export interface ChoiceRequest { prompt: string; options: { id: string; label: string }[]; min: number; max: number }
+export interface TargetRequest { prompt: string; candidates: { id: string; name: string }[]; min: number; max: number }
+export interface EntityRequest { prompt: string; candidates: { id: string; kind: string; name: string }[]; min: number; max: number }
+export interface AmountRequest { prompt: string; min: number; max: number }
+export interface RollRequest { trait?: string; attack: boolean; reaction: boolean; difficulty?: number }
+
+/** UI/host providers. A missing provider fails the step that needs it; `CANCELLED` cancels the whole run. */
+export interface Interactions {
+  choose?(request: ChoiceRequest): Answer<readonly string[]>;
+  selectTargets?(request: TargetRequest): Answer<readonly string[]>;
+  selectEntities?(request: EntityRequest): Answer<readonly string[]>;
+  requestAmount?(request: AmountRequest): Answer<number>;
+  /** Returns the completed roll as documented roll data (validated before use). */
+  requestRoll?(request: RollRequest): Answer<unknown>;
+}
+
+export interface HandlerApi {
+  readonly actor: string;
+  readonly source: { key: string; id: string; name: string; category: string };
+  /** Appends a JSON operation to the run's operation log. */
+  emit(operation: { [key: string]: JsonValue }): void;
+  /** Charges work against the shared expanded-step budget; fails when exhausted. */
+  consume(steps: number): void;
+}
+
+/** Code registered by the application; catalogs only reference it by ID through a matching signature. */
+export interface RegisteredHandler {
+  signature: Signature;
+  run(args: Readonly<Record<string, RuntimeValue>>, api: HandlerApi): RuntimeValue | undefined | Promise<RuntimeValue | undefined>;
+}
+
+export interface RuntimeContext {
+  /** The acting actor; must be present in `state.actors`. */
+  actor: string;
+  character: { class: string; subclass: string; ancestries: string[]; community: string };
+  /** Sheet queries of the acting actor; `hasEffect` is answered from the staged actor effects. */
+  queries: Omit<CharacterQueries, 'hasEffect'>;
+  state: WorkflowState;
+  /** Other v2 sources by key, needed to read resources through explicit cross-source handles. */
+  sources?: Readonly<Record<string, RuntimeSource>>;
+  templates?: readonly Template[];
+  handlers?: Readonly<Record<string, RegisteredHandler>>;
+  interactions?: Interactions;
+  /** Returns an integer in 1..sides. Defaults to a uniform cryptographic die. */
+  rollDie?(sides: number): number;
+  /** Returns a new effect ID (1-300 characters). Defaults to a random UUID. */
+  createId?(): string;
+}
+
+export interface RuntimeDiagnostic {
+  /** JSON Pointer into the source automation, or into `/templates/<id>` for template steps. */
+  path: string;
+  code: string;
+  message: string;
+  source?: string;
+  /** Template call chain, outermost first. */
+  calls?: string[];
+}
+
+export type Operation = { type: string } & { [key: string]: JsonValue };
+
+export type RuntimeResult =
+  | { status: 'completed'; state: WorkflowState; operations: Operation[]; reports: string[]; results: Record<string, JsonValue> }
+  | { status: 'skipped'; reason: string }
+  | { status: 'cancelled'; path: string }
+  | { status: 'failed'; diagnostics: RuntimeDiagnostic[] };
+
+/** Event data for a run: `{roll}` for roll triggers, the documented event fields for event triggers. */
+export type RuntimeEvent = { [key: string]: unknown };
+
+class RuntimeFailure extends Error {
+  constructor(readonly path: string, readonly code: string, readonly detail: string, readonly calls: readonly string[]) {
+    super(`${path}: ${detail}`);
+  }
+}
+
+class Cancelled extends Error {
+  constructor(readonly path: string) { super(`Cancelled at ${path}`); }
+}
+
+interface Declaration<T extends Step['type']> { step: Extract<Step, { type: T }>; path: string }
+interface Declared {
+  resources: Map<string, Declaration<'resource'>>;
+  counters: Map<string, Declaration<'counter'>>;
+  states: Map<string, Declaration<'state'>>;
+  entities: Set<string>;
+  modes: Set<string>;
+}
+
+const declaredCache = new WeakMap<Automation, Declared>();
+
+function nestedSteps(step: Step): Step[][] {
+  switch (step.type) {
+    case 'branch': return [step.then, step.else ?? []];
+    case 'forEach': return [step.steps];
+    case 'table': return step.outcomes.map(outcome => outcome.steps ?? []);
+    default: return [];
+  }
+}
+
+/** Declarations of one automation block: top-level steps of passive rules plus entity kinds and mode groups. */
+function declarationsOf(automation: Automation): Declared {
+  const cached = declaredCache.get(automation);
+  if (cached) return cached;
+  const declared: Declared = { resources: new Map(), counters: new Map(), states: new Map(), entities: new Set(), modes: new Set() };
+  const walk = (steps: Step[]) => steps.forEach(step => {
+    if (step.type === 'createEntity') declared.entities.add(step.kind);
+    if (step.type === 'setMode') declared.modes.add(step.group);
+    nestedSteps(step).forEach(walk);
+  });
+  automation.rules.forEach((rule, i) => {
+    if (rule.trigger.type === 'passive' && rule.condition === undefined)
+      rule.steps.forEach((step, j) => {
+        const path = `/rules/${i}/steps/${j}`;
+        if (step.type === 'resource') declared.resources.set(step.id, { step, path });
+        else if (step.type === 'counter') declared.counters.set(step.id, { step, path });
+        else if (step.type === 'state') declared.states.set(step.id, { step, path });
+      });
+    walk(rule.steps);
+  });
+  declaredCache.set(automation, declared);
+  return declared;
+}
+
+interface Frame {
+  source: RuntimeSource;
+  /** Undefined inside templates, which see no source declarations. */
+  declared?: Declared;
+  template?: string;
+  params: Readonly<Record<string, RuntimeValue>>;
+  results: Map<string, RuntimeValue>;
+  locals: Map<string, RuntimeValue>;
+  event?: RuntimeValue;
+  trigger?: Trigger;
+  depth: number;
+  calls: readonly string[];
+  extra?: Readonly<Record<string, RuntimeValue>>;
+}
+
+function child(frame: Frame, extra?: Record<string, RuntimeValue>): Frame {
+  return { ...frame, results: new Map(frame.results), locals: new Map(frame.locals), depth: frame.depth + 1,
+    extra: extra ? { ...frame.extra, ...extra } : frame.extra };
+}
+
+function mapRecord(map: ReadonlyMap<string, RuntimeValue>): RuntimeRecord {
+  return record(Object.fromEntries(map));
+}
+
+/** A record whose fields are computed on access, so reading one resource never evaluates unrelated ones. */
+function lazyRecord(keys: Iterable<string>, get: (key: string) => RuntimeValue): RuntimeRecord {
+  const out = Object.create(null) as Record<string, RuntimeValue>;
+  for (const key of keys) Object.defineProperty(out, key, { enumerable: true, get: () => get(key) });
+  return Object.freeze(out);
+}
+
+function freezeState(value: StateValue): RuntimeValue {
+  return Array.isArray(value) ? Object.freeze([...value]) : value as RuntimeValue;
+}
+
+function storable(type: StateType): ValueType {
+  return typeof type === 'object' && 'array' in type ? { array: type.array, maxItems: type.maxItems } : type;
+}
+
+/** Uniform integer in 1..sides from the platform CSPRNG (rejection sampling, no modulo bias). */
+export function cryptoDie(sides: number): number {
+  const limit = Math.floor(0x100000000 / sides) * sides;
+  const buffer = new Uint32Array(1);
+  for (;;) {
+    globalThis.crypto.getRandomValues(buffer);
+    if (buffer[0] < limit) return (buffer[0] % sides) + 1;
+  }
+}
+
+const PASSIVE_ONLY = new Set<string>(['resource', 'counter', 'state', 'modify', 'damageRules', 'weaponProfile',
+  'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove']);
+const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
+const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
+  'disadvantageDie', 'replaceDie', 'extraDie']);
+
+/** Runtime mirror of the validator's step-context rules, for defense against unvalidated input. */
+function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boolean): string | undefined {
+  if (step.type === 'consumeItem' && !inventory) return 'consumeItem requires an inventory source, not a feature or effect';
+  if (!trigger) return undefined;
+  const passive = trigger.type === 'passive';
+  if (PASSIVE_ONLY.has(step.type) && !passive) return `${step.type} requires a passive rule`;
+  if (passive && !PASSIVE_STEPS.has(step.type)) return `${step.type} cannot run in a passive rule`;
+  if (step.type === 'grant' && (step.lifetime === 'source') !== passive)
+    return 'Source-lifetime grants require a passive rule; permanent grants require an event or action';
+  const roll = trigger.type === 'roll' ? trigger.phase : undefined;
+  if (step.type === 'rollModifier' && !roll) return 'rollModifier requires a roll trigger';
+  if (step.type === 'rollOutcome' && roll !== 'after') return 'rollOutcome requires an after-roll trigger';
+  if (step.type === 'rollDifficulty' && roll !== 'before') return 'rollDifficulty requires a before-roll trigger';
+  if (step.type === 'dualityDice' && (!roll || BEFORE_ROLL_DICE.has(step.operation) !== (roll === 'before')))
+    return `${step.operation} is not available ${roll ? `${roll} a roll` : 'outside a roll trigger'}`;
+  if (step.type === 'adjustDamage' && (trigger.type !== 'event' || trigger.event !== 'damage.before'))
+    return 'adjustDamage requires the damage.before event';
+  return undefined;
+}
+
+class Execution {
+  readonly staged: WorkflowState;
+  readonly operations: Operation[] = [];
+  readonly reports: string[] = [];
+  private executed = 0;
+  private rolls = 0;
+  private readonly templates = new Map<string, Template>();
+  private readonly computing = new Set<string>();
+  /** Effects held by entities during this run, keyed by `entity:<source>/<id>`. */
+  private readonly entityEffects = new Map<string, { id: string; key: string; source: string }[]>();
+
+  constructor(readonly ctx: RuntimeContext) {
+    this.staged = structuredClone(ctx.state);
+    for (const template of ctx.templates ?? []) {
+      if (this.templates.has(template.id))
+        throw new RuntimeFailure(`/templates/${template.id}`, 'duplicate', `Duplicate template "${template.id}"`, []);
+      this.templates.set(template.id, template);
+    }
+    if (!Object.hasOwn(this.staged.actors, ctx.actor))
+      throw new RuntimeFailure('', 'reference', `The acting actor "${ctx.actor}" is not in the workflow state`, []);
+  }
+
+  frame(source: RuntimeSource, trigger?: Trigger, event?: RuntimeValue): Frame {
+    return { source, declared: declarationsOf(source.automation), params: source.params ?? {}, results: new Map(),
+      locals: new Map(), event, trigger, depth: 1, calls: [] };
+  }
+
+  // ---- evaluation ----
+
+  env(frame: Frame): EvalEnv {
+    const actor = (id: string): ActorSnapshot => {
+      if (!Object.hasOwn(this.staged.actors, id)) throw new EvaluationError('reference', `Actor "${id}" is not available`);
+      return this.staged.actors[id];
+    };
+    return {
+      root: name => this.root(frame, name),
+      actor,
+      entity: ref => this.entity(ref),
+      queries: { ...this.ctx.queries, hasEffect: key => actor(this.ctx.actor).effects.some(effect => effect.key === key) },
+      track: (name: Track) => new ResourceHandle(this.ctx.actor, { track: name }),
+      resource: id => {
+        if (!frame.declared?.resources.has(id))
+          throw new EvaluationError('reference', `Undeclared source resource "${id}"; pass a resource handle explicitly`);
+        return new ResourceHandle(this.ctx.actor, { source: frame.source.key, resource: id });
+      },
+    };
+  }
+
+  private root(frame: Frame, name: string): RuntimeValue | undefined {
+    if (frame.extra && Object.hasOwn(frame.extra, name)) return frame.extra[name];
+    const declared = frame.declared;
+    const sourceState = this.staged.sources[frame.source.key];
+    switch (name) {
+      case 'actor': return new ActorRef(this.ctx.actor);
+      case 'source': return record({ id: frame.source.id, name: frame.source.name, category: frame.source.category });
+      case 'gm': return record({ fear: this.staged.fear.value });
+      case 'character': {
+        const c = this.ctx.character;
+        return record({ class: c.class, subclass: c.subclass, ancestries: Object.freeze([...c.ancestries]), community: c.community });
+      }
+      case 'params': return record({ ...frame.params });
+      case 'results': return mapRecord(frame.results);
+      case 'locals': return mapRecord(frame.locals);
+      case 'event': return frame.event;
+      case 'resources': return lazyRecord(declared?.resources.keys() ?? [], id => this.resourceValue(frame.source, id));
+      case 'state': return lazyRecord(declared?.states.keys() ?? [], id => this.stateValue(frame.source, id));
+      case 'entities':
+        return record(Object.fromEntries([...declared?.entities ?? []].map(kind => [kind, Object.freeze((sourceState?.entities ?? [])
+          .filter(entity => entity.kind === kind).map(entity => new EntityRef(frame.source.key, entity.id)))])));
+      case 'modes':
+        return record(Object.fromEntries([...declared?.modes ?? []].map(group => [group, sourceState?.modes?.[group]?.mode ?? ''])));
+      default: return undefined;
+    }
+  }
+
+  entity(ref: EntityRef): EntityState {
+    const found = this.staged.sources[ref.source]?.entities?.find(entity => entity.id === ref.id);
+    if (!found) throw new EvaluationError('reference', `Entity "${ref.id}" no longer exists`);
+    return found;
+  }
+
+  fail(frame: Frame, path: string, code: string, message: string): never {
+    throw new RuntimeFailure(path, code, message, frame.calls);
+  }
+
+  /** Runs `work`, attributing evaluation errors to `path`. */
+  at<T>(frame: Frame, path: string, work: () => T): T {
+    try { return work(); }
+    catch (error) {
+      if (error instanceof EvaluationError) this.fail(frame, path, error.code, error.message);
+      throw error;
+    }
+  }
+
+  value(frame: Frame, value: Value, path: string, expected?: ValueType): RuntimeValue {
+    return this.at(frame, path, () => {
+      const result = evaluateValue(value, this.env(frame), expected);
+      return expected ? adapt(result, expected, 'Value') : result;
+    });
+  }
+
+  number(frame: Frame, value: NumberValue, path: string): number {
+    return this.value(frame, value, path, 'number') as number;
+  }
+
+  boolean(frame: Frame, value: Value, path: string): boolean {
+    return this.value(frame, value, path, 'boolean') as boolean;
+  }
+
+  /** A whole number in `min..max`. */
+  integer(frame: Frame, value: NumberValue, path: string, min: number, max = Number.MAX_SAFE_INTEGER): number {
+    const result = this.number(frame, value, path);
+    if (!Number.isInteger(result) || result < min || result > max)
+      this.fail(frame, path, 'range', `Expected a whole number from ${min}${max === Number.MAX_SAFE_INTEGER ? ' up' : ` to ${max}`}, got ${result}`);
+    return result;
+  }
+
+  // ---- source state ----
+
+  sourceOf(frame: Frame, key: string, path: string): RuntimeSource {
+    if (key === frame.source.key) return frame.source;
+    const source = this.ctx.sources?.[key];
+    return source ?? this.fail(frame, path, 'reference', `Source "${key}" is not available to this workflow`);
+  }
+
+  private sourceRecord(source: RuntimeSource, frame: Frame, path: string): SourceState {
+    let state = this.staged.sources[source.key];
+    if (!state) {
+      if (Object.keys(this.staged.sources).length >= MAX_STATE_SOURCES)
+        this.fail(frame, path, 'limit', `A sheet holds at most ${MAX_STATE_SOURCES} source records`);
+      state = { source: { kind: source.kind, name: source.name.slice(0, MAX_STATE_STRING) } };
+      this.staged.sources[source.key] = state;
+    } else if (state.legacy)
+      this.fail(frame, path, 'state', `Source "${source.name}" has a legacy state mirror; v2 state cannot be written to it`);
+    return state;
+  }
+
+  /** Writes one map slot, enforcing the persisted-state item bound. */
+  writeSlot<K extends 'resources' | 'counters' | 'state' | 'modes'>(source: RuntimeSource, frame: Frame, path: string,
+    section: K, id: string, value: NonNullable<SourceState[K]>[string]): void {
+    const state = this.sourceRecord(source, frame, path);
+    const map = (state[section] ?? {}) as Record<string, unknown>;
+    if (!Object.hasOwn(map, id) && Object.keys(map).length >= MAX_STATE_ITEMS)
+      this.fail(frame, path, 'limit', `A source holds at most ${MAX_STATE_ITEMS} ${section} entries`);
+    map[id] = value;
+    (state as unknown as Record<string, unknown>)[section] = map;
+  }
+
+  private sourceFrame(source: RuntimeSource): Frame {
+    return this.frame(source);
+  }
+
+  private guarded<T>(key: string, frame: Frame, path: string, work: () => T): T {
+    if (this.computing.has(key)) this.fail(frame, path, 'cycle', `Resource "${key}" depends on itself`);
+    this.computing.add(key);
+    try { return work(); } finally { this.computing.delete(key); }
+  }
+
+  /** Current maximum of a declared resource; undefined means uncapped. */
+  resourceMax(source: RuntimeSource, id: string): number | undefined {
+    const declaration = declarationsOf(source.automation).resources.get(id);
+    if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no resource "${id}"`);
+    const { step } = declaration;
+    if (step.max === undefined) return undefined;
+    const frame = this.sourceFrame(source);
+    const path = `${declaration.path}/max`;
+    return this.guarded(`${source.key}/${id}/max`, frame, path, () => {
+      const max = this.number(frame, step.max!, path);
+      if (max < 0) this.fail(frame, path, 'range', `Resource "${id}" has a negative maximum ${max}`);
+      return max;
+    });
+  }
+
+  resourceValue(source: RuntimeSource, id: string): number {
+    const declaration = declarationsOf(source.automation).resources.get(id);
+    if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no resource "${id}"`);
+    const stored = this.staged.sources[source.key]?.resources?.[id];
+    if (stored !== undefined) return stored;
+    const frame = { ...this.sourceFrame(source), declared: { ...declarationsOf(source.automation), resources: new Map() } };
+    const path = `${declaration.path}/initial`;
+    return this.guarded(`${source.key}/${id}`, frame, path, () => {
+      const initial = Math.max(0, this.number(frame, declaration.step.initial, path));
+      const max = this.resourceMax(source, id);
+      return max === undefined ? initial : Math.min(initial, max);
+    });
+  }
+
+  stateValue(source: RuntimeSource, id: string): RuntimeValue {
+    const declaration = declarationsOf(source.automation).states.get(id);
+    if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no state "${id}"`);
+    const stored = this.staged.sources[source.key]?.state?.[id];
+    const type = storable(declaration.step.valueType);
+    if (stored !== undefined) return adapt(freezeState(stored), type, `Saved state "${id}"`);
+    const frame = { ...this.sourceFrame(source), declared: { ...declarationsOf(source.automation), states: new Map() } };
+    return this.value(frame, declaration.step.initial, `${declaration.path}/initial`, type);
+  }
+
+  // ---- execution ----
+
+  charge(frame: Frame, path: string, steps: number): void {
+    if (!Number.isInteger(steps) || steps < 0) this.fail(frame, path, 'handler', `Invalid step charge ${steps}`);
+    this.executed += steps;
+    if (this.executed > MAX_EXPANDED_STEPS)
+      this.fail(frame, path, 'limit', `Workflow executed more than ${MAX_EXPANDED_STEPS} steps`);
+  }
+
+  async steps(frame: Frame, steps: readonly Step[], path: string): Promise<void> {
+    if (frame.depth > MAX_WORKFLOW_DEPTH) this.fail(frame, path, 'limit', `Workflow depth exceeds ${MAX_WORKFLOW_DEPTH}`);
+    if (!Array.isArray(steps)) this.fail(frame, path, 'value', 'Expected an ordered list of steps');
+    for (const [i, step] of steps.entries()) await this.step(frame, step, `${path}/${i}`);
+  }
+
+  private bind(frame: Frame, step: Step, path: string, output: RuntimeValue | undefined): void {
+    const name = 'as' in step ? step.as : undefined;
+    if (name === undefined) return;
+    if (output === undefined) this.fail(frame, `${path}/as`, 'output', `${step.type} does not return a value`);
+    if (frame.results.has(name)) this.fail(frame, `${path}/as`, 'duplicate', `Binding "results.${name}" already exists`);
+    frame.results.set(name, output);
+  }
+
+  emit(operation: Operation): void {
+    this.operations.push(operation);
+  }
+
+  private async step(frame: Frame, step: Step, path: string): Promise<void> {
+    this.charge(frame, path, 1);
+    if (typeof step !== 'object' || step === null || typeof step.type !== 'string')
+      this.fail(frame, path, 'value', 'Expected a step object with a type');
+    const problem = contextProblem(step, frame.trigger, frame.source.inventory === true);
+    if (problem) this.fail(frame, path, 'context', problem);
+    const output = await this.perform(frame, step, path);
+    this.bind(frame, step, path, output);
+  }
+
+  private async perform(frame: Frame, step: Step, path: string): Promise<RuntimeValue | undefined> {
+    switch (step.type) {
+      case 'resource': case 'counter': case 'state':
+        if (frame.template || frame.depth !== 1)
+          this.fail(frame, path, 'declaration', 'Declarations belong directly in an unconditional passive rule');
+        return undefined;
+      case 'setState': return this.setState(frame, step, path);
+      case 'spend': return this.spend(frame, step, path);
+      case 'change': return this.change(frame, step, path);
+      case 'changeFear': return this.changeFear(frame, step, path);
+      case 'use': return this.use(frame, step, path);
+      case 'consumeItem': return this.consumeItem(frame, step, path);
+      case 'roll': {
+        const roll = this.rollDice(frame, step.dice, `${path}/dice`, 'plain', 'dice');
+        this.emit({ type: 'roll', ...step.label !== undefined && { label: step.label }, roll: toJson(roll) });
+        return roll;
+      }
+      case 'chatRoll': {
+        const roll = this.rollDice(frame, step.dice, `${path}/dice`, 'plain', 'dice');
+        this.emit({ type: 'chatRoll', label: step.label, roll: toJson(roll) });
+        return roll.data.total;
+      }
+      case 'table': return this.table(frame, step, path);
+      case 'damageRoll': {
+        const proficiency = step.proficiency ? this.actorSnapshot(frame, this.ctx.actor, path).stats.proficiency : 1;
+        const roll = this.rollDice(frame, step.dice, `${path}/dice`, 'damage', 'damage', proficiency);
+        this.emit({ type: 'damageRoll', ...step.damageType !== undefined && { damageType: step.damageType }, roll: toJson(roll) });
+        return roll;
+      }
+      case 'editDice': return this.editDice(frame, step, path);
+      case 'requestRoll': return this.requestRoll(frame, step, path);
+      case 'requestAmount': return this.requestAmount(frame, step, path);
+      case 'choose': return this.choose(frame, step, path);
+      case 'selectTargets': return this.selectTargets(frame, step, path);
+      case 'selectEntities': return this.selectEntities(frame, step, path);
+      case 'let': return this.value(frame, step.value, `${path}/value`);
+      case 'branch': {
+        const condition = this.boolean(frame, step.condition, `${path}/condition`);
+        if (condition) await this.steps(child(frame), step.then, `${path}/then`);
+        else if (step.else) await this.steps(child(frame), step.else, `${path}/else`);
+        return undefined;
+      }
+      case 'forEach': return this.forEach(frame, step, path);
+      case 'call': return this.call(frame, step, path);
+      case 'handler': return this.handler(frame, step, path);
+      case 'applyEffect': return this.applyEffect(frame, step, path);
+      case 'removeEffect': return this.removeEffect(frame, step, path);
+      case 'createEntity': return this.createEntity(frame, step, path);
+      case 'updateEntity': return this.updateEntity(frame, step, path);
+      case 'removeEntity': return this.removeEntity(frame, step, path);
+      case 'setMode': return this.setMode(frame, step, path);
+      case 'clearMode': return this.clearMode(frame, step, path);
+      case 'report': return this.report(frame, step, path);
+      default: return this.declarative(frame, step, path);
+    }
+  }
+
+  /** Steps whose effect is owned by the roll, damage, rest or passive pipeline: emitted with evaluated values. */
+  private declarative(frame: Frame, step: Step, path: string): undefined {
+    const dice = (value: Dice, at: string) => ({ count: this.integer(frame, value.count, `${at}/count`, 0, MAX_DICE),
+      sides: this.integer(frame, value.sides, `${at}/sides`, 1, MAX_SIDES),
+      ...value.bonus !== undefined && { bonus: this.number(frame, value.bonus, `${at}/bonus`) } });
+    const number = (field: string, value: NumberValue | undefined) =>
+      value === undefined ? {} : { [field]: this.number(frame, value, `${path}/${field}`) };
+    const source = frame.source.key;
+    switch (step.type) {
+      case 'modify': this.emit({ type: 'modify', source, stat: step.stat, value: this.number(frame, step.value, `${path}/value`) }); break;
+      case 'grant': this.emit({ type: 'grant', source, stat: step.stat, lifetime: step.lifetime,
+        amount: this.number(frame, step.amount, `${path}/amount`) }); break;
+      case 'rollModifier': this.emit({ type: 'rollModifier', source, ...number('value', step.value),
+        ...step.dice && { dice: dice(step.dice, `${path}/dice`) } }); break;
+      case 'rollOutcome': this.emit({ type: 'rollOutcome', source, outcome: step.outcome }); break;
+      case 'rollDifficulty': this.emit({ type: 'rollDifficulty', source, value: this.number(frame, step.value, `${path}/value`) }); break;
+      case 'dualityDice': this.emit({ ...structuredClone(step) as unknown as Operation, source, ...number('value', step.value) }); break;
+      case 'adjustDamage': this.emit({ type: 'adjustDamage', source, operation: step.operation, ...number('amount', step.amount) }); break;
+      case 'damageRules': this.emit({ ...structuredClone(step) as unknown as Operation, source,
+        ...number('extraDice', step.extraDice), ...number('dropLowest', step.dropLowest) }); break;
+      case 'weaponProfile': this.emit({ ...structuredClone(step) as unknown as Operation, source, damage: dice(step.damage, `${path}/damage`) }); break;
+      case 'reloading': this.emit({ ...structuredClone(step) as unknown as Operation, source, dice: dice(step.dice, `${path}/dice`) }); break;
+      case 'weaponRestriction': case 'attach': case 'restConfig': case 'deathMove':
+        this.emit({ ...structuredClone(step) as unknown as Operation, source }); break;
+      default: this.fail(frame, path, 'unsupported', `Unsupported step type "${(step as { type: unknown }).type}"`);
+    }
+    return undefined;
+  }
+
+  // ---- resources, counters, state and inventory ----
+
+  actorSnapshot(frame: Frame, id: string, path: string): ActorSnapshot {
+    return Object.hasOwn(this.staged.actors, id) ? this.staged.actors[id]
+      : this.fail(frame, path, 'reference', `Actor "${id}" is not available`);
+  }
+
+  private handle(frame: Frame, ref: ResourceRef, path: string, target?: RuntimeValue): ResourceHandle {
+    if (target !== undefined) {
+      if (!(target instanceof ActorRef)) this.fail(frame, path, 'type', `Expected an actor target, got ${describe(target)}`);
+      if (!('track' in ref)) this.fail(frame, path, 'resource', 'Cross-actor changes require an explicit core track');
+      return new ResourceHandle(target.id, { track: ref.track });
+    }
+    if ('track' in ref) return new ResourceHandle(this.ctx.actor, { track: ref.track });
+    if ('resource' in ref) return this.at(frame, path, () => this.env(frame).resource(ref.resource));
+    return this.value(frame, ref, path, 'resource') as ResourceHandle;
+  }
+
+  /** Reads a handle as `{current, max}` where `current` counts what the pool holds (marks for HP/Stress/Armor). */
+  private pool(frame: Frame, handle: ResourceHandle, path: string): { current: number; max?: number; marks: boolean; source?: RuntimeSource } {
+    const target = handle.target;
+    if ('track' in target) {
+      const actor = this.actorSnapshot(frame, handle.actor, path);
+      if (target.track === 'hope') return { current: actor.tracks.hope.current, max: actor.tracks.hope.max, marks: false };
+      const track = actor.tracks[target.track];
+      return { current: track.marked, max: track.max, marks: true };
+    }
+    if (handle.actor !== this.ctx.actor)
+      this.fail(frame, path, 'resource', 'Source-local resources of another actor cannot be changed by this workflow');
+    const source = this.sourceOf(frame, target.source, path);
+    return this.at(frame, path, () => ({ current: this.resourceValue(source, target.resource),
+      max: this.resourceMax(source, target.resource), marks: false, source }));
+  }
+
+  private write(frame: Frame, handle: ResourceHandle, path: string, value: number, source?: RuntimeSource): void {
+    const target = handle.target;
+    if ('track' in target) {
+      const actor = this.staged.actors[handle.actor];
+      if (target.track === 'hope') actor.tracks.hope.current = value;
+      else actor.tracks[target.track].marked = value;
+    } else this.writeSlot(source!, frame, path, 'resources', target.resource, value);
+  }
+
+  private amount(frame: Frame, value: NumberValue, path: string): number {
+    return this.integer(frame, value, path, 0);
+  }
+
+  private async spend(frame: Frame, step: Extract<Step, { type: 'spend' }>, path: string): Promise<undefined> {
+    const handle = this.handle(frame, step.resource, `${path}/resource`);
+    const amount = this.amount(frame, step.amount, `${path}/amount`);
+    const pool = this.pool(frame, handle, `${path}/resource`);
+    const next = pool.marks ? pool.current + amount : pool.current - amount;
+    if (pool.marks ? next > pool.max! : next < 0)
+      this.fail(frame, path, 'unpayable', `Cannot pay ${amount} ${handle.id}: ${pool.marks
+        ? `only ${pool.max! - pool.current} unmarked` : `only ${pool.current} available`}`);
+    this.write(frame, handle, path, next, pool.source);
+    this.emit({ type: 'spend', resource: toJson(handle), amount, before: pool.current, after: next });
+    return undefined;
+  }
+
+  private async change(frame: Frame, step: Extract<Step, { type: 'change' }>, path: string): Promise<number> {
+    const target = step.target ? this.value(frame, step.target, `${path}/target`, 'actor') : undefined;
+    const handle = this.handle(frame, step.resource, `${path}/resource`, target);
+    const pool = this.pool(frame, handle, `${path}/resource`);
+    const track = 'track' in handle.target ? handle.target.track : undefined;
+    const operation = step.operation;
+    if (operation === 'gain' && pool.marks || operation === 'mark' && track === 'hope')
+      this.fail(frame, `${path}/operation`, 'resource', 'Gain Hope or custom points; mark HP, Stress or Armor');
+    // Marking a custom pool subtracts from it, exactly like clearing.
+    const lowers = operation === 'clear' || operation === 'mark' && !pool.marks;
+    const room = pool.max === undefined ? Number.MAX_SAFE_INTEGER : Math.max(0, pool.max - pool.current);
+    let amount: number;
+    if (step.amount === 'all') {
+      if (operation !== 'clear' && operation !== 'mark') this.fail(frame, `${path}/amount`, 'amount', '"all" is only defined for clear or mark');
+      if (!lowers && pool.max === undefined) this.fail(frame, `${path}/amount`, 'amount', 'Cannot mark "all" of an uncapped pool');
+      amount = lowers ? pool.current : room;
+    } else amount = this.amount(frame, step.amount, `${path}/amount`);
+    let next: number;
+    if (operation === 'set') {
+      if (pool.max !== undefined && amount > pool.max)
+        this.fail(frame, `${path}/amount`, 'range', `Cannot set ${handle.id} to ${amount}; the maximum is ${pool.max}`);
+      next = amount;
+    } else next = lowers ? pool.current - Math.min(amount, pool.current) : pool.current + Math.min(amount, room);
+    this.write(frame, handle, path, next, pool.source);
+    const actual = Math.abs(next - pool.current);
+    this.emit({ type: 'change', resource: toJson(handle), operation, requested: amount, amount: actual, before: pool.current, after: next });
+    return actual;
+  }
+
+  private async changeFear(frame: Frame, step: Extract<Step, { type: 'changeFear' }>, path: string): Promise<undefined> {
+    const amount = this.amount(frame, step.amount, `${path}/amount`);
+    const fear = this.staged.fear;
+    const before = fear.value;
+    if (step.operation === 'set' && amount > fear.max)
+      this.fail(frame, `${path}/amount`, 'range', `Cannot set Fear to ${amount}; the maximum is ${fear.max}`);
+    fear.value = step.operation === 'set' ? amount : step.operation === 'gain'
+      ? Math.min(fear.max, before + amount) : Math.max(0, before - amount);
+    this.emit({ type: 'changeFear', operation: step.operation, requested: amount, before, after: fear.value });
+    return undefined;
+  }
+
+  private async use(frame: Frame, step: Extract<Step, { type: 'use' }>, path: string): Promise<undefined> {
+    const declaration = frame.declared?.counters.get(step.counter);
+    if (!declaration) return this.fail(frame, `${path}/counter`, 'reference', `Undeclared counter "${step.counter}"`);
+    const declarationFrame = { ...this.sourceFrame(frame.source), trigger: undefined };
+    const max = this.integer(declarationFrame, declaration.step.max, `${declaration.path}/max`, 0);
+    const used = this.staged.sources[frame.source.key]?.counters?.[step.counter]?.used ?? 0;
+    if (used >= max) this.fail(frame, path, 'exhausted', `"${step.counter}" has no uses left (${used} of ${max} used)`);
+    this.writeSlot(frame.source, frame, path, 'counters', step.counter, { used: used + 1, per: declaration.step.per });
+    this.emit({ type: 'use', source: frame.source.key, counter: step.counter, used: used + 1, max });
+    return undefined;
+  }
+
+  private async consumeItem(frame: Frame, step: Extract<Step, { type: 'consumeItem' }>, path: string): Promise<undefined> {
+    const amount = this.integer(frame, step.amount, `${path}/amount`, 1);
+    const key = frame.source.key;
+    const quantity = this.staged.quantities[key];
+    if (quantity === undefined) this.fail(frame, path, 'inventory', `No quantity is known for "${frame.source.name}"`);
+    if (amount > quantity) this.fail(frame, `${path}/amount`, 'inventory', `Cannot consume ${amount}; only ${quantity} left`);
+    this.staged.quantities[key] = quantity - amount;
+    this.emit({ type: 'consumeItem', source: key, amount, before: quantity, after: quantity - amount });
+    return undefined;
+  }
+
+  private async setState(frame: Frame, step: Extract<Step, { type: 'setState' }>, path: string): Promise<undefined> {
+    const declaration = frame.declared?.states.get(step.state);
+    if (!declaration) return this.fail(frame, `${path}/state`, 'reference', `Undeclared state "${step.state}"`);
+    const value = this.value(frame, step.value, `${path}/value`, storable(declaration.step.valueType));
+    const items = Array.isArray(value) ? value as readonly RuntimeValue[] : [value];
+    if (items.some(item => typeof item === 'string' && item.length > MAX_STATE_STRING))
+      this.fail(frame, `${path}/value`, 'range', `State strings hold at most ${MAX_STATE_STRING} characters`);
+    const stored = (Array.isArray(value) ? [...value] : value) as StateValue;
+    this.writeSlot(frame.source, frame, path, 'state', step.state, stored);
+    this.emit({ type: 'setState', source: frame.source.key, state: step.state, value: stored as JsonValue });
+    return undefined;
+  }
+
+  // ---- dice ----
+
+  private die(frame: Frame, sides: number, path: string): number {
+    const face = (this.ctx.rollDie ?? cryptoDie)(sides);
+    if (!Number.isInteger(face) || face < 1 || face > sides)
+      this.fail(frame, path, 'dice', `The die roller returned ${face} for a d${sides}`);
+    return face;
+  }
+
+  private nextRoll(): string {
+    return `roll-${++this.rolls}`;
+  }
+
+  rollDice(frame: Frame, dice: Dice, path: string, kind: string, pool: string, multiplier = 1): RollRef {
+    const count = this.integer(frame, dice.count, `${path}/count`, 0, MAX_DICE) * multiplier;
+    if (!Number.isInteger(count) || count < 0 || count > MAX_DICE)
+      this.fail(frame, `${path}/count`, 'limit', `A roll uses at most ${MAX_DICE} dice, got ${count}`);
+    const sides = this.integer(frame, dice.sides, `${path}/sides`, 2, MAX_SIDES);
+    const bonus = dice.bonus === undefined ? 0 : this.number(frame, dice.bonus, `${path}/bonus`);
+    const faces: RollDie[] = Array.from({ length: count }, () =>
+      ({ face: this.die(frame, sides, path), sides, kept: true, source: frame.source.name, pool }));
+    const total = faces.reduce((sum, die) => sum + die.face, bonus);
+    return new RollRef(this.nextRoll(), { kind, tags: kind === 'damage' ? ['damage'] : [], weapon: false, magic: false,
+      ...NO_ROLL_IDENTITY, total,
+      hasDuality: false, hope: 0, fear: 0, critical: false, outcome: '', successKnown: false, success: false, difficulty: 0, dice: faces });
+  }
+
+  private async table(frame: Frame, step: Extract<Step, { type: 'table' }>, path: string): Promise<number> {
+    const roll = this.rollDice(frame, step.dice, `${path}/dice`, 'plain', 'dice');
+    const total = roll.data.total;
+    const index = step.outcomes.findIndex(outcome => total >= outcome.min && total <= (outcome.max ?? outcome.min));
+    if (index < 0) this.fail(frame, `${path}/outcomes`, 'table', `No table outcome covers the result ${total}`);
+    const outcome = step.outcomes[index];
+    this.emit({ type: 'table', roll: toJson(roll), outcome: index, text: outcome.text });
+    if (outcome.steps) await this.steps(child(frame), outcome.steps, `${path}/outcomes/${index}/steps`);
+    return total;
+  }
+
+  private async editDice(frame: Frame, step: Extract<Step, { type: 'editDice' }>, path: string): Promise<RollRef> {
+    const roll = this.value(frame, step.roll, `${path}/roll`, 'roll') as RollRef;
+    const before = roll.data;
+    const dice = before.dice.map((die, i) => {
+      const scoped = child(frame, { die: record({ face: die.face, sides: die.sides, kept: die.kept, source: die.source, pool: die.pool }) });
+      scoped.depth = frame.depth;
+      if (!this.boolean(scoped, step.where, `${path}/where`)) return die;
+      if (die.pool === 'hope' || die.pool === 'fear')
+        this.fail(frame, `${path}/where`, 'dice', `Die ${i} is the ${die.pool === 'hope' ? 'Hope' : 'Fear'} die; edit Duality dice with dualityDice`);
+      switch (step.operation) {
+        case 'reroll': return { ...die, face: this.die(frame, die.sides, path) };
+        case 'double': return { ...die, face: die.face * 2 };
+        case 'remove': return { ...die, kept: false };
+        case 'set': {
+          if (step.value === undefined) return this.fail(frame, `${path}/value`, 'value', 'Setting a die requires a value');
+          return { ...die, face: this.integer(scoped, step.value, `${path}/value`, 1, die.sides) };
+        }
+        default: return this.fail(frame, `${path}/operation`, 'unsupported', `Unsupported dice operation "${String(step.operation)}"`);
+      }
+    });
+    const kept = (list: readonly RollDie[]) => list.reduce((sum, die) => sum + (die.kept ? die.face : 0), 0);
+    const total = before.total - kept(before.dice) + kept(dice);
+    const edited = new RollRef(this.nextRoll(), { ...before, tags: [...before.tags], dice, total });
+    this.emit({ type: 'editDice', operation: step.operation, from: roll.id, roll: toJson(edited) });
+    return edited;
+  }
+
+  // ---- interactions ----
+
+  private provider<K extends keyof Interactions>(frame: Frame, name: K, path: string): NonNullable<Interactions[K]> {
+    const provider = this.ctx.interactions?.[name];
+    return provider ? provider.bind(this.ctx.interactions) as NonNullable<Interactions[K]>
+      : this.fail(frame, path, 'interaction', `This workflow needs a "${name}" interaction, but none is available here`);
+  }
+
+  private async answer<T>(path: string, pending: Answer<T>): Promise<T> {
+    const result = await pending;
+    if (result === CANCELLED) throw new Cancelled(path);
+    return result as T;
+  }
+
+  /** Evaluates min/max selection bounds; an expression maximum must stay within its declared maxLimit. */
+  private bounds(frame: Frame, step: { min: NumberValue; max: NumberValue; maxLimit?: number }, path: string): { min: number; max: number } {
+    const min = this.integer(frame, step.min, `${path}/min`, 0);
+    const max = this.integer(frame, step.max, `${path}/max`, 0);
+    if (typeof step.max !== 'number' && step.maxLimit !== undefined && max > step.maxLimit)
+      this.fail(frame, `${path}/max`, 'limit', `The maximum ${max} exceeds the declared maxLimit ${step.maxLimit}`);
+    if (min > max) this.fail(frame, `${path}/min`, 'range', `The minimum ${min} exceeds the maximum ${max}`);
+    return { min, max };
+  }
+
+  /** Checks a selection answer: distinct known IDs, count within bounds. */
+  private selection(frame: Frame, answer: unknown, known: readonly string[], min: number, max: number, path: string): string[] {
+    if (!Array.isArray(answer) || answer.some(id => typeof id !== 'string'))
+      this.fail(frame, path, 'interaction', 'The selection must be a list of IDs');
+    const ids = answer as string[];
+    if (new Set(ids).size !== ids.length) this.fail(frame, path, 'interaction', 'The selection contains duplicates');
+    const unknown = ids.find(id => !known.includes(id));
+    if (unknown !== undefined) this.fail(frame, path, 'interaction', `"${unknown}" is not an available option`);
+    if (ids.length < min || ids.length > max)
+      this.fail(frame, path, 'interaction', `Select ${min === max ? min : `${min} to ${max}`}, got ${ids.length}`);
+    return ids;
+  }
+
+  private available(frame: Frame, count: number, min: number, what: string, path: string): void {
+    if (count < min) this.fail(frame, path, 'unavailable', `At least ${min} ${what} required, but only ${count} available`);
+  }
+
+  private async choose(frame: Frame, step: Extract<Step, { type: 'choose' }>, path: string): Promise<RuntimeValue> {
+    const options: { id: string; label: string }[] = [];
+    if (step.options) {
+      step.options.forEach((option, j) => {
+        if (option.condition === undefined || this.boolean(frame, option.condition, `${path}/options/${j}/condition`))
+          options.push({ id: option.id, label: option.label });
+      });
+    } else if (step.optionsFrom) {
+      const from = step.optionsFrom;
+      const items = this.value(frame, from.collection, `${path}/optionsFrom/collection`);
+      if (!Array.isArray(items)) this.fail(frame, `${path}/optionsFrom/collection`, 'type', `Expected a collection, got ${describe(items)}`);
+      if (frame.locals.has(from.item)) this.fail(frame, `${path}/optionsFrom/item`, 'duplicate', `"locals.${from.item}" already exists`);
+      for (const item of items as readonly RuntimeValue[]) {
+        const scoped = child(frame);
+        scoped.depth = frame.depth;
+        scoped.locals.set(from.item, item);
+        if (from.condition !== undefined && !this.boolean(scoped, from.condition, `${path}/optionsFrom/condition`)) continue;
+        const id = this.value(scoped, from.id, `${path}/optionsFrom/id`, 'string') as string;
+        if (options.some(option => option.id === id)) this.fail(frame, `${path}/optionsFrom/id`, 'duplicate', `Duplicate choice "${id}"`);
+        options.push({ id, label: this.value(scoped, from.label, `${path}/optionsFrom/label`, 'string') as string });
+      }
+    } else this.fail(frame, path, 'choice', 'A choice requires options or optionsFrom');
+    const { min, max } = this.bounds(frame, step, path);
+    this.available(frame, options.length, min, 'options are', path);
+    const limit = Math.min(max, options.length);
+    if (limit === 0) return Object.freeze([]);
+    const answer = await this.answer(path, this.provider(frame, 'choose', path)({ prompt: step.prompt, options, min, max: limit }));
+    return Object.freeze(this.selection(frame, answer, options.map(option => option.id), min, limit, path));
+  }
+
+  private async selectTargets(frame: Frame, step: Extract<Step, { type: 'selectTargets' }>, path: string): Promise<RuntimeValue> {
+    const candidates: ActorSnapshot[] = [];
+    for (const actor of Object.values(this.staged.actors)) {
+      if (step.from === 'connectedParty' && actor.connected !== true && actor.id !== this.ctx.actor) continue;
+      if (actor.id === this.ctx.actor && !step.includeSelf) continue;
+      if (step.filter !== undefined) {
+        const scoped = child(frame, { candidate: new ActorRef(actor.id) });
+        scoped.depth = frame.depth;
+        if (!this.boolean(scoped, step.filter, `${path}/filter`)) continue;
+      }
+      candidates.push(actor);
+    }
+    const { min, max } = this.bounds(frame, step, path);
+    this.available(frame, candidates.length, min, 'targets are', path);
+    const limit = Math.min(max, candidates.length);
+    if (limit === 0) return Object.freeze([]);
+    const answer = await this.answer(path, this.provider(frame, 'selectTargets', path)({ prompt: step.prompt,
+      candidates: candidates.map(actor => ({ id: actor.id, name: actor.name })), min, max: limit }));
+    return Object.freeze(this.selection(frame, answer, candidates.map(actor => actor.id), min, limit, path).map(id => new ActorRef(id)));
+  }
+
+  private async selectEntities(frame: Frame, step: Extract<Step, { type: 'selectEntities' }>, path: string): Promise<RuntimeValue> {
+    if (!frame.declared?.entities.has(step.kind))
+      this.fail(frame, `${path}/kind`, 'reference', `This source creates no "${step.kind}" entities`);
+    const candidates: EntityState[] = [];
+    for (const entity of this.staged.sources[frame.source.key]?.entities ?? []) {
+      if (entity.kind !== step.kind) continue;
+      if (step.filter !== undefined) {
+        const scoped = child(frame, { candidate: new EntityRef(frame.source.key, entity.id) });
+        scoped.depth = frame.depth;
+        if (!this.boolean(scoped, step.filter, `${path}/filter`)) continue;
+      }
+      candidates.push(entity);
+    }
+    const { min, max } = this.bounds(frame, step, path);
+    this.available(frame, candidates.length, min, `"${step.kind}" entities are`, path);
+    const limit = Math.min(max, candidates.length);
+    if (limit === 0) return Object.freeze([]);
+    const answer = await this.answer(path, this.provider(frame, 'selectEntities', path)({ prompt: step.prompt,
+      candidates: candidates.map(entity => ({ id: entity.id, kind: entity.kind, name: entity.name })), min, max: limit }));
+    return Object.freeze(this.selection(frame, answer, candidates.map(entity => entity.id), min, limit, path)
+      .map(id => new EntityRef(frame.source.key, id)));
+  }
+
+  private async requestAmount(frame: Frame, step: Extract<Step, { type: 'requestAmount' }>, path: string): Promise<number> {
+    const { min, max } = this.bounds(frame, step, path);
+    const answer = await this.answer(path, this.provider(frame, 'requestAmount', path)({ prompt: step.prompt, min, max }));
+    if (typeof answer !== 'number' || !Number.isInteger(answer) || answer < min || answer > max)
+      this.fail(frame, path, 'interaction', `Enter a whole number from ${min} to ${max}`);
+    return answer;
+  }
+
+  private async requestRoll(frame: Frame, step: Extract<Step, { type: 'requestRoll' }>, path: string): Promise<RollRef> {
+    const trait = step.trait === undefined ? undefined
+      : typeof step.trait === 'string' ? step.trait : this.value(frame, step.trait, `${path}/trait`, 'string') as string;
+    const difficulty = step.difficulty === undefined ? undefined : this.number(frame, step.difficulty, `${path}/difficulty`);
+    const answer = await this.answer(path, this.provider(frame, 'requestRoll', path)({ ...trait !== undefined && { trait },
+      attack: step.attack === true, reaction: step.reaction === true, ...difficulty !== undefined && { difficulty } }));
+    const roll = this.at(frame, path, () => checkRollData(answer, 'Requested roll'));
+    const ref = new RollRef(this.nextRoll(), roll);
+    this.emit({ type: 'requestRoll', roll: toJson(ref) });
+    return ref;
+  }
+
+  // ---- composition ----
+
+  private async forEach(frame: Frame, step: Extract<Step, { type: 'forEach' }>, path: string): Promise<RuntimeValue | undefined> {
+    const items = this.value(frame, step.collection, `${path}/collection`);
+    if (!Array.isArray(items)) this.fail(frame, `${path}/collection`, 'type', `Expected a collection, got ${describe(items)}`);
+    const list = items as readonly RuntimeValue[];
+    if (!Number.isInteger(step.maxIterations) || step.maxIterations < 1 || step.maxIterations > MAX_RUNTIME_ITEMS)
+      this.fail(frame, `${path}/maxIterations`, 'limit', `maxIterations must be 1-${MAX_RUNTIME_ITEMS}`);
+    if (list.length > step.maxIterations)
+      this.fail(frame, `${path}/collection`, 'limit', `The collection has ${list.length} items, more than maxIterations ${step.maxIterations}`);
+    if (frame.locals.has(step.item)) this.fail(frame, `${path}/item`, 'duplicate', `"locals.${step.item}" already exists`);
+    if ((step.collect === undefined) !== (step.as === undefined))
+      this.fail(frame, path, 'collect', 'collect and as must be used together');
+    const collected: RuntimeValue[] = [];
+    for (const item of list) {
+      const body = child(frame);
+      body.locals.set(step.item, item);
+      await this.steps(body, step.steps, `${path}/steps`);
+      if (step.collect !== undefined) collected.push(this.value(body, step.collect, `${path}/collect`));
+    }
+    return step.collect === undefined ? undefined : Object.freeze(collected);
+  }
+
+  /** Evaluates arguments against exact parameters; omitted optionals become absent. */
+  private arguments(frame: Frame, args: Record<string, Value>, parameters: Record<string, ValueType>, path: string,
+    what: string): Record<string, RuntimeValue> {
+    if (typeof args !== 'object' || args === null || Array.isArray(args)) this.fail(frame, path, 'argument', 'Arguments must be an object');
+    const unknown = Object.keys(args).find(key => !Object.hasOwn(parameters, key));
+    if (unknown !== undefined) this.fail(frame, `${path}/${unknown}`, 'argument', `${what} has no parameter "${unknown}"`);
+    const out: Record<string, RuntimeValue> = {};
+    for (const [name, type] of Object.entries(parameters)) {
+      if (!Object.hasOwn(args, name)) {
+        if (typeof type === 'object' && 'optional' in type) { out[name] = ABSENT; continue; }
+        this.fail(frame, `${path}/${name}`, 'argument', `Missing argument "${name}" for ${what}`);
+      }
+      out[name] = this.at(frame, `${path}/${name}`, () =>
+        adapt(evaluateValue(args[name], this.env(frame), type), type, `Argument "${name}"`));
+    }
+    return out;
+  }
+
+  private async call(frame: Frame, step: Extract<Step, { type: 'call' }>, path: string): Promise<RuntimeValue | undefined> {
+    const template = this.templates.get(step.template);
+    if (!template) return this.fail(frame, `${path}/template`, 'reference', `Unknown template "${step.template}"`);
+    if (frame.calls.includes(template.id))
+      this.fail(frame, `${path}/template`, 'cycle', `Template cycle: ${[...frame.calls, template.id].join(' -> ')}`);
+    const params = this.arguments(frame, step.args, template.parameters, `${path}/args`, `template "${template.id}"`);
+    const inner: Frame = { source: frame.source, template: template.id, params, results: new Map(), locals: new Map(),
+      trigger: frame.trigger, depth: frame.depth + 1, calls: [...frame.calls, template.id] };
+    const base = `/templates/${template.id}`;
+    await this.steps(inner, template.steps, `${base}/steps`);
+    if (!template.returns) return undefined;
+    return this.value(inner, template.returns.value, `${base}/returns/value`, template.returns.type);
+  }
+
+  private async handler(frame: Frame, step: Extract<Step, { type: 'handler' }>, path: string): Promise<RuntimeValue | undefined> {
+    const handlers = this.ctx.handlers ?? {};
+    if (!Object.hasOwn(handlers, step.handler))
+      return this.fail(frame, `${path}/handler`, 'handler', `No registered handler "${step.handler}"`);
+    const registered = handlers[step.handler];
+    const args = Object.freeze(this.arguments(frame, step.args, registered.signature.parameters, `${path}/args`, `handler "${step.handler}"`));
+    const api: HandlerApi = {
+      actor: this.ctx.actor,
+      source: { key: frame.source.key, id: frame.source.id, name: frame.source.name, category: frame.source.category },
+      emit: operation => {
+        if (typeof operation?.type !== 'string') this.fail(frame, path, 'handler', `Handler "${step.handler}" emitted an operation without a type`);
+        this.emit(structuredClone(operation) as Operation);
+      },
+      consume: steps => this.charge(frame, path, steps),
+    };
+    let output: RuntimeValue | undefined;
+    try { output = await registered.run(args, api); }
+    catch (error) {
+      if (error instanceof RuntimeFailure || error instanceof Cancelled) throw error;
+      this.fail(frame, path, 'handler', `Handler "${step.handler}" failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const type = registered.signature.output;
+    if (!type) {
+      if (output !== undefined) this.fail(frame, path, 'handler', `Handler "${step.handler}" returned a value but declares no output`);
+      return undefined;
+    }
+    if (output === undefined) this.fail(frame, path, 'handler', `Handler "${step.handler}" returned nothing; it declares an output`);
+    return this.at(frame, path, () => adapt(output!, type, `Handler "${step.handler}" output`));
+  }
+
+  // ---- effects, entities and modes ----
+
+  private effectsOf(frame: Frame, holder: string, path: string): { id: string; key: string; source?: string }[] {
+    if (holder.startsWith('entity:')) {
+      let list = this.entityEffects.get(holder);
+      if (!list) { list = []; this.entityEffects.set(holder, list); }
+      return list;
+    }
+    return this.actorSnapshot(frame, holder, path).effects;
+  }
+
+  private removeEffects(holder: string, list: { id: string; key: string; source?: string }[],
+    match: (effect: { id: string; key: string; source?: string }) => boolean, reason: string): void {
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (!match(list[i])) continue;
+      const [removed] = list.splice(i, 1);
+      this.emit({ type: 'removeEffect', holder, id: removed.id, key: removed.key, reason });
+    }
+  }
+
+  private newId(frame: Frame, path: string): string {
+    const id = this.ctx.createId ? this.ctx.createId() : globalThis.crypto.randomUUID();
+    if (typeof id !== 'string' || id.length < 1 || id.length > 300)
+      this.fail(frame, path, 'value', 'The effect ID provider must return 1-300 characters');
+    return id;
+  }
+
+  /** Applies an effect definition to a holder; bindings are evaluated now and become the effect's params. */
+  private apply(frame: Frame, effect: Effect, holder: string, path: string): EffectRef {
+    const bindings = Object.fromEntries(Object.entries(effect.bindings ?? {})
+      .map(([key, value]) => [key, toJson(this.value(frame, value, `${path}/bindings/${key}`))]));
+    const list = this.effectsOf(frame, holder, path);
+    if (effect.stacking === 'replaceKey') this.removeEffects(holder, list, other => other.key === effect.key, 'replaced');
+    else if (effect.stacking === 'replaceSource')
+      this.removeEffects(holder, list, other => other.key === effect.key && other.source === frame.source.key, 'replaced');
+    if (list.length >= MAX_RUNTIME_ITEMS) this.fail(frame, path, 'limit', `A holder carries at most ${MAX_RUNTIME_ITEMS} effects`);
+    const id = this.newId(frame, path);
+    list.push({ id, key: effect.key, source: frame.source.key });
+    const { bindings: _unused, ...definition } = structuredClone(effect);
+    this.emit({ type: 'applyEffect', holder, id, source: frame.source.key, effect: definition as unknown as JsonValue, params: bindings });
+    return new EffectRef(holder, id, effect.key);
+  }
+
+  private async applyEffect(frame: Frame, step: Extract<Step, { type: 'applyEffect' }>, path: string): Promise<EffectRef> {
+    let holder = this.ctx.actor;
+    if (step.target) {
+      const target = this.value(frame, step.target, `${path}/target`);
+      if (target instanceof ActorRef) holder = this.actorSnapshot(frame, target.id, `${path}/target`).id;
+      else if (target instanceof EntityRef) {
+        this.at(frame, `${path}/target`, () => this.entity(target));
+        holder = `entity:${target.source}/${target.id}`;
+      } else this.fail(frame, `${path}/target`, 'type', `Expected an actor or entity, got ${describe(target)}`);
+    }
+    return this.apply(frame, step.effect, holder, `${path}/effect`);
+  }
+
+  private async removeEffect(frame: Frame, step: Extract<Step, { type: 'removeEffect' }>, path: string): Promise<undefined> {
+    const target = step.target ? this.value(frame, step.target, `${path}/target`, 'actor') as ActorRef : new ActorRef(this.ctx.actor);
+    this.removeEffects(target.id, this.effectsOf(frame, target.id, `${path}/target`), effect => effect.key === step.key, 'removed');
+    return undefined;
+  }
+
+  private stats(frame: Frame, stats: Record<string, NumberValue>, path: string): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const [key, value] of Object.entries(stats)) {
+      if (!STAT_KEY.test(key)) this.fail(frame, `${path}/${key}`, 'value', `"${key}" is not a valid stat name`);
+      out[key] = this.number(frame, value, `${path}/${key}`);
+    }
+    return out;
+  }
+
+  private async createEntity(frame: Frame, step: Extract<Step, { type: 'createEntity' }>, path: string): Promise<EntityRef> {
+    if (!isLocalId(step.kind)) this.fail(frame, `${path}/kind`, 'value', `"${step.kind}" is not a valid entity kind`);
+    const name = typeof step.name === 'string' ? step.name.trim() : '';
+    if (!name || name.length > MAX_ENTITY_NAME) this.fail(frame, `${path}/name`, 'value', `Entity names are 1-${MAX_ENTITY_NAME} characters`);
+    const stats = this.stats(frame, step.stats, `${path}/stats`);
+    if (Object.keys(stats).length > MAX_ENTITY_STATS) this.fail(frame, `${path}/stats`, 'limit', `Entities hold at most ${MAX_ENTITY_STATS} stats`);
+    const state = this.sourceRecord(frame.source, frame, path);
+    const entities = state.entities ?? [];
+    if (entities.length >= MAX_STATE_ITEMS) this.fail(frame, path, 'limit', `A source holds at most ${MAX_STATE_ITEMS} entities`);
+    const prefix = `${step.kind}-`;
+    const next = 1 + entities.reduce((highest, entity) => {
+      const suffix = entity.id.startsWith(prefix) ? entity.id.slice(prefix.length) : '';
+      return /^\d{1,15}$/.test(suffix) ? Math.max(highest, Number(suffix)) : highest;
+    }, 0);
+    const id = `${prefix}${next}`;
+    if (!isLocalId(id)) this.fail(frame, `${path}/kind`, 'value', `The entity ID "${id}" is too long; use a shorter kind`);
+    entities.push({ id, kind: step.kind, name, stats });
+    state.entities = entities;
+    this.emit({ type: 'createEntity', source: frame.source.key, id, kind: step.kind, name, stats });
+    return new EntityRef(frame.source.key, id);
+  }
+
+  private owned(frame: Frame, value: Value, path: string): { entity: EntityState; source: RuntimeSource } {
+    const ref = this.value(frame, value, path, 'entity') as EntityRef;
+    const entity = this.at(frame, path, () => this.entity(ref));
+    const source = this.sourceOf(frame, ref.source, path);
+    this.sourceRecord(source, frame, path);
+    return { entity, source };
+  }
+
+  private async updateEntity(frame: Frame, step: Extract<Step, { type: 'updateEntity' }>, path: string): Promise<undefined> {
+    const { entity, source } = this.owned(frame, step.entity, `${path}/entity`);
+    const changes = this.stats(frame, step.stats, `${path}/stats`);
+    const stats = { ...entity.stats };
+    for (const [key, value] of Object.entries(changes)) {
+      if (step.operation === 'add') {
+        if (!Object.hasOwn(stats, key)) this.fail(frame, `${path}/stats/${key}`, 'reference', `Entity "${entity.id}" has no stat "${key}"`);
+        stats[key] += value;
+        if (!Number.isFinite(stats[key])) this.fail(frame, `${path}/stats/${key}`, 'number', 'Calculation produced a nonfinite number');
+      } else stats[key] = value;
+    }
+    if (Object.keys(stats).length > MAX_ENTITY_STATS) this.fail(frame, `${path}/stats`, 'limit', `Entities hold at most ${MAX_ENTITY_STATS} stats`);
+    entity.stats = stats;
+    this.emit({ type: 'updateEntity', source: source.key, id: entity.id, operation: step.operation, stats });
+    return undefined;
+  }
+
+  private async removeEntity(frame: Frame, step: Extract<Step, { type: 'removeEntity' }>, path: string): Promise<undefined> {
+    const { entity, source } = this.owned(frame, step.entity, `${path}/entity`);
+    const state = this.staged.sources[source.key];
+    state.entities = state.entities!.filter(other => other !== entity);
+    const holder = `entity:${source.key}/${entity.id}`;
+    const effects = this.entityEffects.get(holder);
+    if (effects) this.removeEffects(holder, effects, () => true, 'holder removed');
+    this.emit({ type: 'removeEntity', source: source.key, id: entity.id });
+    return undefined;
+  }
+
+  private dropMode(frame: Frame, group: string, path: string): void {
+    const current = this.staged.sources[frame.source.key]?.modes?.[group];
+    if (!current?.effect) return;
+    const effectId = current.effect;
+    this.removeEffects(this.ctx.actor, this.effectsOf(frame, this.ctx.actor, path), effect =>
+      effect.id === effectId, 'mode changed');
+  }
+
+  private async setMode(frame: Frame, step: Extract<Step, { type: 'setMode' }>, path: string): Promise<undefined> {
+    if (!frame.declared?.modes.has(step.group)) this.fail(frame, `${path}/group`, 'reference', `This source has no mode group "${step.group}"`);
+    if (!isLocalId(step.group)) this.fail(frame, `${path}/group`, 'value', `"${step.group}" is not a valid mode group`);
+    if (!isLocalId(step.mode)) this.fail(frame, `${path}/mode`, 'value', `"${step.mode}" is not a valid mode ID`);
+    this.dropMode(frame, step.group, path);
+    const effect = this.apply(frame, step.effect, this.ctx.actor, `${path}/effect`);
+    this.writeSlot(frame.source, frame, path, 'modes', step.group, { mode: step.mode, effect: effect.id });
+    this.emit({ type: 'setMode', source: frame.source.key, group: step.group, mode: step.mode, effect: effect.id });
+    return undefined;
+  }
+
+  private async clearMode(frame: Frame, step: Extract<Step, { type: 'clearMode' }>, path: string): Promise<undefined> {
+    if (!frame.declared?.modes.has(step.group)) this.fail(frame, `${path}/group`, 'reference', `This source has no mode group "${step.group}"`);
+    const modes = this.staged.sources[frame.source.key]?.modes;
+    if (!modes || !Object.hasOwn(modes, step.group)) return undefined;
+    this.dropMode(frame, step.group, path);
+    this.sourceRecord(frame.source, frame, path);
+    delete modes[step.group];
+    this.emit({ type: 'clearMode', source: frame.source.key, group: step.group });
+    return undefined;
+  }
+
+  private async report(frame: Frame, step: Extract<Step, { type: 'report' }>, path: string): Promise<undefined> {
+    const values: Record<string, string> = {};
+    for (const [key, value] of Object.entries(step.values ?? {})) {
+      const result = this.value(frame, value, `${path}/values/${key}`);
+      if (typeof result !== 'number' && typeof result !== 'string' && typeof result !== 'boolean')
+        this.fail(frame, `${path}/values/${key}`, 'type', `Report values must be numbers, strings or booleans, got ${describe(result)}`);
+      values[key] = String(result);
+    }
+    const missing = templatePlaceholders(step.text).find(name => !Object.hasOwn(values, name));
+    if (missing !== undefined) this.fail(frame, `${path}/text`, 'text', `Missing report value "{${missing}}"`);
+    const text = formatText(step.text, values);
+    this.reports.push(text);
+    this.emit({ type: 'report', source: frame.source.key, text });
+    return undefined;
+  }
+}
+
+// ---- triggers and events ----
+
+/** Converts event JSON to typed runtime values, rejecting missing, extra or mistyped fields. */
+function fromJson(value: unknown, type: ValueType, where: string): RuntimeValue {
+  if (type === 'roll') return new RollRef('event-roll', checkRollData(value, where));
+  if (typeof type === 'object' && 'object' in type) {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new EvaluationError('value', `${where}: expected an object`);
+    const fields = value as Record<string, unknown>;
+    const extra = Object.keys(fields).find(key => !Object.hasOwn(type.object, key));
+    if (extra !== undefined) throw new EvaluationError('value', `${where}: unknown field "${extra}"`);
+    return record(Object.fromEntries(Object.entries(type.object).map(([key, child]) => {
+      if (!Object.hasOwn(fields, key)) throw new EvaluationError('value', `${where}: missing field "${key}"`);
+      return [key, fromJson(fields[key], child, `${where}.${key}`)];
+    })));
+  }
+  return adapt(value as RuntimeValue, type, where);
+}
+
+/** The typed `event` scope of a rule, or undefined when the trigger has none. */
+export function eventValue(trigger: Trigger, event: RuntimeEvent | undefined): RuntimeValue | undefined {
+  if (trigger.type === 'roll') {
+    if (!event || !Object.hasOwn(event, 'roll')) throw new EvaluationError('value', 'Roll rules require event data {roll}');
+    const extra = Object.keys(event).find(key => key !== 'roll');
+    if (extra !== undefined) throw new EvaluationError('value', `Event: unknown field "${extra}"`);
+    return record({ roll: trigger.phase === 'before' ? rollContextRecord(checkRollContext(event.roll, 'event.roll'))
+      : new RollRef('event-roll', checkRollData(event.roll, 'event.roll')) });
+  }
+  const type = trigger.type === 'event' ? eventScope(trigger.event) : undefined;
+  if (!type) {
+    if (event !== undefined && Object.keys(event).length)
+      throw new EvaluationError('value', `This ${trigger.type === 'event' ? `"${trigger.event}" event` : `${trigger.type} rule`} takes no event data`);
+    return undefined;
+  }
+  return fromJson(event ?? {}, type, 'event');
+}
+
+export interface RollMeta {
+  /** Actor who makes the roll. */
+  actor: string;
+  /** Weapon used, when the roll is a weapon attack or weapon damage roll. */
+  weapon?: { slot: 'primary' | 'secondary'; source?: string };
+}
+
+/** Whether a roll trigger applies to a roll made by `meta.actor`, for a source held by `holder`. */
+export function rollMatches(trigger: Trigger, roll: Pick<RollContextData, 'kind' | 'tags'>, meta: RollMeta, holder: string, sourceKey: string): boolean {
+  if (trigger.type !== 'roll') return false;
+  const tags = roll.tags;
+  const on = trigger.on;
+  const target = on === 'any' ? true
+    : on === 'duality' ? roll.kind === 'action' || roll.kind === 'reaction'
+    : on === 'trait' ? tags.some(tag => tag.startsWith('trait:'))
+    : on === 'action' || on === 'reaction' || on === 'damage' ? roll.kind === on
+    : on === 'attack' || on === 'spellcast' ? tags.includes(on)
+    : tags.includes(on);
+  if (!target) return false;
+  const audience = trigger.audience ?? 'self';
+  if (audience === 'self' && meta.actor !== holder || audience === 'ally' && meta.actor === holder) return false;
+  switch (trigger.scope ?? 'any') {
+    case 'any': return true;
+    case 'anyWeapon': return meta.weapon !== undefined;
+    case 'primaryWeapon': return meta.weapon?.slot === 'primary';
+    case 'secondaryWeapon': return meta.weapon?.slot === 'secondary';
+    case 'sourceWeapon': return meta.weapon?.source === sourceKey;
+  }
+}
+
+/** Rules of a source triggered by a core event. */
+export function eventRules(source: RuntimeSource, event: string): Rule[] {
+  return source.automation.rules.filter(rule => rule.trigger.type === 'event' && rule.trigger.event === event);
+}
+
+function diagnosticOf(error: unknown, source: RuntimeSource | undefined): RuntimeDiagnostic {
+  if (error instanceof RuntimeFailure)
+    return { path: error.path, code: error.code, message: error.detail, ...source && { source: source.key },
+      ...error.calls.length && { calls: [...error.calls] } };
+  if (error instanceof EvaluationError) return { path: '', code: error.code, message: error.message, ...source && { source: source.key } };
+  throw error;
+}
+
+function findRule(source: RuntimeSource, ruleId: string): { rule: Rule; path: string } | undefined {
+  const index = source.automation.rules.findIndex(rule => rule.id === ruleId);
+  return index < 0 ? undefined : { rule: source.automation.rules[index], path: `/rules/${index}` };
+}
+
+/**
+ * Runs one rule in a staged transaction. Checks the event data and condition, then executes the steps in order.
+ * Only a completed run returns state; skipped, cancelled and failed runs leave nothing to commit.
+ */
+export async function runRule(ctx: RuntimeContext, source: RuntimeSource, ruleId: string,
+  event?: RuntimeEvent): Promise<RuntimeResult> {
+  try {
+    const found = findRule(source, ruleId);
+    if (!found) return { status: 'failed', diagnostics: [{ path: '/rules', code: 'reference', source: source.key,
+      message: `"${source.name}" has no rule "${ruleId}"` }] };
+    const { rule, path } = found;
+    const exec = new Execution(ctx);
+    const initial = exec.frame(source, rule.trigger);
+    const scope = exec.at(initial, `${path}/trigger`, () => eventValue(rule.trigger, event));
+    const frame = exec.frame(source, rule.trigger, scope);
+    if (rule.condition !== undefined && !exec.boolean(frame, rule.condition, `${path}/condition`))
+      return { status: 'skipped', reason: 'The rule condition is false' };
+    await exec.steps(frame, rule.steps, `${path}/steps`);
+    return { status: 'completed', state: exec.staged, operations: exec.operations, reports: exec.reports,
+      results: Object.fromEntries([...frame.results].map(([key, value]) => [key, toJson(value)])) };
+  } catch (error) {
+    if (error instanceof Cancelled) return { status: 'cancelled', path: error.path };
+    return { status: 'failed', diagnostics: [diagnosticOf(error, source)] };
+  }
+}
+
+/** Evaluates a rule's condition without running it. Missing conditions are true. */
+export function ruleCondition(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event?: RuntimeEvent):
+  { ok: true; value: boolean } | { ok: false; diagnostic: RuntimeDiagnostic } {
+  try {
+    const exec = new Execution(ctx);
+    const index = source.automation.rules.indexOf(rule);
+    const path = index < 0 ? '' : `/rules/${index}`;
+    const scope = exec.at(exec.frame(source, rule.trigger), `${path}/trigger`, () => eventValue(rule.trigger, event));
+    const frame = exec.frame(source, rule.trigger, scope);
+    const condition = rule.trigger.type === 'watch' ? rule.trigger.condition : rule.condition;
+    const at = rule.trigger.type === 'watch' ? `${path}/trigger/condition` : `${path}/condition`;
+    return { ok: true, value: condition === undefined ? true : exec.boolean(frame, condition, at) };
+  } catch (error) {
+    return { ok: false, diagnostic: diagnosticOf(error, source) };
+  }
+}
+
+/** Action rules whose condition currently holds; condition failures are reported, not hidden. */
+export function availableActions(ctx: RuntimeContext, source: RuntimeSource):
+  { rules: Rule[]; diagnostics: RuntimeDiagnostic[] } {
+  const rules: Rule[] = [];
+  const diagnostics: RuntimeDiagnostic[] = [];
+  for (const rule of source.automation.rules) {
+    if (rule.trigger.type !== 'action') continue;
+    const result = ruleCondition(ctx, source, rule);
+    if (!result.ok) diagnostics.push(result.diagnostic);
+    else if (result.value) rules.push(rule);
+  }
+  return { rules, diagnostics };
+}
+
+/**
+ * Collects the passive operations (modifiers, grants and configuration) of active sources. Passive rules
+ * never spend, roll or interact, so the staged state is discarded.
+ */
+export async function collectPassive(ctx: RuntimeContext, sources: readonly RuntimeSource[]):
+  Promise<{ operations: Operation[]; diagnostics: RuntimeDiagnostic[] }> {
+  const operations: Operation[] = [];
+  const diagnostics: RuntimeDiagnostic[] = [];
+  for (const source of sources)
+    for (const rule of source.automation.rules) {
+      if (rule.trigger.type !== 'passive') continue;
+      const result = await runRule({ ...ctx, interactions: undefined }, source, rule.id);
+      if (result.status === 'completed') operations.push(...result.operations);
+      else if (result.status === 'failed') diagnostics.push(...result.diagnostics);
+      else if (result.status === 'cancelled')
+        diagnostics.push({ path: result.path, code: 'context', source: source.key, message: 'Passive rules cannot ask for input' });
+    }
+  return { operations, diagnostics };
+}
+
+/** Watch rules whose condition crossed their edge between two states (`enter`: false→true, `exit`: true→false). */
+export function watchTransitions(before: RuntimeContext, after: RuntimeContext, source: RuntimeSource):
+  { rules: Rule[]; diagnostics: RuntimeDiagnostic[] } {
+  const rules: Rule[] = [];
+  const diagnostics: RuntimeDiagnostic[] = [];
+  for (const rule of source.automation.rules) {
+    if (rule.trigger.type !== 'watch') continue;
+    const was = ruleCondition(before, source, rule);
+    const now = ruleCondition(after, source, rule);
+    if (!was.ok || !now.ok) { diagnostics.push(...[was, now].flatMap(result => result.ok ? [] : [result.diagnostic])); continue; }
+    if (rule.trigger.edge === 'enter' ? !was.value && now.value : was.value && !now.value) rules.push(rule);
+  }
+  return { rules, diagnostics };
+}
