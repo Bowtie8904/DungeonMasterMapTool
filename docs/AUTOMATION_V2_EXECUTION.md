@@ -49,7 +49,9 @@ outside your owned set, open problems, and anything you could not verify.
 
 ## Verification commands
 
-Run from the worktree root unless noted.
+Run from the worktree root unless noted. In a new worktree, run `cd web; npm ci` first. Never junction or
+symlink `web/node_modules` to another checkout: removing a worktree on Windows can delete the linked
+folder's contents, which emptied the main checkout's `node_modules` once.
 
 | Purpose | Command |
 |---|---|
