@@ -1,0 +1,3991 @@
+{
+ "description": "Shared v2 expression evaluation cases for the host evaluation subset (docs/AUTOMATION_V2_SCHEMA.md). evaluation-conformance.test.ts runs every case against evaluate.ts and EvaluationConformanceTest against the Java HostEvaluator; TypeScript must produce `expect` and Java must produce `host` when present, otherwise `expect`. Tagged values: {\"$absent\": true}, {\"$present\": v}, {\"$number\": \"-0\"}, and in roots only {\"$repeat\": [v, n]} and the TypeScript-only {\"$entity\": id}. Objects are records. Sheets are browser-normalized sheet fields (TypeScript merges them over emptyCharacter); stats are the actor's derived totals. `expect` values were generated from evaluate.ts; regenerate them if it changes.",
+ "subset": {
+  "functions": [
+   "min",
+   "max",
+   "floor",
+   "ceil",
+   "abs",
+   "clamp",
+   "lower",
+   "count",
+   "contains",
+   "sum",
+   "anyOf",
+   "allOf",
+   "minOf",
+   "maxOf",
+   "first",
+   "at",
+   "present",
+   "coalesce",
+   "hasFeature",
+   "hasEffect",
+   "hasCard",
+   "inLoadout",
+   "equipped",
+   "weaponDie",
+   "loadoutCount",
+   "cardCount"
+  ],
+  "excludedFunctions": [
+   "track",
+   "resource",
+   "entityStat"
+  ],
+  "operators": [
+   "!",
+   "unary -",
+   "unary +",
+   "&&",
+   "||",
+   "==",
+   "!=",
+   "+",
+   "-",
+   "*",
+   "/",
+   "%",
+   "<",
+   "<=",
+   ">",
+   ">=",
+   "?:"
+  ],
+  "roots": [
+   "actor",
+   "source",
+   "gm",
+   "character",
+   "params",
+   "resources",
+   "state",
+   "modes",
+   "results",
+   "locals"
+  ],
+  "excludedRoots": [
+   "event",
+   "entities",
+   "candidate",
+   "die"
+  ]
+ },
+ "defaults": {
+  "sheet": "hero",
+  "stats": "hero",
+  "actor": "self",
+  "roots": {
+   "xs": [
+    1,
+    2,
+    3
+   ],
+   "empty": [],
+   "strs": [
+    "a",
+    "b"
+   ],
+   "bs": [
+    true,
+    false
+   ],
+   "trues": [
+    true,
+    true
+   ],
+   "name": "MÊLÉE",
+   "params": {
+    "bonus": 2,
+    "label": "Rage"
+   },
+   "resources": {
+    "charge": 2,
+    "war-chant": 1
+   },
+   "results": {
+    "total": 7,
+    "picked": {
+     "$present": 4
+    },
+    "none": {
+     "$absent": true
+    }
+   },
+   "locals": {
+    "count": 3
+   },
+   "gm": {
+    "fear": 5
+   },
+   "source": {
+    "id": "rally",
+    "name": "Rally",
+    "category": "classes"
+   },
+   "state": {
+    "counter": 1,
+    "flag": true
+   },
+   "modes": {
+    "stance": "guard"
+   }
+  }
+ },
+ "sheets": {
+  "hero": {
+   "name": "Hero",
+   "level": 4,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Elf / Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 2,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": -1,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 3,
+     "marked": false,
+     "spellcast": true
+    }
+   ],
+   "features": [
+    {
+     "source": "Class",
+     "name": "Rally",
+     "text": ""
+    },
+    {
+     "source": "Subclass",
+     "name": "Companion",
+     "text": "",
+     "automation": {
+      "companion": {
+       "evasion": 10,
+       "stress": 3,
+       "maxStress": 6,
+       "damage": "d6",
+       "range": "Melee",
+       "dice": [
+        "d6",
+        "d8"
+       ],
+       "ranges": [
+        "Melee",
+        "Close"
+       ],
+       "options": [
+        {
+         "id": "intelligent",
+         "name": "Intelligent",
+         "text": "",
+         "max": 1
+        },
+        {
+         "id": "vicious",
+         "name": "Vicious",
+         "text": "",
+         "max": 3
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "companion": {
+    "name": "Fang",
+    "animal": "Wolf",
+    "attack": "Bite",
+    "damageType": "phys",
+    "experiences": [
+     "Hunt",
+     "Track"
+    ],
+    "experienceStats": [
+     {
+      "name": "Hunt",
+      "mod": 2
+     },
+     {
+      "name": "Track",
+      "mod": 2
+     }
+    ],
+    "training": [
+     {
+      "id": "intelligent"
+     }
+    ],
+    "stress": {
+     "slots": 3,
+     "total": 6,
+     "on": 0
+    },
+    "evasion": 10,
+    "damage": "d6",
+    "range": "Melee"
+   },
+   "heritage": [
+    {
+     "source": "Elf",
+     "name": "Quick Reactions",
+     "text": ""
+    }
+   ],
+   "effects": [
+    {
+     "id": "e1",
+     "name": "Vulnerable Mark",
+     "key": "vulnerable",
+     "kind": "debuff",
+     "until": "rest"
+    },
+    {
+     "id": "e2",
+     "name": "Shield",
+     "kind": "buff",
+     "until": "rest"
+    },
+    {
+     "id": "e3",
+     "name": "Gifted",
+     "key": "",
+     "kind": "buff",
+     "until": "rest",
+     "sourceActorId": "ally-2",
+     "features": [
+      {
+       "source": "Gift",
+       "name": "Borrowed Grace",
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Longsword",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "d8+2",
+     "catalog": {
+      "category": "weapons",
+      "id": "longsword"
+     }
+    },
+    {
+     "name": "Dagger",
+     "slot": "Secondary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "1d4",
+     "catalog": {
+      "category": "weapons",
+      "id": "dagger"
+     }
+    }
+   ],
+   "activeArmor": {
+    "name": "Chainmail",
+    "baseThresholds": [
+     7,
+     15
+    ],
+    "baseScore": 4,
+    "feature": "",
+    "catalog": {
+     "category": "armor",
+     "id": "chainmail"
+    }
+   },
+   "inventory": [
+    {
+     "name": "Potion",
+     "qty": 2,
+     "catalog": {
+      "category": "consumables",
+      "id": "potion"
+     }
+    },
+    {
+     "name": "Rope",
+     "qty": 0,
+     "catalog": {
+      "category": "items",
+      "id": "rope"
+     }
+    }
+   ],
+   "loadout": [
+    {
+     "level": 1,
+     "domain": "Arcana",
+     "type": "Ability",
+     "name": "Rune Ward",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "rune-ward"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "arcana",
+     "type": "Ability",
+     "name": "Unleash Chaos",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "unleash-chaos"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Inspirational Words",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "inspirational-words"
+     }
+    }
+   ],
+   "vault": [
+    {
+     "level": 1,
+     "domain": "ARCANA",
+     "type": "Ability",
+     "name": "Book of Ava",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "book-of-ava"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Deft Maneuvers",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "deft-maneuvers"
+     }
+    }
+   ]
+  },
+  "replacement": {
+   "name": "Shifted",
+   "level": 8,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Elf / Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 2,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": -1,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 3,
+     "marked": false,
+     "spellcast": true
+    }
+   ],
+   "effects": [
+    {
+     "id": "w1",
+     "name": "Beast Claws",
+     "kind": "buff",
+     "until": "rest",
+     "weapon": {
+      "name": "Claws",
+      "slot": "Primary",
+      "damageType": "phys",
+      "trait": "Agility",
+      "range": "Melee",
+      "damage": "2D12+1"
+     }
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Longsword",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "d8+2",
+     "catalog": {
+      "category": "weapons",
+      "id": "longsword"
+     }
+    },
+    {
+     "name": "Dagger",
+     "slot": "Secondary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "1d4",
+     "catalog": {
+      "category": "weapons",
+      "id": "dagger"
+     }
+    }
+   ]
+  },
+  "bare": {
+   "name": "Novice",
+   "level": 1,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 0,
+     "marked": false
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Club",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "5"
+    }
+   ]
+  }
+ },
+ "stats": {
+  "hero": {
+   "proficiency": 2,
+   "spellcast": 3,
+   "evasion": 11,
+   "armorScore": 4,
+   "majorThreshold": 9,
+   "severeThreshold": 17,
+   "traits": {
+    "Agility": 2,
+    "Strength": 1,
+    "Finesse": 0,
+    "Instinct": 1,
+    "Presence": -1,
+    "Knowledge": 3
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "literal number",
+   "expr": "42",
+   "expect": {
+    "value": 42
+   }
+  },
+  {
+   "name": "literal string with escapes",
+   "expr": "\"a\\\"b\\u00e9\"",
+   "expect": {
+    "value": "a\"bé"
+   }
+  },
+  {
+   "name": "literal booleans",
+   "expr": "true != false",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "precedence",
+   "expr": "1 + 2 * 3",
+   "expect": {
+    "value": 7
+   }
+  },
+  {
+   "name": "parentheses",
+   "expr": "(1 + 2) * 3",
+   "expect": {
+    "value": 9
+   }
+  },
+  {
+   "name": "remainder and unary minus",
+   "expr": "7 % 4 - -1",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "remainder of a negative dividend",
+   "expr": "-7 % 3",
+   "expect": {
+    "value": -1
+   }
+  },
+  {
+   "name": "fractional remainder",
+   "expr": "7.5 % -2",
+   "expect": {
+    "value": 1.5
+   }
+  },
+  {
+   "name": "remainder of fractions",
+   "expr": "1 % 0.5",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "real division",
+   "expr": "10 / 4",
+   "expect": {
+    "value": 2.5
+   }
+  },
+  {
+   "name": "repeating fraction",
+   "expr": "1 / 3",
+   "expect": {
+    "value": 0.3333333333333333
+   }
+  },
+  {
+   "name": "binary fraction rounding",
+   "expr": "0.1 + 0.2",
+   "expect": {
+    "value": 0.30000000000000004
+   }
+  },
+  {
+   "name": "exponent literal",
+   "expr": "1.5e3 - 2E-2",
+   "expect": {
+    "value": 1499.98
+   }
+  },
+  {
+   "name": "unary plus",
+   "expr": "+5",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "name": "unary plus requires a number",
+   "expr": "+\"a\"",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"a\" (column 2)"
+    }
+   }
+  },
+  {
+   "name": "negated zero is zero",
+   "expr": "-0",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "product keeps negative zero",
+   "expr": "0 * -1",
+   "expect": {
+    "value": {
+     "$number": "-0"
+    }
+   }
+  },
+  {
+   "name": "negating negative zero",
+   "expr": "-(0 * -1)",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "division by negative zero",
+   "expr": "1 / (0 * -1)",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Division by zero (column 8)"
+    }
+   }
+  },
+  {
+   "name": "beyond int range",
+   "expr": "2147483647 + 1",
+   "expect": {
+    "value": 2147483648
+   }
+  },
+  {
+   "name": "beyond safe integers",
+   "expr": "9007199254740992 + 1",
+   "expect": {
+    "value": 9007199254740992
+   }
+  },
+  {
+   "name": "large integer product",
+   "expr": "123456789 * 1000000",
+   "expect": {
+    "value": 123456789000000
+   }
+  },
+  {
+   "name": "tiny result",
+   "expr": "1 / 3000000000",
+   "expect": {
+    "value": 3.333333333333333e-10
+   }
+  },
+  {
+   "name": "overflowing product",
+   "expr": "1e308 * 10",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Calculation produced a nonfinite number (column 7)"
+    }
+   }
+  },
+  {
+   "name": "overflowing sum",
+   "expr": "1e308 + 1e308",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Calculation produced a nonfinite number (column 7)"
+    }
+   }
+  },
+  {
+   "name": "overflowing difference",
+   "expr": "-1e308 - 1e308",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Calculation produced a nonfinite number (column 8)"
+    }
+   }
+  },
+  {
+   "name": "division by zero",
+   "expr": "1 / 0",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Division by zero (column 5)"
+    }
+   }
+  },
+  {
+   "name": "remainder by zero",
+   "expr": "5 % 0",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Division by zero (column 5)"
+    }
+   }
+  },
+  {
+   "name": "division by computed zero",
+   "expr": "4 / (2 - 2)",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Division by zero (column 8)"
+    }
+   }
+  },
+  {
+   "name": "subtraction",
+   "expr": "10 - 3 - 2",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "name": "multiplication of negatives",
+   "expr": "-3 * -4",
+   "expect": {
+    "value": 12
+   }
+  },
+  {
+   "name": "less than",
+   "expr": "1 < 2",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "less or equal",
+   "expr": "2 <= 2",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "greater than",
+   "expr": "3 > 4",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "greater or equal",
+   "expr": "3 >= 3.0",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "comparing strings is a type error",
+   "expr": "\"a\" < \"b\"",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"a\" (column 1)"
+    }
+   }
+  },
+  {
+   "name": "comparison right operand type",
+   "expr": "1 < \"b\"",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"b\" (column 5)"
+    }
+   }
+  },
+  {
+   "name": "numbers equal across notation",
+   "expr": "1 == 1.0",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "negative zero equals zero",
+   "expr": "0 * -1 == 0",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "strings differ",
+   "expr": "\"a\" != \"b\"",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "booleans compare",
+   "expr": "true == false",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "mixed equality fails without column",
+   "expr": "1 == \"1\"",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Cannot compare number 1 with string \"1\""
+    }
+   }
+  },
+  {
+   "name": "arrays are not comparable",
+   "expr": "xs == xs",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Equality requires scalar values or identity handles, not array of 3"
+    }
+   }
+  },
+  {
+   "name": "optional is not comparable",
+   "expr": "first(xs) == 1",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Equality requires scalar values or identity handles, not present optional number 1"
+    }
+   }
+  },
+  {
+   "name": "scalar against optional",
+   "expr": "1 == first(xs)",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Cannot compare number 1 with present optional number 1"
+    }
+   }
+  },
+  {
+   "name": "records are not comparable",
+   "expr": "params == params",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Equality requires scalar values or identity handles, not object"
+    }
+   }
+  },
+  {
+   "name": "equality chains left to right",
+   "expr": "1 == 1 == true",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "and",
+   "expr": "true && false",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "or",
+   "expr": "false || true",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "and short-circuits",
+   "expr": "false && 1",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "or short-circuits",
+   "expr": "true || nothing",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "and checks the right operand",
+   "expr": "true && 1",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 1 (column 9)"
+    }
+   }
+  },
+  {
+   "name": "and checks the left operand",
+   "expr": "1 && true",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 1 (column 1)"
+    }
+   }
+  },
+  {
+   "name": "not",
+   "expr": "!false",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "not requires a boolean",
+   "expr": "!1",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 1 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "comparison chain with logic",
+   "expr": "1 < 2 && 3 >= 3 || false",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "conditional",
+   "expr": "actor.level > 3 ? \"veteran\" : \"novice\"",
+   "expect": {
+    "value": "veteran"
+   }
+  },
+  {
+   "name": "conditional precedence",
+   "expr": "true ? 1 : 2 && 1",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "conditional evaluates the chosen branch",
+   "expr": "false ? 1 : 2 && 1",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 2 (column 13)"
+    }
+   }
+  },
+  {
+   "name": "conditional requires a boolean",
+   "expr": "1 ? 2 : 3",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 1 (column 1)"
+    }
+   }
+  },
+  {
+   "name": "conditional skips the other branch",
+   "expr": "false ? nothing : 2",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "nested conditional",
+   "expr": "false ? 1 : true ? 2 : 3",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference actor.id",
+   "expr": "actor.id",
+   "expect": {
+    "value": "self"
+   }
+  },
+  {
+   "name": "reference actor.name",
+   "expr": "actor.name",
+   "expect": {
+    "value": "Hero"
+   }
+  },
+  {
+   "name": "reference actor.level",
+   "expr": "actor.level",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "reference actor.tier",
+   "expr": "actor.tier",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference actor.base.proficiency",
+   "expr": "actor.base.proficiency",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference actor.base.spellcast",
+   "expr": "actor.base.spellcast",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "reference actor.base.traits.Knowledge",
+   "expr": "actor.base.traits.Knowledge",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "reference actor.base.traits.Presence",
+   "expr": "actor.base.traits.Presence",
+   "expect": {
+    "value": -1
+   }
+  },
+  {
+   "name": "reference actor.stats.proficiency",
+   "expr": "actor.stats.proficiency",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference actor.stats.spellcast",
+   "expr": "actor.stats.spellcast",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "reference actor.stats.evasion",
+   "expr": "actor.stats.evasion",
+   "expect": {
+    "value": 11
+   }
+  },
+  {
+   "name": "reference actor.stats.armorScore",
+   "expr": "actor.stats.armorScore",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "reference actor.stats.majorThreshold",
+   "expr": "actor.stats.majorThreshold",
+   "expect": {
+    "value": 9
+   }
+  },
+  {
+   "name": "reference actor.stats.severeThreshold",
+   "expr": "actor.stats.severeThreshold",
+   "expect": {
+    "value": 17
+   }
+  },
+  {
+   "name": "reference actor.stats.traits.Agility",
+   "expr": "actor.stats.traits.Agility",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference actor.tracks.hp.marked",
+   "expr": "actor.tracks.hp.marked",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference actor.tracks.hp.max",
+   "expr": "actor.tracks.hp.max",
+   "expect": {
+    "value": 6
+   }
+  },
+  {
+   "name": "reference actor.tracks.hp.available",
+   "expr": "actor.tracks.hp.available",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "reference actor.tracks.stress.available",
+   "expr": "actor.tracks.stress.available",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "name": "reference actor.tracks.armor.max",
+   "expr": "actor.tracks.armor.max",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "reference actor.tracks.hope.current",
+   "expr": "actor.tracks.hope.current",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "reference actor.tracks.hope.max",
+   "expr": "actor.tracks.hope.max",
+   "expect": {
+    "value": 6
+   }
+  },
+  {
+   "name": "reference actor.tracks.hope",
+   "expr": "actor.tracks.hope",
+   "expect": {
+    "value": {
+     "current": 3,
+     "max": 6
+    }
+   }
+  },
+  {
+   "name": "reference actor.base.traits",
+   "expr": "actor.base.traits",
+   "expect": {
+    "value": {
+     "Agility": 2,
+     "Strength": 1,
+     "Finesse": 0,
+     "Instinct": 1,
+     "Presence": -1,
+     "Knowledge": 3
+    }
+   }
+  },
+  {
+   "name": "actor formula",
+   "expr": "actor.stats.traits.Knowledge + actor.tier * 2",
+   "expect": {
+    "value": 7
+   }
+  },
+  {
+   "name": "bare sheet tier and spellcast",
+   "expr": "actor.tier * 10 + actor.base.spellcast",
+   "sheet": "bare",
+   "expect": {
+    "value": 10
+   }
+  },
+  {
+   "name": "level 8 tier",
+   "expr": "actor.tier",
+   "sheet": "replacement",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "unknown actor field",
+   "expr": "actor.nope",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"actor.nope\" (column 1)"
+    }
+   }
+  },
+  {
+   "name": "field of a number",
+   "expr": "actor.tracks.hp.available.x",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"actor.tracks.hp.available.x\" (column 1)"
+    }
+   }
+  },
+  {
+   "name": "unknown root with column",
+   "expr": "1 + nothing.here",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"nothing.here\" (column 5)"
+    }
+   }
+  },
+  {
+   "name": "array has no length field",
+   "expr": "xs.length",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"xs.length\" (column 1)"
+    }
+   }
+  },
+  {
+   "name": "reference params.bonus",
+   "expr": "params.bonus",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference resources[\"war-chant\"]",
+   "expr": "resources[\"war-chant\"]",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "reference resources.charge",
+   "expr": "resources.charge",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference results.total",
+   "expr": "results.total",
+   "expect": {
+    "value": 7
+   }
+  },
+  {
+   "name": "reference locals.count",
+   "expr": "locals.count",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "reference gm.fear",
+   "expr": "gm.fear",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "name": "reference source.name",
+   "expr": "source.name",
+   "expect": {
+    "value": "Rally"
+   }
+  },
+  {
+   "name": "reference source.category",
+   "expr": "source.category",
+   "expect": {
+    "value": "classes"
+   }
+  },
+  {
+   "name": "reference state.flag",
+   "expr": "state.flag",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "reference modes.stance",
+   "expr": "modes.stance",
+   "expect": {
+    "value": "guard"
+   }
+  },
+  {
+   "name": "reference character.class",
+   "expr": "character.class",
+   "expect": {
+    "value": "Ranger"
+   }
+  },
+  {
+   "name": "reference character.subclass",
+   "expr": "character.subclass",
+   "expect": {
+    "value": "Beastbound"
+   }
+  },
+  {
+   "name": "reference character.community",
+   "expr": "character.community",
+   "expect": {
+    "value": "Wildborne"
+   }
+  },
+  {
+   "name": "reference character.ancestries",
+   "expr": "character.ancestries",
+   "expect": {
+    "value": [
+     "Elf",
+     "Human"
+    ]
+   }
+  },
+  {
+   "name": "reference params",
+   "expr": "params",
+   "expect": {
+    "value": {
+     "bonus": 2,
+     "label": "Rage"
+    }
+   }
+  },
+  {
+   "name": "single ancestry",
+   "expr": "character.ancestries",
+   "sheet": "bare",
+   "expect": {
+    "value": [
+     "Human"
+    ]
+   }
+  },
+  {
+   "name": "undeclared param",
+   "expr": "params.missing",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"params.missing\" (column 1)"
+    }
+   }
+  },
+  {
+   "name": "reserved name",
+   "expr": "constructor",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "Reserved reference name (column 1)"
+    }
+   }
+  },
+  {
+   "name": "reserved field",
+   "expr": "actor.constructor",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "Reserved reference name (column 7)"
+    }
+   }
+  },
+  {
+   "name": "syntax error",
+   "expr": "1 +",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "Expected a value or reference (column 4)"
+    }
+   }
+  },
+  {
+   "name": "unterminated call",
+   "expr": "min(1, 2",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "Expected \")\" (column 9)"
+    }
+   }
+  },
+  {
+   "name": "unexpected character",
+   "expr": "1 # 2",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "Unexpected character \"#\" (column 3)"
+    }
+   }
+  },
+  {
+   "name": "unknown function",
+   "expr": "eval(\"1\")",
+   "expect": {
+    "error": {
+     "code": "function",
+     "message": "Function \"eval\" is not allowed (column 1)"
+    }
+   }
+  },
+  {
+   "name": "unknown function skips its arguments",
+   "expr": "foo(1, nothing)",
+   "expect": {
+    "error": {
+     "code": "function",
+     "message": "Function \"foo\" is not allowed (column 1)"
+    }
+   }
+  },
+  {
+   "name": "min",
+   "expr": "min(4, 2, 9)",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "max",
+   "expr": "max(4, 2, 9)",
+   "expect": {
+    "value": 9
+   }
+  },
+  {
+   "name": "min of two",
+   "expr": "min(0.5, -0.5)",
+   "expect": {
+    "value": -0.5
+   }
+  },
+  {
+   "name": "max of sixteen",
+   "expr": "max(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16)",
+   "expect": {
+    "value": 16
+   }
+  },
+  {
+   "name": "max of seventeen",
+   "expr": "max(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17)",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "max expects 2-16 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "min arity",
+   "expr": "min(1)",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "min expects 2-16 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "min type",
+   "expr": "min(1, \"a\")",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"a\" (column 8)"
+    }
+   }
+  },
+  {
+   "name": "max of negative zero and zero",
+   "expr": "max(0 * -1, 0)",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "min of zero and negative zero",
+   "expr": "min(0, 0 * -1)",
+   "expect": {
+    "value": {
+     "$number": "-0"
+    }
+   }
+  },
+  {
+   "name": "floor",
+   "expr": "floor(2.7)",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "floor negative",
+   "expr": "floor(-2.5)",
+   "expect": {
+    "value": -3
+   }
+  },
+  {
+   "name": "floor keeps negative zero",
+   "expr": "floor(0 * -1)",
+   "expect": {
+    "value": {
+     "$number": "-0"
+    }
+   }
+  },
+  {
+   "name": "floor arity",
+   "expr": "floor()",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "floor expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "ceil",
+   "expr": "ceil(2.1)",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "ceil negative",
+   "expr": "ceil(-2.5)",
+   "expect": {
+    "value": -2
+   }
+  },
+  {
+   "name": "ceil normalizes negative zero",
+   "expr": "ceil(-0.5)",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "ceil type",
+   "expr": "ceil(true)",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got boolean true (column 6)"
+    }
+   }
+  },
+  {
+   "name": "abs",
+   "expr": "abs(-1)",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "abs of negative zero",
+   "expr": "abs(0 * -1)",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "abs arity",
+   "expr": "abs(1, 2)",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "abs expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "clamp above",
+   "expr": "clamp(12, 0, 10)",
+   "expect": {
+    "value": 10
+   }
+  },
+  {
+   "name": "clamp below",
+   "expr": "clamp(-1, 0, 10)",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "clamp fractions",
+   "expr": "clamp(0.5, 0.25, 0.75)",
+   "expect": {
+    "value": 0.5
+   }
+  },
+  {
+   "name": "clamp invalid range",
+   "expr": "clamp(1, 5, 2)",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "clamp range is invalid: minimum 5 exceeds maximum 2 (column 1)"
+    }
+   }
+  },
+  {
+   "name": "clamp invalid fractional range",
+   "expr": "clamp(1, 0.5, 0.25)",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "clamp range is invalid: minimum 0.5 exceeds maximum 0.25 (column 1)"
+    }
+   }
+  },
+  {
+   "name": "clamp arity",
+   "expr": "clamp(1, 2)",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "clamp expects 3 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "clamp evaluates every argument before the range",
+   "expr": "clamp(1, 5, \"x\")",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"x\" (column 13)"
+    }
+   }
+  },
+  {
+   "name": "lower compares",
+   "expr": "lower(\"Very Close\") == \"very close\"",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "lower accents",
+   "expr": "lower(name)",
+   "expect": {
+    "value": "mêlée"
+   }
+  },
+  {
+   "name": "lower empty",
+   "expr": "lower(\"\")",
+   "expect": {
+    "value": ""
+   }
+  },
+  {
+   "name": "lower final sigma",
+   "expr": "lower(\"ΟΔΟΣ\")",
+   "expect": {
+    "value": "οδος"
+   }
+  },
+  {
+   "name": "lower dotted capital I",
+   "expr": "lower(\"İ\")",
+   "expect": {
+    "value": "i̇"
+   }
+  },
+  {
+   "name": "lower type",
+   "expr": "lower(1)",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got number 1 (column 7)"
+    }
+   }
+  },
+  {
+   "name": "describe long string",
+   "expr": "lower(\"0123456789012345678901234567890123456789extra\") + 1",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"0123456789012345678901234567890123456789…\" (column 1)"
+    }
+   }
+  },
+  {
+   "name": "count",
+   "expr": "count(xs)",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "count empty",
+   "expr": "count(empty)",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "count requires an array",
+   "expr": "count(1)",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected an array, got number 1 (column 7)"
+    }
+   }
+  },
+  {
+   "name": "count over the item cap",
+   "expr": "count(big)",
+   "roots": {
+    "big": {
+     "$repeat": [
+      1,
+      1001
+     ]
+    }
+   },
+   "expect": {
+    "error": {
+     "code": "limit",
+     "message": "Collection has 1001 items; at most 1000 are allowed (column 7)"
+    }
+   }
+  },
+  {
+   "name": "count at the item cap",
+   "expr": "count(cap)",
+   "roots": {
+    "cap": {
+     "$repeat": [
+      1,
+      1000
+     ]
+    }
+   },
+   "expect": {
+    "value": 1000
+   }
+  },
+  {
+   "name": "contains",
+   "expr": "contains(xs, 2)",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "contains missing",
+   "expr": "contains(xs, 5)",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "contains strings",
+   "expr": "contains(strs, \"b\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "contains mismatched element",
+   "expr": "contains(xs, \"a\")",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Cannot compare number 1 with string \"a\""
+    }
+   }
+  },
+  {
+   "name": "contains empty",
+   "expr": "contains(empty, \"a\")",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "contains arity",
+   "expr": "contains(xs)",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "contains expects 2 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "sum",
+   "expr": "sum(xs) + count(xs)",
+   "expect": {
+    "value": 9
+   }
+  },
+  {
+   "name": "sum empty",
+   "expr": "sum(empty)",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "sum element type",
+   "expr": "sum(mixed)",
+   "roots": {
+    "mixed": [
+     1,
+     "x"
+    ]
+   },
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Element 1 must be a number, got string \"x\" (column 5)"
+    }
+   }
+  },
+  {
+   "name": "sum overflow",
+   "expr": "sum(huge)",
+   "roots": {
+    "huge": [
+     1e+308,
+     1e+308
+    ]
+   },
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Calculation produced a nonfinite number (column 1)"
+    }
+   }
+  },
+  {
+   "name": "sum requires an array",
+   "expr": "sum(5)",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected an array, got number 5 (column 5)"
+    }
+   }
+  },
+  {
+   "name": "anyOf",
+   "expr": "anyOf(bs) && !allOf(bs)",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "anyOf empty",
+   "expr": "anyOf(empty)",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "allOf empty",
+   "expr": "allOf(empty)",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "allOf trues",
+   "expr": "allOf(trues)",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "anyOf checks every element",
+   "expr": "anyOf(odd)",
+   "roots": {
+    "odd": [
+     true,
+     1
+    ]
+   },
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Element 1 must be a boolean, got number 1 (column 7)"
+    }
+   }
+  },
+  {
+   "name": "allOf element type",
+   "expr": "allOf(xs)",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Element 0 must be a boolean, got number 1 (column 7)"
+    }
+   }
+  },
+  {
+   "name": "minOf",
+   "expr": "minOf(xs, 99)",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "minOf empty",
+   "expr": "minOf(empty, 99)",
+   "expect": {
+    "value": 99
+   }
+  },
+  {
+   "name": "maxOf",
+   "expr": "maxOf(xs, 0)",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "maxOf empty",
+   "expr": "maxOf(empty, -1)",
+   "expect": {
+    "value": -1
+   }
+  },
+  {
+   "name": "maxOf fallback is always checked",
+   "expr": "maxOf(xs, \"a\")",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"a\" (column 11)"
+    }
+   }
+  },
+  {
+   "name": "minOf element type",
+   "expr": "minOf(strs, 0)",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Element 0 must be a number, got string \"a\" (column 7)"
+    }
+   }
+  },
+  {
+   "name": "minOf arity",
+   "expr": "minOf(xs)",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "minOf expects 2 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "first",
+   "expr": "first(xs)",
+   "expect": {
+    "value": {
+     "$present": 1
+    }
+   }
+  },
+  {
+   "name": "first empty",
+   "expr": "first(empty)",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "first of strings",
+   "expr": "first(strs)",
+   "expect": {
+    "value": {
+     "$present": "a"
+    }
+   }
+  },
+  {
+   "name": "at",
+   "expr": "at(xs, 1)",
+   "expect": {
+    "value": {
+     "$present": 2
+    }
+   }
+  },
+  {
+   "name": "at past the end",
+   "expr": "at(xs, 3)",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "at huge index",
+   "expr": "at(xs, 1e300)",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "at negative zero index",
+   "expr": "at(xs, 0 * -1)",
+   "expect": {
+    "value": {
+     "$present": 1
+    }
+   }
+  },
+  {
+   "name": "at fractional index",
+   "expr": "at(xs, 0.5)",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "Index must be a nonnegative integer, got 0.5 (column 8)"
+    }
+   }
+  },
+  {
+   "name": "at negative index",
+   "expr": "at(xs, -1)",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "Index must be a nonnegative integer, got -1 (column 8)"
+    }
+   }
+  },
+  {
+   "name": "at index type",
+   "expr": "at(xs, \"0\")",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"0\" (column 8)"
+    }
+   }
+  },
+  {
+   "name": "present",
+   "expr": "present(first(xs))",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "present absent",
+   "expr": "present(at(xs, 3))",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "present requires an optional",
+   "expr": "present(1)",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected an optional value, got number 1 (column 9)"
+    }
+   }
+  },
+  {
+   "name": "coalesce present",
+   "expr": "coalesce(at(xs, 0), 9)",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "coalesce absent",
+   "expr": "coalesce(first(empty), 9)",
+   "expect": {
+    "value": 9
+   }
+  },
+  {
+   "name": "coalesce skips the fallback",
+   "expr": "coalesce(first(xs), nothing)",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "coalesce evaluates the fallback",
+   "expr": "coalesce(first(empty), nothing)",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"nothing\" (column 24)"
+    }
+   }
+  },
+  {
+   "name": "coalesce of a result optional",
+   "expr": "coalesce(results.picked, 0) + coalesce(results.none, 10)",
+   "expect": {
+    "value": 14
+   }
+  },
+  {
+   "name": "coalesce requires an optional",
+   "expr": "coalesce(1, 2)",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected an optional value, got number 1 (column 10)"
+    }
+   }
+  },
+  {
+   "name": "optional arithmetic is a type error",
+   "expr": "first(xs) + 1",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got present optional number 1 (column 1)"
+    }
+   }
+  },
+  {
+   "name": "hasFeature class feature",
+   "expr": "hasFeature(\"Rally\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasFeature heritage",
+   "expr": "hasFeature(\"Quick Reactions\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasFeature companion training",
+   "expr": "hasFeature(\"Intelligent\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasFeature untrained companion option",
+   "expr": "hasFeature(\"Vicious\")",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasFeature effect feature",
+   "expr": "hasFeature(\"Borrowed Grace\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasFeature effect feature of a disabled actor",
+   "expr": "hasFeature(\"Borrowed Grace\")",
+   "disabledActors": [
+    "ally-2"
+   ],
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasFeature is case-sensitive",
+   "expr": "hasFeature(\"rally\")",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasFeature arity",
+   "expr": "hasFeature(\"a\", \"b\")",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "hasFeature expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "hasFeature type",
+   "expr": "hasFeature(1)",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got number 1 (column 12)"
+    }
+   }
+  },
+  {
+   "name": "hasEffect by key",
+   "expr": "hasEffect(\"vulnerable\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffect key wins over name",
+   "expr": "hasEffect(\"Vulnerable Mark\")",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasEffect by name without key",
+   "expr": "hasEffect(\"Shield\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffect empty key uses name",
+   "expr": "hasEffect(\"Gifted\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffect missing",
+   "expr": "hasEffect(\"Hidden\")",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasCard in vault",
+   "expr": "hasCard(\"book-of-ava\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasCard in loadout",
+   "expr": "hasCard(\"rune-ward\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasCard missing",
+   "expr": "hasCard(\"nope\")",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "inLoadout",
+   "expr": "inLoadout(\"rune-ward\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "inLoadout excludes vault",
+   "expr": "inLoadout(\"book-of-ava\")",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "equipped any weapon",
+   "expr": "equipped(\"weapons\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "equipped weapon by id",
+   "expr": "equipped(\"weapons\", \"longsword\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "equipped other weapon",
+   "expr": "equipped(\"weapons\", \"axe\")",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "equipped armor",
+   "expr": "equipped(\"armor\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "equipped armor by id",
+   "expr": "equipped(\"armor\", \"leather\")",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "equipped item with quantity",
+   "expr": "equipped(\"items\", \"potion\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "equipped item without quantity",
+   "expr": "equipped(\"items\", \"rope\")",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "equipped any item",
+   "expr": "equipped(\"items\")",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "equipped no armor",
+   "expr": "equipped(\"armor\")",
+   "sheet": "bare",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "equipped no items",
+   "expr": "equipped(\"items\")",
+   "sheet": "bare",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "equipped ignores replacement weapons",
+   "expr": "equipped(\"weapons\", \"longsword\")",
+   "sheet": "replacement",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "equipped unknown kind",
+   "expr": "equipped(\"shoes\", \"x\")",
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "equipped requires \"weapons\", \"armor\" or \"items\", not \"shoes\" (column 10)"
+    }
+   }
+  },
+  {
+   "name": "equipped arity",
+   "expr": "equipped()",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "equipped expects 1-2 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "equipped id type",
+   "expr": "equipped(\"weapons\", 1)",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got number 1 (column 21)"
+    }
+   }
+  },
+  {
+   "name": "weaponDie primary",
+   "expr": "weaponDie(\"primary\")",
+   "expect": {
+    "value": 8
+   }
+  },
+  {
+   "name": "weaponDie secondary",
+   "expr": "weaponDie(\"secondary\")",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "weaponDie replacement weapon",
+   "expr": "weaponDie(\"primary\")",
+   "sheet": "replacement",
+   "expect": {
+    "value": 12
+   }
+  },
+  {
+   "name": "weaponDie replacement hides secondary",
+   "expr": "weaponDie(\"secondary\")",
+   "sheet": "replacement",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "weaponDie damage without a die",
+   "expr": "weaponDie(\"primary\")",
+   "sheet": "bare",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "weaponDie empty slot",
+   "expr": "weaponDie(\"secondary\")",
+   "sheet": "bare",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "weaponDie unknown slot",
+   "expr": "weaponDie(\"tertiary\")",
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "weaponDie requires \"primary\" or \"secondary\", not \"tertiary\" (column 11)"
+    }
+   }
+  },
+  {
+   "name": "weaponDie slot is case-sensitive",
+   "expr": "weaponDie(\"Primary\")",
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "weaponDie requires \"primary\" or \"secondary\", not \"Primary\" (column 11)"
+    }
+   }
+  },
+  {
+   "name": "weaponDie type",
+   "expr": "weaponDie(1)",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got number 1 (column 11)"
+    }
+   }
+  },
+  {
+   "name": "weaponDie arity",
+   "expr": "weaponDie()",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "weaponDie expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "loadoutCount",
+   "expr": "loadoutCount(\"ARCANA\")",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "cardCount",
+   "expr": "cardCount(\"arcana\")",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "cardCount missing domain",
+   "expr": "cardCount(\"Blade\")",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "domain counts combine",
+   "expr": "loadoutCount(\"Grace\") + cardCount(\"grace\") * 10",
+   "expect": {
+    "value": 21
+   }
+  },
+  {
+   "name": "loadoutCount type",
+   "expr": "loadoutCount(true)",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got boolean true (column 14)"
+    }
+   }
+  },
+  {
+   "name": "value number",
+   "value": 3,
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "value string is data",
+   "value": "actor.level",
+   "expect": {
+    "value": "actor.level"
+   }
+  },
+  {
+   "name": "value boolean",
+   "value": false,
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "value record with expressions",
+   "value": {
+    "a": 1,
+    "b": {
+     "expr": "actor.level"
+    },
+    "c": [
+     "x",
+     {
+      "expr": "1 + 1"
+     }
+    ]
+   },
+   "expect": {
+    "value": {
+     "a": 1,
+     "b": 4,
+     "c": [
+      "x",
+      2
+     ]
+    }
+   }
+  },
+  {
+   "name": "value array",
+   "value": [
+    1,
+    {
+     "expr": "params.bonus * 2"
+    }
+   ],
+   "expect": {
+    "value": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "name": "value expression error",
+   "value": [
+    1,
+    {
+     "expr": "1 / 0"
+    }
+   ],
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Division by zero (column 5)"
+    }
+   }
+  },
+  {
+   "name": "value expression with extra keys",
+   "value": {
+    "expr": "actor.level",
+    "extra": 1
+   },
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "An expression must be exactly {\"expr\": \"<text>\"}"
+    }
+   }
+  },
+  {
+   "name": "value expression must be text",
+   "value": {
+    "expr": 5
+   },
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "An expression must be exactly {\"expr\": \"<text>\"}"
+    }
+   }
+  },
+  {
+   "name": "value null",
+   "value": null,
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "Malformed value null"
+    }
+   }
+  },
+  {
+   "name": "value nested null",
+   "value": {
+    "a": null
+   },
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "Malformed value null"
+    }
+   }
+  },
+  {
+   "name": "value over the item cap",
+   "value": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "expect": {
+    "error": {
+     "code": "limit",
+     "message": "Collection has 1001 items; at most 1000 are allowed"
+    }
+   }
+  },
+  {
+   "name": "value expression syntax error",
+   "value": {
+    "expr": "1 +"
+   },
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "Expected a value or reference (column 4)"
+    }
+   }
+  },
+  {
+   "name": "track handle",
+   "expr": "track(\"hope\") != track(\"stress\")",
+   "expect": {
+    "value": true
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Function \"track\" is outside the host evaluation subset (column 1)"
+    }
+   }
+  },
+  {
+   "name": "resource handle",
+   "expr": "resource(\"charge\") == resource(\"charge\")",
+   "expect": {
+    "value": true
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Function \"resource\" is outside the host evaluation subset (column 1)"
+    }
+   }
+  },
+  {
+   "name": "entity stat",
+   "expr": "entityStat(imp, \"hp\") + 1",
+   "roots": {
+    "imp": {
+     "$entity": "imp-1"
+    }
+   },
+   "expect": {
+    "value": 4
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Function \"entityStat\" is outside the host evaluation subset (column 1)"
+    }
+   }
+  },
+  {
+   "name": "bare actor handle",
+   "expr": "actor == actor",
+   "expect": {
+    "value": true
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Reference \"actor\" is outside the host evaluation subset (column 1)"
+    }
+   }
+  },
+  {
+   "name": "event data",
+   "expr": "event.roll.kind == \"attack\"",
+   "roots": {
+    "event": {
+     "roll": {
+      "kind": "attack"
+     }
+    }
+   },
+   "expect": {
+    "value": true
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Reference \"event.roll.kind\" is outside the host evaluation subset (column 1)"
+    }
+   }
+  },
+  {
+   "name": "excluded construct in an unevaluated branch",
+   "expr": "false && count(entities.imp) > 0",
+   "roots": {
+    "entities": {
+     "imp": []
+    }
+   },
+   "expect": {
+    "value": false
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Reference \"entities.imp\" is outside the host evaluation subset (column 16)"
+    }
+   }
+  },
+  {
+   "name": "target candidate",
+   "expr": "candidate.id == \"x\"",
+   "roots": {
+    "candidate": {
+     "id": "x"
+    }
+   },
+   "expect": {
+    "value": true
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Reference \"candidate.id\" is outside the host evaluation subset (column 1)"
+    }
+   }
+  },
+  {
+   "name": "dice-edit die",
+   "expr": "die.face + 1",
+   "roots": {
+    "die": {
+     "face": 3
+    }
+   },
+   "expect": {
+    "value": 4
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Reference \"die.face\" is outside the host evaluation subset (column 1)"
+    }
+   }
+  },
+  {
+   "name": "excluded function in an unevaluated branch",
+   "expr": "true ? 1 : count(track(\"hp\"))",
+   "expect": {
+    "value": 1
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Function \"track\" is outside the host evaluation subset (column 18)"
+    }
+   }
+  },
+  {
+   "name": "value with an excluded expression",
+   "value": {
+    "a": {
+     "expr": "track(\"hope\") == track(\"hope\")"
+    }
+   },
+   "expect": {
+    "value": {
+     "a": true
+    }
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Function \"track\" is outside the host evaluation subset (column 1)"
+    }
+   }
+  }
+ ]
+}

@@ -449,6 +449,34 @@ execution ceilings; static validation cannot evaluate parameter-dependent values
 ID, label and optional condition. `choose`, `selectTargets`, `selectEntities` and `requestAmount`
 accept expression-valued bounds only when a finite `maxLimit` is supplied.
 
+### Host evaluation subset
+
+The Online Play host evaluates expressions in Java (`dmmt.online.automation.HostEvaluator`, task P2) for rule
+conditions, passive `modify`/`grant` values, spend amounts and interaction bounds. It never recalculates rolls (see
+the transaction boundary in `AUTOMATION_V2.md`), so it supports a subset of the language:
+
+- All literals and operators (`!`, unary `-`/`+`, `&&`, `||`, `==`, `!=`, `+`, `-`, `*`, `/`, `%`, `<`, `<=`, `>`,
+  `>=`, `?:`) and the functions `min`, `max`, `floor`, `ceil`, `abs`, `clamp`, `lower`, `count`, `contains`, `sum`,
+  `anyOf`, `allOf`, `minOf`, `maxOf`, `first`, `at`, `present`, `coalesce` and the sheet queries `hasFeature`,
+  `hasEffect`, `hasCard`, `inLoadout`, `equipped`, `weaponDie`, `loadoutCount`, `cardCount`.
+- The roots `actor` (field reads only), `source`, `gm`, `character`, `params`, `resources`, `state`, `modes`,
+  `results` and `locals`. Values are numbers, booleans, strings, arrays, records and optionals; the caller supplies
+  every root except `actor`, whose read model (`HostActor`) takes the derived `stats` from the caller.
+- Outside the subset: `track`, `resource` and `entityStat` (handles and entities), a bare `actor` handle, and the
+  roots `event`, `entities`, `candidate` and `die`. The check is static over the whole expression, including
+  branches that would not run, and fails with code `unsupported` and the construct's column before evaluation
+  starts. Unknown functions and roots are not subset decisions; they fail as in TypeScript (`function`, `reference`).
+
+Inside the subset the results, error codes and messages equal `evaluate.ts`: JavaScript double arithmetic (no integer
+type, real division, `%` with the dividend's sign, `-0` normalized only where `evaluate.ts` does), short-circuit
+`&&`/`||`/`?:`, no coercion, and the same `type`, `reference`, `number`, `range`, `arity`, `value`, `limit`,
+`function` and `expression` failures. Sheet queries come from `SheetQueries`, which reads the saved sheet like
+`contextFor` in `dispatch.ts` (`weaponDie` is the first die of the active, or effect replacement, weapon in the
+slot, or 0); malformed sheet fields that the browser code would crash on fail with `value`. The shared fixture
+`src/test/resources/daggerheart/automation-v2/evaluation-conformance.json` is run by both
+`evaluation-conformance.test.ts` and `EvaluationConformanceTest`; `evaluation-coverage.test.ts` requires every
+`evaluate.ts` function, operator and error code to be classified and covered by a shared case.
+
 ### Runtime
 
 Task C's runtime lives in `web/src/automation-v2/`. It has no wire or `RemoteCompatibility` change.
