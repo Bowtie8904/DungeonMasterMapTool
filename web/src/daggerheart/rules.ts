@@ -427,12 +427,19 @@ export function subclassStageOf(c: CharacterSheet): Stage {
   return STAGES[Math.min(n, 2)];
 }
 
+/** Whether a feature's automation offers a Combo Strike option: a v1 roll option, or a v2 rule with a Combo `outgoingDamage` step. */
+function offersCombo(automation: unknown): boolean {
+  const source = automation as { rollOptions?: Array<{ combo?: boolean }>; rules?: Array<{ steps?: Array<{ type?: string; combo?: boolean }> }> } | undefined;
+  return !!source?.rollOptions?.some(option => option.combo)
+    || !!source?.rules?.some(rule => rule.steps?.some(step => step.type === 'outgoingDamage' && step.combo === true));
+}
+
 /** How often an advancement can still be picked when reaching {@code level} (the tier of that level and below). */
 export function advancementLeft(c: CharacterSheet, type: AdvancementType, level: number, pending: Advancement[] = []): number {
   const tier = tierOf(level);
   const used = usedAdvancements(c);
   if (type === 'combo') {
-    if (!c.features.some(f => f.automation?.rollOptions?.some(o => o.combo))) return 0;
+    if (!c.features.some(f => offersCombo(f.automation))) return 0;
     const currentTier = tierOf(level);
     const taken = (c.levelUps ?? []).filter(l => tierOf(l.level) === currentTier).flatMap(l => l.advancements).filter(a => a.type === 'combo').length;
     return Math.max(0, 1 - taken - pending.filter(a => a.type === 'combo').length);

@@ -575,6 +575,21 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   /** A v2 rule's plain chat roll: the v1 `sendRoll` request, sent for this sheet with the source's own roll source. */
   v2Options.performChatRoll = async (request, rollSource, sourceLabel) => {
     if (c.pendingDeathRoll) { opts.onLog?.('Resolve pending Risk It All recovery in chat before rolling.'); return false; }
+    if (request.spent !== undefined) {
+      // A resource roll: the dice the player paid for, a damage roll when it has a type (v1's resource-roll dialog).
+      const key = sourceInstances(c).find(instance => instance.key === request.origin.source)?.legacyKey;
+      const expression = `${request.count}d${request.sides}${request.bonus ? `+${request.bonus}` : ''}`;
+      const post = () => sendRoll(request.damage
+        ? `damage,${request.damage === 'magic' ? `magicdamage${key?.startsWith('card:') ? ',spelldamage' : ''}` : 'physicaldamage'}`
+        : key ?? '', undefined, rollSource)({
+        label: request.damage ? damageRollLabel(request.label) : request.label, expression,
+        contributions: [{ label: `${request.count} ${request.spent}`, expression }],
+      });
+      // v1 keeps its amount dialog open with this message so the player can retry; the amount is already chosen here, so retry offers the same roll.
+      while (!await post())
+        if (!await confirmDialog('Not connected. Nothing was spent.', request.label, 'Try again')) return false;
+      return true;
+    }
     const dice = request.count === 0 ? '0' : request.sides === undefined ? String(request.count)
       : `${request.count}d${request.sides}${request.keep === undefined ? '' : `kh${request.keep}`}`;
     const base = request.base?.value ?? 0;
@@ -2826,6 +2841,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const v2Pools = () => v2Panel?.damagePools() ?? [];
   /** Damage settings of the selected v2 options (`outgoingDamage`): applied to a damage roll, carried by an attack roll. */
   const v2Outgoing = () => v2Panel?.outgoing() ?? [];
+  /** Selected options that start a Combo Strike, v1 and v2 alike: only one Combo cost can be chosen. */
+  const combos = () => selected().filter(s => s.option.combo).length + v2Outgoing().filter(s => s.combo).length;
   const close = () => { if (!sending) { backdrop.remove(); document.removeEventListener('keydown', onKey); onClose?.(); } };
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
   const go = el('button', { class: 'primary', type: 'button' }, 'Roll to chat');
@@ -2920,13 +2937,14 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   };
   const blocker = () => {
     try { selected(); } catch (e) { return (e as Error).message; }
+    if (combos() > 1) return 'Choose only one Combo Strike cost';
     const v2Blocker = v2Panel?.blocker(selected().flatMap(selection => selection.option.exclusive ?? []),
       !weapon && exp.value !== '');
     if (v2Blocker) return v2Blocker;
     if (weapon && damagePool(c, weapon, v2Pools())?.dropLowest && !supportsKeptDice?.()) return 'This host does not support kept damage dice. Update the host to use this weapon feature.';
     if (selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow) && !supportsDruidAutomation?.()) return 'Update the host to use damage-die rerolls.';
     if (selected().some(s => s.option.matchingDice) && !supportsSeraphAutomation?.()) return 'Update the host to use Sacred Resonance.';
-    if (weapon && (damagePool(c, weapon, v2Pools())?.maximumOnes || selected().some(s => s.option.combo)) && !supportsBrawlerRolls?.()) return 'Update the host to roll Combo Strike or Exacting damage.';
+    if (weapon && (damagePool(c, weapon, v2Pools())?.maximumOnes || combos() > 0) && !supportsBrawlerRolls?.()) return 'Update the host to roll Combo Strike or Exacting damage.';
     if (weapon && weaponDamageRules(c, weapon, v2Pools()) && !supportsWeaponAutomation?.()) return `Update the host to roll ${weaponDamageRules(c, weapon, v2Pools())!.label} damage.`;
     if ((selected().some((s) => s.option.multiplier) || v2Outgoing().some(s => s.multiplier)) && !supportsRollMultipliers?.()) return 'This host does not support damage multipliers. Update the host to use this option.';
     if (selected().some(s => !hostSupportsOption(s.key))) return 'Update the host to spend Invisibility tokens.';
@@ -3172,9 +3190,9 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       const request: RollRequest = weapon ? {
         label: magicDamage() ? `${label} (magic)`.slice(0, 80) : otherworldly ? `${label} (${damageType.value})`.slice(0, 80) : label,
         ...(magicDamage() ? { source: ['damage', 'magicdamage', ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(weapon.profile ? [`weaponProfile:${weapon.profile}`] : []), ...(weapon.dieOverride ? [`damageDie:${weapon.dieOverride}`] : [])].join(',') } : {}),
-        ...(selected().some(s => s.option.combo || s.option.rerollBelowProficiency || s.option.rerollBelow || s.option.matchingDice) || damagePool(c, weapon, pools)?.maximumOnes || weaponRules ? { damageRules: {
+        ...(combos() > 0 || selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow || s.option.matchingDice) || damagePool(c, weapon, pools)?.maximumOnes || weaponRules ? { damageRules: {
           ...(selected().some(s => s.option.matchingDice) ? { matchingDice: true } : {}),
-          ...(selected().some(s => s.option.combo) ? { comboDie: comboDie(c) } : {}),
+          ...(combos() > 0 ? { comboDie: comboDie(c) } : {}),
           ...(damagePool(c, weapon, pools)?.maximumOnes ? { maximumOnes: true } : {}),
           ...(weaponRules ? { weaponRules: { ...weaponRules, rollSource: ruleSource } } : {}),
           ...(selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow) ? { rerollBelow: Math.max(
@@ -3196,7 +3214,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
             ? [`proficiency:${selected().reduce((n, s) => n + (s.option.proficiency ?? 0), 0) + v2Outgoing().reduce((n, s) => n + (s.proficiency ?? 0), 0)}`] : []),
           ...(selected().some(s => s.option.damageDie) || v2Outgoing().some(s => s.damageDie)
             ? [`damageDie:${Math.max(...selected().map(s => s.option.damageDie ?? 0), ...v2Outgoing().map(s => s.damageDie ?? 0))}`] : []),
-          ...(selected().some(s => s.option.linkedDamageTrait) ? [`linkedDamage:${selected().reduce((n, s) => n + (s.option.linkedDamageTrait ? (s.option.linkedDamageMultiplier ?? 2) * traitTotal(c, s.option.linkedDamageTrait) : 0), 0)}`] : [])].join(','),
+          ...(selected().some(s => s.option.linkedDamageTrait) || staged?.linkedDamage !== undefined
+            ? [`linkedDamage:${selected().reduce((n, s) => n + (s.option.linkedDamageTrait ? (s.option.linkedDamageMultiplier ?? 2) * traitTotal(c, s.option.linkedDamageTrait) : 0), 0) + (staged?.linkedDamage ?? 0)}`] : [])].join(','),
         ...(helpers.length ? { helpAdvantage: actualAdvantage === 1 } : {}),
         expression: dualityExpression(total, rolledAdvantage, hopeDie, fearDie, advantageDie, disadvantageDie)
           + b.dice.map(signedDice).join(''),

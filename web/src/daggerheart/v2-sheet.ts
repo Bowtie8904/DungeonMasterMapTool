@@ -174,7 +174,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     const labels = sourceLabels(c, source);
     const outcome = await runAndCommit(context(c, opts, all, interactionsFor(opts, label, ruleRollTitle(source, latest, labels), v2RollSource(c, source), input.label)), all, source, latest, labels,
       opts.commit ?? unavailableCommit, { confirm: text => confirmDialog(text, label) });
-    if (outcome.status === 'applied')
+    if (outcome.status === 'applied' && !latest.presentation?.noReport)
       opts.onLog?.(formatActionReport({ ...outcome.request.runs[0].report, character: c.name }), input.rollSource ?? v2RollSource(c, source));
     else if (outcome.status === 'failed' || outcome.status === 'skipped' || outcome.status === 'blocked') show(outcome.message);
     await refresh();
@@ -240,6 +240,8 @@ export interface V2RollStage {
   modifier: { value: number; merged: V2ModifierPart[]; separate: RollContribution[] };
   experiences: V2ExperienceReplacement[];
   options: V2SelectedOption[];
+  /** Linked damage of the staged options (`outgoingDamage.linkedDamage`), carried by a duality roll as its `linkedDamage:N` tag. */
+  linkedDamage?: number;
   /** One run per applied rule. */
   request: V2CommitRequest;
 }
@@ -505,6 +507,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       const modifier = { value: 0, merged: [] as V2ModifierPart[], separate: [] as RollContribution[] };
       const experiences: V2ExperienceReplacement[] = [];
       const options: V2SelectedOption[] = [];
+      let linkedDamage: number | undefined;
       const selectionProblem = blocker([], usingExperience);
       if (selectionProblem) return selectionProblem;
       let state: WorkflowState | undefined;
@@ -553,6 +556,9 @@ ${rule.id}`, faces);
         const problem = foldBeforeRoll(fold, result.operations, view.text, duality);
         if (problem) return problem;
         for (const operation of result.operations)
+          if (operation.type === 'outgoingDamage' && typeof operation.linkedDamage === 'number')
+            linkedDamage = (linkedDamage ?? 0) + operation.linkedDamage;
+        for (const operation of result.operations)
           if (operation.type === 'experienceCost') {
             if (operation.resource !== 'stress' || typeof operation.multiplier !== 'number' || !Number.isFinite(operation.multiplier))
               return `${view.text} has an invalid Experience cost replacement.`;
@@ -576,7 +582,7 @@ ${rule.id}`, faces);
       const expected = selected().flatMap(({ view }) => view.rule.steps.flatMap(step => step.type === 'experienceCost'
         ? [{ source: view.source.key, rule: view.rule.id, resource: step.resource, multiplier: step.multiplier }] : []));
       if (JSON.stringify(experiences) !== JSON.stringify(expected)) return OPTION_CHANGED;
-      return { fold, parts, modifier, experiences, options,
+      return { fold, parts, modifier, experiences, options, ...linkedDamage !== undefined && { linkedDamage },
         request: { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs } };
     },
     async commit(stage) {
