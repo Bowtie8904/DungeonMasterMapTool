@@ -49,7 +49,7 @@ outside your owned set, open problems, and anything you could not verify.
 
 ## Verification commands
 
-Run from the worktree root unless noted. In a new worktree, run `cd web; npm ci` first. Never junction or
+Run from the worktree root unless noted. A worktree created for a subagent may start from `master`: create the subtask branch from `rewrite-hardcoded-automation` explicitly. In a new worktree, run `cd web; npm ci` first. Never junction or
 symlink `web/node_modules` to another checkout: removing a worktree on Windows can delete the linked
 folder's contents, which emptied the main checkout's `node_modules` once.
 
@@ -61,7 +61,7 @@ folder's contents, which emptied the main checkout's `node_modules` once.
 | Regenerate inventory doc | `cd web; npm run automation:inventory` (then `git diff --exit-code docs/AUTOMATION_V2_INVENTORY.md` must be clean after committing) |
 | Coverage floor | `cd web; npx vitest run src/automation-v2/coverage.test.ts src/automation-v2/inventory.test.ts` |
 | Focused Java tests | `mvn -q -Dtest=<TestClass>[,<TestClass>] test` |
-| All Java tests | `mvn -q test`. Known flaky on Windows: `OnlineMapSwitchTest` ("Failed to close extension context") `TokenBrowserTest` (JavaFX `NullPointerException` on `data`) and `ChatPanelTest.breakdownSourcePreviewOpensOnKeyboardFocusAndEscapeClosesIt` (JavaFX focus). If one of these is the only failure, rerun that class alone and report it. |
+| All Java tests | `mvn -q test`. Known flaky on Windows: `OnlineMapSwitchTest` ("Failed to close extension context") `TokenBrowserTest` (JavaFX `NullPointerException` on `data`) `ChatPanelTest.breakdownSourcePreviewOpensOnKeyboardFocusAndEscapeClosesIt` (JavaFX focus) and `LocalApiRoutingTest.copyAddressSettingChangesControlAndMapUrlsLiveWithoutRebinding` ("DM API action failed"). If one of these is the only failure, rerun that class alone and report it. |
 | Before running the Java app | `cd web; npm run build`, then `mvn process-resources` from the root |
 
 Every subtask runs its focused tests, the coverage/inventory tests, `npm run build`, and, if it touches
@@ -300,6 +300,7 @@ brief includes the items it owns.
 | P3 | The host's v1 stat fold in `CharacterSheetRules` already differs from the browser's (pre-existing, independent of v2). It ignores `hopeMin`, `requiresArmor` and `armorFull`; ignores `markedHp*`/`markedStressMultiplier`/`min`/`max`; evaluates `@hope`, `@armor_*`, `@total_*` and resource keys as 0; has no companion-training features, no disabled-actor filtering, and counts effect `conditionalModifiers`; uses a different loadout-capacity walk and a Proficiency floor of 0 instead of 1. It does not compute Evasion, Armor Score, thresholds or HP/Stress slots, so host-folded v2 modifiers that read `actor.stats.evasion`/`armorScore`/`majorThreshold`/`severeThreshold` fail visibly. P3 folds v2 at browser semantics and leaves host v1 untouched (option A); its shared fixture pins the divergent v1 host values. Make the host fold browser-exact, as one walk including the missing values. This changes live host v1 totals (a bug fix), so the orchestrator confirms it with the user before merging. | R2 |
 | P3 | Gaps in the host evaluation subset make sources that are valid in the browser fail hard on the host. Reads of `actor.stats.evasion`/`armorScore`/thresholds, and of `track()`, `entities` and `event`, throw on the host. Example: a v2 "+1 Proficiency while Evasion >= 12" feature would make every host attack damage roll, Unyielding Armor, Deathrun and `@total_proficiency` cost fail after the cut-over. Before R makes such sources live, add host support for these reads (computing Evasion, Armor Score and thresholds on the host, as in the P3 v1-divergence item), or reject them at load with a visible diagnostic naming the host limitation. | R2 |
 | P3 | Malformed-data-only differences in `PassiveStatFold`: a non-number `qty`, a non-array `effect.features`, duplicate shared automation objects, and two trait rows with the same name for Spellcast. Also, `hostV1Divergence` reasons in `host-stat-parity.json` are a per-scenario list rather than the observed causes. | R2 (confirm when porting host reads) |
+| P4 | Stored versus catalog automation copies (P4 kept today's rules; `SourceAutomation.resolve`). (1) When the catalog cannot be read, `catalogAutomation`/`Snapshot.automation` silently fall back to the stored copy, so a v2 source could run from a stale v1 copy: make an unreadable catalog fail the request. (2) Totals read the stored copy and actions read the catalog copy, so between a catalog change and the next save the same source can be v1 for totals and v2 for actions: keep the catalog copy as the source of truth for indexed sources (or refresh the stored copy before totals). (3) `deathSources` reads the catalog by name only, and a catalog v1 copy beside a stored v2 copy resolves to v1: move `deathSources` onto `resolve` and confirm catalog-wins for mixed versions. | R2 |
 
 ## Contract changes
 
