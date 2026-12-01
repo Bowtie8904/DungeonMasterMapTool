@@ -25,7 +25,7 @@ function context(extra: Partial<RuntimeContext> = {}): RuntimeContext {
   let ids = 0;
   return {
     actor: 'hero', character: { class: 'Guardian', subclass: 'Stalwart', ancestries: ['Human'], community: 'Highborne' },
-    queries: { hasFeature: () => false, hasCard: () => false, inLoadout: () => false, equipped: () => false,
+    queries: { hasFeature: () => false, hasSheetFeature: () => false, hasCard: () => false, inLoadout: () => false, equipped: () => false,
       loadoutCount: () => 0, cardCount: () => 0, weaponDie: () => 0 },
     state: state(), createId: () => `effect-${++ids}`, ...extra,
   };
@@ -60,7 +60,7 @@ async function completed(ctx: RuntimeContext, src: RuntimeSource, rule: string, 
 
 describe('v2 surfaces: commit runs', () => {
   it('moves every folded roll operation out of the committed result and keeps the full report', async () => {
-    expect([...FOLDED_OPERATIONS].sort()).toEqual(['damageRules', 'dualityDice', 'experienceCost', 'outgoingDamage', 'requestChatRoll', 'requestDamage', 'rollDifficulty', 'rollModifier', 'rollOutcome']);
+    expect([...FOLDED_OPERATIONS].sort()).toEqual(['damageRules', 'dualityDice', 'experienceCost', 'outgoingDamage', 'requestChatRoll', 'requestDamage', 'rollDifficulty', 'rollModifier', 'rollOutcome', 'rollTrait']);
     const rule = before('boost', [spendHope, { type: 'rollModifier', value: 2 }, { type: 'rollDifficulty', value: 14 },
       { type: 'dualityDice', operation: 'advantage' }]);
     const src = source({ rules: [rule] });

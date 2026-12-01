@@ -148,7 +148,7 @@ export const ROLL_RESULT: ValueType = { object: {
 } };
 const SHAPES: Readonly<Record<string, ValueType>> = {
   actor: { object: {
-    id: 'string', name: 'string', level: 'number', tier: 'number',
+    id: 'string', name: 'string', level: 'number', tier: 'number', hasSpellcast: 'boolean',
     base: { object: { proficiency: 'number', spellcast: 'number', traits } },
     stats: { object: { proficiency: 'number', spellcast: 'number', evasion: 'number', armorScore: 'number',
       majorThreshold: 'number', severeThreshold: 'number', traits } },
@@ -292,7 +292,7 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         if (!['primary', 'secondary'].includes(slot)) return error(`weaponDie requires "primary" or "secondary", not "${slot}"`);
         return 'number';
       }
-      if (['hasFeature', 'hasEffect', 'loadoutCount', 'cardCount'].includes(node.name)) {
+      if (['hasFeature', 'hasSheetFeature', 'hasEffect', 'loadoutCount', 'cardCount'].includes(node.name)) {
         arity(1); check(node.args[0], 'string');
         return node.name.startsWith('has') ? 'boolean' : 'number';
       }

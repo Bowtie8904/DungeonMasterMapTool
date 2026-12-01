@@ -26,7 +26,7 @@ const hero: ActorSnapshot = { id: 'hero', name: 'Hero', level: 5, tier: 3, base:
 function context(requests: { amounts: AmountRequest[]; chat: ChatRollRequest[] }, answers: { amount?: number | 'cancel'; chat?: boolean } = {}): RuntimeContext {
   const state: WorkflowState = { actors: { hero: structuredClone(hero) }, fear: { value: 0, max: 12 }, sources: {}, quantities: {} };
   return { actor: 'hero', character: { class: 'Wizard', subclass: '', ancestries: [], community: '' }, state,
-    queries: { hasFeature: () => false, hasCard: () => false, inLoadout: () => false, equipped: () => false, loadoutCount: () => 0, cardCount: () => 0, weaponDie: () => 0 },
+    queries: { hasFeature: () => false, hasSheetFeature: () => false, hasCard: () => false, inLoadout: () => false, equipped: () => false, loadoutCount: () => 0, cardCount: () => 0, weaponDie: () => 0 },
     interactions: {
       requestAmount: request => { requests.amounts.push(request); return answers.amount === 'cancel' ? CANCELLED : answers.amount ?? 2; },
       requestChatRoll: request => { requests.chat.push(request); return answers.chat ?? true; },
@@ -103,9 +103,10 @@ describe('D2-c2 option conversion', () => {
   it('converts allResourceDice into a guarded roll of the whole pool, ahead of the option\'s other steps', () => {
     const option = rule(convert({ resources: [{ id: 'pool', label: 'Pool', initial: 0 }], rollOptions: [{ id: 'all', label: 'All', roll: 'damage',
       allResourceDice: { resource: 'pool', sides: 8 }, value: 1, multiplier: 2, steps: [{ op: 'clear', resource: 'pool', amount: 'all' }] }] }), 'option-all');
-    expect(option.steps.map(step => step.type)).toEqual(['require', 'rollModifier', 'outgoingDamage', 'change']);
-    expect(option.steps[0]).toEqual({ type: 'require', when: { expr: 'resources["pool"] >= 1' }, unavailable: '{source}: no dice left' });
-    expect(option.steps[1]).toEqual({ type: 'rollModifier', value: 1, dice: { count: { expr: 'resources["pool"]' }, sides: 8 } });
+    // The guard follows the roll modifier: a leading require is a row blocker that outranks uses and costs, which v1 does not do for a short pool.
+    expect(option.steps.map(step => step.type)).toEqual(['rollModifier', 'require', 'outgoingDamage', 'change']);
+    expect(option.steps[1]).toEqual({ type: 'require', when: { expr: 'resources["pool"] >= 1' }, unavailable: '{source}: no dice left' });
+    expect(option.steps[0]).toEqual({ type: 'rollModifier', value: 1, dice: { count: { expr: 'resources["pool"]' }, sides: 8 } });
   });
 
   it('converts the linked damage with the default multiplier, an explicit one and the quantity', () => {

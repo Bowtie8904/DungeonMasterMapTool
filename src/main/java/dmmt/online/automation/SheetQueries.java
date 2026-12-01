@@ -19,6 +19,9 @@ import java.util.regex.Pattern;
 public interface SheetQueries {
     boolean hasFeature(String name);
 
+    /** A feature of the sheet's own {@code features} list only: no heritage, companion training or effect-granted feature. */
+    boolean hasSheetFeature(String name);
+
     boolean hasEffect(String key);
 
     boolean hasCard(String id);
@@ -53,6 +56,13 @@ public interface SheetQueries {
             @Override
             public boolean hasFeature(String name) {
                 for (JsonNode feature : activeFeatures(sheet, disabled))
+                    if (feature.path("name").isTextual() && feature.path("name").textValue().equals(name)) return true;
+                return false;
+            }
+
+            @Override
+            public boolean hasSheetFeature(String name) {
+                for (JsonNode feature : sheet.path("features"))
                     if (feature.path("name").isTextual() && feature.path("name").textValue().equals(name)) return true;
                 return false;
             }

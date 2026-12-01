@@ -23,7 +23,7 @@ export interface EvaluationCase {
 export type Outcome = { value: unknown } | { error: { code: string; message: string } };
 
 export interface EvaluationFixture {
-  subset: { functions: string[]; excludedFunctions: string[]; operators: string[]; roots: string[]; excludedRoots: string[] };
+  subset: { functions: string[]; excludedFunctions: string[]; operators: string[]; roots: string[]; excludedRoots: string[]; actorFields: string[] };
   defaults: { sheet: string; stats: string; actor: string; roots: Record<string, unknown> };
   sheets: Record<string, Record<string, unknown>>;
   stats: Record<string, Record<string, unknown>>;

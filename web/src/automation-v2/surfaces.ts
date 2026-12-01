@@ -106,7 +106,7 @@ const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armo
  * Roll-pipeline operations the roll owner folds into the roll itself. A commit run lists them in `folded`
  * and never in `result.operations`, so a commit adapter does not send them as state changes.
  */
-export const FOLDED_OPERATIONS: ReadonlySet<string> = new Set(['rollModifier', 'rollDifficulty', 'rollOutcome',
+export const FOLDED_OPERATIONS: ReadonlySet<string> = new Set(['rollModifier', 'rollDifficulty', 'rollTrait', 'rollOutcome',
   'dualityDice', 'damageRules', 'experienceCost', 'outgoingDamage', 'requestChatRoll', 'requestDamage']);
 /** Advantage and disadvantage die sizes the roll dialog can roll. */
 const ADVANTAGE_DICE = new Set([4, 6, 8, 10, 12, 20, 100]);
@@ -304,6 +304,13 @@ function unpayableText(ctx: RuntimeContext, pool: PoolId): string {
  * every interaction cancelled reports the first unpayable spend, exhausted counter or missing item.
  */
 export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event?: RuntimeEvent): Promise<string | undefined> {
+  // `require` steps at the start of a rule are its availability checks. v1 reports these (a short amount resource, a missing
+  // Spellcast trait, rest-only timing) before the uses and cost shortfalls below, so they are read first.
+  for (const step of rule.steps) {
+    if (step.type !== 'require') break;
+    if (await probe(ctx, source, step.when, { trigger: rule.trigger, event }) === false)
+      return step.unavailable.replaceAll('{source}', source.name);
+  }
   for (const step of rule.steps) {
     if (step.type !== 'requestRoll') continue;
     if (typeof step.trait === 'object') continue;
@@ -478,7 +485,7 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
         ariaLabel: step.inline.ariaLabel?.replace(/\{sourceAction\}/g, sourceActionLabel(labels.origin, source.name, rule.label ?? source.name))
           ?? step.prompt, value, options });
       lets.push({ type: 'let', as: step.as, value: [value] });
-    } else break;
+    } else if (step.type !== 'require') break;
   }
   const preview = await rollPreview(ctx, source, rule, event, lets);
   const { value } = preview;
@@ -551,6 +558,8 @@ async function rollViews(ctx: RuntimeContext, sources: readonly RuntimeSource[],
       if (phase === 'before' && !DUALITY_KINDS.has(roll.kind) && rule.steps.length
         && rule.steps.every(step => DUALITY_ONLY.has(step.type))) continue;
       const view = await rollRuleView(ctx, source, rule, { roll }, labels(source), initial);
+      // v1 leaves an after-roll trigger with no uses left off the chat card; before-roll rows stay, disabled, with the reason.
+      if (view && phase === 'after' && view.counter && view.counter.left <= 0) continue;
       if (view) views.push(hidden ? { ...view, hidden } : view);
     }
   return views;
@@ -728,7 +737,8 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   if (blockerBefore) return { status: 'blocked', message: blockerBefore };
   const confirm = async () => !rule.presentation?.confirm || !options.confirm
     || await options.confirm(formatText(rule.presentation.confirm, textVars(source, rule, labels)));
-  const amountFirst = rule.steps[0]?.type === 'requestAmount' && !rule.steps[0].inline;
+  const first = rule.steps.find(step => step.type !== 'require');
+  const amountFirst = first?.type === 'requestAmount' && !first.inline;
   if (!amountFirst && !await confirm()) return { status: 'cancelled' };
   let confirmed = !amountFirst;
   const interactions = amountFirst ? { ...ctx.interactions, requestAmount: async (request: import('./runtime').AmountRequest) => {
@@ -793,6 +803,8 @@ export interface BeforeRollFold {
   /** Largest advantage or disadvantage die size set by an option. */
   advantageDie?: AdvantageDie;
   disadvantageDie?: AdvantageDie;
+  /** The trait the roll uses instead of its own (`rollTrait`); the first selected option that sets one wins, as in v1. */
+  trait?: string;
   /** Duality dice replaced by a d20. */
   hopeD20: boolean;
   fearD20: boolean;
@@ -862,6 +874,7 @@ export function foldBeforeRoll(fold: BeforeRollFold, operations: readonly Operat
     let problem: string | undefined;
     switch (op.type) {
       case 'rollDifficulty': if (duality && typeof op.value === 'number') fold.difficulty = op.value; break;
+      case 'rollTrait': if (typeof op.trait === 'string') fold.trait ??= op.trait; break;
       case 'dualityDice': if (duality) problem = foldDuality(fold, op, label); break;
       // The roll owner reads these from the selected rows (`V2RollPanel.outgoing`); the staged run only has to accept them.
       case 'outgoingDamage': break;

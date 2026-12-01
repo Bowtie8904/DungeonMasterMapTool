@@ -169,6 +169,7 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
     name: c.name,
     level: c.level,
     tier: tierOf(c.level),
+    hasSpellcast: spellcast !== undefined,
     base: { proficiency: c.proficiency.on, spellcast: spellcast ? base(spellcast) : 0, traits: traitValues(base) },
     stats,
     tracks: {
@@ -222,6 +223,7 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
       community: c.community },
     queries: {
       hasFeature: name => hasFeature(c, name),
+      hasSheetFeature: name => c.features.some(feature => feature.name === name),
       hasCard: id => cards().some(card => catalogId(card) === id),
       inLoadout: id => c.loadout.some(card => catalogId(card) === id),
       equipped: (kind, id) => kind === 'weapons' ? c.activeWeapons.some(weapon => id === undefined || catalogId(weapon) === id)

@@ -416,6 +416,8 @@ class Validator {
       reject(path, 'context', 'rollOutcome requires an after-roll trigger');
     if (step.type === 'rollDifficulty' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
       reject(path, 'context', 'rollDifficulty requires a before-roll trigger');
+    if (step.type === 'rollTrait' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
+      reject(path, 'context', 'rollTrait requires a before-roll trigger');
     if (step.type === 'dualityDice') {
       if (trigger.type !== 'roll') reject(path, 'context', 'dualityDice requires a roll trigger');
       if (BEFORE_ROLL_DICE.has(step.operation) && trigger.phase !== 'before')
@@ -628,6 +630,7 @@ class Validator {
           }
           break;
         case 'rollDifficulty': this.value(step.value, `${at}/value`, context, 'number'); break;
+        case 'rollTrait': this.value(step.trait, `${at}/trait`, context, 'string'); break;
         case 'dualityDice': {
           const operation = step.operation;
           const needs = (field: 'die' | 'size' | 'value', required: boolean) => {

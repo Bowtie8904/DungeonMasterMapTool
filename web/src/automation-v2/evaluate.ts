@@ -62,6 +62,8 @@ export interface ActorSnapshot {
   name: string;
   level: number;
   tier: number;
+  /** The character has a Spellcast trait (its total may be 0). Absent reads as false. */
+  hasSpellcast?: boolean;
   base: { proficiency: number; spellcast: number; traits: Record<Trait, number> };
   stats: { proficiency: number; spellcast: number; evasion: number; armorScore: number; majorThreshold: number;
     severeThreshold: number; traits: Record<Trait, number> };
@@ -75,6 +77,8 @@ export interface ActorSnapshot {
 /** Character queries of the acting actor. Domain counts are case-insensitive. */
 export interface CharacterQueries {
   hasFeature(name: string): boolean;
+  /** A feature of the sheet's own feature list only: no heritage, companion training or effect-granted feature. */
+  hasSheetFeature(name: string): boolean;
   hasEffect(key: string): boolean;
   hasCard(id: string): boolean;
   inLoadout(id: string): boolean;
@@ -133,7 +137,7 @@ function lazyFields(fields: Record<string, () => RuntimeValue>): RuntimeRecord {
 export function actorRecord(actor: ActorSnapshot): RuntimeRecord {
   const stats = actor.stats;
   return record({
-    id: actor.id, name: actor.name, level: actor.level, tier: actor.tier,
+    id: actor.id, name: actor.name, level: actor.level, tier: actor.tier, hasSpellcast: actor.hasSpellcast ?? false,
     base: record({ proficiency: actor.base.proficiency, spellcast: actor.base.spellcast, traits: traitRecord(actor.base.traits) }),
     stats: lazyFields({ proficiency: () => stats.proficiency, spellcast: () => stats.spellcast, evasion: () => stats.evasion,
       armorScore: () => stats.armorScore, majorThreshold: () => stats.majorThreshold, severeThreshold: () => stats.severeThreshold,
@@ -316,6 +320,7 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
           return Math.min(high, Math.max(low, subject));
         }
         case 'hasFeature': arity(1); return env.queries.hasFeature(string(args[0]));
+        case 'hasSheetFeature': arity(1); return env.queries.hasSheetFeature(string(args[0]));
         case 'hasEffect': arity(1); return env.queries.hasEffect(string(args[0]));
         case 'hasCard': arity(1); return env.queries.hasCard(string(args[0]));
         case 'inLoadout': arity(1); return env.queries.inLoadout(string(args[0]));

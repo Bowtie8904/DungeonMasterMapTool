@@ -157,6 +157,8 @@ export type Step =
   | { type: 'experienceCost'; resource: 'stress'; multiplier: number }
   | { type: 'experienceRefund'; dice: Dice; diceText: string; min: number }
   | { type: 'rollDifficulty'; value: NumberValue }
+  /** The roll uses this trait (a trait name) instead of the trait it names: its contribution and trait-keyed modifiers follow. */
+  | { type: 'rollTrait'; trait: Value }
   | { type: 'rollModifier'; value?: NumberValue; dice?: Dice }
   | { type: 'outgoingDamage'; proficiency?: number; damageDie?: number; multiplier?: 2; magic?: boolean; maximizeDie?: boolean;
       combo?: true; linkedDamage?: NumberValue }

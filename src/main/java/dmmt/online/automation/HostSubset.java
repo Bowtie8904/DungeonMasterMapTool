@@ -28,7 +28,7 @@ public final class HostSubset {
     /** Functions of evaluate.ts the host evaluates. */
     public static final List<String> FUNCTIONS = List.of("min", "max", "floor", "ceil", "abs", "clamp", "lower",
             "count", "contains", "sum", "anyOf", "allOf", "minOf", "maxOf", "first", "at", "present", "coalesce",
-            "hasFeature", "hasEffect", "hasCard", "inLoadout", "equipped", "weaponDie", "loadoutCount", "cardCount");
+            "hasFeature", "hasSheetFeature", "hasEffect", "hasCard", "inLoadout", "equipped", "weaponDie", "loadoutCount", "cardCount");
     /** Functions of evaluate.ts outside the subset: they return or take handles the host does not model. */
     public static final List<String> EXCLUDED_FUNCTIONS = List.of("track", "resource", "entityStat");
     /** Operators of evaluate.ts; all are in the subset. */

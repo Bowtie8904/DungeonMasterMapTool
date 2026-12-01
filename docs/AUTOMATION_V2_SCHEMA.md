@@ -141,11 +141,12 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `roll {dice, label?, as}` | Roll the explicit pool, returning a `roll` handle. `dice` is `{count, sides, bonus?}`; no random expression functions or implicit Proficiency multiplication. |
 | `rollModifier {value?, dice?}` | Add a flat/dice contribution. Before-roll selection computes contributions against the pre-payment roll snapshot; combined costs/uses are checked before submission. |
 | `outgoingDamage {proficiency?, damageDie?, multiplier?, magic?, maximizeDie?, combo?, linkedDamage?}` | Directly in a before-roll rule, at most one per rule. Every setting but `linkedDamage` is a constant (`linkedDamage` is a number value evaluated when the option is staged, so it can read the option's quantity and the actor's traits). On a damage roll the roll owner adds `proficiency` Proficiency dice, doubles the damage total and every contribution when `multiplier` is 2 (a host without roll multipliers blocks the roll), labels and tags the damage `magic`, and with `maximizeDie` shows a Damage die control on the option row (the dice of the damage expression being built) and replaces the chosen die by its maximum before sending. On any other roll (an attack) it carries the summed `proficiency` and the largest `damageDie` as the `proficiency:N` and `damageDie:N` source tags that the chat card hands to the damage dialog; `damageDie` and `magic` do nothing on a damage roll or an attack respectively, as in v1. `combo: true` makes a weapon damage roll carry the Combo die (`damageRules.comboDie`), requires a host that rolls Combo Strike, and allows only one Combo option to be selected across v1 and v2 options; it does nothing on other rolls. `linkedDamage` is carried by an attack or any other duality roll as the `linkedDamage:N` source tag (the sum over the selected options; the tag is present whenever an option has the setting, even for 0), which its chat card hands to the damage dialog; it does nothing on a damage roll. |
-| `require {when, unavailable}` | Fails the run with diagnostic code `unavailable` and the message `unavailable` (`{source}` is replaced by the source's display name) when the boolean `when` is false. The sheet's pre-click and pre-selection dry runs report that message as the rule's blocker, so a row is shown disabled with it. Not allowed in passive rules. |
+| `require {when, unavailable}` | Fails the run with diagnostic code `unavailable` and the message `unavailable` (`{source}` is replaced by the source's display name) when the boolean `when` is false. The sheet's pre-click and pre-selection dry runs report that message as the rule's blocker, so a row is shown disabled with it (a roll option row is a disabled, unticked checkbox with the message beneath; an after-roll trigger is a disabled button titled with it). `require` steps at the very start of a rule are the row's availability checks: the sheet reads them first, in order, before an exhausted use or an unpayable cost, which is the order of v1's `actionBlocker`. A `require` after any other step is checked only when the run reaches it, after those. Not allowed in passive rules. |
 | `requestChatRoll {label, count, sides?, keep?, base?, minimumCount?, unavailable?, damage?, bonus?, spent?}` | Post a plain roll to the chat through the roll owner (`Interactions.requestChatRoll`): `count` dice of `sides` (the highest `keep` kept) after an optional named `base` value, sourced like the rule. The host rolls it, so the run never learns the result and the step has no `as`. `count` below `minimumCount` fails the run with `unavailable` when the step is reached, before the roll owner is asked; the sheet's pre-click availability dry run reports that message unless an earlier `requestAmount` stops it. A declined or unsent roll fails the run before its later steps and spends are applied; the step reads the sheet before the rule's spends, as v1 sent the roll first. Not allowed in before-roll rules. `spent` makes the roll a resource roll: the roll owner posts `count` dice of `sides` (plus the flat `bonus` after them) with a single breakdown line `<count> <spent>`, tagged with the source's key; `spent` requires `sides` and excludes `keep` and `base`; `damage` and `bonus` (a whole number, never negative) require `spent`. With `damage` (`magic` or `physical`) it is a damage roll instead (damage label and `damage,magicdamage[,spelldamage]` or `damage,physicaldamage` tags, `spelldamage` for a domain card source) and carries no source key. |
 | `requestDamage {dice, damageType?, fixed?, extraDice?, spellcastCount?}` | Open the roll owner's damage dialog for a damage roll of the source (`Interactions.requestDamage`), as the sheet's own damage action does: `dice` is `{count, sides, bonus?}` with literal numbers, `damageType` is `physical` (the default) or `magic`, `fixed` keeps the dice from being scaled by Proficiency, `extraDice` adds that many dice to the pool and `spellcastCount` multiplies the dice count by the Spellcast trait total (no dice without a Spellcast trait). The dialog is titled and sourced like the rule's source row and enforces the cost and blocker of the rule while it is open: the roll is blocked when the rule can no longer run or its cost, added to the selected roll options' costs, cannot be paid. The owner rolls and posts the damage, so the run never learns the result and the step has no `as`; nothing is revealed before the send. Closing the dialog unsent cancels the run before any spend. The step is folded out of the host batch like `requestChatRoll`, and the sheet logs no action report for a run that contains it (the chat roll is the record). Not available in a before-roll rule. |
 | `experienceCost {resource: "stress", multiplier}` | Replace the cost and multiplier of a selected Experience, directly in a before-roll rule. Multiple replacements or a missing Experience block the roll. |
 | `experienceRefund {dice, diceText, min}` | Declare a passive Experience refund; its literal dice text must describe the same pool. The first active feature/heritage declaration rolls only when an Experience is used and reports its payment or refund. |
+| `rollTrait {trait}` | Before-roll rules only. The roll uses the named trait (`trait` is a trait name or a string expression that evaluates to one; any other value fails the run) instead of the trait it names: the roll dialog replaces the trait contribution and recomputes the roll bonus with the new `trait:<name>` tag, so passive and effect modifiers keyed to the trait follow it. The posted roll keeps its original tags. When several selected options set a trait, the first in source order wins, as in v1 (a v1 and a v2 option compare by source order; a tie goes to the v1 option). Staged runs fold it without committing it. |
 | `rollOutcome {outcome}` | Change a noncritical Duality outcome to Hope/Fear, not dice, total or automatic Hope rewards. Critical resolution stays core-owned. |
 | `changeFear {operation, amount}` | Gain, clear or set Fear through the core-owned Fear track. |
 | `chatRoll`, `table`, `requestRoll`, `requestAmount`, `rollDifficulty` | Represent plain chat rolls, bounded inclusive outcome tables, requested Duality/action rolls, bounded numeric input and a before-roll difficulty adjustment. |
@@ -384,7 +385,8 @@ and invalid dynamically calculated ranges instead of returning zero or another f
 
 Allowlisted context:
 
-- `actor`: `id`, `name`, `level`, `tier`; `base.{proficiency,spellcast,traits.<Trait>}` versus
+- `actor`: `id`, `name`, `level`, `tier`, `hasSpellcast` (the character has a Spellcast trait, whatever its value);
+  `base.{proficiency,spellcast,traits.<Trait>}` versus
   derived `stats.{proficiency,spellcast,evasion,armorScore,majorThreshold,severeThreshold,traits.<Trait>}`;
   `tracks.{hp,stress,armor}.{marked,max,available}` and `tracks.hope.{current,max}`.
 - `source.{id,name,category}`, `gm.fear`, declared `resources.<id>` (or `resources["hyphenated-id"]`),
@@ -426,7 +428,7 @@ Functions are `min`/`max` (2-16 numbers), `floor`/`ceil`/`abs` (one number), `cl
 `count(array)`, `contains(array, element)`, `sum(number[])`, `minOf(number[], fallback)`,
 `maxOf(number[], fallback)`, `anyOf(boolean[])`, `allOf(boolean[])`, `first(array)`, `at(array,index)`,
 `present(optional)`, `coalesce(optional,fallback)`, `entityStat(entity,key)`, `equipped(kind,id)`,
-`hasCard(id)`, `inLoadout(id)`, `hasFeature(name)`, `hasEffect(key)`, `loadoutCount(domain)`,
+`hasCard(id)`, `inLoadout(id)`, `hasFeature(name)`, `hasSheetFeature(name)` (only the sheet's own feature list: no heritage, companion training or effect-granted feature), `hasEffect(key)`, `loadoutCount(domain)`,
 `cardCount(domain)`, `weaponDie(slot)` and `lower(string)` (locale-independent lowercase, for case-insensitive comparisons).
 `weaponDie("primary" | "secondary")` is the number of sides of the first damage die of the active weapon in that slot (replacement weapons of effects included), or 0 when the slot is empty or its damage has no die; the slot must be a literal.
 `equipped` accepts `weapons`, `armor` or `items` and either one argument
@@ -459,7 +461,7 @@ the transaction boundary in `AUTOMATION_V2.md`), so it supports a subset of the 
 
 - All literals and operators (`!`, unary `-`/`+`, `&&`, `||`, `==`, `!=`, `+`, `-`, `*`, `/`, `%`, `<`, `<=`, `>`,
   `>=`, `?:`) and the functions `min`, `max`, `floor`, `ceil`, `abs`, `clamp`, `lower`, `count`, `contains`, `sum`,
-  `anyOf`, `allOf`, `minOf`, `maxOf`, `first`, `at`, `present`, `coalesce` and the sheet queries `hasFeature`,
+  `anyOf`, `allOf`, `minOf`, `maxOf`, `first`, `at`, `present`, `coalesce` and the sheet queries `hasFeature`, `hasSheetFeature`,
   `hasEffect`, `hasCard`, `inLoadout`, `equipped`, `weaponDie`, `loadoutCount`, `cardCount`.
 - The roots `actor` (field reads only), `source`, `gm`, `character`, `params`, `resources`, `state`, `modes`,
   `results` and `locals`. Values are numbers, booleans, strings, arrays, records and optionals; the caller supplies
@@ -691,8 +693,8 @@ effects, literal single-pool dice, explicit costs and common feature/effect/reso
 convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `costConditions` and
 `actionRoll`, `Automation.hideSpellcast`/`spellcastDifficulty`/`experienceRefund`, and roll-option
 `diceByFeature`, `diceConditions`, `quantity`, `exclusive`, `resourceMultiplier`, `dieSizes`,
-`input` and `experience`. D2 remains incomplete: trait selection, effect-provided
-options/counters and outgoing damage workflows are not reassigned to F or counted as supported. Details:
+`input`, `experience`, `traitChoices`, `chooseTrait`, and the blocker forms of `selectAmount`, `resourceRoll`,
+`actionRoll`, `sendRoll` and `timing`. Details:
 
 - `@level`, `@tier`, base/derived trait/Spellcast/Proficiency values, Hope, GM Fear, Armor values,
   domain-card counts and unambiguous declared custom resources become explicit typed expressions.
@@ -717,14 +719,33 @@ options/counters and outgoing damage workflows are not reassigned to F or counte
 - Inline die sizes replace the final dice after quantity and conditional variants; the first size is
   the row fallback when no die is specified. Numeric input uses its own label, bounds and default in
   preference to quantity's control. A valid preceding attack Fear face can initialize it without
-  modifying the posted attack. `traitChoices` and `chooseTrait` reject at their original paths until
-  v2 passive trait modifiers are included in sheet totals; otherwise highest-trait defaults,
-  previews and outgoing rolls can disagree with v1. A die-size, input, Experience replacement or
-  Experience refund field also rejects at its original path when its source contains passive stat
-  modifiers, because converting that source would otherwise lose its sheet-stat contributions. If
-  another v2 source has an active passive stat modifier, the dialog blocks these inline options and
-  selected v2 Experience refunds with an actionable message, and rechecks before staging. Passive
-  rules are evaluated normally, including nested branches; a legacy modifier source remains usable.
+  modifying the posted attack. Passive stat modifiers of v1 and v2 sources, in the same source or another,
+  are part of the sheet totals these options read, so none of these fields is restricted by them.
+- `traitChoices` becomes an inline `choose` step (prompt and aria label "Damage bonus trait", one option per
+  allowed trait labelled with its total, `Finesse (+2)`) whose default is the trait with the highest total, the first
+  listed winning a tie, and the option's value is the chosen trait's total (precedence as `traitValue`). It rejects an
+  empty or repeated list, an unknown trait, and a `resourceMultiplier`, `effectValue` or `chooseTrait` beside it.
+  `chooseTrait` becomes the same select over all six traits ("Weapon trait") followed by a `rollTrait` step, on a weapon
+  attack only (`event.roll.weapon` and the `attack` tag); the option itself adds 0.
+- Gates v1 only checks in `actionBlocker` show a disabled row, so they become leading `require` steps in `actionBlocker`
+  order (before uses and costs), while gates v1 filters on stay rule conditions that hide the row. Disabled: on sheet
+  actions `loadoutDomain` ("Requires more matching domain cards in the active loadout"), `requiresZeroHope` ("Requires zero
+  Hope"), `minimumHope` ("Not enough Hope"), `excludesFeature` ("This option has been replaced by another feature"),
+  `requiresEffect` ("Required effect is not active"), `excludesEffect` ("Effect is already active"), `requiresResource`
+  ("Requires <label>") and `resourceEmpty` ("Only while <label> is empty"); on roll options only `minimumHope` and
+  `requiresZeroHope`; on roll triggers `minimumHope`, `requiresZeroHope`, `requiresFeature`, `excludesFeature` and
+  `excludesEffect`. Hidden: everything else, and `requiresFeature` on a sheet action or roll option. A sheet action's `requiresFeature` condition reads `hasSheetFeature`, because v1 hides the button unless the sheet's own feature list names the feature; options and triggers read `hasFeature`. An action's own
+  `selectAmount` shortfall is still reported by its dry run after these checks.
+- `selectAmount`, `resourceRoll`, `actionRoll`, `sendRoll` and `timing` on a roll option, and `timing` on a roll trigger,
+  do nothing in v1 beyond `actionBlocker`, which shows the row disabled with a message: `Not enough <resource>` while the
+  `selectAmount` resource (else the `resourceRoll` resource) is below the `selectAmount` minimum (default 1; a
+  minimum of 0 or less never blocks), `No Spellcast trait is available` for a Spellcast `actionRoll` while the sheet has
+  no Spellcast trait (a trait worth 0 counts, so the check reads `actor.hasSpellcast`), `Requires a positive Spellcast
+  trait to roll dice` for a `sendRoll` whose dice use `@spellcast` while the base Spellcast value is below 1, and
+  `Choose this move in the rest dialog` for `downtime` or `rest` timing. Each becomes a leading `require` step, emitted in
+  that order. The host reads `sendRoll` and `resourceRoll` from sheet actions and roll triggers only, so a roll option's
+  forms never run. The trigger forms of `selectAmount`, `resourceRoll`, `sendRoll`, `actionRoll` and `confirm` still
+  reject (G2).
 - An Experience option replaces Hope with Stress and applies its configured multiplier. The first
   eligible feature or heritage refund rolls on Experience use and reports whether that resource was
   refunded. Selection, combined affordability and replacement conflicts are checked before sending.
@@ -773,7 +794,7 @@ options/counters and outgoing damage workflows are not reassigned to F or counte
   dice field, so those reject beside it, and so does `required` (v1 keeps a required row ticked and blocks the whole roll while the pool is empty; v2 leaves a blocked row out). v1 lets the empty-pool row be ticked and blocks the send; v2 shows the row disabled with the same message.
 - `linkedDamageTrait` (with `linkedDamageMultiplier`, default 2, a whole number from 1 to 100, scaled by a `quantity` like v1) and `combo` become the `linkedDamage` and
   `combo` settings of the option's `outgoingDamage` step. A multiplier without a trait rejects (v1 ignores it).
-- `hopeDice` on a roll option or trigger is a documented no-op (only the sheet action button reads it); `resourceRoll` there rejects (an option row is disabled while the resource is empty, a trigger runs on the host).
+- `hopeDice` on a roll option or trigger is a documented no-op (only the sheet action button reads it); `resourceRoll` on a roll option disables the row while the resource is empty (see above), and on a trigger rejects (the host runs it).
 - `damage` on a sheet action becomes a `requestDamage` step placed before the action's spends and uses (v1 opens the damage dialog first and charges the
   action once the roll was sent, so a cancelled dialog pays nothing). Literal dice convert, and so does a source resource before the die (`@name`, read when the dialog opens, at least 0). `type` becomes `damageType`,
   `count: "spellcast"` becomes `spellcastCount`, `extraDice: 0` is dropped. Beside `selectAmount` the dialog previews and charges the chosen amount like v1. It rejects beside `actionRoll` and `sendRoll` (v1 never

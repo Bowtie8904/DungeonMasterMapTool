@@ -208,7 +208,7 @@ public final class Expressions {
     }
 
     private static final Map<String, ValueType> SHAPES = Map.of(
-            "actor", object("id", STRING, "name", STRING, "level", NUMBER, "tier", NUMBER,
+            "actor", object("id", STRING, "name", STRING, "level", NUMBER, "tier", NUMBER, "hasSpellcast", BOOLEAN,
                     "base", object("proficiency", NUMBER, "spellcast", NUMBER, "traits", TRAITS),
                     "stats", object("proficiency", NUMBER, "spellcast", NUMBER, "evasion", NUMBER, "armorScore", NUMBER,
                             "majorThreshold", NUMBER, "severeThreshold", NUMBER, "traits", TRAITS),
@@ -340,7 +340,7 @@ public final class Expressions {
                         throw error(node, "weaponDie requires \"primary\" or \"secondary\", not \"" + slot + "\"");
                     return NUMBER;
                 }
-                case "hasFeature", "hasEffect", "loadoutCount", "cardCount" -> {
+                case "hasFeature", "hasSheetFeature", "hasEffect", "loadoutCount", "cardCount" -> {
                     arity(node, 1, 1);
                     check(node.args().get(0), STRING);
                     return name.startsWith("has") ? BOOLEAN : NUMBER;

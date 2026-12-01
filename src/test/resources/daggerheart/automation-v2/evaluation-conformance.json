@@ -21,6 +21,7 @@
    "present",
    "coalesce",
    "hasFeature",
+   "hasSheetFeature",
    "hasEffect",
    "hasCard",
    "inLoadout",
@@ -70,6 +71,16 @@
    "entities",
    "candidate",
    "die"
+  ],
+  "actorFields": [
+   "id",
+   "name",
+   "level",
+   "tier",
+   "hasSpellcast",
+   "base",
+   "stats",
+   "tracks"
   ]
  },
  "defaults": {
@@ -195,6 +206,605 @@
     {
      "name": "Knowledge",
      "mod": 3,
+     "marked": false,
+     "spellcast": true
+    }
+   ],
+   "features": [
+    {
+     "source": "Class",
+     "name": "Rally",
+     "text": ""
+    },
+    {
+     "source": "Subclass",
+     "name": "Companion",
+     "text": "",
+     "automation": {
+      "companion": {
+       "evasion": 10,
+       "stress": 3,
+       "maxStress": 6,
+       "damage": "d6",
+       "range": "Melee",
+       "dice": [
+        "d6",
+        "d8"
+       ],
+       "ranges": [
+        "Melee",
+        "Close"
+       ],
+       "options": [
+        {
+         "id": "intelligent",
+         "name": "Intelligent",
+         "text": "",
+         "max": 1
+        },
+        {
+         "id": "vicious",
+         "name": "Vicious",
+         "text": "",
+         "max": 3
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "companion": {
+    "name": "Fang",
+    "animal": "Wolf",
+    "attack": "Bite",
+    "damageType": "phys",
+    "experiences": [
+     "Hunt",
+     "Track"
+    ],
+    "experienceStats": [
+     {
+      "name": "Hunt",
+      "mod": 2
+     },
+     {
+      "name": "Track",
+      "mod": 2
+     }
+    ],
+    "training": [
+     {
+      "id": "intelligent"
+     }
+    ],
+    "stress": {
+     "slots": 3,
+     "total": 6,
+     "on": 0
+    },
+    "evasion": 10,
+    "damage": "d6",
+    "range": "Melee"
+   },
+   "heritage": [
+    {
+     "source": "Elf",
+     "name": "Quick Reactions",
+     "text": ""
+    }
+   ],
+   "effects": [
+    {
+     "id": "e1",
+     "name": "Vulnerable Mark",
+     "key": "vulnerable",
+     "kind": "debuff",
+     "until": "rest"
+    },
+    {
+     "id": "e2",
+     "name": "Shield",
+     "kind": "buff",
+     "until": "rest"
+    },
+    {
+     "id": "e3",
+     "name": "Gifted",
+     "key": "",
+     "kind": "buff",
+     "until": "rest",
+     "sourceActorId": "ally-2",
+     "features": [
+      {
+       "source": "Gift",
+       "name": "Borrowed Grace",
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Longsword",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "d8+2",
+     "catalog": {
+      "category": "weapons",
+      "id": "longsword"
+     }
+    },
+    {
+     "name": "Dagger",
+     "slot": "Secondary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "1d4",
+     "catalog": {
+      "category": "weapons",
+      "id": "dagger"
+     }
+    }
+   ],
+   "activeArmor": {
+    "name": "Chainmail",
+    "baseThresholds": [
+     7,
+     15
+    ],
+    "baseScore": 4,
+    "feature": "",
+    "catalog": {
+     "category": "armor",
+     "id": "chainmail"
+    }
+   },
+   "inventory": [
+    {
+     "name": "Potion",
+     "qty": 2,
+     "catalog": {
+      "category": "consumables",
+      "id": "potion"
+     }
+    },
+    {
+     "name": "Rope",
+     "qty": 0,
+     "catalog": {
+      "category": "items",
+      "id": "rope"
+     }
+    }
+   ],
+   "loadout": [
+    {
+     "level": 1,
+     "domain": "Arcana",
+     "type": "Ability",
+     "name": "Rune Ward",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "rune-ward"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "arcana",
+     "type": "Ability",
+     "name": "Unleash Chaos",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "unleash-chaos"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Inspirational Words",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "inspirational-words"
+     }
+    }
+   ],
+   "vault": [
+    {
+     "level": 1,
+     "domain": "ARCANA",
+     "type": "Ability",
+     "name": "Book of Ava",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "book-of-ava"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Deft Maneuvers",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "deft-maneuvers"
+     }
+    }
+   ]
+  },
+  "nocast": {
+   "name": "Hero",
+   "level": 4,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Elf / Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 2,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": -1,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 3,
+     "marked": false
+    }
+   ],
+   "features": [
+    {
+     "source": "Class",
+     "name": "Rally",
+     "text": ""
+    },
+    {
+     "source": "Subclass",
+     "name": "Companion",
+     "text": "",
+     "automation": {
+      "companion": {
+       "evasion": 10,
+       "stress": 3,
+       "maxStress": 6,
+       "damage": "d6",
+       "range": "Melee",
+       "dice": [
+        "d6",
+        "d8"
+       ],
+       "ranges": [
+        "Melee",
+        "Close"
+       ],
+       "options": [
+        {
+         "id": "intelligent",
+         "name": "Intelligent",
+         "text": "",
+         "max": 1
+        },
+        {
+         "id": "vicious",
+         "name": "Vicious",
+         "text": "",
+         "max": 3
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "companion": {
+    "name": "Fang",
+    "animal": "Wolf",
+    "attack": "Bite",
+    "damageType": "phys",
+    "experiences": [
+     "Hunt",
+     "Track"
+    ],
+    "experienceStats": [
+     {
+      "name": "Hunt",
+      "mod": 2
+     },
+     {
+      "name": "Track",
+      "mod": 2
+     }
+    ],
+    "training": [
+     {
+      "id": "intelligent"
+     }
+    ],
+    "stress": {
+     "slots": 3,
+     "total": 6,
+     "on": 0
+    },
+    "evasion": 10,
+    "damage": "d6",
+    "range": "Melee"
+   },
+   "heritage": [
+    {
+     "source": "Elf",
+     "name": "Quick Reactions",
+     "text": ""
+    }
+   ],
+   "effects": [
+    {
+     "id": "e1",
+     "name": "Vulnerable Mark",
+     "key": "vulnerable",
+     "kind": "debuff",
+     "until": "rest"
+    },
+    {
+     "id": "e2",
+     "name": "Shield",
+     "kind": "buff",
+     "until": "rest"
+    },
+    {
+     "id": "e3",
+     "name": "Gifted",
+     "key": "",
+     "kind": "buff",
+     "until": "rest",
+     "sourceActorId": "ally-2",
+     "features": [
+      {
+       "source": "Gift",
+       "name": "Borrowed Grace",
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Longsword",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "d8+2",
+     "catalog": {
+      "category": "weapons",
+      "id": "longsword"
+     }
+    },
+    {
+     "name": "Dagger",
+     "slot": "Secondary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "1d4",
+     "catalog": {
+      "category": "weapons",
+      "id": "dagger"
+     }
+    }
+   ],
+   "activeArmor": {
+    "name": "Chainmail",
+    "baseThresholds": [
+     7,
+     15
+    ],
+    "baseScore": 4,
+    "feature": "",
+    "catalog": {
+     "category": "armor",
+     "id": "chainmail"
+    }
+   },
+   "inventory": [
+    {
+     "name": "Potion",
+     "qty": 2,
+     "catalog": {
+      "category": "consumables",
+      "id": "potion"
+     }
+    },
+    {
+     "name": "Rope",
+     "qty": 0,
+     "catalog": {
+      "category": "items",
+      "id": "rope"
+     }
+    }
+   ],
+   "loadout": [
+    {
+     "level": 1,
+     "domain": "Arcana",
+     "type": "Ability",
+     "name": "Rune Ward",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "rune-ward"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "arcana",
+     "type": "Ability",
+     "name": "Unleash Chaos",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "unleash-chaos"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Inspirational Words",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "inspirational-words"
+     }
+    }
+   ],
+   "vault": [
+    {
+     "level": 1,
+     "domain": "ARCANA",
+     "type": "Ability",
+     "name": "Book of Ava",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "book-of-ava"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Deft Maneuvers",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "deft-maneuvers"
+     }
+    }
+   ]
+  },
+  "cast0": {
+   "name": "Hero",
+   "level": 4,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Elf / Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 2,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": -1,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 0,
      "marked": false,
      "spellcast": true
     }
@@ -4909,6 +5519,104 @@
    "verified": "ts",
    "expect": {
     "value": 10
+   }
+  },
+  {
+   "name": "actor.hasSpellcast with a Spellcast trait worth 2",
+   "expr": "actor.hasSpellcast",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "actor.hasSpellcast with no Spellcast trait",
+   "expr": "actor.hasSpellcast",
+   "sheet": "nocast",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "actor.hasSpellcast with a Spellcast trait worth 0",
+   "expr": "actor.hasSpellcast",
+   "sheet": "cast0",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "actor.hasSpellcast beside a zero spellcast value",
+   "expr": "actor.hasSpellcast && actor.base.spellcast == 0",
+   "sheet": "cast0",
+   "verified": "ts",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "actor.hasSpellcast on a sheet without traits",
+   "expr": "actor.hasSpellcast",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasSheetFeature class feature",
+   "expr": "hasSheetFeature(\"Rally\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasSheetFeature ignores heritage",
+   "expr": "hasSheetFeature(\"Quick Reactions\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasSheetFeature ignores effect-granted features",
+   "expr": "hasSheetFeature(\"Borrowed Grace\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasSheetFeature is case-sensitive",
+   "expr": "hasSheetFeature(\"rally\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasSheetFeature arity",
+   "expr": "hasSheetFeature(\"a\", \"b\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "hasSheetFeature expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "hasSheetFeature type",
+   "expr": "hasSheetFeature(1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got number 1 (column 17)"
+    }
    }
   }
  ]

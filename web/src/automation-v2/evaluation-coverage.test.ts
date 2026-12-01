@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { actorRecord, type ActorSnapshot } from './evaluate';
 import { caseNodes, operatorOf, readFixture } from './evaluation-fixture';
 
 // Drift guard for the Java host evaluator (dmmt.online.automation.HostEvaluator): every function, operator and error
@@ -59,6 +60,7 @@ const used = (items: typeof fixture.cases) => {
     functions: new Set(nodes.flatMap(node => node.kind === 'call' ? [node.name] : [])),
     operators: new Set(nodes.flatMap(node => operatorOf(node) ?? [])),
     roots: new Set(nodes.flatMap(node => node.kind === 'reference' ? [node.path[0]] : [])),
+    actorFields: new Set(nodes.flatMap(node => node.kind === 'reference' && node.path[0] === 'actor' && node.path[1] ? [node.path[1]] : [])),
   };
 };
 
@@ -74,6 +76,18 @@ describe('host evaluation subset drift guard', () => {
     expect(inside.filter(name => outside.includes(name))).toEqual([]);
     expect(roots.size).toBeGreaterThan(10);
     expect([...roots].sort()).toEqual([...inside, ...outside].sort());
+  });
+
+  it('classifies every actor field the evaluator exposes, and covers each with a shared case', () => {
+    const traits = { Agility: 0, Strength: 0, Finesse: 0, Instinct: 0, Presence: 0, Knowledge: 0 };
+    const track = { marked: 0, max: 0 };
+    const actor: ActorSnapshot = { id: 'a', name: 'A', level: 1, tier: 1, base: { proficiency: 0, spellcast: 0, traits },
+      stats: { proficiency: 0, spellcast: 0, evasion: 0, armorScore: 0, majorThreshold: 0, severeThreshold: 0, traits },
+      tracks: { hp: track, stress: track, armor: track, hope: { current: 0, max: 0 } }, effects: [] };
+    const exposed = Object.keys(actorRecord(actor)).sort();
+    expect(exposed.length).toBeGreaterThan(5);
+    expect([...fixture.subset.actorFields].sort()).toEqual(exposed);
+    expect(fixture.subset.actorFields.filter(name => !used(inSubset).actorFields.has(name))).toEqual([]);
   });
 
   it('lists every evaluate.ts operator', () => {
