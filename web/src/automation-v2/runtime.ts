@@ -266,8 +266,9 @@ class Execution {
   /** Effects held by entities during this run, keyed by `entity:<source>/<id>`. */
   private readonly entityEffects = new Map<string, { id: string; key: string; source: string }[]>();
 
-  constructor(readonly ctx: RuntimeContext) {
-    this.staged = structuredClone(ctx.state);
+  /** `copy: false` reads the caller's state directly; only for read-only passive evaluation. */
+  constructor(readonly ctx: RuntimeContext, copy = true) {
+    this.staged = copy ? structuredClone(ctx.state) : ctx.state;
     for (const template of ctx.templates ?? []) {
       if (this.templates.has(template.id))
         throw new RuntimeFailure(`/templates/${template.id}`, 'duplicate', `Duplicate template "${template.id}"`, []);
@@ -947,6 +948,19 @@ class Execution {
   // ---- composition ----
 
   private async forEach(frame: Frame, step: Extract<Step, { type: 'forEach' }>, path: string): Promise<RuntimeValue | undefined> {
+    const list = this.forEachItems(frame, step, path);
+    const collected: RuntimeValue[] = [];
+    for (const item of list) {
+      const body = child(frame);
+      body.locals.set(step.item, item);
+      await this.steps(body, step.steps, `${path}/steps`);
+      if (step.collect !== undefined) collected.push(this.value(body, step.collect, `${path}/collect`));
+    }
+    return step.collect === undefined ? undefined : Object.freeze(collected);
+  }
+
+  /** The checked collection of a `forEach`, shared by the workflow and passive-stat paths. */
+  private forEachItems(frame: Frame, step: Extract<Step, { type: 'forEach' }>, path: string): readonly RuntimeValue[] {
     const items = this.value(frame, step.collection, `${path}/collection`);
     if (!Array.isArray(items)) this.fail(frame, `${path}/collection`, 'type', `Expected a collection, got ${describe(items)}`);
     const list = items as readonly RuntimeValue[];
@@ -957,14 +971,7 @@ class Execution {
     if (frame.locals.has(step.item)) this.fail(frame, `${path}/item`, 'duplicate', `"locals.${step.item}" already exists`);
     if ((step.collect === undefined) !== (step.as === undefined))
       this.fail(frame, path, 'collect', 'collect and as must be used together');
-    const collected: RuntimeValue[] = [];
-    for (const item of list) {
-      const body = child(frame);
-      body.locals.set(step.item, item);
-      await this.steps(body, step.steps, `${path}/steps`);
-      if (step.collect !== undefined) collected.push(this.value(body, step.collect, `${path}/collect`));
-    }
-    return step.collect === undefined ? undefined : Object.freeze(collected);
+    return list;
   }
 
   /** Evaluates arguments against exact parameters; omitted optionals become absent. */
@@ -986,6 +993,13 @@ class Execution {
   }
 
   private async call(frame: Frame, step: Extract<Step, { type: 'call' }>, path: string): Promise<RuntimeValue | undefined> {
+    const { template, inner, base } = this.templateFrame(frame, step, path);
+    await this.steps(inner, template.steps, `${base}/steps`);
+    return this.templateResult(template, inner, base);
+  }
+
+  /** Resolves a template call and evaluates its arguments, shared by the workflow and passive-stat paths. */
+  private templateFrame(frame: Frame, step: Extract<Step, { type: 'call' }>, path: string): { template: Template; inner: Frame; base: string } {
     const template = this.templates.get(step.template);
     if (!template) return this.fail(frame, `${path}/template`, 'reference', `Unknown template "${step.template}"`);
     if (frame.calls.includes(template.id))
@@ -993,10 +1007,70 @@ class Execution {
     const params = this.arguments(frame, step.args, template.parameters, `${path}/args`, `template "${template.id}"`);
     const inner: Frame = { source: frame.source, template: template.id, params, results: new Map(), locals: new Map(),
       trigger: frame.trigger, depth: frame.depth + 1, calls: [...frame.calls, template.id] };
-    const base = `/templates/${template.id}`;
-    await this.steps(inner, template.steps, `${base}/steps`);
+    return { template, inner, base: `/templates/${template.id}` };
+  }
+
+  private templateResult(template: Template, inner: Frame, base: string): RuntimeValue | undefined {
     if (!template.returns) return undefined;
     return this.value(inner, template.returns.value, `${base}/returns/value`, template.returns.type);
+  }
+
+  // ---- passive stats (synchronous) ----
+
+  /**
+   * Runs passive steps synchronously, evaluating only `modify` and source-lifetime `grant` steps whose stat is in
+   * `stats`. Other passive declarations are skipped unevaluated; `let`, `branch`, `forEach` and `call` run as usual.
+   */
+  passiveStatSteps(frame: Frame, steps: readonly Step[], path: string, stats: ReadonlySet<string>): void {
+    if (frame.depth > MAX_WORKFLOW_DEPTH) this.fail(frame, path, 'limit', `Workflow depth exceeds ${MAX_WORKFLOW_DEPTH}`);
+    if (!Array.isArray(steps)) this.fail(frame, path, 'value', 'Expected an ordered list of steps');
+    for (const [i, step] of steps.entries()) {
+      const at = `${path}/${i}`;
+      this.charge(frame, at, 1);
+      if (typeof step !== 'object' || step === null || typeof step.type !== 'string')
+        this.fail(frame, at, 'value', 'Expected a step object with a type');
+      const problem = contextProblem(step, frame.trigger, frame.source.inventory === true);
+      if (problem) this.fail(frame, at, 'context', problem);
+      this.bind(frame, step, at, this.passiveStatStep(frame, step, at, stats));
+    }
+  }
+
+  private passiveStatStep(frame: Frame, step: Step, path: string, stats: ReadonlySet<string>): RuntimeValue | undefined {
+    switch (step.type) {
+      case 'resource': case 'counter': case 'state':
+        if (frame.template || frame.depth !== 1)
+          this.fail(frame, path, 'declaration', 'Declarations belong directly in an unconditional passive rule');
+        return undefined;
+      case 'modify': case 'grant':
+        if (stats.has(step.stat)) this.declarative(frame, step, path);
+        return undefined;
+      case 'let': return this.value(frame, step.value, `${path}/value`);
+      case 'branch': {
+        const condition = this.boolean(frame, step.condition, `${path}/condition`);
+        if (condition) this.passiveStatSteps(child(frame), step.then, `${path}/then`, stats);
+        else if (step.else) this.passiveStatSteps(child(frame), step.else, `${path}/else`, stats);
+        return undefined;
+      }
+      case 'forEach': {
+        const list = this.forEachItems(frame, step, path);
+        const collected: RuntimeValue[] = [];
+        for (const item of list) {
+          const body = child(frame);
+          body.locals.set(step.item, item);
+          this.passiveStatSteps(body, step.steps, `${path}/steps`, stats);
+          if (step.collect !== undefined) collected.push(this.value(body, step.collect, `${path}/collect`));
+        }
+        return step.collect === undefined ? undefined : Object.freeze(collected);
+      }
+      case 'call': {
+        const { template, inner, base } = this.templateFrame(frame, step, path);
+        this.passiveStatSteps(inner, template.steps, `${base}/steps`, stats);
+        return this.templateResult(template, inner, base);
+      }
+      default:
+        if (PASSIVE_ONLY.has(step.type)) return undefined;
+        return this.fail(frame, path, 'context', `${step.type} cannot run in a passive rule`);
+    }
   }
 
   private async handler(frame: Frame, step: Extract<Step, { type: 'handler' }>, path: string): Promise<RuntimeValue | undefined> {
@@ -1365,6 +1439,53 @@ export async function collectPassive(ctx: RuntimeContext, sources: readonly Runt
       else if (result.status === 'cancelled')
         diagnostics.push({ path: result.path, code: 'context', source: source.key, message: 'Passive rules cannot ask for input' });
     }
+  return { operations, diagnostics };
+}
+
+/** Whether passive steps (including branches, loops and called templates) contain a stat step for `stats`. */
+function touchesStats(steps: readonly Step[], stats: ReadonlySet<string>, templates: ReadonlyMap<string, Template>,
+  seen = new Set<string>()): boolean {
+  return Array.isArray(steps) && steps.some(step => {
+    if (typeof step !== 'object' || step === null) return false;
+    if ((step.type === 'modify' || step.type === 'grant') && stats.has(step.stat)) return true;
+    if (step.type === 'call') {
+      const template = templates.get(step.template);
+      if (!template || seen.has(template.id)) return !template;
+      seen.add(template.id);
+      return touchesStats(template.steps, stats, templates, seen);
+    }
+    return nestedSteps(step).some(nested => touchesStats(nested, stats, templates, seen));
+  });
+}
+
+/**
+ * Synchronously collects the `modify` and source-lifetime `grant` operations for `stats` from the passive rules of
+ * active sources, for derived sheet values. Rules without such a step are not evaluated, and other steps of the
+ * same rule are skipped unevaluated, so a stat read inside an unrelated rule cannot form a dependency cycle.
+ * The caller's state is read directly and never changed; failures are returned as diagnostics.
+ */
+export function collectPassiveStats(ctx: RuntimeContext, sources: readonly RuntimeSource[], stats: readonly string[]):
+  { operations: Operation[]; diagnostics: RuntimeDiagnostic[] } {
+  const operations: Operation[] = [];
+  const diagnostics: RuntimeDiagnostic[] = [];
+  const wanted = new Set(stats);
+  const templates = new Map((ctx.templates ?? []).map(template => [template.id, template]));
+  const passiveCtx = { ...ctx, interactions: undefined };
+  for (const source of sources)
+    source.automation.rules.forEach((rule, index) => {
+      if (rule.trigger.type !== 'passive' || !touchesStats(rule.steps, wanted, templates)) return;
+      const path = `/rules/${index}`;
+      try {
+        const exec = new Execution(passiveCtx, false);
+        const frame = exec.frame(source, rule.trigger);
+        frame.rule = rule.id;
+        if (rule.condition !== undefined && !exec.boolean(frame, rule.condition, `${path}/condition`)) return;
+        exec.passiveStatSteps(frame, rule.steps, `${path}/steps`, wanted);
+        operations.push(...exec.operations);
+      } catch (error) {
+        diagnostics.push(diagnosticOf(error, source));
+      }
+    });
   return { operations, diagnostics };
 }
 

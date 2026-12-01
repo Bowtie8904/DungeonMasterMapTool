@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActorSnapshot } from './evaluate';
-import { availableActions, CANCELLED, collectPassive, rollMatches, runRule, watchTransitions, type Interactions,
+import { availableActions, CANCELLED, collectPassive, collectPassiveStats, rollMatches, runRule, watchTransitions, type Interactions,
   type RegisteredHandler, type RuntimeContext, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import type { Automation, Rule, Signature, Step, Template, Trigger } from './schema';
 import { validateCatalog } from './validate';
@@ -569,5 +569,25 @@ describe('v2 runtime: triggers and events', () => {
     expect(watchTransitions(hurt, context(), src).rules).toEqual([]);
     const broken = source({ rules: [action([], { condition: expr('results.none') })] }, { raw: true });
     expect(availableActions(context(), broken).diagnostics).toMatchObject([{ code: 'reference', path: '/rules/0/condition' }]);
+  });
+  it('collects passive stat operations synchronously, only for the requested stats', () => {
+    const templates: Template[] = [{ id: 'bonus', parameters: { amount: 'number' },
+      steps: [{ type: 'modify', stat: 'evasion', value: expr('params.amount') }] }];
+    const src = source({ rules: [
+      passive([{ type: 'resource', id: 'pool', label: 'Pool', initial: 1 },
+        { type: 'modify', stat: 'armorScore', value: expr('1 / actor.tracks.stress.marked') },
+        { type: 'call', template: 'bonus', args: { amount: expr('actor.tier') } }]),
+      { id: 'gated', trigger: { type: 'passive' }, condition: expr('actor.tracks.hope.current > 5'),
+        steps: [{ type: 'modify', stat: 'evasion', value: 100 }] },
+      passive([{ type: 'grant', stat: 'evasion', amount: 1, lifetime: 'source' },
+        { type: 'damageRules', extraDice: expr('1 / actor.tracks.stress.marked') }], 'grants'),
+      passive([{ type: 'modify', stat: 'proficiency', value: expr('2 / actor.tracks.stress.marked') }], 'unrelated'),
+    ] }, { templates });
+    const ctx = context({ templates });
+    expect(collectPassiveStats(ctx, [src], ['evasion'])).toEqual({ diagnostics: [], operations: [
+      { type: 'modify', source: 'src-1', stat: 'evasion', value: 2 },
+      { type: 'grant', source: 'src-1', stat: 'evasion', lifetime: 'source', amount: 1 }] });
+    expect(collectPassiveStats(ctx, [src], ['armorScore', 'proficiency'])).toMatchObject({ operations: [], diagnostics: [
+      { path: '/rules/0/steps/1/value', source: 'src-1' }, { path: '/rules/3/steps/0/value', source: 'src-1' }] });
   });
 });

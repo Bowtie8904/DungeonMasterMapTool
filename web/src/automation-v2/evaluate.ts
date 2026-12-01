@@ -121,13 +121,21 @@ export function describe(value: RuntimeValue | undefined): string {
 const traitRecord = (traits: Record<Trait, number>) => record(Object.fromEntries(TRAITS.map(trait => [trait, traits[trait]])));
 const marked = (track: MarkedTrack) => record({ marked: track.marked, max: track.max, available: Math.max(0, track.max - track.marked) });
 
+/** A frozen record whose fields are read from the snapshot on access, so unread derived stats are never computed. */
+function lazyFields(fields: Record<string, () => RuntimeValue>): RuntimeRecord {
+  const out = Object.create(null) as Record<string, RuntimeValue>;
+  for (const [key, get] of Object.entries(fields)) Object.defineProperty(out, key, { enumerable: true, get });
+  return Object.freeze(out);
+}
+
 export function actorRecord(actor: ActorSnapshot): RuntimeRecord {
+  const stats = actor.stats;
   return record({
     id: actor.id, name: actor.name, level: actor.level, tier: actor.tier,
     base: record({ proficiency: actor.base.proficiency, spellcast: actor.base.spellcast, traits: traitRecord(actor.base.traits) }),
-    stats: record({ proficiency: actor.stats.proficiency, spellcast: actor.stats.spellcast, evasion: actor.stats.evasion,
-      armorScore: actor.stats.armorScore, majorThreshold: actor.stats.majorThreshold, severeThreshold: actor.stats.severeThreshold,
-      traits: traitRecord(actor.stats.traits) }),
+    stats: lazyFields({ proficiency: () => stats.proficiency, spellcast: () => stats.spellcast, evasion: () => stats.evasion,
+      armorScore: () => stats.armorScore, majorThreshold: () => stats.majorThreshold, severeThreshold: () => stats.severeThreshold,
+      traits: () => lazyFields(Object.fromEntries(TRAITS.map(trait => [trait, () => stats.traits[trait]]))) }),
     tracks: record({ hp: marked(actor.tracks.hp), stress: marked(actor.tracks.stress), armor: marked(actor.tracks.armor),
       hope: record({ current: actor.tracks.hope.current, max: actor.tracks.hope.max }) }),
   });

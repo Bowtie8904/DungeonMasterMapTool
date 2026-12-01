@@ -10,6 +10,7 @@ import { syncBrawler } from './brawler';
 import { clearCompanionStress, companionAvailable, companionFeatures, companionWeapon, returnCompanion, syncCompanion } from './companion';
 import type { CompanionRules } from './companion';
 import { activeCards, activeCardSources, actorAutomationAvailable, clearBorrowedCard } from './copycat';
+import { passiveStatValues } from '../automation-v2/dispatch';
 import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
 import { applyReportLines, damageRollLabel, formatText } from './texts';
@@ -780,16 +781,15 @@ export function summonEntities(c: CharacterSheet, key: string, a: Automation, ac
   return log;
 }
 
-function allModifiers(c: CharacterSheet): Modifier[] {
-  const mods = automationSources(c).flatMap((a) => [...(a.modifiers ?? []), ...(a.conditionalModifiers ?? [])]);
-  for (const e of c.effects) mods.push(...(e.modifiers ?? []));
-  return mods.filter(m => modifierActive(c, m));
-}
-
 let gmFear = 0;
 /** The GM's current Fear count (0-12), supplied by the host; `@fear` values read it. */
 export function setGmFear(n: number | undefined): void {
   gmFear = Math.max(0, Math.floor(n ?? 0));
+}
+
+/** The Fear count last supplied by `setGmFear`. */
+export function gmFearValue(): number {
+  return gmFear;
 }
 
 export function evalValue(value: ModValue | undefined, c: CharacterSheet): number {
@@ -807,12 +807,12 @@ export function evalValue(value: ModValue | undefined, c: CharacterSheet): numbe
   else if (key === 'level') n = c.level;
   else if (key === 'proficiency') n = c.proficiency.on;
   else if (key === 'armor_available') n = Math.max(0, c.armorTrack.slots - c.armorTrack.on);
-  else if (key === 'armor_score') n = derivedStats(c).armorSlots;
+  else if (key === 'armor_score') n = derivedStat(c, 'armorSlots');
   else if (key === 'spellcast') n = c.traits.find((t) => t.spellcast)?.mod ?? 0;
   else if (key === 'total_spellcast') {
     const spellcast = c.traits.find(t => t.spellcast);
     n = spellcast ? traitTotal(c, spellcast.name) : 0;
-  } else if (key === 'total_proficiency') n = derivedStats(c).proficiency;
+  } else if (key === 'total_proficiency') n = derivedStat(c, 'proficiency');
   else if (key.startsWith('total_')) {
     const trait = c.traits.find(t => t.name.toLowerCase() === key.slice(6));
     n = trait ? traitTotal(c, trait.name) : 0;
@@ -825,7 +825,35 @@ export function evalValue(value: ModValue | undefined, c: CharacterSheet): numbe
 }
 
 function statTotal(c: CharacterSheet, ...stats: string[]): number {
-  return allModifiers(c).filter((m) => m.stat && stats.includes(m.stat)).reduce((n, m) => n + modifierValue(m, c), 0);
+  return sourceStats(c, stats).reduce((n, s) => n + s.value, 0);
+}
+
+/**
+ * v2 operation stats folded into each v1 stat. Passive source-lifetime grants of HP/Stress slots fold into
+ * `hpSlots`/`stressSlots`, and Armor slot grants into the Armor Score (the Armor track's capacity).
+ */
+const V2_STATS: Readonly<Record<string, readonly string[]>> = { hpSlots: ['hp'], stressSlots: ['stress'], armorScore: ['armorScore', 'armor'] };
+
+/** Whether a source's automation is a v2 block (an own `rules` property, as in automation-v2/catalog.ts). */
+function isV2Automation(automation: unknown): automation is object {
+  return typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
+}
+
+/**
+ * Each active source's contribution to the given stats: its active v1 modifiers plus, for a v2 source, its passive
+ * `modify`/`grant` operations. A v2 source that cannot be evaluated contributes nothing and carries the problem.
+ */
+function sourceStats(c: CharacterSheet, stats: readonly string[]): StatSource[] {
+  const sources = namedSources(c);
+  const v2 = sources.flatMap(s => isV2Automation(s.auto) ? [s.auto] : []);
+  const folded = v2.length ? passiveStatValues(c, v2, stats.flatMap(stat => V2_STATS[stat] ?? [stat])) : undefined;
+  return sources.map(s => {
+    const v2Auto = isV2Automation(s.auto) ? s.auto : undefined;
+    const mods = s.mods ?? (v2Auto ? [] : [...(s.auto?.modifiers ?? []), ...(s.auto?.conditionalModifiers ?? [])]);
+    const value = mods.filter((m) => modifierActive(c, m) && m.stat && stats.includes(m.stat)).reduce((n, m) => n + modifierValue(m, c), 0);
+    const v2Value = v2Auto ? folded?.get(v2Auto) : undefined;
+    return { label: s.name, value: value + (v2Value?.value ?? 0), ...(v2Value?.problem ? { problem: v2Value.problem } : {}) };
+  });
 }
 
 function modifierValue(m: Modifier, c: CharacterSheet): number {
@@ -846,20 +874,36 @@ export interface DerivedStats {
   loadoutMax: number;
 }
 
+/** One derived value; computing it reads only the modifiers of that value, so stats may depend on each other. */
+export function derivedStat(c: CharacterSheet, stat: keyof DerivedStats): number {
+  const armor = c.activeArmor;
+  switch (stat) {
+    case 'evasion': return c.evasion + statTotal(c, 'evasion');
+    case 'armorSlots': return Math.max(0, (armor?.score ?? unarmoredBase(c)?.score ?? 0) + statTotal(c, 'armorScore'));
+    case 'major': {
+      const unarmored = unarmoredBase(c);
+      const base = armor ? (armor.major ?? armor.score + 4) : unarmored?.thresholds[0] ?? 0;
+      return Math.max(0, base + c.level + statTotal(c, 'thresholds') + statTotal(c, 'majorThreshold'));
+    }
+    case 'severe': {
+      const unarmored = unarmoredBase(c);
+      const base = armor ? (armor.severe ?? armor.score * 2 + 7) : unarmored?.thresholds[1] ?? 0;
+      return Math.max(0, base + (armor || unarmored ? c.level : c.level * 2) + statTotal(c, 'thresholds') + statTotal(c, 'severeThreshold'));
+    }
+    case 'proficiency': return Math.max(1, c.proficiency.on + statTotal(c, 'proficiency'));
+    case 'loadoutMax': return Math.max(0, 5 + statTotal(c, 'loadoutMax'));
+  }
+}
+
 /** Evasion, armor slots and damage thresholds from the equipped armor, level and all active modifiers. */
 export function derivedStats(c: CharacterSheet): DerivedStats {
-  const armor = c.activeArmor;
-  const unarmored = unarmoredBase(c);
-  const baseMajor = armor ? (armor.major ?? armor.score + 4) : unarmored?.thresholds[0] ?? 0;
-  const baseSevere = armor ? (armor.severe ?? armor.score * 2 + 7) : unarmored?.thresholds[1] ?? 0;
-  const both = statTotal(c, 'thresholds');
   return {
-    evasion: c.evasion + statTotal(c, 'evasion'),
-    armorSlots: Math.max(0, (armor?.score ?? unarmored?.score ?? 0) + statTotal(c, 'armorScore')),
-    major: Math.max(0, baseMajor + c.level + both + statTotal(c, 'majorThreshold')),
-    severe: Math.max(0, baseSevere + (armor || unarmored ? c.level : c.level * 2) + both + statTotal(c, 'severeThreshold')),
-    proficiency: Math.max(1, c.proficiency.on + statTotal(c, 'proficiency')),
-    loadoutMax: Math.max(0, 5 + statTotal(c, 'loadoutMax')),
+    evasion: derivedStat(c, 'evasion'),
+    armorSlots: derivedStat(c, 'armorSlots'),
+    major: derivedStat(c, 'major'),
+    severe: derivedStat(c, 'severe'),
+    proficiency: derivedStat(c, 'proficiency'),
+    loadoutMax: derivedStat(c, 'loadoutMax'),
   };
 }
 
@@ -879,10 +923,19 @@ function unarmoredBase(c: CharacterSheet): { name: string; score: number; thresh
     : undefined;
 }
 
-export interface StatSource { label: string; value: number }
+export interface StatSource {
+  label: string;
+  value: number;
+  /** Set on breakdown rows of a v2 source whose passive modifiers could not be evaluated (value 0). */
+  problem?: string;
+}
 
 /** Named sources of passive modifiers (equipped gear, features, loadout cards and active effects). */
 function namedSources(c: CharacterSheet): Array<{ key: string; name: string; auto?: Automation; mods?: Modifier[]; weapon?: CharacterSheet['activeWeapons'][number] }> {
+  const effectAutomation = (e: ActiveEffect) => {
+    const automation = (e as { automation?: unknown }).automation;
+    return isV2Automation(automation) ? { auto: automation as Automation } : {};
+  };
   return [
     ...(c.activeArmor ? [{ key: `armor:${c.activeArmor.name}`, name: c.activeArmor.name, auto: c.activeArmor.automation }] : []),
     ...activeWeapons(c).map((w) => ({ key: `weapon:${w.name}`, name: w.feature ? `${w.name} - ${w.feature.name}` : w.name, auto: w.automation, weapon: w })),
@@ -890,34 +943,33 @@ function namedSources(c: CharacterSheet): Array<{ key: string; name: string; aut
     ...c.heritage.map((f) => ({ key: `feat:${f.name}`, name: f.name, auto: f.automation })),
     ...activeCards(c).map((d) => ({ key: c.loadout.some(card => card.borrowedCard?.card === d) ? `card:Copycat/${d.name}` : `card:${d.name}`, name: d.name, auto: d.automation })),
     ...c.inventory.filter((i) => i.qty > 0).map((i) => ({ key: `item:${i.name}`, name: i.name, auto: i.automation })),
-    ...c.effects.map((e) => ({ key: `effect:${e.id}`, name: e.name, mods: e.modifiers })),
+    ...c.effects.map((e) => ({ key: `effect:${e.id}`, name: e.name, mods: e.modifiers ?? [], ...effectAutomation(e) })),
   ];
 }
 
 /** Every non-zero contribution to the given stats, by source name. */
 export function statSources(c: CharacterSheet, ...stats: string[]): StatSource[] {
-  const out: StatSource[] = [];
-  for (const s of namedSources(c)) {
-    const mods = s.mods ?? [...(s.auto?.modifiers ?? []), ...(s.auto?.conditionalModifiers ?? [])];
-    const value = mods.filter((m) => modifierActive(c, m) && m.stat && stats.includes(m.stat)).reduce((n, m) => n + modifierValue(m, c), 0);
-    if (value) out.push({ label: s.name, value });
-  }
-  return out;
+  return sourceStats(c, stats).filter(s => s.value).map(({ label, value }) => ({ label, value }));
+}
+
+/** Breakdown rows of v2 sources whose passive modifiers for these stats could not be evaluated. */
+export function statProblems(c: CharacterSheet, ...stats: string[]): StatSource[] {
+  return sourceStats(c, stats).filter(s => s.problem).map(({ label, problem }) => ({ label, value: 0, problem }));
 }
 
 /** Where evasion, armor slots and the damage thresholds come from, base values first. */
 export function statBreakdown(c: CharacterSheet): Record<'evasion' | 'armor' | 'major' | 'severe', StatSource[]> {
   const armor = c.activeArmor;
   const unarmored = unarmoredBase(c);
-  const both = statSources(c, 'thresholds');
+  const both = [...statSources(c, 'thresholds'), ...statProblems(c, 'thresholds')];
   const base = (label: string, value: number): StatSource[] => (value ? [{ label, value }] : []);
   const manualEvasion = c.effects.find(isManualOverride)?.manualChanges?.evasion ?? 0;
   return {
     evasion: [{ label: c.className ? `${c.className} base (with level-ups)` : 'Base', value: c.evasion - manualEvasion },
-      ...base('Manual override', manualEvasion), ...statSources(c, 'evasion')],
-    armor: [...(armor ? [{ label: armor.name, value: armor.score }] : unarmored ? [{ label: unarmored.name, value: unarmored.score }] : []), ...statSources(c, 'armorScore')],
-    major: [...base(armor?.name ?? unarmored?.name ?? 'No armor', armor ? (armor.major ?? armor.score + 4) : unarmored?.thresholds[0] ?? 0), { label: `Level ${c.level}`, value: c.level }, ...both, ...statSources(c, 'majorThreshold')],
-    severe: [...base(armor?.name ?? unarmored?.name ?? 'No armor', armor ? (armor.severe ?? armor.score * 2 + 7) : unarmored?.thresholds[1] ?? 0), { label: armor || unarmored ? `Level ${c.level}` : `Level ${c.level} x2`, value: armor || unarmored ? c.level : c.level * 2 }, ...both, ...statSources(c, 'severeThreshold')],
+      ...base('Manual override', manualEvasion), ...statSources(c, 'evasion'), ...statProblems(c, 'evasion')],
+    armor: [...(armor ? [{ label: armor.name, value: armor.score }] : unarmored ? [{ label: unarmored.name, value: unarmored.score }] : []), ...statSources(c, 'armorScore'), ...statProblems(c, 'armorScore')],
+    major: [...base(armor?.name ?? unarmored?.name ?? 'No armor', armor ? (armor.major ?? armor.score + 4) : unarmored?.thresholds[0] ?? 0), { label: `Level ${c.level}`, value: c.level }, ...both, ...statSources(c, 'majorThreshold'), ...statProblems(c, 'majorThreshold')],
+    severe: [...base(armor?.name ?? unarmored?.name ?? 'No armor', armor ? (armor.severe ?? armor.score * 2 + 7) : unarmored?.thresholds[1] ?? 0), { label: armor || unarmored ? `Level ${c.level}` : `Level ${c.level} x2`, value: armor || unarmored ? c.level : c.level * 2 }, ...both, ...statSources(c, 'severeThreshold'), ...statProblems(c, 'severeThreshold')],
   };
 }
 

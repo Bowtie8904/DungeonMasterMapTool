@@ -1684,7 +1684,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const withSources = (v: HTMLElement, rows: StatSource[], total: number | string, note = '') => {
       v.classList.add('has-src');
       v.tabIndex = 0;
-      const tooltip = el('div', { class: 'stat-tooltip', role: 'tooltip' }, ...rows.map((r) => el('div', { class: 'sr' }, el('span', {}, r.label), el('b', {}, signed(r.value)))), el('div', { class: 'sr tot' }, el('span', {}, note || 'Total'), el('b', {}, String(total))));
+      const row = (r: StatSource) => r.problem
+        ? el('div', { class: 'sr problem', title: r.problem }, el('span', {}, `${r.label}: ${r.problem}`), el('b', {}, '⚠'))
+        : el('div', { class: 'sr' }, el('span', {}, r.label), el('b', {}, signed(r.value)));
+      const tooltip = el('div', { class: 'stat-tooltip', role: 'tooltip' }, ...rows.map(row), el('div', { class: 'sr tot' }, el('span', {}, note || 'Total'), el('b', {}, String(total))));
+      if (rows.some(r => r.problem)) v.classList.add('src-problem');
       tooltip.id = `stat-source-${Math.random().toString(36).slice(2)}`;
       v.setAttribute('aria-describedby', tooltip.id);
       const show = () => {

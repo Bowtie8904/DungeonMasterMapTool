@@ -1,14 +1,15 @@
 // Minimal v2 dispatch for character sheets (backlog task C). v1 sources stay on the v1 engine; v2 sources are
-// enumerated, validated, and run through runtime.ts against a workflow state built from the sheet.
+// enumerated, validated, and run through runtime.ts against a workflow state built from the sheet. Their passive
+// stat operations fold into the v1 engine's derived values through `passiveStatValues` (task O1).
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
 
 import { readAutomationState, sourceInstances, type SourceInstance } from '../daggerheart/automation-state';
 import { tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
-import { derivedStats, hasFeature, traitTotal } from '../daggerheart/engine';
+import { derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal } from '../daggerheart/engine';
 import { automationKind } from './catalog';
 import { CatalogValidationError } from './diagnostics';
-import type { ActorSnapshot } from './evaluate';
-import { availableActions, runRule, type RegisteredHandler, type RuntimeContext, type RuntimeDiagnostic,
+import { EvaluationError, type ActorSnapshot } from './evaluate';
+import { availableActions, collectPassiveStats, runRule, type RegisteredHandler, type RuntimeContext, type RuntimeDiagnostic,
   type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { CATEGORIES, TRAITS, type Automation, type Category, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
@@ -111,11 +112,41 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
   return { sources, problems };
 }
 
-/** Read model of a sheet's character. v2 passive modifiers are not folded into stats yet. */
+const traitValues = (pick: (name: TraitName) => number) =>
+  Object.fromEntries(TRAITS.map(name => [name, pick(name)])) as Record<TraitName, number>;
+
+/** Read model of a sheet's character. `stats` are the derived totals, including v1 and v2 passive modifiers. */
 export function sheetActor(c: CharacterSheet, id: string): ActorSnapshot {
   const derived = derivedStats(c);
-  const traits = (pick: (name: TraitName) => number) =>
-    Object.fromEntries(TRAITS.map(name => [name, pick(name)])) as Record<TraitName, number>;
+  const spellcast = c.traits.find(trait => trait.spellcast)?.name;
+  return actorSnapshot(c, id, { proficiency: derived.proficiency, spellcast: spellcast ? traitTotal(c, spellcast) : 0,
+    evasion: derived.evasion, armorScore: derived.armorSlots, majorThreshold: derived.major, severeThreshold: derived.severe,
+    traits: traitValues(name => traitTotal(c, name)) });
+}
+
+/**
+ * The same read model with stats computed on access, one value at a time, for evaluating passive modifiers:
+ * a modifier may read another derived stat without computing (and depending on) every stat.
+ */
+function lazyActor(c: CharacterSheet, id: string): ActorSnapshot {
+  const lazy = <T extends object>(fields: Record<string, () => number | object>): T => {
+    const out = {} as T;
+    for (const [key, get] of Object.entries(fields)) Object.defineProperty(out, key, { enumerable: true, get });
+    return out;
+  };
+  const spellcast = c.traits.find(trait => trait.spellcast)?.name;
+  return actorSnapshot(c, id, lazy<ActorSnapshot['stats']>({
+    proficiency: () => derivedStat(c, 'proficiency'),
+    spellcast: () => spellcast ? traitTotal(c, spellcast) : 0,
+    evasion: () => derivedStat(c, 'evasion'),
+    armorScore: () => derivedStat(c, 'armorSlots'),
+    majorThreshold: () => derivedStat(c, 'major'),
+    severeThreshold: () => derivedStat(c, 'severe'),
+    traits: () => lazy<Record<TraitName, number>>(Object.fromEntries(TRAITS.map(name => [name, () => traitTotal(c, name)]))),
+  }));
+}
+
+function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stats']): ActorSnapshot {
   const spellcast = c.traits.find(trait => trait.spellcast)?.name;
   const base = (name: TraitName) => c.traits.find(trait => trait.name === name)?.mod ?? 0;
   return {
@@ -123,10 +154,8 @@ export function sheetActor(c: CharacterSheet, id: string): ActorSnapshot {
     name: c.name,
     level: c.level,
     tier: tierOf(c.level),
-    base: { proficiency: c.proficiency.on, spellcast: spellcast ? base(spellcast) : 0, traits: traits(base) },
-    stats: { proficiency: derived.proficiency, spellcast: spellcast ? traitTotal(c, spellcast) : 0, evasion: derived.evasion,
-      armorScore: derived.armorSlots, majorThreshold: derived.major, severeThreshold: derived.severe,
-      traits: traits(name => traitTotal(c, name)) },
+    base: { proficiency: c.proficiency.on, spellcast: spellcast ? base(spellcast) : 0, traits: traitValues(base) },
+    stats,
     tracks: {
       hp: { marked: c.hp.on, max: c.hp.slots },
       stress: { marked: c.stress.on, max: c.stress.slots },
@@ -155,10 +184,15 @@ export function sheetContext(c: CharacterSheet, options: DispatchOptions & {
   createId?: RuntimeContext['createId'];
 } = {}): RuntimeContext {
   const actor = options.actor ?? 'self';
+  return contextFor(c, sheetActor(c, actor), options);
+}
+
+function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<typeof sheetContext>[1] & object): RuntimeContext {
+  const actor = self.id;
   const quantities: Record<string, number> = {};
   for (const item of c.inventory) if (typeof item.instanceId === 'string') quantities[item.instanceId] = item.qty;
   const state: WorkflowState = {
-    actors: { ...options.actors, [actor]: sheetActor(c, actor) },
+    actors: { ...options.actors, [actor]: self },
     fear: options.fear ?? { value: 0, max: 12 },
     sources: structuredClone(readAutomationState(c)?.sources ?? {}),
     quantities,
@@ -186,6 +220,59 @@ export function sheetContext(c: CharacterSheet, options: DispatchOptions & {
     rollDie: options.rollDie,
     createId: options.createId,
   };
+}
+
+/** A v2 source's folded passive contribution to some stats; `problem` is set when it could not be evaluated. */
+export interface PassiveStatValue { value: number; problem?: string }
+
+/** Stats whose v2 passive values are being folded per sheet, to report a modifier that reads its own total. */
+const folding = new WeakMap<CharacterSheet, Set<string>>();
+
+/**
+ * Folds the passive `modify` and source-lifetime `grant` operations for `stats` (v2 stat names) of the given
+ * active v2 automation blocks of a sheet, keyed by automation object. The caller (the v1 engine's derived values)
+ * decides which sources are active, so v1 and v2 sources share one activity, ordering and labelling model.
+ * Values read derived stats lazily; a stat that depends on its own total fails that rule with a `cycle` problem.
+ * A source that cannot run (no instance ID, invalid automation or saved state) contributes nothing and reports why.
+ */
+export function passiveStatValues(c: CharacterSheet, automations: readonly object[], stats: readonly string[]):
+  Map<object, PassiveStatValue> {
+  const key = [...new Set(stats)].sort().join(',');
+  let active = folding.get(c);
+  if (!active) { active = new Set(); folding.set(c, active); }
+  if (active.has(key))
+    throw new EvaluationError('cycle', `A v2 passive modifier of ${stats.join('/')} depends on its own total`);
+  active.add(key);
+  try {
+    const out = new Map<object, PassiveStatValue>();
+    const { sources, problems } = sheetSources(c);
+    const byAutomation = new Map<object, RuntimeSource>(sources.map(source => [source.automation, source]));
+    const instances = new Map<unknown, string>(sourceInstances(c).map(instance => [instance.automation, instance.key]));
+    const runnable = automations.flatMap(automation => byAutomation.get(automation) ?? []);
+    const ctx = runnable.length ? contextFor(c, lazyActor(c, 'self'), { sources, fear: { value: gmFearValue(), max: 12 } }) : undefined;
+    for (const automation of automations) {
+      if (out.has(automation)) continue;
+      const source = byAutomation.get(automation);
+      if (!source) {
+        const instance = instances.get(automation);
+        const problem = instance === undefined ? undefined : problems.find(item => item.source === instance)?.message;
+        out.set(automation, { value: 0, problem: problem
+          ?? 'This v2 source has no instance ID yet; sync the sheet automation state before its passive modifiers apply' });
+        continue;
+      }
+      const result = collectPassiveStats(ctx!, [source], stats);
+      const value = result.operations.reduce((sum, operation) =>
+        sum + (operation.type === 'modify' ? Number(operation.value) : operation.type === 'grant' ? Number(operation.amount) : 0), 0);
+      const diagnostic = result.diagnostics[0];
+      out.set(automation, diagnostic
+        ? { value, problem: `Passive modifier at ${diagnostic.path || '/'} could not be evaluated: ${diagnostic.message}`
+          + (result.diagnostics.length > 1 ? ` (and ${result.diagnostics.length - 1} more)` : '') }
+        : { value });
+    }
+    return out;
+  } finally {
+    active.delete(key);
+  }
 }
 
 export interface SheetAction { source: RuntimeSource; rule: Rule }
