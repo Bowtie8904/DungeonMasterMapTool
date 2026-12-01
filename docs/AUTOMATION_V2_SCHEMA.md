@@ -496,8 +496,29 @@ host or DM Link path does.
 after `syncAutomationState`, validating each block. Rows without an instance ID, invalid blocks and an
 unreadable or newer saved state are reported as problems, never skipped silently; v1 sources are
 ignored and stay on `engine.ts`. `sheetContext`, `v2Actions` and `runSheetRule` build a runtime
-context from the sheet and run a rule without modifying it. v2 passive operations are not folded into
-the sheet's derived stats, and Fear and other actors must be supplied by the caller. D1's sheet UI
+context from the sheet and run a rule without modifying it; Fear and other actors must be supplied by
+the caller.
+
+`passiveStatValues` (task O1) folds v2 passive operations into the browser's derived values. The v1
+engine's `statTotal`/`statSources` iterate the same active sources as for v1 modifiers (equipped armor
+and weapons, features including companion and effect features, heritage, loadout and borrowed cards,
+inventory with quantity, and active effects) and add each v2 source's passive `modify` steps and
+source-lifetime `grant` steps. `grant` of `hp`/`stress` folds into the HP/Stress slot capacity
+(the v1 `hpSlots`/`stressSlots` tracked delta, reversed on removal), `grant` of `armor` into the
+Armor Score, and stat grants like `modify`. This covers traits, Evasion, thresholds, Proficiency,
+Armor Score, loadout capacity, breakdown rows, `actor.stats` in workflows and every v1 consumer of these
+totals. `collectPassiveStats` evaluates synchronously and only the requested stat's steps (plus
+`let`/`branch`/`forEach`/`call`), with `actor.stats` read lazily one value at a time, so a modifier may
+read another derived stat as v1 `@total_*`/`traitValue` values do. Values must be whole numbers, as
+every v1 modifier value is; fractions need explicit `floor`/`ceil`. A source whose value depends on its
+own stat's total (directly or through other stats and sources), whose evaluation fails, whose value is
+not a whole number, or which cannot run (no instance ID, invalid automation or saved state, or a
+replacement weapon carried on an effect, which has no source instance) contributes nothing to that stat
+and appears as a problem row in its breakdown. Cycle results do not depend on evaluation order.
+`withDerivedValues` memoizes the fold for one read-only computation (each outermost derived-value call,
+and the sheet view's page build); it ends with that computation, so changes are never served stale.
+Passive `grant` of `hope` is not folded: v1 has no Hope-maximum modifier. Roll bonuses, previews and
+the roll dialog are task O2. D1's sheet UI
 surfaces are described below; G1's `buildBatch`/`commitBatch` helpers provide the host commit boundary.
 
 ### Sheet UI surfaces

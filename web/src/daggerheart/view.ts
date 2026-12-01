@@ -12,7 +12,7 @@ import {
 import {
   ActionDef, ActiveEffect, Automation, RollBonus, StatSource, activeFeatures, activeWeapons, actionBlocker, actionCost, addEffect, asksSpellcastRoll, consumeBonus, costText,
   availableRollOptions, commitRollOptions, configuredRollOption, criticalBonus, damageContributions, damageRollFormula, derivedStats, deathrunProficiency, evalValue, experienceModifier, experienceRefundResult, resourceDefinitions, rollBonus, rollOptionQuantityMax,
-  damagePool, effectCounterMax, effectCounterText, effectiveAdvantage, maximizeDamageDie, maximizableDamageDice, poolDice, rollAdvantageDie, rollDisadvantageDie, rollLocal, rollOptionDice, rollOptionLabel, rollOptionSourceIndex, optionRowParts, actionButtonText, actionTextVars, blockedTitle, rollTargets, routeDeathAction, runActionDetailed, selectedRollBonus, selectionBlocker, setTrackSlots, sheetActions, signedDice, statBreakdown, syncDerived, traitContributions, traitTotal, usesLeft, usesMax,
+  damagePool, effectCounterMax, effectCounterText, effectiveAdvantage, maximizeDamageDie, maximizableDamageDice, poolDice, rollAdvantageDie, rollDisadvantageDie, rollLocal, rollOptionDice, rollOptionLabel, rollOptionSourceIndex, optionRowParts, actionButtonText, actionTextVars, blockedTitle, rollTargets, routeDeathAction, runActionDetailed, selectedRollBonus, selectionBlocker, setTrackSlots, sheetActions, signedDice, statBreakdown, syncDerived, withDerivedValues, traitContributions, traitTotal, usesLeft, usesMax,
 } from './engine';
 import { comboDie, criticalMeleeBonus, refocus, shiftStance } from './brawler';
 import { chooseStance } from './brawler-view';
@@ -353,6 +353,10 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   }
 
   function quickAccess(): HTMLElement {
+    return withDerivedValues(c, buildQuickAccess);
+  }
+
+  function buildQuickAccess(): HTMLElement {
     const entries = quickAccessEntries(c);
     const sections: HTMLElement[] = [];
     const section = (name: string, rows: HTMLElement[]) => {
@@ -1227,11 +1231,12 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const editControl = editSwitch();
     opts.onEditControl?.(editControl);
     root.classList.toggle('edit-mode', canEdit());
-    root.replaceChildren(...(opts.onEditControl ? [] : [el('div', { class: 'sheet-title' }, el('h2', {}, 'Daggerheart sheet'), editControl)]), header(), ...(c.mancer?.done === false ? [startBanner()] : c.transformation === 'Shapeshifter' && !c.ancestryFeature ? [ancestryBanner()] : [
+    // One derived-value memo scope for the page build: building only reads the sheet (handlers run later).
+    root.replaceChildren(...withDerivedValues(c, () => [...(opts.onEditControl ? [] : [el('div', { class: 'sheet-title' }, el('h2', {}, 'Daggerheart sheet'), editControl)]), header(), ...(c.mancer?.done === false ? [startBanner()] : c.transformation === 'Shapeshifter' && !c.ancestryFeature ? [ancestryBanner()] : [
       el('div', { class: 'sheet-layout' },
         el('aside', { class: 'sheet-sidebar', ariaLabel: 'Traits' }, traits()),
         el('div', { class: 'sheet-main' }, tabs(), pages())),
-    ]));
+    ])]));
     root.querySelectorAll<HTMLElement>('.cards, .cards > .dcard, .cards > .feat').forEach(node => cardLayoutObserver.observe(node));
     layoutCards();
     root.querySelectorAll<HTMLTextAreaElement>('.bg-textarea').forEach(sizeBackgroundArea);
@@ -1637,6 +1642,10 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   }
 
   function miniStrip(): HTMLElement {
+    return withDerivedValues(c, buildMiniStrip);
+  }
+
+  function buildMiniStrip(): HTMLElement {
     const interactive = opts.readOnly?.() !== true;
     const resources = el('div', { class: 'mini-resources', role: 'group', ariaLabel: 'Character resources' },
       vital('HP', pips(c.hp, 'hp', 'var(--hp)', false, render, 0, c.permanentHp, hpHealingFloor(c) - (c.permanentHp ?? 0), undefined, interactive, true)),
@@ -1689,7 +1698,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const withSources = (v: HTMLElement, rows: StatSource[], total: number | string, note = '') => {
       v.classList.add('has-src');
       v.tabIndex = 0;
-      const tooltip = el('div', { class: 'stat-tooltip', role: 'tooltip' }, ...rows.map((r) => el('div', { class: 'sr' }, el('span', {}, r.label), el('b', {}, signed(r.value)))), el('div', { class: 'sr tot' }, el('span', {}, note || 'Total'), el('b', {}, String(total))));
+      const row = (r: StatSource) => r.problem
+        ? el('div', { class: 'sr problem', title: r.problem }, el('span', {}, `${r.label}: ${r.problem}`), el('b', {}, '⚠'))
+        : el('div', { class: 'sr' }, el('span', {}, r.label), el('b', {}, signed(r.value)));
+      const tooltip = el('div', { class: 'stat-tooltip', role: 'tooltip' }, ...rows.map(row), el('div', { class: 'sr tot' }, el('span', {}, note || 'Total'), el('b', {}, String(total))));
+      if (rows.some(r => r.problem)) v.classList.add('src-problem');
       tooltip.id = `stat-source-${Math.random().toString(36).slice(2)}`;
       v.setAttribute('aria-describedby', tooltip.id);
       const show = () => {

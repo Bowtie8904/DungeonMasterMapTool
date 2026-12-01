@@ -541,6 +541,7 @@ table.gear tr.pick.sel { background: var(--accent-soft); box-shadow: inset 3px 0
 table.gear tr.pick.sel td.nm { color: var(--accent); }
 .dh > .stat-tooltip { position: absolute; left: 0; top: 0; z-index: 20; width: max-content; min-width: min(220px, 100%); max-width: 100%; max-height: 100%; overflow: auto; pointer-events: none; background: var(--panel2); border: 1px solid var(--accent-border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 6px 10px; box-shadow: 0 6px 20px rgba(0,0,0,.5); font-size: 12px; }
 .dh .stat-tooltip .sr { display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; overflow-wrap: anywhere; }
+.dh .stat-tooltip .sr.problem { color: var(--hp, #c55); }
 .dh .stat-tooltip .sr.tot { border-top: 1px solid var(--border); margin-top: 3px; padding-top: 3px; color: var(--accent); font-weight: 700; }.dh-wiz-body > * { flex-shrink: 0; }
 .dh .pip.permanent-hp {
   background: var(--hp);
