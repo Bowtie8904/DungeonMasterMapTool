@@ -122,8 +122,8 @@ the staged commit callback.
 
 | ID | Scope (inventory rows) | Depends | Owned files | Model | Wave | Status |
 |---|---|---|---|---|---|---|
-| D2-b | Item 2, effect options and counters: `EffectDef.counter`, `unique`, `die`; `RollOption.effectValue`; `Automation.effectCounters`, `classResourceOnly`. | X3 | `convert-v1.ts`, `inventory.ts`, `d2-parity.test.ts`, `v2-sheet.ts`, `surfaces.ts` | Sonnet | 1 | open |
-| D2-d | Items 4 and 5: `RollOption.table`, `costConditions`, `timing`, `chatOnly`; `RollTrigger.timing`, `chatOnly`. Inert `RollOption.selectAmount`, `confirm` and `actionRoll` become documented no-ops, with a test proving v1 ignored them. The G-owned `RollTrigger` inherited overrides stay with G2. | X3 | `convert-v1.ts`, `inventory.ts`, `d2-parity.test.ts`, `schema.ts` | Sonnet | 1 | open |
+| D2-b | Item 2, effect options and counters: `EffectDef.counter`, `unique`, `die`; `RollOption.effectValue`; `Automation.effectCounters`, `classResourceOnly`. | X3 | `convert-v1.ts`, `inventory.ts`, `d2-parity.test.ts`, `v2-sheet.ts`, `surfaces.ts` | Sonnet | 1 | merged |
+| D2-d | Items 4 and 5: `RollOption.table`, `costConditions`, `timing`, `chatOnly`; `RollTrigger.timing`, `chatOnly`. Inert `RollOption.selectAmount`, `confirm` and `actionRoll` become documented no-ops, with a test proving v1 ignored them. The G-owned `RollTrigger` inherited overrides stay with G2. | X3 | `convert-v1.ts`, `inventory.ts`, `d2-parity.test.ts`, `schema.ts` | Sonnet | 1 | merged |
 | D2-c1 | Item 3, damage side: `ActionDef.damage`, `chatDamage`, `magicOnly`, `sendRoll`; `RollOption.multiplier`, `maximizeDie`, `damageDie`, `proficiency`, `secondaryWeaponDie`, `magicDamage`. | D2-d | `convert-v1.ts`, `inventory.ts`, `roll-event.ts`, `v2-sheet.ts`, `damage-view.ts` (dialog side only) | Sonnet | 2 | open |
 | D2-c2 | Item 3, resource and composition side: `ActionDef.resourceRoll`, `hopeDice`; `RollOption.allResourceDice`, `linkedDamageTrait`, `linkedDamageMultiplier`, `combo`, including composition and boundary cases with D2-c1 fields. | D2-c1 | same as D2-c1 | Sonnet | 3 | open |
 | D2-a | Item 1: `RollOption.traitChoices`, `chooseTrait`. Remove D2's cross-source passive-modifier block for inline options and Experience refunds, and convert the same-source combinations. Also add a generic v2 presentation for option and trigger rows that are shown disabled with a blocker message (v1 `actionBlocker`), and use it to convert the forms D2-d left open: `RollOption.selectAmount` with `min` above 0, Spellcast `RollOption.actionRoll`, and rest/downtime `timing` on `RollOption`/`RollTrigger`. Closes D2: no D row open, no coverage entry names D. | O2, D2-c2 | `convert-v1.ts`, `inventory.ts`, `v2-sheet.ts`, `surfaces.ts` | Sonnet | 4 | open |
@@ -132,7 +132,7 @@ the staged commit callback.
 
 | ID | Scope | Depends | Owned files | Model | Wave | Status |
 |---|---|---|---|---|---|---|
-| O1 | Fold v2 passive operations into sheet totals and breakdowns: traits, Evasion, thresholds, HP/Stress maximums, Proficiency, armor score, loadout capacity. Keep v1 stacking, condition and effect-gating semantics. Make `dispatch.ts` fold passive operations. Mixed v1/v2 parity tests. | — | `dispatch.ts`, `data.ts`/`rules.ts` derived-value code, `view.ts` breakdowns | Opus | 1 | open |
+| O1 | Fold v2 passive operations into sheet totals and breakdowns: traits, Evasion, thresholds, HP/Stress maximums, Proficiency, armor score, loadout capacity. Keep v1 stacking, condition and effect-gating semantics. Make `dispatch.ts` fold passive operations. Mixed v1/v2 parity tests. | — | `dispatch.ts`, `data.ts`/`rules.ts` derived-value code, `view.ts` breakdowns | Opus | 1 | merged |
 | O2 | Roll bonuses: roll defaults, previews and the roll dialog, plus conditional and effect-gated roll modifiers. Closes O. | O1 | `rollbuttons.ts`, `roll-source.ts`, `v2-sheet.ts` (roll dialog), `dispatch.ts` | Sonnet | 2 | open |
 
 ### P: Java host v2 foundation
@@ -148,7 +148,7 @@ the staged commit callback.
 
 | ID | Scope | Depends | Owned files | Model | Wave | Status |
 |---|---|---|---|---|---|---|
-| F1 | Connect D1's commit callback to G1 with one atomic multi-run path. Requested-roll option state joins the outer batch, and D1's block on such runs is removed. Add manual v2 resource adjustment, show G1 `automationRolls` on chat messages, and pass party members to `sheetContext` for `selectTargets`. | P4, D2-a | `v2-sheet.ts`, `batch.ts`, chat message rendering, `surfaces.ts` | Opus | 5 | open |
+| F1 | Connect D1's commit callback to G1 with one atomic multi-run path. Requested-roll option state joins the outer batch, and D1's block on such runs is removed. Add manual v2 resource adjustment, show G1 `automationRolls` on chat messages, and pass party members to `sheetContext` for `selectTargets`. Convert `RollOption.table` (reassigned from D2-d): roll the table once inside the post-send commit path and reveal nothing before the send, reusing the staged implementation behind `withOptionTables` in `convert-v1.ts` and the face replay in `v2-sheet.ts`; remove the converter's rejection. | P4, D2-a | `v2-sheet.ts`, `batch.ts`, chat message rendering, `surfaces.ts` | Opus | 5 | open |
 | F2 | Brawler stance/Focus through v2 modes and a reusable `stance-focus` handler: `EffectDef.stance`, `ActionDef.shiftStance`, `refocus`, `Automation.stances`. Generic display and reports for v2 modes and item use. Reuse fixture with a differently named mode feature. Remove `brawler.ts`/`brawler-view.ts` paths that this replaces. | F1 | new handler module, `brawler*.ts`, mode display in `surfaces.ts`/`widgets.ts` | Opus | 6 | open |
 | F3 | `RollTrigger.advanceEffect` (Guardian), `ActionDef.check`, `Automation.unarmedWeapon`, `criticalMelee`, including their host reads through P4 (`WarriorAutomation`, `CharacterSheetRules`). Closes F. | F1 | `convert-v1.ts`, `inventory.ts`, `WarriorAutomation.java` | Sonnet | 6 | open |
 
@@ -269,6 +269,17 @@ Starts only when every other subtask is merged.
 | M3 | Remove Java v1 automation reads and the host legacy-source path. | M1 | host Java | Opus | 16 | open |
 | M4 | Update `DAGGERHEART_DATA.md`, user/Online Play docs and compatibility docs to the shipped format. | M2, M3 | docs | Sonnet | 17 | open |
 | M5 | Final verification of M's exit criteria: coverage 994/994, every inventory row converts, no live v1 path, full suites green, and a cold review of the whole branch. | M4 | none (report only) | Opus | 17 | open |
+
+## Carried items
+
+Known limitations found while merging, each with the subtask that must resolve or confirm it. A subtask's
+brief includes the items it owns.
+
+| From | Item | Owner |
+|---|---|---|
+| O1 | v2 passive `modify`/`grant` values must be whole numbers (visible rejection), but v1 `modifierValue` passes a fractional `markedHpMultiplier` or `evalValue` through unrounded. No maintained data does this today. Confirm the end-to-end parity or decide the rounding explicitly. | R1 |
+| D2-b | Effect stacking is derived from the v1 action shape (`hostRun`: `target`, `check`, or `chatBenefits` without `actionRoll`). Host-run shapes are still rejected, so the host-path stacking is only unit-tested. Whichever subtask first converts one of those action shapes must add end-to-end tests for host-path stacking and an explicit rejection for an effect reachable by both paths. | F3 (`check`), G3b (`chatBenefits`), G3e (`target`) |
+| D2-d | The JSON Schema cannot express where `spend.preview` is allowed; `validate.ts` enforces it, and the Java validator must match (P1 conformance fixtures). | P1 |
 
 ## Contract changes
 
