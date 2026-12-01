@@ -2050,6 +2050,144 @@ class OnlineSessionServerTest {
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    @Test
+    void automationBatchCommitsAtomicallyAndTrustsOnlyStructurallyValidRolls() throws Exception {
+        Campaign.Actor actor = Campaign.Actor.builder().id("batch-hero").name("Hero").ownerId(playerId()).build();
+        campaign.getActors().add(actor);
+        ObjectNode sheet = communitySheet("Seaborne");
+        sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Rally");
+        sheet.putObject("automationState").put("version", 1).putObject("sources")
+                .putObject("feature-1").putObject("source").put("kind", "feature").put("name", "Rally");
+        store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
+        String sessionCookie = cookie();
+
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actor.getId()).put("rule", "rally");
+        request.putObject("source").put("key", "feature-1").put("name", "Rally");
+        ObjectNode sources = request.putObject("sources");
+        sources.putObject("feature-1").set("expected",
+                MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("automationState").path("sources").path("feature-1"));
+        ((ObjectNode) sources.path("feature-1")).put("kind", "feature").put("name", "Rally");
+        var operations = request.putArray("operations");
+        ObjectNode change = operations.addObject().put("type", "change");
+        change.putObject("resource").putObject("resource").put("actor", actor.getId()).put("track", "hope");
+        change.put("operation", "clear").put("requested", 1).put("amount", 1).put("before", 5).put("after", 4);
+        operations.addObject().put("type", "changeFear").put("operation", "gain")
+                .put("requested", 1).put("before", 0).put("after", 1);
+        operations.addObject().put("type", "setState").put("source", "feature-1").put("state", "usedToday").put("value", true);
+        ObjectNode chatRoll = operations.addObject().put("type", "chatRoll").put("label", "Fortune");
+        ObjectNode roll = chatRoll.putObject("roll").putObject("roll");
+        roll.put("kind", "plain").putArray("tags");
+        roll.put("weapon", false).put("magic", false).put("weaponName", "").put("weaponRange", "")
+                .put("ownWeapon", false).put("damageSource", "").put("spellCard", "").put("spellDomain", "")
+                .put("total", 99).put("hasDuality", false).put("hope", 0).put("fear", 0)
+                .put("critical", false).put("outcome", "").put("successKnown", true).put("success", false)
+                .put("difficulty", 9);
+        roll.putArray("dice").addObject().put("face", 6).put("sides", 6).put("kept", true).put("source", "Rally").put("pool", "dice");
+
+        var committed = automationBatchHttp(sessionCookie, request);
+        assertEquals(200, committed.statusCode(), committed.body());
+        JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
+        assertEquals(4, saved.path("hope").path("on").asInt());
+        assertTrue(saved.path("automationState").path("sources").path("feature-1").path("state").path("usedToday").asBoolean());
+        assertEquals(1, campaign.getFear());
+        assertEquals(1, saved.path("featureRevision").asInt());
+        JsonNode actionMessage = dmMessages.stream().filter(message -> "chat".equals(message.path("type").asText())
+                && message.path("text").asText().startsWith("ACTION USED")).findFirst().orElseThrow();
+        assertEquals(1, dmMessages.stream().filter(message -> "chat".equals(message.path("type").asText())
+                && message.path("text").asText().startsWith("ACTION USED")).count());
+        assertEquals(99, actionMessage.path("automationRolls").get(0).path("roll").path("roll").path("total").asInt());
+
+        ObjectNode atomicFailure = request.deepCopy();
+        ((ObjectNode) atomicFailure.path("sources").path("feature-1")).set("expected",
+                saved.path("automationState").path("sources").path("feature-1").deepCopy());
+        var failureOps = (com.fasterxml.jackson.databind.node.ArrayNode) atomicFailure.path("operations");
+        failureOps.removeAll();
+        ObjectNode failureChange = failureOps.addObject().put("type", "change");
+        failureChange.putObject("resource").putObject("resource").put("actor", actor.getId()).put("track", "hope");
+        failureChange.put("operation", "clear").put("requested", 1).put("amount", 1).put("before", 4).put("after", 3);
+        failureOps.addObject().put("type", "modify");
+        assertEquals(400, automationBatchHttp(sessionCookie, atomicFailure).statusCode());
+        saved = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
+        assertEquals(4, saved.path("hope").path("on").asInt());
+        assertEquals(1, campaign.getFear());
+        assertEquals(1, dmMessages.stream().filter(message -> "chat".equals(message.path("type").asText())
+                && message.path("text").asText().startsWith("ACTION USED")).count());
+
+        ObjectNode stale = request.deepCopy();
+        ObjectNode currentSource = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()))
+                .path("automationState").path("sources").path("feature-1");
+        ((ObjectNode) stale.path("sources").path("feature-1")).set("expected", currentSource);
+        var staleOps = (com.fasterxml.jackson.databind.node.ArrayNode) stale.path("operations");
+        staleOps.removeAll();
+        ObjectNode staleChange = staleOps.addObject().put("type", "change");
+        staleChange.putObject("resource").putObject("resource").put("actor", actor.getId()).put("track", "hope");
+        staleChange.put("operation", "clear").put("requested", 1).put("amount", 1).put("before", 1).put("after", 0);
+        var staleResponse = automationBatchHttp(sessionCookie, stale);
+        assertEquals(409, staleResponse.statusCode());
+        assertTrue(MAPPER.readTree(staleResponse.body()).has("sheet"));
+        assertEquals(4, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("hope").path("on").asInt());
+
+        ObjectNode malformedRoll = stale.deepCopy();
+        var malformedOps = (com.fasterxml.jackson.databind.node.ArrayNode) malformedRoll.path("operations");
+        malformedOps.removeAll();
+        ObjectNode malformed = malformedOps.addObject().put("type", "chatRoll").put("label", "Malformed")
+                .putObject("roll").putObject("roll");
+        malformed.put("kind", "plain").putArray("tags");
+        malformed.put("weapon", false).put("magic", false).put("weaponName", "").put("weaponRange", "")
+                .put("ownWeapon", false).put("damageSource", "").put("spellCard", "").put("spellDomain", "")
+                .put("total", 4).put("hasDuality", false).put("hope", 1).put("fear", 0)
+                .put("critical", false).put("outcome", "").put("successKnown", false).put("success", false).put("difficulty", 0)
+                .putArray("dice");
+        assertEquals(400, automationBatchHttp(sessionCookie, malformedRoll).statusCode());
+
+        ObjectNode notOwned = request.deepCopy().put("actorId", "not-owned");
+        assertEquals(403, automationBatchHttp(sessionCookie, notOwned).statusCode());
+        ObjectNode missingTarget = request.deepCopy();
+        var targetOps = (com.fasterxml.jackson.databind.node.ArrayNode) missingTarget.path("operations");
+        targetOps.removeAll();
+        ObjectNode targetChange = targetOps.addObject().put("type", "change");
+        targetChange.putObject("resource").putObject("resource").put("actor", "not-active").put("track", "hope");
+        targetChange.put("operation", "clear").put("requested", 1).put("amount", 1).put("before", 5).put("after", 4);
+        assertEquals(403, automationBatchHttp(sessionCookie, missingTarget).statusCode());
+    }
+
+    @Test
+    void automationBatchStoresStagedEntityStatsWithinBounds() throws Exception {
+        Campaign.Actor actor = Campaign.Actor.builder().id("entity-hero").name("Hero").ownerId(playerId()).build();
+        campaign.getActors().add(actor);
+        ObjectNode sheet = communitySheet("Seaborne");
+        sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Summon");
+        store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
+        String sessionCookie = cookie();
+
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actor.getId()).put("rule", "summon");
+        request.putObject("source").put("key", "feature-1").put("name", "Summon");
+        request.putObject("sources").putObject("feature-1").putNull("expected").put("kind", "feature").put("name", "Summon");
+        var operations = request.putArray("operations");
+        operations.addObject().put("type", "createEntity").put("source", "feature-1").put("id", "wolf-1")
+                .put("kind", "wolf").put("name", "Wolf").putObject("stats").put("hp", 900000);
+        ObjectNode update = operations.addObject().put("type", "updateEntity").put("source", "feature-1")
+                .put("id", "wolf-1").put("operation", "add");
+        update.putObject("stats").put("hp", 1800000);
+
+        var rejected = automationBatchHttp(sessionCookie, request);
+        assertEquals(400, rejected.statusCode(), rejected.body());
+        assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("automationState").isMissingNode());
+
+        ((ObjectNode) update.path("stats")).put("hp", 900003);
+        var committed = automationBatchHttp(sessionCookie, request);
+        assertEquals(200, committed.statusCode(), committed.body());
+        JsonNode entity = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()))
+                .path("automationState").path("sources").path("feature-1").path("entities").get(0);
+        assertEquals(900003, entity.path("stats").path("hp").asInt());
+    }
+
+    private HttpResponse<String> automationBatchHttp(String cookie, ObjectNode body) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/automation/batch"))
+                .header("Cookie", cookie).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     private ObjectNode sageArcanaSheet(String... names) throws Exception {
         ObjectNode sheet = communitySheet("Seaborne");
         sheet.putArray("traits").addObject().put("name", "Instinct").put("mod", 3).put("spellcast", true);

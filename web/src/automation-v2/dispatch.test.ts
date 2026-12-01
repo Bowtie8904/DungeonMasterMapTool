@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard, type Feature } from '../daggerheart/data';
 import { availableRollTriggers, runAction, sheetActions, type Automation as V1Automation } from '../daggerheart/engine';
-import { runSheetRule, sheetContext, sheetSources, v2Actions } from './dispatch';
+import { runSheetRule, sheetActor, sheetContext, sheetSources, v2Actions } from './dispatch';
 import type { Automation } from './schema';
 
 const feature = (name: string, automation: unknown): Feature =>
@@ -32,6 +32,13 @@ function sheet(): CharacterSheet {
 const key = (c: CharacterSheet, name: string) => [...c.features, ...c.loadout].find(row => row.name === name)!.instanceId!;
 
 describe('v2 sheet dispatch', () => {
+  it('uses the persisted source key for active effects when building actor snapshots', () => {
+    const c = emptyCharacter('Hero');
+    c.effects = [{ id: 'effect-1', name: 'Ward', kind: 'buff', source: 'Rally',
+      sourceKey: 'feature-123', until: 'rest' }];
+    expect(sheetActor(c, 'self').effects).toEqual([{ id: 'effect-1', key: 'Ward', source: 'feature-123' }]);
+  });
+
   it('enumerates valid v2 sources, reports invalid ones, and leaves v1 sources to the v1 engine', () => {
     const c = sheet();
     const { sources, problems } = sheetSources(c);

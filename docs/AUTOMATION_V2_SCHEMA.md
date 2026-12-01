@@ -2,11 +2,12 @@
 
 This is the normative technical reference for the isolated v2 schema foundation. It defines catalog
 shapes, validation and conversion semantics for tasks that consume or produce v2 automation data.
-It does not mean that v2 is wired into the live catalog loaders, sheet UI, editor or host.
+It does not mean that v2 is wired into the live catalog loaders or sheet UI. Task G1 adds an
+Online Play batch endpoint and browser commit helper; D1 still owns wiring sheet UI and roll events.
 Backlog task A2 completes the schema foundation and defines incremental v1/v2 coexistence; task B
 adds the persisted generic state described under [Persisted automation state](#persisted-automation-state);
 task C adds the isolated workflow runtime and sheet dispatch described under [Runtime](#runtime).
-UI and host work remains in later tasks.
+UI integration remains in D1; G1 supplies the host batch endpoint and browser commit helper.
 The product-level design decisions and dependency-ordered backlog remain in
 [`AUTOMATION_V2.md`](AUTOMATION_V2.md).
 
@@ -19,7 +20,7 @@ The product-level design decisions and dependency-ordered backlog remain in
 - JSON text loading rejects duplicate keys, including escaped spellings of the same key. Errors throw `CatalogValidationError` with `diagnostics[] {path, code, message, category?, entryId?, entryName?}`. `path` is an RFC 6901 JSON Pointer; expression errors additionally identify a 1-based column. No coercion, automatic defaults, dropped properties or partial converted result are returned.
 - The envelope is `{format: "dmmap-daggerheart", version: 2, category, label?, entries, templates?}`. Categories remain the nine existing categories; subclasses remain entries in `classes`. Entry `id` and `name`, nested `features[]`/`spells[]` names, and all their explicit `automation` positions are checked.
 - Automation, steps, triggers, templates, expressions and handler signatures are closed shapes: unknown fields are errors. Non-automation catalog/entry metadata remains opaque JSON and is preserved, including artwork, category statistics, legacy `_catalogFeatureId` identities and `_editorOriginal` snapshots written by the removed catalog editor. Arbitrary metadata containing an `automation` key is **not** an executable source. This schema is not a replacement for all category-specific content validation.
-- Do not feed the result to the legacy `engine.ts`, sheet persistence or host catalog loader. v2 sources run only through the task C runtime ([Runtime](#runtime)); wiring v2 UI and host commits remains in the subsequent tasks; saved generic state is described under [Persisted automation state](#persisted-automation-state); the legacy catalog editor has been removed (task E). There is no Online Play or DM Link wire change or version increment here.
+- Do not feed the result to the legacy `engine.ts`, sheet persistence or host catalog loader. v2 sources run only through the task C runtime ([Runtime](#runtime)); D1 still owns wiring v2 UI and roll events, while host commits use the G1 batch contract below. Saved generic state is described under [Persisted automation state](#persisted-automation-state); the legacy catalog editor has been removed (task E).
 
 ### Incremental v1/v2 coexistence
 
@@ -159,15 +160,77 @@ their captured types/values as the effect's `params`; the effect's own actor con
 or an expression returning a typed resource handle. Actor targets are expressions returning actor handles.
 Primitive calculations use the staged local state in order, except the documented pre-payment roll
 snapshot. Cancellation or rejection must not leak staged costs, uses, inventory or effects. The task C
-runtime stages a single rule run (see [Runtime](#runtime)); atomic host commits across actors remain
-task G.
+runtime stages a single rule run (see [Runtime](#runtime)); G1 defines the host commit boundary.
+
+### Host batch transactions (G1)
+
+`buildBatch` and `commitBatch` in `web/src/automation-v2/batch.ts` turn one completed staged result
+into one `POST /api/automation/batch` request. An empty operation list makes no request. The browser
+maps workflow actor IDs to Online Play character IDs and adds the source counter's reset period to
+each `use` operation; runtime semantics and staged results are unchanged.
+
+The version-1 request is a closed JSON object:
+
+```json
+{
+  "version": 1,
+  "actorId": "<acting character ID>",
+  "source": { "key": "<source instance key>", "name": "<display name>" },
+  "rule": "<local rule ID>",
+  "label": "<optional action label>",
+  "sources": {
+    "<source key>": {
+      "expected": null,
+      "kind": "feature",
+      "name": "<source name>"
+    }
+  },
+  "operations": []
+}
+```
+
+`expected` is the exact persisted source record read before the workflow, or `null` when the record
+was absent. Every source written by an operation must be included. `operations` preserves runtime
+order; supported entries are `spend`, `change`, `changeFear`, `use` (plus its `per` reset period),
+`consumeItem`, `setState`, `applyEffect`, `removeEffect`, `createEntity`, `updateEntity`,
+`removeEntity`, `setMode`, `clearMode`, `report`, and the roll/report operations `roll`, `chatRoll`,
+`damageRoll`, `table`, `editDice` and `requestRoll`. Passive operations and unknown or handler-emitted
+operation types are rejected with an error naming the unsupported type. Entity-held effects are
+rejected because the runtime keeps those holders only for the current run. `updateEntity.stats` is the
+entity's complete post-update stat map as staged by the runtime, for both `set` and `add`. The host
+stores it after bounds-checking every value and requiring it to keep all saved stat names. For `add`,
+it must have exactly the saved names.
+
+The host authorizes the acting character through the existing ownership check and accepts only active
+cross-actor targets with a saved sheet. It rejects oversized requests (512 KiB), more than 1000
+operations, unsupported fields, invalid state values, out-of-bounds track/Fear/item/counter changes,
+and stale source records or operation `before` values. Track and Fear results are recomputed against
+host maxima; custom source-resource initial values and declared maxima are not present in the
+operation contract, so the host checks finite bounded values and operation continuity instead.
+Validation and replay happen on copies. A valid batch is journaled with its single action message and
+any Fear update; a rejected batch persists and broadcasts nothing. Conflicts return HTTP 409 with the
+latest acting sheet and version when available; other validation and permission failures return an
+actionable error response.
+
+**Roll trust boundary:** roll operations retain client-provided totals, outcomes, success, and
+difficulty. The host validates the closed roll-data shape, finite values, dice count/sides and
+non-Duality consistency, but does not reroll or derive the result. The host includes the accepted
+operations in the action message's optional `automationRolls` field. Tests cover both acceptance of
+an internally inconsistent but structurally valid result and rejection of malformed roll data.
+
+The endpoint and optional chat field are additive to the existing HTTP/WebSocket contracts, so
+`OnlineProtocol.VERSION` remains unchanged. `RemoteCompatibility.VERSION` is unchanged because DM
+Link contracts are unaffected. A client against a host without this endpoint receives an actionable
+"update the host" error. Since the staged runtime has no saved sheet revisions or HP healing floor,
+the host checks the values available in the batch against current sheets and independently enforces
+the locked-HP floor; unsaved client-side sheet edits can therefore produce a stale conflict.
 
 ### Persisted automation state
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
 implemented in `web/src/daggerheart/automation-state.ts`. It is a persisted, validated mirror of
-legacy feature state. The v2 runtime reads a copy of its `sources` and returns staged non-legacy
-records; no sheet code commits them yet.
+legacy feature state. The v2 runtime reads a copy of its `sources` and returns staged non-legacy records. D1 has not yet
+wired sheet UI actions to the G1 commit helper.
 
 ```json
 {"version": 1, "sources": {"<instance key>": {
@@ -428,8 +491,8 @@ after `syncAutomationState`, validating each block. Rows without an instance ID,
 unreadable or newer saved state are reported as problems, never skipped silently; v1 sources are
 ignored and stay on `engine.ts`. `sheetContext`, `v2Actions` and `runSheetRule` build a runtime
 context from the sheet and run a rule without modifying it. v2 passive operations are not folded into
-the sheet's derived stats, Fear and other actors must be supplied by the caller, and there is no
-commit-to-sheet helper; those belong to tasks D and G.
+the sheet's derived stats, and Fear and other actors must be supplied by the caller. D1 owns UI
+integration; G1's `buildBatch`/`commitBatch` helpers provide the host commit boundary.
 
 ### v1 conversion subset and parity fixtures
 

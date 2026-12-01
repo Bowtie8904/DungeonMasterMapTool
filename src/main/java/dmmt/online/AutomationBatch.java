@@ -1,0 +1,875 @@
+package dmmt.online;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Validates and replays the host-supported subset of a staged automation workflow.
+ * The caller supplies deep copies of the acting and target sheets; no host state is mutated here.
+ */
+final class AutomationBatch {
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    static final int MAX_OPERATIONS = 1000;
+    static final int MAX_BATCH_BYTES = 512 * 1024;
+    private static final Set<String> SOURCE_KINDS = Set.of("feature", "heritage", "card", "spell", "borrowed",
+            "weapon", "armor", "item", "training", "effect", "effectFeature");
+    private static final Set<String> RESET_PERIODS = Set.of("rest", "shortRest", "longRest", "scene", "session");
+    private static final Set<String> EFFECT_EVENTS = Set.of("rest.started", "rest.move", "rest.completed", "scene.ended",
+            "session.started", "damage.before", "damage.after", "damage.dealt", "hp.marked", "action.used", "attack.made",
+            "effect.applied", "effect.removed");
+    private static final Set<String> OPERATIONS = Set.of("spend", "change", "changeFear", "use", "consumeItem",
+            "setState", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode",
+            "clearMode", "report", "roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll");
+
+    static final class Rejection extends RuntimeException {
+        private final int status;
+        private final String actorId;
+
+        Rejection(int status, String message, String actorId) {
+            super(message == null || message.isBlank() ? "Automation batch was rejected." : message);
+            this.status = status;
+            this.actorId = actorId;
+        }
+
+        int status() { return status; }
+        String actorId() { return actorId; }
+    }
+
+    record Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged,
+                  List<String> reports) { }
+    private record SourceMeta(String kind, String name) { }
+
+    private AutomationBatch() { }
+
+    static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear) {
+        closed(request, Set.of("version", "actorId", "source", "rule", "sources", "operations", "label"),
+                Set.of("version", "actorId", "source", "rule", "sources", "operations"));
+        if (integer(request.path("version"), "version") != 1)
+            reject(400, "Unsupported automation batch version.", actorId);
+        if (!text(request.path("actorId"), "actorId", 1, 200).equals(actorId))
+            reject(400, "Automation batch actor does not match the authorized character.", actorId);
+        ObjectNode sourceInfo = object(request.path("source"), "source");
+        closed(sourceInfo, Set.of("key", "name"), Set.of("key", "name"));
+        String sourceKey = text(sourceInfo.path("key"), "source.key", 1, 300);
+        String sourceName = text(sourceInfo.path("name"), "source.name", 1, 1024);
+        localId(request.path("rule"), "rule ID", actorId);
+        String label = request.has("label") ? text(request.path("label"), "label", 1, 240) : sourceName;
+        if (sheets.isEmpty() || !sheets.containsKey(actorId))
+            reject(400, "The acting character sheet is unavailable.", actorId);
+        ObjectNode actingSheet = sheets.get(actorId);
+        Map<String, ObjectNode> originals = new LinkedHashMap<>();
+        sheets.forEach((id, sheet) -> originals.put(id, sheet.deepCopy()));
+        Map<String, SourceMeta> sourceMetadata = validateSources(request.path("sources"), actingSheet, sourceKey, actorId);
+        JsonNode operations = request.path("operations");
+        if (!operations.isArray()) reject(400, "Automation batch operations must be an array.", actorId);
+        if (operations.size() > MAX_OPERATIONS)
+            reject(413, "Automation batch contains more than " + MAX_OPERATIONS + " operations.", actorId);
+
+        Set<String> changed = new java.util.LinkedHashSet<>();
+        Set<String> stockChanged = new java.util.LinkedHashSet<>();
+        List<String> reports = new ArrayList<>();
+        Map<String, Double> sourceResources = new LinkedHashMap<>();
+        int nextFear = fear;
+        for (int i = 0; i < operations.size(); i++) {
+            JsonNode op = operations.get(i);
+            if (!op.isObject()) reject(400, "Operation " + i + " must be an object.", actorId);
+            String type = text(op.path("type"), "operations/" + i + "/type", 1, 80);
+            if (!OPERATIONS.contains(type))
+                reject(400, "Automation operation \"" + type + "\" is not supported by this host.", actorId);
+            switch (type) {
+                case "spend", "change" -> {
+                    validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId);
+                }
+                case "changeFear" -> {
+                    closed(op, Set.of("type", "operation", "requested", "before", "after"),
+                            Set.of("type", "operation", "requested", "before", "after"));
+                    int before = boundedInt(op.path("before"), "Fear before", 0, Campaign.MAX_FEAR, actorId);
+                    if (nextFear != before) reject(409, "Fear changed while this workflow was running. Reopen the action and try again.", actorId);
+                    int amount = boundedInt(op.path("requested"), "Fear amount", 0, 1000000, actorId);
+                    String action = oneOf(op.path("operation"), "operation", Set.of("gain", "clear", "set"), actorId);
+                    int expected = action.equals("set") ? amount
+                            : action.equals("gain") ? Math.min(Campaign.MAX_FEAR, before + amount) : Math.max(0, before - amount);
+                    if (action.equals("set") && amount > Campaign.MAX_FEAR)
+                        reject(400, "Fear cannot exceed " + Campaign.MAX_FEAR + ".", actorId);
+                    checkAfter(op.path("after"), expected, "Fear", actorId);
+                    nextFear = expected;
+                }
+                case "use" -> {
+                    closed(op, Set.of("type", "source", "counter", "used", "max", "per"),
+                            Set.of("type", "source", "counter", "used", "max", "per"));
+                    String key = sourceKey(op, sourceMetadata, actorId);
+                    String counter = localId(op.path("counter"), "counter", actorId);
+                    int used = boundedInt(op.path("used"), "counter used", 1, 1000000, actorId);
+                    int max = boundedInt(op.path("max"), "counter maximum", 0, 1000000, actorId);
+                    String per = oneOf(op.path("per"), "counter reset", RESET_PERIODS, actorId);
+                    ObjectNode sheet = sheetForSource(sheets, key, actorId);
+                    ObjectNode record = sourceRecord(sheet, key, sourceMetadata, actorId);
+                    ObjectNode counters = map(record, "counters", actorId);
+                    JsonNode previous = counters.get(counter);
+                    int prior = previous == null ? 0 : boundedInt(previous.path("used"), "saved counter use", 0, 1000000, actorId);
+                    if (used != prior + 1 || used > max)
+                        reject(409, "The source counter changed or is exhausted. Reopen the action and try again.", actorId);
+                    putBounded(counters, counter, MAPPER.createObjectNode().put("used", used).put("per", per), actorId, "counter");
+                    changed.add(ownerActor(sheets, sheet));
+                }
+                case "consumeItem" -> {
+                    closed(op, Set.of("type", "source", "amount", "before", "after"),
+                            Set.of("type", "source", "amount", "before", "after"));
+                    String key = sourceKey(op, sourceMetadata, actorId);
+                    int amount = boundedInt(op.path("amount"), "item amount", 1, 1000000, actorId);
+                    int before = boundedInt(op.path("before"), "item quantity", 0, 1000000, actorId);
+                    int after = boundedInt(op.path("after"), "item quantity", 0, 1000000, actorId);
+                    ObjectNode sheet = sheetForSource(sheets, key, actorId);
+                    ObjectNode row = findRow(sheet, key);
+                    if (row == null || !key.equals(row.path("instanceId").asText()))
+                        reject(400, "The item source is no longer on the character sheet.", actorId);
+                    int actual = boundedInt(row.path("qty"), "saved item quantity", 0, 1000000, actorId);
+                    if (actual != before) reject(409, "The item quantity changed. Reopen the action and try again.", actorId);
+                    if (after != before - amount) reject(400, "Item consumption result is invalid.", actorId);
+                    row.put("qty", after);
+                    sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong(0) + 1);
+                    changed.add(ownerActor(sheets, sheet));
+                    stockChanged.add(ownerActor(sheets, sheet));
+                }
+                case "setState" -> {
+                    closed(op, Set.of("type", "source", "state", "value"), Set.of("type", "source", "state", "value"));
+                    String key = sourceKey(op, sourceMetadata, actorId);
+                    String id = localId(op.path("state"), "state", actorId);
+                    ObjectNode sheet = sheetForSource(sheets, key, actorId);
+                    ObjectNode record = sourceRecord(sheet, key, sourceMetadata, actorId);
+                    ObjectNode states = map(record, "state", actorId);
+                    validateStateValue(op.path("value"), "state value", actorId);
+                    if (!states.has(id) && states.size() >= 1000) reject(400, "A source holds at most 1000 state entries.", actorId);
+                    putBounded(states, id, op.path("value").deepCopy(), actorId, "state");
+                    changed.add(ownerActor(sheets, sheet));
+                }
+                case "applyEffect", "removeEffect" -> {
+                    String holder = text(op.path("holder"), "effect holder", 1, 500);
+                    if (holder.startsWith("entity:"))
+                        reject(400, "Effects held by temporary entities cannot be committed.", actorId);
+                    String targetId = holder;
+                    ObjectNode target = targetSheet(sheets, targetId, actorId);
+                    if (type.equals("applyEffect")) {
+                        closed(op, Set.of("type", "holder", "id", "source", "effect", "params"),
+                                Set.of("type", "holder", "id", "source", "effect", "params"));
+                        String key = sourceKey(op, sourceMetadata, actorId);
+                        validateSourceOwner(sheets, key, sourceMetadata, actorId);
+                        String id = text(op.path("id"), "effect id", 1, 300);
+                        JsonNode definition = op.path("effect");
+                        validateEffect(definition, actorId);
+                        ArrayNode effects = array(target, "effects");
+                        if (effects.size() >= 1000) reject(400, "A character can hold at most 1000 effects.", actorId);
+                        if (findEffect(effects, id) >= 0) reject(409, "That effect already exists; reopen the action and try again.", actorId);
+                        ObjectNode effect = (ObjectNode) definition.deepCopy();
+                        effect.put("id", id);
+                        effect.put("until", definition.path("duration").asText());
+                        effect.remove("duration");
+                        effect.put("source", text(sourceInfo.path("name"), "source.name", 1, 1024));
+                        effect.put("sourceActorId", actorId);
+                        effect.put("sourceKey", key);
+                        if (!op.path("params").isObject() || op.path("params").size() > 1000)
+                            reject(400, "Effect parameters must be an object with at most 1000 entries.", actorId);
+                        validateBoundedJson(op.path("params"), 0, actorId);
+                        effect.set("params", op.path("params").deepCopy());
+                        rejectStackConflict(effects, effect, actorId);
+                        effects.add(effect);
+                    } else {
+                        closed(op, Set.of("type", "holder", "id", "key", "reason"),
+                                Set.of("type", "holder", "id", "key", "reason"));
+                        String id = text(op.path("id"), "effect id", 1, 300);
+                        String key = text(op.path("key"), "effect key", 1, 240);
+                        oneOf(op.path("reason"), "effect removal reason",
+                                Set.of("replaced", "removed", "mode changed", "holder removed"), actorId);
+                        ArrayNode effects = array(target, "effects");
+                        int index = findEffect(effects, id);
+                        if (index < 0 || !key.equals(effects.get(index).path("key").asText()))
+                            reject(409, "The effect changed while this workflow was running. Reopen the action and try again.", actorId);
+                        JsonNode effect = effects.get(index);
+                        if (effect.path("dmManaged").asBoolean(false))
+                            reject(403, "Only the DM can remove this managed effect.", actorId);
+                        if (!actorId.equals(targetId) && !actorId.equals(effect.path("sourceActorId").asText()))
+                            reject(403, "You can remove only effects created by this character from another character.", actorId);
+                        effects.remove(index);
+                    }
+                    changed.add(targetId);
+                }
+                case "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode" -> {
+                    applyEntityOp(op, type, sheets, sourceMetadata, changed, actorId);
+                }
+                case "report" -> {
+                    closed(op, Set.of("type", "source", "text"), Set.of("type", "source", "text"));
+                    sourceKey(op, sourceMetadata, actorId);
+                    reports.add(text(op.path("text"), "report text", 0, 1000));
+                }
+                case "roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll" -> {
+                    validateRollOperation(op, type, actorId);
+                    String rollText = summarizeRoll(op);
+                    if (!rollText.isEmpty()) reports.add(rollText);
+                }
+                default -> reject(400, "Automation operation \"" + type + "\" is not supported by this host.", actorId);
+            }
+        }
+        for (String id : changed) {
+            ObjectNode sheet = sheets.get(id);
+            if (sheet != null) DmEffectProtection.validate(originals.get(id), sheet, null);
+        }
+        if (!changed.contains(actorId)) changed.add(actorId);
+        if (label.isBlank()) reject(400, "Workflow label cannot be blank.", actorId);
+        return new Result(nextFear, nextFear != fear, changed, stockChanged, reports);
+    }
+
+    private static Map<String, SourceMeta> validateSources(JsonNode sources, ObjectNode acting, String workflowSource, String actorId) {
+        if (!sources.isObject()) reject(400, "Automation batch sources must be an object.", actorId);
+        JsonNode savedState = acting.path("automationState");
+        if (savedState.isObject() && savedState.path("version").asInt(-1) != 1)
+            reject(400, "The saved automation state uses an unsupported version. Update the character sheet before retrying.", actorId);
+        if (savedState.isObject() && savedState.has("sources") && !savedState.path("sources").isObject())
+            reject(400, "The saved automation source map is invalid.", actorId);
+        JsonNode savedSources = savedState.path("sources");
+        Iterator<Map.Entry<String, JsonNode>> fields = sources.fields();
+        Map<String, SourceMeta> metadata = new LinkedHashMap<>();
+        int count = 0;
+        while (fields.hasNext()) {
+            Map.Entry<String, JsonNode> entry = fields.next();
+            if (++count > 1000) reject(413, "Automation batch touches more than 1000 sources.", actorId);
+            String key = entry.getKey();
+            if (key.isBlank() || key.length() > 300) reject(400, "Invalid source key.", actorId);
+            ObjectNode declaration = object(entry.getValue(), "source declaration");
+            closed(declaration, Set.of("expected", "kind", "name"), Set.of("expected", "kind", "name"));
+            String kind = oneOf(declaration.path("kind"), "source kind", SOURCE_KINDS, actorId);
+            String name = text(declaration.path("name"), "source name", 0, 1024);
+            validateSourceOwnerForDeclaration(acting, key, kind, name, actorId);
+            metadata.put(key, new SourceMeta(kind, name));
+            JsonNode expected = declaration.path("expected");
+            JsonNode current = savedSources.path(key);
+            if (expected.isNull() ? !current.isMissingNode() : !expected.equals(current))
+                reject(409, "The automation source \"" + name + "\" changed while this workflow was running. Reopen the action and try again.", actorId);
+            if (key.equals(workflowSource) && name.isBlank())
+                reject(400, "The workflow source name cannot be blank.", actorId);
+        }
+        if (!metadata.containsKey(workflowSource))
+            reject(400, "The workflow source is missing from the source snapshot.", actorId);
+        return metadata;
+    }
+
+    private static void validateSourceOwnerForDeclaration(ObjectNode sheet, String key, String kind, String name, String actorId) {
+        String root = key.split("/", 2)[0];
+        if (key.startsWith("effect:")) {
+            String id = key.substring("effect:".length()).split("/", 2)[0];
+            boolean present = false;
+            for (JsonNode effect : sheet.path("effects"))
+                if (id.equals(effect.path("id").asText())) {
+                    present = true;
+                    if (key.equals("effect:" + id) && !name.equals(effect.path("name").asText()))
+                        reject(400, "The declared source name does not match the character sheet.", actorId);
+                    break;
+                }
+            if (!present) reject(400, "The automation effect source is no longer on the character sheet.", actorId);
+            if (!Set.of("effect", "effectFeature").contains(kind))
+                reject(400, "The declared source kind does not match the character sheet.", actorId);
+            return;
+        }
+        ObjectNode row = findRow(sheet, root);
+        if (row == null)
+            reject(400, "The automation source is not owned by the acting character.", actorId);
+        if (key.equals(root)) {
+            String expectedKind = rowKind(sheet, root);
+            if (!kind.equals(expectedKind) || !name.equals(row.path("name").asText()))
+                reject(400, "The declared source does not match the character sheet.", actorId);
+        } else if (key.contains("/spell:") && !kind.equals("spell")
+                || key.endsWith("/borrowed") && !kind.equals("borrowed")
+                || key.contains("/training:") && !kind.equals("training")
+                || key.contains("/feature:") && !kind.equals("effectFeature"))
+            reject(400, "The declared source kind does not match the character sheet.", actorId);
+        if (!key.equals(root) && !key.matches(java.util.regex.Pattern.quote(root)
+                + "(?:/spell:[^/]{1,240}|/borrowed|/training:[A-Za-z0-9_-]{1,128}|/feature:[0-9]{1,3})+"))
+            reject(400, "Invalid nested automation source key.", actorId);
+    }
+
+    private static String rowKind(ObjectNode sheet, String id) {
+        for (String field : List.of("features", "heritage", "loadout", "vault", "activeWeapons", "carriedWeapons",
+                "activeArmor", "carriedArmor", "inventory")) {
+            JsonNode rows = sheet.path(field);
+            if (rows.isArray()) for (JsonNode row : rows)
+                if (id.equals(row.path("instanceId").asText())) return switch (field) {
+                    case "features" -> "feature";
+                    case "heritage" -> "heritage";
+                    case "loadout", "vault" -> "card";
+                    case "activeWeapons", "carriedWeapons" -> "weapon";
+                    case "activeArmor", "carriedArmor" -> "armor";
+                    default -> "item";
+                };
+            if (field.equals("activeArmor") && rows.isObject() && id.equals(rows.path("instanceId").asText()))
+                return "armor";
+        }
+        return "";
+    }
+
+    private static void validateSourceOwner(Map<String, ObjectNode> sheets, String key,
+                                            Map<String, SourceMeta> metadata, String actorId) {
+        if (!metadata.containsKey(key)) reject(400, "The operation references a source missing from the batch snapshot.", actorId);
+        sheetForSource(sheets, key, actorId);
+    }
+
+    private static void validateResourceOp(JsonNode op, String type, Map<String, ObjectNode> sheets,
+                                           Map<String, SourceMeta> metadata, Map<String, Double> sourceResources,
+                                           Set<String> changed, String actorId) {
+        if (type.equals("spend"))
+            closed(op, Set.of("type", "resource", "amount", "before", "after"),
+                    Set.of("type", "resource", "amount", "before", "after"));
+        else
+            closed(op, Set.of("type", "resource", "operation", "requested", "amount", "before", "after"),
+                    Set.of("type", "resource", "operation", "requested", "amount", "before", "after"));
+        JsonNode ref = object(op.path("resource"), "resource").path("resource");
+        if (!ref.isObject()) reject(400, "Invalid resource reference.", actorId);
+        String targetActor = text(ref.path("actor"), "resource actor", 1, 200);
+        ObjectNode sheet = targetSheet(sheets, targetActor, actorId);
+        String target;
+        boolean track;
+        if (ref.has("track")) {
+            closed(ref, Set.of("actor", "track"), Set.of("actor", "track"));
+            target = oneOf(ref.path("track"), "track", Set.of("hp", "stress", "hope", "armor"), actorId);
+            track = true;
+        } else {
+            closed(ref, Set.of("actor", "source", "resource"), Set.of("actor", "source", "resource"));
+            String key = text(ref.path("source"), "resource source", 1, 300);
+            validateSourceOwner(sheets, key, metadata, actorId);
+            target = localId(ref.path("resource"), "resource", actorId);
+            track = false;
+        }
+        double before = finiteNumber(op.path("before"), "resource before", actorId);
+        finiteNumber(op.path("after"), "resource after", actorId);
+        double amount = finiteNumber(op.path(type.equals("spend") ? "amount" : "requested"), "resource amount", actorId);
+        if (amount < 0 || amount > 1_000_000) reject(400, "Resource amount must be from 0 to 1000000.", actorId);
+        String resourceKey = targetActor + ":" + (track ? "track:" : "source:") + target
+                + (track ? "" : ":" + ref.path("source").asText());
+        double current;
+        double maximum;
+        if (track) {
+            String field = target.equals("armor") ? "armorTrack" : target;
+            JsonNode value = sheet.path(field);
+            current = finiteNumber(value.path("on"), field + " value", actorId);
+            maximum = finiteNumber(value.path("slots"), field + " maximum", actorId);
+        } else {
+            ObjectNode sourceSheet = sheetForSource(sheets, ref.path("source").asText(), actorId);
+            JsonNode saved = sourceSheet.path("automationState").path("sources").path(ref.path("source").asText())
+                    .path("resources").path(target);
+            current = sourceResources.getOrDefault(resourceKey,
+                    saved.isNumber() ? finiteNumber(saved, "saved resource value", actorId) : before);
+            if (Math.abs(current) > 1_000_000) reject(400, "Source resource values must be within +/-1000000.", actorId);
+            maximum = Double.POSITIVE_INFINITY;
+        }
+        if (Double.compare(current, before) != 0)
+            reject(409, "The resource changed while this workflow was running. Reopen the action and try again.", actorId);
+        double next;
+        if (type.equals("spend")) {
+            if (track && target.equals("hope") || !track) {
+                if (amount > current) reject(409, "There is not enough of this resource to pay the cost.", actorId);
+                next = current - amount;
+            } else {
+                if (amount > maximum - current) reject(409, "There is not enough unmarked " + target + " to pay this cost.", actorId);
+                next = current + amount;
+            }
+        } else {
+            String operation = oneOf(op.path("operation"), "resource operation", Set.of("gain", "clear", "mark", "set"), actorId);
+            if (operation.equals("gain") && track && !target.equals("hope")
+                    || operation.equals("mark") && track && target.equals("hope"))
+                reject(400, "That operation is not valid for this resource.", actorId);
+            boolean lowers = operation.equals("clear") || operation.equals("mark") && (!track || !target.equals("hope"));
+            if (operation.equals("set")) {
+                if (amount > maximum) reject(400, "The resource value exceeds its maximum.", actorId);
+                next = amount;
+            } else next = lowers ? current - Math.min(amount, current)
+                    : current + Math.min(amount, maximum - current);
+        }
+        if (track) {
+            if (!isWhole(before) || !isWhole(next) || next < 0 || next > maximum)
+                reject(400, "Track values must be whole numbers within the track bounds.", actorId);
+            if (target.equals("hp") && next < DeathMoves.hpHealingFloor(sheet))
+                reject(400, "This action cannot clear HP below the character's locked HP.", actorId);
+            checkAfter(op.path("after"), next, "resource", actorId);
+            ObjectNode trackNode = (ObjectNode) sheet.path(target.equals("armor") ? "armorTrack" : target);
+            trackNode.put("on", (int) next);
+            changed.add(targetActor);
+        } else {
+            checkAfter(op.path("after"), next, "resource", actorId);
+            sourceResources.put(resourceKey, next);
+            String source = ref.path("source").asText();
+            ObjectNode sourceSheet = sheetForSource(sheets, source, actorId);
+            ObjectNode record = sourceRecord(sourceSheet, source, metadata, actorId);
+            ObjectNode resources = map(record, "resources", actorId);
+            putBounded(resources, target, MAPPER.getNodeFactory().numberNode(next), actorId, "resource");
+            changed.add(ownerActor(sheets, sourceSheet));
+        }
+    }
+
+    private static void applyEntityOp(JsonNode op, String type, Map<String, ObjectNode> sheets,
+                                     Map<String, SourceMeta> metadata, Set<String> changed, String actorId) {
+        switch (type) {
+            case "createEntity" -> {
+                closed(op, Set.of("type", "source", "id", "kind", "name", "stats"),
+                        Set.of("type", "source", "id", "kind", "name", "stats"));
+                String key = sourceKey(op, metadata, actorId);
+                ObjectNode record = sourceRecord(sheetForSource(sheets, key, actorId), key, metadata, actorId);
+                String id = localId(op.path("id"), "entity id", actorId);
+                String kind = localId(op.path("kind"), "entity kind", actorId);
+                String name = text(op.path("name"), "entity name", 1, 240);
+                ObjectNode stats = stats(op.path("stats"), actorId);
+                ArrayNode entities = array(record, "entities");
+                if (entities.size() >= 1000 || findEntity(entities, id) >= 0)
+                    reject(400, "The entity collection is full or the entity ID already exists.", actorId);
+                ObjectNode entity = MAPPER.createObjectNode().put("id", id).put("kind", kind).put("name", name);
+                entity.set("stats", stats);
+                entities.add(entity);
+                changed.add(actorId);
+            }
+            case "updateEntity" -> {
+                closed(op, Set.of("type", "source", "id", "operation", "stats"),
+                        Set.of("type", "source", "id", "operation", "stats"));
+                String key = sourceKey(op, metadata, actorId);
+                ObjectNode record = sourceRecord(sheetForSource(sheets, key, actorId), key, metadata, actorId);
+                String id = localId(op.path("id"), "entity id", actorId);
+                ArrayNode entities = array(record, "entities");
+                int index = findEntity(entities, id);
+                if (index < 0) reject(409, "The entity was removed while this workflow was running.", actorId);
+                // The runtime stages the entity's complete post-update stats, so each value is bounds-checked here.
+                ObjectNode result = stats(op.path("stats"), actorId);
+                ObjectNode entity = (ObjectNode) entities.get(index);
+                String operation = oneOf(op.path("operation"), "entity operation", Set.of("set", "add"), actorId);
+                JsonNode existing = entity.path("stats");
+                if (!existing.isMissingNode() && !existing.isObject())
+                    reject(400, "The saved entity stats are invalid.", actorId);
+                existing.fieldNames().forEachRemaining(name -> {
+                    if (!result.has(name))
+                        reject(409, "The entity's stats changed while this workflow was running. Reopen the action and try again.", actorId);
+                });
+                if (operation.equals("add") && result.size() != existing.size())
+                    reject(400, "Cannot add to an undeclared entity stat.", actorId);
+                entity.set("stats", result);
+                changed.add(actorId);
+            }
+            case "removeEntity" -> {
+                closed(op, Set.of("type", "source", "id"), Set.of("type", "source", "id"));
+                String key = sourceKey(op, metadata, actorId);
+                ObjectNode record = sourceRecord(sheetForSource(sheets, key, actorId), key, metadata, actorId);
+                ArrayNode entities = array(record, "entities");
+                int index = findEntity(entities, localId(op.path("id"), "entity id", actorId));
+                if (index < 0) reject(409, "The entity was removed while this workflow was running.", actorId);
+                entities.remove(index);
+                changed.add(actorId);
+            }
+            case "setMode" -> {
+                closed(op, Set.of("type", "source", "group", "mode", "effect"),
+                        Set.of("type", "source", "group", "mode", "effect"));
+                String key = sourceKey(op, metadata, actorId);
+                ObjectNode record = sourceRecord(sheetForSource(sheets, key, actorId), key, metadata, actorId);
+                String group = localId(op.path("group"), "mode group", actorId);
+                ObjectNode modes = map(record, "modes", actorId);
+                ObjectNode mode = MAPPER.createObjectNode().put("mode", localId(op.path("mode"), "mode", actorId));
+                String effectId = text(op.path("effect"), "mode effect", 1, 300);
+                if (findEffect(array(sheets.get(actorId), "effects"), effectId) < 0)
+                    reject(400, "The mode references an effect that was not applied by this batch.", actorId);
+                mode.put("effect", effectId);
+                putBounded(modes, group, mode, actorId, "mode");
+                changed.add(actorId);
+            }
+            case "clearMode" -> {
+                closed(op, Set.of("type", "source", "group"), Set.of("type", "source", "group"));
+                String key = sourceKey(op, metadata, actorId);
+                ObjectNode record = sourceRecord(sheetForSource(sheets, key, actorId), key, metadata, actorId);
+                map(record, "modes", actorId).remove(localId(op.path("group"), "mode group", actorId));
+                changed.add(actorId);
+            }
+            default -> reject(400, "Unsupported entity operation.", actorId);
+        }
+    }
+
+    private static void validateRollOperation(JsonNode op, String type, String actorId) {
+        switch (type) {
+            case "roll" -> {
+                closed(op, Set.of("type", "label", "roll"), Set.of("type", "roll"));
+                if (op.has("label")) text(op.path("label"), "roll label", 0, 240);
+                rollData(rollWrapper(op.path("roll"), actorId), actorId);
+            }
+            case "chatRoll" -> {
+                closed(op, Set.of("type", "label", "roll"), Set.of("type", "label", "roll"));
+                text(op.path("label"), "roll label", 1, 240);
+                rollData(rollWrapper(op.path("roll"), actorId), actorId);
+            }
+            case "damageRoll" -> {
+                closed(op, Set.of("type", "damageType", "roll"), Set.of("type", "roll"));
+                if (op.has("damageType")) oneOf(op.path("damageType"), "damage type", Set.of("physical", "magic"), actorId);
+                rollData(rollWrapper(op.path("roll"), actorId), actorId);
+            }
+            case "table" -> {
+                closed(op, Set.of("type", "roll", "outcome", "text"), Set.of("type", "roll", "outcome", "text"));
+                rollData(rollWrapper(op.path("roll"), actorId), actorId);
+                boundedInt(op.path("outcome"), "table outcome", 0, 1000, actorId);
+                text(op.path("text"), "table text", 0, 1000);
+            }
+            case "editDice" -> {
+                closed(op, Set.of("type", "operation", "from", "roll"),
+                        Set.of("type", "operation", "from", "roll"));
+                oneOf(op.path("operation"), "dice edit", Set.of("reroll", "double", "remove", "set"), actorId);
+                text(op.path("from"), "roll reference", 1, 128);
+                rollData(rollWrapper(op.path("roll"), actorId), actorId);
+            }
+            case "requestRoll" -> {
+                closed(op, Set.of("type", "roll"), Set.of("type", "roll"));
+                rollData(op.path("roll").path("roll"), actorId);
+            }
+            default -> throw new IllegalStateException(type);
+        }
+    }
+
+    private static void rollData(JsonNode roll, String actorId) {
+        if (!roll.isObject()) reject(400, "Roll data must be an object.", actorId);
+        closed(roll, Set.of("kind", "tags", "weapon", "magic", "weaponName", "weaponRange", "ownWeapon",
+                        "damageSource", "spellCard", "spellDomain", "total", "hasDuality", "hope", "fear",
+                        "critical", "outcome", "successKnown", "success", "difficulty", "dice"),
+                Set.of("kind", "tags", "weapon", "magic", "weaponName", "weaponRange", "ownWeapon",
+                        "damageSource", "spellCard", "spellDomain", "total", "hasDuality", "hope", "fear",
+                        "critical", "outcome", "successKnown", "success", "difficulty", "dice"));
+        text(roll.path("kind"), "roll kind", 0, 240);
+        if (!roll.path("tags").isArray() || roll.path("tags").size() > 1000)
+            reject(400, "Roll tags must contain at most 1000 entries.", actorId);
+        for (JsonNode tag : roll.path("tags")) text(tag, "roll tag", 0, 240);
+        for (String field : List.of("weapon", "magic", "ownWeapon", "hasDuality", "critical", "successKnown", "success"))
+            if (!roll.path(field).isBoolean()) reject(400, "Roll field " + field + " must be boolean.", actorId);
+        for (String field : List.of("weaponName", "weaponRange", "damageSource", "spellCard", "spellDomain", "outcome"))
+            text(roll.path(field), "roll " + field, 0, 240);
+        double total = finiteNumber(roll.path("total"), "roll total", actorId);
+        if (Math.abs(total) > 1_000_000) reject(400, "Roll totals must be within +/-1000000.", actorId);
+        for (String field : List.of("hope", "fear", "difficulty"))
+            if (Math.abs(finiteNumber(roll.path(field), field, actorId)) > 1_000_000)
+                reject(400, "Roll values must be within +/-1000000.", actorId);
+        if (!roll.path("dice").isArray() || roll.path("dice").size() > 1000)
+            reject(400, "Rolls may contain at most 1000 dice.", actorId);
+        for (JsonNode die : roll.path("dice")) {
+            closed(die, Set.of("face", "sides", "kept", "source", "pool"),
+                    Set.of("face", "sides", "kept", "source", "pool"));
+            double face = finiteNumber(die.path("face"), "die face", actorId);
+            if (Math.abs(face) > 1_000_000) reject(400, "Die faces must be within +/-1000000.", actorId);
+            boundedInt(die.path("sides"), "die sides", 1, 1000000, actorId);
+            if (!die.path("kept").isBoolean()) reject(400, "Die kept must be boolean.", actorId);
+            text(die.path("source"), "die source", 0, 1024);
+            text(die.path("pool"), "die pool", 0, 240);
+        }
+        if (!roll.path("hasDuality").asBoolean()
+                && (roll.path("hope").asInt() != 0 || roll.path("fear").asInt() != 0
+                    || roll.path("critical").asBoolean() || !roll.path("outcome").asText().isEmpty()))
+            reject(400, "Non-Duality rolls cannot include Hope/Fear or an outcome.", actorId);
+        if (!roll.path("successKnown").asBoolean()
+                && (roll.path("success").asBoolean() || roll.path("difficulty").asInt() != 0))
+            reject(400, "An unknown success result cannot include success or difficulty.", actorId);
+        if (!roll.path("weapon").asBoolean()
+                && (!roll.path("weaponName").asText().isEmpty() || !roll.path("weaponRange").asText().isEmpty()
+                    || roll.path("ownWeapon").asBoolean()))
+            reject(400, "A roll without a weapon cannot include weapon details.", actorId);
+        if (roll.path("spellCard").asText().isEmpty() != roll.path("spellDomain").asText().isEmpty())
+            reject(400, "Spell card and domain must be supplied together.", actorId);
+    }
+
+    private static String summarizeRoll(JsonNode op) {
+        JsonNode roll = op.path("roll").path("roll");
+        String label = op.path("label").asText("");
+        return label.isBlank() ? "" : label + ": " + roll.path("total").asText();
+    }
+
+    private static void validateEffect(JsonNode effect, String actorId) {
+        closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "text", "ends", "automation"),
+                Set.of("key", "name", "kind", "duration", "stacking"));
+        text(effect.path("key"), "effect key", 1, 240);
+        if (text(effect.path("name"), "effect name", 1, 240).isBlank())
+            reject(400, "Effect name cannot be blank.", actorId);
+        oneOf(effect.path("kind"), "effect kind", Set.of("buff", "debuff"), actorId);
+        oneOf(effect.path("duration"), "effect duration", Set.of("manual", "rest", "shortRest", "longRest", "scene", "session"), actorId);
+        oneOf(effect.path("stacking"), "effect stacking", Set.of("stack", "replaceSource", "replaceKey"), actorId);
+        if (effect.has("text")) text(effect.path("text"), "effect text", 0, 16000);
+        if (effect.has("ends")) {
+            if (!effect.path("ends").isArray() || effect.path("ends").size() > 16)
+                reject(400, "Effect end conditions must contain at most 16 entries.", actorId);
+            for (JsonNode end : effect.path("ends")) {
+                ObjectNode condition = object(end, "effect end condition");
+                closed(condition, Set.of("event", "when", "count", "actor"), Set.of("event"));
+                oneOf(condition.path("event"), "effect end event", EFFECT_EVENTS, actorId);
+                if (condition.has("when") && !condition.path("when").isBoolean() && !condition.path("when").isObject())
+                    reject(400, "Effect end condition when must be a boolean expression.", actorId);
+                if (condition.has("count")) boundedInt(condition.path("count"), "effect end count", 1, 1000, actorId);
+                if (condition.has("actor")) oneOf(condition.path("actor"), "effect end actor", Set.of("holder", "source"), actorId);
+            }
+        }
+        if (effect.has("automation") && !effect.path("automation").isObject())
+            reject(400, "Effect automation must be an object.", actorId);
+    }
+
+    private static void validateBoundedJson(JsonNode value, int depth, String actorId) {
+        if (depth > 32) reject(400, "Effect parameters are nested too deeply.", actorId);
+        if (value.isNumber()) {
+            if (Math.abs(finiteNumber(value, "effect parameter", actorId)) > 1_000_000)
+                reject(400, "Effect parameter numbers must be within +/-1000000.", actorId);
+            return;
+        }
+        if (value.isBoolean()) return;
+        if (value.isTextual()) { text(value, "effect parameter", 0, 1024); return; }
+        if (value.isArray()) {
+            if (value.size() > 1000) reject(400, "Effect parameter arrays may contain at most 1000 items.", actorId);
+            for (JsonNode item : value) validateBoundedJson(item, depth + 1, actorId);
+            return;
+        }
+        if (value.isObject()) {
+            if (value.size() > 1000) reject(400, "Effect parameter objects may contain at most 1000 entries.", actorId);
+            Iterator<Map.Entry<String, JsonNode>> fields = value.fields();
+            while (fields.hasNext()) {
+                var entry = fields.next();
+                if (entry.getKey().length() > 256 || entry.getKey().chars().anyMatch(Character::isISOControl))
+                    reject(400, "Invalid effect parameter field.", actorId);
+                validateBoundedJson(entry.getValue(), depth + 1, actorId);
+            }
+            return;
+        }
+        reject(400, "Effect parameters must contain JSON scalar, array or object values.", actorId);
+    }
+
+    private static JsonNode rollWrapper(JsonNode value, String actorId) {
+        ObjectNode wrapper = object(value, "roll reference");
+        closed(wrapper, Set.of("roll"), Set.of("roll"));
+        return wrapper.path("roll");
+    }
+
+    private static void rejectStackConflict(ArrayNode effects, ObjectNode added, String actorId) {
+        String stacking = added.path("stacking").asText();
+        if (stacking.equals("stack")) return;
+        for (JsonNode existing : effects) {
+            boolean sameKey = added.path("key").asText().equals(existing.path("key").asText());
+            boolean sameSource = added.path("sourceKey").asText().equals(existing.path("sourceKey").asText());
+            if (sameKey && (stacking.equals("replaceKey") || stacking.equals("replaceSource") && sameSource)) {
+                if (existing.path("dmManaged").asBoolean(false))
+                    reject(403, "Only the DM can replace a managed effect.", actorId);
+                reject(409, "The active effect set changed while this workflow was running. Reopen the action and try again.", actorId);
+            }
+        }
+    }
+
+    private static ObjectNode stats(JsonNode value, String actorId) {
+        ObjectNode stats = object(value, "entity stats");
+        if (stats.size() > 64) reject(400, "An entity holds at most 64 stats.", actorId);
+        Iterator<Map.Entry<String, JsonNode>> fields = stats.fields();
+        while (fields.hasNext()) {
+            var entry = fields.next();
+            if (!entry.getKey().matches("[A-Za-z_][A-Za-z0-9_]{0,127}") || Set.of("__proto__", "prototype", "constructor").contains(entry.getKey()))
+                reject(400, "Invalid entity stat name.", actorId);
+            finiteNumber(entry.getValue(), "entity stat", actorId);
+            if (Math.abs(entry.getValue().asDouble()) > 1_000_000)
+                reject(400, "Entity stat values must be within +/-1000000.", actorId);
+        }
+        return (ObjectNode) stats.deepCopy();
+    }
+
+    private static void validateStateValue(JsonNode value, String field, String actorId) {
+        if (value.isNumber()) { finiteNumber(value, field, actorId); return; }
+        if (value.isBoolean()) return;
+        if (value.isTextual()) { text(value, field, 0, 1024); return; }
+        if (!value.isArray() || value.size() > 1000) reject(400, field + " must be a scalar or an array of at most 1000 values.", actorId);
+        String type = null;
+        for (JsonNode item : value) {
+            String next = item.isNumber() ? "number" : item.isBoolean() ? "boolean" : item.isTextual() ? "string" : "";
+            if (next.isEmpty() || type != null && !type.equals(next)) reject(400, field + " array values must have one scalar type.", actorId);
+            type = next;
+            validateStateValue(item, field, actorId);
+        }
+    }
+
+    private static ObjectNode sourceRecord(ObjectNode sheet, String key, Map<String, SourceMeta> metadata, String actorId) {
+        SourceMeta meta = metadata.get(key);
+        if (meta == null) reject(400, "The operation references a source missing from the batch snapshot.", actorId);
+        JsonNode state = sheet.path("automationState");
+        ObjectNode automationState;
+        if (!state.isObject()) {
+            automationState = MAPPER.createObjectNode().put("version", 1);
+            automationState.putObject("sources");
+            sheet.set("automationState", automationState);
+        } else {
+            if (state.path("version").asInt(-1) != 1)
+                reject(400, "The character has no supported automation state. Save the sheet and try again.", actorId);
+            automationState = (ObjectNode) state;
+        }
+        if (!automationState.path("sources").isObject()) automationState.set("sources", MAPPER.createObjectNode());
+        ObjectNode sources = (ObjectNode) automationState.path("sources");
+        JsonNode value = sources.path(key);
+        if (!value.isObject()) {
+            if (sources.size() >= 5000) reject(400, "The character has reached the 5000-source automation-state limit.", actorId);
+            ObjectNode created = MAPPER.createObjectNode();
+            created.putObject("source").put("kind", meta.kind()).put("name", meta.name());
+            sources.set(key, created);
+            return created;
+        }
+        if (value.path("legacy").asBoolean(false)) reject(400, "Legacy automation state cannot be written by a v2 workflow.", actorId);
+        if (!meta.kind().equals(value.path("source").path("kind").asText())
+                || !meta.name().equals(value.path("source").path("name").asText()))
+            reject(400, "The automation source identity changed. Save the sheet and try again.", actorId);
+        return (ObjectNode) value;
+    }
+
+    private static ObjectNode map(ObjectNode parent, String key, String actorId) {
+        JsonNode value = parent.path(key);
+        if (value.isObject()) return (ObjectNode) value;
+        if (!value.isMissingNode()) reject(400, "The saved automation " + key + " map is invalid.", actorId);
+        ObjectNode result = MAPPER.createObjectNode();
+        parent.set(key, result);
+        return result;
+    }
+
+    private static ArrayNode array(ObjectNode parent, String key) {
+        JsonNode value = parent.path(key);
+        if (value.isArray()) return (ArrayNode) value;
+        if (!value.isMissingNode()) reject(400, "The saved automation " + key + " list is invalid.", null);
+        ArrayNode result = MAPPER.createArrayNode();
+        parent.set(key, result);
+        return result;
+    }
+
+    private static ObjectNode findRow(ObjectNode sheet, String id) {
+        for (String field : List.of("features", "heritage", "loadout", "vault", "activeWeapons", "carriedWeapons",
+                "activeArmor", "carriedArmor", "inventory")) {
+            JsonNode rows = sheet.path(field);
+            if (rows.isArray()) {
+                for (JsonNode row : rows) {
+                    if (id.equals(row.path("instanceId").asText())) return row.isObject() ? (ObjectNode) row : null;
+                }
+            } else if (field.equals("activeArmor") && rows.isObject() && id.equals(rows.path("instanceId").asText())) {
+                return (ObjectNode) rows;
+            }
+        }
+        return null;
+    }
+
+    private static ObjectNode sheetForSource(Map<String, ObjectNode> sheets, String key, String actorId) {
+        ObjectNode sheet = sheets.get(actorId);
+        if (sheet == null) reject(400, "The acting character sheet is unavailable.", actorId);
+        String root = key.split("/", 2)[0];
+        String kind = key.startsWith("effect:") ? (key.contains("/feature:") ? "effectFeature" : "effect")
+                : key.contains("/spell:") ? "spell" : key.endsWith("/borrowed") ? "borrowed"
+                : key.contains("/training:") ? "training" : key.contains("/feature:") ? "effectFeature" : rowKind(sheet, root);
+        SourceMeta meta = null;
+        if (key.startsWith("effect:")) {
+            String effectId = key.substring("effect:".length()).split("/", 2)[0];
+            for (JsonNode effect : sheet.path("effects"))
+                if (effectId.equals(effect.path("id").asText())) { meta = new SourceMeta(kind, effect.path("name").asText()); break; }
+        } else {
+            ObjectNode row = findRow(sheet, root);
+            if (row != null) meta = new SourceMeta(kind, row.path("name").asText());
+        }
+        validateSourceOwnerForDeclaration(sheet, key, kind, meta == null ? "" : meta.name(), actorId);
+        return sheet;
+    }
+
+    private static ObjectNode targetSheet(Map<String, ObjectNode> sheets, String actorId, String sourceActorId) {
+        ObjectNode sheet = sheets.get(actorId);
+        if (sheet == null) reject(403, "The target character is unavailable or not permitted for this action.", sourceActorId);
+        return sheet;
+    }
+
+    private static String ownerActor(Map<String, ObjectNode> sheets, ObjectNode sheet) {
+        for (var entry : sheets.entrySet()) if (entry.getValue() == sheet) return entry.getKey();
+        return "";
+    }
+
+    private static void checkAfter(JsonNode after, double expected, String what, String actorId) {
+        if (Double.compare(finiteNumber(after, what + " after", actorId), expected) != 0)
+            reject(400, "The staged " + what + " result is inconsistent with its operation.", actorId);
+    }
+
+    private static void checkAfter(JsonNode after, int expected, String what, String actorId) {
+        if (boundedInt(after, what + " after", 0, 1000000, actorId) != expected)
+            reject(400, "The staged " + what + " result is inconsistent with its operation.", actorId);
+    }
+
+    private static ObjectNode object(JsonNode value, String field) {
+        if (!value.isObject()) reject(400, field + " must be an object.", null);
+        return (ObjectNode) value;
+    }
+
+    private static void closed(JsonNode value, Set<String> allowed, Set<String> required) {
+        if (!value.isObject()) reject(400, "Request values must be objects.", null);
+        value.fieldNames().forEachRemaining(field -> {
+            if (!allowed.contains(field)) reject(400, "Unsupported field \"" + field + "\" in automation batch.", null);
+        });
+        for (String field : required) if (!value.has(field))
+            reject(400, "Automation batch is missing required field \"" + field + "\".", null);
+    }
+
+    private static String text(JsonNode value, String field, int min, int max) {
+        if (!value.isTextual() || value.asText().length() < min || value.asText().length() > max)
+            reject(400, field + " must be a string of " + min + "-" + max + " characters.", null);
+        return value.asText();
+    }
+
+    private static int integer(JsonNode value, String field) {
+        if (!value.isIntegralNumber() || !value.canConvertToInt()) reject(400, field + " must be an integer.", null);
+        return value.intValue();
+    }
+
+    private static int boundedInt(JsonNode value, String field, int min, int max, String actorId) {
+        if (!value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() < min || value.intValue() > max)
+            reject(400, field + " must be a whole number from " + min + " to " + max + ".", actorId);
+        return value.intValue();
+    }
+
+    private static double finiteNumber(JsonNode value, String field, String actorId) {
+        if (!value.isNumber() || !Double.isFinite(value.doubleValue()))
+            reject(400, field + " must be a finite number.", actorId);
+        return value.doubleValue();
+    }
+
+    private static String oneOf(JsonNode value, String field, Set<String> allowed, String actorId) {
+        String text = text(value, field, 1, 80);
+        if (!allowed.contains(text)) reject(400, "Unsupported " + field + " \"" + text + "\".", actorId);
+        return text;
+    }
+
+    private static String localId(JsonNode value, String field, String actorId) {
+        String id = text(value, field, 1, 128);
+        if (!id.matches("[A-Za-z0-9_-]{1,128}") || Set.of("__proto__", "prototype", "constructor").contains(id))
+            reject(400, "Invalid " + field + ".", actorId);
+        return id;
+    }
+
+    private static int findEffect(ArrayNode effects, String id) {
+        for (int i = 0; i < effects.size(); i++) if (id.equals(effects.get(i).path("id").asText())) return i;
+        return -1;
+    }
+
+    private static int findEntity(ArrayNode entities, String id) {
+        for (int i = 0; i < entities.size(); i++) if (id.equals(entities.get(i).path("id").asText())) return i;
+        return -1;
+    }
+
+    private static boolean isWhole(double value) { return Double.isFinite(value) && value == Math.rint(value); }
+
+    private static String sourceKey(JsonNode op, Map<String, SourceMeta> metadata, String actorId) {
+        String key = text(op.path("source"), "source key", 1, 300);
+        if (!metadata.containsKey(key))
+            reject(400, "The operation references a source missing from the batch snapshot.", actorId);
+        return key;
+    }
+
+    private static void putBounded(ObjectNode object, String key, JsonNode value, String actorId, String label) {
+        if (!object.has(key) && object.size() >= 1000)
+            reject(400, "A source holds at most 1000 " + label + " entries.", actorId);
+        object.set(key, value);
+    }
+
+    private static void reject(int status, String message, String actorId) {
+        throw new Rejection(status, message, actorId);
+    }
+}

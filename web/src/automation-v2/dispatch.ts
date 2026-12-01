@@ -136,7 +136,8 @@ export function sheetActor(c: CharacterSheet, id: string): ActorSnapshot {
     effects: c.effects.map(effect => {
       const key = (effect as { key?: unknown }).key;
       return { id: effect.id, key: typeof key === 'string' && key ? key : effect.name,
-        ...effect.source !== undefined && { source: effect.source } };
+        ...(typeof effect.sourceKey === 'string' ? { source: effect.sourceKey }
+          : effect.source !== undefined ? { source: effect.source } : {}) };
     }),
   };
 }

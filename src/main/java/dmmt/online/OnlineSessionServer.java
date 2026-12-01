@@ -347,6 +347,7 @@ public final class OnlineSessionServer {
         javalin.get("/api/death-move/{id}", ctx -> withSheetOperation(ctx, this::handleDeathOptions));
         javalin.post("/api/death-recovery", ctx -> withSheetOperation(ctx, this::handleDeathRecovery));
         javalin.post("/api/roll-reward", ctx -> withSheetOperation(ctx, this::handleRollReward));
+        javalin.post("/api/automation/batch", ctx -> withSheetOperation(ctx, this::handleAutomationBatch));
         javalin.post("/api/damage-taken", ctx -> withSheetOperation(ctx, this::handleDamageTaken));
         javalin.get("/api/notes", ctx -> handleNotes(ctx, "list"));
         javalin.get("/api/notes/content", ctx -> handleNotes(ctx, "read"));
@@ -1437,7 +1438,7 @@ public final class OnlineSessionServer {
                         || path.startsWith("/api/compendium") || path.startsWith("/a/") || path.startsWith("/t/"))
                     return grant.ownerId();
                 if (List.of("/api/feature", "/api/death-move", "/api/death-recovery", "/api/damage-taken",
-                        "/api/chat-cards", "/api/roll-reward").contains(path)) {
+                        "/api/chat-cards", "/api/roll-reward", "/api/automation/batch").contains(path)) {
                     try {
                         JsonNode body = MAPPER.readTree(ctx.body());
                         if (body != null && grant.actorId().equals(body.path("actorId").asText())) return grant.ownerId();
@@ -1462,7 +1463,7 @@ public final class OnlineSessionServer {
         if ("PUT".equals(ctx.method().name()) && (path.startsWith("/api/sheet/") || path.startsWith("/api/actors/"))) {
             actorId = ctx.pathParam("id");
         } else if (List.of("/api/feature", "/api/death-move", "/api/death-recovery", "/api/damage-taken",
-                "/api/chat-cards", "/api/roll-reward").contains(path)
+                "/api/chat-cards", "/api/roll-reward", "/api/automation/batch").contains(path)
                 || path.startsWith("/api/chat-cards/") && path.endsWith("/grab")) {
             try {
                 JsonNode request = MAPPER.readTree(ctx.body());
@@ -2485,6 +2486,129 @@ public final class OnlineSessionServer {
         if (roll != null) broadcastRollUpdate(roll);
         sessionRolls.add(rollKey(report.path("id").asLong(), report.path("ts").asLong()));
         deliver(report, null, false);
+    }
+
+    private synchronized void handleAutomationBatch(Context ctx) {
+        String playerId = requirePlayer(ctx);
+        if (playerId == null) return;
+        if (ctx.bodyAsBytes().length > AutomationBatch.MAX_BATCH_BYTES) {
+            json(ctx, 413, errorBody("Automation batch is too large; split the workflow into a smaller action."));
+            return;
+        }
+        try {
+            JsonNode request = MAPPER.readTree(ctx.body());
+            if (request == null || !request.isObject())
+                throw new AutomationBatch.Rejection(400, "Automation batch must be a JSON object.", null);
+            Campaign c = campaign;
+            if (c == null) throw new AutomationBatch.Rejection(400, "No online session is running.", null);
+            String actorId = request.path("actorId").asText("");
+            Campaign.Actor sourceActor;
+            try {
+                sourceActor = ownedActor(playerId, actorId);
+            } catch (IllegalArgumentException e) {
+                throw new AutomationBatch.Rejection(403, e.getMessage(), actorId);
+            }
+            if (sourceActor.isDisabled())
+                throw new AutomationBatch.Rejection(403, "This character is disabled.", actorId);
+
+            Map<String, ObjectNode> changedSheets = new java.util.LinkedHashMap<>();
+            changedSheets.put(actorId, storedSheet(actorId));
+            for (String targetId : automationBatchTargetIds(request)) {
+                if (targetId.equals(actorId)) continue;
+                Campaign.Actor target = c.actor(targetId);
+                if (target == null || target.isDisabled())
+                    throw new AutomationBatch.Rejection(403, "Choose an active character as the workflow target.", actorId);
+                String stored = store.loadSheet(c.getId(), targetId);
+                if (stored == null)
+                    throw new AutomationBatch.Rejection(403, "The target character has no saved sheet and cannot be changed.", actorId);
+                changedSheets.put(targetId, hydrateSheet(targetId, stored));
+            }
+
+            AutomationBatch.Result batch = AutomationBatch.apply(request, actorId, changedSheets, c.getFear());
+            List<String> deathReports = normalizeDeathChanges(changedSheets);
+            for (ObjectNode sheet : changedSheets.values()) {
+                DmCustomEffects.reconcileCapacity(sheet);
+                DeathMoves.sync(sheet);
+                sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
+                if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
+                    throw new IllegalArgumentException("The character sheet is too large.");
+            }
+            String sourceName = request.path("source").path("name").asText("Automation");
+            String label = request.path("label").asText(sourceName);
+            List<String> reportLines = new ArrayList<>(batch.reports());
+            reportLines.addAll(deathReports);
+            if (reportLines.isEmpty()) reportLines.add("Workflow completed.");
+            String text = clip("ACTION USED\n" + label + "\n" + sourceActor.getName()
+                    + reportLines.stream().map(line -> "\n• " + line).reduce("", String::concat));
+            Campaign.Player player = c.player(playerId);
+            ObjectNode message = chatMessage(playerId, player == null ? sourceActor.getName() : player.getName(), null, text);
+            message.put("actorId", actorId);
+            ObjectNode sourceDescription = message.putObject("rollSource").put("name", sourceName);
+            sourceDescription.put("text", "");
+            sourceDescription.put("source", request.path("source").path("key").asText(""));
+            var rollOperations = message.putArray("automationRolls");
+            for (JsonNode operation : request.path("operations")) {
+                if (Set.of("roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll")
+                        .contains(operation.path("type").asText()))
+                    rollOperations.add(operation.deepCopy());
+            }
+
+            if (batch.fearChanged()) {
+                store.saveFearReward(c.getId(), changedSheets, null, List.of(message), batch.fear());
+                c.setFear(batch.fear());
+                patchAllMaps(next -> next.put("fear", batch.fear()));
+                host.campaignChanged(c);
+            } else {
+                store.saveSheetsAndResults(c.getId(), changedSheets, null, List.of(message));
+            }
+            batch.stockChanged().forEach(this::stockChanged);
+            for (var entry : changedSheets.entrySet()) {
+                Campaign.Actor actor = c.actor(entry.getKey());
+                if (actor != null) sendFeatureState(actor, entry.getValue());
+            }
+            deliver(message, null, false);
+            actionResponse(ctx, playerId, sourceActor);
+        } catch (AutomationBatch.Rejection e) {
+            ObjectNode body = errorBody(e.getMessage());
+            if (e.status() == 409 && e.actorId() != null && campaign != null) {
+                Campaign.Actor actor = campaign.actor(e.actorId());
+                if (actor != null) {
+                    try {
+                        String stored = store.loadSheet(campaign.getId(), actor.getId());
+                        ObjectNode latest = stored == null ? MAPPER.createObjectNode() : hydrateSheet(actor.getId(), stored);
+                        setSheetName(latest, actor.getName());
+                        body.set("sheet", latest);
+                        body.put("version", sheetVersion(stored, actor));
+                    } catch (IOException io) {
+                        LOG.log(java.util.logging.Level.WARNING, "Could not include the latest sheet in an automation conflict", io);
+                    }
+                }
+            }
+            json(ctx, e.status(), body);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            json(ctx, 400, errorBody("Invalid automation batch JSON."));
+        } catch (IllegalArgumentException e) {
+            json(ctx, 400, errorBody(e.getMessage()));
+        } catch (IOException e) {
+            json(ctx, 500, errorBody("Could not save the automation batch."));
+        }
+    }
+
+    private Set<String> automationBatchTargetIds(JsonNode request) {
+        Set<String> ids = new java.util.LinkedHashSet<>();
+        JsonNode operations = request.path("operations");
+        if (!operations.isArray()) return ids;
+        for (JsonNode operation : operations) {
+            if ("spend".equals(operation.path("type").asText()) || "change".equals(operation.path("type").asText())) {
+                JsonNode ref = operation.path("resource").path("resource");
+                if (ref.path("actor").isTextual()) ids.add(ref.path("actor").asText());
+            } else if ("applyEffect".equals(operation.path("type").asText())
+                    || "removeEffect".equals(operation.path("type").asText())) {
+                String holder = operation.path("holder").asText("");
+                if (!holder.isBlank() && !holder.startsWith("entity:")) ids.add(holder);
+            }
+        }
+        return ids;
     }
 
     private synchronized void handleFeature(Context ctx) {
