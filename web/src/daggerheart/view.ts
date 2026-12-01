@@ -1892,6 +1892,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
           if (actions) node.append(actions);
           return node;
         }),
+        // A v2 effect carries its actions in its own automation (a v1 effect lists them in `actions`, below).
+        ...(automationKind((e as { automation?: Automation }).automation) === 'v2' && actorAutomationAvailable(e.sourceActorId)
+          ? [actionRow(`effect:${e.id}`, (e as { automation?: Automation }).automation, e.name)].flatMap(row => row ? [row] : []) : []),
         ...((e.actions?.length ?? 0) && actorAutomationAvailable(e.sourceActorId) ? [el('div', { class: 'acts' },
           ...e.actions!.map(action => actionButton(`effect:${e.id}`, {}, action, e.name, {
             extraBlock: () => c.effects.includes(e) ? null : 'This effect is no longer active',
@@ -2915,10 +2918,10 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     if (weapon && weaponDamageRules(c, weapon, v2Pools()) && !supportsWeaponAutomation?.()) return `Update the host to roll ${weaponDamageRules(c, weapon, v2Pools())!.label} damage.`;
     if ((selected().some((s) => s.option.multiplier) || v2Outgoing().some(s => s.multiplier)) && !supportsRollMultipliers?.()) return 'This host does not support damage multipliers. Update the host to use this option.';
     if (selected().some(s => !hostSupportsOption(s.key))) return 'Update the host to spend Invisibility tokens.';
-    if (weapon && selected().some(s => s.option.maximizeDie) && !maximizableDamageDice(damageText(combined()).text).length)
+    if (weapon && maximizing() && !maximizableDamageDice(damageText(combined()).text).length)
       return 'No available damage dice can be maximized.';
-    if (weapon && selected().some(s => s.option.maximizeDie)
-        && /kh0\b/i.test(maximizeDamageDie(damageText(combined()).text, Number(dieChoices.get(options.findIndex((s, i) => checked.has(i) && s.option.maximizeDie))?.value)))
+    if (weapon && maximizing()
+        && /kh0/i.test(maximizeDamageDie(damageText(combined()).text, maximizedDie()))
         && !supportsZeroKeptDice?.()) return 'Update the host to maximize a die in this damage pool.';
     const active = availableRollOptions(c, currentTargets(), weapon ?? actionWeapon, outcome);
     if (selected().some((s) => !active.some((a) => a.key === s.key && a.option.id === s.option.id && a.active === s.active))) return 'A selected bonus changed. Reopen this roll dialog.';
@@ -2944,6 +2947,12 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     }] : [])], !weapon && exp.value !== '', v2Panel?.experiences());
   };
   const preview = el('div', { class: 'muted' });
+  /** A selected option maximizes a damage die: a v1 option has its own die control, a v2 one reports the die its row chose. */
+  const maximizing = () => selected().some(s => s.option.maximizeDie) || v2Outgoing().some(s => s.maximizeDie);
+  const maximizedDie = () => {
+    const v1 = options.findIndex((s, i) => checked.has(i) && s.option.maximizeDie);
+    return v1 >= 0 ? Number(dieChoices.get(v1)?.value) : Number(v2Outgoing().find(s => s.maximizeDie)?.maximize);
+  };
   const crit = el('input', { type: 'checkbox' });
   crit.checked = critical;
   const baseProficiency = () => halfProficiency ? Math.ceil(derivedStats(c).proficiency / 2) : derivedStats(c).proficiency;
@@ -2965,9 +2974,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const damageParts = (b: RollBonus) => {
     const contributions = [...damageContributions(c, weapon!, b, proficiencyExtra(), v2Pools()), ...(damageText(b).extra ? [{ label: 'Critical hit (maximum dice)', expression: String(damageText(b).extra) }] : [])];
     let expression = damageText(b).text;
-    const choiceIndex = options.findIndex((s, i) => checked.has(i) && s.option.maximizeDie);
-    if (choiceIndex >= 0) {
-      const index = Number(dieChoices.get(choiceIndex)?.value);
+    if (maximizing()) {
+      const index = maximizedDie();
       expression = maximizeDamageDie(expression, index);
       let offset = 0;
       for (const part of contributions) {
@@ -2996,6 +3004,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       check.checked = false; checked.delete(i); check.disabled = true;
     } else check.disabled = !!actionBlocker(c, options[i].key, options[i].automation, options[i].option) || !!options[i].option.required;
     runControls.hidden = !continuing;
+    if (weapon) v2Panel?.refreshMaximizable(maximizableDamageDice(damageText(combined()).text));
     if (weapon) for (const select of dieChoices.values()) {
       const previous = select.value;
       const dice = maximizableDamageDice(damageText(combined()).text);
@@ -3163,7 +3172,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         ...(halfProficiency ? { weaponDamage: {
           proficiency: baseProficiency(),
           proficiencyBonus: proficiencyExtra() + derivedStats(c).proficiency - baseProficiency(),
-          ...(selected().some(s => s.option.maximizeDie) ? { maximizeDie: Number(dieChoices.get(options.findIndex((s, i) => checked.has(i) && s.option.maximizeDie))?.value) } : {}),
+          ...(maximizing() ? { maximizeDie: maximizedDie() } : {}),
           multiplier: selected().some(s => s.option.multiplier === 2) || v2Outgoing().some(s => s.multiplier === 2) ? 2 : 1,
           options: selected().map(s => ({ key: s.key, id: s.option.id })),
         } } : {}),

@@ -24,6 +24,7 @@ function env(roots: Record<string, RuntimeValue> = {}): EvalEnv {
       hasFeature: name => name === 'Rally', hasEffect: key => key === 'vulnerable', hasCard: id => id === 'book',
       inLoadout: () => false, equipped: (kind, id) => kind === 'weapons' ? id === 'sword' : kind === 'armor' && id === undefined,
       loadoutCount: domain => domain.toLowerCase() === 'arcana' ? 2 : 0, cardCount: () => 5,
+      weaponDie: slot => slot === 'primary' ? 8 : 0,
     },
     track: track => new ResourceHandle('hero', { track }),
     resource: id => new ResourceHandle('hero', { source: 'src', resource: id }),
@@ -64,6 +65,8 @@ describe('v2 expression evaluation', () => {
     expect(run('contains(xs, 2)', { xs: [1, 2] })).toBe(true);
     expect(run('hasFeature("Rally") && hasEffect("vulnerable") && hasCard("book") && equipped("weapons", "sword")')).toBe(true);
     expect(run('equipped("armor")')).toBe(true);
+    expect(run('weaponDie("primary")')).toBe(8);
+    expect(run('weaponDie("secondary")')).toBe(0);
     expect(run('loadoutCount("ARCANA") + cardCount("x")')).toBe(7);
     expect(run('entityStat(e, "hp")', { e: new EntityRef('src', 'minion-1') })).toBe(3);
     expect(run('track("hope")')).toEqual(new ResourceHandle('hero', { track: 'hope' }));
@@ -102,6 +105,7 @@ describe('v2 expression evaluation', () => {
     expect(failure('xs == xs', { xs: [1] }).message).toContain('scalar values or identity handles');
     expect(failure('equipped("shoes", "x")').code).toBe('value');
     expect(failure('equipped()').code).toBe('arity');
+    expect(failure('weaponDie()').code).toBe('arity');
   });
 
   it('compares handles by identity', () => {

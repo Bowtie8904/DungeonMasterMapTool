@@ -140,8 +140,8 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `consumeItem {amount}` | Consume whole units of the inventory source after a successful invocation; invalid on non-inventory/effect sources. |
 | `roll {dice, label?, as}` | Roll the explicit pool, returning a `roll` handle. `dice` is `{count, sides, bonus?}`; no random expression functions or implicit Proficiency multiplication. |
 | `rollModifier {value?, dice?}` | Add a flat/dice contribution. Before-roll selection computes contributions against the pre-payment roll snapshot; combined costs/uses are checked before submission. |
-| `outgoingDamage {proficiency?, damageDie?, multiplier?, magic?}` | Directly in a before-roll rule, at most one per rule. Settings are constants. On a damage roll the roll owner adds `proficiency` Proficiency dice, doubles the damage total and every contribution when `multiplier` is 2 (a host without roll multipliers blocks the roll), and labels and tags the damage `magic`. On any other roll (an attack) it carries the summed `proficiency` and the largest `damageDie` as the `proficiency:N` and `damageDie:N` source tags that the chat card hands to the damage dialog; `damageDie` and `magic` do nothing on a damage roll or an attack respectively, as in v1. |
-| `requestChatRoll {label, count, sides?, keep?, base?, minimumCount?, unavailable?}` | Post a plain roll to the chat through the roll owner (`Interactions.requestChatRoll`): `count` dice of `sides` (the highest `keep` kept) after an optional named `base` value, sourced like the rule. The host rolls it, so the run never learns the result and the step has no `as`. `count` below `minimumCount` makes the rule unavailable with `unavailable` before anything is asked. A declined or unsent roll fails the run before its later steps and spends are applied; the step reads the sheet before the rule's spends, as v1 sent the roll first. Not allowed in before-roll rules. |
+| `outgoingDamage {proficiency?, damageDie?, multiplier?, magic?, maximizeDie?}` | Directly in a before-roll rule, at most one per rule. Settings are constants. On a damage roll the roll owner adds `proficiency` Proficiency dice, doubles the damage total and every contribution when `multiplier` is 2 (a host without roll multipliers blocks the roll), labels and tags the damage `magic`, and with `maximizeDie` shows a Damage die control on the option row (the dice of the damage expression being built) and replaces the chosen die by its maximum before sending. On any other roll (an attack) it carries the summed `proficiency` and the largest `damageDie` as the `proficiency:N` and `damageDie:N` source tags that the chat card hands to the damage dialog; `damageDie` and `magic` do nothing on a damage roll or an attack respectively, as in v1. |
+| `requestChatRoll {label, count, sides?, keep?, base?, minimumCount?, unavailable?}` | Post a plain roll to the chat through the roll owner (`Interactions.requestChatRoll`): `count` dice of `sides` (the highest `keep` kept) after an optional named `base` value, sourced like the rule. The host rolls it, so the run never learns the result and the step has no `as`. `count` below `minimumCount` fails the run with `unavailable` when the step is reached, before the roll owner is asked; the sheet's pre-click availability dry run reports that message unless an earlier `requestAmount` stops it. A declined or unsent roll fails the run before its later steps and spends are applied; the step reads the sheet before the rule's spends, as v1 sent the roll first. Not allowed in before-roll rules. |
 | `experienceCost {resource: "stress", multiplier}` | Replace the cost and multiplier of a selected Experience, directly in a before-roll rule. Multiple replacements or a missing Experience block the roll. |
 | `experienceRefund {dice, diceText, min}` | Declare a passive Experience refund; its literal dice text must describe the same pool. The first active feature/heritage declaration rolls only when an Experience is used and reports its payment or refund. |
 | `rollOutcome {outcome}` | Change a noncritical Duality outcome to Hope/Fear, not dice, total or automatic Hope rewards. Critical resolution stays core-owned. |
@@ -425,7 +425,8 @@ Functions are `min`/`max` (2-16 numbers), `floor`/`ceil`/`abs` (one number), `cl
 `maxOf(number[], fallback)`, `anyOf(boolean[])`, `allOf(boolean[])`, `first(array)`, `at(array,index)`,
 `present(optional)`, `coalesce(optional,fallback)`, `entityStat(entity,key)`, `equipped(kind,id)`,
 `hasCard(id)`, `inLoadout(id)`, `hasFeature(name)`, `hasEffect(key)`, `loadoutCount(domain)`,
-`cardCount(domain)` and `lower(string)` (locale-independent lowercase, for case-insensitive comparisons).
+`cardCount(domain)`, `weaponDie(slot)` and `lower(string)` (locale-independent lowercase, for case-insensitive comparisons).
+`weaponDie("primary" | "secondary")` is the number of sides of the first damage die of the active weapon in that slot (replacement weapons of effects included), or 0 when the slot is empty or its damage has no die; the slot must be a literal.
 `equipped` accepts `weapons`, `armor` or `items` and either one argument
 (`equipped("armor")` tests whether any armor is active) or a stable catalog ID as a second argument
 (`equipped("weapons", "catalog-id")`). Card/equipment IDs are optionally checked against supplied catalog ID sets.
@@ -704,8 +705,9 @@ options/counters and outgoing damage workflows are not reassigned to F or counte
 - `proficiency`, `damageDie`, `multiplier` and `magicDamage` on a roll option become one `outgoingDamage` step (see the primitive table);
   `magicOnly` on an option or trigger becomes the gate `event.roll.magic`. An option converts only on a damage roll, because v1 reads the
   selected weapon's own damage type there and `event.roll.magic` does not cover a companion weapon on an attack; plain actions reject it as inert.
-  `maximizeDie` (the roll dialog must offer the dice of the damage expression it builds) and `secondaryWeaponDie` (expression access to
-  the equipped Secondary weapon) still reject.
+  `maximizeDie` becomes the `maximizeDie` setting of that step; it is offered with a weapon on damage rolls only. `secondaryWeaponDie`
+  becomes a one-die `rollModifier` whose sides are `weaponDie("secondary")`, gated on that being positive; v1 lets it replace every other
+  dice field, so those reject beside it.
 - `sendRoll` on an action becomes a `requestChatRoll` step placed before the action's spends and uses. The dice are
   `<count>[d<sides>[kh<keep>]]` where the count is a whole number or an @value v1 substituted (`@tier`, `@spellcast` with the base
   Spellcast clamped at 0 and a positive-Spellcast blocker, `@total_proficiency` at least 1, `@armor_available`, `@armor_score`, or a trait
@@ -745,8 +747,7 @@ lossless fixture; do not approximate behavior to make the maintained catalogs pa
 The maintained-field-by-field mapping (including each remaining owner) is generated in
 [`AUTOMATION_V2_INVENTORY.md`](AUTOMATION_V2_INVENTORY.md). Fields whose conversion D2 delivered
 are listed as `A2 (converted in D2)`; this keeps the "only converting fields are A2" invariant without
-deferring work to the finished A2 task. D2 is still incomplete: every remaining `D` row (trait choices, outgoing action damage and the damage dialog's
-`maximizeDie`, and the resource-roll and combo rows) rejects at its original path. The roll-option `selectAmount`, `confirm` and `actionRoll` overrides,
+deferring work to the finished A2 task. D2 is still incomplete: every remaining `D` row (trait choices, outgoing action damage (`damage`, `chatDamage`) and the resource-roll and combo rows) rejects at its original path. The roll-option `selectAmount`, `confirm` and `actionRoll` overrides,
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
@@ -757,7 +758,7 @@ automation converts; unsupported or ambiguous sources remain visible through `lo
 and are never silently approximated.
 
 Remaining D2 work: trait selection waits for task O to fold v2 passive modifiers into derived values; the other items are
-effect-owned option/counter integration (including `EffectDef.counter`), outgoing feature/weapon damage requests (`ActionDef.damage`), the maximize-die control and the resource-roll rows.
+effect-owned option/counter integration (including `EffectDef.counter`), outgoing feature/weapon damage requests (`ActionDef.damage`) and the resource-roll rows.
 They need generic UI/runtime contracts, not Brawler-specific ownership or edits to an already-posted attack. G2 retains
 posted-roll transactions, host claims and host-generated chat follow-ups; G3 the host effect/resource lifecycle;
 J Sorcerer/Mutagen effect-choice work; L2 Doomsday's scar/core-state integration. The converter's `v1-reference`

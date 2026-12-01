@@ -571,7 +571,9 @@ class Validator {
           whole('damageDie', 2, 1000);
           if (step.multiplier !== undefined && step.multiplier !== 2) reject(`${at}/multiplier`, 'value', 'multiplier must be 2');
           if (step.magic !== undefined && step.magic !== true) reject(`${at}/magic`, 'value', 'magic must be true when present');
-          if (step.proficiency === undefined && step.damageDie === undefined && step.multiplier === undefined && step.magic === undefined)
+          if (step.maximizeDie !== undefined && step.maximizeDie !== true) reject(`${at}/maximizeDie`, 'value', 'maximizeDie must be true when present');
+          if (step.proficiency === undefined && step.damageDie === undefined && step.multiplier === undefined && step.magic === undefined
+              && step.maximizeDie === undefined)
             reject(at, 'value', 'outgoingDamage requires at least one setting');
           break;
         }

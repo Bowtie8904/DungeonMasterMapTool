@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
+import { convertV1Catalog, convertV1Effect, SEND_ROLL_PREEMPTED_BY } from '../automation-v2/convert-v1';
 import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v2/test-dom';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import type { Category } from '../automation-v2/schema';
@@ -190,6 +190,47 @@ describe('D2-c1 sendRoll sheet parity', () => {
   });
 });
 
+describe('D2-c1 sendRoll commit batch, report and guard', () => {
+  const allowed = new Set([...readFileSync(fileURLToPath(new URL('../../../src/main/java/dmmt/online/AutomationBatch.java', import.meta.url)), 'utf8')
+    .match(/OPERATIONS = Set\.of\(([^;]*)\);/)![1].matchAll(/"(\w+)"/g)].map(match => match[1]));
+
+  it('commits only operations the host batch accepts, and nothing for a cost-free roll', async () => {
+    for (const cost of [{}, { hope: 1, stress: 1 }]) {
+      installFakeDom();
+      const c = character(action({ dice: '1d4', base: 'evasion', label: 'Defend' }, { cost }), 2);
+      const ui = render(c);
+      await settle();
+      const button = ui.root.buttons().find(candidate => candidate.text().startsWith('Roll It'))!;
+      await button.click();
+      await settle();
+      expect(ui.rolls).toHaveLength(1);
+      const types = ui.commit.mock.calls.flatMap(call => call[0].runs).flatMap(run => run.result.operations).map(op => op.type);
+      expect(types.every(type => allowed.has(type)), types.join()).toBe(true);
+      expect(ui.commit.mock.calls.length).toBe(Object.keys(cost).length ? 1 : 0);
+      expect(ui.logs.at(-1)![0]).toContain(Object.keys(cost).length ? 'spent' : 'used');
+    }
+  });
+
+  it('merges multi-pool costs into one report line like v1', async () => {
+    const transcripts: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      installFakeDom();
+      const c = character(action({ dice: '1d4', label: 'Defend' }, { cost: { hope: 1, stress: 1 } }), version);
+      const ui = render(c);
+      await settle();
+      await ui.root.buttons().find(candidate => candidate.text().startsWith('Roll It'))!.click();
+      await settle();
+      transcripts.push(ui.logs);
+    }
+    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(JSON.stringify(transcripts[0])).toMatch(/spent 1 Hope, 1 Stress|spent 1 Hope and 1 Stress|spent 1 Hope/);
+  });
+
+  it.each(SEND_ROLL_PREEMPTED_BY.map(field => [field] as const))('rejects sendRoll beside %s, which v1 handles first', field => {
+    expect(() => converted(action({ dice: '1d6', label: 'A' }, { [field]: true }))).toThrow(/sendRoll/);
+  });
+});
+
 // ---- real entries -------------------------------------------------------------------------------------------------------------------
 
 type CatalogEntry = { id: string; name: string; automation?: Automation; weapon?: { slot: string; trait: string; range: string; damage: { dice: string; bonus: number } };
@@ -266,5 +307,35 @@ describe('D2-c1 sendRoll in an effect action (Croakroot Pad)', () => {
     const effect = automation.rules.flatMap(rule => rule.steps).find(step => step.type === 'applyEffect')!.effect!;
     const rule = effect.automation!.rules.find(item => item.id === 'action-damage')!;
     expect(rule.steps.find(step => step.type === 'requestChatRoll')).toEqual({ type: 'requestChatRoll', label: 'Croakroot Pad: magic damage you take', count: 1, sides: 6 });
+  });
+
+  it('plays the real Croakroot Backlash effect action identically in v1 and v2', async () => {
+    const entry = catalogEntry('items.json', 'croakroot-pad');
+    const effect = (entry.automation!.actions![0].steps![0] as unknown as { effect: Record<string, unknown> & { name: string; kind: 'debuff'; until: string; text: string } }).effect;
+    const transcripts: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      installFakeDom();
+      const c = character({}, version);
+      c.features = [];
+      const { name, kind, until, text } = effect;
+      c.effects.push((version === 1 ? { id: 'effect-1', ...effect }
+        : { id: 'effect-1', name, kind, until, text, automation: convertV1Effect(effect, false).automation }) as unknown as Sheet['effects'][number]);
+      expect(syncAutomationState(c)).toBeUndefined();
+      const before = [c.hope.on, c.stress.on, c.armorTrack.on];
+      const ui = render(c);
+      await settle();
+      await ui.root.buttons().find(candidate => candidate.text().startsWith('Effects'))!.click();
+      await settle();
+      const button = ui.root.buttons().find(candidate => candidate.text().startsWith('Insight roll with Fear')) ?? (() => { throw new Error('v' + version + ': ' + ui.root.buttons().map(b => b.text()).filter(Boolean).join(' | ') + ' || ' + ui.root.text().slice(0, 600)); })();
+      const state = [button.text(), button.disabled, button.title];
+      await button.click();
+      await settle();
+      const [request] = ui.rolls;
+      transcripts.push({ state, logs: ui.logs, net: netChange(c, before, ui.commit, version), effects: c.effects.map(item => item.name),
+        request: request && { label: request.label, expression: request.expression, source: request.source, rollSource: request.rollSource,
+          contributions: request.contributions?.map(part => [part.label, part.expression]) } });
+    }
+    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect((transcripts[0] as { request?: unknown }).request, JSON.stringify(transcripts[0])).toBeTruthy();
   });
 });

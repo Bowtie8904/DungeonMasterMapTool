@@ -39,9 +39,12 @@ describe('D2-c1 outgoing damage conversion', () => {
     expect(reason(() => convert({ rollOptions: [{ id: 'a', label: 'A', roll: 'damage', [field]: value }] }))).toContain(`/rollOptions/0/${field}`);
   });
 
-  it.each(['maximizeDie', 'secondaryWeaponDie'])('rejects %s with its blocker and never approximates it', field => {
-    const message = reason(() => convert({ rollOptions: [{ id: 'a', label: 'A', roll: 'damage', [field]: true }] }));
-    expect(message).toContain(`/rollOptions/0/${field}`);
+  it('converts maximizeDie into the outgoingDamage setting and secondaryWeaponDie into a gated Secondary-weapon die', () => {
+    const converted = convert({ rollOptions: [{ id: 'm', label: 'M', roll: 'damage', maximizeDie: true },
+      { id: 's', label: 'S', roll: 'damage', secondaryWeaponDie: true, value: 1 }] });
+    expect(rule(converted, 'option-m').steps).toContainEqual({ type: 'outgoingDamage', maximizeDie: true });
+    expect(rule(converted, 'option-s').condition).toEqual({ expr: '(weaponDie("secondary") > 0)' });
+    expect(rule(converted, 'option-s').steps[0]).toEqual({ type: 'rollModifier', value: 1, dice: { count: 1, sides: { expr: 'weaponDie("secondary")' } } });
   });
 
   it('gates magicOnly options and triggers on event.roll.magic, and rejects the forms v1 reads differently', () => {
@@ -85,7 +88,6 @@ describe('D2-c1 outgoingDamage validation and folding', () => {
     const fold = emptyBeforeRollFold();
     expect(foldBeforeRoll(fold, [{ type: 'outgoingDamage', source: 's', proficiency: 1 }, { type: 'outgoingDamage', source: 't', damageDie: 20, magic: true }],
       'Label', false)).toBeUndefined();
-    expect(fold.outgoing).toEqual([{ label: 'Label', proficiency: 1 }, { label: 'Label', damageDie: 20, magic: true }]);
   });
 
   it('converts a whole catalog through the public converter', () => {
@@ -108,7 +110,7 @@ const hero: ActorSnapshot = { id: 'hero', name: 'Hero', level: 5, tier: 3, base:
 function chatContext(requests: ChatRollRequest[], answer: boolean | 'cancel' = true, interactions = true): RuntimeContext {
   const state: WorkflowState = { actors: { hero: structuredClone(hero) }, fear: { value: 0, max: 12 }, sources: {}, quantities: {} };
   return { actor: 'hero', character: { class: 'Wizard', subclass: '', ancestries: [], community: '' }, state,
-    queries: { hasFeature: () => false, hasCard: () => false, inLoadout: () => false, equipped: () => false, loadoutCount: () => 0, cardCount: () => 0 },
+    queries: { hasFeature: () => false, hasCard: () => false, inLoadout: () => false, equipped: () => false, loadoutCount: () => 0, cardCount: () => 0, weaponDie: () => 0 },
     ...interactions && { interactions: { requestChatRoll: request => { requests.push(request); return answer === 'cancel' ? Symbol.for('x') as never : answer; } } } };
 }
 

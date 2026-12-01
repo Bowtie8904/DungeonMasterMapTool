@@ -152,7 +152,7 @@ export type Step =
   | { type: 'experienceRefund'; dice: Dice; diceText: string; min: number }
   | { type: 'rollDifficulty'; value: NumberValue }
   | { type: 'rollModifier'; value?: NumberValue; dice?: Dice }
-  | { type: 'outgoingDamage'; proficiency?: number; damageDie?: number; multiplier?: 2; magic?: boolean }
+  | { type: 'outgoingDamage'; proficiency?: number; damageDie?: number; multiplier?: 2; magic?: boolean; maximizeDie?: boolean }
   | { type: 'rollOutcome'; outcome: 'hope' | 'fear' }
   | { type: 'dualityDice'; operation: typeof DUALITY_OPERATIONS[number]; die?: 'hope' | 'fear' | 'duality';
       size?: number; value?: NumberValue; withDisadvantage?: boolean }

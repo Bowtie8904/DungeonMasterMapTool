@@ -107,7 +107,7 @@ const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armo
  * and never in `result.operations`, so a commit adapter does not send them as state changes.
  */
 export const FOLDED_OPERATIONS: ReadonlySet<string> = new Set(['rollModifier', 'rollDifficulty', 'rollOutcome',
-  'dualityDice', 'damageRules', 'experienceCost', 'outgoingDamage']);
+  'dualityDice', 'damageRules', 'experienceCost', 'outgoingDamage', 'requestChatRoll']);
 /** Advantage and disadvantage die sizes the roll dialog can roll. */
 const ADVANTAGE_DICE = new Set([4, 6, 8, 10, 12, 20, 100]);
 const isAdvantageDie = (size: number | undefined): size is AdvantageDie => size !== undefined && ADVANTAGE_DICE.has(size);
@@ -569,7 +569,7 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
   let index = 0;
   for (; index < operations.length; index++) {
     const op = operations[index];
-    if (op.type === 'use') continue;
+    if (op.type === 'use' || op.type === 'requestChatRoll') continue;
     if (op.type !== 'spend') break;
     const pool = poolOf(op.resource);
     if (!pool) break;
@@ -794,8 +794,6 @@ export interface BeforeRollFold {
   /** Duality dice replaced by a d20. */
   hopeD20: boolean;
   fearD20: boolean;
-  /** `outgoingDamage` settings of the selected options, in selection order. */
-  outgoing: OutgoingDamageSetting[];
 }
 
 /** One option's `outgoingDamage` step: what the roll owner applies to its damage roll, or carries from an attack to its damage. */
@@ -805,16 +803,20 @@ export interface OutgoingDamageSetting {
   damageDie?: number;
   multiplier?: 2;
   magic?: boolean;
+  /** The option lets the player maximize one damage die. */
+  maximizeDie?: boolean;
+  /** Index of the damage die the roll dialog's control selected (set by the roll owner, not by the rule). */
+  maximize?: number;
 }
 
-export const emptyBeforeRollFold = (): BeforeRollFold => ({ ignoreDisadvantage: [], hopeD20: false, fearD20: false, outgoing: [] });
+export const emptyBeforeRollFold = (): BeforeRollFold => ({ ignoreDisadvantage: [], hopeD20: false, fearD20: false });
 
 /** The `outgoingDamage` settings of a rule's steps (they are constants, so previews and staged runs agree). */
 export function outgoingDamageSettings(rule: Rule, label: string): OutgoingDamageSetting | undefined {
   const step = rule.steps.find((item): item is Extract<Step, { type: 'outgoingDamage' }> => item.type === 'outgoingDamage');
   return step && { label, ...step.proficiency !== undefined && { proficiency: step.proficiency },
     ...step.damageDie !== undefined && { damageDie: step.damageDie }, ...step.multiplier !== undefined && { multiplier: step.multiplier },
-    ...step.magic !== undefined && { magic: step.magic } };
+    ...step.magic !== undefined && { magic: step.magic }, ...step.maximizeDie !== undefined && { maximizeDie: step.maximizeDie } };
 }
 
 const cannotApply = (label: string, what: string) =>
@@ -856,9 +858,8 @@ export function foldBeforeRoll(fold: BeforeRollFold, operations: readonly Operat
     switch (op.type) {
       case 'rollDifficulty': if (duality && typeof op.value === 'number') fold.difficulty = op.value; break;
       case 'dualityDice': if (duality) problem = foldDuality(fold, op, label); break;
-      case 'outgoingDamage': fold.outgoing.push({ label, ...number(op.proficiency) !== undefined && { proficiency: number(op.proficiency) },
-        ...number(op.damageDie) !== undefined && { damageDie: number(op.damageDie) }, ...op.multiplier === 2 && { multiplier: 2 as const },
-        ...op.magic === true && { magic: true } }); break;
+      // The roll owner reads these from the selected rows (`V2RollPanel.outgoing`); the staged run only has to accept them.
+      case 'outgoingDamage': break;
       case 'adjustDamage': problem = adjustDamageBlocker(label); break;
       case 'rollOutcome': problem = cannotApply(label, 'outcome before the roll'); break;
       case 'damageRules': problem = cannotApply(label, 'damage dice rules outside a passive rule'); break;

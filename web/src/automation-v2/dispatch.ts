@@ -5,7 +5,7 @@
 
 import { readAutomationState, sourceInstances, type SourceInstance } from '../daggerheart/automation-state';
 import { tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
-import { derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
+import { activeWeapons, derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
 import { automationKind } from './catalog';
 import { CatalogValidationError } from './diagnostics';
 import type { ActorSnapshot } from './evaluate';
@@ -227,6 +227,7 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
       equipped: (kind, id) => kind === 'weapons' ? c.activeWeapons.some(weapon => id === undefined || catalogId(weapon) === id)
         : kind === 'armor' ? !!c.activeArmor && (id === undefined || catalogId(c.activeArmor) === id)
         : c.inventory.some(item => item.qty > 0 && (id === undefined || catalogId(item) === id)),
+      weaponDie: slot => Number(/\d*d(\d+)/i.exec(activeWeapons(c).find(weapon => weapon.slot.toLowerCase() === slot)?.damage ?? '')?.[1] ?? 0),
       loadoutCount: domain => c.loadout.filter(card => sameDomain(card.domain, domain)).length,
       cardCount: domain => cards().filter(card => sameDomain(card.domain, domain)).length,
     },

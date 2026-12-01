@@ -219,6 +219,119 @@ describe('D2-c1 outgoing damage options: sheet and dialog parity', () => {
   });
 });
 
+describe('D2-c1 maximizeDie parity', () => {
+  const maximize = { id: 'maximum', label: 'Maximize a damage die', roll: 'damage', maximizeDie: true, cost: { stress: 1 } };
+  const dagger: Weapon = { ...SWORD, name: 'Dagger', slot: 'Secondary', damage: '1d6' };
+
+  it.each([
+    ['the first die', [maximize], '0', false, undefined],
+    ['the second die of a critical hit', [maximize], '1', true, undefined],
+    ['composition with a doubling option and extra Proficiency', [maximize, { id: 'double', label: 'Double', roll: 'damage', multiplier: 2, proficiency: 1 }], '2', false, undefined],
+    ['a weapon without damage dice', [maximize], '0', false, { ...SWORD, damage: '4' }],
+  ] as const)('matches the Damage die control, preview and outgoing damage for %s', async (_name, options, choice, critical, weapon) => {
+    const transcripts: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character({ rollOptions: options.map(option => ({ ...option })) } as Automation, version, weapon);
+      c.proficiency.on = 2;
+      const ui = render(c);
+      await settle();
+      expect(ui.bus.damage?.('Sword', critical)).toBe(true);
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      const control = () => dialog.querySelectorAll('select').find(select => select.ariaLabel === 'Damage die to maximize')!;
+      const choices = control() ? control().querySelectorAll('option').map(option => [option.value, option.text()]) : [];
+      if (control() && choices.some(([value]) => value === choice)) { control().value = choice; await control().dispatch('change'); await settle(); }
+      const rows = dialog.querySelectorAll('div.dh-roll-option-row').map(row => row.text());
+      const preview = dialog.querySelectorAll('div.muted').map(node => node.text()).find(text => /\d/.test(text) && !text.startsWith('Applied'));
+      const send = dialog.buttons('Roll to chat')[0];
+      const state = { disabled: send.disabled, error: dialog.querySelector('div.error')?.text() };
+      if (!send.disabled) { await send.click(); await settle(); }
+      const [request] = ui.rolls;
+      transcripts.push({ choices, rows, preview, state, request: request && { label: request.label, expression: request.expression, source: request.source,
+        contributions: request.contributions?.map(part => [part.label, part.expression, part.notes]) } });
+    }
+    expect(transcripts[1]).toEqual(transcripts[0]);
+  });
+
+  it('keeps the control pointed at a valid die as the damage expression changes', async () => {
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character({ rollOptions: [{ ...maximize }, { id: 'more', label: 'More', roll: 'damage', proficiency: 2 }] } as Automation, version);
+      const ui = render(c);
+      await settle();
+      expect(ui.bus.damage?.('Sword')).toBe(true);
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const rows = dialog.querySelectorAll('div.dh-roll-option-row');
+      await rows[0].querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      const select = dialog.querySelectorAll('select').find(item => item.ariaLabel === 'Damage die to maximize')!;
+      expect(select.querySelectorAll('option').length).toBe(2);
+      select.value = '1'; await select.dispatch('change');
+      await rows[1].querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      expect(select.querySelectorAll('option').length).toBe(4);
+      expect(select.value).toBe('1');
+    }
+  });
+
+  it('is offered on damage rolls only', async () => {
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character({ rollOptions: [{ ...maximize, roll: 'attack' }] } as Automation, version);
+      c.activeWeapons.push({ ...dagger });
+      const ui = render(c);
+      await settle();
+      await ui.root.buttons('Equipment')[0].click();
+      await settle();
+      await ui.root.buttons().find(button => button.text().startsWith('Attack '))!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      expect(dialog.querySelectorAll('select').some(select => select.ariaLabel === 'Damage die to maximize')).toBe(false);
+    }
+  });
+});
+
+describe('D2-c1 secondaryWeaponDie parity', () => {
+  const dagger: Weapon = { name: 'Dagger', slot: 'Secondary', damageType: 'phys', trait: 'Finesse', range: 'Melee', damage: '1d6+2', hands: 1, tier: 1 };
+  it.each([
+    ['a Secondary weapon with a die', { ...dagger }],
+    ['a larger Secondary die', { ...dagger, damage: '2d10' }],
+    ['no Secondary weapon', undefined],
+    ['a Secondary weapon without a die', { ...dagger, damage: '4' }],
+  ] as const)('matches the offered option, preview and damage roll with %s', async (_name, secondary) => {
+    const transcripts: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character({ rollOptions: [{ id: 'secondary', label: 'Add a secondary weapon die', roll: 'damage', secondaryWeaponDie: true,
+        cost: { hope: 1 } }, { id: 'plain', label: 'Plain', roll: 'damage', value: 1 }] } as Automation, version);
+      if (secondary) c.activeWeapons.push({ ...secondary });
+      const ui = render(c);
+      await settle();
+      expect(ui.bus.damage?.('Sword')).toBe(true);
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const rows = dialog.querySelectorAll('div.dh-roll-option-row').map(row => row.text());
+      for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      const preview = dialog.querySelectorAll('div.muted').map(node => node.text()).find(text => /\d+d\d+/.test(text));
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      const [request] = ui.rolls;
+      transcripts.push({ rows, preview, expression: request.expression, contributions: request.contributions?.map(part => [part.label, part.expression]) });
+    }
+    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect((transcripts[0] as { rows: string[] }).rows.length).toBe(secondary && /d\d/.test(secondary.damage) ? 2 : 1);
+  });
+
+  it('rejects secondaryWeaponDie beside the dice fields it replaces', () => {
+    expect(() => converted({ rollOptions: [{ id: 'a', label: 'A', roll: 'damage', secondaryWeaponDie: true, dice: '1d6' }] } as Automation)).toThrow(/dice/);
+  });
+});
+
 describe('D2-c1 magicOnly: availability parity', () => {
   const magicSword: Weapon = { ...SWORD, name: 'Staff', damageType: 'magic', trait: 'Instinct' };
 

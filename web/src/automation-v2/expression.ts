@@ -286,6 +286,12 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         arity(1); check(node.args[0], 'string');
         return 'string';
       }
+      if (node.name === 'weaponDie') {
+        arity(1);
+        const slot = literal(0);
+        if (!['primary', 'secondary'].includes(slot)) return error(`weaponDie requires "primary" or "secondary", not "${slot}"`);
+        return 'number';
+      }
       if (['hasFeature', 'hasEffect', 'loadoutCount', 'cardCount'].includes(node.name)) {
         arity(1); check(node.args[0], 'string');
         return node.name.startsWith('has') ? 'boolean' : 'number';

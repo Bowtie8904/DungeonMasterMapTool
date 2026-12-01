@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 170 convert today, 326 do not (owners: D, F, G2, G3, H, I, J, K, L, L2, N, Q).
+Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 172 convert today, 324 do not (owners: D, F, G2, G3, H, I, J, K, L, L2, N, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -263,7 +263,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `traitChoices` | primitive | step:choose + step:rollModifier | D | no | V2 passive trait modifiers are not folded into sheet totals; default selection and damage bonuses can differ from v1. |
 | `requiresRollOutcome` | primitive | rule.condition + expr:event | G2 | no | Eligibility depends on the just-posted attack outcome and requires the G2 posted-roll event contract. |
 | `chooseTrait` | primitive | step:choose + step:rollModifier | D | no | V2 passive trait modifiers are not folded into sheet totals; default selection, weapon-trait previews and rolls can differ from v1. |
-| `maximizeDie` | primitive | step:damageRoll | D | no | D2 must select one positive outgoing damage die and rewrite its expression before sending, preserving kept-die and host-capability checks; this is not a posted-roll edit. |
+| `maximizeDie` | primitive | step:outgoingDamage | A2 (converted in D2) | yes | The roll dialog lists the dice of the damage expression it is building in a Damage die control on the row; the chosen die is replaced by its maximum before sending. Offered on damage rolls with a weapon only, and blocked like v1 when no die remains or the host cannot keep zero dice. |
 | `linkedDamageTrait` | primitive | step:damageRoll + expr:actor | D | no | D2 must carry the selected attack trait into the linked outgoing damage dialog. |
 | `linkedDamageMultiplier` | primitive | step:damageRoll + expr:actor | D | no | D2 must carry quantity-scaled linked damage into the outgoing damage dialog. |
 | `allResourceDice` | primitive | step:damageRoll + expr:resource | D | no | D2 must bind an entire resource dice pool to the outgoing damage preview and payment. |
@@ -276,7 +276,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `experience` | primitive | step:experienceCost | A2 (converted in D2) | yes | The roll panel substitutes the Experience cost and multiplier, checks combined costs and reports the result. Same-source passive stat modifiers reject; active v2 passive stat modifiers on other sources block the roll until sheet totals include them. |
 | `preserveEffect` | primitive | step:spend + step:removeEffect | G2 | no | Preserving an effect changes the host effect lifecycle and spends a resource atomically; G owns it. |
 | `condition` | primitive | rule.condition + expr:actor | A2 | yes |  |
-| `secondaryWeaponDie` | primitive | step:damageRoll + expr:equipped | D | no | D2 must read the equipped secondary weapon die and show it in the outgoing damage preview. |
+| `secondaryWeaponDie` | primitive | step:rollModifier + expr:weaponDie | A2 (converted in D2) | yes | Adds one die of the active Secondary weapon (first damage die, via weaponDie("secondary")) and is offered only while that weapon has a die; it replaces every other dice field in v1, so those reject beside it. |
 | `diceResource` | primitive | step:rollModifier + step:spend + expr:resource | I | no | Slayer Dice: dice come from the resource. |
 | `matchingDice` | primitive | step:damageRules | G2 | no | Matching displayed damage dice requires G2 to expose and authoritatively edit the posted damage result. |
 | `effectValue` | primitive | step:rollModifier + expr:state | A2 (converted in D2) | yes | Reads the effect-owned counter state as the option value (0 without a counter); inert and rejected outside effect-provided options. |

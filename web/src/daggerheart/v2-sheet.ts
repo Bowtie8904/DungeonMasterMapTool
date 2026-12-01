@@ -244,6 +244,8 @@ export interface V2RollPanel {
   refunds(): V2ExperienceRefund[];
   /** `outgoingDamage` settings of the selected options: applied to a damage roll, or carried from an attack to its damage. */
   outgoing(): OutgoingDamageSetting[];
+  /** Refills the Damage die controls of options that maximize a die with the dice of the damage expression being built. */
+  refreshMaximizable(dice: ReadonlyArray<{ index: number; sides: number }>): void;
   /** Extra damage pools of passive v2 `damageRules` for a damage roll; empty for other rolls. */
   damagePools(): ExtraDamagePool[];
   /** Calls `listener` after the player toggles an option; `advantage` is true when the option votes on advantage. */
@@ -302,7 +304,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
   const duality = event.roll.kind === 'action' || event.roll.kind === 'reaction';
   const element = el('div', { class: 'v2-roll-options' });
   const rows: { view: RollRuleView; input?: HTMLInputElement; amount?: HTMLInputElement;
-    choices?: Map<string, HTMLSelectElement>; cost?: CostPart[];
+    choices?: Map<string, HTMLSelectElement>; cost?: CostPart[]; maximize?: HTMLSelectElement;
     preview?: { value: number; dice: string[] } }[] = [];
   const listeners: ((advantage: boolean) => void)[] = [];
   let pools: ExtraDamagePool[] = [];
@@ -378,7 +380,13 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
           }
           listeners.forEach(listener => listener(advantage));
         });
-        rows.push({ view, input: option.input, amount: option.amount, choices: option.choices });
+        const maximize = event.roll.kind === 'damage' && input.weapon && outgoingDamageSettings(view.rule, '')?.maximizeDie
+          ? el('select', { ariaLabel: 'Damage die to maximize' }) : undefined;
+        if (maximize) {
+          maximize.addEventListener('change', () => listeners.forEach(listener => listener(false)));
+          option.row.append(el('label', { class: 'dh-roll-option-control' }, 'Damage die', maximize));
+        }
+        rows.push({ view, input: option.input, amount: option.amount, choices: option.choices, ...maximize && { maximize } });
         element.append(option.row);
       }
       await updatePreview(false);
@@ -509,8 +517,19 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     experiences: () => selected().flatMap(({ view }) => view.rule.steps.flatMap(step => step.type === 'experienceCost'
       ? [{ source: view.source.key, rule: view.rule.id, resource: step.resource, multiplier: step.multiplier }] : [])),
     refunds: () => refunds,
-    outgoing: () => selected().flatMap(row => outgoingDamageSettings(row.view.rule,
-      ruleAppliedLabel(row.view, sourceLabels(c, row.view.source))) ?? []),
+    outgoing: () => selected().flatMap(row => {
+      const setting = outgoingDamageSettings(row.view.rule, ruleAppliedLabel(row.view, sourceLabels(c, row.view.source)));
+      return setting ? [{ ...setting, ...row.maximize && { maximize: Number(row.maximize.value) } }] : [];
+    }),
+    refreshMaximizable: dice => {
+      for (const { maximize: select } of rows) {
+        if (!select) continue;
+        const previous = select.value;
+        select.replaceChildren(...dice.map(die => el('option', { value: String(die.index) }, `Die ${die.index + 1} (d${die.sides})`)));
+        if (dice.some(die => String(die.index) === previous)) select.value = previous;
+        else if (dice.length) select.value = String(dice[0].index);
+      }
+    },
     damagePools: () => pools,
     onToggle: listener => { listeners.push(listener); },
     committed: () => !!committed,
