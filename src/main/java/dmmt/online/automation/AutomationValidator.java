@@ -1,0 +1,986 @@
+package dmmt.online.automation;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.TextTemplates;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static dmmt.online.automation.CatalogValidationException.reject;
+import static dmmt.online.automation.ValueType.*;
+
+/**
+ * Semantic v2 validation after the structural schema check: declarations, scopes and named outputs, expression
+ * typing, trigger/step context rules, template and handler signatures, template cycles and execution bounds.
+ * A port of the {@code Validator} class in web/src/automation-v2/validate.ts; it stops at the first finding, with the
+ * same JSON Pointer, code and message as TypeScript.
+ */
+final class AutomationValidator {
+    static final int MAX_EXPANDED_STEPS = 10000;
+    static final int MAX_WORKFLOW_DEPTH = 32;
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final List<String> DECLARATIONS = List.of("resource", "counter", "state");
+    private static final Set<String> PASSIVE_ONLY = Set.of("resource", "counter", "state", "modify", "experienceRefund",
+            "damageRules", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove");
+    private static final Set<String> PASSIVE_STEPS = union(PASSIVE_ONLY, Set.of("grant", "let", "branch", "forEach", "call"));
+    private static final Set<String> BEFORE_ROLL_DICE = Set.of("advantage", "disadvantage", "ignoreDisadvantage",
+            "advantageDie", "disadvantageDie", "replaceDie", "extraDie");
+    private static final Set<String> AFTER_ROLL_DICE = Set.of("bonus", "swap", "reroll");
+    private static final Set<String> DAMAGE_AMOUNT = Set.of("reduce", "thresholds", "severity", "hp", "armorSlots",
+            "armorSeverity", "saveArmor");
+    private static final List<String> TEXT_FIELDS = List.of("button", "blocked", "chatButton", "roll", "reportTitle",
+            "report", "name", "option", "optionNote", "applied");
+    private static final List<String> TEXT_PLACEHOLDERS = List.of("actor", "target", "source", "origin", "label", "amount",
+            "dice", "result", "trait", "traitValue", "effect", "item", "qty", "uses", "usesMax", "effects");
+    private static final Pattern REFUND_DICE = Pattern.compile("^([0-9]*)[dD]([0-9]+)([+-][0-9]+)?$");
+
+    private record Located(JsonNode value, String path) { }
+
+    private record Size(long count, int depth) { }
+
+    private static final class Declarations {
+        final Set<String> resources = new java.util.LinkedHashSet<>();
+        final Set<String> counters = new java.util.LinkedHashSet<>();
+        final Map<String, ValueType> states = new LinkedHashMap<>();
+        final Map<String, Set<String>> entities = new LinkedHashMap<>();
+        final Set<String> modes = new java.util.LinkedHashSet<>();
+    }
+
+    /** {@code inventory} is null inside templates, where it is unknown. */
+    private record Context(Map<String, ValueType> scope, Declarations declared, JsonNode trigger, Boolean inventory, Set<String> stats) {
+        Context withScope(Map<String, ValueType> scope) {
+            return new Context(scope, declared, trigger, inventory, stats);
+        }
+
+        Context with(String name, ValueType type) {
+            Map<String, ValueType> next = new LinkedHashMap<>(scope);
+            next.put(name, type);
+            return withScope(next);
+        }
+
+        Context fork() {
+            Map<String, ValueType> next = new LinkedHashMap<>();
+            scope.forEach((key, value) -> next.put(key, ValueType.copy(value)));
+            return withScope(next);
+        }
+    }
+
+    private final String category;
+    private final Map<String, Located> templates = new LinkedHashMap<>();
+    private final List<String> own = new ArrayList<>();
+    private final Map<String, Size> sizes = new HashMap<>();
+    private final Set<String> templateContexts = new HashSet<>();
+    private final JsonNode handlers;
+    private final Map<String, List<String>> catalogs;
+    private final SchemaShape shapes = SchemaShape.shared();
+
+    AutomationValidator(String category, JsonNode ownTemplates, CatalogSources.Options options) {
+        this.category = category;
+        this.handlers = options.handlers();
+        this.catalogs = options.catalogs();
+        int i = 0;
+        for (JsonNode template : options.templates()) {
+            String id = template.get("id").textValue();
+            if (templates.containsKey(id)) throw reject("/options/templates/" + i + "/id", "duplicate", "Duplicate template \"" + id + "\"");
+            templates.put(id, new Located(template, "/options/templates/" + i));
+            i++;
+        }
+        i = 0;
+        if (ownTemplates != null) for (JsonNode template : ownTemplates) {
+            String path = "/templates/" + i++;
+            String id = template.get("id").textValue();
+            if (templates.containsKey(id)) throw reject(path + "/id", "duplicate", "Duplicate template \"" + id + "\"");
+            templates.put(id, new Located(template, path));
+            own.add(id);
+        }
+    }
+
+    private static Set<String> union(Set<String> a, Set<String> b) {
+        Set<String> result = new HashSet<>(a);
+        result.addAll(b);
+        return Set.copyOf(result);
+    }
+
+    // ---- scopes ----
+
+    private static ObjectType damageScope() {
+        return object("amount", NUMBER, "severity", NUMBER, "markedHp", NUMBER, "type", STRING);
+    }
+
+    static ValueType eventScope(String event) {
+        return switch (event) {
+            case "rest.started", "rest.completed" -> object("rest", object("kind", STRING));
+            case "rest.move" -> object("rest", object("kind", STRING, "move", STRING));
+            case "damage.before", "damage.after" -> object("damage", damageScope());
+            case "damage.dealt" -> object("damage", object("amount", NUMBER, "type", STRING));
+            case "hp.marked" -> object("marked", object("count", NUMBER));
+            case "action.used" -> object("action", object("source", STRING));
+            case "attack.made" -> object("roll", ROLL);
+            case "effect.applied", "effect.expired", "effect.removed" -> object("effect", object("key", STRING, "kind", STRING));
+            default -> null;
+        };
+    }
+
+    private static Map<String, ValueType> scopeFor(Declarations declared, Map<String, ValueType> parameters, JsonNode trigger) {
+        Map<String, ValueType> scope = new LinkedHashMap<>();
+        scope.put("actor", ACTOR);
+        scope.put("source", object("id", STRING, "name", STRING, "category", STRING));
+        scope.put("gm", object("fear", NUMBER));
+        ObjectType resources = new ObjectType();
+        declared.resources.forEach(id -> resources.fields().put(id, NUMBER));
+        scope.put("resources", resources);
+        ObjectType state = new ObjectType();
+        state.fields().putAll(declared.states);
+        scope.put("state", state);
+        ObjectType entities = new ObjectType();
+        declared.entities.keySet().forEach(kind -> entities.fields().put(kind, new ArrayType(ENTITY, 1000)));
+        scope.put("entities", entities);
+        ObjectType modes = new ObjectType();
+        declared.modes.forEach(group -> modes.fields().put(group, STRING));
+        scope.put("modes", modes);
+        scope.put("character", object("class", STRING, "subclass", STRING, "ancestries", new ArrayType(STRING, 2), "community", STRING));
+        ObjectType params = new ObjectType();
+        parameters.forEach((key, value) -> params.fields().put(key, ValueType.copy(value)));
+        scope.put("params", params);
+        scope.put("results", new ObjectType());
+        scope.put("locals", new ObjectType());
+        if (trigger != null && "roll".equals(type(trigger)))
+            scope.put("event", object("roll", "before".equals(text(trigger, "phase")) ? Expressions.rollContext() : ROLL));
+        if (trigger != null && "event".equals(type(trigger))) {
+            ValueType event = eventScope(text(trigger, "event"));
+            if (event != null) scope.put("event", event);
+        }
+        return scope;
+    }
+
+    // ---- JSON access ----
+
+    private static String type(JsonNode node) {
+        return text(node, "type");
+    }
+
+    private static String text(JsonNode node, String field) {
+        JsonNode value = node == null ? null : node.get(field);
+        return value != null && value.isTextual() ? value.textValue() : null;
+    }
+
+    private static boolean present(JsonNode node, String field) {
+        return Js.has(node, field);
+    }
+
+    private static List<JsonNode> list(JsonNode node, String field) {
+        List<JsonNode> items = new ArrayList<>();
+        JsonNode value = node == null ? null : node.get(field);
+        if (value != null && value.isArray()) value.forEach(items::add);
+        return items;
+    }
+
+    private static List<List<JsonNode>> nested(JsonNode step) {
+        return switch (String.valueOf(type(step))) {
+            case "branch" -> List.of(list(step, "then"), list(step, "else"));
+            case "forEach" -> List.of(list(step, "steps"));
+            case "table" -> list(step, "outcomes").stream().map(outcome -> list(outcome, "steps")).toList();
+            default -> List.of();
+        };
+    }
+
+    private static void walk(List<JsonNode> steps, java.util.function.Consumer<JsonNode> visit) {
+        for (JsonNode step : steps) {
+            visit.accept(step);
+            nested(step).forEach(children -> walk(children, visit));
+        }
+    }
+
+    private static void checkType(ValueType type, String path, boolean definitions, boolean inOptional) {
+        switch (type) {
+            case DefinitionType ignored -> {
+                if (!definitions) throw reject(path, "type", "Effect and rule definitions are only available to registered handlers");
+            }
+            case OptionalType optional -> {
+                if (inOptional) throw reject(path, "type", "Optional types cannot be nested");
+                checkType(optional.inner(), path + "/optional", definitions, true);
+            }
+            case ArrayType array -> checkType(array.element(), path + "/array", definitions, false);
+            case ObjectType object -> object.fields().forEach((key, child) ->
+                    checkType(child, Js.pointer(path + "/object", key), definitions, false));
+            default -> { }
+        }
+    }
+
+    static void checkType(ValueType type, String path, boolean definitions) {
+        checkType(type, path, definitions, false);
+    }
+
+    private static String definitionKind(ValueType type) {
+        ValueType inner = type instanceof OptionalType optional ? optional.inner() : type;
+        return inner instanceof DefinitionType definition ? definition.kind() : null;
+    }
+
+    private static boolean userInvoked(JsonNode trigger) {
+        String type = type(trigger);
+        String activation = text(trigger, "activation");
+        return "action".equals(type)
+                || "roll".equals(type) && !"automatic".equals(activation)
+                || "event".equals(type) && present(trigger, "activation") && !"automatic".equals(activation);
+    }
+
+    // ---- entry points ----
+
+    void validateTemplates() {
+        for (String id : own) templateSize(id, templates.get(id).path() + "/id", List.of());
+        for (String id : own) {
+            Located template = templates.get(id);
+            String path = template.path();
+            JsonNode value = template.value();
+            Map<String, ValueType> parameters = ValueType.parameters(value.get("parameters"));
+            parameters.forEach((name, type) -> checkType(type, Js.pointer(path + "/parameters", name), false));
+            JsonNode returns = value.get("returns");
+            if (returns != null) checkType(ValueType.parse(returns.get("type")), path + "/returns/type", false);
+            Declarations declared = new Declarations();
+            Context context = new Context(scopeFor(new Declarations(), parameters, null), declared, null, null, null);
+            steps(list(value, "steps"), path + "/steps", context, false);
+            if (returns != null) value(returns.get("value"), path + "/returns/value", context, ValueType.parse(returns.get("type")));
+        }
+    }
+
+    void validateEntries(JsonNode entries) {
+        Set<String> ids = new HashSet<>();
+        for (int i = 0; i < entries.size(); i++) {
+            JsonNode entry = entries.get(i);
+            String id = entry.get("id").textValue();
+            if (ids.contains(id)) throw reject("/entries/" + i + "/id", "duplicate", "Duplicate entry ID \"" + id + "\"");
+            ids.add(id);
+            source(entry, "/entries/" + i);
+        }
+    }
+
+    private void source(JsonNode source, String path) {
+        if (Js.truthy(source.get("automation"))) automation(source.get("automation"), path + "/automation",
+                "items".equals(category) || "consumables".equals(category), Map.of(), null);
+        for (String key : List.of("features", "spells")) {
+            List<JsonNode> children = list(source, key);
+            for (int i = 0; i < children.size(); i++) source(children.get(i), path + "/" + key + "/" + i);
+        }
+    }
+
+    private void automation(JsonNode automation, String path, boolean inventory, Map<String, ValueType> parameters, String singleRulePath) {
+        Declarations declared = new Declarations();
+        Set<String> ids = new HashSet<>();
+        List<JsonNode> rules = list(automation, "rules");
+        for (int i = 0; i < rules.size(); i++) {
+            JsonNode rule = rules.get(i);
+            String id = text(rule, "id");
+            if (ids.contains(id)) throw reject(path + "/rules/" + i + "/id", "duplicate", "Duplicate rule \"" + id + "\"");
+            ids.add(id);
+            List<JsonNode> steps = list(rule, "steps");
+            for (int j = 0; j < steps.size(); j++) {
+                JsonNode step = steps.get(j);
+                String kind = type(step);
+                if (!DECLARATIONS.contains(kind)) continue;
+                String declarationPath = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
+                if (!"passive".equals(type(rule.get("trigger"))) || present(rule, "condition"))
+                    throw reject(declarationPath, "declaration", "Resources, counters and state require an unconditional passive rule");
+                String declarationId = text(step, "id");
+                boolean duplicate = switch (kind) {
+                    case "resource" -> declared.resources.contains(declarationId);
+                    case "counter" -> declared.counters.contains(declarationId);
+                    default -> declared.states.containsKey(declarationId);
+                };
+                if (duplicate) throw reject(declarationPath + "/id", "duplicate", "Duplicate " + kind + " \"" + declarationId + "\"");
+                switch (kind) {
+                    case "resource" -> declared.resources.add(declarationId);
+                    case "counter" -> declared.counters.add(declarationId);
+                    default -> declared.states.put(declarationId, ValueType.parse(step.get("valueType")));
+                }
+            }
+            walk(steps, step -> {
+                if ("createEntity".equals(type(step))) {
+                    Set<String> stats = declared.entities.computeIfAbsent(text(step, "kind"), k -> new java.util.LinkedHashSet<>());
+                    step.get("stats").fieldNames().forEachRemaining(stats::add);
+                } else if ("setMode".equals(type(step))) {
+                    declared.modes.add(text(step, "group"));
+                }
+            });
+        }
+        texts(automation.get("texts"), path + "/texts");
+        Set<String> stats = new HashSet<>();
+        declared.entities.values().forEach(stats::addAll);
+        for (int i = 0; i < rules.size(); i++) {
+            JsonNode rule = rules.get(i);
+            String rulePath = singleRulePath != null ? singleRulePath : path + "/rules/" + i;
+            measure(list(rule, "steps"), rulePath + "/steps", List.of());
+            Context context = new Context(scopeFor(declared, parameters, rule.get("trigger")), declared, rule.get("trigger"), inventory, stats);
+            rule(rule, rulePath, context);
+        }
+    }
+
+    private void rule(JsonNode rule, String path, Context context) {
+        JsonNode trigger = rule.get("trigger");
+        String triggerType = type(trigger);
+        JsonNode presentation = rule.get("presentation");
+        if (userInvoked(trigger) && !Js.truthy(rule.get("label")))
+            throw reject(path + "/label", "label", "User-invoked rules require a label");
+        if ("roll".equals(triggerType)) {
+            String phase = text(trigger, "phase");
+            String activation = text(trigger, "activation");
+            if (present(trigger, "defaultOn") && (!"before".equals(phase) || !"optional".equals(activation)))
+                throw reject(path + "/trigger/defaultOn", "trigger", "defaultOn is only valid for optional before-roll choices");
+            if ("required".equals(activation) && !"before".equals(phase))
+                throw reject(path + "/trigger/activation", "trigger", "Required selection only applies before a roll");
+            if (present(trigger, "section") && !"after".equals(phase))
+                throw reject(path + "/trigger/section", "trigger", "Chat sections only apply after a roll");
+        }
+        if ("event".equals(triggerType)) {
+            String event = text(trigger, "event");
+            boolean activation = present(trigger, "activation");
+            boolean defaultOn = present(trigger, "defaultOn");
+            if ((activation || defaultOn) && !"damage.before".equals(event) && !"rest.started".equals(event))
+                throw reject(path + "/trigger/" + (activation ? "activation" : "defaultOn"), "trigger",
+                        "Activation only applies to damage.before and rest.started choices");
+            if (defaultOn && !"optional".equals(text(trigger, "activation")))
+                throw reject(path + "/trigger/defaultOn", "trigger", "defaultOn is only valid for optional choices");
+        }
+        if ("watch".equals(triggerType)) value(trigger.get("condition"), path + "/trigger/condition", context, BOOLEAN);
+        if (present(presentation, "confirm") && !userInvoked(trigger))
+            throw reject(path + "/presentation/confirm", "presentation", "Confirmation text only applies to user-invoked rules");
+        boolean option = false;
+        for (String field : List.of("selectionGroup", "optionValue", "optionDice", "mergeRollModifier", "optionId", "optionOwnUses"))
+            option |= present(presentation, field);
+        if (option && (!"roll".equals(triggerType) || !"before".equals(text(trigger, "phase"))))
+            throw reject(path + "/presentation/selectionGroup", "presentation", "Selection groups apply only to before-roll options");
+        if (presentation != null && Js.truthy(presentation.get("optionOwnUses")) && !Js.truthy(presentation.get("optionId")))
+            throw reject(path + "/presentation/optionOwnUses", "presentation", "Option-specific uses require an option ID");
+        if (present(presentation, "optionValue"))
+            value(presentation.get("optionValue"), path + "/presentation/optionValue", context, NUMBER);
+        if (present(presentation, "optionDice")) dice(presentation.get("optionDice"), path + "/presentation/optionDice", context);
+        texts(rule.get("texts"), path + "/texts");
+        if (present(rule, "condition")) value(rule.get("condition"), path + "/condition", context, BOOLEAN);
+        steps(list(rule, "steps"), path + "/steps", context, true);
+    }
+
+    /** Mirrors {@code validateTexts} in web/src/daggerheart/texts.ts; the first problem is reported. */
+    private static void texts(JsonNode texts, String path) {
+        if (texts == null) return;
+        if (!texts.isObject()) throw reject(path, "text", path + ": texts must be an object");
+        for (String field : Js.keys(texts)) {
+            if (!TEXT_FIELDS.contains(field)) throw reject(path, "text", path + ": unknown texts field \"" + field + "\"");
+            JsonNode value = texts.get(field);
+            List<String> templates = new ArrayList<>();
+            boolean report = field.equals("report");
+            boolean valid = report ? value.isArray() : value.isTextual();
+            if (report && valid) for (JsonNode line : value) valid &= line.isTextual();
+            if (!valid) throw reject(path, "text", path + ": texts." + field + " must be " + (report ? "an array of strings" : "a string"));
+            if (report) value.forEach(line -> templates.add(line.textValue()));
+            else templates.add(value.textValue());
+            for (String template : templates)
+                for (String name : TextTemplates.placeholders(template))
+                    if (!TEXT_PLACEHOLDERS.contains(name) || name.equals("effects") && !report)
+                        throw reject(path, "text", path + ": texts." + field + " uses unknown placeholder {" + name + "}");
+        }
+    }
+
+    // ---- values ----
+
+    private ValueType literal(String value, ValueType expected, String path) {
+        if (expected instanceof EnumType enumeration) {
+            if (!enumeration.values().contains(value)) throw reject(path, "enum", "Expected one of " + quoteAll(enumeration.values()));
+            return expected;
+        }
+        if (expected instanceof CatalogType catalog) {
+            List<String> ids = catalogs == null ? null : catalogs.get(catalog.category());
+            if (ids != null && !ids.contains(value)) throw reject(path, "catalog", "Unknown " + catalog.category() + " ID \"" + value + "\"");
+            return expected;
+        }
+        return STRING;
+    }
+
+    private ValueType definition(JsonNode value, String kind, String path, Context context) {
+        if (!shapes.valid(kind, value)) throw new CatalogValidationException(shapes.diagnostics(kind, value, path));
+        if (kind.equals("effect")) effect(value, path, context);
+        else {
+            ObjectNode automation = MAPPER.createObjectNode();
+            automation.putArray("rules").add(value);
+            automation(automation, path, false, Map.of(), path);
+        }
+        return new DefinitionType(kind);
+    }
+
+    private void effect(JsonNode effect, String path, Context context) {
+        Map<String, ValueType> bindings = new LinkedHashMap<>();
+        JsonNode values = effect.get("bindings");
+        if (values != null) for (String key : Js.keys(values))
+            bindings.put(key, value(values.get(key), Js.pointer(path + "/bindings", key), context, null));
+        List<JsonNode> ends = list(effect, "ends");
+        for (int i = 0; i < ends.size(); i++) {
+            JsonNode end = ends.get(i);
+            if (!present(end, "when")) continue;
+            ObjectNode trigger = MAPPER.createObjectNode().put("type", "event").put("event", text(end, "event"));
+            Context scoped = new Context(scopeFor(new Declarations(), bindings, trigger), context.declared(), trigger,
+                    context.inventory(), context.stats());
+            value(end.get("when"), path + "/ends/" + i + "/when", scoped, BOOLEAN);
+        }
+        if (Js.truthy(effect.get("automation"))) automation(effect.get("automation"), path + "/automation", false, bindings, null);
+    }
+
+    private ValueType value(JsonNode value, String path, Context context, ValueType expected) {
+        ValueType target = expected instanceof OptionalType optional ? optional.inner() : expected;
+        if (target instanceof DefinitionType definition) return definition(value, definition.kind(), path, context);
+        ValueType actual;
+        if (value.isNumber()) actual = NUMBER;
+        else if (value.isBoolean()) actual = BOOLEAN;
+        else if (value.isTextual()) actual = literal(value.textValue(), target, path);
+        else if (value.isArray()) {
+            ValueType itemType = target instanceof ArrayType array ? array.element() : null;
+            List<ValueType> types = new ArrayList<>();
+            for (int i = 0; i < value.size(); i++) types.add(value(value.get(i), Js.pointer(path, i), context, itemType));
+            ValueType element = !types.isEmpty() ? types.getFirst() : itemType != null ? itemType : NUMBER;
+            for (ValueType type : types) {
+                if (isAssignable(element, type)) element = type;
+                else if (!isAssignable(type, element)) throw reject(path, "type", "Collections must contain one consistent type");
+            }
+            actual = new ArrayType(element, value.size());
+        } else if (value.isObject() && value.has("expr")) {
+            if (!value.get("expr").isTextual()) throw reject(path + "/expr", "expression", "Expected an expression string");
+            try {
+                actual = Expressions.type(Expressions.parse(value.get("expr").textValue()), context.scope(),
+                        new Expressions.Env(context.stats(), catalogs));
+            } catch (Expressions.ExpressionException e) {
+                throw reject(path + "/expr", "expression", e.getMessage());
+            }
+        } else {
+            Map<String, ValueType> fields = target instanceof ObjectType object ? object.fields() : Map.of();
+            ObjectType object = new ObjectType();
+            for (String key : Js.keys(value))
+                object.fields().put(key, value(value.get(key), Js.pointer(path, key), context, fields.get(key)));
+            actual = object;
+        }
+        if (expected != null && !isAssignable(actual, expected))
+            throw reject(path, "type", "Expected " + name(expected) + ", got " + name(actual));
+        return actual;
+    }
+
+    private void resource(JsonNode ref, String path, Context context) {
+        if (ref.has("expr")) value(ref, path, context, RESOURCE);
+        else if (ref.has("resource") && !context.declared().resources.contains(text(ref, "resource")))
+            throw reject(path + "/resource", "reference", "Undeclared source resource \"" + text(ref, "resource")
+                    + "\"; cross-source resources require an explicit binding");
+    }
+
+    private void dice(JsonNode dice, String path, Context context) {
+        value(dice.get("count"), path + "/count", context, NUMBER);
+        value(dice.get("sides"), path + "/sides", context, NUMBER);
+        if (present(dice, "bonus")) value(dice.get("bonus"), path + "/bonus", context, NUMBER);
+    }
+
+    private static void binding(String name, ValueType type, String path, Context context, String root) {
+        if (!(context.scope().get(root) instanceof ObjectType values)) throw reject(path, "scope", "Invalid " + root + " scope");
+        if (values.fields().containsKey(name)) throw reject(path, "duplicate", "Binding \"" + root + "." + name + "\" already exists");
+        values.fields().put(name, type);
+    }
+
+    private void arguments(JsonNode args, Map<String, ValueType> parameters, String path, Context context) {
+        parameters.forEach((key, type) -> {
+            if (!args.has(key) && !(type instanceof OptionalType)) throw reject(Js.pointer(path, key), "argument", "Missing argument \"" + key + "\"");
+        });
+        for (String key : Js.keys(args)) {
+            if (!parameters.containsKey(key)) throw reject(Js.pointer(path, key), "argument", "Unknown argument \"" + key + "\"");
+            value(args.get(key), Js.pointer(path, key), context, parameters.get(key));
+        }
+    }
+
+    /** Selection bounds; an expression-valued maximum must declare the largest value it can take. */
+    private double bounds(JsonNode step, String path, Context context, Double limit, String message) {
+        value(step.get("min"), path + "/min", context, NUMBER);
+        value(step.get("max"), path + "/max", context, NUMBER);
+        double bound;
+        boolean literalMax = step.get("max").isNumber();
+        if (literalMax) {
+            if (present(step, "maxLimit")) throw reject(path + "/maxLimit", "bounds", "maxLimit only applies to an expression-valued maximum");
+            bound = step.get("max").doubleValue();
+        } else {
+            if (!present(step, "maxLimit")) throw reject(path + "/maxLimit", "bounds", "An expression-valued maximum requires maxLimit");
+            bound = step.get("maxLimit").doubleValue();
+        }
+        if (step.get("min").isNumber() && step.get("min").doubleValue() > bound) throw reject(path + "/max", "bounds", message);
+        if (limit != null && bound > limit) throw reject(path + "/" + (literalMax ? "max" : "maxLimit"), "bounds", message);
+        return bound;
+    }
+
+    // ---- steps ----
+
+    private static void allowed(JsonNode step, JsonNode trigger, String path, Boolean inventory) {
+        String type = type(step);
+        if ("consumeItem".equals(type) && Boolean.FALSE.equals(inventory))
+            throw reject(path, "context", "consumeItem requires an inventory source, not a feature or effect");
+        if (trigger == null) return;
+        String triggerType = type(trigger);
+        String phase = text(trigger, "phase");
+        boolean passive = "passive".equals(triggerType);
+        if (PASSIVE_ONLY.contains(type) && !passive) throw reject(path, "context", type + " requires a passive rule");
+        if ("grant".equals(type) && "source".equals(text(step, "lifetime")) != passive)
+            throw reject(path + "/lifetime", "context", "Source-lifetime grants require a passive rule; permanent grants require an event or action");
+        if (passive && !PASSIVE_STEPS.contains(type)) throw reject(path, "context", type + " cannot run in a passive rule");
+        if ("rollModifier".equals(type) && !"roll".equals(triggerType))
+            throw reject(path, "context", "rollModifier requires a roll trigger");
+        if ("rollOutcome".equals(type) && (!"roll".equals(triggerType) || !"after".equals(phase)))
+            throw reject(path, "context", "rollOutcome requires an after-roll trigger");
+        if ("rollDifficulty".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
+            throw reject(path, "context", "rollDifficulty requires a before-roll trigger");
+        if ("dualityDice".equals(type)) {
+            String operation = text(step, "operation");
+            if (!"roll".equals(triggerType)) throw reject(path, "context", "dualityDice requires a roll trigger");
+            if (BEFORE_ROLL_DICE.contains(operation) && !"before".equals(phase))
+                throw reject(path + "/operation", "context", operation + " requires a before-roll trigger");
+            if (AFTER_ROLL_DICE.contains(operation) && !"after".equals(phase))
+                throw reject(path + "/operation", "context", operation + " requires an after-roll trigger");
+        }
+        if ("adjustDamage".equals(type) && (!"event".equals(triggerType) || !"damage.before".equals(text(trigger, "event"))))
+            throw reject(path, "context", "adjustDamage requires the damage.before event");
+    }
+
+    private void templateContext(String id, JsonNode trigger, String path, Boolean inventory) {
+        String key = id + ":" + (trigger == null ? "template" : type(trigger)) + ":"
+                + (trigger != null && "roll".equals(type(trigger)) ? text(trigger, "phase") : "") + ":"
+                + (trigger != null && "event".equals(type(trigger)) ? text(trigger, "event") : "") + ":"
+                + (inventory == null ? "undefined" : inventory);
+        if (!templateContexts.add(key)) return;
+        Located template = templates.get(id);
+        if (template != null) visitTemplate(list(template.value(), "steps"), trigger, path, inventory);
+    }
+
+    private void visitTemplate(List<JsonNode> steps, JsonNode trigger, String path, Boolean inventory) {
+        for (JsonNode step : steps) {
+            allowed(step, trigger, path, inventory);
+            if ("call".equals(type(step))) templateContext(text(step, "template"), trigger, path, inventory);
+            nested(step).forEach(children -> visitTemplate(children, trigger, path, inventory));
+        }
+    }
+
+    private static boolean inlineControl(JsonNode step) {
+        String type = type(step);
+        return ("requestAmount".equals(type) || "choose".equals(type)) && Js.truthy(step.get("inline"));
+    }
+
+    private static boolean inlineMisplaced(List<JsonNode> steps, int i, boolean topLevel, JsonNode trigger) {
+        if (!topLevel || !"roll".equals(type(trigger)) || !"before".equals(text(trigger, "phase"))) return true;
+        for (int j = 0; j < i; j++) if (!inlineControl(steps.get(j))) return true;
+        return false;
+    }
+
+    private void steps(List<JsonNode> steps, String path, Context context, boolean topLevel) {
+        for (int i = 0; i < steps.size(); i++) {
+            JsonNode step = steps.get(i);
+            String at = Js.pointer(path, i);
+            allowed(step, context.trigger(), at, context.inventory());
+            ValueType output = null;
+            String type = type(step);
+            switch (type) {
+                case "resource", "counter", "state" -> {
+                    if (!topLevel || context.trigger() == null)
+                        throw reject(at, "declaration", "Declare resources, counters and state directly in an unconditional passive rule, not a workflow or template");
+                    if (type.equals("resource")) {
+                        value(step.get("initial"), at + "/initial", context.with("resources", new ObjectType()), NUMBER);
+                        if (present(step, "max")) value(step.get("max"), at + "/max", context, NUMBER);
+                        if (step.get("initial").isNumber() && Js.isNumber(step.get("max"))
+                                && step.get("initial").doubleValue() > step.get("max").doubleValue())
+                            throw reject(at + "/initial", "bounds", "Initial value exceeds the resource maximum");
+                        if (present(step.get("reset"), "to")) value(step.get("reset").get("to"), at + "/reset/to", context, NUMBER);
+                        if (present(step, "loss")) value(step.get("loss"), at + "/loss", context, NUMBER);
+                        if (present(step, "groupMax")) {
+                            if (!present(step, "group")) throw reject(at + "/groupMax", "resource", "groupMax requires group");
+                            value(step.get("groupMax"), at + "/groupMax", context, NUMBER);
+                        }
+                    } else if (type.equals("counter")) {
+                        value(step.get("max"), at + "/max", context, NUMBER);
+                    } else {
+                        value(step.get("initial"), at + "/initial", context.with("state", new ObjectType()), ValueType.parse(step.get("valueType")));
+                    }
+                }
+                case "setState" -> {
+                    ValueType declared = context.declared().states.get(text(step, "state"));
+                    if (declared == null) throw reject(at + "/state", "reference", "Undeclared state \"" + text(step, "state") + "\"");
+                    value(step.get("value"), at + "/value", context, declared);
+                }
+                case "changeFear" -> value(step.get("amount"), at + "/amount", context, NUMBER);
+                case "modify" -> value(step.get("value"), at + "/value", context, NUMBER);
+                case "grant" -> value(step.get("amount"), at + "/amount", context, NUMBER);
+                case "spend", "change" -> {
+                    JsonNode resource = step.get("resource");
+                    resource(resource, at + "/resource", context);
+                    String operation = text(step, "operation");
+                    boolean change = type.equals("change");
+                    if (change && resource.has("track") && ("gain".equals(operation) && !"hope".equals(text(resource, "track"))
+                            || "mark".equals(operation) && "hope".equals(text(resource, "track"))))
+                        throw reject(at + "/operation", "resource", "Gain Hope; mark HP, Stress or Armor. Use clear or set explicitly for other changes");
+                    JsonNode amount = step.get("amount");
+                    if (!(amount.isTextual() && amount.textValue().equals("all"))) value(amount, at + "/amount", context, NUMBER);
+                    else if (change && !"clear".equals(operation) && !"mark".equals(operation))
+                        throw reject(at + "/amount", "amount", "\"all\" is only defined for clear or mark");
+                    if (change && Js.truthy(step.get("target"))) {
+                        value(step.get("target"), at + "/target", context, ACTOR);
+                        if (!resource.has("track"))
+                            throw reject(at + "/resource", "resource", "Cross-actor changes require an explicit core track, not a source-local resource");
+                    }
+                    if (change) output = NUMBER;
+                }
+                case "use" -> {
+                    if (!context.declared().counters.contains(text(step, "counter")))
+                        throw reject(at + "/counter", "reference", "Undeclared counter \"" + text(step, "counter") + "\"");
+                }
+                case "consumeItem" -> value(step.get("amount"), at + "/amount", context, NUMBER);
+                case "roll" -> { dice(step.get("dice"), at + "/dice", context); output = ROLL; }
+                case "chatRoll" -> { dice(step.get("dice"), at + "/dice", context); output = NUMBER; }
+                case "table" -> {
+                    dice(step.get("dice"), at + "/dice", context);
+                    List<double[]> ranges = new ArrayList<>();
+                    List<JsonNode> outcomes = list(step, "outcomes");
+                    for (int j = 0; j < outcomes.size(); j++) {
+                        JsonNode outcome = outcomes.get(j);
+                        double min = outcome.get("min").doubleValue();
+                        double max = present(outcome, "max") && !outcome.get("max").isNull() ? outcome.get("max").doubleValue() : min;
+                        if (max < min) throw reject(at + "/outcomes/" + j + "/max", "bounds", "Outcome maximum must be at least its minimum");
+                        for (double[] range : ranges)
+                            if (min <= range[1] && max >= range[0])
+                                throw reject(at + "/outcomes/" + j + "/min", "bounds", "Table outcome ranges must not overlap");
+                        ranges.add(new double[]{min, max});
+                        steps(list(outcome, "steps"), at + "/outcomes/" + j + "/steps", context.fork(), false);
+                    }
+                    output = NUMBER;
+                }
+                case "requestRoll" -> {
+                    if (step.has("trait") && step.get("trait").isObject()) value(step.get("trait"), at + "/trait", context, STRING);
+                    if (present(step, "difficulty")) value(step.get("difficulty"), at + "/difficulty", context, NUMBER);
+                    output = ROLL;
+                }
+                case "requestAmount" -> {
+                    boolean inline = Js.truthy(step.get("inline"));
+                    if (inline && inlineMisplaced(steps, i, topLevel, context.trigger()))
+                        throw reject(at + "/inline", "presentation", "Inline controls must precede other steps of a before-roll rule");
+                    if (!inline && (present(step, "costSuffix") || present(step, "bonusSuffix") || present(step, "default")
+                            || present(step, "initialFrom")))
+                        throw reject(at, "presentation", "Amount preview and default settings require an inline control");
+                    bounds(step, at, context, null, "Require min <= max");
+                    output = NUMBER;
+                }
+                case "experienceCost" -> {
+                    boolean misplaced = !topLevel || !"roll".equals(type(context.trigger())) || !"before".equals(text(context.trigger(), "phase"));
+                    for (int j = 0; j < i; j++) misplaced |= "experienceCost".equals(type(steps.get(j)));
+                    if (misplaced) throw reject(at, "context", "One Experience cost replacement is allowed directly in a before-roll rule");
+                }
+                case "experienceRefund" -> {
+                    if (!topLevel || !"passive".equals(type(context.trigger())))
+                        throw reject(at, "context", "An Experience refund must be directly in a passive rule");
+                    JsonNode dice = step.get("dice");
+                    dice(dice, at + "/dice", context);
+                    Matcher match = REFUND_DICE.matcher(Js.trim(step.get("diceText").textValue()));
+                    boolean matches = match.find();
+                    if (!matches || !dice.get("count").isNumber() || !dice.get("sides").isNumber()
+                            || present(dice, "bonus") && !dice.get("bonus").isNumber()
+                            || (match.group(1).isEmpty() ? 1 : Double.parseDouble(match.group(1))) != dice.get("count").doubleValue()
+                            || Double.parseDouble(match.group(2)) != dice.get("sides").doubleValue()
+                            || (match.group(3) == null ? 0 : Double.parseDouble(match.group(3)))
+                                != (present(dice, "bonus") ? dice.get("bonus").doubleValue() : 0))
+                        throw reject(at + "/diceText", "value", "Experience refund dice and label must describe the same literal pool");
+                }
+                case "rollDifficulty" -> value(step.get("value"), at + "/value", context, NUMBER);
+                case "dualityDice" -> {
+                    String operation = text(step, "operation");
+                    needs(step, at, operation, "size", List.of("advantageDie", "disadvantageDie", "replaceDie", "extraDie").contains(operation));
+                    needs(step, at, operation, "value", "bonus".equals(operation));
+                    needs(step, at, operation, "die", List.of("replaceDie", "extraDie", "bonus", "reroll").contains(operation));
+                    if ("duality".equals(text(step, "die")) && !"reroll".equals(operation))
+                        throw reject(at + "/die", "value", operation + " requires the Hope or Fear die");
+                    if (present(step, "withDisadvantage") && !"reroll".equals(operation))
+                        throw reject(at + "/withDisadvantage", "value", "withDisadvantage only applies to reroll");
+                    if (present(step, "value")) value(step.get("value"), at + "/value", context, NUMBER);
+                }
+                case "damageRoll" -> { dice(step.get("dice"), at + "/dice", context); output = ROLL; }
+                case "damageRules" -> {
+                    boolean any = false;
+                    for (String field : List.of("extraDice", "dropLowest", "maximumOnes", "proficiencyOnly", "onesAs", "onesBonus", "explode", "typeChoice"))
+                        any |= present(step, field);
+                    if (!any) throw reject(at, "value", "damageRules requires at least one rule");
+                    if (present(step, "extraDice")) value(step.get("extraDice"), at + "/extraDice", context, NUMBER);
+                    if (present(step, "dropLowest")) value(step.get("dropLowest"), at + "/dropLowest", context, NUMBER);
+                }
+                case "adjustDamage" -> {
+                    String operation = text(step, "operation");
+                    boolean amount = present(step, "amount");
+                    if (DAMAGE_AMOUNT.contains(operation) != amount)
+                        throw reject(at + "/amount", "value", DAMAGE_AMOUNT.contains(operation)
+                                ? operation + " requires amount" : operation + " does not accept amount");
+                    if (amount) value(step.get("amount"), at + "/amount", context, NUMBER);
+                }
+                case "weaponProfile" -> dice(step.get("damage"), at + "/damage", context);
+                case "weaponRestriction" -> {
+                    if (present(step, "min") && present(step, "max") && step.get("min").doubleValue() > step.get("max").doubleValue())
+                        throw reject(at + "/max", "bounds", "Trait maximum must be at least the minimum");
+                }
+                case "reloading" -> dice(step.get("dice"), at + "/dice", context);
+                case "attach" -> {
+                    if (!Js.truthy(step.get("trait")) && !Js.truthy(step.get("feature")) && !Js.truthy(step.get("automation")))
+                        throw reject(at, "value", "attach requires a trait, feature or automation");
+                    if (Js.truthy(step.get("automation"))) automation(step.get("automation"), at + "/automation", false, Map.of(), null);
+                }
+                case "rollModifier" -> {
+                    if (present(step, "value")) value(step.get("value"), at + "/value", context, NUMBER);
+                    if (Js.truthy(step.get("dice"))) dice(step.get("dice"), at + "/dice", context);
+                }
+                case "editDice" -> {
+                    value(step.get("roll"), at + "/roll", context, ROLL);
+                    Context withDie = context.with("die", Expressions.rollDie());
+                    value(step.get("where"), at + "/where", withDie, BOOLEAN);
+                    if ("set".equals(text(step, "operation"))) {
+                        if (!present(step, "value")) throw reject(at + "/value", "value", "Setting a die requires a value");
+                        value(step.get("value"), at + "/value", withDie, NUMBER);
+                    } else if (present(step, "value")) throw reject(at + "/value", "value", "Only set accepts an explicit die value");
+                    output = ROLL;
+                }
+                case "choose" -> output = choose(step, steps, i, at, context, topLevel);
+                case "selectTargets" -> {
+                    double bound = bounds(step, at, context, null, "Target maximum must be at least the minimum");
+                    if (present(step, "filter")) value(step.get("filter"), at + "/filter", context.with("candidate", ACTOR), BOOLEAN);
+                    output = new ArrayType(ACTOR, bound);
+                }
+                case "selectEntities" -> {
+                    if (!context.declared().entities.containsKey(text(step, "kind")))
+                        throw reject(at + "/kind", "reference", "No createEntity step of this source creates \"" + text(step, "kind") + "\" entities");
+                    double bound = bounds(step, at, context, null, "Entity maximum must be at least the minimum");
+                    if (present(step, "filter")) value(step.get("filter"), at + "/filter", context.with("candidate", ENTITY), BOOLEAN);
+                    output = new ArrayType(ENTITY, bound);
+                }
+                case "let" -> output = value(step.get("value"), at + "/value", context, null);
+                case "branch" -> {
+                    value(step.get("condition"), at + "/condition", context, BOOLEAN);
+                    steps(list(step, "then"), at + "/then", context.fork(), false);
+                    steps(list(step, "else"), at + "/else", context.fork(), false);
+                }
+                case "forEach" -> {
+                    ValueType collection = value(step.get("collection"), at + "/collection", context, null);
+                    if (!(collection instanceof ArrayType array)) throw reject(at + "/collection", "type", "Iteration requires a bounded collection");
+                    boolean collect = present(step, "collect");
+                    if (collect != present(step, "as")) throw reject(at + "/" + (collect ? "as" : "collect"), "collect", "collect and as must be used together");
+                    Context child = context.fork();
+                    binding(text(step, "item"), array.element(), at + "/item", child, "locals");
+                    steps(list(step, "steps"), at + "/steps", child, false);
+                    if (collect) output = new ArrayType(value(step.get("collect"), at + "/collect", child, null), step.get("maxIterations").doubleValue());
+                }
+                case "call" -> {
+                    Located template = templates.get(text(step, "template"));
+                    if (template == null) throw reject(at + "/template", "reference", "Unknown template \"" + text(step, "template") + "\"");
+                    arguments(step.get("args"), ValueType.parameters(template.value().get("parameters")), at + "/args", context);
+                    templateContext(text(step, "template"), context.trigger(), at + "/template", context.inventory());
+                    JsonNode returns = template.value().get("returns");
+                    output = returns == null ? null : ValueType.parse(returns.get("type"));
+                }
+                case "handler" -> {
+                    String handler = text(step, "handler");
+                    if (!handlers.has(handler))
+                        throw reject(at + "/handler", "handler", "No registered handler \"" + handler + "\"; a catalog cannot supply executable code");
+                    JsonNode signature = handlers.get(handler);
+                    arguments(step.get("args"), ValueType.parameters(signature.get("parameters")), at + "/args", context);
+                    output = signature.has("output") ? ValueType.parse(signature.get("output")) : null;
+                }
+                case "applyEffect", "setMode" -> {
+                    if (type.equals("applyEffect") && Js.truthy(step.get("target"))) {
+                        ValueType target = value(step.get("target"), at + "/target", context, null);
+                        if (!isAssignable(target, ACTOR) && !isAssignable(target, ENTITY))
+                            throw reject(at + "/target", "type", "Expected actor or entity, got " + name(target));
+                    }
+                    effect(step.get("effect"), at + "/effect", context);
+                    if (type.equals("applyEffect")) output = EFFECT;
+                }
+                case "removeEffect" -> {
+                    if (Js.truthy(step.get("target"))) value(step.get("target"), at + "/target", context, ACTOR);
+                }
+                case "createEntity" -> {
+                    for (String key : Js.keys(step.get("stats")))
+                        value(step.get("stats").get(key), Js.pointer(at + "/stats", key), context, NUMBER);
+                    output = ENTITY;
+                }
+                case "updateEntity" -> {
+                    value(step.get("entity"), at + "/entity", context, ENTITY);
+                    for (String key : Js.keys(step.get("stats"))) {
+                        if (context.stats() != null && !context.stats().contains(key))
+                            throw reject(Js.pointer(at + "/stats", key), "reference", "No createEntity step of this source declares the stat \"" + key + "\"");
+                        value(step.get("stats").get(key), Js.pointer(at + "/stats", key), context, NUMBER);
+                    }
+                }
+                case "removeEntity" -> value(step.get("entity"), at + "/entity", context, ENTITY);
+                case "clearMode" -> {
+                    if (!context.declared().modes.contains(text(step, "group")))
+                        throw reject(at + "/group", "reference", "No setMode step of this source uses the mode group \"" + text(step, "group") + "\"");
+                }
+                case "report" -> {
+                    JsonNode values = step.has("values") ? step.get("values") : MAPPER.createObjectNode();
+                    for (String key : Js.keys(values)) {
+                        ValueType valueType = value(values.get(key), Js.pointer(at + "/values", key), context, null);
+                        if (!(valueType instanceof Scalar scalar) || !List.of("number", "string", "boolean").contains(scalar.name()))
+                            throw reject(Js.pointer(at + "/values", key), "type", "Report substitutions must be scalar values");
+                    }
+                    for (String name : TextTemplates.placeholders(text(step, "text")))
+                        if (!values.has(name)) throw reject(at + "/text", "text", "Missing report value \"{" + name + "}\"");
+                }
+                default -> { }
+            }
+            if (Js.truthy(step.get("as"))) {
+                if (output == null) throw reject(at + "/as", "output", "This operation does not return a value");
+                binding(text(step, "as"), output, at + "/as", context, "results");
+            }
+        }
+    }
+
+    private static void needs(JsonNode step, String at, String operation, String field, boolean required) {
+        if (required && !present(step, field)) throw reject(at + "/" + field, "value", operation + " requires " + field);
+        if (!required && present(step, field)) throw reject(at + "/" + field, "value", operation + " does not accept " + field);
+    }
+
+    private ValueType choose(JsonNode step, List<JsonNode> steps, int i, String at, Context context, boolean topLevel) {
+        JsonNode inline = step.get("inline");
+        JsonNode options = step.get("options");
+        boolean hasOptions = Js.truthy(options);
+        if (Js.truthy(inline) && inlineMisplaced(steps, i, topLevel, context.trigger()))
+            throw reject(at + "/inline", "presentation", "Inline controls must precede other steps of a before-roll rule");
+        if (Js.truthy(inline)) {
+            boolean conditional = false;
+            if (hasOptions) for (JsonNode option : options) conditional |= present(option, "condition");
+            if (!hasOptions || !Js.numberEquals(step.get("min"), 1) || !Js.numberEquals(step.get("max"), 1) || conditional)
+                throw reject(at + "/inline", "presentation", "An inline choice needs unconditional explicit options and exactly one selection");
+        }
+        if (inline != null && inline.isObject() && inline.has("default")) {
+            JsonNode fallback = inline.get("default");
+            if (fallback.isObject() || fallback.isArray() || fallback.isNull()) value(fallback, at + "/inline/default", context, STRING);
+            else {
+                boolean known = false;
+                if (hasOptions) for (JsonNode option : options) known |= Js.deepEqual(option.path("id"), fallback) && option.has("id");
+                if (!known) throw reject(at + "/inline/default", "choice", "The default must be an available option ID");
+            }
+        }
+        double limit;
+        if (hasOptions) {
+            limit = options.size();
+            Set<String> ids = new HashSet<>();
+            for (int j = 0; j < options.size(); j++) {
+                JsonNode option = options.get(j);
+                String id = text(option, "id");
+                if (ids.contains(id)) throw reject(at + "/options/" + j + "/id", "duplicate", "Duplicate choice \"" + id + "\"");
+                ids.add(id);
+                if (present(option, "condition")) value(option.get("condition"), at + "/options/" + j + "/condition", context, BOOLEAN);
+                if (present(option, "detail")) {
+                    if (!Js.truthy(inline)) throw reject(at + "/options/" + j + "/detail", "presentation", "Choice details require an inline control");
+                    value(option.get("detail"), at + "/options/" + j + "/detail", context, NUMBER);
+                }
+            }
+            if (Js.truthy(step.get("optionsFrom"))) throw reject(at + "/optionsFrom", "choice", "Use either options or optionsFrom, not both");
+        } else {
+            JsonNode from = step.get("optionsFrom");
+            if (!Js.truthy(from)) throw reject(at, "choice", "A choice requires options or optionsFrom");
+            ValueType collection = value(from.get("collection"), at + "/optionsFrom/collection", context, null);
+            if (!(collection instanceof ArrayType array))
+                throw reject(at + "/optionsFrom/collection", "type", "Data-driven options require a bounded collection");
+            limit = array.maxItems();
+            Context child = context.fork();
+            binding(text(from, "item"), array.element(), at + "/optionsFrom/item", child, "locals");
+            value(from.get("id"), at + "/optionsFrom/id", child, STRING);
+            value(from.get("label"), at + "/optionsFrom/label", child, STRING);
+            if (present(from, "condition")) value(from.get("condition"), at + "/optionsFrom/condition", child, BOOLEAN);
+        }
+        return new ArrayType(STRING, bounds(step, at, context, limit, "Require min <= max <= number of distinct options"));
+    }
+
+    // ---- bounds ----
+
+    private Size templateSize(String id, String path, List<String> stack) {
+        if (stack.contains(id)) {
+            List<String> cycle = new ArrayList<>(stack);
+            cycle.add(id);
+            throw reject(path, "cycle", "Template cycle: " + String.join(" -> ", cycle));
+        }
+        Size cached = sizes.get(id);
+        if (cached != null) return cached;
+        Located template = templates.get(id);
+        if (template == null) throw reject(path, "reference", "Unknown template \"" + id + "\"");
+        if (stack.size() >= MAX_WORKFLOW_DEPTH) throw reject(path, "limit", "Template depth exceeds " + MAX_WORKFLOW_DEPTH);
+        List<String> next = new ArrayList<>(stack);
+        next.add(id);
+        Size size = measure(list(template.value(), "steps"), template.path() + "/steps", next);
+        sizes.put(id, size);
+        return size;
+    }
+
+    private Size automationSize(JsonNode automation, String path, List<String> stack) {
+        Size size = new Size(0, 0);
+        List<JsonNode> rules = list(automation, "rules");
+        for (int j = 0; j < rules.size(); j++) {
+            Size next = measure(list(rules.get(j), "steps"), path + "/rules/" + j + "/steps", stack);
+            size = new Size(size.count() + next.count(), Math.max(size.depth(), next.depth()));
+        }
+        return size;
+    }
+
+    private static Size exclusive(List<Size> alternatives) {
+        long count = 0;
+        int depth = 0;
+        for (Size size : alternatives) {
+            count = Math.max(count, size.count());
+            depth = Math.max(depth, size.depth());
+        }
+        return new Size(count, depth);
+    }
+
+    private Size measure(List<JsonNode> steps, String path, List<String> stack) {
+        long count = 0;
+        int depth = 1;
+        for (int i = 0; i < steps.size(); i++) {
+            JsonNode step = steps.get(i);
+            String at = Js.pointer(path, i);
+            Size size = new Size(0, 0);
+            switch (String.valueOf(type(step))) {
+                case "call" -> size = templateSize(text(step, "template"), at + "/template", stack);
+                case "branch" -> size = exclusive(List.of(measure(list(step, "then"), at + "/then", stack),
+                        measure(list(step, "else"), at + "/else", stack)));
+                case "table" -> {
+                    List<Size> outcomes = new ArrayList<>();
+                    List<JsonNode> items = list(step, "outcomes");
+                    for (int j = 0; j < items.size(); j++) outcomes.add(measure(list(items.get(j), "steps"), at + "/outcomes/" + j + "/steps", stack));
+                    size = exclusive(outcomes);
+                }
+                case "forEach" -> {
+                    Size body = measure(list(step, "steps"), at + "/steps", stack);
+                    size = new Size(body.count() * step.get("maxIterations").longValue(), body.depth());
+                }
+                case "applyEffect", "setMode" -> size = automationSize(step.get("effect").get("automation"), at + "/effect/automation", stack);
+                case "attach" -> size = automationSize(step.get("automation"), at + "/automation", stack);
+                case "handler" -> {
+                    if (handlers.has(text(step, "handler"))) {
+                        Map<String, ValueType> parameters = ValueType.parameters(handlers.get(text(step, "handler")).get("parameters"));
+                        for (Map.Entry<String, ValueType> parameter : parameters.entrySet()) {
+                            String kind = definitionKind(parameter.getValue());
+                            JsonNode argument = step.get("args").get(parameter.getKey());
+                            if (kind == null || argument == null || !shapes.valid(kind, argument)) continue;
+                            String argumentPath = Js.pointer(at + "/args", parameter.getKey());
+                            Size part = kind.equals("effect") ? automationSize(argument.get("automation"), argumentPath, stack)
+                                    : measure(list(argument, "steps"), argumentPath + "/steps", stack);
+                            size = new Size(size.count() + part.count(), Math.max(size.depth(), part.depth()));
+                        }
+                    }
+                }
+                default -> { }
+            }
+            count += 1 + size.count();
+            depth = Math.max(depth, 1 + size.depth());
+            if (count > MAX_EXPANDED_STEPS) throw reject(at, "limit", "Expanded workflow exceeds " + MAX_EXPANDED_STEPS + " steps");
+            if (depth > MAX_WORKFLOW_DEPTH) throw reject(at, "limit", "Workflow depth exceeds " + MAX_WORKFLOW_DEPTH);
+        }
+        return new Size(count, depth);
+    }
+}

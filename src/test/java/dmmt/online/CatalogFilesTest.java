@@ -82,7 +82,7 @@ class CatalogFilesTest {
         ((ObjectNode) items.path("entries").get(1)).remove("name");
         assertEquals("items.json entries[1] (id \"one\"): name must be nonblank text.",
                 assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(items, "items")).getMessage());
-        assertEquals("armor.json: expected \"format\": \"dmmap-daggerheart\", \"version\": 1 and \"category\": \"armor\".",
+        assertEquals("armor.json: expected \"format\": \"dmmap-daggerheart\", \"version\": 1 or 2 and \"category\": \"armor\".",
                 assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(items, "armor")).getMessage());
 
         ObjectNode weapons = file("""
@@ -306,5 +306,68 @@ class CatalogFilesTest {
                 """);
         CatalogSheets.refresh(unlinked, List.of(edited));
         assertEquals("Renamed", unlinked.path("features").get(0).path("name").asText());
+    }
+    @Test
+    void validatesMixedV1V2EnvelopesWithFileEntryAndFieldDiagnostics() throws Exception {
+        ObjectNode mixed = file("""
+                [{"id":"one","name":"One","automation":{"modifiers":[{"stat":"evasion","value":1}]}},
+                 {"id":"two","name":"Two","automation":{"rules":[{"id":"use","label":"Use","trigger":{"type":"action"},
+                   "steps":[{"type":"spend","resource":{"track":"hope"},"amount":1}]}]}}]
+                """);
+        assertDoesNotThrow(() -> CatalogFiles.validate(mixed, "items"));
+
+        ((ObjectNode) mixed.path("entries").get(1).path("automation").path("rules").get(0)).remove("label");
+        assertEquals("items.json entries[1] (id \"two\", name \"Two\"): /entries/1/automation/rules/0/label: "
+                        + "User-invoked rules require a label",
+                assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(mixed, "items")).getMessage());
+
+        ObjectNode step = (ObjectNode) mixed.path("entries").get(1).path("automation").path("rules").get(0).path("steps").get(0);
+        ((ObjectNode) mixed.path("entries").get(1).path("automation").path("rules").get(0)).put("label", "Use");
+        step.put("amount", "1").put("cost", 2);
+        assertEquals(String.join("\n",
+                        "items.json entries[1] (id \"two\", name \"Two\"): /entries/1/automation/rules/0/steps/0/cost: Unknown field",
+                        "items.json entries[1] (id \"two\", name \"Two\"): /entries/1/automation/rules/0/steps/0/amount: must be number",
+                        "items.json entries[1] (id \"two\", name \"Two\"): /entries/1/automation/rules/0/steps/0/amount: must be object"),
+                assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(mixed, "items")).getMessage());
+
+        mixed.put("version", 2);
+        step.put("amount", 1).remove("cost");
+        assertEquals("items.json entries[0] (id \"one\", name \"One\"): /entries/0/automation: Version-2 catalogs cannot contain a "
+                        + "version-1 automation source; migrate this source or keep the catalog envelope at version 1",
+                assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(mixed, "items")).getMessage());
+        ((ObjectNode) mixed.path("entries").get(0)).remove("automation");
+        assertDoesNotThrow(() -> CatalogFiles.validate(mixed, "items"));
+
+        mixed.put("version", 1).putArray("templates");
+        assertEquals("items.json: /templates: v1 templates metadata conflicts with the v2 template namespace",
+                assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(mixed, "items")).getMessage());
+    }
+
+    @Test
+    void acceptsVersionTwoFixturesAndRejectsDuplicateKeysInFileText() throws Exception {
+        ObjectNode classes = (ObjectNode) MAPPER.readTree(getClass().getResourceAsStream("/daggerheart/automation-v2/v2-core.json"));
+        assertDoesNotThrow(() -> CatalogFiles.validate(classes, "classes"));
+        ObjectNode legacyClasses = (ObjectNode) MAPPER.readTree(getClass().getResourceAsStream("/daggerheart/automation-v2/v1-core.json"));
+        assertDoesNotThrow(() -> CatalogFiles.validate(legacyClasses, "classes"));
+
+        String text = """
+                {"format":"dmmap-daggerheart","version":1,"category":"items","entries":[
+                 {"id":"one","name":"One","automation":{"rules":[],"rules":[]}}]}
+                """;
+        ObjectNode parsed = (ObjectNode) MAPPER.readTree(text);
+        assertDoesNotThrow(() -> CatalogFiles.validate(parsed, "items"));
+        var duplicate = assertThrows(CatalogFiles.Rejected.class,
+                () -> CatalogFiles.validate(parsed, "items", ("\uFEFF" + text).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertEquals(400, duplicate.status());
+        assertTrue(duplicate.getMessage().startsWith("items.json entries[0] (id \"one\", name \"One\"): /entries/0/automation/rules: "
+                + "Duplicate JSON key \"rules\" at character "), duplicate.getMessage());
+    }
+
+    @Test
+    void maintainedCatalogFilesValidateAsMixedEnvelopesFromTheirText() throws Exception {
+        for (String category : CatalogFiles.CATEGORIES) {
+            CatalogFiles.Document document = CatalogFiles.read(Path.of("dmmap-daggerheart"), category);
+            assertDoesNotThrow(() -> CatalogFiles.validate(document.file(), category, document.bytes()), category);
+        }
     }
 }

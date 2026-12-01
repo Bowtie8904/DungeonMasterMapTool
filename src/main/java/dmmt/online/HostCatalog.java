@@ -84,7 +84,7 @@ final class HostCatalog {
                 indexAutomation(parsed);
                 if (parsed != null) for (String problem : TextTemplates.diagnostics(name, parsed))
                     LOG.warning("Catalog text warning: " + problem);
-                warnIfInvalid(name, parsed);
+                warnIfInvalid(name, parsed, bytes);
                 if (parsed != null) for (JsonNode card : parsed.path("entries")) {
                     cards.putIfAbsent(card.path("name").asText(), card);
                     for (JsonNode spell : card.path("spells"))
@@ -100,12 +100,15 @@ final class HostCatalog {
             error = failure;
         }
 
-        /** Direct file edits are not blocked here; validation problems are logged with file and entry context. */
-        private static void warnIfInvalid(String name, JsonNode parsed) {
+        /**
+         * Direct file edits are not blocked here; validation problems, including invalid automation v2 sources, are
+         * logged with file, entry and field context. The host still interprets only v1 automation.
+         */
+        private static void warnIfInvalid(String name, JsonNode parsed, byte[] bytes) {
             String category = name.endsWith(".json") ? name.substring(0, name.length() - 5) : name;
             if (!CatalogFiles.CATEGORIES.contains(category) || !(parsed instanceof ObjectNode file)) return;
             try {
-                CatalogFiles.validate(file, category);
+                CatalogFiles.validate(file, category, bytes);
             } catch (CatalogFiles.Rejected e) {
                 LOG.warning("Catalog validation warning: " + e.getMessage());
             }

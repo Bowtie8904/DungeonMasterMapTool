@@ -115,6 +115,33 @@ class HostCatalogTest {
     }
 
     @Test
+    void invalidV2SourcesAreLoggedWithEntryAndFieldPathsWithoutChangingV1Lookups() throws Exception {
+        ObjectNode catalog = items();
+        ((com.fasterxml.jackson.databind.node.ArrayNode) catalog.path("entries")).addObject().put("id", "lantern").put("name", "Lantern")
+                .set("automation", MAPPER.readTree("""
+                        {"rules":[{"id":"glow","trigger":{"type":"action"},"steps":[]}]}
+                        """));
+        Files.writeString(directory.resolve("items.json"), catalog.toString());
+        Logger logger = Logger.getLogger(HostCatalog.class.getName());
+        List<String> warnings = new ArrayList<>();
+        Handler handler = new Handler() {
+            @Override public void publish(LogRecord record) { warnings.add(record.getMessage()); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        logger.addHandler(handler);
+        try {
+            HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
+            assertEquals("old", snapshot.automation("item:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
+            assertEquals(2, snapshot.document("items").path("entries").size());
+        } finally {
+            logger.removeHandler(handler);
+        }
+        assertTrue(warnings.contains("Catalog validation warning: items.json entries[1] (id \"lantern\", name \"Lantern\"): "
+                + "/entries/1/automation/rules/0/label: User-invoked rules require a label"), warnings.toString());
+    }
+
+    @Test
     void indexedLookupsPreservePreferenceNestedSpellsAndCallerIsolation() throws Exception {
         Files.writeString(directory.resolve("ancestries.json"), """
                 {"category":"ancestries","entries":[{"name":"Book","automation":{"marker":"ancestry"}},
