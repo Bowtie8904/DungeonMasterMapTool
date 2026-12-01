@@ -184,7 +184,7 @@ export function selectionDialog(request: SelectionRequest): Promise<string[] | u
   });
 }
 
-export interface AmountRequestView { title: string; prompt: string; min: number; max: number }
+export interface AmountRequestView { title: string; prompt: string; min: number; max: number; submit?: string }
 
 /** Themed whole-number dialog with the v1 amount wording. Resolves the amount, or undefined when cancelled. */
 export function amountDialog(request: AmountRequestView): Promise<number | undefined> {
@@ -193,7 +193,7 @@ export function amountDialog(request: AmountRequestView): Promise<number | undef
     value: String(request.min), ariaLabel: request.prompt });
   const error = el('div', { class: 'error', role: 'alert' });
   const cancel = el('button', { type: 'button' }, 'Cancel');
-  const go = el('button', { type: 'button', class: 'primary', disabled: request.max < request.min }, 'Continue');
+  const go = el('button', { type: 'button', class: 'primary', disabled: request.max < request.min }, request.submit ?? 'Continue');
   const dialog = modal(request.title, el('label', {}, request.prompt, input), error, el('div', { class: 'acts' }, cancel, go));
   return new Promise(resolve => {
     let selected: number | undefined;

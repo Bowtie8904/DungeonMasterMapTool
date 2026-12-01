@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 172 convert today, 324 do not (owners: D, F, G2, G3, H, I, J, K, L, L2, N, Q).
+Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 178 convert today, 318 do not (owners: D, F, G2, G3, H, I, J, K, L, L2, N, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -175,11 +175,11 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `chatDamage` | primitive | step:damageRoll | G2 | no | The host builds the chat damage button (OnlineSessionServer); G2 converts it with the host-generated chat follow-up actions, posting the result with source identity. |
 | `excludesEffect` | primitive | rule.condition + expr:hasEffect | A2 | yes |  |
 | `vaultSource` | handler | handler:card-vaulting | J | no |  |
-| `resourceRoll` | primitive | step:requestAmount + step:spend + step:damageRoll | D | no | D2 must select an amount before opening a resource-funded damage dialog, preserve cancellation and bind its outgoing dice. |
+| `resourceRoll` | primitive | step:requestAmount + step:requestChatRoll + step:spend | A2 (converted in D2) | yes | The amount dialog ("&lt;Resource&gt; to spend/mark", button "Spend/Mark &lt;Resource&gt; and roll") is followed by a host-rolled chat roll of that many dice (a damage roll with its tags and label when the action has a type, plus the flat bonus per die), then the amount is paid in place of any cost of that resource. v1 logs no report for it, so the rule carries presentation.noReport. Gold is no v2 resource: a gold roll rejects as an undeclared global pool (task N). Roll option and trigger forms stay unconverted. |
 | `codexSwap` | handler | handler:card-vaulting | J | no | Uncertain: swaps a vaulted/codex card; grouped with card vaulting. |
 | `requiresZeroHope` | primitive | rule.condition + expr:actor | A2 | yes |  |
 | `loadoutDomain` | primitive | rule.condition + expr:loadoutCount | A2 | yes |  |
-| `hopeDice` | primitive | step:requestAmount + step:spend + step:damageRoll | D | no | D2 must expose the Hope-funded damage dialog with per-die payment, preview and cancellation. |
+| `hopeDice` | primitive | step:requestAmount + step:requestChatRoll + step:spend | A2 (converted in D2) | yes | A Hope-funded damage roll: the same amount dialog, chat roll and payment as resourceRoll with resource hope. v1 leaves the button enabled with no Hope and offers a dialog that cannot be submitted; v2 disables the button with "Not enough hope" instead. Roll option and trigger forms stay unconverted. |
 | `witchAction` | handler | handler:linked-grant | K | no |  |
 | `patronDice` | primitive | step:resource + step:chatRoll + step:change | I | no | Warlock Patron Dice (heal, vengeance, ire). |
 | `spendFavor` | primitive | step:spend + step:resource | I | no | Warlock Favor. |
@@ -264,9 +264,9 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `requiresRollOutcome` | primitive | rule.condition + expr:event | G2 | no | Eligibility depends on the just-posted attack outcome and requires the G2 posted-roll event contract. |
 | `chooseTrait` | primitive | step:choose + step:rollModifier | D | no | V2 passive trait modifiers are not folded into sheet totals; default selection, weapon-trait previews and rolls can differ from v1. |
 | `maximizeDie` | primitive | step:outgoingDamage | A2 (converted in D2) | yes | The roll dialog lists the dice of the damage expression it is building in a Damage die control on the row; the chosen die is replaced by its maximum before sending. Offered on damage rolls with a weapon only, and blocked like v1 when no die remains or the host cannot keep zero dice. |
-| `linkedDamageTrait` | primitive | step:damageRoll + expr:actor | D | no | D2 must carry the selected attack trait into the linked outgoing damage dialog. |
-| `linkedDamageMultiplier` | primitive | step:damageRoll + expr:actor | D | no | D2 must carry quantity-scaled linked damage into the outgoing damage dialog. |
-| `allResourceDice` | primitive | step:damageRoll + expr:resource | D | no | D2 must bind an entire resource dice pool to the outgoing damage preview and payment. |
+| `linkedDamageTrait` | primitive | step:outgoingDamage + expr:actor | A2 (converted in D2) | yes | An attack (or any other duality roll) carries the summed multiplier times the trait total as the linkedDamage:N source tag that its chat card hands to the damage dialog; v1 ignores it on a damage roll. |
+| `linkedDamageMultiplier` | primitive | step:outgoingDamage + expr:actor | A2 (converted in D2) | yes | Scaled by the chosen quantity like v1 (the multiplier defaults to 2); v1 reads it only beside linkedDamageTrait, so it rejects alone. |
+| `allResourceDice` | primitive | step:rollModifier + step:require + expr:resource | A2 (converted in D2) | yes | Rolls every die of the named pool (it replaces each other dice field). v1 lets the row be ticked and then blocks the send with "&lt;source&gt;: no dice left"; v2 shows the row disabled with that message while the pool is empty. |
 | `advantageDie` | primitive | step:dualityDice | A2 | yes |  |
 | `magicDamage` | primitive | step:outgoingDamage | A2 (converted in D2) | yes | A damage roll is labelled (magic) and tagged magicdamage; v1 ignores it on other rolls. |
 | `rerollBelow` | primitive | step:editDice | I | no | Shares the Slayer damage-reroll mechanism with rerollBelowProficiency (step:editDice); view.ts and the host already support it, so I migrates both together. |
@@ -282,7 +282,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `effectValue` | primitive | step:rollModifier + expr:state | A2 (converted in D2) | yes | Reads the effect-owned counter state as the option value (0 without a counter); inert and rejected outside effect-provided options. |
 | `rerollBelowProficiency` | primitive | step:editDice | I | no | Slayer Dice reroll. |
 | `exclusive` | primitive | rule.presentation.selectionGroup | A2 (converted in D2) | yes |  |
-| `combo` | primitive | step:rollModifier | D | no | D2 must carry the selected outgoing attack sequence and Combo dice configuration into the generic damage dialog; F retains the Brawler handler itself. |
+| `combo` | primitive | step:outgoingDamage | A2 (converted in D2) | yes | A weapon damage roll carries the Combo die (damageRules.comboDie) and needs a host that rolls Combo Strike; only one Combo cost may be chosen across v1 and v2 options. F retains the Brawler handler itself. |
 | `proficiency` | primitive | step:outgoingDamage | A2 (converted in D2) | yes | A damage roll adds the Proficiency dice; any other roll (an attack) carries the sum as the proficiency:N tag that the attack chat card hands to the damage dialog. |
 | `roll` | primitive | trigger:roll | A2 | yes |  |
 | `value` | primitive | step:rollModifier | A2 | yes |  |
@@ -318,6 +318,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `actionRoll` | primitive | step:requestRoll | D | no | (Inherited override.) Partly delivered by D2: only sheet action buttons request a roll, but actionBlocker disables a Spellcast actionRoll row while no Spellcast trait exists. Other traits convert as a proven no-op; Spellcast rejects, because v2 hides rows instead of disabling them. Converts fully once D2-a adds a disabled-row presentation with a blocker message. |
 | `confirm` | primitive | rule.presentation.confirm | A2 (converted in D2) | yes | (Inherited override.) Documented no-op delivered by D2: only sheet action buttons confirm, so v1 ignores it on a roll option and the conversion adds no confirmation. |
 | `costConditions` | primitive | step:let + step:spend + expr:actor | A2 (converted in D2) | yes | (Inherited override.) Delivered by D2: v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled; the converted spends snapshot the conditioned amounts and the roll row keeps previewing the base cost through spend.preview. |
+| `resourceRoll` | primitive | step:requestAmount + step:requestChatRoll + step:spend | D | no | (Inherited override.) v1 reads resourceRoll from sheet actions and host-owned chat triggers only; a roll option has no resource-roll path to convert. |
+| `hopeDice` | primitive | step:requestAmount + step:requestChatRoll + step:spend | D | no | (Inherited override.) v1 reads hopeDice from sheet actions only; a roll option has no Hope-dice path to convert. |
 | `sendRoll` | primitive | step:requestChatRoll | D | no | (Inherited override.) v1 runs the sendRoll of a roll option only through the host path (OnlineSessionServer), which posts the chat roll; the browser has no such path to convert until the host reads are ported (task R). |
 
 ## RollTrigger
@@ -380,6 +382,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `actionRoll` | primitive | step:requestRoll | G2 | no | (Inherited override.) Inert in v1 chat roll triggers (no requested-roll path); conversion rejects it until G2 defines after-roll trigger workflows. |
 | `confirm` | primitive | rule.presentation.confirm | G2 | no | (Inherited override.) Inert in v1 chat roll triggers (no confirmation path); conversion rejects it until G2 defines after-roll trigger presentation. |
 | `costConditions` | primitive | step:let + step:spend + expr:actor | G2 | no | (Inherited override.) v1 resolves the conditioned cost when a chat roll trigger is used against a posted roll; needs G2 host-authoritative after-roll transactions and per-roll claims. |
+| `resourceRoll` | primitive | step:requestAmount + step:requestChatRoll + step:spend | D | no | (Inherited override.) v1 runs a roll trigger resourceRoll on the host (OnlineSessionServer, ArcanaSageRules) against the posted roll with its claim, or opens the dialog from the chat card; needs G2 host-authoritative after-roll transactions and claims. |
+| `hopeDice` | primitive | step:requestAmount + step:requestChatRoll + step:spend | D | no | (Inherited override.) v1 reads hopeDice from sheet actions only; a roll trigger has no Hope-dice path to convert. |
 | `sendRoll` | primitive | step:requestChatRoll | D | no | (Inherited override.) v1 runs the sendRoll of a roll trigger on the host (OnlineSessionServer), which rolls and posts it with the claim of the posted roll; needs G2 host-authoritative after-roll transactions and claims. |
 
 ## Automation
@@ -514,8 +518,10 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `keepItem` | primitive | none:keep-item | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `selectAmount` | primitive | step:requestAmount + expr:results | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `excludesEffect` | primitive | rule.condition + expr:hasEffect | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `resourceRoll` | primitive | step:requestAmount + step:requestChatRoll + step:spend | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `requiresZeroHope` | primitive | rule.condition + expr:actor | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `loadoutDomain` | primitive | rule.condition + expr:loadoutCount | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `hopeDice` | primitive | step:requestAmount + step:requestChatRoll + step:spend | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `usesSource` | primitive | step:use | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `magicOnly` | primitive | rule.condition + expr:event | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `weaponRanges` | primitive | rule.condition + expr:event + expr:lower | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |

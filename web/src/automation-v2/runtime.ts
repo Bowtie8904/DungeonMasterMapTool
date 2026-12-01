@@ -50,10 +50,14 @@ type Answer<T> = T | typeof CANCELLED | Promise<T | typeof CANCELLED>;
 export interface ChoiceRequest { prompt: string; options: { id: string; label: string }[]; min: number; max: number; binding?: string }
 export interface TargetRequest { prompt: string; candidates: { id: string; name: string }[]; min: number; max: number }
 export interface EntityRequest { prompt: string; candidates: { id: string; kind: string; name: string }[]; min: number; max: number }
-export interface AmountRequest { prompt: string; min: number; max: number; binding?: string }
+export interface AmountRequest { prompt: string; min: number; max: number; binding?: string;
+  /** Label of the dialog's confirming button; the default is "Continue". */
+  submit?: string }
 /** A plain roll the roll owner posts to the chat, rolled by the host: `count` dice of `sides` (kept highest `keep`) after an optional named base. */
 export interface ChatRollRequest { label: string; count: number; sides?: number; keep?: number;
-  base?: { label: string; value: number }; origin: { source: string; rule?: string } }
+  base?: { label: string; value: number }; origin: { source: string; rule?: string };
+  /** A damage roll of this type, with a flat `bonus` after the dice, paid for by `spent` (named in the roll's breakdown). */
+  damage?: 'magic' | 'physical'; bonus?: number; spent?: string }
 export interface RollRequest { trait?: string; attack: boolean; reaction: boolean; difficulty?: number;
   origin?: { source: string; rule?: string; action?: string } }
 
@@ -531,6 +535,10 @@ class Execution {
       case 'editDice': return this.editDice(frame, step, path);
       case 'requestRoll': return this.requestRoll(frame, step, path);
       case 'requestChatRoll': return this.requestChatRoll(frame, step, path);
+      case 'require':
+        if (!this.boolean(frame, step.when, `${path}/when`))
+          this.fail(frame, path, 'unavailable', step.unavailable.replaceAll('{source}', frame.source.name));
+        return undefined;
       case 'requestAmount': return this.requestAmount(frame, step, path);
       case 'choose': return this.choose(frame, step, path);
       case 'selectTargets': return this.selectTargets(frame, step, path);
@@ -578,7 +586,11 @@ class Execution {
       case 'outgoingDamage':
         if (frame.depth !== 1 || this.operations.some(operation => operation.type === 'outgoingDamage' && operation.source === source))
           this.fail(frame, path, 'value', 'One outgoingDamage step is allowed directly in a before-roll rule');
-        this.emit({ ...structuredClone(step) as unknown as Operation, source });
+        {
+          const { linkedDamage, ...settings } = step;
+          this.emit({ ...structuredClone(settings) as unknown as Operation, source,
+            ...linkedDamage !== undefined && { linkedDamage: this.number(frame, linkedDamage, `${path}/linkedDamage`) } });
+        }
         break;
       case 'experienceRefund': {
         const pool = dice(step.dice, `${path}/dice`);
@@ -936,7 +948,7 @@ class Execution {
   private async requestAmount(frame: Frame, step: Extract<Step, { type: 'requestAmount' }>, path: string): Promise<number> {
     const { min, max } = this.bounds(frame, step, path);
     const answer = await this.answer(path, this.provider(frame, 'requestAmount', path)({ prompt: step.prompt, min, max,
-      ...(step.inline && { binding: step.as }) }));
+      ...(step.inline && { binding: step.as }), ...step.submit !== undefined && { submit: step.submit } }));
     if (typeof answer !== 'number' || !Number.isInteger(answer) || answer < min || answer > max)
       this.fail(frame, path, 'interaction', `Enter a whole number from ${min} to ${max}`);
     return answer;
@@ -965,13 +977,19 @@ class Execution {
       this.fail(frame, `${path}/count`, 'unavailable', step.unavailable ?? 'Not enough dice to roll');
     const base = step.base && { label: step.base.label, value: this.number(frame, step.base.value, `${path}/base/value`) };
     if (base && !Number.isInteger(base.value)) this.fail(frame, `${path}/base/value`, 'value', 'The base must be a whole number');
+    const bonus = step.bonus === undefined ? undefined : this.number(frame, step.bonus, `${path}/bonus`);
+    if (bonus !== undefined && !Number.isInteger(bonus)) this.fail(frame, `${path}/bonus`, 'value', 'The bonus must be a whole number');
     const request: ChatRollRequest = { label: step.label, count, ...step.sides !== undefined && { sides: step.sides },
       ...step.keep !== undefined && { keep: step.keep }, ...base && { base },
+      ...step.damage !== undefined && { damage: step.damage }, ...bonus !== undefined && { bonus },
+      ...step.spent !== undefined && { spent: step.spent },
       origin: { source: frame.source.key, ...frame.rule && { rule: frame.rule } } };
     const answer = await this.answer(path, this.provider(frame, 'requestChatRoll', path)(request));
     if (answer !== true) this.fail(frame, path, 'interaction', 'The roll was not sent');
     this.emit({ type: 'requestChatRoll', label: step.label, count, ...step.sides !== undefined && { sides: step.sides },
-      ...step.keep !== undefined && { keep: step.keep }, ...base && { base } });
+      ...step.keep !== undefined && { keep: step.keep }, ...base && { base },
+      ...step.damage !== undefined && { damage: step.damage }, ...bonus !== undefined && { bonus },
+      ...step.spent !== undefined && { spent: step.spent } });
     return undefined;
   }
 

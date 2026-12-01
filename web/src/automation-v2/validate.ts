@@ -262,6 +262,8 @@ class Validator {
     if (rule.trigger.type === 'watch') this.value(rule.trigger.condition, `${path}/trigger/condition`, context, 'boolean');
     if (rule.presentation?.confirm !== undefined && !userInvoked(rule.trigger))
       reject(`${path}/presentation/confirm`, 'presentation', 'Confirmation text only applies to user-invoked rules');
+    if (rule.presentation?.noReport !== undefined && (rule.presentation.noReport !== true || rule.trigger.type !== 'action'))
+      reject(`${path}/presentation/noReport`, 'presentation', 'noReport must be true and only applies to action rules');
     if ((rule.presentation?.selectionGroup !== undefined || rule.presentation?.optionValue !== undefined
         || rule.presentation?.optionDice !== undefined || rule.presentation?.mergeRollModifier !== undefined
         || rule.presentation?.optionId !== undefined || rule.presentation?.optionOwnUses !== undefined)
@@ -523,6 +525,16 @@ class Validator {
             reject(`${at}/keep`, 'bounds', 'keep requires sides and must be a whole number from 1 to 1000');
           if (step.minimumCount !== undefined && (!Number.isInteger(step.minimumCount) || step.minimumCount < 0 || step.minimumCount > 1000))
             reject(`${at}/minimumCount`, 'bounds', 'minimumCount must be a whole number from 0 to 1000');
+          if (step.damage !== undefined && step.damage !== 'magic' && step.damage !== 'physical')
+            reject(`${at}/damage`, 'value', 'damage must be magic or physical');
+          if (step.bonus !== undefined) this.value(step.bonus, `${at}/bonus`, context, 'number');
+          if (step.spent !== undefined && (typeof step.spent !== 'string' || !step.spent.trim()))
+            reject(`${at}/spent`, 'value', 'spent must be a nonblank label');
+          break;
+        case 'require':
+          this.value(step.when, `${at}/when`, context, 'boolean');
+          if (typeof step.unavailable !== 'string' || !step.unavailable.trim())
+            reject(`${at}/unavailable`, 'value', 'unavailable must be a nonblank message');
           break;
         case 'table': {
           this.dice(step.dice, `${at}/dice`, context);
@@ -550,6 +562,8 @@ class Validator {
           if (!step.inline && (step.costSuffix !== undefined || step.bonusSuffix !== undefined
               || step.default !== undefined || step.initialFrom !== undefined))
             reject(at, 'presentation', 'Amount preview and default settings require an inline control');
+          if (step.submit !== undefined && (typeof step.submit !== 'string' || !step.submit.trim()))
+            reject(`${at}/submit`, 'value', 'submit must be a nonblank label');
           this.bounds(step, at, context, undefined, 'Require min <= max');
           output = 'number';
           break;
@@ -572,8 +586,10 @@ class Validator {
           if (step.multiplier !== undefined && step.multiplier !== 2) reject(`${at}/multiplier`, 'value', 'multiplier must be 2');
           if (step.magic !== undefined && step.magic !== true) reject(`${at}/magic`, 'value', 'magic must be true when present');
           if (step.maximizeDie !== undefined && step.maximizeDie !== true) reject(`${at}/maximizeDie`, 'value', 'maximizeDie must be true when present');
+          if (step.combo !== undefined && step.combo !== true) reject(`${at}/combo`, 'value', 'combo must be true when present');
+          if (step.linkedDamage !== undefined) this.value(step.linkedDamage, `${at}/linkedDamage`, context, 'number');
           if (step.proficiency === undefined && step.damageDie === undefined && step.multiplier === undefined && step.magic === undefined
-              && step.maximizeDie === undefined)
+              && step.maximizeDie === undefined && step.combo === undefined && step.linkedDamage === undefined)
             reject(at, 'value', 'outgoingDamage requires at least one setting');
           break;
         }

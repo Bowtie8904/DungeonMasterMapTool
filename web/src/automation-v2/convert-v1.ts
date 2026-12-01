@@ -5,6 +5,9 @@ import { CATEGORIES, TRAITS, type Automation, type Catalog, type Category, type 
 import { requireEnvelope, validateCatalog } from './validate';
 import { validateTexts } from '../daggerheart/texts';
 
+/** Fields v1 never reads once its resource-roll dialog has taken over the button (view.ts actionButton): they are inert beside it. */
+const RESOURCE_ROLL_IGNORES = ['selectAmount', 'actionRoll', 'confirm', 'damage', 'sendRoll'] as const;
+
 type LegacyObject = Record<string, unknown>;
 const COMMON = ['id', 'label', 'description', 'texts', 'uses', 'usesSource', 'cost', 'steps',
   'requiresResource', 'resourceEmpty', 'requiresEffect', 'excludesEffect', 'requiresFeature',
@@ -739,13 +742,14 @@ class SourceConverter {
 
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger'): Rule {
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
-      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll']
+      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
         'quantity', 'resourceMultiplier', 'exclusive', 'dieSizes', 'traitChoices', 'chooseTrait', 'input', 'experience', 'effectValue',
         'timing', 'chatOnly', 'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'magicOnly',
-        'proficiency', 'damageDie', 'multiplier', 'magicDamage', 'maximizeDie', 'secondaryWeaponDie']
+        'proficiency', 'damageDie', 'multiplier', 'magicDamage', 'maximizeDie', 'secondaryWeaponDie',
+        'linkedDamageTrait', 'linkedDamageMultiplier', 'allResourceDice', 'combo']
         : ['timing', 'chatOnly', 'magicOnly', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain'];
@@ -753,6 +757,13 @@ class SourceConverter {
       const preempting = SEND_ROLL_PREEMPTED_BY.find(field => value[field] !== undefined);
       if (preempting)
         reject(`${path}/sendRoll`, 'v1-ambiguous', `v1 handles ${preempting} instead and never sends this roll; remove sendRoll or ${preempting}`);
+    }
+    if (kind === 'action' && isObject(value) && (value.resourceRoll !== undefined || value.hopeDice !== undefined)) {
+      if (value.resourceRoll !== undefined && value.hopeDice !== undefined)
+        reject(`${path}/hopeDice`, 'v1-ambiguous', 'v1 opens the resourceRoll dialog and never reads hopeDice beside it; remove one of them');
+      const ignored = RESOURCE_ROLL_IGNORES.find(field => value[field] !== undefined);
+      if (ignored)
+        reject(`${path}/${ignored}`, 'v1-ambiguous', `v1 opens the ${value.resourceRoll !== undefined ? 'resourceRoll' : 'hopeDice'} dialog instead and never reads ${ignored}; remove it`);
     }
     const input = object(value, path, [...COMMON, ...extra]);
     if (kind === 'option') for (const field of ['traitChoices', 'chooseTrait'] as const)
@@ -831,6 +842,19 @@ class SourceConverter {
         min, max: this.available(resource, `${path}/selectAmount/resource`), maxLimit: 1000, as: 'amount',
         unavailable: `Not enough ${resource}` });
     }
+    const resourceRoll = kind === 'action' ? this.resourceRoll(input, path) : undefined;
+    if (resourceRoll) {
+      // v1 replaces a declared cost of the rolled resource by the chosen amount but keeps previewing the declared cost on the button.
+      if (isObject(input.cost) && input.cost[resourceRoll.resource] !== undefined)
+        reject(`${path}/cost/${resourceRoll.resource}`, 'v1-ambiguous', `v1 pays the chosen amount in place of this cost and keeps previewing it; remove the ${resourceRoll.resource} cost`);
+      if (Array.isArray(input.costConditions) && input.costConditions.some(condition => isObject(condition) && isObject(condition.cost)
+          && condition.cost[resourceRoll.resource] !== undefined))
+        reject(`${path}/costConditions`, 'v1-ambiguous', `v1 replaces a conditional ${resourceRoll.resource} cost by the chosen amount; remove it`);
+    }
+    if (resourceRoll) {
+      rule.steps.push(resourceRoll.amount, resourceRoll.roll);
+      rule.presentation = { ...rule.presentation, noReport: true };
+    }
     // v1 sends the roll (reading the sheet as it is) before it pays anything, so the step precedes every spend and use.
     if (kind === 'action' && input.sendRoll !== undefined) {
       rule.steps.push(this.sendRoll(input.sendRoll, `${path}/sendRoll`));
@@ -892,8 +916,23 @@ class SourceConverter {
             reject(pointer(path, field), 'v1-ambiguous', `v1 ignores ${field} beside secondaryWeaponDie; remove one of them`);
         gates.push('weaponDie("secondary") > 0');
       }
-      const dice = secondaryDie ? { count: 1, sides: formula('weaponDie("secondary")') } as Dice
-        : this.optionDice(sizes && input.dice === undefined ? { ...input, dice: `1d${sizes[0]}` } : input, path);
+      // v1 rolls every die of the pool the option names (it takes precedence over each other dice field) and blocks the roll
+      // while the pool is empty.
+      let poolDice: Dice | undefined;
+      if (input.allResourceDice !== undefined) {
+        const at = `${path}/allResourceDice`;
+        const pool = object(input.allResourceDice, at, ['resource', 'sides']);
+        const resource = this.customResource(pool.resource, `${at}/resource`);
+        const sides = numeric(pool.sides, `${at}/sides`);
+        if (!Number.isInteger(sides) || sides < 2 || sides > 1000) reject(`${at}/sides`, 'v1-dice', 'Dice require 2-1000 sides');
+        for (const field of ['dice', 'diceByLevel', 'diceByFeature', 'diceConditions', 'dieSizes', 'quantity', 'input', 'secondaryWeaponDie'])
+          if (input[field] !== undefined)
+            reject(pointer(path, field), 'v1-ambiguous', `v1 rolls the whole pool of allResourceDice instead of ${field}; remove one of them`);
+        poolDice = { count: formula(`resources[${JSON.stringify(resource)}]`), sides };
+        rule.steps.push({ type: 'require', when: formula(`resources[${JSON.stringify(resource)}] >= 1`), unavailable: '{source}: no dice left' });
+      }
+      const dice = poolDice ?? (secondaryDie ? { count: 1, sides: formula('weaponDie("secondary")') } as Dice
+        : this.optionDice(sizes && input.dice === undefined ? { ...input, dice: `1d${sizes[0]}` } : input, path));
       let selectedDice = dice;
       if (sizes) {
         rule.steps.push({ type: 'choose', prompt: 'Die size', as: 'dieSize', min: 1, max: 1,
@@ -940,8 +979,11 @@ class SourceConverter {
             ? { value: formula(`(${expression(this.amount(input.value, `${path}/value`))}) * results.quantity`) } : {}),
           ...(selectedDice && input.dieSizes === undefined ? { dice: this.quantityDice(selectedDice, 'quantity') } : {}),
         } : {}) });
+      if (input.linkedDamageMultiplier !== undefined && input.linkedDamageTrait === undefined)
+        reject(`${path}/linkedDamageMultiplier`, 'v1-ambiguous', 'v1 reads linkedDamageMultiplier only beside linkedDamageTrait; remove it');
       if (input.proficiency !== undefined || input.damageDie !== undefined || input.multiplier !== undefined
-          || input.magicDamage !== undefined || input.maximizeDie !== undefined) {
+          || input.magicDamage !== undefined || input.maximizeDie !== undefined || input.combo !== undefined
+          || input.linkedDamageTrait !== undefined) {
         const step: Extract<Step, { type: 'outgoingDamage' }> = { type: 'outgoingDamage' };
         if (input.proficiency !== undefined) {
           const value = numeric(input.proficiency, `${path}/proficiency`);
@@ -962,6 +1004,15 @@ class SourceConverter {
         }
         if (input.magicDamage !== undefined && flag(input.magicDamage, `${path}/magicDamage`)) step.magic = true;
         if (input.maximizeDie !== undefined && flag(input.maximizeDie, `${path}/maximizeDie`)) step.maximizeDie = true;
+        if (input.combo !== undefined && flag(input.combo, `${path}/combo`)) step.combo = true;
+        if (input.linkedDamageTrait !== undefined) {
+          const trait = oneOf(input.linkedDamageTrait, TRAITS, `${path}/linkedDamageTrait`);
+          const multiplier = input.linkedDamageMultiplier === undefined ? 2 : numeric(input.linkedDamageMultiplier, `${path}/linkedDamageMultiplier`);
+          if (!Number.isInteger(multiplier) || multiplier < 1 || multiplier > 100)
+            reject(`${path}/linkedDamageMultiplier`, 'v1-bounds', 'The linked damage multiplier must be a whole number from 1 to 100');
+          // v1 scales the multiplier by the chosen quantity (and only by a quantity), then multiplies the trait total.
+          step.linkedDamage = formula(`${multiplier} * ${input.quantity !== undefined ? 'results.quantity * ' : ''}actor.stats.traits.${trait}`);
+        }
         if (Object.keys(step).length > 1) rule.steps.push(step);
       }
       if (input.experience !== undefined) {
@@ -1005,6 +1056,8 @@ class SourceConverter {
       costs.set(key, this.amount(value, pointer(`${path}/cost`, key), false, selectedAmount));
     // v1 scales only the base cost by an option's quantity; a matched condition cost replaces it unscaled, and the roll
     // row keeps previewing the unscaled, unconditioned base cost (spend.preview).
+    // v1 pays the chosen amount of the roll's resource in place of any cost it declares for that resource.
+    if (resourceRoll) costs.set(resourceRoll.resource, formula('results.amount'));
     const scaled = kind === 'option' && isObject(input.quantity);
     const base = new Map(costs);
     if (scaled) for (const [key, value] of costs) costs.set(key, formula(`(${expression(value)}) * results.quantity`));
@@ -1082,6 +1135,44 @@ class SourceConverter {
     else if (input.keepItem !== undefined) flag(input.keepItem, `${path}/keepItem`);
     if (gates.length) rule.condition = formula(gates.map(gate => `(${gate})`).join(' && '));
     return rule;
+  }
+
+  /**
+   * v1 `resourceRoll` / `hopeDice`: the sheet asks how much of the resource to spend, posts that many dice as a chat roll
+   * (a damage roll when it has a type) and only then pays the amount in place of any cost of that resource. v1 logs no report
+   * for it. Gold is no v2 resource, so a gold roll rejects as an undeclared (global) pool.
+   */
+  private resourceRoll(input: LegacyObject, path: string): { resource: 'hope' | 'stress'; amount: Step; roll: Step } | undefined {
+    const field = input.resourceRoll !== undefined ? 'resourceRoll' : input.hopeDice !== undefined ? 'hopeDice' : undefined;
+    if (!field) return undefined;
+    const at = `${path}/${field}`;
+    // v1 checks that a domain card is in the loadout or the item is in the inventory before it sends the roll; any other source
+    // (a class feature, a heritage, a weapon) always fails there with "This card is no longer in your active loadout."
+    if (!this.category || !['domain-cards', 'items', 'consumables'].includes(this.category))
+      reject(at, 'v1-ambiguous', `v1 can open the ${field} dialog only for a domain card or an inventory item and reports an inactive card for anything else`);
+    const spec = object(input[field], at, field === 'resourceRoll' ? ['resource', 'sides', 'bonusPerDie', 'type'] : ['sides', 'type']);
+    const resource = field === 'hopeDice' ? 'hope' : oneOf(spec.resource, ['hope', 'stress', 'gold'], `${at}/resource`);
+    if (resource === 'gold') this.resource('gold', `${at}/resource`);
+    if (resource === 'gold') reject(`${at}/resource`, 'v1-reference', 'Gold is not a v2 resource');
+    const sides = numeric(spec.sides, `${at}/sides`);
+    if (!Number.isInteger(sides) || sides < 2 || sides > 1000) reject(`${at}/sides`, 'v1-dice', 'Dice require 2-1000 sides');
+    let bonus = 0;
+    if (spec.bonusPerDie !== undefined) {
+      bonus = numeric(spec.bonusPerDie, `${at}/bonusPerDie`);
+      if (!Number.isInteger(bonus) || bonus < 0 || bonus > 1000) reject(`${at}/bonusPerDie`, 'v1-bounds', 'The bonus per die must be a whole number from 0 to 1000');
+    }
+    const type = spec.type === undefined ? undefined : oneOf(spec.type, ['magic', 'physical'], `${at}/type`);
+    if (field === 'hopeDice' && type === undefined) reject(`${at}/type`, 'v1-shape', 'Expected "magic" or "physical"');
+    const label = text(input.label, `${path}/label`);
+    const name = resource === 'hope' ? 'Hope' : 'Stress';
+    return {
+      resource,
+      amount: { type: 'requestAmount', prompt: `${name} to ${resource === 'stress' ? 'mark' : 'spend'}`, min: 1,
+        max: this.available(resource, `${at}/resource`), maxLimit: 1000, as: 'amount', unavailable: `Not enough ${resource}`,
+        submit: `${resource === 'stress' ? 'Mark' : 'Spend'} ${name} and roll` },
+      roll: { type: 'requestChatRoll', label, count: formula('results.amount'), sides, spent: name,
+        ...type !== undefined && { damage: type }, ...bonus > 0 && { bonus: formula(`results.amount * ${bonus}`) } },
+    };
   }
 
   /**

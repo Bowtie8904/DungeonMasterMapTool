@@ -72,6 +72,8 @@ export interface RulePresentation {
   mergeRollModifier?: boolean;
   optionId?: string;
   optionOwnUses?: boolean;
+  /** A sheet action logs no "ACTION USED" report for a completed run (v1 logs none for the resource-roll dialog). */
+  noReport?: boolean;
 }
 
 export interface Rule {
@@ -141,18 +143,22 @@ export type Step =
   | { type: 'roll'; dice: Dice; label?: string; as: string }
   | { type: 'chatRoll'; dice: Dice; label: string; as?: string }
   | { type: 'requestChatRoll'; label: string; count: NumberValue; sides?: number; keep?: number;
-      base?: { label: string; value: NumberValue }; minimumCount?: number; unavailable?: string }
+      base?: { label: string; value: NumberValue }; minimumCount?: number; unavailable?: string;
+      /** A damage roll of this type; `bonus` is a flat amount added after the dice; `spent` names what paid for the dice. */
+      damage?: 'magic' | 'physical'; bonus?: NumberValue; spent?: string }
+  | { type: 'require'; when: BooleanValue; unavailable: string }
   | { type: 'table'; dice: Dice; outcomes: TableOutcome[]; as?: string }
   | { type: 'requestRoll'; trait?: string | Expression; attack?: boolean; reaction?: boolean;
       difficulty?: NumberValue; action?: string; as: string }
   | { type: 'requestAmount'; prompt: string; min: NumberValue; max: NumberValue; maxLimit?: number; as: string;
       inline?: boolean; unavailable?: string; costSuffix?: string; bonusSuffix?: string;
-      default?: number; initialFrom?: 'attackFear' }
+      default?: number; initialFrom?: 'attackFear'; submit?: string }
   | { type: 'experienceCost'; resource: 'stress'; multiplier: number }
   | { type: 'experienceRefund'; dice: Dice; diceText: string; min: number }
   | { type: 'rollDifficulty'; value: NumberValue }
   | { type: 'rollModifier'; value?: NumberValue; dice?: Dice }
-  | { type: 'outgoingDamage'; proficiency?: number; damageDie?: number; multiplier?: 2; magic?: boolean; maximizeDie?: boolean }
+  | { type: 'outgoingDamage'; proficiency?: number; damageDie?: number; multiplier?: 2; magic?: boolean; maximizeDie?: boolean;
+      combo?: true; linkedDamage?: NumberValue }
   | { type: 'rollOutcome'; outcome: 'hope' | 'fear' }
   | { type: 'dualityDice'; operation: typeof DUALITY_OPERATIONS[number]; die?: 'hope' | 'fear' | 'duality';
       size?: number; value?: NumberValue; withDisadvantage?: boolean }
