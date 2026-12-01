@@ -21,6 +21,7 @@
    "present",
    "coalesce",
    "hasFeature",
+   "hasSheetFeature",
    "hasEffect",
    "hasCard",
    "inLoadout",
@@ -5562,6 +5563,60 @@
    "verified": "spec",
    "expect": {
     "value": false
+   }
+  },
+  {
+   "name": "hasSheetFeature class feature",
+   "expr": "hasSheetFeature(\"Rally\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasSheetFeature ignores heritage",
+   "expr": "hasSheetFeature(\"Quick Reactions\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasSheetFeature ignores effect-granted features",
+   "expr": "hasSheetFeature(\"Borrowed Grace\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasSheetFeature is case-sensitive",
+   "expr": "hasSheetFeature(\"rally\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasSheetFeature arity",
+   "expr": "hasSheetFeature(\"a\", \"b\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "hasSheetFeature expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "hasSheetFeature type",
+   "expr": "hasSheetFeature(1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got number 1 (column 17)"
+    }
    }
   }
  ]

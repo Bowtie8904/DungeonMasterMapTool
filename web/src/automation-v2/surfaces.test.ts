@@ -25,7 +25,7 @@ function context(extra: Partial<RuntimeContext> = {}): RuntimeContext {
   let ids = 0;
   return {
     actor: 'hero', character: { class: 'Guardian', subclass: 'Stalwart', ancestries: ['Human'], community: 'Highborne' },
-    queries: { hasFeature: () => false, hasCard: () => false, inLoadout: () => false, equipped: () => false,
+    queries: { hasFeature: () => false, hasSheetFeature: () => false, hasCard: () => false, inLoadout: () => false, equipped: () => false,
       loadoutCount: () => 0, cardCount: () => 0, weaponDie: () => 0 },
     state: state(), createId: () => `effect-${++ids}`, ...extra,
   };

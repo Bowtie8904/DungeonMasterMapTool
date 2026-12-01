@@ -21,7 +21,7 @@ function env(roots: Record<string, RuntimeValue> = {}): EvalEnv {
     },
     entity: ref => ({ id: ref.id, kind: 'minion', name: 'Imp', stats: { hp: 3 } }),
     queries: {
-      hasFeature: name => name === 'Rally', hasEffect: key => key === 'vulnerable', hasCard: id => id === 'book',
+      hasFeature: name => name === 'Rally', hasSheetFeature: name => name === 'Rally', hasEffect: key => key === 'vulnerable', hasCard: id => id === 'book',
       inLoadout: () => false, equipped: (kind, id) => kind === 'weapons' ? id === 'sword' : kind === 'armor' && id === undefined,
       loadoutCount: domain => domain.toLowerCase() === 'arcana' ? 2 : 0, cardCount: () => 5,
       weaponDie: slot => slot === 'primary' ? 8 : 0,

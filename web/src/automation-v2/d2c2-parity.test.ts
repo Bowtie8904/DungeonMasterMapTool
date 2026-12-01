@@ -26,7 +26,7 @@ const hero: ActorSnapshot = { id: 'hero', name: 'Hero', level: 5, tier: 3, base:
 function context(requests: { amounts: AmountRequest[]; chat: ChatRollRequest[] }, answers: { amount?: number | 'cancel'; chat?: boolean } = {}): RuntimeContext {
   const state: WorkflowState = { actors: { hero: structuredClone(hero) }, fear: { value: 0, max: 12 }, sources: {}, quantities: {} };
   return { actor: 'hero', character: { class: 'Wizard', subclass: '', ancestries: [], community: '' }, state,
-    queries: { hasFeature: () => false, hasCard: () => false, inLoadout: () => false, equipped: () => false, loadoutCount: () => 0, cardCount: () => 0, weaponDie: () => 0 },
+    queries: { hasFeature: () => false, hasSheetFeature: () => false, hasCard: () => false, inLoadout: () => false, equipped: () => false, loadoutCount: () => 0, cardCount: () => 0, weaponDie: () => 0 },
     interactions: {
       requestAmount: request => { requests.amounts.push(request); return answers.amount === 'cancel' ? CANCELLED : answers.amount ?? 2; },
       requestChatRoll: request => { requests.chat.push(request); return answers.chat ?? true; },

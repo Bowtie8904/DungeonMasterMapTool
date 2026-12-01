@@ -323,6 +323,10 @@ public final class HostEvaluator {
                     arity(node, 1, 1);
                     return queries.hasFeature(string(args.get(0)));
                 }
+                case "hasSheetFeature" -> {
+                    arity(node, 1, 1);
+                    return queries.hasSheetFeature(string(args.get(0)));
+                }
                 case "hasEffect" -> {
                     arity(node, 1, 1);
                     return queries.hasEffect(string(args.get(0)));

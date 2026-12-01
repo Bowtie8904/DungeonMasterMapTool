@@ -63,7 +63,12 @@ async function play(c: Sheet, how: Play) {
     select.value = trait;
     await select.dispatch('change');
   }
-  if (how.experience) { const select = dialog.querySelector('select')!; select.value = '0'; await select.dispatch('change'); }
+  if (how.experience) {
+    // The Experience control is the select that lists the sheet's Experiences, not a trait choice of an option row.
+    const select = dialog.querySelectorAll('select').find(candidate => candidate.querySelectorAll('option').some(option => option.text().startsWith('Trail')))!;
+    select.value = '0';
+    await select.dispatch('change');
+  }
   if (how.advantage) await dialog.buttons().find(button => button.text().startsWith('Advantage'))!.click();
   await settle();
   const preview = dialog.querySelectorAll('div.muted').map(node => node.text()).find(text => /Modifier/.test(text));
@@ -103,7 +108,10 @@ describe('D2-a rollTrait on the real attack dialog', () => {
       results.push(await play(c, { choices: { 'Versatile Fighter': 'Finesse' }, ...how }));
     }
     expect(results[1]).toEqual(results[0]);
-    expect((results[0] as { request?: unknown }).request).toBeDefined();
+    const labels = (results[0] as { request: { contributions: string[][] } }).request.contributions.map(part => part[0]);
+    expect(labels.some(label => label.startsWith('Finesse trait')), 'the swapped trait is rolled').toBe(true);
+    expect(labels.some(label => label.startsWith('Experience - Trail')), 'Experience applies').toBe(!!how.experience);
+    expect(labels.includes('Advantage'), 'advantage applies').toBe(!!how.advantage);
   });
 
   it.each([

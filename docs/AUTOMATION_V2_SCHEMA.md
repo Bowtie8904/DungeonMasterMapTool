@@ -428,7 +428,7 @@ Functions are `min`/`max` (2-16 numbers), `floor`/`ceil`/`abs` (one number), `cl
 `count(array)`, `contains(array, element)`, `sum(number[])`, `minOf(number[], fallback)`,
 `maxOf(number[], fallback)`, `anyOf(boolean[])`, `allOf(boolean[])`, `first(array)`, `at(array,index)`,
 `present(optional)`, `coalesce(optional,fallback)`, `entityStat(entity,key)`, `equipped(kind,id)`,
-`hasCard(id)`, `inLoadout(id)`, `hasFeature(name)`, `hasEffect(key)`, `loadoutCount(domain)`,
+`hasCard(id)`, `inLoadout(id)`, `hasFeature(name)`, `hasSheetFeature(name)` (only the sheet's own feature list: no heritage, companion training or effect-granted feature), `hasEffect(key)`, `loadoutCount(domain)`,
 `cardCount(domain)`, `weaponDie(slot)` and `lower(string)` (locale-independent lowercase, for case-insensitive comparisons).
 `weaponDie("primary" | "secondary")` is the number of sides of the first damage die of the active weapon in that slot (replacement weapons of effects included), or 0 when the slot is empty or its damage has no die; the slot must be a literal.
 `equipped` accepts `weapons`, `armor` or `items` and either one argument
@@ -461,7 +461,7 @@ the transaction boundary in `AUTOMATION_V2.md`), so it supports a subset of the 
 
 - All literals and operators (`!`, unary `-`/`+`, `&&`, `||`, `==`, `!=`, `+`, `-`, `*`, `/`, `%`, `<`, `<=`, `>`,
   `>=`, `?:`) and the functions `min`, `max`, `floor`, `ceil`, `abs`, `clamp`, `lower`, `count`, `contains`, `sum`,
-  `anyOf`, `allOf`, `minOf`, `maxOf`, `first`, `at`, `present`, `coalesce` and the sheet queries `hasFeature`,
+  `anyOf`, `allOf`, `minOf`, `maxOf`, `first`, `at`, `present`, `coalesce` and the sheet queries `hasFeature`, `hasSheetFeature`,
   `hasEffect`, `hasCard`, `inLoadout`, `equipped`, `weaponDie`, `loadoutCount`, `cardCount`.
 - The roots `actor` (field reads only), `source`, `gm`, `character`, `params`, `resources`, `state`, `modes`,
   `results` and `locals`. Values are numbers, booleans, strings, arrays, records and optionals; the caller supplies
@@ -734,7 +734,7 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
   `requiresEffect` ("Required effect is not active"), `excludesEffect` ("Effect is already active"), `requiresResource`
   ("Requires <label>") and `resourceEmpty` ("Only while <label> is empty"); on roll options only `minimumHope` and
   `requiresZeroHope`; on roll triggers `minimumHope`, `requiresZeroHope`, `requiresFeature`, `excludesFeature` and
-  `excludesEffect`. Hidden: everything else, and `requiresFeature` on a sheet action or roll option. An action's own
+  `excludesEffect`. Hidden: everything else, and `requiresFeature` on a sheet action or roll option. A sheet action's `requiresFeature` condition reads `hasSheetFeature`, because v1 hides the button unless the sheet's own feature list names the feature; options and triggers read `hasFeature`. An action's own
   `selectAmount` shortfall is still reported by its dry run after these checks.
 - `selectAmount`, `resourceRoll`, `actionRoll`, `sendRoll` and `timing` on a roll option, and `timing` on a roll trigger,
   do nothing in v1 beyond `actionBlocker`, which shows the row disabled with a message: `Not enough <resource>` while the

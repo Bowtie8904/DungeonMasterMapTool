@@ -558,6 +558,8 @@ async function rollViews(ctx: RuntimeContext, sources: readonly RuntimeSource[],
       if (phase === 'before' && !DUALITY_KINDS.has(roll.kind) && rule.steps.length
         && rule.steps.every(step => DUALITY_ONLY.has(step.type))) continue;
       const view = await rollRuleView(ctx, source, rule, { roll }, labels(source), initial);
+      // v1 leaves an after-roll trigger with no uses left off the chat card; before-roll rows stay, disabled, with the reason.
+      if (view && phase === 'after' && view.counter && view.counter.left <= 0) continue;
       if (view) views.push(hidden ? { ...view, hidden } : view);
     }
   return views;

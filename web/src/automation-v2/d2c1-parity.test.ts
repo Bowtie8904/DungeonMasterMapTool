@@ -110,7 +110,7 @@ const hero: ActorSnapshot = { id: 'hero', name: 'Hero', level: 5, tier: 3, base:
 function chatContext(requests: ChatRollRequest[], answer: boolean | 'cancel' = true, interactions = true): RuntimeContext {
   const state: WorkflowState = { actors: { hero: structuredClone(hero) }, fear: { value: 0, max: 12 }, sources: {}, quantities: {} };
   return { actor: 'hero', character: { class: 'Wizard', subclass: '', ancestries: [], community: '' }, state,
-    queries: { hasFeature: () => false, hasCard: () => false, inLoadout: () => false, equipped: () => false, loadoutCount: () => 0, cardCount: () => 0, weaponDie: () => 0 },
+    queries: { hasFeature: () => false, hasSheetFeature: () => false, hasCard: () => false, inLoadout: () => false, equipped: () => false, loadoutCount: () => 0, cardCount: () => 0, weaponDie: () => 0 },
     ...interactions && { interactions: { requestChatRoll: request => { requests.push(request); return answer === 'cancel' ? Symbol.for('x') as never : answer; } } } };
 }
 

@@ -602,7 +602,8 @@ class SourceConverter {
       else conditions.push(when);
     };
     for (const [key, fn, negate, rank, message] of [
-      ['requiresFeature', 'hasFeature', false, 50, 'Required feature is not available'],
+      // v1 hides a sheet action unless the sheet's own feature list names the feature (view.ts); everything else reads hasFeature.
+      ['requiresFeature', kind === 'action' ? 'hasSheetFeature' : 'hasFeature', false, 50, 'Required feature is not available'],
       ['excludesFeature', 'hasFeature', true, 60, 'This option has been replaced by another feature'],
       ['requiresEffect', 'hasEffect', false, 100, 'Required effect is not active'],
       ['excludesEffect', 'hasEffect', true, 110, 'Effect is already active'],

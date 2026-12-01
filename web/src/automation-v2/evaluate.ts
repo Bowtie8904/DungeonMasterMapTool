@@ -77,6 +77,8 @@ export interface ActorSnapshot {
 /** Character queries of the acting actor. Domain counts are case-insensitive. */
 export interface CharacterQueries {
   hasFeature(name: string): boolean;
+  /** A feature of the sheet's own feature list only: no heritage, companion training or effect-granted feature. */
+  hasSheetFeature(name: string): boolean;
   hasEffect(key: string): boolean;
   hasCard(id: string): boolean;
   inLoadout(id: string): boolean;
@@ -318,6 +320,7 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
           return Math.min(high, Math.max(low, subject));
         }
         case 'hasFeature': arity(1); return env.queries.hasFeature(string(args[0]));
+        case 'hasSheetFeature': arity(1); return env.queries.hasSheetFeature(string(args[0]));
         case 'hasEffect': arity(1); return env.queries.hasEffect(string(args[0]));
         case 'hasCard': arity(1); return env.queries.hasCard(string(args[0]));
         case 'inLoadout': arity(1); return env.queries.inLoadout(string(args[0]));

@@ -12,12 +12,15 @@ import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
 import { actionBlocker, availableRollTriggers, type Automation, type RollTrigger } from './engine';
 import { postedRoll } from './v2-sheet';
+import { rollButtons, type RollButtonHost } from './rollbuttons';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Sheet = ReturnType<typeof emptyCharacter>;
 type Apply = (c: Sheet) => void;
 interface State { label: string; apply: Apply; message: string | null }
-interface Gate { name: string; fields: Record<string, unknown>; extra?: Partial<Automation>; states: State[] }
+type Kind = 'action' | 'option' | 'trigger';
+/** `hides`: the kinds where v1 filters the row out when the gate fails (it is disabled otherwise). */
+interface Gate { name: string; fields: Record<string, unknown>; extra?: Partial<Automation>; hides: Kind[]; states: State[] }
 
 const converted = (automation: Automation, category: Category = 'classes'): Automation =>
   convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
@@ -26,26 +29,29 @@ const converted = (automation: Automation, category: Category = 'classes'): Auto
 const effect = (name: string) => ({ id: `e-${name}`, name, kind: 'buff' as const, until: 'manual' as const });
 const POOL = { resources: [{ id: 'charge', label: 'Charge', initial: 0, max: 3 }] };
 const GATES: Gate[] = [
-  { name: 'requiresZeroHope', fields: { requiresZeroHope: true }, states: [
+  { name: 'requiresZeroHope', fields: { requiresZeroHope: true }, hides: [], states: [
     { label: 'Hope', apply: c => { c.hope.on = 2; }, message: 'Requires zero Hope' }, { label: 'no Hope', apply: c => { c.hope.on = 0; }, message: null }] },
-  { name: 'minimumHope', fields: { minimumHope: 2 }, states: [
+  { name: 'minimumHope', fields: { minimumHope: 2 }, hides: [], states: [
     { label: 'one Hope', apply: c => { c.hope.on = 1; }, message: 'Not enough Hope' }, { label: 'two Hope', apply: c => { c.hope.on = 2; }, message: null }] },
-  { name: 'loadoutDomain', fields: { loadoutDomain: { domain: 'Blade', min: 1 } }, states: [
+  { name: 'loadoutDomain', fields: { loadoutDomain: { domain: 'Blade', min: 1 } }, hides: ['option', 'trigger'], states: [
     { label: 'no card', apply: () => undefined, message: 'Requires more matching domain cards in the active loadout' },
     { label: 'a Blade card', apply: c => { c.loadout = [{ name: 'Slash', level: 1, domain: 'Blade', type: 'Ability', recall: 0, text: '' }]; }, message: null }] },
-  { name: 'excludesFeature', fields: { excludesFeature: 'Rival' }, states: [
+  { name: 'requiresFeature', fields: { requiresFeature: 'Needed' }, hides: ['action', 'option'], states: [
+    { label: 'missing', apply: () => undefined, message: 'Required feature is not available' },
+    { label: 'present', apply: c => { c.features.push({ source: 'Class', name: 'Needed', text: '' }); }, message: null }] },
+  { name: 'excludesFeature', fields: { excludesFeature: 'Rival' }, hides: ['option'], states: [
     { label: 'rival present', apply: c => { c.features.push({ source: 'Class', name: 'Rival', text: '' }); }, message: 'This option has been replaced by another feature' },
     { label: 'no rival', apply: () => undefined, message: null }] },
-  { name: 'requiresEffect', fields: { requiresEffect: 'Focus' }, states: [
+  { name: 'requiresEffect', fields: { requiresEffect: 'Focus' }, hides: ['option', 'trigger'], states: [
     { label: 'no effect', apply: () => undefined, message: 'Required effect is not active' },
     { label: 'effect', apply: c => { c.effects.push(effect('Focus')); }, message: null }] },
-  { name: 'excludesEffect', fields: { excludesEffect: 'Dazed' }, states: [
+  { name: 'excludesEffect', fields: { excludesEffect: 'Dazed' }, hides: ['option'], states: [
     { label: 'effect', apply: c => { c.effects.push(effect('Dazed')); }, message: 'Effect is already active' },
     { label: 'no effect', apply: () => undefined, message: null }] },
-  { name: 'requiresResource', fields: { requiresResource: 'charge' }, extra: POOL, states: [
+  { name: 'requiresResource', fields: { requiresResource: 'charge' }, extra: POOL, hides: ['option', 'trigger'], states: [
     { label: 'empty', apply: c => { c.resources = { charge: 0 }; }, message: 'Requires Charge' },
     { label: 'charged', apply: c => { c.resources = { charge: 2 }; }, message: null }] },
-  { name: 'resourceEmpty', fields: { resourceEmpty: 'charge' }, extra: POOL, states: [
+  { name: 'resourceEmpty', fields: { resourceEmpty: 'charge' }, extra: POOL, hides: ['option', 'trigger'], states: [
     { label: 'charged', apply: c => { c.resources = { charge: 2 }; }, message: 'Only while Charge is empty' },
     { label: 'empty', apply: c => { c.resources = { charge: 0 }; }, message: null }] },
 ];
@@ -82,10 +88,11 @@ describe('D2-a gates on sheet actions: disabled with the same message', () => {
       const c = sheet(withAction(gate.fields, gate.extra), version, state.apply);
       const ui = render(c);
       await settle();
-      const button = ui.root.buttons().find(candidate => candidate.text().startsWith('Use Ward'))!;
-      seen.push({ disabled: button.disabled, title: button.title });
-      expect(button.disabled, `v${version}`).toBe(state.message !== null);
-      if (state.message !== null) expect(button.title, `v${version}`).toContain(state.message);
+      const button = ui.root.buttons().find(candidate => candidate.text().startsWith('Use Ward'));
+      if (state.message !== null && gate.hides.includes('action')) { expect(button, `v${version} hides`).toBeUndefined(); seen.push(null); continue; }
+      seen.push({ disabled: button!.disabled, title: button!.title });
+      expect(button!.disabled, `v${version}`).toBe(state.message !== null);
+      if (state.message !== null) expect(button!.title, `v${version}`).toContain(state.message);
     }
     expect(seen[1]).toEqual(seen[0]);
   });
@@ -123,16 +130,22 @@ describe('D2-a gates on sheet actions: disabled with the same message', () => {
     expect(seen[1]).toEqual(seen[0]);
   });
 
-  it('keeps requiresFeature as a hiding gate on a sheet action, as v1 filters the button', async () => {
-    const seen: unknown[] = [];
-    for (const version of [1, 2] as const) {
-      installFakeDom();
-      const c = sheet(withAction({ requiresFeature: 'Missing' }), version, () => undefined);
-      const ui = render(c);
-      await settle();
-      seen.push(ui.root.buttons().some(candidate => candidate.text().startsWith('Use Ward')));
+  it('hides an action whose requiresFeature is only a heritage feature, as v1 reads the sheet feature list alone', async () => {
+    for (const where of ['heritage', 'features', 'both'] as const) {
+      const seen: unknown[] = [];
+      for (const version of [1, 2] as const) {
+        installFakeDom();
+        const c = sheet(withAction({ requiresFeature: 'Lineage' }), version, sheetCharacter => {
+          if (where !== 'features') sheetCharacter.heritage = [{ source: 'Ancestry', name: 'Lineage', text: '' }];
+          if (where !== 'heritage') sheetCharacter.features.push({ source: 'Class', name: 'Lineage', text: '' });
+        });
+        const ui = render(c);
+        await settle();
+        seen.push(ui.root.buttons().some(candidate => candidate.text().startsWith('Use Ward')));
+      }
+      expect(seen[1], where).toEqual(seen[0]);
+      expect(seen[0], where).toBe(where !== 'heritage');
     }
-    expect(seen).toEqual([false, false]);
   });
 });
 
@@ -154,8 +167,8 @@ const withOption = (fields: Record<string, unknown>, extra: Partial<Automation> 
 
 describe('D2-a gates on roll options', () => {
   it.each(GATES.flatMap(gate => gate.states.map(state => [gate.name, state.label, gate, state] as const)))('%s: %s', async (_n, _l, gate, state) => {
-    // v1 filters every gate but the Hope ones out of an option list, so a failing one leaves no row; Hope gates leave a disabled row.
-    const disables = gate.name === 'minimumHope' || gate.name === 'requiresZeroHope';
+    // v1 filters most gates out of an option list (no row); the Hope gates leave a disabled row.
+    const disables = !gate.hides.includes('option');
     const seen: unknown[] = [];
     for (const version of [1, 2] as const) {
       const { rows } = await optionRows(withOption(gate.fields, gate.extra), version, state.apply);
@@ -184,7 +197,7 @@ const POSTED: RollMessage = { id: 1, ts: 1, fromId: 'me', from: 'Hero', kind: 'd
 describe('D2-a gates on roll triggers', () => {
   it.each(GATES.flatMap(gate => gate.states.map(state => [gate.name, state.label, gate, state] as const)))('%s: %s', async (_n, _l, gate, state) => {
     // v1 filters loadoutDomain, requiresEffect, requiresResource and resourceEmpty out of the trigger list and only disables the rest.
-    const hides = ['loadoutDomain', 'requiresEffect', 'requiresResource', 'resourceEmpty'].includes(gate.name);
+    const hides = gate.hides.includes('trigger');
     const trigger = { id: 't', label: 'React', on: 'attack' as const, ...gate.fields } as unknown as RollTrigger;
     const auto = { ...gate.extra, rollTriggers: [trigger] } as Automation;
     const v1 = sheet(auto, 1, state.apply);
@@ -202,5 +215,91 @@ describe('D2-a gates on roll triggers', () => {
     const button = rollTriggerButton(views[0], async () => undefined) as unknown as FakeElement;
     expect(button.disabled).toBe(state.message !== null);
     if (state.message !== null) expect(button.title).toContain(state.message);
+  });
+});
+
+let rollCounter = 100;
+/** The after-roll button of the rolled actor's sheet as the chat card renders it: v1 through rollButtons, v2 through the sheet bus. */
+async function renderedTrigger(auto: Automation, version: 1 | 2, apply: Apply) {
+  // The chat card caches its buttons per roll, so every render is a roll of its own.
+  const message: RollMessage = { ...POSTED, id: ++rollCounter, actorId: 'actor-b', fromId: 'player-b' };
+  const c = sheet(auto, version, apply);
+  if (version === 1) {
+    installFakeDom();
+    const host: RollButtonHost = { actorIds: () => ['actor-b'], playerId: 'player-b', targetActors: () => [],
+      sheet: async () => ({ character: c, bus: new SheetBus(), save: Object.assign(() => undefined, { flush: async () => undefined }) }),
+      send: () => true, log: () => undefined, toast: () => undefined };
+    const box = rollButtons(message, host) as unknown as FakeElement;
+    await settle();
+    const button = box.querySelectorAll('button')[0];
+    return button && { disabled: button.disabled, detail: `${button.title} ${button.getAttribute('data-chat-action-detail') ?? ''}` };
+  }
+  installFakeDom();
+  const bus = new SheetBus();
+  renderSheetView({ character: c, bus, onRoll: () => true, onV2Commit: async () => true });
+  await settle();
+  const [action] = await bus.v2RollActions!(message);
+  const button = action && (action.element as unknown as FakeElement).querySelectorAll('button')[0];
+  return button && { disabled: button.disabled, detail: button.title };
+}
+
+describe('D2-a rendered chat trigger buttons', () => {
+  it.each(GATES.flatMap(gate => gate.states.map(state => [gate.name, state.label, gate, state] as const)))('%s: %s', async (_n, _l, gate, state) => {
+    const trigger = { id: 't', label: 'React', on: 'attack' as const, ...gate.fields } as unknown as RollTrigger;
+    const auto = { ...gate.extra, rollTriggers: [trigger] } as Automation;
+    const v1 = await renderedTrigger(auto, 1, state.apply);
+    const v2 = await renderedTrigger(auto, 2, state.apply);
+    if (state.message !== null && gate.hides.includes('trigger')) { expect(v1).toBeUndefined(); expect(v2).toBeUndefined(); return; }
+    expect(v1, 'v1 renders a button').toBeDefined();
+    expect(v2, 'v2 renders a button').toBeDefined();
+    expect(v2!.disabled).toBe(v1!.disabled);
+    expect(v1!.disabled).toBe(state.message !== null);
+    if (state.message !== null) { expect(v1!.detail).toContain(state.message); expect(v2!.detail).toContain(state.message); }
+  });
+});
+
+describe('D2-a gate order against uses and costs', () => {
+  const used = (c: Sheet) => { c.usage['feat:Ward'] = { used: 1, per: 'longRest' }; };
+  const SOURCE_USES = { uses: { max: 1, per: 'longRest' as const } };
+
+  it('options: the Hope gate outranks a used-up source limit, and the limit shows once the gate passes', async () => {
+    for (const [hope, message] of [[1, 'Not enough Hope'], [3, 'No uses left until a rest']] as const) {
+      const seen: unknown[] = [];
+      for (const version of [1, 2] as const) {
+        const { rows } = await optionRows(withOption({ minimumHope: 2 }, SOURCE_USES), version, c => { c.hope.on = hope; used(c); });
+        seen.push(rows);
+        expect(rows[0].message, `v${version}`).toBe(message);
+      }
+      expect(seen[1]).toEqual(seen[0]);
+    }
+  });
+
+  it('options: the Hope gate outranks an unpayable cost, and the cost shows once the gate passes', async () => {
+    for (const [hope, message] of [[1, 'Not enough Hope'], [3, 'Not enough free STRESS']] as const) {
+      const seen: unknown[] = [];
+      for (const version of [1, 2] as const) {
+        const { rows } = await optionRows(withOption({ ...hope === 1 ? { requiresZeroHope: true } : { minimumHope: 2 }, cost: { stress: 9 } }), version, c => { c.hope.on = hope === 1 ? 1 : 3; });
+        seen.push(rows);
+        expect(rows[0].message, `v${version}`).toBe(hope === 1 ? 'Requires zero Hope' : message);
+      }
+      expect(seen[1]).toEqual(seen[0]);
+    }
+  });
+
+  it('triggers: a gate outranks both a used-up limit and an unpayable cost, as in v1 (a used-up trigger is hidden in v1)', async () => {
+    for (const hope of [1, 3]) {
+      const trigger = { id: 't', label: 'React', on: 'attack' as const, minimumHope: 2, cost: { stress: 9 } };
+      const auto = { rollTriggers: [trigger] } as unknown as Automation;
+      const v1 = await renderedTrigger(auto, 1, c => { c.hope.on = hope; });
+      const v2 = await renderedTrigger(auto, 2, c => { c.hope.on = hope; });
+      expect(v2!.disabled).toBe(v1!.disabled);
+      expect(v1!.detail).toContain(hope === 1 ? 'Not enough Hope' : 'Not enough free STRESS');
+      expect(v2!.detail).toContain(hope === 1 ? 'Not enough Hope' : 'Not enough free STRESS');
+    }
+    const limited = { ...SOURCE_USES, rollTriggers: [{ id: 't', label: 'React', on: 'attack' as const, minimumHope: 2 }] } as unknown as Automation;
+    const v1 = await renderedTrigger(limited, 1, c => { c.hope.on = 1; used(c); });
+    const v2 = await renderedTrigger(limited, 2, c => { c.hope.on = 1; used(c); });
+    expect(v1).toBeUndefined();
+    expect(v2).toBeUndefined();
   });
 });
