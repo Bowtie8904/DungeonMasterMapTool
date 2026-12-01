@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
+import { convertV1Catalog, withOptionTables } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { runRule } from '../automation-v2/runtime';
 import { rollTriggerViews, type V2CommitRequest } from '../automation-v2/surfaces';
@@ -15,8 +15,9 @@ import { postedRoll } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 function converted(automation: Automation, category: Category = 'classes'): Automation {
-  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
-    entries: [{ id: 'ward', name: 'Ward', automation }] }).entries[0].automation as unknown as Automation;
+  // Option tables stay behind withOptionTables until F1 routes them through the post-send commit path.
+  return withOptionTables(() => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
+    entries: [{ id: 'ward', name: 'Ward', automation }] })).entries[0].automation as unknown as Automation;
 }
 
 function character(automation: Automation, version: 1 | 2) {

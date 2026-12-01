@@ -621,7 +621,7 @@ const withoutAttribution = ({ convertedBy: _, ...mapping }: FieldMapping): Field
 /** Concrete blockers for inherited action-only fields, from v1 applyRollOptions/runAction and the chat trigger path. */
 const INHERITED_ACTION_NOTES: Record<string, Record<string, string>> = {
   RollOption: {
-    table: 'Delivered by D2: v1 rolls the table once, in commitRollOptions after a successful send. v2 rolls it while staging, before the commit and the send, so the roll dialog keeps the first faces of every staged option and any re-stage (declined or failed commit, retried send) replays them; a retry never produces a new outcome. Inside a requested roll the staged table operation blocks the send, as for any state-changing option.',
+    table: 'v1 rolls the table once after a successful send; v2 must roll it inside the post-send commit path (F1) and reveal nothing before the send. The staged implementation and replay in v2-sheet.ts remain but are unreachable until F1.',
     costConditions: 'Delivered by D2: v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled; the converted spends snapshot the conditioned amounts and the roll row keeps previewing the base cost through spend.preview.',
     selectAmount: 'Partly delivered by D2: only sheet action buttons open the amount dialog, but actionBlocker disables the option row while the resource is below min (default 1). min 0 or lower converts as a proven no-op; the default and every min above 0 reject, because v2 hides rows instead of disabling them. Converts fully once D2-a adds a disabled-row presentation with a blocker message.',
     confirm: 'Documented no-op delivered by D2: only sheet action buttons confirm, so v1 ignores it on a roll option and the conversion adds no confirmation.',
@@ -657,7 +657,9 @@ export const OVERRIDES: Readonly<Record<string, FieldMapping>> = (() => {
     for (const key of ['table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions']) {
       const inherited = withoutAttribution(INVENTORY[`ActionDef.${key}`]);
       const partial = ['selectAmount', 'actionRoll'].includes(key);
-      result[`${type}.${key}`] = type === 'RollOption' && partial
+      result[`${type}.${key}`] = type === 'RollOption' && key === 'table'
+        ? { ...inherited, converts: false, owner: 'F', note: INHERITED_ACTION_NOTES[type][key] }
+        : type === 'RollOption' && partial
         ? { ...inherited, converts: false, owner: 'D', note: INHERITED_ACTION_NOTES[type][key] }
         : type === 'RollOption'
         ? d2({ ...inherited, converts: true, owner: 'A2', note: INHERITED_ACTION_NOTES[type][key] })

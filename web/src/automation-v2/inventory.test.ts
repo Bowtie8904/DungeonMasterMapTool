@@ -204,7 +204,7 @@ describe('v1 inventory vocabulary', () => {
     expect(remaining.map(([key]) => key)).toContain('EffectDef.unique');
     expect(remaining.map(([key]) => key)).toContain('RollOption.maximizeDie');
     expect(remaining.every(([, mapping]) => !mapping.converts && !!mapping.note)).toBe(true);
-    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F')).toHaveLength(8);
+    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F')).toHaveLength(9);
   });
 
   it('assigns finished task A2 exactly the fields that convert', () => {
@@ -224,7 +224,7 @@ describe('v1 inventory vocabulary', () => {
     expect(INVENTORY['ActionDef.costConditions'].note).toMatch(/D2/);
     expect(everyMapping.filter(([key, mapping]) => mapping.convertedBy && !key.startsWith('ActionDef.')
       && !key.startsWith('RollOption.') && !key.startsWith('RollTrigger.') && !key.startsWith('Automation.'))).toEqual([]);
-    expect(['RollOption.table', 'RollOption.costConditions', 'RollOption.chatOnly', 'RollTrigger.chatOnly']
+    expect(['RollOption.costConditions', 'RollOption.chatOnly', 'RollTrigger.chatOnly']
       .filter(key => OVERRIDES[key].convertedBy !== 'D')).toEqual([]);
     for (const key of ['RollTrigger.costConditions', 'RestBenefit.costConditions'])
       expect(OVERRIDES[key].convertedBy, key).toBeUndefined();
