@@ -147,6 +147,7 @@ export type Step =
       /** A damage roll of this type; `bonus` is a flat amount added after the dice; `spent` names what paid for the dice. */
       damage?: 'magic' | 'physical'; bonus?: NumberValue; spent?: string }
   | { type: 'require'; when: BooleanValue; unavailable: string }
+  | { type: 'requestDamage'; dice: Dice; damageType?: 'physical' | 'magic'; fixed?: boolean; extraDice?: number; spellcastCount?: boolean }
   | { type: 'table'; dice: Dice; outcomes: TableOutcome[]; as?: string }
   | { type: 'requestRoll'; trait?: string | Expression; attack?: boolean; reaction?: boolean;
       difficulty?: NumberValue; action?: string; as: string }

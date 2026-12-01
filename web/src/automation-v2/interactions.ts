@@ -3,12 +3,15 @@
 
 import { noticeDialog } from '../dialogs';
 import { el } from '../login';
-import { CANCELLED, type ChatRollRequest, type Interactions, type RollRequest } from './runtime';
-import type { V2Commit } from './surfaces';
+import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type RollRequest } from './runtime';
+import type { CostPart, V2Commit } from './surfaces';
 import { amountDialog, reportView, selectionDialog } from './widgets';
 
 export const ROLL_REQUEST_UNAVAILABLE = 'Rolls requested by automation v2 rules are not available yet. Nothing was applied.';
 export const COMMIT_UNAVAILABLE = 'Applying automation v2 results is not available yet. Nothing was applied or spent.';
+
+/** What a damage dialog needs to know about the action it belongs to, re-read on demand because the sheet changes while the dialog is open. */
+export interface DamagePending { check(): Promise<{ cost: CostPart[]; blocker?: string }> }
 
 export interface DialogInteractionOptions {
   /** Dialog title, usually the action label. */
@@ -29,6 +32,13 @@ export interface DialogInteractionOptions {
    * in-app notice and cancel the run. The roller reports an unsent roll itself.
    */
   performChatRoll?: (request: ChatRollRequest, rollSource?: import('../protocol').RollSource, sourceLabel?: string) => Promise<boolean>;
+  /**
+   * Opens the damage dialog of a damage request and resolves whether its roll was sent; `pending` gives the rule's current cost and blocker.
+   * Without it, such requests show an in-app notice and cancel the run.
+   */
+  performDamage?: (request: DamageRequest, rollSource: import('../protocol').RollSource | undefined, sourceLabel: string | undefined, pending: DamagePending) => Promise<boolean>;
+  /** Cost and blocker of the running rule, handed to `performDamage`. */
+  pending?: DamagePending;
 }
 
 /** Runtime interactions shown as themed in-app dialogs. */
@@ -55,6 +65,13 @@ export function dialogInteractions(options: DialogInteractionOptions): Interacti
         return CANCELLED;
       }
       return await options.performChatRoll(request, options.rollSource, options.sourceLabel) || CANCELLED;
+    },
+    requestDamage: async request => {
+      if (!options.performDamage || !options.pending) {
+        await noticeDialog(ROLL_REQUEST_UNAVAILABLE, options.title);
+        return CANCELLED;
+      }
+      return await options.performDamage(request, options.rollSource, options.sourceLabel, options.pending) || CANCELLED;
     },
   };
 }

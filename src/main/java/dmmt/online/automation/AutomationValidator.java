@@ -688,6 +688,18 @@ final class AutomationValidator {
                     if (!step.get("unavailable").isTextual() || Js.trim(step.get("unavailable").textValue()).isEmpty())
                         throw reject(at + "/unavailable", "value", "unavailable must be a nonblank message");
                 }
+                case "requestDamage" -> {
+                    if ("roll".equals(type(context.trigger())) && "before".equals(text(context.trigger(), "phase")))
+                        throw reject(at, "context", "requestDamage cannot run in a before-roll rule");
+                    JsonNode damageDice = step.get("dice");
+                    JsonNode damageCount = damageDice.get("count");
+                    if (Js.isNumber(damageCount) && !wholeIn(damageCount, 0, 1000))
+                        throw reject(at + "/dice", "bounds", "requestDamage dice must be literal whole numbers: 0-1000 dice, 2-1000 sides and a bonus within 1000");
+                    if (!Js.isNumber(damageCount)) value(damageCount, at + "/dice/count", context, NUMBER);
+                    if (!wholeIn(damageDice.get("sides"), 2, 1000)
+                            || present(damageDice, "bonus") && !wholeIn(damageDice.get("bonus"), -1000, 1000))
+                        throw reject(at + "/dice", "bounds", "requestDamage dice must be literal whole numbers: 0-1000 dice, 2-1000 sides and a bonus within 1000");
+                }
                 case "table" -> {
                     dice(step.get("dice"), at + "/dice", context);
                     List<double[]> ranges = new ArrayList<>();

@@ -71,7 +71,7 @@ describe('D2-c2 resource roll conversion', () => {
     const requests = { amounts: [] as AmountRequest[], chat: [] as ChatRollRequest[] };
     const result = await runRule(context(requests, { amount: 3 }), source(converted), 'action-go');
     expect(result.status).toBe('completed');
-    expect(requests.amounts).toEqual([{ prompt: 'Hope to spend', min: 1, max: 4, submit: 'Spend Hope and roll' }]);
+    expect(requests.amounts).toEqual([{ prompt: 'Hope to spend', min: 1, max: 4, as: 'amount', submit: 'Spend Hope and roll' }]);
     expect(requests.chat).toEqual([{ label: 'Roar', count: 3, sides: 6, spent: 'Hope', damage: 'magic', bonus: 3, origin: { source: 'src-1', rule: 'action-go' } }]);
     const operations = result.status === 'completed' ? result.operations.map(operation => operation.type) : [];
     expect(operations).toEqual(['requestChatRoll', 'spend']);

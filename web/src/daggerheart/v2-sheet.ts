@@ -11,12 +11,12 @@ import { el } from '../login';
 import type { RollContribution, RollMessage, RollSource } from '../protocol';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { RollData, RollDie } from '../automation-v2/evaluate';
-import { dialogInteractions, unavailableCommit } from '../automation-v2/interactions';
+import { dialogInteractions, unavailableCommit, type DamagePending } from '../automation-v2/interactions';
 import { rollEventData } from '../automation-v2/roll-event';
-import { collectPassive, cryptoDie, runRule, type ChatRollRequest, type Interactions, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
+import { collectPassive, cryptoDie, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
   type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, rollModifierParts, rollModifierValues,
-  outgoingDamageSettings, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleCost, ruleRollTitle, runAndCommit, sourceView,
+  outgoingDamageSettings, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, sourceView,
   type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun } from '../automation-v2/surfaces';
 import type { Rule, Step } from '../automation-v2/schema';
@@ -51,6 +51,11 @@ export interface V2SheetOptions {
    * label. Without it, such rolls show a notice and cancel the run.
    */
   performChatRoll?: (request: ChatRollRequest, rollSource?: RollSource, sourceLabel?: string) => Promise<boolean>;
+  /**
+   * Opens the damage dialog of a rule's damage request and resolves whether the roll was sent; `pending` gives the rule's current cost
+   * and blocker. Without it, such requests show a notice and cancel the run.
+   */
+  performDamage?: (request: DamageRequest, rollSource: RollSource | undefined, sourceLabel: string | undefined, pending: DamagePending) => Promise<boolean>;
   /** Read-only sheets render v2 controls disabled and never run them. */
   readOnly?: () => boolean;
 }
@@ -66,9 +71,9 @@ function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly Runt
     } };
 }
 
-const interactionsFor = (opts: V2SheetOptions, title: string, rollTitle?: string, rollSource?: RollSource, sourceLabel?: string) =>
-  opts.interactions?.(title, rollTitle, rollSource) ?? dialogInteractions({ title, rollTitle, rollSource, sourceLabel,
-    performRoll: opts.performRoll, performChatRoll: opts.performChatRoll });
+const interactionsFor = (opts: V2SheetOptions, title: string, rollTitle?: string, rollSource?: RollSource, sourceLabel?: string, pending?: DamagePending) =>
+  opts.interactions?.(title, rollTitle, rollSource) ?? dialogInteractions({ title, rollTitle, rollSource, sourceLabel, pending,
+    performRoll: opts.performRoll, performChatRoll: opts.performChatRoll, performDamage: opts.performDamage });
 
 /** Resolves the v1 action-roll trait aliases using the active sheet and Beastform weapon. */
 export { selectedWeapon, sheetRollEvent, type SheetRollInput };
@@ -172,7 +177,25 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     if (!source || !latest) { show(`${rule.label ?? initial.name} changed. Try again.`); return; }
     const label = latest.label ?? source.name;
     const labels = sourceLabels(c, source);
-    const outcome = await runAndCommit(context(c, opts, all, interactionsFor(opts, label, ruleRollTitle(source, latest, labels), v2RollSource(c, source), input.label)), all, source, latest, labels,
+    // The cost and blocker a damage dialog enforces, read from the sheet as it is when asked.
+    const pending: DamagePending = { check: async () => {
+      const current = sheetSources(c).sources;
+      const now = current.find(item => item.key === source.key);
+      const rule = now?.automation.rules.find(item => item.id === latest.id);
+      if (!now || !rule) return { cost: [], blocker: `${label} changed. Try again.` };
+      const ctx = context(c, opts, current);
+      // The amount the player selected before the dialog opened scales the cost, as v1's selected-amount action does.
+      const lets: Step[] = [...amounts].map(([as, value]) => ({ type: 'let', as, value }));
+      return { cost: await ruleCost(ctx, now, rule, undefined, lets), blocker: await ruleBlocker(ctx, now, rule) };
+    } };
+    const amounts = new Map<string, number>();
+    const provided = interactionsFor(opts, label, ruleRollTitle(source, latest, labels), v2RollSource(c, source), input.label, pending);
+    const interactions: Interactions = { ...provided, ...provided.requestAmount && { requestAmount: async request => {
+      const answer = await provided.requestAmount!(request);
+      if (typeof answer === 'number' && request.as) amounts.set(request.as, answer);
+      return answer;
+    } } };
+    const outcome = await runAndCommit(context(c, opts, all, interactions), all, source, latest, labels,
       opts.commit ?? unavailableCommit, { confirm: text => confirmDialog(text, label) });
     if (outcome.status === 'applied' && !latest.presentation?.noReport)
       opts.onLog?.(formatActionReport({ ...outcome.request.runs[0].report, character: c.name }), input.rollSource ?? v2RollSource(c, source));

@@ -111,6 +111,8 @@ class SourceConverter {
   private sourceLimit = false;
   /** The action being converted runs on the host (`target`, `check` or `chatBenefits`) rather than as a browser self action. */
   private hostRun = false;
+  /** True while converting a source that has an attack action roll, which v1 pairs with the source's damage action. */
+  private attackRoll = false;
   private passiveStats = false;
 
   /** `counter`: the converted effect declares number state `counter`; `die`: its `@die` placeholders read the application-time bindings. */
@@ -288,6 +290,8 @@ class SourceConverter {
       array(input[key], `${path}/${key}`).forEach((modifier, i) =>
         result.rules.push(this.modifier(modifier, `${path}/${key}/${i}`, `${key}-${i}`)));
     }
+    this.attackRoll = ['actions', 'conditionalActions'].some(key => Array.isArray(input[key]) && (input[key] as unknown[]).some(action =>
+      isObject(action) && isObject(action.actionRoll) && action.actionRoll.attack === true));
     for (const key of ['actions', 'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers'] as const) {
       if (input[key] === undefined) continue;
       const kind = key.endsWith('Actions') || key === 'actions' ? 'action'
@@ -752,7 +756,7 @@ class SourceConverter {
 
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger'): Rule {
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
-      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice']
+      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -868,6 +872,12 @@ class SourceConverter {
     // v1 sends the roll (reading the sheet as it is) before it pays anything, so the step precedes every spend and use.
     if (kind === 'action' && input.sendRoll !== undefined) {
       rule.steps.push(this.sendRoll(input.sendRoll, `${path}/sendRoll`));
+    }
+    // v1 opens the damage dialog before it pays anything, like the sheet's sendRoll, and charges the action once the roll was sent.
+    if (kind === 'action' && input.damage !== undefined) {
+      rule.steps.push(this.damage(input, path));
+      // v1 logs no report for a damage action: the roll card in the chat is its record.
+      rule.presentation = { ...rule.presentation, noReport: true };
     }
     if (kind === 'action' && input.confirm !== undefined)
       rule.presentation = { ...rule.presentation, confirm: text(input.confirm, `${path}/confirm`, true) };
@@ -1191,6 +1201,38 @@ class SourceConverter {
    * v1 `sendRoll`: a plain roll `<count>[d<sides>[kh<keep>]]` whose count may be one of the @values v1 substituted before sending
    * (each clamped as v1 clamped it), added to the Evasion when `base` is set. The host rolls it, so no result is revealed.
    */
+  /**
+   * v1 `damage` on a sheet action: the sheet opens the damage dialog of a feature weapon built from it (view.ts openFeatureDamage) and
+   * charges the action once the roll was sent. The dialog rolls and posts the damage, so the result is revealed only by the send.
+   */
+  private damage(action: LegacyObject, path: string): Extract<Step, { type: 'requestDamage' }> {
+    const at = `${path}/damage`;
+    if (this.effectContext)
+      reject(at, 'v1-chat-damage', "v1 opens an effect action's damage from the chat roll button of the effect (by its name); the button cannot find a v2 effect yet");
+    if (action.actionRoll !== undefined)
+      reject(`${path}/actionRoll`, 'v1-ambiguous', 'v1 opens the damage dialog instead of rolling actionRoll; remove actionRoll or damage');
+    if (this.attackRoll)
+      reject(at, 'v1-chat-damage', "v1 passes this damage as the weapon of the source's attack roll and opens it again from that roll's chat damage button (by feature name); a requested v2 attack roll carries no weapon and the button cannot find a v2 source yet");
+    const input = object(action.damage, at, ['dice', 'fixed', 'extraDice', 'type', 'count']);
+    // v1 substitutes a source resource (@name before the die) with its current value, at least 0, when it opens the dialog.
+    const reference = typeof input.dice === 'string' ? /^@([A-Za-z_][\w-]*?)d(\d+)([+-]\d+)?$/.exec(input.dice.trim()) : null;
+    const dice: Dice = reference ? { ...this.dice(`1d${reference[2]}${reference[3] ?? ''}`, `${at}/dice`),
+      count: nonnegative(this.amount(`@${reference[1]}`, `${at}/dice`)) } : this.dice(input.dice, `${at}/dice`);
+    const step: Extract<Step, { type: 'requestDamage' }> = { type: 'requestDamage', dice };
+    if (input.fixed !== undefined && flag(input.fixed, `${at}/fixed`)) step.fixed = true;
+    if (input.type !== undefined) step.damageType = oneOf(input.type, ['physical', 'magic'], `${at}/type`);
+    if (input.count !== undefined) {
+      oneOf(input.count, ['spellcast'], `${at}/count`);
+      step.spellcastCount = true;
+    }
+    if (input.extraDice !== undefined) {
+      const extra = numeric(input.extraDice, `${at}/extraDice`);
+      if (!Number.isInteger(extra) || extra < 0 || extra > 1000) reject(`${at}/extraDice`, 'v1-bounds', 'extraDice must be a whole number from 0 to 1000');
+      if (extra > 0) step.extraDice = extra;
+    }
+    return step;
+  }
+
   private sendRoll(value: unknown, path: string): Extract<Step, { type: 'requestChatRoll' }> {
     const input = object(value, path, ['dice', 'base', 'label']);
     const label = text(input.label, `${path}/label`);
