@@ -353,6 +353,9 @@ final class AutomationValidator {
                 throw reject(path + "/trigger/defaultOn", "trigger", "defaultOn is only valid for optional choices");
         }
         if ("watch".equals(triggerType)) value(trigger.get("condition"), path + "/trigger/condition", context, BOOLEAN);
+        if (present(presentation, "noReport")
+                && (!presentation.get("noReport").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE) || !"action".equals(triggerType)))
+            throw reject(path + "/presentation/noReport", "presentation", "noReport must be true and only applies to action rules");
         if (present(presentation, "confirm") && !userInvoked(trigger))
             throw reject(path + "/presentation/confirm", "presentation", "Confirmation text only applies to user-invoked rules");
         boolean option = false;
@@ -666,6 +669,24 @@ final class AutomationValidator {
                         throw reject(at + "/keep", "bounds", "keep requires sides and must be a whole number from 1 to 1000");
                     if (present(step, "minimumCount") && !wholeIn(step.get("minimumCount"), 0, 1000))
                         throw reject(at + "/minimumCount", "bounds", "minimumCount must be a whole number from 0 to 1000");
+                    if (present(step, "damage") && !"magic".equals(step.get("damage").textValue()) && !"physical".equals(step.get("damage").textValue()))
+                        throw reject(at + "/damage", "value", "damage must be magic or physical");
+                    if (present(step, "bonus")) value(step.get("bonus"), at + "/bonus", context, NUMBER);
+                    if (present(step, "spent") && (!step.get("spent").isTextual() || Js.trim(step.get("spent").textValue()).isEmpty()))
+                        throw reject(at + "/spent", "value", "spent must be a nonblank label");
+                    if (present(step, "spent") && !present(step, "sides"))
+                        throw reject(at + "/sides", "value", "A spent roll requires sides");
+                    if (present(step, "spent") && (present(step, "keep") || present(step, "base")))
+                        throw reject(at + "/" + (present(step, "keep") ? "keep" : "base"), "value", "A spent roll cannot keep dice or add a base");
+                    if (!present(step, "spent") && (present(step, "damage") || present(step, "bonus")))
+                        throw reject(at + "/" + (present(step, "damage") ? "damage" : "bonus"), "value", "damage and bonus require spent");
+                    if (present(step, "bonus") && step.get("bonus").isNumber() && step.get("bonus").doubleValue() < 0)
+                        throw reject(at + "/bonus", "bounds", "bonus cannot be negative");
+                }
+                case "require" -> {
+                    value(step.get("when"), at + "/when", context, BOOLEAN);
+                    if (!step.get("unavailable").isTextual() || Js.trim(step.get("unavailable").textValue()).isEmpty())
+                        throw reject(at + "/unavailable", "value", "unavailable must be a nonblank message");
                 }
                 case "table" -> {
                     dice(step.get("dice"), at + "/dice", context);
@@ -696,6 +717,8 @@ final class AutomationValidator {
                     if (!inline && (present(step, "costSuffix") || present(step, "bonusSuffix") || present(step, "default")
                             || present(step, "initialFrom")))
                         throw reject(at, "presentation", "Amount preview and default settings require an inline control");
+                    if (present(step, "submit") && (!step.get("submit").isTextual() || Js.trim(step.get("submit").textValue()).isEmpty()))
+                        throw reject(at + "/submit", "value", "submit must be a nonblank label");
                     bounds(step, at, context, null, "Require min <= max");
                     output = NUMBER;
                 }
@@ -718,8 +741,11 @@ final class AutomationValidator {
                         throw reject(at + "/magic", "value", "magic must be true when present");
                     if (present(step, "maximizeDie") && !step.get("maximizeDie").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
                         throw reject(at + "/maximizeDie", "value", "maximizeDie must be true when present");
+                    if (present(step, "combo") && !step.get("combo").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
+                        throw reject(at + "/combo", "value", "combo must be true when present");
+                    if (present(step, "linkedDamage")) value(step.get("linkedDamage"), at + "/linkedDamage", context, NUMBER);
                     boolean any = false;
-                    for (String field : List.of("proficiency", "damageDie", "multiplier", "magic", "maximizeDie")) any |= present(step, field);
+                    for (String field : List.of("proficiency", "damageDie", "multiplier", "magic", "maximizeDie", "combo", "linkedDamage")) any |= present(step, field);
                     if (!any) throw reject(at, "value", "outgoingDamage requires at least one setting");
                 }
                 case "experienceRefund" -> {
