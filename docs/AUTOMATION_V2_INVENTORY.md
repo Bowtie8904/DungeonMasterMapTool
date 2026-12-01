@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 164 convert today, 332 do not (owners: D, F, G2, G3, H, I, J, K, L, L2, N, Q).
+Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 169 convert today, 327 do not (owners: D, F, G2, G3, H, I, J, K, L, L2, N, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -185,7 +185,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `spendFavor` | primitive | step:spend + step:resource | I | no | Warlock Favor. |
 | `menacingReach` | primitive | step:applyEffect | I | no | Warlock progression feature. |
 | `usesSource` | primitive | step:use | A2 | yes |  |
-| `magicOnly` | primitive | rule.condition + expr:event | D | no | D2 must supply the selected weapon/card damage context to generic action availability. |
+| `magicOnly` | primitive | rule.condition + expr:event | A2 (converted in D2) | yes | Roll options and triggers gate on event.roll.magic (magic damage or spell damage tags, or an own magic weapon). An option converts only on a damage roll, where every weapon (companion included) carries the magicdamage tag; plain actions reject it as inert. |
 | `channelRawPower` | primitive | step:applyEffect | I | no | Druid Channel: Raw Power effect. |
 | `chooseEffects` | primitive | step:choose + step:applyEffect | J | no | The selected effect definition participates in the Sorcerer/Mutagen effect workflow owned by J. |
 | `rollDicePool` | primitive | step:roll + step:setState | N | no | Rolls the persisted dice pool (Prayer Dice). |
@@ -268,7 +268,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `linkedDamageMultiplier` | primitive | step:damageRoll + expr:actor | D | no | D2 must carry quantity-scaled linked damage into the outgoing damage dialog. |
 | `allResourceDice` | primitive | step:damageRoll + expr:resource | D | no | D2 must bind an entire resource dice pool to the outgoing damage preview and payment. |
 | `advantageDie` | primitive | step:dualityDice | A2 | yes |  |
-| `magicDamage` | primitive | step:damageRoll | D | no | D2 must bind the outgoing damage type and magic tags to the generic damage dialog. |
+| `magicDamage` | primitive | step:outgoingDamage | A2 (converted in D2) | yes | A damage roll is labelled (magic) and tagged magicdamage; v1 ignores it on other rolls. |
 | `rerollBelow` | primitive | step:editDice | I | no | Shares the Slayer damage-reroll mechanism with rerollBelowProficiency (step:editDice); view.ts and the host already support it, so I migrates both together. |
 | `resourceMultiplier` | primitive | step:rollModifier + expr:resource | A2 (converted in D2) | yes |  |
 | `traitValue` | primitive | step:rollModifier + expr:actor | A2 | yes |  |
@@ -283,7 +283,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `rerollBelowProficiency` | primitive | step:editDice | I | no | Slayer Dice reroll. |
 | `exclusive` | primitive | rule.presentation.selectionGroup | A2 (converted in D2) | yes |  |
 | `combo` | primitive | step:rollModifier | D | no | D2 must carry the selected outgoing attack sequence and Combo dice configuration into the generic damage dialog; F retains the Brawler handler itself. |
-| `proficiency` | primitive | step:rollModifier + step:damageRoll | D | no | D2 must propagate an outgoing attack proficiency bonus into its later damage dialog. |
+| `proficiency` | primitive | step:outgoingDamage | A2 (converted in D2) | yes | A damage roll adds the Proficiency dice; any other roll (an attack) carries the sum as the proficiency:N tag that the attack chat card hands to the damage dialog. |
 | `roll` | primitive | trigger:roll | A2 | yes |  |
 | `value` | primitive | step:rollModifier | A2 | yes |  |
 | `dice` | primitive | step:rollModifier | A2 | yes |  |
@@ -291,7 +291,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `diceByFeature` | primitive | step:rollModifier + expr:hasFeature | A2 (converted in D2) | yes |  |
 | `diceConditions` | primitive | step:rollModifier + rule.condition | A2 (converted in D2) | yes |  |
 | `excludeRolls` | primitive | rule.condition + expr:event | A2 | yes |  |
-| `multiplier` | primitive | step:damageRoll | D | no | D2 must wrap the outgoing damage expression and contributions once, preserving host multiplier capability checks; no posted-roll mutation is involved. |
+| `multiplier` | primitive | step:outgoingDamage | A2 (converted in D2) | yes | A damage roll doubles its total and every contribution, and a host without roll multipliers blocks the roll; v1 ignores it on other rolls but still blocks them. |
 | `description` | primitive | rule.description | A2 | yes |  |
 | `uses` | primitive | step:use + resource.reset | A2 | yes |  |
 | `consumeItem` | primitive | step:consumeItem | A2 | yes |  |
@@ -307,7 +307,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `input` | primitive | step:requestAmount | A2 (converted in D2) | yes | Inline numeric input uses its configured default or the valid preceding attack Fear face without editing that posted attack. Same-source passive stat modifiers reject; active v2 passive stat modifiers on other sources block the roll until sheet totals include them. |
 | `quantity` | primitive | step:requestAmount + expr:results | A2 (converted in D2) | yes |  |
 | `required` | primitive | trigger:roll | A2 | yes |  |
-| `damageDie` | primitive | step:damageRoll | D | no | D2 must propagate the selected outgoing weapon die override into the linked damage dialog. |
+| `damageDie` | primitive | step:outgoingDamage | A2 (converted in D2) | yes | An attack carries the largest die as the damageDie:N tag that the attack chat card hands to the damage dialog; v1 ignores it on a damage roll. |
 | `weaponName` | primitive | rule.condition + expr:event | A2 | yes | Exact match on event.roll.weaponName when event.roll.ownWeapon is true. |
 | `timing` | primitive | trigger:action | D | no | (Inherited override.) Partly delivered by D2: timing "action" (the default) converts as a no-op. v1 blocks a roll option or trigger with downtime or rest timing ("Choose this move in the rest dialog") by disabling the row, and v2 would hide it, so those forms reject until D2-a adds a disabled-row presentation with a blocker message. |
 | `chatOnly` | primitive | trigger:action | A2 (converted in D2) | yes | (Inherited override.) Delivered by D2: v1 filters chat-only entries only from sheet action buttons, so the flag is a documented no-op on roll options and triggers. |
@@ -515,6 +515,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `requiresZeroHope` | primitive | rule.condition + expr:actor | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `loadoutDomain` | primitive | rule.condition + expr:loadoutCount | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `usesSource` | primitive | step:use | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `magicOnly` | primitive | rule.condition + expr:event | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `weaponRanges` | primitive | rule.condition + expr:event + expr:lower | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `confirm` | primitive | rule.presentation.confirm | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `report` | primitive | step:report | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |

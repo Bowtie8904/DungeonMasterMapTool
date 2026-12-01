@@ -285,7 +285,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "counter", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "rollOutcome", "dualityDice", "editDice", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
+        "type": { "enum": ["resource", "counter", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollOutcome", "dualityDice", "editDice", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -297,6 +297,7 @@
         { "if": { "properties": { "type": { "const": "requestAmount" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/requestAmountStep" } },
         { "if": { "properties": { "type": { "const": "experienceCost" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/experienceCostStep" } },
         { "if": { "properties": { "type": { "const": "experienceRefund" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/experienceRefundStep" } },
+        { "if": { "properties": { "type": { "const": "outgoingDamage" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/outgoingDamageStep" } },
         { "if": { "properties": { "type": { "const": "rollDifficulty" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/rollDifficultyStep" } },
         { "if": { "properties": { "type": { "const": "dualityDice" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/dualityDiceStep" } },
         { "if": { "properties": { "type": { "const": "damageRoll" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/damageRollStep" } },
@@ -411,6 +412,11 @@
     "experienceCostStep": {
       "type": "object", "required": ["type", "resource", "multiplier"], "additionalProperties": false,
       "properties": { "type": { "const": "experienceCost" }, "resource": { "const": "stress" }, "multiplier": { "type": "number" } }
+    },
+    "outgoingDamageStep": {
+      "type": "object", "required": ["type"], "additionalProperties": false, "minProperties": 2,
+      "properties": { "type": { "const": "outgoingDamage" }, "proficiency": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "damageDie": { "type": "integer", "minimum": 2, "maximum": 1000 }, "multiplier": { "const": 2 }, "magic": { "const": true } }
     },
     "experienceRefundStep": {
       "type": "object", "required": ["type", "dice", "diceText", "min"], "additionalProperties": false,

@@ -16,8 +16,8 @@ import { rollEventContext, rollEventData, rollKind, type SelectedWeapon } from '
 import { collectPassive, cryptoDie, runRule, type Interactions, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
   type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, rollModifierParts, rollModifierValues,
-  resourceViews, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleCost, ruleRollTitle, runAndCommit, sourceView,
-  type BeforeRollFold, type CostPart, type RollRuleView,
+  outgoingDamageSettings, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleCost, ruleRollTitle, runAndCommit, sourceView,
+  type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun } from '../automation-v2/surfaces';
 import type { Rule, Step } from '../automation-v2/schema';
 import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
@@ -236,6 +236,8 @@ export interface V2RollPanel {
   offersExperience(): boolean;
   experiences(): V2ExperienceReplacement[];
   refunds(): V2ExperienceRefund[];
+  /** `outgoingDamage` settings of the selected options: applied to a damage roll, or carried from an attack to its damage. */
+  outgoing(): OutgoingDamageSetting[];
   /** Extra damage pools of passive v2 `damageRules` for a damage roll; empty for other rolls. */
   damagePools(): ExtraDamagePool[];
   /** Calls `listener` after the player toggles an option; `advantage` is true when the option votes on advantage. */
@@ -501,6 +503,8 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     experiences: () => selected().flatMap(({ view }) => view.rule.steps.flatMap(step => step.type === 'experienceCost'
       ? [{ source: view.source.key, rule: view.rule.id, resource: step.resource, multiplier: step.multiplier }] : [])),
     refunds: () => refunds,
+    outgoing: () => selected().flatMap(row => outgoingDamageSettings(row.view.rule,
+      ruleAppliedLabel(row.view, sourceLabels(c, row.view.source))) ?? []),
     damagePools: () => pools,
     onToggle: listener => { listeners.push(listener); },
     committed: () => !!committed,

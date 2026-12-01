@@ -107,7 +107,7 @@ const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armo
  * and never in `result.operations`, so a commit adapter does not send them as state changes.
  */
 export const FOLDED_OPERATIONS: ReadonlySet<string> = new Set(['rollModifier', 'rollDifficulty', 'rollOutcome',
-  'dualityDice', 'damageRules', 'experienceCost']);
+  'dualityDice', 'damageRules', 'experienceCost', 'outgoingDamage']);
 /** Advantage and disadvantage die sizes the roll dialog can roll. */
 const ADVANTAGE_DICE = new Set([4, 6, 8, 10, 12, 20, 100]);
 const isAdvantageDie = (size: number | undefined): size is AdvantageDie => size !== undefined && ADVANTAGE_DICE.has(size);
@@ -753,15 +753,19 @@ export function needsCommit(request: V2CommitRequest): boolean {
 /** Roll contributions of before-roll operations: one per `rollModifier`, labelled like v1 applied options. */
 export function rollModifierParts(view: Pick<RollRuleView, 'source' | 'rule'>, operations: readonly Operation[], labels: SurfaceLabels):
   { label: string; expression: string }[] {
-  const vars = textVars(view.source, view.rule, labels);
-  const label = view.rule.texts?.applied ? formatText(view.rule.texts.applied, vars)
-    : sourceActionLabel(labels.origin, view.source.name, view.rule.label ?? view.source.name);
+  const label = ruleAppliedLabel(view, labels);
   return operations.flatMap(op => {
     if (op.type !== 'rollModifier') return [];
     const value = number(op.value);
     const dice = diceText(op.dice);
     return [{ label, expression: `${value ?? 0}${dice ?? ''}` }];
   });
+}
+
+/** Label of a selected roll rule's contributions: `texts.applied`, otherwise the generated source label. */
+export function ruleAppliedLabel(view: Pick<RollRuleView, 'source' | 'rule'>, labels: SurfaceLabels): string {
+  return view.rule.texts?.applied ? formatText(view.rule.texts.applied, textVars(view.source, view.rule, labels))
+    : sourceActionLabel(labels.origin, view.source.name, view.rule.label ?? view.source.name);
 }
 
 /** Concrete modifier values from a completed run, for the roll owner's combined expression. */
@@ -788,9 +792,28 @@ export interface BeforeRollFold {
   /** Duality dice replaced by a d20. */
   hopeD20: boolean;
   fearD20: boolean;
+  /** `outgoingDamage` settings of the selected options, in selection order. */
+  outgoing: OutgoingDamageSetting[];
 }
 
-export const emptyBeforeRollFold = (): BeforeRollFold => ({ ignoreDisadvantage: [], hopeD20: false, fearD20: false });
+/** One option's `outgoingDamage` step: what the roll owner applies to its damage roll, or carries from an attack to its damage. */
+export interface OutgoingDamageSetting {
+  label: string;
+  proficiency?: number;
+  damageDie?: number;
+  multiplier?: 2;
+  magic?: boolean;
+}
+
+export const emptyBeforeRollFold = (): BeforeRollFold => ({ ignoreDisadvantage: [], hopeD20: false, fearD20: false, outgoing: [] });
+
+/** The `outgoingDamage` settings of a rule's steps (they are constants, so previews and staged runs agree). */
+export function outgoingDamageSettings(rule: Rule, label: string): OutgoingDamageSetting | undefined {
+  const step = rule.steps.find((item): item is Extract<Step, { type: 'outgoingDamage' }> => item.type === 'outgoingDamage');
+  return step && { label, ...step.proficiency !== undefined && { proficiency: step.proficiency },
+    ...step.damageDie !== undefined && { damageDie: step.damageDie }, ...step.multiplier !== undefined && { multiplier: step.multiplier },
+    ...step.magic !== undefined && { magic: step.magic } };
+}
 
 const cannotApply = (label: string, what: string) =>
   `${label} changes this roll in a way the roll dialog cannot apply yet (${what}). The roll was not sent.`;
@@ -831,6 +854,9 @@ export function foldBeforeRoll(fold: BeforeRollFold, operations: readonly Operat
     switch (op.type) {
       case 'rollDifficulty': if (duality && typeof op.value === 'number') fold.difficulty = op.value; break;
       case 'dualityDice': if (duality) problem = foldDuality(fold, op, label); break;
+      case 'outgoingDamage': fold.outgoing.push({ label, ...number(op.proficiency) !== undefined && { proficiency: number(op.proficiency) },
+        ...number(op.damageDie) !== undefined && { damageDie: number(op.damageDie) }, ...op.multiplier === 2 && { multiplier: 2 as const },
+        ...op.magic === true && { magic: true } }); break;
       case 'adjustDamage': problem = adjustDamageBlocker(label); break;
       case 'rollOutcome': problem = cannotApply(label, 'outcome before the roll'); break;
       case 'damageRules': problem = cannotApply(label, 'damage dice rules outside a passive rule'); break;

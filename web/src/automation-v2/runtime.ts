@@ -244,6 +244,7 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   if (step.type === 'rollModifier' && !roll) return 'rollModifier requires a roll trigger';
   if ((step.type === 'choose' || step.type === 'requestAmount') && step.inline && roll !== 'before')
     return 'Inline controls require a before-roll trigger';
+  if (step.type === 'outgoingDamage' && roll !== 'before') return 'outgoingDamage requires a before-roll trigger';
   if (step.type === 'experienceCost' && roll !== 'before') return 'Experience cost replacement requires a before-roll trigger';
   if (step.type === 'rollOutcome' && roll !== 'after') return 'rollOutcome requires an after-roll trigger';
   if (step.type === 'rollDifficulty' && roll !== 'before') return 'rollDifficulty requires a before-roll trigger';
@@ -566,6 +567,11 @@ class Execution {
             || this.operations.some(operation => operation.type === 'experienceCost'))
           this.fail(frame, path, 'value', 'One Experience replacement needs Stress and a finite multiplier');
         this.emit({ type: 'experienceCost', source, resource: step.resource, multiplier: step.multiplier });
+        break;
+      case 'outgoingDamage':
+        if (frame.depth !== 1 || this.operations.some(operation => operation.type === 'outgoingDamage' && operation.source === source))
+          this.fail(frame, path, 'value', 'One outgoingDamage step is allowed directly in a before-roll rule');
+        this.emit({ ...structuredClone(step) as unknown as Operation, source });
         break;
       case 'experienceRefund': {
         const pool = dice(step.dice, `${path}/dice`);

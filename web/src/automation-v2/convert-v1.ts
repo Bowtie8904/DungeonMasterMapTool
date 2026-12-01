@@ -730,13 +730,14 @@ class SourceConverter {
 
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger'): Rule {
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
-      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions']
+      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
         'quantity', 'resourceMultiplier', 'exclusive', 'dieSizes', 'traitChoices', 'chooseTrait', 'input', 'experience', 'effectValue',
-        'timing', 'chatOnly', 'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll']
-        : ['timing', 'chatOnly', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
+        'timing', 'chatOnly', 'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'magicOnly',
+        'proficiency', 'damageDie', 'multiplier', 'magicDamage', 'maximizeDie', 'secondaryWeaponDie']
+        : ['timing', 'chatOnly', 'magicOnly', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain'];
     const input = object(value, path, [...COMMON, ...extra]);
@@ -745,7 +746,12 @@ class SourceConverter {
         reject(`${path}/${field}`, 'v1-unsupported', 'Inline trait selection requires v2 passive trait modifiers to be folded into sheet totals before defaults, previews and rolls can match v1');
     if (kind === 'option') for (const field of ['dieSizes', 'input', 'experience'] as const)
       if (input[field] !== undefined) this.requireFoldedPassiveStats(`${path}/${field}`);
-    if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges'])
+    if (kind === 'option') for (const field of ['maximizeDie', 'secondaryWeaponDie'] as const)
+      if (input[field] !== undefined)
+        reject(`${path}/${field}`, 'v1-unsupported', field === 'maximizeDie'
+          ? 'Maximizing a damage die needs the roll dialog to offer the dice of the damage expression it is building, which has no v2 control yet'
+          : 'The secondary weapon die needs expression access to the equipped Secondary weapon, which v2 does not expose yet');
+    if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges', 'magicOnly'])
       if (input[key] !== undefined)
         reject(pointer(path, key), 'v1-ambiguous', `${key} is only read by roll options and triggers; v1 actions ignore it, so remove it`);
     if (kind === 'option' && input.table !== undefined && !optionTables)
@@ -792,6 +798,13 @@ class SourceConverter {
       if (kind === 'trigger' && input.magicAction !== undefined && flag(input.magicAction, `${path}/magicAction`))
         gates.push('contains(event.roll.tags, "spellcast") || (contains(event.roll.tags, "attack") && event.roll.magic)');
       this.weaponGates(input, path, kind, gates);
+      if (input.magicOnly !== undefined && flag(input.magicOnly, `${path}/magicOnly`)) {
+        // v1 options read the selected weapon's own damage type; event.roll.magic covers it only for own weapons. Every
+        // damage roll tags a magic weapon `magicdamage` (companion included), so a damage option matches exactly.
+        if (kind === 'option' && input.roll !== 'damage')
+          reject(`${path}/magicOnly`, 'v1-ambiguous', 'An option reads the damage type of the selected weapon, which event.roll.magic does not report for a companion weapon on an attack; only damage options convert');
+        gates.push('event.roll.magic');
+      }
     }
     const rule: Rule = { id, label: text(input.label, `${path}/label`), trigger, steps: [] };
     if (input.description !== undefined) rule.description = text(input.description, `${path}/description`, true);
@@ -903,6 +916,29 @@ class SourceConverter {
             ? { value: formula(`(${expression(this.amount(input.value, `${path}/value`))}) * results.quantity`) } : {}),
           ...(selectedDice && input.dieSizes === undefined ? { dice: this.quantityDice(selectedDice, 'quantity') } : {}),
         } : {}) });
+      if (input.proficiency !== undefined || input.damageDie !== undefined || input.multiplier !== undefined
+          || input.magicDamage !== undefined) {
+        const step: Extract<Step, { type: 'outgoingDamage' }> = { type: 'outgoingDamage' };
+        if (input.proficiency !== undefined) {
+          const value = numeric(input.proficiency, `${path}/proficiency`);
+          if (!Number.isInteger(value) || value < 1 || value > 100)
+            reject(`${path}/proficiency`, 'v1-bounds', 'Proficiency bonuses must be whole numbers from 1 to 100');
+          step.proficiency = value;
+        }
+        if (input.damageDie !== undefined) {
+          const value = numeric(input.damageDie, `${path}/damageDie`);
+          if (!Number.isInteger(value) || value < 2 || value > 1000)
+            reject(`${path}/damageDie`, 'v1-bounds', 'The damage die must be a whole number from 2 to 1000');
+          step.damageDie = value;
+        }
+        if (input.multiplier !== undefined) {
+          if (numeric(input.multiplier, `${path}/multiplier`) !== 2)
+            reject(`${path}/multiplier`, 'v1-bounds', 'v1 only doubles damage; the multiplier must be 2');
+          step.multiplier = 2;
+        }
+        if (input.magicDamage !== undefined && flag(input.magicDamage, `${path}/magicDamage`)) step.magic = true;
+        if (Object.keys(step).length > 1) rule.steps.push(step);
+      }
       if (input.experience !== undefined) {
         const at = `${path}/experience`;
         const experience = object(input.experience, at, ['resource', 'multiplier']);
