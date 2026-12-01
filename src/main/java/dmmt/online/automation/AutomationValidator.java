@@ -37,10 +37,8 @@ final class AutomationValidator {
     private static final Set<String> AFTER_ROLL_DICE = Set.of("bonus", "swap", "reroll");
     private static final Set<String> DAMAGE_AMOUNT = Set.of("reduce", "thresholds", "severity", "hp", "armorSlots",
             "armorSeverity", "saveArmor");
-    private static final List<String> TEXT_FIELDS = List.of("button", "blocked", "chatButton", "roll", "reportTitle",
-            "report", "name", "option", "optionNote", "applied");
-    private static final List<String> TEXT_PLACEHOLDERS = List.of("actor", "target", "source", "origin", "label", "amount",
-            "dice", "result", "trait", "traitValue", "effect", "item", "qty", "uses", "usesMax", "effects");
+    private static final List<String> TEXT_FIELDS = TextTemplates.FIELDS;
+    private static final List<String> TEXT_PLACEHOLDERS = TextTemplates.NAMES;
     private static final Pattern REFUND_DICE = Pattern.compile("^([0-9]*)[dD]([0-9]+)([+-][0-9]+)?$");
 
     private record Located(JsonNode value, String path) { }
@@ -261,6 +259,11 @@ final class AutomationValidator {
             ids.add(id);
             source(entry, "/entries/" + i);
         }
+    }
+
+    /** Validates one explicit v2 automation source at {@code path}, as {@code source()} does inside a catalog. */
+    void validateSource(JsonNode automation, String path) {
+        automation(automation, path, "items".equals(category) || "consumables".equals(category), Map.of(), null);
     }
 
     private void source(JsonNode source, String path) {

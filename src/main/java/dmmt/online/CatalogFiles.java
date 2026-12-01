@@ -231,16 +231,18 @@ final class CatalogFiles {
     }
 
     /**
-     * Validates one catalog file. The v1 checks run first; then the envelope is validated as a mixed v1/v2 catalog
-     * (automation v2 schema): v2 sources ({@code automation.rules}) must be valid and a version-2 envelope may not
-     * contain v1 sources. With the file's {@code bytes}, duplicate JSON keys are rejected as the browser's text loader
-     * does. v1 sources are still interpreted by the v1 host code; this only validates.
+     * Validates one catalog file. The v1 checks run first and are unchanged for version-1 envelopes. Then automation
+     * v2 validation follows the TypeScript mixed loader: in a version-1 envelope only the explicit v2 sources
+     * ({@code automation.rules}) are validated, so v1 envelopes and v1 sources keep exactly the old host checks; a
+     * version-2 envelope is validated in full and may not contain v1 sources. With the file's {@code bytes}, duplicate
+     * JSON keys are rejected where that validation applies. The host still interprets only v1 automation.
      */
     static void validate(ObjectNode file, String category, byte[] bytes) {
         String name = category + ".json";
         JsonNode version = file.path("version");
-        if (!"dmmap-daggerheart".equals(file.path("format").asText())
-                || !version.isNumber() || version.doubleValue() != 1 && version.doubleValue() != 2
+        boolean v2 = version.isNumber() && version.doubleValue() == 2;
+        // A version-1 envelope keeps the historical lenient check (asInt), so existing files keep loading.
+        if (!"dmmap-daggerheart".equals(file.path("format").asText()) || !v2 && version.asInt() != 1
                 || !category.equals(file.path("category").asText()))
             throw new Rejected(400, name + ": expected \"format\": \"dmmap-daggerheart\", \"version\": 1 or 2 and \"category\": \""
                     + category + "\".");
@@ -257,11 +259,20 @@ final class CatalogFiles {
             index++;
         }
         try {
+            String text = null;
             if (bytes != null) {
-                String text = new String(bytes, StandardCharsets.UTF_8);
-                CatalogSources.parse(!text.isEmpty() && text.charAt(0) == 0xFEFF ? text.substring(1) : text);
+                text = new String(bytes, StandardCharsets.UTF_8);
+                if (!text.isEmpty() && text.charAt(0) == 0xFEFF) text = text.substring(1);
             }
-            CatalogSources.validate(file, CatalogSources.Options.NONE);
+            if (v2) {
+                if (text != null) CatalogSources.parse(text);
+                CatalogSources.validate(file, CatalogSources.Options.NONE);
+            } else {
+                List<String> sources = CatalogSources.v2SourcePaths(file);
+                if (text != null && !sources.isEmpty())
+                    CatalogSources.checkText(text, at -> sources.stream().anyMatch(source -> at.equals(source) || at.startsWith(source + "/")));
+                CatalogSources.validateV2Sources(file, category, CatalogSources.Options.NONE);
+            }
         } catch (CatalogValidationException e) {
             throw new Rejected(400, describe(name, file, e.diagnostics()));
         }

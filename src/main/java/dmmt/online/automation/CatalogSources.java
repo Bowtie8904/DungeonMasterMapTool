@@ -103,6 +103,11 @@ public final class CatalogSources {
 
     /** {@code assertJson}: at most 100000 values, nesting up to 64, finite numbers and no reserved field names. */
     public static void assertJson(JsonNode value) {
+        assertJson(value, "", 0);
+    }
+
+    /** {@link #assertJson(JsonNode)} for a subtree at {@code path}, nested {@code depth} levels below the document root. */
+    static void assertJson(JsonNode value, String path, int depth) {
         new Object() {
             int nodes;
 
@@ -120,7 +125,7 @@ public final class CatalogSources {
                     }
                 }
             }
-        }.visit(value, "", 0);
+        }.visit(value, path, depth);
     }
 
     public static List<Source> validate(String text, Options options) {
@@ -176,6 +181,93 @@ public final class CatalogSources {
             JsonNode children = source.get(key);
             if (children != null && children.isArray())
                 for (int i = 0; i < children.size(); i++) visit(children.get(i), path + "/" + key + "/" + i, false, v1, sources);
+        }
+    }
+
+    private record Located(String path, JsonNode automation, int depth) { }
+
+    private static void collect(JsonNode source, String path, int depth, List<Located> found) {
+        if (!source.isObject()) return;
+        if (isV2(source.get("automation"))) found.add(new Located(path + "/automation", source.get("automation"), depth + 1));
+        for (String key : List.of("features", "spells")) {
+            JsonNode children = source.get(key);
+            if (children != null && children.isArray())
+                for (int i = 0; i < children.size(); i++) collect(children.get(i), path + "/" + key + "/" + i, depth + 2, found);
+        }
+    }
+
+    /** JSON Pointers of the explicit v2 automation sources, in document order. */
+    public static List<String> v2SourcePaths(JsonNode catalog) {
+        List<Located> found = new ArrayList<>();
+        JsonNode entries = catalog.get("entries");
+        if (entries != null && entries.isArray())
+            for (int i = 0; i < entries.size(); i++) collect(entries.get(i), "/entries/" + i, 2, found);
+        return found.stream().map(Located::path).toList();
+    }
+
+    /**
+     * Host validation of a version-1 envelope that keeps the v1 parts on the existing host checks: only the explicit
+     * v2 sources are validated, with the TypeScript paths, codes and messages (shape errors of all v2 sources first,
+     * in document order and capped at 25, then semantic checks). Envelope metadata, v1 sources and the rest of each
+     * entry are not checked here. A version-1 envelope cannot declare templates, so v2 sources see none.
+     */
+    public static void validateV2Sources(JsonNode catalog, String category, Options options) {
+        try {
+            List<Located> found = new ArrayList<>();
+            JsonNode entries = catalog.get("entries");
+            if (entries != null && entries.isArray())
+                for (int i = 0; i < entries.size(); i++) collect(entries.get(i), "/entries/" + i, 2, found);
+            if (found.isEmpty()) return;
+            for (Located source : found) assertJson(source.automation(), source.path(), source.depth());
+            SchemaShape shapes = SchemaShape.shared();
+            List<Diagnostic> shape = new ArrayList<>();
+            boolean valid = true;
+            for (Located source : found) {
+                valid &= shapes.valid("automation", source.automation());
+                shape.addAll(shapes.diagnostics("automation", source.automation(), source.path()));
+            }
+            if (!valid) throw new CatalogValidationException(shape.subList(0, Math.min(25, shape.size())));
+            checkHandlers(options.handlers(), shapes);
+            AutomationValidator validator = new AutomationValidator(category, null, options);
+            for (Located source : found) validator.validateSource(source.automation(), source.path());
+        } catch (CatalogValidationException e) {
+            throw new CatalogValidationException(e.diagnostics(), catalog);
+        }
+    }
+
+    /**
+     * Duplicate keys (after unescaping) and nesting beyond 64 in catalog text, reported only for paths that
+     * {@code inScope} accepts; the scan continues past findings outside the scope. Syntax errors are left to the
+     * caller's parser.
+     */
+    public static void checkText(String text, java.util.function.Predicate<String> inScope) {
+        try (JsonParser parser = MAPPER.getFactory().createParser(text)) {
+            if (parser.nextToken() == null) return;
+            scanScoped(parser, "", 0, inScope);
+        } catch (CatalogValidationException e) {
+            throw e;
+        } catch (IOException e) {
+            // Malformed text is reported by the caller's own parser with its position.
+        }
+    }
+
+    private static void scanScoped(JsonParser parser, String path, int depth, java.util.function.Predicate<String> inScope) throws IOException {
+        if (depth > 64 && inScope.test(path)) throw reject(path, "limit", "JSON nesting exceeds 64");
+        JsonToken token = parser.currentToken();
+        if (token == JsonToken.START_OBJECT) {
+            Set<String> keys = new HashSet<>();
+            while (parser.nextToken() == JsonToken.FIELD_NAME) {
+                long offset = parser.currentTokenLocation().getCharOffset();
+                String key = parser.currentName();
+                String at = Js.pointer(path, key);
+                if (!keys.add(key) && inScope.test(at))
+                    throw reject(at, "duplicate-key", "Duplicate JSON key \"" + key + "\" at character " + (offset + 1));
+                parser.nextToken();
+                scanScoped(parser, at, depth + 1, inScope);
+            }
+        } else if (token == JsonToken.START_ARRAY) {
+            int index = 0;
+            while (parser.nextToken() != JsonToken.END_ARRAY) scanScoped(parser, Js.pointer(path, index++), depth + 1, inScope);
         }
     }
 

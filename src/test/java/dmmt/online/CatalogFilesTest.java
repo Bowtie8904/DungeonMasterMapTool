@@ -338,9 +338,29 @@ class CatalogFilesTest {
         ((ObjectNode) mixed.path("entries").get(0)).remove("automation");
         assertDoesNotThrow(() -> CatalogFiles.validate(mixed, "items"));
 
-        mixed.put("version", 1).putArray("templates");
-        assertEquals("items.json: /templates: v1 templates metadata conflicts with the v2 template namespace",
+        mixed.put("version", 2).putArray("templates").addObject().put("id", "t").putObject("parameters");
+        assertEquals("items.json: /templates/0/steps: Required field is missing",
                 assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(mixed, "items")).getMessage());
+    }
+
+    @Test
+    void versionOneEnvelopesKeepTheirPreviousHostChecksOutsideV2Sources() throws Exception {
+        String text = """
+                {"format":"dmmap-daggerheart","version":"1","category":"items","templates":"opaque","entries":[
+                 {"id":"one","name":"One","features":[{"text":"nameless"},{"name":"   "}],"meta":{"k":1,"k":2},
+                  "automation":{"modifiers":[{"stat":"evasion","value":1}]}},
+                 {"id":"two","name":"Two","automation":{"rules":[]}}]}
+                """;
+        ObjectNode file = (ObjectNode) MAPPER.readTree(text);
+        ((ObjectNode) file.path("entries").get(0)).put("name", "x".repeat(300));
+        ((ObjectNode) file.path("entries").get(0)).putObject("_editorOriginal").put("constructor", 1);
+        assertDoesNotThrow(() -> CatalogFiles.validate(file, "items", text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+
+        file.put("version", 2).remove("templates");
+        ((ObjectNode) file.path("entries").get(0)).remove(List.of("automation", "_editorOriginal"));
+        var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(file, "items"));
+        assertTrue(rejected.getMessage().startsWith("items.json entries[0] (id \"one\", name \"" + "x".repeat(300) + "\"): "
+                + "/entries/0/name: must NOT have more than 240 characters"), rejected.getMessage());
     }
 
     @Test

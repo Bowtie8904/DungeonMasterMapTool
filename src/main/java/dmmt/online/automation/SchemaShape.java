@@ -68,6 +68,7 @@ final class SchemaShape {
         for (String key : Js.keys(schema)) {
             if (!KNOWN.contains(key)) throw new IllegalStateException("Unsupported automation schema keyword " + key);
             JsonNode value = schema.get(key);
+            if (key.equals("pattern")) Pattern.compile(javaRegex(value.textValue()));
             if (key.equals("$defs") || key.equals("properties")) value.forEach(SchemaShape::verify);
             else if (!key.equals("const") && !key.equals("enum")) verify(value);
         }
@@ -158,11 +159,68 @@ final class SchemaShape {
     }
 
     private Pattern pattern(String source) {
-        return patterns.computeIfAbsent(source, text -> {
-            // ECMAScript "$" (without the m flag) matches only at the end of input; Java's also before a final newline.
-            String java = text.endsWith("$") && !text.endsWith("\\$") ? text.substring(0, text.length() - 1) + "\\z" : text;
-            return Pattern.compile(java, Pattern.UNICODE_CHARACTER_CLASS);
-        });
+        return patterns.computeIfAbsent(source, text -> Pattern.compile(javaRegex(text)));
+    }
+
+    /** ECMAScript {@code \s}: WhiteSpace and LineTerminator, as {@link Js#isSpace}, as a class body. */
+    static final String JS_SPACE = "\\t\\n\\x{0B}\\f\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}";
+    /** ECMAScript {@code .} without the s flag excludes exactly these LineTerminators. */
+    private static final String JS_DOT = "[^\\n\\r\\x{2028}\\x{2029}]";
+
+    /**
+     * Translates an ECMAScript pattern (Ajv compiles schema patterns with the {@code u} flag) into a Java pattern with
+     * the same matches. Java's {@code \s}, {@code .}, {@code $}, {@code \d}/{@code \w} under flags, and nested
+     * {@code [}/{@code &&} in classes all differ from JavaScript, so every construct is rewritten explicitly. A
+     * construct without a verified translation throws instead of being passed through.
+     */
+    static String javaRegex(String js) {
+        StringBuilder out = new StringBuilder();
+        boolean inClass = false;
+        for (int i = 0; i < js.length(); i++) {
+            char c = js.charAt(i);
+            if (c == '\\') {
+                if (i + 1 >= js.length()) throw unsupported(js, "a trailing backslash");
+                char e = js.charAt(++i);
+                switch (e) {
+                    case 's' -> out.append(inClass ? JS_SPACE : "[" + JS_SPACE + "]");
+                    case 'd' -> out.append(inClass ? "0-9" : "[0-9]");
+                    case 'w' -> out.append(inClass ? "A-Za-z0-9_" : "[A-Za-z0-9_]");
+                    case 'S', 'D', 'W' -> {
+                        if (inClass) throw unsupported(js, "\\" + e + " inside a character class");
+                        out.append(e == 'S' ? "[^" + JS_SPACE + "]" : e == 'D' ? "[^0-9]" : "[^A-Za-z0-9_]");
+                    }
+                    case 't', 'n', 'r', 'f', 'v' -> out.append(e == 'v' ? "\\x{0B}" : "\\" + e);
+                    default -> {
+                        if (Character.isLetterOrDigit(e)) throw unsupported(js, "\\" + e);
+                        out.append('\\').append(e);
+                    }
+                }
+            } else if (inClass) {
+                if (c == ']') inClass = false;
+                // Java treats a nested "[" as a union and "&&" as an intersection; JavaScript treats both literally.
+                if (c == '[' || c == '&') out.append('\\');
+                out.append(c);
+            } else {
+                switch (c) {
+                    case '[' -> {
+                        inClass = true;
+                        out.append(c);
+                        if (i + 1 < js.length() && js.charAt(i + 1) == '^') out.append(js.charAt(++i));
+                        if (i + 1 < js.length() && js.charAt(i + 1) == ']') throw unsupported(js, "an empty class");
+                    }
+                    case '.' -> out.append(JS_DOT);
+                    // Without the m flag, "$" is end of input only; Java's "$" also matches before a final line break.
+                    case '$' -> out.append("\\z");
+                    default -> out.append(c);
+                }
+            }
+        }
+        if (inClass) throw unsupported(js, "an unterminated class");
+        return out.toString();
+    }
+
+    private static IllegalStateException unsupported(String pattern, String construct) {
+        return new IllegalStateException("Unsupported automation schema pattern construct " + construct + " in " + pattern);
     }
 
     private static String limit(JsonNode schema, String keyword) {

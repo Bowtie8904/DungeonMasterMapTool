@@ -134,11 +134,42 @@ class HostCatalogTest {
             HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
             assertEquals("old", snapshot.automation("item:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
             assertEquals(2, snapshot.document("items").path("entries").size());
+            // A migrated (v2) catalog source replaces a sheet's stored v1 copy instead of falling back to it.
+            assertTrue(snapshot.automation("item:Lantern", "Lantern", MAPPER.readTree("{\"actions\":[]}")).has("rules"));
         } finally {
             logger.removeHandler(handler);
         }
         assertTrue(warnings.contains("Catalog validation warning: items.json entries[1] (id \"lantern\", name \"Lantern\"): "
                 + "/entries/1/automation/rules/0/label: User-invoked rules require a label"), warnings.toString());
+    }
+
+    @Test
+    void validatorFailuresAreLoggedWithTheFileNameAndTheCatalogStillLoads() throws Exception {
+        Files.writeString(directory.resolve("items.json"), items().toString());
+        Logger logger = Logger.getLogger(HostCatalog.class.getName());
+        List<String> warnings = new ArrayList<>();
+        Handler handler = new Handler() {
+            @Override public void publish(LogRecord record) { warnings.add(record.getMessage()); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        logger.addHandler(handler);
+        try {
+            for (Throwable failure : List.of(new NullPointerException("validator bug"), new StackOverflowError())) {
+                warnings.clear();
+                HostCatalog catalog = new HostCatalog((file, category, bytes) -> {
+                    if (failure instanceof RuntimeException e) throw e;
+                    throw (Error) failure;
+                });
+                HostCatalog.Snapshot snapshot = catalog.snapshot(directory);
+                assertDoesNotThrow(snapshot::requireReadable);
+                assertEquals("old", snapshot.automation("item:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
+                assertTrue(warnings.stream().anyMatch(w -> w.startsWith("Catalog validation failed unexpectedly for items.json")),
+                        warnings.toString());
+            }
+        } finally {
+            logger.removeHandler(handler);
+        }
     }
 
     @Test
