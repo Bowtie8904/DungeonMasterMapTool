@@ -70,6 +70,13 @@ function texts(value: unknown, path: string): Texts {
   return result;
 }
 
+/** True when a nested v1 effect named `name` declares a counter (the effect an `effectCounters` entry displays). */
+function declaresEffectCounter(value: unknown, name: string): boolean {
+  if (Array.isArray(value)) return value.some(item => declaresEffectCounter(item, name));
+  if (!isObject(value)) return false;
+  return value.name === name && isObject(value.counter) || Object.values(value).some(item => declaresEffectCounter(item, name));
+}
+
 class SourceConverter {
   private readonly resources = new Set<string>();
   private readonly counters: Step[] = [];
@@ -77,7 +84,8 @@ class SourceConverter {
   private sourceLimit = false;
   private passiveStats = false;
 
-  constructor(private readonly category?: Category) {}
+  /** `counter`: the converted effect declares number state `counter`; `die`: its `@die` placeholders read the application-time bindings. */
+  constructor(private readonly category?: Category, private readonly effectContext?: { counter: boolean; die: boolean }) {}
 
   private requireFoldedPassiveStats(path: string): void {
     if (this.passiveStats)
@@ -88,7 +96,7 @@ class SourceConverter {
     const input = object(value, path, ['modifiers', 'conditionalModifiers', 'resources', 'uses', 'actions',
       'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers',
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
-      'hideSpellcast', 'spellcastDifficulty', 'experienceRefund']);
+      'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly']);
     this.passiveStats = ['modifiers', 'conditionalModifiers'].some(key => {
       const modifiers = input[key];
       return Array.isArray(modifiers) && modifiers.some(modifier => isObject(modifier) && typeof modifier.stat === 'string');
@@ -99,6 +107,19 @@ class SourceConverter {
       result.presentation = { hideProseControls: true };
     if (input.spellcastDifficulty !== undefined)
       result.presentation = { ...result.presentation, spellcastDifficulty: numeric(input.spellcastDifficulty, `${path}/spellcastDifficulty`) };
+    if (input.classResourceOnly !== undefined && flag(input.classResourceOnly, `${path}/classResourceOnly`))
+      result.presentation = { ...result.presentation, resourceLayout: 'card' };
+    if (input.effectCounters !== undefined) {
+      const at = `${path}/effectCounters`;
+      result.presentation = { ...result.presentation, effectCounters: array(input.effectCounters, at).map((value, i) => {
+        const counter = object(value, `${at}/${i}`, ['label', 'effect', 'cardOnly']);
+        const effect = text(counter.effect, `${at}/${i}/effect`);
+        if (!declaresEffectCounter(input, effect))
+          reject(`${at}/${i}/effect`, 'v1-reference', `Effect "${effect}" with a counter is not defined in this automation; a counter shown for another source's effect needs an explicit binding`);
+        return { label: text(counter.label, `${at}/${i}/label`), effect,
+          ...counter.cardOnly !== undefined && { cardOnly: flag(counter.cardOnly, `${at}/${i}/cardOnly`) } };
+      }) };
+    }
     if (input.manual !== undefined)
       result.notes = array(input.manual, `${path}/manual`).map((note, i) => text(note, `${path}/manual/${i}`, true));
     if (input.experienceRefund !== undefined) {
@@ -296,6 +317,8 @@ class SourceConverter {
 
   private dice(value: unknown, path: string, option = false): Dice {
     const input = text(value, path).trim();
+    if (input === '@die' && this.effectContext?.die)
+      return { count: formula('params.dieCount'), sides: formula('params.dieSides'), bonus: formula('params.dieBonus') };
     const match = /^(\d*|@tier|@fear)d(\d+)([+-]\d+)?$/i.exec(input);
     if (!match || match[1].startsWith('@') && (!option || !['@tier', '@fear'].includes(match[1])))
       reject(path, 'v1-dice', 'Supported dice are a single NdS pool with an optional integer bonus; roll options also support @tier/@fear counts');
@@ -530,30 +553,83 @@ class SourceConverter {
 
   private effect(value: unknown, path: string): Effect {
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
-      'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie']);
+      'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die']);
     if (input.resources !== undefined)
       reject(`${path}/resources`, 'v1-unsupported', 'Effect-owned resource pools need host-managed initialization, '
         + 'persistence and removal with the effect (task G); declare the pool on the source instead or wait for G');
     const name = text(input.name, `${path}/name`);
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
-      stacking: 'replaceKey' };
+      // A unique effect replaces any same-named effect; others only replace the same source's (host removeEffects).
+      stacking: input.unique !== undefined && flag(input.unique, `${path}/unique`) ? 'replaceKey' : 'replaceSource' };
     if (input.text !== undefined) effect.text = text(input.text, `${path}/text`, true);
     const automation: LegacyObject = {};
     for (const key of ['modifiers', 'rollOptions', 'rollTriggers', 'actions', 'damage'] as const)
       if (input[key] !== undefined) automation[key] = input[key];
+    const counter = input.counter === undefined ? undefined : this.effectCounter(input.counter, `${path}/counter`);
+    if (input.die !== undefined) effect.bindings = this.effectDie(input.die, `${path}/die`);
+    let converted: Automation | undefined;
     if (input.disadvantageDie !== undefined) {
       const size = numeric(input.disadvantageDie, `${path}/disadvantageDie`);
       if (![4, 6, 8, 10, 12, 20, 100].includes(size))
         reject(`${path}/disadvantageDie`, 'v1-bounds', 'disadvantageDie must be one of 4, 6, 8, 10, 12, 20 or 100');
-      const converted = new SourceConverter().convert(automation, path);
+      converted = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined }).convert(automation, path);
       converted.rules.push({ id: 'effect-disadvantage-die', trigger: { type: 'roll', phase: 'before', on: 'any',
         activation: 'automatic' }, steps: [{ type: 'dualityDice', operation: 'disadvantageDie', size }] });
-      effect.automation = converted;
-    } else if (Object.keys(automation).length) {
-      effect.automation = new SourceConverter().convert(automation, path);
+    } else if (Object.keys(automation).length || counter) {
+      converted = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined }).convert(automation, path);
     }
+    if (converted && counter) converted.rules.unshift({ id: 'effect-counter', trigger: { type: 'passive' }, steps: [counter] });
+    if (converted && input.unique !== undefined && flag(input.unique, `${path}/unique`)) this.uniqueOptions(converted, input, path);
+    if (converted) effect.automation = converted;
     return effect;
+  }
+
+  /** v1 `counter {value, max, maxByLevel}`: the value is effect-owned number state; the maximum is derived from the level. */
+  private effectCounter(value: unknown, path: string): Extract<Step, { type: 'state' }> {
+    const input = object(value, path, ['value', 'max', 'maxByLevel']);
+    const initial = numeric(input.value, `${path}/value`);
+    const base = numeric(input.max, `${path}/max`);
+    if (base < 0) reject(`${path}/max`, 'v1-bounds', 'The counter maximum cannot be negative');
+    let max: NumberValue = base;
+    if (input.maxByLevel !== undefined) {
+      const levels = Object.entries(object(input.maxByLevel, `${path}/maxByLevel`)).map(([key, entry]) => {
+        if (!/^(?:[1-9]|10)$/.test(key)) reject(pointer(`${path}/maxByLevel`, key), 'v1-level', 'Expected a level threshold from 1 to 10');
+        const amount = numeric(entry, pointer(`${path}/maxByLevel`, key));
+        if (amount < 0) reject(pointer(`${path}/maxByLevel`, key), 'v1-bounds', 'The counter maximum cannot be negative');
+        return { level: Number(key), amount };
+      }).sort((a, b) => a.level - b.level);
+      for (const { level, amount } of levels) max = formula(`actor.level >= ${level} ? ${amount} : (${expression(max)})`);
+    }
+    return { type: 'state', id: 'counter', valueType: 'number', initial, max };
+  }
+
+  /** v1 `die`: the Rally-style die is evaluated for the applying actor and substituted for `@die` (`params.die*`). */
+  private effectDie(value: unknown, path: string): Record<string, NumberValue> {
+    const input = object(value, path, ['dice', 'diceByLevel', 'diceByFeature']);
+    if (input.dice === undefined) reject(`${path}/dice`, 'v1-shape', 'An effect die needs base dice');
+    let dice = this.scaledDice(input, path, false)!;
+    if (input.diceByFeature !== undefined)
+      for (const [feature, entry] of Object.entries(object(input.diceByFeature, `${path}/diceByFeature`)))
+        dice = this.conditionalDice(dice, this.dice(entry, pointer(`${path}/diceByFeature`, feature)),
+          `hasFeature(${JSON.stringify(feature)})`);
+    return { dieCount: dice.count, dieSides: dice.sides, dieBonus: dice.bonus ?? 0 };
+  }
+
+  /** v1 offered only the first roll option of a unique effect whose roll target the current roll carries. */
+  private uniqueOptions(converted: Automation, input: LegacyObject, path: string): void {
+    const options = Array.isArray(input.rollOptions) ? input.rollOptions : [];
+    const earlier: string[] = [];
+    options.forEach((option, i) => {
+      if (!isObject(option)) return;
+      const target = text(option.roll, `${path}/rollOptions/${i}/roll`);
+      const rule = converted.rules.find(item => item.id === `option-${identifier(option.id, `${path}/rollOptions/${i}/id`)}`);
+      const gate = [`contains(event.roll.tags, ${JSON.stringify(target)})`,
+        ...earlier.map(roll => `!contains(event.roll.tags, ${JSON.stringify(roll)})`)].join(' && ');
+      if (rule) rule.condition = formula(rule.condition === undefined ? gate
+        : `(${gate}) && (${typeof rule.condition === 'object' ? rule.condition.expr : String(rule.condition)})`);
+      earlier.push(target);
+    });
   }
 
   private steps(value: unknown, path: string, selectedAmount = false): Step[] {
@@ -578,7 +654,7 @@ class SourceConverter {
       if (input.amount === 'all') {
         if (op === 'gain') reject(`${at}/amount`, 'v1-ambiguous', '"all" is only supported for clear or mark');
         amount = 'all';
-      } else if (typeof input.amount === 'string' && /\d*d\d+/i.test(input.amount)) {
+      } else if (typeof input.amount === 'string' && (/\d*d\d+/i.test(input.amount) || this.effectContext?.die && input.amount === '@die')) {
         const as = `stepRoll${i}`;
         steps.push({ type: 'roll', dice: this.dice(input.amount, `${at}/amount`), as });
         amount = nonnegative(formula(`results.${as}.total`), minimum);
@@ -594,7 +670,7 @@ class SourceConverter {
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
-        'quantity', 'resourceMultiplier', 'exclusive', 'dieSizes', 'traitChoices', 'chooseTrait', 'input', 'experience']
+        'quantity', 'resourceMultiplier', 'exclusive', 'dieSizes', 'traitChoices', 'chooseTrait', 'input', 'experience', 'effectValue']
         : ['on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain'];
@@ -732,8 +808,18 @@ class SourceConverter {
       }
       if (input.traitValue !== undefined) oneOf(input.traitValue, TRAITS, `${path}/traitValue`);
       if (input.derivedProficiency !== undefined) flag(input.derivedProficiency, `${path}/derivedProficiency`);
+      const effectValue = input.effectValue !== undefined && flag(input.effectValue, `${path}/effectValue`);
+      if (effectValue) {
+        if (!this.effectContext)
+          reject(`${path}/effectValue`, 'v1-ambiguous', 'v1 reads effectValue only from roll options an effect provides, so it is inert here; remove it');
+        for (const field of ['resourceMultiplier', 'traitValue', 'derivedProficiency', 'quantity', 'input'] as const)
+          if (input[field] !== undefined)
+            reject(pointer(path, field), 'v1-ambiguous', `effectValue replaces the option value, which v1 then ignores in favor of ${field}; remove one`);
+        if (input.value !== undefined) this.amount(input.value, `${path}/value`);
+      }
       rule.steps.push({ type: 'rollModifier',
-        ...(resourceValue !== undefined ? { value: resourceValue }
+        ...(effectValue ? { value: this.effectContext!.counter ? formula('state.counter') : 0 }
+          : resourceValue !== undefined ? { value: resourceValue }
           : input.traitValue !== undefined ? { value: formula(`actor.stats.traits.${input.traitValue}`) }
             : input.derivedProficiency !== undefined && flag(input.derivedProficiency, `${path}/derivedProficiency`)
               ? { value: formula('actor.stats.proficiency') }

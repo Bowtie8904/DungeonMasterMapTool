@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 158 convert today, 338 do not (owners: D, F, G2, G3, H, I, J, K, L, L2, N, Q).
+Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 164 convert today, 332 do not (owners: D, F, G2, G3, H, I, J, K, L, L2, N, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -80,7 +80,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `partyDowntimeGrant` | handler | handler:party-grant | K | no |  |
 | `dicePool` | primitive | expr:state | N | no | References the pool of Automation.dicePool by id; faces persist as number-array state pool-&lt;id&gt; on the declaring source. |
 | `requiresCompanion` | handler | handler:companion-lifecycle | J | no |  |
-| `counter` | primitive | step:state + effect.automation | D | no | Persisted as effect-owned number state counter; max and maxByLevel are derived, not saved. |
+| `counter` | primitive | step:state + effect.automation | A2 (converted in D2) | yes | Persisted as effect-owned number state counter (initial = the v1 value); the derived maximum, with its level thresholds, is the state step max and is never saved. |
 | `earthAuraGrant` | primitive | step:applyEffect + step:selectTargets | I | no | Druid Aura grant. |
 | `group` | primitive | effect.stacking | I | no | Druid Elemental Channel groups effects by element; that named behavior family is owned by I. |
 | `requiresEffect` | primitive | effect.ends + expr:hasEffect | G3 | no | Dependent effect removal follows host effect lifecycle changes; G owns the commit. |
@@ -105,9 +105,9 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `endOnSourceSevere` | primitive | effect.ends | K | no | End condition with actor source: the caster takes Severe damage. |
 | `sourceActorId` | core | core:effect-instance | Q | no | Runtime provenance (expr:source); never authored. |
 | `sourceKey` | core | core:effect-instance | Q | no | Runtime provenance (expr:source); never authored. |
-| `unique` | primitive | effect.stacking + trigger:roll | D | no | D2 must expose effect-provided options and enforce one selected option per unique effect instance. |
+| `unique` | primitive | effect.stacking + trigger:roll | A2 (converted in D2) | yes | A unique effect replaces any same-named effect (replaceKey, others replaceSource) and offers only its first roll option whose roll target the roll carries, as a gate on each option. |
 | `lockedHp` | handler | handler:paired-mutagen | J | no | HP cost of extra mutagen benefits; also raises the core healing floor. |
-| `die` | primitive | step:rollModifier | D | no | D2 must expose an effect-provided die as a roll-panel option, preserving consumption and source identity. |
+| `die` | primitive | effect.bindings + step:rollModifier | A2 (converted in D2) | yes | The die is evaluated for the applying actor into the effect bindings dieCount/dieSides/dieBonus; "@die" in dice and roll amounts reads them as params. Inert in the browser v1 engine; the host resolves it. |
 | `rollOptions` | primitive | effect.automation + trigger:roll + step:rollModifier | A2 | yes |  |
 | `rollTriggers` | primitive | effect.automation + trigger:roll | A2 | yes |  |
 | `actions` | primitive | effect.automation + trigger:action | A2 | yes |  |
@@ -279,7 +279,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `secondaryWeaponDie` | primitive | step:damageRoll + expr:equipped | D | no | D2 must read the equipped secondary weapon die and show it in the outgoing damage preview. |
 | `diceResource` | primitive | step:rollModifier + step:spend + expr:resource | I | no | Slayer Dice: dice come from the resource. |
 | `matchingDice` | primitive | step:damageRules | G2 | no | Matching displayed damage dice requires G2 to expose and authoritatively edit the posted damage result. |
-| `effectValue` | primitive | step:rollModifier + expr:state | D | no | D2 must bind and preview an effect-owned saved counter as an outgoing bonus; this is not Sorcerer/Mutagen effect selection. |
+| `effectValue` | primitive | step:rollModifier + expr:state | A2 (converted in D2) | yes | Reads the effect-owned counter state as the option value (0 without a counter); inert and rejected outside effect-provided options. |
 | `rerollBelowProficiency` | primitive | step:editDice | I | no | Slayer Dice reroll. |
 | `exclusive` | primitive | rule.presentation.selectionGroup | A2 (converted in D2) | yes |  |
 | `combo` | primitive | step:rollModifier | D | no | D2 must carry the selected outgoing attack sequence and Combo dice configuration into the generic damage dialog; F retains the Brawler handler itself. |
@@ -408,14 +408,14 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `lunarPhases` | handler | handler:linked-grant | K | no | Witch lunar roll faces to effects; may reduce to step:table + step:applyEffect. |
 | `ignoreWeaponBurden` | core | core:weapon-burden | L2 | no | Core equipment rule toggle. |
 | `partyDowntime` | handler | handler:party-grant | K | no |  |
-| `classResourceOnly` | primitive | rule.presentation.cardOnly | D | no | D2 must preserve resource-only class layout without hiding eligible actions on source cards. |
+| `classResourceOnly` | primitive | automation.presentation.resourceLayout | A2 (converted in D2) | yes | resourceLayout card keeps resources in the sheet header and on the compact source card but out of the action row; actions are never hidden. |
 | `entity` | primitive | step:createEntity | J | no | Entity circles and summon lifecycle are the named summon behavior family owned by J. |
 | `elementChoice` | primitive | step:choose + step:setState | I | no | Druid Channel element choice. |
 | `dicePool` | primitive | step:roll + step:setState | N | no | Persisted pool of rolled dice (Prayer Dice). |
 | `hopeReward` | primitive | trigger:roll + step:changeFear + step:change | I | no | Slayer: reward on a roll. |
 | `companion` | handler | handler:companion-lifecycle | J | no |  |
 | `companionTraining` | handler | handler:companion-lifecycle | J | no |  |
-| `effectCounters` | primitive | step:counter + rule.presentation.cardOnly | D | no | D2 must show and adjust effect-bound counters on the source card using their persisted state and limits. |
+| `effectCounters` | primitive | automation.presentation.effectCounters | A2 (converted in D2) | yes | Read-only "value / dMax" or "Inactive" of the first active effect with that key, on the source row and (unless cardOnly) the sheet header. |
 | `beastforms` | handler | handler:wildshape-transformation | J | no |  |
 | `beastformFree` | handler | handler:wildshape-transformation | J | no |  |
 | `channelBenefit` | primitive | step:applyEffect | I | no | Druid Channel element benefit. |

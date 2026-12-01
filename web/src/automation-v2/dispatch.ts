@@ -78,6 +78,16 @@ function validationProblem(automation: object, category: Category, name: string,
 }
 
 /** v2 sources of a sheet. Call `syncAutomationState` first so rows carry instance IDs. */
+/** The application-time bindings a v2 effect instance saved (its `params`); anything but plain scalars is ignored. */
+function effectParams(effect: Record<string, unknown> | undefined): { params?: Record<string, number | boolean | string> } {
+  const saved = effect?.params;
+  if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return {};
+  const params: Record<string, number | boolean | string> = {};
+  for (const [key, value] of Object.entries(saved))
+    if (typeof value === 'number' && Number.isFinite(value) || typeof value === 'boolean' || typeof value === 'string') params[key] = value;
+  return Object.keys(params).length ? { params } : {};
+}
+
 export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): SheetSources {
   const sources: RuntimeSource[] = [];
   const problems: SourceProblem[] = [];
@@ -106,7 +116,8 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
     }
     const id = typeof row?.catalog?.id === 'string' && row.catalog.id ? row.catalog.id : instance.name;
     sources.push({ key: instance.key, kind: instance.kind, id, name: instance.name, category,
-      automation: instance.automation as Automation, inventory: category === 'items' || category === 'consumables' });
+      automation: instance.automation as Automation, inventory: category === 'items' || category === 'consumables',
+      ...effectParams(instance.effect) });
   }
   return { sources, problems };
 }

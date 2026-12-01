@@ -57,7 +57,7 @@ import type { DomainCardView } from '../api';
 import { favoriteKey, isFavorite, quickAccessEntries, type FavoriteCategory } from './quick-access';
 import { automationKind } from '../automation-v2/catalog';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { resourceViews } from '../automation-v2/surfaces';
+import { effectCounterViews, resourceViews } from '../automation-v2/surfaces';
 import { inlineMessage, resourceField } from '../automation-v2/widgets';
 import type { V2Commit } from '../automation-v2/surfaces';
 import type { RollData } from '../automation-v2/evaluate';
@@ -1455,9 +1455,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
           const errorMessage = inlineMessage('');
           errorMessage.hidden = true;
           const sources = sheetSources(c).sources;
-          void Promise.all(sources.map(async source => ({
-            source, resources: await resourceViews(sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 } }), source),
-          }))).then(rows => {
+          void Promise.all(sources.map(async source => {
+            const ctx = sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 } });
+            return { source, resources: await resourceViews(ctx, source),
+              counters: source.kind === 'feature' || source.kind === 'heritage' ? await effectCounterViews(ctx, source) : [] };
+          })).then(rows => {
             const resources = rows.flatMap(row => row.resources.filter(resource => !resource.cardOnly && !hidden.has(resource.id))
               .map(resource => ({ source: row.source, resource })));
             const groups = new Map<string, typeof resources>();
@@ -1471,6 +1473,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
               ...[...groups.values()].map(entries => vital(entries[0].resource.group!,
                 el('div', { class: 'dh-resource-group', role: 'group', ariaLabel: entries[0].resource.group },
                   ...entries.map(({ resource }) => resourceField(resource))), 'resource-group-vital')),
+              ...rows.flatMap(row => row.counters.filter(counter => !counter.cardOnly))
+                .map(counter => vital(counter.label, el('output', { ariaLabel: counter.label }, counter.text))),
             );
             host.hidden = host.childElementCount === 0;
           }).catch((error: Error) => {
@@ -1923,6 +1927,10 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       node.append(el('label', { class: 'row' }, 'Element', select));
     }
     if (actions) node.append(actions);
+    if (quick && automationKind(f.automation) === 'v2' && (f.automation as { presentation?: { resourceLayout?: string } }).presentation?.resourceLayout === 'card') {
+      const resources = v2SourceRow(c, v2Options, { automation: f.automation, label: f.name, part: 'resources' });
+      if (resources) node.append(resources.element);
+    }
     if (quick && f.automation?.classResourceOnly) {
       const resources = f.automation.resources ?? [];
       for (const resource of resources.filter(r => !r.group)) node.append(el('label', { class: 'row' }, resource.label, poolControls(resource)));

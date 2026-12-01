@@ -467,6 +467,10 @@ class Validator {
           else {
             const initial = { ...context, scope: { ...context.scope, state: { object: {} } } };
             this.value(step.initial, `${at}/initial`, initial, storable(step.valueType));
+            if (step.max !== undefined) {
+              if (step.valueType !== 'number') reject(`${at}/max`, 'state', 'Only a number state can have a maximum');
+              this.value(step.max, `${at}/max`, context, 'number');
+            }
           }
           break;
         case 'setState': {

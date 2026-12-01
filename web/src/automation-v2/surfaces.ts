@@ -14,6 +14,7 @@ import { type Automation, type Reset, type ResourceRef, type Rule, type Step, ty
 
 type ResourceStep = Extract<Step, { type: 'resource' }>;
 type CounterStep = Extract<Step, { type: 'counter' }>;
+type StateStep = Extract<Step, { type: 'state' }>;
 export type Completed = Extract<RuntimeResult, { status: 'completed' }>;
 
 /** Display context of a source: the acting character's name and, for features, the class or heritage origin. */
@@ -48,9 +49,15 @@ export interface ActionView {
   counters: string[];
 }
 
+/** A read-only display of an active effect's counter ("3 / d6", or "Inactive"). */
+export interface EffectCounterView { label: string; text: string; cardOnly?: boolean }
+
 export interface SourceView {
   source: RuntimeSource;
   resources: ResourceView[];
+  effectCounters: EffectCounterView[];
+  /** `card`: resources show in the header and on the compact card, not in the action row. */
+  resourceLayout?: 'card';
   counters: CounterView[];
   actions: ActionView[];
   /** Row layout: free actions, then counter groups, then counters shown at the row end. */
@@ -118,16 +125,18 @@ const sentence = (text: string) => text && text[0].toUpperCase() + text.slice(1)
 export const perText = (per: Reset) => per.replace(/([A-Z])/g, ' $1').toLowerCase();
 
 /** Resource and counter declarations: top-level steps of unconditional passive rules. */
-export function declarations(automation: Automation): { resources: ResourceStep[]; counters: CounterStep[] } {
+export function declarations(automation: Automation): { resources: ResourceStep[]; counters: CounterStep[]; states: StateStep[] } {
   const resources: ResourceStep[] = [];
   const counters: CounterStep[] = [];
+  const states: StateStep[] = [];
   for (const rule of automation.rules) {
     if (rule.trigger.type !== 'passive' || rule.condition !== undefined) continue;
     for (const step of rule.steps)
       if (step.type === 'resource') resources.push(step);
       else if (step.type === 'counter') counters.push(step);
+      else if (step.type === 'state') states.push(step);
   }
-  return { resources, counters };
+  return { resources, counters, states };
 }
 
 /** Every step of a list, including nested branch, loop and table steps. */
@@ -210,6 +219,26 @@ export async function resourceViews(ctx: RuntimeContext, source: RuntimeSource):
       views.push({ id: step.id, label: step.label, value, ...max !== undefined && { max }, ...step.group && { group: step.group },
         ...(step.cardOnly || rule.presentation?.cardOnly) && { cardOnly: true } });
     }
+  }
+  return views;
+}
+
+/** The counter of the first active effect with each `presentation.effectCounters` key. */
+export async function effectCounterViews(ctx: RuntimeContext, source: RuntimeSource): Promise<EffectCounterView[]> {
+  const views: EffectCounterView[] = [];
+  for (const entry of source.automation.presentation?.effectCounters ?? []) {
+    let text = 'Inactive';
+    for (const effect of Object.values(ctx.sources ?? {})) {
+      if (effect.kind !== 'effect' || effect.name !== entry.effect) continue;
+      const step = declarations(effect.automation).states.find(item => item.id === 'counter' && item.valueType === 'number');
+      if (!step) continue;
+      const value = number(await probe(ctx, effect, { expr: 'state.counter' }));
+      const max = step.max === undefined ? 0 : number(await probe(ctx, effect, step.max));
+      if (value === undefined || max === undefined) throw new Error(`Could not read the counter of ${effect.name}`);
+      text = `${value} / d${max}`;
+      break;
+    }
+    views.push({ label: entry.label, text, ...entry.cardOnly && { cardOnly: true } });
   }
   return views;
 }
@@ -375,7 +404,8 @@ export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, lab
     members.forEach(action => grouped.add(action));
     groups.push({ counter, actions: members });
   }
-  return { source, resources, counters, actions,
+  return { source, resources, effectCounters: await effectCounterViews(ctx, source), counters, actions,
+    ...source.automation.presentation?.resourceLayout && { resourceLayout: source.automation.presentation.resourceLayout },
     layout: { loose: actions.filter(action => !grouped.has(action)), groups, trailing } };
 }
 

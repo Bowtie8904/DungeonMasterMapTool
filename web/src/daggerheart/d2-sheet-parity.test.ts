@@ -991,3 +991,126 @@ describe('D2 real sheet and dialog parity', () => {
     }
   });
 });
+
+type EffectDefinition = NonNullable<NonNullable<NonNullable<Automation['actions']>[number]['steps']>[number]['effect']>;
+
+/** The v2 effect automation the converter derives from a v1 effect definition. */
+function convertedEffect(effect: EffectDefinition) {
+  const source = converted({ actions: [{ id: 'apply', label: 'Apply', steps: [{ op: 'effect', effect }] }] });
+  const step = (source as unknown as { rules: { steps: { type: string; effect?: Record<string, unknown> }[] }[] }).rules
+    .flatMap(rule => rule.steps).find(item => item.type === 'applyEffect');
+  return step!.effect as { automation?: unknown; bindings?: Record<string, unknown> };
+}
+
+function activeEffect(effect: EffectDefinition, version: 1 | 2, extra: Record<string, unknown> = {}) {
+  const { rollOptions: _options, ...rest } = effect;
+  return (version === 1 ? { id: 'effect-1', ...effect, ...extra }
+    : { id: 'effect-1', ...rest, ...extra, automation: convertedEffect(effect).automation }) as unknown as ReturnType<typeof emptyCharacter>['effects'][number];
+}
+
+async function openDamageDialog(c: ReturnType<typeof emptyCharacter>) {
+  const { body } = installFakeDom();
+  c.activeWeapons.push({ name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength',
+    range: 'Melee', damage: '1d8', hands: 1, tier: 1 });
+  expect(syncAutomationState(c)).toBeUndefined();
+  const ui = render(c);
+  await settle();
+  expect(ui.bus.damage?.('Sword', false)).toBe(true);
+  await settle();
+  return { ui, dialog: body.querySelector('div.dh-rolldlg-backdrop')! };
+}
+
+describe('D2 effect options, counters and layout parity', () => {
+  it.each([[1, 4], [4, 4], [5, 6], [10, 6]])('matches the counter option value and header at level %i', async (level, max) => {
+    const effect: EffectDefinition = { name: 'Surge', kind: 'buff', until: 'scene', counter: { value: 3, max: 4, maxByLevel: { 5: 6 } },
+      rollOptions: [{ id: 'damage', label: 'Surge Die', roll: 'damage', effectValue: true, defaultOn: true }] };
+    const counters: Automation = { effectCounters: [{ label: 'Surge Die', effect: 'Surge' }, { label: 'Hidden Die', effect: 'Surge', cardOnly: true }],
+      actions: [{ id: 'apply', label: 'Apply', steps: [{ op: 'effect', effect }] }] };
+    const transcripts: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      const c = character(counters, version);
+      c.level = level;
+      c.effects.push(activeEffect(effect, version, { counter: { value: 3, max: 4, maxByLevel: { 5: 6 } } }));
+      const { ui, dialog } = await openDamageDialog(c);
+      const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Surge Die'))!;
+      const checkbox = row.querySelector('input[type="checkbox"]')!;
+      const preview = dialog.querySelectorAll('div.muted').find(node => node.text().startsWith('Modifier'))?.text();
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(ui.rolls).toHaveLength(1);
+      const outputs = ui.root.querySelectorAll('output').filter(node => node.getAttribute('aria-label') === 'Surge Die').map(node => node.text());
+      transcripts.push({ row: row.text(), checked: checkbox.checked, preview, expression: ui.rolls[0].expression,
+        contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression]), outputs,
+        hidden: ui.root.querySelectorAll('output').some(node => node.getAttribute('aria-label') === 'Hidden Die') });
+    }
+    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect((transcripts[0] as { row: string }).row).toContain('+3');
+    expect((transcripts[0] as { outputs: string[] }).outputs).toContain(`3 / d${max}`);
+  });
+
+  it('shows Inactive for an effect counter with no active effect', async () => {
+    const effect: EffectDefinition = { name: 'Surge', kind: 'buff', counter: { value: 1, max: 4 } };
+    const counters: Automation = { effectCounters: [{ label: 'Surge Die', effect: 'Surge' }],
+      actions: [{ id: 'apply', label: 'Apply', steps: [{ op: 'effect', effect }] }] };
+    const rows: string[][] = [];
+    for (const version of [1, 2] as const) {
+      installFakeDom();
+      const c = character(counters, version);
+      const ui = render(c);
+      await settle();
+      rows.push(ui.root.querySelectorAll('output').filter(node => node.getAttribute('aria-label') === 'Surge Die').map(node => node.text()));
+    }
+    expect(rows[1]).toEqual(rows[0]);
+    expect(rows[0].length).toBeGreaterThan(0);
+    expect(new Set(rows[0])).toEqual(new Set(['Inactive']));
+  });
+
+  it.each([
+    { unique: true, target: 'damage' }, { unique: false, target: 'damage' }, { unique: true, target: 'trait' },
+  ])('offers only the first matching roll option of a unique effect (unique $unique, $target roll)', async ({ unique, target }) => {
+    const effect: EffectDefinition = { name: 'Boon', kind: 'buff', ...(unique ? { unique } : {}),
+      rollOptions: [{ id: 'skip', label: 'Skipped', roll: 'attack', value: 9 },
+        { id: 'first', label: 'First', roll: 'damage', value: 1 }, { id: 'second', label: 'Second', roll: 'damage', value: 2 },
+        { id: 'trait', label: 'Trait', roll: 'action', value: 3 }, { id: 'again', label: 'Again', roll: 'action', value: 4 }] };
+    const rows: string[][] = [];
+    for (const version of [1, 2] as const) {
+      const c = character({}, version);
+      c.effects.push(activeEffect(effect, version));
+      let dialog;
+      if (target === 'damage') ({ dialog } = await openDamageDialog(c));
+      else {
+        const { body } = installFakeDom();
+        expect(syncAutomationState(c)).toBeUndefined();
+        const ui = render(c);
+        await settle();
+        await ui.root.querySelector('div.trait')!.click();
+        await settle();
+        dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      }
+      rows.push(dialog.querySelectorAll('div.dh-roll-option-row').map(node => node.text()));
+    }
+    expect(rows[1]).toEqual(rows[0]);
+    expect(rows[0].some(text => text.includes('First'))).toBe(target === 'damage');
+    expect(rows[0].some(text => text.includes('Second'))).toBe(target === 'damage' && !unique);
+    expect(rows[0].some(text => text.includes('Again'))).toBe(target === 'trait' ? !unique : false);
+  });
+
+  it('keeps class resources out of the action row, and in the header, for classResourceOnly', async () => {
+    const auto: Automation = { classResourceOnly: true, resources: [{ id: 'circle', label: 'Circle', initial: 2, max: 3 }],
+      actions: [{ id: 'go', label: 'Go', steps: [{ op: 'gain', resource: 'hope', amount: 1 }] }] };
+    const transcripts: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      installFakeDom();
+      const c = character(auto, version);
+      c.resources = { circle: 2 };
+      const ui = render(c);
+      await settle();
+      const rows = ui.root.querySelectorAll('div.row.actions').filter(node => node.text().includes('Go'));
+      transcripts.push({ buttons: ui.root.buttons('Go').length,
+        rowHasResource: rows.some(node => node.text().includes('Circle')),
+        circleInputs: ui.root.querySelectorAll('input').filter(node => node.getAttribute('aria-label') === 'Circle').length });
+    }
+    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(transcripts[0]).toMatchObject({ buttons: 1, rowHasResource: false });
+  });
+});
