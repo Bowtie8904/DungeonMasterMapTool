@@ -528,7 +528,7 @@
     },
     "spendStep": {
       "type": "object", "required": ["type", "resource", "amount"], "additionalProperties": false,
-      "properties": { "type": { "const": "spend" }, "resource": { "$ref": "#/$defs/resourceRef" }, "amount": { "$ref": "#/$defs/nonnegative" } }
+      "properties": { "type": { "const": "spend" }, "resource": { "$ref": "#/$defs/resourceRef" }, "amount": { "$ref": "#/$defs/nonnegative" }, "preview": { "$ref": "#/$defs/nonnegative" } }
     },
     "changeStep": {
       "type": "object", "required": ["type", "resource", "operation", "amount"], "additionalProperties": false,

@@ -55,6 +55,21 @@ function catalogAutomation(file: string, name: string): Automation {
   return result;
 }
 
+/** Net Hope and Stress change of a send: v1 mutates the sheet, v2 hands its operations to the host commit. */
+function netChange(c: ReturnType<typeof emptyCharacter>, before: [number, number], commit: ReturnType<typeof render>['commit'], version: 1 | 2) {
+  if (version === 1) return [c.hope.on - before[0], c.stress.on - before[1]];
+  const net = [0, 0];
+  for (const run of commit.mock.calls.flatMap(call => call[0].runs)) for (const op of run.result.operations) {
+    const track = (op.resource as { resource?: { track?: string } } | undefined)?.resource?.track
+      ?? (op.resource as { track?: string } | undefined)?.track;
+    const index = track === 'hope' ? 0 : track === 'stress' ? 1 : -1;
+    if (index < 0 || typeof op.amount !== 'number') continue;
+    if (op.type === 'spend') net[index] += index === 0 ? -op.amount : op.amount;
+    else if (op.type === 'change') net[index] += op.amount;
+  }
+  return net;
+}
+
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('D2 real sheet and dialog parity', () => {
@@ -989,5 +1004,77 @@ describe('D2 real sheet and dialog parity', () => {
       await settle();
       expect(ui.rolls[0].difficulty).toBe(15);
     }
+  });
+
+  it.each([{ marked: 0, hope: 4 }, { marked: 1, hope: 4 }, { marked: 1, hope: 2 }])(
+    'previews the base cost, pays the conditioned cost and blocks like v1 on a conditioned option row: %j', async ({ marked, hope }) => {
+      const auto: Automation = { rollOptions: [{ id: 'pay', label: 'Pay', roll: 'action', value: 1, cost: { hope: 1 },
+        costConditions: [{ markedHp: 1, cost: { hope: 3 } }] }] };
+      const transcripts: unknown[] = [];
+      for (const version of [1, 2] as const) {
+        const { body } = installFakeDom();
+        const c = character(auto, version);
+        c.hope.on = hope;
+        c.hp.slots = 6;
+        c.hp.on = marked;
+        const ui = render(c);
+        await settle();
+        await ui.root.querySelector('div.trait')!.click();
+        await settle();
+        const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+        const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Pay'))!;
+        const check = row.querySelector('input[type="checkbox"]')!;
+        const rowText = row.text();
+        const disabled = check.disabled;
+        let blocked: string | undefined;
+        if (!disabled) {
+          await check.toggle(true);
+          await settle();
+          blocked = dialog.buttons('Roll to chat')[0].disabled ? dialog.text() : undefined;
+          if (!blocked) { await dialog.buttons('Roll to chat')[0].click(); await settle(); }
+        }
+        transcripts.push({ rowText, disabled, blocked: blocked?.includes('Not enough Hope'), sent: ui.rolls.length,
+          net: netChange(c, [hope, c.stress.on], ui.commit, version) });
+      }
+      expect(transcripts[1]).toEqual(transcripts[0]);
+      expect(transcripts[0]).toMatchObject({ rowText: expect.stringContaining('(1 Hope)') });
+      expect(transcripts[0]).toMatchObject(marked && hope < 3 ? { sent: 0 } : { sent: 1, net: [-(marked ? 3 : 1), 0] });
+      if (marked && hope < 3) expect(transcripts[0]).toMatchObject({ rowText: expect.stringContaining('(1 Hope)') });
+    });
+
+  it.each([0, 0.9])('rolls an option table on send and applies its steps like v1 (random %s)', async random => {
+    const auto: Automation = { rollOptions: [{ id: 'omen', label: 'Omen', roll: 'action', value: 1, table: { dice: '1d2', outcomes: [
+      { min: 1, text: 'Calm', steps: [{ op: 'gain', resource: 'hope', amount: 1 }] },
+      { min: 2, text: 'Storm', steps: [{ op: 'mark', resource: 'stress', amount: 2 }] }] } }] };
+    const transcripts: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character(auto, version);
+      c.hope.slots = 6;
+      c.stress.slots = 6;
+      const before: [number, number] = [c.hope.on, c.stress.on];
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Omen'))!;
+      const spy = vi.spyOn(Math, 'random').mockReturnValue(random);
+      // v2 rolls table dice with the platform CSPRNG: map the same extremes onto it (0 -> face 1, 0.9 -> top face).
+      const secure = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView>(array: T) => {
+        (array as unknown as Uint32Array)[0] = random ? 0xffffffff : 0;
+        return array;
+      });
+      await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      spy.mockRestore();
+      secure.mockRestore();
+      transcripts.push({ rowText: row.text(), sent: ui.rolls.length, expression: ui.rolls[0]?.expression,
+        net: netChange(c, before, ui.commit, version), logs: ui.logs.length });
+    }
+    expect((transcripts[0] as { net: number[] }).net).toEqual(random ? [0, 2] : [1, 0]);
+    expect(transcripts[1]).toEqual(transcripts[0]);
   });
 });

@@ -621,11 +621,11 @@ const withoutAttribution = ({ convertedBy: _, ...mapping }: FieldMapping): Field
 /** Concrete blockers for inherited action-only fields, from v1 applyRollOptions/runAction and the chat trigger path. */
 const INHERITED_ACTION_NOTES: Record<string, Record<string, string>> = {
   RollOption: {
-    table: 'v1 rolls the table when the option is applied to an outgoing roll; D2 must run it inside the requested-roll option workflow and report it in the roll panel. Not implemented; conversion rejects it.',
-    costConditions: 'v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled, and the roll row still previews the base cost; D2 must model that split. Not implemented; conversion rejects it.',
-    selectAmount: 'Inert in v1 roll options (only sheet action buttons open the amount dialog); D2 converts it as a documented no-op (with a test proving v1 ignored it) or removes it from the maintained catalogs.',
-    confirm: 'Inert in v1 roll options (only sheet action buttons confirm); D2 converts it as a documented no-op without adding a confirmation v1 lacks, or removes it from the maintained catalogs.',
-    actionRoll: 'Inert in v1 roll options (only sheet action buttons request a roll); D2 converts it as a documented no-op or removes it from the maintained catalogs.',
+    table: 'Delivered by D2: v1 rolls the table when the option is applied to an outgoing roll (after the send, with its steps); the converted option runs the same table step inside its staged commit.',
+    costConditions: 'Delivered by D2: v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled; the converted spends snapshot the conditioned amounts and the roll row keeps previewing the base cost through spend.preview.',
+    selectAmount: 'Documented no-op delivered by D2: only sheet action buttons open the amount dialog, so v1 ignores it on a roll option except that actionBlocker disables the row while the resource is below min. min above 0 therefore rejects (v2 would hide the row); min 0 or lower is converted as a no-op.',
+    confirm: 'Documented no-op delivered by D2: only sheet action buttons confirm, so v1 ignores it on a roll option and the conversion adds no confirmation.',
+    actionRoll: 'Documented no-op delivered by D2: only sheet action buttons request a roll, so v1 ignores it on a roll option except that actionBlocker disables a Spellcast actionRoll row while no Spellcast trait exists. Spellcast therefore rejects (v2 would hide the row); other traits are converted as a no-op.',
   },
   RollTrigger: {
     table: 'v1 runs it when a chat roll trigger is used against a posted roll; needs G2 host-authoritative after-roll transactions and per-roll claims.',
@@ -647,14 +647,17 @@ export const OVERRIDES: Readonly<Record<string, FieldMapping>> = (() => {
   for (const type of ['RollOption', 'RollTrigger'])
     for (const key of ['timing', 'chatOnly', 'keepItem', 'report']) {
       if (key === 'report') result[`${type}.${key}`] = { ...INVENTORY[`ActionDef.${key}`], converts: true, owner: 'A2' };
-      else result[`${type}.${key}`] = { ...INVENTORY[`ActionDef.${key}`], converts: false,
-        owner: key === 'keepItem' ? 'G2' : 'D', note: key === 'keepItem' ? HOST_ITEM
-          : 'D2 must preserve inherited timing and visibility in generic roll surfaces or explicitly reject inert v1 combinations.' };
+      else if (key === 'keepItem') result[`${type}.${key}`] = { ...INVENTORY[`ActionDef.${key}`], converts: false, owner: 'G2', note: HOST_ITEM };
+      else result[`${type}.${key}`] = d2({ ...INVENTORY[`ActionDef.${key}`], converts: true, owner: 'A2',
+        note: key === 'chatOnly' ? 'Delivered by D2: v1 filters chat-only entries only from sheet action buttons, so the flag is a documented no-op on roll options and triggers.'
+          : 'Delivered by D2: action timing is the default no-op; v1 blocks a roll option or trigger with downtime or rest timing ("Choose this move in the rest dialog"), so the conversion rejects it rather than hide the row.' });
     }
   for (const type of ['RollOption', 'RollTrigger'])
     for (const key of ['table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions']) {
-      result[`${type}.${key}`] = { ...withoutAttribution(INVENTORY[`ActionDef.${key}`]), converts: false,
-        owner: type === 'RollOption' ? 'D' : 'G2', note: INHERITED_ACTION_NOTES[type][key] };
+      const inherited = withoutAttribution(INVENTORY[`ActionDef.${key}`]);
+      result[`${type}.${key}`] = type === 'RollOption'
+        ? d2({ ...inherited, converts: true, owner: 'A2', note: INHERITED_ACTION_NOTES[type][key] })
+        : { ...inherited, converts: false, owner: 'G2', note: INHERITED_ACTION_NOTES[type][key] };
     }
   for (const [key, mapping] of Object.entries(INVENTORY))
     if (key.startsWith('ActionDef.') && mapping.converts)

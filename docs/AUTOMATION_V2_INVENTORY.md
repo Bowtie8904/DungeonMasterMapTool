@@ -309,15 +309,15 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `required` | primitive | trigger:roll | A2 | yes |  |
 | `damageDie` | primitive | step:damageRoll | D | no | D2 must propagate the selected outgoing weapon die override into the linked damage dialog. |
 | `weaponName` | primitive | rule.condition + expr:event | A2 | yes | Exact match on event.roll.weaponName when event.roll.ownWeapon is true. |
-| `timing` | primitive | trigger:action | D | no | (Inherited override.) D2 must preserve inherited timing and visibility in generic roll surfaces or explicitly reject inert v1 combinations. |
-| `chatOnly` | primitive | trigger:action | D | no | (Inherited override.) D2 must preserve inherited timing and visibility in generic roll surfaces or explicitly reject inert v1 combinations. |
+| `timing` | primitive | trigger:action | A2 (converted in D2) | yes | (Inherited override.) Delivered by D2: action timing is the default no-op; v1 blocks a roll option or trigger with downtime or rest timing ("Choose this move in the rest dialog"), so the conversion rejects it rather than hide the row. |
+| `chatOnly` | primitive | trigger:action | A2 (converted in D2) | yes | (Inherited override.) Delivered by D2: v1 filters chat-only entries only from sheet action buttons, so the flag is a documented no-op on roll options and triggers. |
 | `keepItem` | primitive | none:keep-item | G2 | no | (Inherited override.) Preserving or consuming an inventory item is a host-applied inventory commit owned by G2 on roll options and triggers. |
 | `report` | primitive | step:report | A2 | yes | (Inherited override.) |
-| `table` | primitive | step:table | D | no | (Inherited override.) v1 rolls the table when the option is applied to an outgoing roll; D2 must run it inside the requested-roll option workflow and report it in the roll panel. Not implemented; conversion rejects it. |
-| `selectAmount` | primitive | step:requestAmount + expr:results | D | no | (Inherited override.) Inert in v1 roll options (only sheet action buttons open the amount dialog); D2 converts it as a documented no-op (with a test proving v1 ignored it) or removes it from the maintained catalogs. |
-| `actionRoll` | primitive | step:requestRoll | D | no | (Inherited override.) Inert in v1 roll options (only sheet action buttons request a roll); D2 converts it as a documented no-op or removes it from the maintained catalogs. |
-| `confirm` | primitive | rule.presentation.confirm | D | no | (Inherited override.) Inert in v1 roll options (only sheet action buttons confirm); D2 converts it as a documented no-op without adding a confirmation v1 lacks, or removes it from the maintained catalogs. |
-| `costConditions` | primitive | step:let + step:spend + expr:actor | D | no | (Inherited override.) v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled, and the roll row still previews the base cost; D2 must model that split. Not implemented; conversion rejects it. |
+| `table` | primitive | step:table | A2 (converted in D2) | yes | (Inherited override.) Delivered by D2: v1 rolls the table when the option is applied to an outgoing roll (after the send, with its steps); the converted option runs the same table step inside its staged commit. |
+| `selectAmount` | primitive | step:requestAmount + expr:results | A2 (converted in D2) | yes | (Inherited override.) Documented no-op delivered by D2: only sheet action buttons open the amount dialog, so v1 ignores it on a roll option except that actionBlocker disables the row while the resource is below min. min above 0 therefore rejects (v2 would hide the row); min 0 or lower is converted as a no-op. |
+| `actionRoll` | primitive | step:requestRoll | A2 (converted in D2) | yes | (Inherited override.) Documented no-op delivered by D2: only sheet action buttons request a roll, so v1 ignores it on a roll option except that actionBlocker disables a Spellcast actionRoll row while no Spellcast trait exists. Spellcast therefore rejects (v2 would hide the row); other traits are converted as a no-op. |
+| `confirm` | primitive | rule.presentation.confirm | A2 (converted in D2) | yes | (Inherited override.) Documented no-op delivered by D2: only sheet action buttons confirm, so v1 ignores it on a roll option and the conversion adds no confirmation. |
+| `costConditions` | primitive | step:let + step:spend + expr:actor | A2 (converted in D2) | yes | (Inherited override.) Delivered by D2: v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled; the converted spends snapshot the conditioned amounts and the roll row keeps previewing the base cost through spend.preview. |
 
 ## RollTrigger
 
@@ -370,8 +370,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `anyWeapon` | primitive | trigger:roll | A2 | yes |  |
 | `tokenGain` | primitive | step:requestAmount + step:resource | G2 | no | The token amount is selected from a posted roll and must be applied with the host trigger claim by G2. |
 | `rollSection` | primitive | trigger:roll | A2 | yes |  |
-| `timing` | primitive | trigger:action | D | no | (Inherited override.) D2 must preserve inherited timing and visibility in generic roll surfaces or explicitly reject inert v1 combinations. |
-| `chatOnly` | primitive | trigger:action | D | no | (Inherited override.) D2 must preserve inherited timing and visibility in generic roll surfaces or explicitly reject inert v1 combinations. |
+| `timing` | primitive | trigger:action | A2 (converted in D2) | yes | (Inherited override.) Delivered by D2: action timing is the default no-op; v1 blocks a roll option or trigger with downtime or rest timing ("Choose this move in the rest dialog"), so the conversion rejects it rather than hide the row. |
+| `chatOnly` | primitive | trigger:action | A2 (converted in D2) | yes | (Inherited override.) Delivered by D2: v1 filters chat-only entries only from sheet action buttons, so the flag is a documented no-op on roll options and triggers. |
 | `keepItem` | primitive | none:keep-item | G2 | no | (Inherited override.) Preserving or consuming an inventory item is a host-applied inventory commit owned by G2 on roll options and triggers. |
 | `report` | primitive | step:report | A2 | yes | (Inherited override.) |
 | `table` | primitive | step:table | G2 | no | (Inherited override.) v1 runs it when a chat roll trigger is used against a posted roll; needs G2 host-authoritative after-roll transactions and per-roll claims. |

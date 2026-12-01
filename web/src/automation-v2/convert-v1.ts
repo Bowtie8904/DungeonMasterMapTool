@@ -389,6 +389,38 @@ class SourceConverter {
     return dice;
   }
 
+  /**
+   * Inherited ActionDef fields on roll options and chat roll triggers. v1 reads `chatOnly` and `confirm` only on sheet
+   * action buttons, `selectAmount` and `actionRoll` only when a sheet action is used, and `timing` only through
+   * actionBlocker, so they are documented no-ops when v1 provably ignores them. The two blockers v1 does apply to a roll
+   * row (a short `selectAmount` resource, a missing Spellcast trait) and the rest/downtime timing block the row in v1 with
+   * a disabled checkbox; v2 hides rows whose condition fails, so those combinations reject instead of changing the row.
+   */
+  private inertRollFields(input: LegacyObject, path: string, kind: 'option' | 'trigger'): void {
+    if (input.chatOnly !== undefined) flag(input.chatOnly, `${path}/chatOnly`);
+    if (input.timing !== undefined && oneOf(input.timing, ['action', 'downtime', 'rest'], `${path}/timing`) !== 'action')
+      reject(`${path}/timing`, 'v1-unsupported', `v1 blocks a roll ${kind} with downtime or rest timing ("Choose this move in the rest dialog"); remove the field or the ${kind}`);
+    if (kind !== 'option') return;
+    if (input.confirm !== undefined) text(input.confirm, `${path}/confirm`, true);
+    if (input.selectAmount !== undefined) {
+      const at = `${path}/selectAmount`;
+      const selection = object(input.selectAmount, at, ['resource', 'label', 'min', 'store', 'base', 'addToRoll', 'heal']);
+      text(selection.resource, `${at}/resource`);
+      text(selection.label, `${at}/label`, true);
+      const min = selection.min === undefined ? 1 : numeric(selection.min, `${at}/min`);
+      if (min > 0)
+        reject(`${at}/min`, 'v1-unsupported', 'v1 disables a roll option whose selectAmount resource is below the minimum; v2 would hide it. Use min 0 or remove the field');
+    }
+    if (input.actionRoll !== undefined) {
+      const at = `${path}/actionRoll`;
+      const spec = object(input.actionRoll, at, ['trait', 'attack', 'reaction', 'difficulty']);
+      if (spec.trait !== undefined && oneOf(spec.trait, ROLL_TRAITS, `${at}/trait`) === 'spellcast')
+        reject(`${at}/trait`, 'v1-unsupported', 'v1 disables a roll option with a Spellcast actionRoll while no Spellcast trait exists; v2 would hide it');
+      for (const key of ['attack', 'reaction'] as const) if (spec[key] !== undefined) flag(spec[key], `${at}/${key}`);
+      if (spec.difficulty !== undefined) numeric(spec.difficulty, `${at}/difficulty`);
+    }
+  }
+
   private table(value: unknown, path: string, actionSteps: Step[], selectedAmount: boolean): Extract<Step, { type: 'table' }> {
     const input = object(value, path, ['dice', 'outcomes']);
     const dice = this.dice(input.dice, `${path}/dice`);
@@ -594,8 +626,9 @@ class SourceConverter {
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
-        'quantity', 'resourceMultiplier', 'exclusive', 'dieSizes', 'traitChoices', 'chooseTrait', 'input', 'experience']
-        : ['on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
+        'quantity', 'resourceMultiplier', 'exclusive', 'dieSizes', 'traitChoices', 'chooseTrait', 'input', 'experience',
+        'timing', 'chatOnly', 'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll']
+        : ['timing', 'chatOnly', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain'];
     const input = object(value, path, [...COMMON, ...extra]);
@@ -607,6 +640,7 @@ class SourceConverter {
     if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges'])
       if (input[key] !== undefined)
         reject(pointer(path, key), 'v1-ambiguous', `${key} is only read by roll options and triggers; v1 actions ignore it, so remove it`);
+    if (kind !== 'action') this.inertRollFields(input, path, kind);
     const legacyId = identifier(input.id, `${path}/id`);
     const id = `${kind}-${legacyId}`;
     if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its action/option/trigger namespace in v2');
@@ -786,6 +820,11 @@ class SourceConverter {
     const costs = new Map<string, NumberValue>();
     if (input.cost !== undefined) for (const [key, value] of Object.entries(object(input.cost, `${path}/cost`)))
       costs.set(key, this.amount(value, pointer(`${path}/cost`, key), false, selectedAmount));
+    // v1 scales only the base cost by an option's quantity; a matched condition cost replaces it unscaled, and the roll
+    // row keeps previewing the unscaled, unconditioned base cost (spend.preview).
+    const scaled = kind === 'option' && isObject(input.quantity);
+    const base = new Map(costs);
+    if (scaled) for (const [key, value] of costs) costs.set(key, formula(`(${expression(value)}) * results.quantity`));
     if (input.costConditions !== undefined) array(input.costConditions, `${path}/costConditions`).forEach((value, i) => {
       const at = `${path}/costConditions/${i}`;
       const condition = object(value, at, ['markedHp', 'feature', 'unmarkedHp', 'stressFull', 'cost']);
@@ -800,15 +839,15 @@ class SourceConverter {
     const spends: Step[] = [];
     for (const [key, value] of costs) {
       let amount = value;
-      if (kind === 'option' && isObject(input.quantity))
-        amount = formula(`(${expression(amount)}) * results.quantity`);
       if (typeof amount === 'number' && amount < 0) reject(pointer(`${path}/cost`, key), 'v1-cost', 'Costs cannot be negative');
+      const preview = kind === 'option' && input.costConditions !== undefined ? base.get(key) ?? 0 : undefined;
       if (input.costConditions !== undefined) {
         const as = `cost${spends.length}`;
         rule.steps.push({ type: 'let', as, value: amount });
         amount = formula(`results.${as}`);
       }
-      spends.push({ type: 'spend', resource: this.resource(key, pointer(`${path}/cost`, key)), amount });
+      spends.push({ type: 'spend', resource: this.resource(key, pointer(`${path}/cost`, key)), amount,
+        ...(preview !== undefined && { preview }) });
     }
     rule.steps.push(...spends);
     const usesSource = input.usesSource === undefined || flag(input.usesSource, `${path}/usesSource`);
@@ -845,7 +884,7 @@ class SourceConverter {
       gates.push('event.roll.hasDuality && !event.roll.critical');
     }
     const actionSteps = input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`, selectedAmount);
-    if (kind === 'action' && input.table !== undefined)
+    if (kind !== 'trigger' && input.table !== undefined)
       rule.steps.push(this.table(input.table, `${path}/table`, actionSteps, selectedAmount));
     else rule.steps.push(...actionSteps);
     if (report) rule.steps.push({ type: 'report', text: text(report.text, `${path}/report/text`, true),

@@ -90,7 +90,8 @@ describe('v1 inventory completeness', () => {
     expect(resolveField('RollTrigger', 'steps')?.key).toBe('ActionDef.steps');
     expect(resolveField('RollOption', 'description')?.key).toBe('RollOption.description');
     expect(resolveField('RollOption', 'noSuchField')).toBeUndefined();
-    expect(resolveField('RollOption', 'timing')?.mapping.converts).toBe(false);
+    expect(resolveField('RollOption', 'timing')?.mapping.converts).toBe(true);
+    expect(resolveField('RollTrigger', 'table')?.mapping.converts).toBe(false);
   });
 });
 
@@ -222,8 +223,10 @@ describe('v1 inventory vocabulary', () => {
     expect(INVENTORY['Automation.spellcastDifficulty'].note).toMatch(/D2.*not edit a posted roll/);
     expect(INVENTORY['ActionDef.costConditions'].note).toMatch(/D2/);
     expect(everyMapping.filter(([key, mapping]) => mapping.convertedBy && !key.startsWith('ActionDef.')
-      && !key.startsWith('RollOption.') && !key.startsWith('Automation.'))).toEqual([]);
-    for (const key of ['RollOption.costConditions', 'RollTrigger.costConditions', 'RestBenefit.costConditions'])
+      && !key.startsWith('RollOption.') && !key.startsWith('RollTrigger.') && !key.startsWith('Automation.'))).toEqual([]);
+    expect(['RollOption.table', 'RollOption.costConditions', 'RollOption.timing', 'RollTrigger.timing', 'RollTrigger.chatOnly']
+      .filter(key => OVERRIDES[key].convertedBy !== 'D')).toEqual([]);
+    for (const key of ['RollTrigger.costConditions', 'RestBenefit.costConditions'])
       expect(OVERRIDES[key].convertedBy, key).toBeUndefined();
   });
 

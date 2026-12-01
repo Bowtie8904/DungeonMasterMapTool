@@ -130,7 +130,7 @@ export type Step =
   | { type: 'modify'; stat: Stat; value: NumberValue }
   | { type: 'grant'; stat: 'hp' | 'stress' | 'hope' | 'armor' | Stat; amount: NumberValue;
       lifetime: 'source' | 'permanent' }
-  | { type: 'spend'; resource: ResourceRef; amount: NumberValue }
+  | { type: 'spend'; resource: ResourceRef; amount: NumberValue; preview?: NumberValue }
   | { type: 'change'; resource: ResourceRef; operation: 'gain' | 'clear' | 'mark' | 'set';
       amount: NumberValue | 'all'; target?: Expression; as?: string }
   | { type: 'changeFear'; operation: 'gain' | 'clear' | 'set'; amount: NumberValue }
