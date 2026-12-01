@@ -526,7 +526,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     expect(rolls[0].contributions!.at(-1)?.expression).toBe('2');
   });
 
-  it('applies nothing when a later selected rule cannot afford its cost on the staged state', async () => {
+  it('blocks combined selected costs before submission and applies nothing', async () => {
     const { body } = installFakeDom();
     const cost: Step = { ...spendCharge, amount: 2 };
     const c = customSheet([chargePool, beforeAction('first', 'First', [cost]), beforeAction('second', 'Second', [cost])]);
@@ -536,12 +536,30 @@ describe('v2 roll options: staging, folding and committing', () => {
     const before = structuredClone(c);
     await row('First')!.querySelector('input')!.toggle(true);
     await row('Second')!.querySelector('input')!.toggle(true);
+    expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
     await roll();
     expect(commit).not.toHaveBeenCalled();
     expect(rolls).toEqual([]);
     expect(c).toEqual(before);
-    expect(dialog.querySelector('[role="alert"]')!.text()).toContain('Could not use Second');
+    expect(dialog.querySelector('[role="alert"]')!.text()).toContain('Not enough Charge');
     expect(dialog.buttons().filter(button => /^(Normal|Reaction) roll$/.test(button.text())).map(button => button.disabled)).toEqual([false, false]);
+  });
+
+  it('still rejects a cost that becomes unavailable after the option preview', async () => {
+    const { body } = installFakeDom();
+    const c = customSheet([chargePool, beforeAction('first', 'First', [{ ...spendCharge, amount: 2 }])],
+      sheet => { sheet.resources = { charge: 3 }; });
+    const commit = applyingCommit(c);
+    const { root, rolls } = render(c, { onV2Commit: commit });
+    const { dialog, row, roll } = await openAgility(root, body);
+    await row('First')!.querySelector('input')!.toggle(true);
+    expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
+    c.automationState!.sources[c.features[0].instanceId!].resources!.charge = 1;
+    await roll();
+    expect(dialog.querySelector('[role="alert"]')!.text()).toContain('Could not use First');
+    expect(commit).not.toHaveBeenCalled();
+    expect(rolls).toEqual([]);
+    expect(c.automationState!.sources[c.features[0].instanceId!].resources!.charge).toBe(1);
   });
 
   it('adds passive v2 damage dice rules to weapon damage rolls, labelled with their source', async () => {
@@ -601,7 +619,7 @@ describe('v2 requested rolls', () => {
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
     expect(rolls).toHaveLength(1);
-    expect([rolls[0].source!.split(',').sort(), rolls[0].difficulty, typeof rolls[0].ref]).toEqual([['action', 'trait:Agility'], 12, 'string']);
+    expect([rolls[0].source!.split(',').sort(), rolls[0].difficulty, typeof rolls[0].ref]).toEqual([['action', 'feat:Drills', 'trait:Agility'], 12, 'string']);
 
     bus.deliverRoll(postedMessage({ ref: 'someone-else' }));
     await settle();
@@ -609,7 +627,7 @@ describe('v2 requested rolls', () => {
     bus.deliverRoll(postedMessage({ ref: rolls[0].ref, total: 15 }));
     await settle();
     expect(commit).toHaveBeenCalledOnce();
-    expect(commit.mock.calls[0][0].runs[0].report.lines).toEqual(['spent 1 Charge', 'rolled 15', 'Rolled 15 with hope.']);
+    expect(commit.mock.calls[0][0].runs[0].report.lines).toEqual(['spent 1 Charge', 'Rolled 15 with hope.']);
     expect(c.automationState!.sources).toBeDefined();
     expect(logs.at(-1)![0]).toContain('Rolled 15 with hope.');
     expect(rolls[0].rollSource).toBeDefined();

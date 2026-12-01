@@ -1231,9 +1231,11 @@ export function sourceActionLabel(origin: string | undefined, source: string, ac
   return parts.join(' - ');
 }
 
-/** Optional effects are selected by the player, never inferred from situational prose. */
-export function availableRollOptions(c: CharacterSheet, targets: string[], weapon?: CharacterSheet['activeWeapons'][number], outcome?: 'hope' | 'fear' | 'critical'): AvailableRollOption[] {
-  const sources: Array<{ key: string; name: string; origin?: string; auto?: Automation; item?: CharacterSheet['inventory'][number]; weapon?: CharacterSheet['activeWeapons'][number] }> = [
+type RollOptionSource = { key: string; name: string; origin?: string; auto?: Automation;
+  item?: CharacterSheet['inventory'][number]; weapon?: CharacterSheet['activeWeapons'][number] };
+
+function rollOptionSources(c: CharacterSheet, targets: readonly string[]): RollOptionSource[] {
+  return [
     ...(c.activeArmor ? [{ key: `armor:${c.activeArmor.name}`, name: c.activeArmor.name, auto: c.activeArmor.automation }] : []),
     ...activeWeapons(c).map((w) => ({ key: `weapon:${w.name}`, name: w.name, auto: w.automation, weapon: w })),
     ...activeFeatures(c).map((f) => ({ key: `feat:${f.name}`, name: f.name, origin: featureRollOrigin(c, f), auto: f.automation })),
@@ -1245,6 +1247,23 @@ export function availableRollOptions(c: CharacterSheet, targets: string[], weapo
         ?.map(o => o.effectValue ? { ...o, value: e.counter?.value ?? 0 } : o),
     } })),
   ];
+}
+
+/** Source precedence used by v1 roll options, including mixed legacy and v2 sheets. */
+export function rollOptionSourceIndex(c: CharacterSheet, targets: readonly string[],
+  candidate: { key: string; automation?: object; option?: RollOption }): number {
+  const sources = rollOptionSources(c, targets);
+  const key = candidate.key.replace(/:roll:[^:]+$/, '');
+  const exact = sources.findIndex(source => source.key === key && source.auto && (source.auto === candidate.automation
+    || candidate.option && [...source.auto.rollOptions ?? [], ...source.auto.conditionalRollOptions ?? []].includes(candidate.option)));
+  if (exact >= 0) return exact;
+  const fallback = sources.findIndex(source => source.key === key);
+  return fallback < 0 ? Number.MAX_SAFE_INTEGER : fallback;
+}
+
+/** Optional effects are selected by the player, never inferred from situational prose. */
+export function availableRollOptions(c: CharacterSheet, targets: string[], weapon?: CharacterSheet['activeWeapons'][number], outcome?: 'hope' | 'fear' | 'critical'): AvailableRollOption[] {
+  const sources = rollOptionSources(c, targets);
   const prepared: AvailableRollOption[] = c.effects.filter(e => actorAutomationAvailable(e.sourceActorId)).flatMap((e) => (e.modifiers ?? []).flatMap((modifier, i) => {
     if (!modifier.consume || !modifier.roll || !targets.includes(modifier.roll)) return [];
     const option: RollOption = { id: `prepared:${e.id}:${i}`, label: 'prepared', roll: modifier.roll, value: modifier.value, dice: modifier.dice, diceByLevel: modifier.diceByLevel };
@@ -1394,13 +1413,17 @@ export function effectiveAdvantage(requested: Advantage, selected: AvailableRoll
   return requested === -1 && selected.some((s) => s.option.ignoreDisadvantage) ? 0 : requested;
 }
 
-export function selectionBlocker(c: CharacterSheet, selected: AvailableRollOption[], experience = false): string | null {
-  if (selected.some(s => s.option.experience) && !experience) return 'Select an Experience to use Adept';
-  if (selected.filter(s => s.option.experience).length > 1) return 'Choose only one Experience cost replacement';
+export type ExperienceCost = NonNullable<RollOption['experience']>;
+
+export function selectionBlocker(c: CharacterSheet, selected: AvailableRollOption[], experience = false,
+  additionalExperience: readonly ExperienceCost[] = []): string | null {
+  const replacements = [...selected.flatMap(s => s.option.experience ?? []), ...additionalExperience];
+  if (replacements.length && !experience) return 'Select an Experience to use Adept';
+  if (replacements.length > 1) return 'Choose only one Experience cost replacement';
   if (selected.filter(s => s.option.combo).length > 1) return 'Choose only one Combo Strike cost';
   const groups = selected.map(s => s.option.exclusive).filter(Boolean);
   if (new Set(groups).size !== groups.length) return 'Choose only one cost or bonus from each exclusive group';
-  const cost: Record<string, number> = experience ? { [experienceResource(selected)]: 1 } : {};
+  const cost: Record<string, number> = experience ? { [experienceResource(selected, additionalExperience)]: 1 } : {};
   const uses = new Map<string, number>();
   const items = new Map<CharacterSheet['inventory'][number], number>();
   for (const s of selected) {
@@ -1429,12 +1452,13 @@ export function selectionBlocker(c: CharacterSheet, selected: AvailableRollOptio
 }
 
 /** Commit only after the send succeeded and the entire selection was checked together. */
-export function commitRollOptions(c: CharacterSheet, selected: AvailableRollOption[], experience = false, targets: string[] = [], refundExperience = false): void {
+export function commitRollOptions(c: CharacterSheet, selected: AvailableRollOption[], experience = false, targets: string[] = [],
+  refundExperience = false, additionalExperience: readonly ExperienceCost[] = []): void {
   selected = selected.filter(s => !s.option.hostOwned);
-  const blocker = selectionBlocker(c, selected, experience);
+  const blocker = selectionBlocker(c, selected, experience, additionalExperience);
   if (blocker) throw new Error(blocker);
   if (experience && !refundExperience) {
-    if (experienceResource(selected) === 'stress') c.stress.on++;
+    if (experienceResource(selected, additionalExperience) === 'stress') c.stress.on++;
     else c.hope.on--;
   }
   for (const s of selected) {
@@ -1453,25 +1477,31 @@ export function commitRollOptions(c: CharacterSheet, selected: AvailableRollOpti
   if (targets.includes('damage')) c.effects = c.effects.filter(e => !e.endOnDealtDamage || selected.some(s => s.option.preserveEffect === e.name));
 }
 
-export function experienceResource(selected: AvailableRollOption[]): 'hope' | 'stress' {
-  return selected.find(s => s.option.experience)?.option.experience?.resource ?? 'hope';
+export function experienceResource(selected: AvailableRollOption[], additional: readonly ExperienceCost[] = []): 'hope' | 'stress' {
+  return selected.find(s => s.option.experience)?.option.experience?.resource ?? additional[0]?.resource ?? 'hope';
 }
 
-export function experienceModifier(mod: number, selected: AvailableRollOption[]): number {
-  return mod * (selected.find(s => s.option.experience)?.option.experience?.multiplier ?? 1);
+export function experienceModifier(mod: number, selected: AvailableRollOption[], additional: readonly ExperienceCost[] = []): number {
+  return mod * (selected.find(s => s.option.experience)?.option.experience?.multiplier ?? additional[0]?.multiplier ?? 1);
 }
 
-export function rollExperienceRefund(c: CharacterSheet, selected: AvailableRollOption[], roll: DiceRoll = rollLocal): { refunded: boolean; contribution: RollContribution } | undefined {
-  const feature = [...activeFeatures(c), ...c.heritage].find(f => f.automation?.experienceRefund);
-  const rule = feature?.automation?.experienceRefund;
-  if (!feature || !rule) return undefined;
+export function experienceRefundResult(name: string, rule: NonNullable<Automation['experienceRefund']>,
+  selected: AvailableRollOption[], roll: DiceRoll = rollLocal, additional: readonly ExperienceCost[] = []):
+  { refunded: boolean; contribution: RollContribution } {
   const result = roll(rule.dice);
   const refunded = result >= rule.min;
-  const resource = experienceResource(selected) === 'stress' ? 'Stress' : 'Hope';
+  const resource = experienceResource(selected, additional) === 'stress' ? 'Stress' : 'Hope';
   return { refunded, contribution: {
-    label: `${feature.name}: ${rule.dice} = ${result}`.slice(0, 120), expression: '0',
+    label: `${name}: ${rule.dice} = ${result}`.slice(0, 120), expression: '0',
     notes: [{ label: 'Experience cost', impact: refunded ? `1 ${resource} refunded` : `1 ${resource} spent` }],
   } };
+}
+
+export function rollExperienceRefund(c: CharacterSheet, selected: AvailableRollOption[], roll: DiceRoll = rollLocal):
+  { refunded: boolean; contribution: RollContribution } | undefined {
+  const feature = [...activeFeatures(c), ...c.heritage].find(f => f.automation?.experienceRefund);
+  const rule = feature?.automation?.experienceRefund;
+  return feature && rule ? experienceRefundResult(feature.name, rule, selected, roll) : undefined;
 }
 
 export function traitContributions(c: CharacterSheet, name: TraitName): RollContribution[] {

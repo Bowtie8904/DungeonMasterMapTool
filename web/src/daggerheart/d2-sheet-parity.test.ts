@@ -1,0 +1,971 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { convertV1Catalog } from '../automation-v2/convert-v1';
+import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { runRule } from '../automation-v2/runtime';
+import { rollTriggerViews, type V2CommitRequest } from '../automation-v2/surfaces';
+import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v2/test-dom';
+import type { Category, Rule } from '../automation-v2/schema';
+import type { RollMessage } from '../protocol';
+import { syncAutomationState } from './automation-state';
+import { emptyCharacter, type DomainCard } from './data';
+import type { Automation } from './engine';
+import { postedRoll } from './v2-sheet';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
+
+function converted(automation: Automation, category: Category = 'classes'): Automation {
+  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
+    entries: [{ id: 'ward', name: 'Ward', automation }] }).entries[0].automation as unknown as Automation;
+}
+
+function character(automation: Automation, version: 1 | 2) {
+  const c = emptyCharacter('Hero');
+  c.mancer = { done: true };
+  c.hope.on = 4;
+  c.stress.on = 2;
+  c.features = [{ source: 'Class', name: 'Ward', text: '', automation: version === 1 ? automation : converted(automation) }];
+  expect(syncAutomationState(c)).toBeUndefined();
+  return c;
+}
+
+function render(c: ReturnType<typeof emptyCharacter>, bus = new SheetBus()) {
+  const rolls: RollRequest[] = [];
+  const logs: string[] = [];
+  const commit = vi.fn(async (_request: V2CommitRequest) => true);
+  const root = renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; },
+    onLog: text => logs.push(text), onV2Commit: commit }) as unknown as FakeElement;
+  return { root, rolls, logs, commit, bus };
+}
+
+function catalogAutomation(file: string, name: string): Automation {
+  const path = fileURLToPath(new URL(`../../../dmmap-daggerheart/${file}`, import.meta.url));
+  const visit = (value: unknown): Automation | undefined => {
+    if (Array.isArray(value)) {
+      for (const item of value) { const result = visit(item); if (result) return result; }
+    } else if (value && typeof value === 'object') {
+      const object = value as Record<string, unknown>;
+      if (object.name === name && object.automation) return object.automation as Automation;
+      for (const item of Object.values(object)) { const result = visit(item); if (result) return result; }
+    }
+    return undefined;
+  };
+  const result = visit(JSON.parse(readFileSync(path, 'utf8')));
+  if (!result) throw new Error(`Missing ${name} automation in ${file}`);
+  return result;
+}
+
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('D2 real sheet and dialog parity', () => {
+  it.each([
+    { name: 'Adept', replacement: catalogAutomation('classes.json', 'Adept'),
+      refundName: 'Honed Expertise', refund: catalogAutomation('classes.json', 'Honed Expertise') },
+    { name: 'Another Specialist', replacement: { rollOptions: [{ id: 'other', label: 'Substitute', roll: 'duality',
+      experience: { resource: 'stress', multiplier: 3 } }] },
+    refundName: 'Another Refund', refund: { experienceRefund: { dice: '1d6', min: 5 } } },
+  ])('matches rendered Experience replacement and refund for $name', async ({ name, replacement, refundName, refund }) => {
+    for (const random of [0, 0.9]) {
+      const transcripts: unknown[] = [];
+      for (const version of [1, 2] as const) {
+        const { body } = installFakeDom();
+        const c = character(replacement as Automation, version);
+        c.features[0].name = name;
+        c.features.push({ source: 'Subclass', name: refundName, text: '',
+          automation: version === 1 ? refund as Automation : converted(refund as Automation) });
+        c.experiences = [{ name: 'Trail', mod: 2 }];
+        expect(syncAutomationState(c)).toBeUndefined();
+        const ui = render(c);
+        await settle();
+        await ui.root.querySelector('div.trait')!.click();
+        await settle();
+        const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+        const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes(name))!;
+        const rowText = row.text();
+        const experienceLabel = dialog.querySelectorAll('label').find(node => node.text().startsWith('Experience ('))!.text();
+        await row.querySelector('input[type="checkbox"]')!.toggle(true);
+        await settle();
+        expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
+        expect(dialog.text()).toContain('Select an Experience to use Adept');
+        const select = dialog.querySelector('select')!;
+        select.value = '0';
+        await select.dispatch('change');
+        await settle();
+        const preview = dialog.querySelectorAll('div.muted').find(node => node.text().startsWith('Modifier'))!.text();
+        vi.spyOn(Math, 'random').mockReturnValue(random);
+        await dialog.buttons('Roll to chat')[0].click();
+        await settle();
+        vi.restoreAllMocks();
+        expect(ui.rolls).toHaveLength(1);
+        transcripts.push({ rowText, experienceLabel, preview, expression: ui.rolls[0].expression, source: ui.rolls[0].source,
+          contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression, part.notes]),
+          resources: [c.hope.on, c.stress.on] });
+      }
+      expect(transcripts[1]).toEqual(transcripts[0]);
+      expect((transcripts[0] as { resources: number[] }).resources).toEqual([4, random ? 2 : 3]);
+    }
+  });
+
+  it.each([[1, 2], [2, 1]] as const)(
+    'blocks combined v1/v2 Experience and option costs before clicking (%i, %i)', async (replacementVersion, costVersion) => {
+      for (const [resource, remaining, chosen] of [['stress', 1, true], ['hope', 1, false]] as const) {
+        const { body } = installFakeDom();
+        const c = character(catalogAutomation('classes.json', 'Adept'), replacementVersion);
+        c.features[0].name = 'Adept';
+        const cost: Automation = { rollOptions: [{ id: 'cost', label: 'Cost', roll: 'duality', cost: { [resource]: 1 } }] };
+        c.features.push({ source: 'Class', name: 'Another Cost', text: '',
+          automation: costVersion === 1 ? cost : converted(cost) });
+        c.experiences = [{ name: 'Trail', mod: 2 }];
+        if (resource === 'stress') { c.stress.slots = 3; c.stress.on = c.stress.slots - remaining; }
+        else c.hope.on = remaining;
+        expect(syncAutomationState(c)).toBeUndefined();
+        const ui = render(c);
+        await settle();
+        await ui.root.querySelector('div.trait')!.click();
+        await settle();
+        const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+        const select = dialog.querySelector('select')!; select.value = '0'; await select.dispatch('change');
+        for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) {
+          if (row.text().includes('Another Cost') || chosen && row.text().includes('Adept'))
+            await row.querySelector('input[type="checkbox"]')!.toggle(true);
+        }
+        await settle();
+        expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
+        expect(dialog.text()).toContain(resource === 'stress' ? 'Not enough free STRESS' : 'Not enough Hope');
+        expect(ui.rolls).toEqual([]);
+        expect(ui.commit).not.toHaveBeenCalled();
+      }
+    });
+
+  it.each([
+    { name: 'missing Experience', hope: 4, stress: 2, slots: 6, exp: false, extra: undefined,
+      message: 'Select an Experience to use Adept' },
+    { name: 'two replacements', hope: 4, stress: 2, slots: 6, exp: true,
+      extra: { id: 'other', label: 'Other', roll: 'duality', experience: { resource: 'stress' as const, multiplier: 2 } },
+      message: 'Choose only one Experience cost replacement' },
+    { name: 'combined Stress', hope: 4, stress: 2, slots: 3, exp: true,
+      extra: { id: 'other', label: 'Other', roll: 'duality', cost: { stress: 1 } }, message: 'Not enough free STRESS' },
+  ])('blocks $name before the roll is sent', async ({ hope, stress, slots, exp, extra, message }) => {
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const replacement = catalogAutomation('classes.json', 'Adept');
+      const c = character(replacement, version);
+      c.hope.on = hope; c.stress.on = stress; c.stress.slots = slots;
+      c.experiences = [{ name: 'Trail', mod: 2 }];
+      if (extra) c.features.push({ source: 'Class', name: 'Second', text: '',
+        automation: version === 1 ? { rollOptions: [extra] } : converted({ rollOptions: [extra] }) });
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      if (exp) { const select = dialog.querySelector('select')!; select.value = '0'; await select.dispatch('change'); }
+      for (const row of dialog.querySelectorAll('div.dh-roll-option-row'))
+        await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
+      expect(dialog.text()).toContain(message);
+      expect(ui.rolls).toEqual([]);
+      expect(ui.commit).not.toHaveBeenCalled();
+    }
+  });
+
+  it('uses the first eligible refund across mixed legacy and v2 features and heritage', async () => {
+    for (const legacyFirst of [true, false]) {
+      const { body } = installFakeDom();
+      const c = character({}, 2);
+      c.experiences = [{ name: 'Trail', mod: 2 }];
+      const legacy = { source: 'Class', name: 'First Refund', text: '', automation: { experienceRefund: { dice: '1d4', min: 4 } } };
+      const modern = { source: 'Class', name: 'Second Refund', text: '', automation: converted({ experienceRefund: { dice: '1d6', min: 5 } }) };
+      c.features = legacyFirst ? [legacy, modern] : [modern, legacy];
+      c.heritage = [{ source: 'Heritage', name: 'Last Refund', text: '',
+        automation: converted({ experienceRefund: { dice: '1d8', min: 1 } }) }];
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const select = dialog.querySelector('select')!; select.value = '0'; await select.dispatch('change');
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(ui.rolls[0].contributions!.find(part => part.notes?.some(note => note.label === 'Experience cost'))!.label)
+        .toBe(legacyFirst ? 'First Refund: 1d4 = 1' : 'Second Refund: 1d6 = 1');
+      expect(c.hope.on).toBe(3);
+    }
+  });
+
+  it.each([
+    ['card', false], ['card', true], ['item', false], ['item', true],
+  ] as const)('preserves selected %s-option identity with own uses %s', async (kind, ownUses) => {
+    const auto: Automation = { rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [4, 8, 12],
+      ...(ownUses && { uses: { max: 1, per: 'scene' as const } }) }] };
+    const transcripts: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character({}, version);
+      c.features = [];
+      if (kind === 'card')
+        c.loadout = [{ name: 'Another Source', level: 1, domain: 'Arcana', type: 'Ability', recall: 0, text: '',
+          automation: version === 1 ? auto : converted(auto, 'domain-cards') }];
+      else c.inventory = [{ name: 'Another Source', type: 'gear', qty: 1,
+        automation: version === 1 ? auto : converted(auto, 'items') }];
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Another Source'))!;
+      const select = row.querySelector('select')!;
+      select.value = '8'; await select.dispatch('change');
+      await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      const request = ui.rolls[0];
+      const tag = `option:${kind}:Another Source${ownUses ? ':roll:fortune' : ''}:fortune`;
+      expect(request.source!.split(',')).toContain(tag);
+      const message: RollMessage = { id: 1, ts: 1, fromId: 'me', from: 'Hero', kind: 'duality', label: request.label,
+        expression: request.expression, rolls: [8, 4], total: 12, source: request.source, ref: request.ref };
+      expect(postedRoll(c, message)!.roll.tags).toContain(tag);
+      transcripts.push({ source: request.source, expression: request.expression,
+        contributions: request.contributions?.map(part => [part.label, part.expression]) });
+    }
+    expect(transcripts[1]).toEqual(transcripts[0]);
+  });
+
+  it('does not duplicate a custom option label containing the base bonus for an inline input', async () => {
+    const auto: Automation = { rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', value: 2,
+      input: { label: 'Amount', min: 0, max: 5, default: 3 }, texts: { option: 'Fortune +2' } }] };
+    const rows: string[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character(auto, version);
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      rows.push(body.querySelector('div.dh-roll-option-row')!.text());
+    }
+    expect(rows[1]).toBe(rows[0]);
+    expect(rows[0]).not.toContain('Fortune +2 (+2)');
+  });
+
+  it('leaves Experience unpaid on cancellation or a failed send and does not recommit v2 costs on retry', async () => {
+    const { body } = installFakeDom();
+    const c = character({ rollOptions: [{ id: 'other', label: 'Substitute', roll: 'duality',
+      experience: { resource: 'stress', multiplier: 2 }, cost: { hope: 1 } }] }, 2);
+    c.experiences = [{ name: 'Trail', mod: 2 }];
+    const rolls: RollRequest[] = [];
+    const commit = vi.fn(async (request: V2CommitRequest) => {
+      c.hope.on = request.runs.at(-1)!.result.state.actors.self.tracks.hope.current;
+      return true;
+    });
+    const onRoll = vi.fn((request: RollRequest) => { rolls.push(request); return rolls.length > 1; });
+    const root = renderSheetView({ character: c, onRoll, onV2Commit: commit }) as unknown as FakeElement;
+    await settle();
+    await root.querySelector('div.trait')!.click();
+    await settle();
+    let dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    let select = dialog.querySelector('select')!; select.value = '0'; await select.dispatch('change');
+    await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
+    await settle();
+    await dialog.buttons('Cancel')[0].click();
+    expect([c.hope.on, c.stress.on]).toEqual([4, 2]);
+    expect(commit).not.toHaveBeenCalled();
+    await root.querySelector('div.trait')!.click();
+    await settle();
+    dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    select = dialog.querySelector('select')!; select.value = '0'; await select.dispatch('change');
+    await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
+    await settle();
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    expect([c.hope.on, c.stress.on]).toEqual([3, 2]);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(dialog.text()).toContain('costs were already applied');
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    expect([c.hope.on, c.stress.on]).toEqual([3, 3]);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(rolls).toHaveLength(2);
+  });
+
+  it.each([
+    { name: 'Found Family', auto: catalogAutomation('communities.json', 'Found Family'), kind: 'action',
+      control: 'Ally Experience bonus', value: '6' },
+    { name: 'Another Selector', auto: { rollOptions: [{ id: 'reuse', label: 'Adapt', roll: 'action', dice: '2d8+1',
+      dieSizes: [4, 10, 20], input: { label: 'Amount', default: 2, min: 0, max: 8 } }] }, kind: 'action',
+      control: 'Class - Ward - Adapt die size', value: '10' },
+  ])('matches rendered selector and outgoing roll for $name', async ({ auto, kind, control, value }) => {
+    const transcripts: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character(auto as Automation, version);
+      c.traits.find(trait => trait.name === 'Finesse')!.mod = 3;
+      c.traits.find(trait => trait.name === 'Agility')!.mod = 3;
+      c.traits.find(trait => trait.name === 'Strength')!.mod = 1;
+      c.activeWeapons.push({ name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength',
+        range: 'Melee', damage: '1d8', hands: 1, tier: 1 });
+      const ui = render(c);
+      await settle();
+      if (kind === 'damage') expect(ui.bus.damage?.('Sword')).toBe(true);
+      else if (kind === 'attack') {
+        await ui.root.buttons('Equipment')[0].click();
+        await settle();
+        await ui.root.buttons().find(button => button.text().startsWith('Attack '))!.click();
+      }
+      else await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Ward'))!;
+      const controls = row.querySelectorAll('input[type="number"], select').map(node => ({
+        label: node.ariaLabel, value: node.value, min: node.min, max: node.max,
+        options: node.querySelectorAll('option').map(option => [option.value, option.text()]),
+      }));
+      const chosen = row.querySelectorAll('input[type="number"], select').find(node => node.ariaLabel === control)!;
+      chosen.value = value;
+      await chosen.dispatch(chosen.tag === 'select' ? 'change' : 'input');
+      await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      const preview = dialog.querySelectorAll('div.muted').map(node => node.text())
+        .find(text => text.startsWith('Modifier') || /\d+d\d+/.test(text) && !text.startsWith('Duality'))!;
+      const rowText = row.text();
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(ui.rolls).toHaveLength(1);
+      transcripts.push({ controls, rowText, preview, expression: ui.rolls[0].expression,
+        source: ui.rolls[0].source, contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression]) });
+    }
+    expect(transcripts[1]).toEqual(transcripts[0]);
+  });
+
+  it('renders the real Hero’s Powder die sizes and uses the selected die in critical damage', async () => {
+    const original = catalogAutomation('consumables.json', 'Hero’s Powder').actions![0].steps!
+      .find(step => step.effect?.name === 'Hero’s Powder')!.effect!.rollOptions![0];
+    const { endEffect: _hostRemoval, ...option } = original;
+    const auto: Automation = { rollOptions: [{ ...option, roll: 'damage' }] };
+    const transcripts: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character(auto, version);
+      c.activeWeapons.push({ name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength',
+        range: 'Melee', damage: '1d8', hands: 1, tier: 1 });
+      const ui = render(c);
+      await settle();
+      expect(ui.bus.damage?.('Sword', true)).toBe(true);
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Ward'))!;
+      const select = row.querySelector('select')!;
+      const controls = [select.value, select.querySelectorAll('option').map(choice => [choice.value, choice.text()])];
+      select.value = '10'; await select.dispatch('change');
+      await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      const preview = dialog.querySelectorAll('div.muted').find(node => /\d+d\d+/.test(node.text()))!.text();
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(ui.rolls).toHaveLength(1);
+      transcripts.push({ controls, row: row.text(), preview, expression: ui.rolls[0].expression,
+        contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression]) });
+    }
+    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect((transcripts[0] as { controls: unknown[] }).controls[0]).toBe('4');
+  });
+
+  it('uses the pre-payment snapshot for a later selected inline option while chaining actual costs', async () => {
+    const auto: Automation = { resources: [{ id: 'tide', label: 'Tide', initial: 3 }], rollOptions: [
+      { id: 'pay', label: 'Pay', roll: 'action', cost: { tide: 1 } },
+      { id: 'boost', label: 'Boost', roll: 'action', resourceMultiplier: { resource: 'tide', value: 2 },
+        input: { label: 'Amount', min: 0, max: 5, default: 2 } },
+    ] };
+    const transcripts: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character(auto, version);
+      c.resources = { tide: 3 };
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      for (const row of dialog.querySelectorAll('div.dh-roll-option-row'))
+        await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      const preview = dialog.querySelectorAll('div.muted').find(node => node.text().startsWith('Modifier'))!.text();
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(ui.rolls).toHaveLength(1);
+      transcripts.push({ preview, expression: ui.rolls[0].expression,
+        contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression]) });
+      if (version === 2) {
+        expect(ui.commit).toHaveBeenCalledOnce();
+        const runs = ui.commit.mock.calls[0][0].runs;
+        expect(runs[0].result.operations).toContainEqual(expect.objectContaining({ type: 'spend', amount: 1 }));
+        expect(runs[1].folded).toContainEqual(expect.objectContaining({ type: 'rollModifier', value: 6 }));
+      }
+    }
+    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect((transcripts[0] as { preview: string }).preview).toBe('Modifier +6');
+  });
+
+  it('blocks combined custom-resource costs of selected inline options before clicking', async () => {
+    const auto: Automation = { resources: [{ id: 'tide', label: 'Tide', initial: 1 }], rollOptions: [
+      { id: 'first', label: 'First', roll: 'action', input: { label: 'Amount', min: 1, max: 2, default: 1 }, cost: { tide: 1 } },
+      { id: 'second', label: 'Second', roll: 'action', input: { label: 'Amount', min: 1, max: 2, default: 1 }, cost: { tide: 1 } },
+    ] };
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character(auto, version);
+      c.resources = { tide: 1 };
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      for (const row of dialog.querySelectorAll('div.dh-roll-option-row'))
+        await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
+      expect(dialog.text()).toContain('Not enough Tide');
+      expect(ui.rolls).toEqual([]);
+      expect(ui.commit).not.toHaveBeenCalled();
+    }
+  });
+
+  it('blocks combined shared uses of selected inline options before clicking', async () => {
+    const auto: Automation = { uses: { max: 1, per: 'scene' }, rollOptions: [
+      { id: 'first', label: 'First', roll: 'action', input: { label: 'Amount', min: 1, max: 2, default: 1 } },
+      { id: 'second', label: 'Second', roll: 'action', input: { label: 'Amount', min: 1, max: 2, default: 1 } },
+    ] };
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character(auto, version);
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      for (const row of dialog.querySelectorAll('div.dh-roll-option-row'))
+        await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
+      expect(dialog.text()).toContain('not enough uses left');
+      expect(ui.rolls).toEqual([]);
+      expect(ui.commit).not.toHaveBeenCalled();
+    }
+  });
+
+  it('blocks combined inventory consumption of selected inline options before clicking', async () => {
+    const auto: Automation = { rollOptions: [
+      { id: 'first', label: 'First', roll: 'action', dieSizes: [6, 8], consumeItem: true },
+      { id: 'second', label: 'Second', roll: 'action', dieSizes: [6, 8], consumeItem: true },
+    ] };
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character({}, version);
+      c.features = [];
+      c.inventory = [{ name: 'Another Tonic', type: 'gear', qty: 1,
+        automation: version === 1 ? auto : converted(auto, 'items') }];
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      for (const row of dialog.querySelectorAll('div.dh-roll-option-row'))
+        await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
+      expect(dialog.text()).toContain('Another Tonic: not enough inventory');
+      expect(ui.rolls).toEqual([]);
+      expect(ui.commit).not.toHaveBeenCalled();
+    }
+  });
+
+  it('shows the same inventory-consumption note on an inline die-size option', async () => {
+    const auto: Automation = { rollOptions: [
+      { id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8], consumeItem: true, required: true },
+    ] };
+    const rows: string[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character({}, version);
+      c.features = [];
+      c.inventory = [{ name: 'Another Tonic', type: 'gear', qty: 2,
+        automation: version === 1 ? auto : converted(auto, 'items') }];
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      rows.push(body.querySelector('div.dh-roll-option-row')!.text());
+    }
+    expect(rows[1]).toBe(rows[0]);
+    expect(rows[0]).toContain('Uses up 1 Another Tonic (2 left); required');
+  });
+
+  it('rejects inline trait conversion rather than losing passive trait modifiers', async () => {
+    const auto: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }], rollOptions: [
+      { id: 'choice', label: 'Choice', roll: 'action', traitChoices: ['Finesse', 'Agility'] },
+    ] };
+    const { body } = installFakeDom();
+    const c = character(auto, 1);
+    const ui = render(c);
+    await settle();
+    await ui.root.querySelector('div.trait')!.click();
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const row = dialog.querySelector('div.dh-roll-option-row')!;
+    expect(row.querySelector('select')!.value).toBe('Agility');
+    await row.querySelector('input[type="checkbox"]')!.toggle(true);
+    await settle();
+    expect(dialog.text()).toContain('Modifier +8');
+    expect(() => converted(auto)).toThrow(/passive trait modifiers.*sheet totals/);
+  });
+
+  it.each([
+    ['die sizes', { rollOptions: [{ id: 'choice', label: 'Choice', roll: 'action', dieSizes: [6, 8] }] }],
+    ['numeric input', { rollOptions: [{ id: 'choice', label: 'Choice', roll: 'action',
+      input: { label: 'Amount', min: 0, max: 5, default: 1 } }] }],
+    ['Experience replacement', { rollOptions: [{ id: 'choice', label: 'Choice', roll: 'action',
+      experience: { resource: 'stress', multiplier: 2 } }] }],
+    ['Experience refund', { experienceRefund: { dice: '1d6', min: 5 } }],
+  ])('does not convert %s with same-source passive sheet stats', async (_label, fields) => {
+    const auto = { modifiers: [{ stat: 'trait.Agility', value: 4 }], ...fields } as Automation;
+    const { body } = installFakeDom();
+    const c = character(auto, 1);
+    const ui = render(c);
+    await settle();
+    await ui.root.querySelector('div.trait')!.click();
+    await settle();
+    expect(body.querySelector('div.dh-rolldlg-backdrop')!.text()).toContain('Modifier +4');
+    expect(() => converted(auto)).toThrow(/passive stat modifiers.*sheet totals/);
+  });
+
+  it.each([
+    ['die sizes', { rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, false],
+    ['numeric input', { rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action',
+      input: { label: 'Amount', min: 0, max: 5, default: 1 } }] }, false],
+    ['Experience replacement', { rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action',
+      experience: { resource: 'stress', multiplier: 2 } }] }, true],
+    ['Experience refund', { experienceRefund: { dice: '1d6', min: 5 } }, true],
+  ])('blocks %s with another v2 source whose passive stats are not folded', async (_label, fields, experience) => {
+    const modifier: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }] };
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character(fields as Automation, version);
+      c.features.push({ source: 'Class', name: 'Another Modifier', text: '',
+        automation: version === 1 ? modifier : converted(modifier) });
+      c.experiences = [{ name: 'Trail', mod: 2 }];
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      if (experience) {
+        const select = dialog.querySelector('select')!;
+        select.value = '0'; await select.dispatch('change');
+      }
+      const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Ward'));
+      if (row) await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      if (version === 1) {
+        expect(dialog.text()).toContain('Modifier +');
+        expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
+      } else {
+        expect(dialog.text()).toContain('v2 passive stat modifiers until they are included in sheet totals');
+        expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
+        expect(ui.rolls).toEqual([]);
+        expect(ui.commit).not.toHaveBeenCalled();
+      }
+    }
+  });
+
+  it('allows a v1 passive modifier with a converted option and preserves the preview', async () => {
+    const transcripts: string[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, version);
+      c.features.push({ source: 'Class', name: 'Another Modifier', text: '',
+        automation: { modifiers: [{ stat: 'trait.Agility', value: 4 }] } });
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
+      transcripts.push(dialog.querySelectorAll('div.muted').find(node => node.text().startsWith('Modifier'))!.text());
+    }
+    expect(transcripts).toEqual(['Modifier +4; extra dice 1d6', 'Modifier +4; extra dice 1d6']);
+  });
+
+  it('rechecks newly added passive stats before staging a converted option', async () => {
+    const { body } = installFakeDom();
+    const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, 2);
+    const ui = render(c);
+    await settle();
+    await ui.root.querySelector('div.trait')!.click();
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
+    await settle();
+    expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
+    c.features.push({ source: 'Class', name: 'Another Modifier', text: '',
+      automation: converted({ modifiers: [{ stat: 'trait.Agility', value: 4 }] }) });
+    expect(syncAutomationState(c)).toBeUndefined();
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    expect(dialog.text()).toContain('v2 passive stat modifiers until they are included in sheet totals');
+    expect(ui.rolls).toEqual([]);
+    expect(ui.commit).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('checks nested passive modifiers according to their active condition (%s)', async active => {
+    const { body } = installFakeDom();
+    const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, 2);
+    const automation = converted({ modifiers: [{ stat: 'trait.Agility', value: 4 }] });
+    const rules = (automation as unknown as { rules: Rule[] }).rules;
+    const passive = rules.find(rule => rule.steps.some(step => step.type === 'modify'))!;
+    passive.steps = [{ type: 'branch', condition: active, then: passive.steps }];
+    c.features.push({ source: 'Class', name: 'Another Nested Modifier', text: '', automation });
+    expect(syncAutomationState(c)).toBeUndefined();
+    const ui = render(c);
+    await settle();
+    await ui.root.querySelector('div.trait')!.click();
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
+    await settle();
+    expect(dialog.buttons('Roll to chat')[0].disabled).toBe(active);
+    if (active) expect(dialog.text()).toContain('v2 passive stat modifiers until they are included in sheet totals');
+  });
+
+  it('does not block a converted option for passive modifiers on vaulted cards or empty inventory', async () => {
+    const transcripts: string[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const modifier: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }] };
+      const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, version);
+      c.vault = [{ name: 'Another Vaulted Modifier', level: 1, domain: 'Arcana', type: 'Ability', recall: 0, text: '',
+        automation: version === 1 ? modifier : converted(modifier, 'domain-cards') }];
+      c.inventory = [{ name: 'Another Empty Modifier', type: 'gear', qty: 0,
+        automation: version === 1 ? modifier : converted(modifier, 'items') }];
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
+      transcripts.push(dialog.querySelectorAll('div.muted').find(node => node.text().startsWith('Modifier'))!.text());
+    }
+    expect(transcripts).toEqual(['Modifier +0; extra dice 1d6', 'Modifier +0; extra dice 1d6']);
+  });
+
+  it.each([undefined, 8, 21, 1.5])('matches attack-Fear input initialization for %s', async fear => {
+    const original = catalogAutomation('classes.json', 'Venomancer').rollOptions![0];
+    const auto: Automation = { resources: [{ id: 'poison', label: 'Poison', initial: 3 }], rollOptions: [original] };
+    const transcripts: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character(auto, version);
+      c.resources = { poison: 3 };
+      c.activeWeapons.push({ name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength',
+        range: 'Melee', damage: '1d8', hands: 1, tier: 1 });
+      const ui = render(c);
+      await settle();
+      expect(ui.bus.damage?.('Sword', false, fear)).toBe(true);
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Fear Leaf'))!;
+      const input = row.querySelector('input[type="number"]')!;
+      const initial = input.value;
+      await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      const preview = dialog.querySelectorAll('div.muted').map(node => node.text()).find(text => /\d+d\d+/.test(text))!;
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(ui.rolls).toHaveLength(1);
+      transcripts.push({ row: row.text(), initial, preview, expression: ui.rolls[0].expression,
+        contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression]) });
+    }
+    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect((transcripts[0] as { initial: string }).initial).toBe(fear === 8 ? '8' : '1');
+  });
+
+  it('renders the same amount-then-confirm dialog sequence as v1 and cancels either dialog without a report or commit', async () => {
+    const auto: Automation = { actions: [{ id: 'mend', label: 'Mend', confirm: 'Spend now?',
+      selectAmount: { resource: 'hope', label: 'Hope to spend' }, cost: { hope: '@amount' },
+      steps: [{ op: 'clear', resource: 'stress', amount: '@amount' }] }] };
+    type Transcript = { dialogs: unknown[]; logs: string[]; state: number[]; button: unknown[] };
+    const run = async (version: 1 | 2, cancelAt: string): Promise<Transcript & { commits: number }> => {
+      const { body } = installFakeDom();
+      const c = character(auto, version);
+      const ui = render(c);
+      await settle();
+      const button = ui.root.buttons('Mend')[0];
+      const transcript: Transcript = { dialogs: [], logs: ui.logs, state: [], button: [button.text(), button.disabled, button.title] };
+      void button.click();
+      await settle();
+      const amount = openDialog(body)!;
+      const input = amount.querySelector('input')!;
+      transcript.dialogs.push({ className: amount.className, text: amount.text(),
+        input: [input.type, input.ariaLabel, input.min, input.max, input.value] });
+      if (cancelAt === 'amount') await amount.buttons('Cancel')[0].click();
+      else {
+        input.value = '2';
+        await amount.buttons('Continue')[0].click();
+        await settle();
+        const confirm = openDialog(body)!;
+        transcript.dialogs.push({ className: confirm.className, text: confirm.text() });
+        await confirm.buttons(cancelAt === 'confirm' ? 'Cancel' : 'Continue')[0].click();
+      }
+      await settle();
+      transcript.dialogs.push(openDialog(body)?.className ?? 'closed');
+      const staged = (ui.commit.mock.calls[0]?.[0].runs ?? []).flatMap(run => run.result.operations) as Array<{
+        resource?: { resource?: { track?: string } }; after?: number }>;
+      const after = (track: string, current: number) =>
+        staged.filter(op => op.resource?.resource?.track === track).at(-1)?.after ?? current;
+      transcript.state = [after('hope', c.hope.on), after('stress', c.stress.on)];
+      return { ...transcript, commits: ui.commit.mock.calls.length };
+    };
+    for (const cancelAt of ['amount', 'confirm', 'never']) {
+      const { commits: v1Commits, ...v1 } = await run(1, cancelAt);
+      const { commits: v2Commits, ...v2 } = await run(2, cancelAt);
+      expect(v2, cancelAt).toEqual(v1);
+      expect(v1Commits).toBe(0);
+      expect(v2Commits).toBe(cancelAt === 'never' ? 1 : 0);
+      expect(v1.dialogs[0]).toMatchObject({ className: 'dh dh-rolldlg', text: 'MendHope to spendCancelContinue',
+        input: ['number', 'Hope to spend', '1', '4', '1'] });
+      if (cancelAt === 'never') {
+        expect(v1.dialogs[1]).toEqual({ className: 'app-message-dialog', text: 'MendSpend now?CancelContinue' });
+        expect(v1.logs.at(-1)).toContain('spent 2 Hope');
+        expect(v1.logs.at(-1)).toContain('cleared 2 Stress');
+        expect(v1.state).toEqual([2, 0]);
+      } else {
+        expect(v1.logs).toEqual([]);
+        expect(v1.state).toEqual([4, 2]);
+      }
+    }
+  });
+  it('preserves highest-trait button labels and disables missing Spellcast before clicking', async () => {
+    const auto: Automation = { actions: [
+      { id: 'attack', label: 'Strike', actionRoll: { trait: 'highest', attack: true }, cost: { hope: 1 } },
+      { id: 'cast', label: 'Cast', actionRoll: { trait: 'spellcast' } },
+    ] };
+    for (const version of [1, 2] as const) {
+      installFakeDom();
+      const c = character(auto, version);
+      c.traits.find(trait => trait.name === 'Strength')!.mod = 3;
+      const ui = render(c);
+      await settle();
+      expect(ui.root.buttons('Attack +3 (Strength)')).toHaveLength(1);
+      const cast = ui.root.buttons('Cast')[0];
+      expect([cast.disabled, cast.title]).toEqual([true, 'No Spellcast trait is available']);
+      await cast.click();
+      expect(ui.rolls).toEqual([]);
+      expect(ui.commit).not.toHaveBeenCalled();
+    }
+  });
+
+  it('renders quantity inline with v1 per-unit previews, updates the total, and sends without a later amount dialog', async () => {
+    const auto: Automation = { rollOptions: [{ id: 'boost', label: 'Boost', roll: 'action', value: 2, dice: '1d8',
+      quantity: { resource: 'hope', label: 'Hope to spend' }, cost: { hope: 1 } }] };
+    const rows: string[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const ui = render(character(auto, version));
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Boost'))!;
+      rows.push(row.text());
+      const input = row.querySelector('input[type="number"]')!;
+      expect([input.min, input.max, input.value, input.ariaLabel]).toEqual(['1', '4', '1', 'Hope to spend']);
+      expect(input.parentElement!.className).toBe('dh-roll-option-control');
+      input.value = '2';
+      await input.dispatch('input');
+      await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      expect(dialog.text()).toContain('Modifier +4; extra dice 2d8');
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(openDialog(body)).toBeUndefined();
+      expect(ui.rolls).toHaveLength(1);
+      expect(ui.rolls[0].expression).toContain('+4+2d8');
+      if (version === 2) {
+        expect(ui.commit).toHaveBeenCalledOnce();
+        expect(ui.commit.mock.calls[0][0].runs[0].result.operations.find(op => op.type === 'spend')?.amount).toBe(2);
+      }
+    }
+    expect(rows[1]).toBe(rows[0]);
+  });
+
+  it.each([{ hope: 4, amount: '0' }, { hope: 4, amount: '1.5' }, { hope: 4, amount: '5' },
+    { hope: 0, amount: '1' }])('matches inline quantity boundary blockers: %j', async ({ hope, amount }) => {
+    const auto: Automation = { rollOptions: [{ id: 'boost', label: 'Boost', roll: 'action', value: 2,
+      quantity: { resource: 'hope', label: 'Hope to spend' } }] };
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character(auto, version);
+      c.hope.on = hope;
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Boost'))!;
+      expect(row.querySelector('input[type="checkbox"]')!.disabled).toBe(false);
+      const input = row.querySelector('input[type="number"]')!;
+      input.value = amount;
+      await input.dispatch('input');
+      await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
+      expect(dialog.text()).toContain(`Hope to spend: choose a whole number from 1 to ${hope}`);
+      expect(ui.rolls).toEqual([]);
+      expect(ui.commit).not.toHaveBeenCalled();
+    }
+  });
+
+  it('blocks exclusive selections before sending, including mixed v1/v2 rows', async () => {
+    const { body } = installFakeDom();
+    const auto: Automation = { rollOptions: [{ id: 'boost', label: 'Boost', roll: 'action', value: 2, exclusive: 'payment' }] };
+    const c = character(auto, 2);
+    c.features.push({ source: 'Class', name: 'Legacy', text: '',
+      automation: { rollOptions: [{ id: 'other', label: 'Other', roll: 'action', value: 1, exclusive: 'payment' }] } });
+    const ui = render(c);
+    await settle();
+    await ui.root.querySelector('div.trait')!.click();
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    for (const label of ['Boost', 'Other']) {
+      const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes(label))!;
+      await row.querySelector('input[type="checkbox"]')!.toggle(true);
+    }
+    await settle();
+    expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
+    expect(dialog.text()).toContain('Choose only one cost or bonus from each exclusive group');
+    expect(ui.rolls).toEqual([]);
+  });
+
+  it.each([
+    { traitValue: 'Strength' as const },
+    { derivedProficiency: true },
+    { resourceMultiplier: { resource: 'tide', value: 2 } },
+    { value: 4, traitValue: 'Strength' as const, derivedProficiency: true, resourceMultiplier: { resource: 'tide', value: 2 } },
+  ])('preserves per-unit row text separately from the unscaled alternative bonus: %j', async bonus => {
+    const auto: Automation = { resources: [{ id: 'tide', label: 'Tide', initial: 3 }],
+      rollOptions: [{ id: 'boost', label: 'Boost', roll: 'action', quantity: { resource: 'hope', label: 'Hope' }, ...bonus }] };
+    const rows: string[] = [];
+    const previews: string[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character(auto, version);
+      c.traits.find(trait => trait.name === 'Strength')!.mod = 3;
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Boost'))!;
+      rows.push(row.text());
+      const input = row.querySelector('input[type="number"]')!;
+      input.value = '2';
+      await input.dispatch('input');
+      await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      previews.push(dialog.querySelectorAll('div.muted').find(node => node.text().startsWith('Modifier'))!.text());
+    }
+    expect(rows[1]).toBe(rows[0]);
+    expect(previews[1]).toBe(previews[0]);
+  });
+
+  it.each(['feature', 'card', 'spell'] as const)('preserves %s action identity through the live roll and posted reconstruction', async kind => {
+    const { body } = installFakeDom();
+    const auto: Automation = { actions: [{ id: 'cast', label: 'Cast Ward', actionRoll: { trait: 'Instinct' } }] };
+    const c = character(auto, 2);
+    let tag = 'feat:Ward';
+    if (kind !== 'feature') {
+      c.features = [];
+      const card: DomainCard = { name: 'Ward', level: 1, domain: 'Arcana', type: 'Spell', recall: 0, text: '',
+        automation: converted(auto, 'domain-cards') };
+      if (kind === 'spell') {
+        card.name = 'Grimoire';
+        card.type = 'Grimoire';
+        card.automation = undefined;
+        card.spells = [{ name: 'Ward', text: '', automation: converted(auto, 'domain-cards') }];
+      }
+      c.loadout = [card];
+      tag = kind === 'spell' ? 'card:Grimoire/Ward' : 'card:Ward';
+    }
+    expect(syncAutomationState(c)).toBeUndefined();
+    const ui = render(c);
+    await settle();
+    if (kind !== 'feature') await ui.root.buttons('Domain Cards')[0].click();
+    await settle();
+    void ui.root.buttons('Cast Ward')[0].click();
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    expect(ui.rolls).toHaveLength(1);
+    const tags = ui.rolls[0].source!.split(',');
+    expect(tags).toContain(tag);
+    if (kind !== 'feature') expect(tags).toContain(`featureAction:${tag}:cast`);
+    const message: RollMessage = { id: 1, ts: 1, fromId: 'me', from: 'Hero', kind: 'duality', label: 'Cast Ward',
+      expression: '1d12+1d12', rolls: [8, 4], total: 12, source: ui.rolls[0].source, ref: ui.rolls[0].ref };
+    const posted = postedRoll(c, message)!;
+    expect(posted.roll.tags).toEqual(tags);
+    const source = sheetSources(c).sources[0];
+    const matching = { ...source, automation: convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'classes',
+      entries: [{ id: 'after', name: 'After', automation: { rollTriggers: [{ id: 'after', label: 'After',
+        on: kind === 'feature' ? tag : `featureAction:${tag}:cast` }] } }] }).entries[0].automation! };
+    const ctx = sheetContext(c);
+    expect(await rollTriggerViews(ctx, [matching], posted.roll, posted.meta, () => ({ actor: c.name }))).toHaveLength(1);
+    expect((await runRule(ctx, matching, 'trigger-after', { roll: posted.roll })).status).toBe('completed');
+    expect(await rollTriggerViews(ctx, [matching], { ...posted.roll, tags: ['action', 'trait:Instinct'] },
+      posted.meta, () => ({ actor: c.name }))).toEqual([]);
+    ui.bus.deliverRoll(message);
+    await settle();
+  });
+
+  it.each([false, true])('supplies prose Spellcast difficulty before sending (nested=%s)', async nested => {
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character({}, version);
+      c.features = [];
+      c.traits.find(trait => trait.name === 'Instinct')!.spellcast = true;
+      const auto: Automation = { spellcastDifficulty: 15 };
+      const card: DomainCard = { name: 'Ward', level: 1, domain: 'Arcana', type: nested ? 'Grimoire' : 'Spell',
+        recall: 0, spellcast: 'Instinct', text: nested ? '' : 'Make a Spellcast roll.',
+        ...(nested ? { spells: [{ name: 'Ward Spell', text: 'Make a Spellcast roll.',
+          automation: version === 1 ? auto : converted(auto, 'domain-cards') }] }
+          : { automation: version === 1 ? auto : converted(auto, 'domain-cards') }) };
+      c.loadout = [card];
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.buttons('Domain Cards')[0].click();
+      await settle();
+      await ui.root.buttons('Spellcast roll')[0].click();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(ui.rolls[0].difficulty).toBe(15);
+    }
+  });
+});

@@ -138,13 +138,16 @@
     },
     "automationPresentation": {
       "type": "object", "additionalProperties": false,
-      "properties": { "hideProseControls": { "type": "boolean" } }
+      "properties": { "hideProseControls": { "type": "boolean" }, "spellcastDifficulty": { "type": "number" } }
     },
     "rulePresentation": {
       "type": "object", "additionalProperties": false,
       "properties": {
         "hidden": { "type": "boolean" }, "cardOnly": { "type": "boolean" }, "keepItem": { "type": "boolean" },
-        "confirm": { "$ref": "#/$defs/text" }
+        "confirm": { "$ref": "#/$defs/text" }, "selectionGroup": { "$ref": "#/$defs/label" },
+        "optionValue": { "$ref": "#/$defs/number" }, "optionDice": { "$ref": "#/$defs/dice" },
+        "mergeRollModifier": { "type": "boolean" }, "optionId": { "$ref": "#/$defs/id" },
+        "optionOwnUses": { "type": "boolean" }
       }
     },
     "rule": {
@@ -272,7 +275,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "counter", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "rollDifficulty", "rollModifier", "rollOutcome", "dualityDice", "editDice", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
+        "type": { "enum": ["resource", "counter", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "rollOutcome", "dualityDice", "editDice", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -282,6 +285,8 @@
         { "if": { "properties": { "type": { "const": "table" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/tableStep" } },
         { "if": { "properties": { "type": { "const": "requestRoll" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/requestRollStep" } },
         { "if": { "properties": { "type": { "const": "requestAmount" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/requestAmountStep" } },
+        { "if": { "properties": { "type": { "const": "experienceCost" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/experienceCostStep" } },
+        { "if": { "properties": { "type": { "const": "experienceRefund" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/experienceRefundStep" } },
         { "if": { "properties": { "type": { "const": "rollDifficulty" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/rollDifficultyStep" } },
         { "if": { "properties": { "type": { "const": "dualityDice" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/dualityDiceStep" } },
         { "if": { "properties": { "type": { "const": "damageRoll" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/damageRollStep" } },
@@ -378,6 +383,7 @@
         "type": { "const": "requestRoll" },
         "trait": { "anyOf": [{ "enum": ["Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge", "highest", "spellcast", "beastform"] }, { "$ref": "#/$defs/expression" }] },
         "attack": { "type": "boolean" }, "reaction": { "type": "boolean" }, "difficulty": { "$ref": "#/$defs/number" },
+        "action": { "$ref": "#/$defs/id" },
         "as": { "$ref": "#/$defs/binding" }
       }
     },
@@ -385,8 +391,20 @@
       "type": "object", "required": ["type", "prompt", "min", "max", "as"], "additionalProperties": false,
       "properties": {
         "type": { "const": "requestAmount" }, "prompt": { "$ref": "#/$defs/label" }, "min": { "$ref": "#/$defs/count" },
-        "max": { "$ref": "#/$defs/count" }, "maxLimit": { "type": "integer", "minimum": 1, "maximum": 1000 }, "as": { "$ref": "#/$defs/binding" }
+        "max": { "$ref": "#/$defs/count" }, "maxLimit": { "type": "integer", "minimum": 1, "maximum": 1000 }, "as": { "$ref": "#/$defs/binding" },
+        "inline": { "type": "boolean" }, "unavailable": { "$ref": "#/$defs/text" },
+        "costSuffix": { "$ref": "#/$defs/text" }, "bonusSuffix": { "$ref": "#/$defs/text" },
+        "default": { "type": "integer" }, "initialFrom": { "const": "attackFear" }
       }
+    },
+    "experienceCostStep": {
+      "type": "object", "required": ["type", "resource", "multiplier"], "additionalProperties": false,
+      "properties": { "type": { "const": "experienceCost" }, "resource": { "const": "stress" }, "multiplier": { "type": "number" } }
+    },
+    "experienceRefundStep": {
+      "type": "object", "required": ["type", "dice", "diceText", "min"], "additionalProperties": false,
+      "properties": { "type": { "const": "experienceRefund" }, "dice": { "$ref": "#/$defs/dice" },
+        "diceText": { "$ref": "#/$defs/label" }, "min": { "type": "number" } }
     },
     "rollDifficultyStep": {
       "type": "object", "required": ["type", "value"], "additionalProperties": false,
@@ -530,7 +548,8 @@
     },
     "rollModifierStep": {
       "type": "object", "required": ["type"], "anyOf": [{ "required": ["value"] }, { "required": ["dice"] }], "additionalProperties": false,
-      "properties": { "type": { "const": "rollModifier" }, "value": { "$ref": "#/$defs/number" }, "dice": { "$ref": "#/$defs/dice" } }
+      "properties": { "type": { "const": "rollModifier" }, "value": { "$ref": "#/$defs/number" },
+        "dice": { "$ref": "#/$defs/dice" } }
     },
     "rollOutcomeStep": {
       "type": "object", "required": ["type", "outcome"], "additionalProperties": false,
@@ -549,7 +568,7 @@
       "oneOf": [{ "required": ["options"] }, { "required": ["optionsFrom"] }],
       "properties": {
         "type": { "const": "choose" }, "prompt": { "$ref": "#/$defs/label" },
-        "options": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "type": "object", "required": ["id", "label"], "additionalProperties": false, "properties": { "id": { "$ref": "#/$defs/id" }, "label": { "$ref": "#/$defs/label" }, "condition": { "$ref": "#/$defs/boolean" } } } },
+        "options": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "type": "object", "required": ["id", "label"], "additionalProperties": false, "properties": { "id": { "$ref": "#/$defs/id" }, "label": { "$ref": "#/$defs/label" }, "condition": { "$ref": "#/$defs/boolean" }, "detail": { "$ref": "#/$defs/number" } } } },
         "optionsFrom": {
           "type": "object", "required": ["collection", "item", "id", "label"], "additionalProperties": false,
           "properties": {
@@ -558,7 +577,11 @@
           }
         },
         "min": { "$ref": "#/$defs/count" }, "max": { "$ref": "#/$defs/positiveInteger" },
-        "maxLimit": { "type": "integer", "minimum": 1, "maximum": 256 }, "as": { "$ref": "#/$defs/binding" }
+        "maxLimit": { "type": "integer", "minimum": 1, "maximum": 256 }, "as": { "$ref": "#/$defs/binding" },
+        "inline": { "type": "object", "additionalProperties": false, "properties": {
+          "default": { "anyOf": [{ "$ref": "#/$defs/id" }, { "$ref": "#/$defs/expression" }] },
+          "ariaLabel": { "$ref": "#/$defs/label" }
+        } }
       }
     },
     "selectTargetsStep": {

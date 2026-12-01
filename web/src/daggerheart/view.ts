@@ -11,8 +11,8 @@ import {
 } from './data';
 import {
   ActionDef, ActiveEffect, Automation, RollBonus, StatSource, activeFeatures, activeWeapons, actionBlocker, actionCost, addEffect, asksSpellcastRoll, consumeBonus, costText,
-  availableRollOptions, commitRollOptions, configuredRollOption, criticalBonus, damageContributions, damageRollFormula, derivedStats, deathrunProficiency, evalValue, experienceModifier, resourceDefinitions, rollBonus, rollExperienceRefund, rollOptionQuantityMax,
-  damagePool, effectCounterMax, effectCounterText, effectiveAdvantage, maximizeDamageDie, maximizableDamageDice, poolDice, rollAdvantageDie, rollDisadvantageDie, rollLocal, rollOptionDice, rollOptionLabel, optionRowParts, actionButtonText, actionTextVars, blockedTitle, rollTargets, routeDeathAction, runActionDetailed, selectedRollBonus, selectionBlocker, setTrackSlots, sheetActions, signedDice, statBreakdown, syncDerived, traitContributions, traitTotal, usesLeft, usesMax,
+  availableRollOptions, commitRollOptions, configuredRollOption, criticalBonus, damageContributions, damageRollFormula, derivedStats, deathrunProficiency, evalValue, experienceModifier, experienceRefundResult, resourceDefinitions, rollBonus, rollOptionQuantityMax,
+  damagePool, effectCounterMax, effectCounterText, effectiveAdvantage, maximizeDamageDie, maximizableDamageDice, poolDice, rollAdvantageDie, rollDisadvantageDie, rollLocal, rollOptionDice, rollOptionLabel, rollOptionSourceIndex, optionRowParts, actionButtonText, actionTextVars, blockedTitle, rollTargets, routeDeathAction, runActionDetailed, selectedRollBonus, selectionBlocker, setTrackSlots, sheetActions, signedDice, statBreakdown, syncDerived, traitContributions, traitTotal, usesLeft, usesMax,
 } from './engine';
 import { comboDie, criticalMeleeBonus, refocus, shiftStance } from './brawler';
 import { chooseStance } from './brawler-view';
@@ -25,6 +25,7 @@ import { chooseChannelCard, chooseFeatureEffects } from './sorcerer-view';
 import { chooseWarlockAmount } from './warlock-view';
 import type { RollContribution, RollMessage, RollSource } from '../protocol';
 import { rollSourceFor } from './roll-source';
+import { sourceInstances } from './automation-state';
 import { characterFeatureGroups } from './feature-groups';
 import { isManualOverride, removeManualOverride, setManualStat } from './engine';
 import { weaponAttackBlocker, weaponDamageRules, weaponProfiles, weaponWithProfile } from './engine';
@@ -62,7 +63,7 @@ import type { V2Commit } from '../automation-v2/surfaces';
 import type { RollData } from '../automation-v2/evaluate';
 import type { RollRequest as V2RollRequest } from '../automation-v2/runtime';
 import { addRollParts, postedRoll, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
-  requestedRollTrait, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
+  requestedRollTrait, requestedRollTags, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
 export interface RollRequest {
@@ -551,7 +552,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const sent = submit(full);
     const remember = (ok: boolean) => {
       if (ok && opts.bus) {
-        const input = details ?? { tags: full.source?.split(',').filter(Boolean) ?? [], ...(full.rollSource && { rollSource: full.rollSource }) };
+        const input = details ? { ...details, tags: full.source?.split(',').filter(Boolean) ?? details.tags }
+          : { tags: full.source?.split(',').filter(Boolean) ?? [], ...(full.rollSource && { rollSource: full.rollSource }) };
         opts.bus.recordSent(ref, { request: full, input });
       }
       return ok;
@@ -578,8 +580,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     let trait: TraitName | undefined;
     try { trait = requestedRollTrait(c, request.trait); }
     catch (error) { return Promise.reject(error); }
-    const targets = [...(request.reaction ? ['reaction'] : ['action']), ...(trait ? [`trait:${trait}`] : []),
-      ...(request.attack ? ['attack'] : []), ...(request.trait === 'spellcast' ? ['spellcast'] : [])];
+    const targets = requestedRollTags(c, request);
     const bonus = rollBonus(c, targets, undefined, false);
     return new Promise(resolve => {
       let ref: string | undefined;
@@ -621,7 +622,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         }
       };
       openRollDialog(root, c, title, trait ? traitContributions(c, trait as TraitName) : [], bonus, roll, () => { consumeBonus(c, bonus); render(); }, targets, undefined, undefined, undefined, false, undefined, undefined, undefined, undefined, 0, undefined, undefined, opts.supportsDomainCardAutomation, undefined, false, undefined, undefined, opts.supportsHelpAlly,
-        v2Roll({}, tags => tags, true), () => { if (!sent) finish(undefined); }, true);
+        v2Roll({ ...(requestedBy && { rollSource: requestedBy }) }, tags => tags, true), () => { if (!sent) finish(undefined); }, true);
     });
   };
   if (opts.bus) {
@@ -661,7 +662,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       action ? request => action.submit(request) : opts.onRoll);
     openRollDialog(root, c, w.generated === 'feature' ? damageRollLabel(title) : `${title} damage`, [], bonus, sendDamage,
       () => { consumeBonus(c, action ? rollBonus(c, targets, w, false) : bonus); after?.(); render(); }, targets, w, opts.supportsKeptDice, undefined, critical, action?.pending ?? pendingAction, opts.supportsRollMultipliers, attackFear, opts.supportsBrawlerRolls, proficiencyBonus, opts.supportsDruidAutomation, opts.supportsSeraphAutomation, opts.supportsDomainCardAutomation, opts.supportsZeroKeptDice, !!action, outcome, opts.supportsWeaponAutomation, opts.supportsHelpAlly,
-      v2Roll({ weapon: w, ...(source ? { rollSource: source } : {}) }, () => tags));
+      v2Roll({ weapon: w, ...(source ? { rollSource: source } : {}), ...(attackFear !== undefined && { attackFear }) }, () => tags));
   };
   if (opts.bus) opts.bus.spellDamage = (label, spec, critical, onSent, rollSource, pendingAction) => {
     const spell = featureWeapon(label, { ...spec, type: spec.type ?? 'magic' });
@@ -732,6 +733,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   const cardResourceIds = (): Set<string> => new Set([...activeCards(c).map((d) => d.automation), ...c.inventory.map((i) => i.automation)].flatMap((a) => a?.resources ?? []).map((r) => r.id));
   const v2HidesProse = (automation: unknown) => sheetSources(c).sources.some(source =>
     source.automation === automation && source.automation.presentation?.hideProseControls === true);
+  const spellcastDifficulty = (automation: Automation | undefined) => automationKind(automation) === 'v2'
+    ? sheetSources(c).sources.find(source => source.automation === automation)?.automation.presentation?.spellcastDifficulty
+    : automation?.spellcastDifficulty;
   /** Re-evaluates rendered action buttons after a resource changes without re-rendering the sheet. */
   let actionRefreshers: Array<() => void> = [];
   const refreshActions = () => actionRefreshers.forEach((fn) => fn());
@@ -2333,7 +2337,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       if (tracked && !loadout) sp.title = 'Move this card to your active loadout to cast.';
       else if (tracked && !opts.supportsDomainCardAutomation?.()) sp.title = 'Update the host to track this spell.';
       else if (blocked) sp.title = 'No uses remaining until rest.';
-      sp.addEventListener('click', () => rollDuality(`Spellcast (${d.spellcast}) - ${s.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey, cardKey.startsWith('card:Copycat/') ? `${cardKey}/${s.name}` : `card:${s.name}`], undefined, rollSourceFor(c, `${cardKey}/${s.name}`), s.automation?.spellcastDifficulty));
+      sp.addEventListener('click', () => rollDuality(`Spellcast (${d.spellcast}) - ${s.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey, cardKey.startsWith('card:Copycat/') ? `${cardKey}/${s.name}` : `card:${s.name}`], undefined, rollSourceFor(c, `${cardKey}/${s.name}`), spellcastDifficulty(s.automation)));
       acts.append(sp);
     }
     if (loadout) {
@@ -2362,7 +2366,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       if (tracked && !loadout) sp.title = 'Move this card to your active loadout to cast.';
       else if (tracked && !opts.supportsDomainCardAutomation?.()) sp.title = 'Update the host to track this spell.';
       else if (blocked) sp.title = 'No uses remaining until rest.';
-      sp.addEventListener('click', () => rollDuality(`Spellcast (${d.spellcast}) - ${d.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey], undefined, rollSourceFor(c, cardKey), d.automation?.spellcastDifficulty));
+      sp.addEventListener('click', () => rollDuality(`Spellcast (${d.spellcast}) - ${d.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey], undefined, rollSourceFor(c, cardKey), spellcastDifficulty(d.automation)));
       acts.append(sp);
     }
     if (loadout && !spells) {
@@ -2764,6 +2768,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const ownAdvantageRow = el('label', { class: 'dh-roll-option' }, ownAdvantage, 'Also roll your own advantage die (another source of advantage)');
   const experiences = targets.includes('companion') ? c.companion?.experienceStats ?? [] : c.experiences;
   const exp = el('select', {}, el('option', { value: '' }, 'None'), ...experiences.map((x, i) => el('option', { value: String(i) }, `${x.name} (${signed(x.mod)})`)));
+  const experienceLabel = el('span');
   const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
   let sending = false;
   let v2Panel: V2RollPanel | undefined;
@@ -2813,6 +2818,42 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const currentMod = () => currentTrait().reduce((n, s) => n + Number(s.expression), 0);
   const combined = () => selectedRollBonus(c, selected().some(s => s.option.chooseTrait)
     ? rollBonus(c, effectiveTargets(), actionWeapon, false) : bonus, selected());
+  const orderedBonus = (b: RollBonus, modern: readonly V2ModifierPart[] = []): RollBonus => {
+    const instances = sourceInstances(c);
+    const legacy = selected().filter(selection => !selection.option.helpAllyDie);
+    const legacyParts = legacy.length ? b.contributions.slice(-legacy.length) : [];
+    const baseParts = legacy.length ? b.contributions.slice(0, -legacy.length) : b.contributions;
+    const legacyDice = legacy.flatMap(selection => rollOptionDice(c, selection.option) ?? []);
+    const baseDice = legacyDice.length ? b.dice.slice(0, -legacyDice.length) : b.dice;
+    const parts = [
+      ...legacy.map((selection, i) => ({
+        rank: rollOptionSourceIndex(c, currentTargets(), selection), contribution: legacyParts[i],
+        dice: [rollOptionDice(c, selection.option)].filter((value): value is string => !!value),
+      })),
+      ...modern.map(part => ({
+        rank: rollOptionSourceIndex(c, currentTargets(), {
+          key: instances.find(source => source.key === part.source.key)?.legacyKey ?? part.source.key,
+          automation: part.source.automation,
+        }), contribution: part.contribution, dice: part.dice,
+      })),
+    ].sort((a, b) => a.rank - b.rank);
+    return { ...b, contributions: [...baseParts, ...parts.map(part => part.contribution)],
+      dice: [...baseDice, ...parts.flatMap(part => part.dice)] };
+  };
+  const selectedOptionTags = (staged?: V2RollStage): string[] => {
+    const instances = sourceInstances(c);
+    const legacy = selected().filter(selection => /^(?:card|effect|item):/.test(selection.key)).map(selection => ({
+      rank: rollOptionSourceIndex(c, currentTargets(), selection), tag: `option:${selection.key}:${selection.option.id}`,
+    }));
+    const modern = (staged?.options ?? []).flatMap(option => {
+      const key = instances.find(source => source.key === option.source.key)?.legacyKey;
+      return key && /^(?:card|effect|item):/.test(key) ? [{
+        rank: rollOptionSourceIndex(c, currentTargets(), { key, automation: option.source.automation }),
+        tag: `option:${key}${option.ownUses ? `:roll:${option.optionId}` : ''}:${option.optionId}`,
+      }] : [];
+    });
+    return [...legacy, ...modern].sort((a, b) => a.rank - b.rank).map(item => item.tag);
+  };
   const suggest = (preserveOwn = false) => {
     const selections = options.filter((_, i) => checked.has(i));
     const v2Balance = v2Panel?.votes().balance ?? 0;
@@ -2826,6 +2867,9 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   };
   const blocker = () => {
     try { selected(); } catch (e) { return (e as Error).message; }
+    const v2Blocker = v2Panel?.blocker(selected().flatMap(selection => selection.option.exclusive ?? []),
+      !weapon && exp.value !== '');
+    if (v2Blocker) return v2Blocker;
     if (weapon && damagePool(c, weapon, v2Pools())?.dropLowest && !supportsKeptDice?.()) return 'This host does not support kept damage dice. Update the host to use this weapon feature.';
     if (selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow) && !supportsDruidAutomation?.()) return 'Update the host to use damage-die rerolls.';
     if (selected().some(s => s.option.matchingDice) && !supportsSeraphAutomation?.()) return 'Update the host to use Sacred Resonance.';
@@ -2850,10 +2894,16 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       const why = actionBlocker(c, pendingAction.key, pendingAction.automation, pendingAction.action);
       if (why) return why;
     }
+    const costs: Record<string, number> = {};
+    for (const part of v2Panel?.costs() ?? []) if ('track' in part.pool && part.pool.actor === 'self')
+      costs[part.pool.track] = (costs[part.pool.track] ?? 0) + part.amount;
     return selectionBlocker(c, [...selected(), ...(pendingAction ? [{
       key: `${pendingAction.key}:pending`, source: label, automation: {},
       option: { id: 'pending', label, roll: '', cost: actionCost(c, pendingAction.action) },
-    }] : [])], !weapon && exp.value !== '');
+    }] : []), ...(Object.keys(costs).length ? [{
+      key: 'v2:roll-costs', source: label, automation: {},
+      option: { id: 'v2-roll-costs', label, roll: '', cost: costs },
+    }] : [])], !weapon && exp.value !== '', v2Panel?.experiences());
   };
   const preview = el('div', { class: 'muted' });
   const crit = el('input', { type: 'checkbox' });
@@ -2893,6 +2943,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     return damageRollFormula(expression, contributions, selected());
   };
   const update = () => {
+    experienceLabel.textContent = `${targets.includes('companion') ? 'Companion Experience' : 'Experience'} (${options.some(s => s.option.experience) || v2Panel?.offersExperience() ? '1 Hope, or 1 Stress with Adept' : 'spend 1 Hope'})`;
     const currentSelections = options.filter((_, i) => checked.has(i));
     const hasHelp = currentSelections.some(s => s.option.helpAllyDie);
     ownAdvantageRow.hidden = !hasHelp;
@@ -2917,9 +2968,11 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     go.disabled = sending || !!invalid;
     if (invalid) return;
     const b = combined();
+    const v2Bonus = v2Panel?.preview();
+    const previewBonus = orderedBonus({ ...b, value: b.value + (v2Bonus?.value ?? 0) }, v2Bonus?.records);
     preview.textContent = weapon
-      ? damageParts(b).expression
-      : `Modifier ${signed(currentMod() + b.value + experienceModifier(exp.value === '' ? 0 : experiences[Number(exp.value)]?.mod ?? 0, selected()))}${b.dice.length ? `; extra dice ${b.dice.join(', ')}` : ''}`;
+      ? damageParts(previewBonus).expression
+      : `Modifier ${signed(currentMod() + previewBonus.value + experienceModifier(exp.value === '' ? 0 : experiences[Number(exp.value)]?.mod ?? 0, selected(), v2Panel?.experiences()))}${previewBonus.dice.length ? `; extra dice ${previewBonus.dice.join(', ')}` : ''}`;
     if (continuing) {
       const effect = runEffect()!;
       const base = effect.deathrunRoll!.breakdown?.[0];
@@ -3021,7 +3074,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     try {
       let staged: V2RollStage | undefined;
       if (panel) {
-        const result = await panel.stage();
+        const result = await panel.stage(!weapon && exp.value !== '');
         if (typeof result === 'string') { error.textContent = result; return; }
         staged = result;
         const changed = blocker();
@@ -3029,10 +3082,16 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       }
       const fold = staged?.fold;
       const e = weapon || exp.value === '' ? undefined : experiences[Number(exp.value)];
-      const b = combined();
-      const expMod = experienceModifier(e?.mod ?? 0, selected());
-      const refund = e ? rollExperienceRefund(c, selected()) : undefined;
-      const total = currentMod() + b.value + expMod;
+      const b = orderedBonus(combined(), staged?.modifier.merged);
+      const replacement = staged?.experiences ?? [];
+      const expMod = experienceModifier(e?.mod ?? 0, selected(), replacement);
+      const refunds = panel?.refunds() ?? [];
+      const refundFeature = e ? [...activeFeatures(c), ...c.heritage].find(feature =>
+        feature.automation?.experienceRefund || refunds.some(item => Object.is(item.source.automation, feature.automation))) : undefined;
+      const v2Refund = refunds.find(item => Object.is(item.source.automation, refundFeature?.automation));
+      const refundRule = refundFeature?.automation?.experienceRefund ?? (v2Refund && { dice: v2Refund.dice, min: v2Refund.min });
+      const refund = refundFeature && refundRule ? experienceRefundResult(refundFeature.name, refundRule, selected(), undefined, replacement) : undefined;
+      const total = currentMod() + b.value + (staged?.modifier.value ?? 0) + expMod;
       const requestedAdvantage = Number(advantage) as Advantage;
       const v1Advantage = effectiveAdvantage(requestedAdvantage, selected());
       const actualAdvantage = v1Advantage === -1 && fold?.ignoreDisadvantage.length ? 0 : v1Advantage;
@@ -3071,7 +3130,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       } : {
         label,
         source: [...effectiveTargets(),
-          ...selected().filter(s => s.key.startsWith('card:') || s.key.startsWith('effect:') || s.key.startsWith('item:')).map(s => `option:${s.key}:${s.option.id}`),
+          ...selectedOptionTags(staged),
           ...(selected().some(s => s.option.proficiency) ? [`proficiency:${selected().reduce((n, s) => n + (s.option.proficiency ?? 0), 0)}`] : []),
           ...(selected().some(s => s.option.damageDie) ? [`damageDie:${Math.max(...selected().map(s => s.option.damageDie ?? 0))}`] : []),
           ...(selected().some(s => s.option.linkedDamageTrait) ? [`linkedDamage:${selected().reduce((n, s) => n + (s.option.linkedDamageTrait ? (s.option.linkedDamageMultiplier ?? 2) * traitTotal(c, s.option.linkedDamageTrait) : 0), 0)}`] : [])].join(','),
@@ -3089,10 +3148,11 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
             notes: ignored.map(name => ({ label: name, impact: 'Disadvantage die not rolled' })) }] : []),
           ...currentTrait(),
           ...b.contributions,
-          ...(e ? [{ label: `${targets.includes('companion') ? 'Companion Experience' : 'Experience'} - ${e.name}${selected().some(s => s.option.experience) ? ' (Adept: doubled)' : ''}`.slice(0, 120), expression: String(expMod) }] : []),
+          ...(e ? [{ label: `${targets.includes('companion') ? 'Companion Experience' : 'Experience'} - ${e.name}${selected().some(s => s.option.experience) || replacement.length ? ' (Adept: doubled)' : ''}`.slice(0, 120), expression: String(expMod) }] : []),
           ...(refund ? [refund.contribution] : []),
         ],
       };
+      if (staged) addRollParts(request, staged.modifier.separate);
       const paidOptions = selected();
       const hostOptions = paidOptions.filter(s => s.option.hostOwned);
       if (hostOptions.length) {
@@ -3109,7 +3169,6 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       if (panel && staged) {
         const problem = await panel.commit(staged);
         if (problem !== null) { error.textContent = problem; return; }
-        addRollParts(request, staged.parts);
       }
       const notSent = panel?.committed()
         ? 'Not connected. The roll was not sent. Automation v2 costs were already applied and are not paid again when you retry.'
@@ -3122,7 +3181,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
             .find(candidate => candidate.key === option.key && candidate.option.id === option.option.id);
           return current ? { ...option, item: current.item, prepared: current.prepared } : option;
         });
-        commitRollOptions(c, refreshed, !!e, targets, refund?.refunded);
+        commitRollOptions(c, refreshed, !!e, targets, refund?.refunded, replacement);
         setSending(false);
         close(); onSent();
       }
@@ -3202,7 +3261,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         el('div', { class: 'dh-adv-row' }, el('span', {}, 'Roll with'), adv),
         ...(canChooseReaction ? [el('div', { class: 'dh-adv-row' }, el('span', {}, 'Roll type'),
           el('div', { class: 'dh-adv dh-roll-type', role: 'group', ariaLabel: 'Roll type' }, ...modeButtons))] : []),
-        el('label', { class: 'dh-roll-field' }, `${targets.includes('companion') ? 'Companion Experience' : 'Experience'} (${options.some(s => s.option.experience) ? '1 Hope, or 1 Stress with Adept' : 'spend 1 Hope'})`, exp),
+        el('label', { class: 'dh-roll-field' }, experienceLabel, exp),
       ]),
       ...(otherworldly ? [el('label', { class: 'dh-roll-field' }, 'Otherworldly: damage type', damageType)] : []),
       optionContainer,

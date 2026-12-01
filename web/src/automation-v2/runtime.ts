@@ -9,7 +9,7 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, Eff
   evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
   toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
-import type { Automation, Dice, Effect, NumberValue, ResourceRef, Rule, Signature, StateType, Step, Template, Track,
+import { type Automation, type Dice, type Effect, type NumberValue, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
 import { eventScope, MAX_EXPANDED_STEPS, MAX_WORKFLOW_DEPTH } from './validate';
 
@@ -47,11 +47,12 @@ export interface WorkflowState {
 export const CANCELLED: unique symbol = Symbol('automation-v2.cancelled');
 type Answer<T> = T | typeof CANCELLED | Promise<T | typeof CANCELLED>;
 
-export interface ChoiceRequest { prompt: string; options: { id: string; label: string }[]; min: number; max: number }
+export interface ChoiceRequest { prompt: string; options: { id: string; label: string }[]; min: number; max: number; binding?: string }
 export interface TargetRequest { prompt: string; candidates: { id: string; name: string }[]; min: number; max: number }
 export interface EntityRequest { prompt: string; candidates: { id: string; kind: string; name: string }[]; min: number; max: number }
-export interface AmountRequest { prompt: string; min: number; max: number }
-export interface RollRequest { trait?: string; attack: boolean; reaction: boolean; difficulty?: number }
+export interface AmountRequest { prompt: string; min: number; max: number; binding?: string }
+export interface RollRequest { trait?: string; attack: boolean; reaction: boolean; difficulty?: number;
+  origin?: { source: string; rule?: string; action?: string } }
 
 /** UI/host providers. A missing provider fails the step that needs it; `CANCELLED` cancels the whole run. */
 export interface Interactions {
@@ -85,11 +86,14 @@ export interface RuntimeContext {
   /** Sheet queries of the acting actor; `hasEffect` is answered from the staged actor effects. */
   queries: Omit<CharacterQueries, 'hasEffect'>;
   state: WorkflowState;
+  /** Optional pre-payment snapshot for the current before-roll modifier, while spends still use staged state. */
+  rollSnapshot?: WorkflowState;
   /** Other v2 sources by key, needed to read resources through explicit cross-source handles. */
   sources?: Readonly<Record<string, RuntimeSource>>;
   templates?: readonly Template[];
   handlers?: Readonly<Record<string, RegisteredHandler>>;
   interactions?: Interactions;
+  rollAvailability?(request: RollRequest): string | undefined;
   /** Returns an integer in 1..sides. Defaults to a uniform cryptographic die. */
   rollDie?(sides: number): number;
   /** Returns a new effect ID (1-300 characters). Defaults to a random UUID. */
@@ -173,6 +177,7 @@ function declarationsOf(automation: Automation): Declared {
 
 interface Frame {
   source: RuntimeSource;
+  rule?: string;
   /** Undefined inside templates, which see no source declarations. */
   declared?: Declared;
   template?: string;
@@ -220,7 +225,7 @@ export function cryptoDie(sides: number): number {
   }
 }
 
-const PASSIVE_ONLY = new Set<string>(['resource', 'counter', 'state', 'modify', 'damageRules', 'weaponProfile',
+const PASSIVE_ONLY = new Set<string>(['resource', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
   'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove']);
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
@@ -237,6 +242,9 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
     return 'Source-lifetime grants require a passive rule; permanent grants require an event or action';
   const roll = trigger.type === 'roll' ? trigger.phase : undefined;
   if (step.type === 'rollModifier' && !roll) return 'rollModifier requires a roll trigger';
+  if ((step.type === 'choose' || step.type === 'requestAmount') && step.inline && roll !== 'before')
+    return 'Inline controls require a before-roll trigger';
+  if (step.type === 'experienceCost' && roll !== 'before') return 'Experience cost replacement requires a before-roll trigger';
   if (step.type === 'rollOutcome' && roll !== 'after') return 'rollOutcome requires an after-roll trigger';
   if (step.type === 'rollDifficulty' && roll !== 'before') return 'rollDifficulty requires a before-roll trigger';
   if (step.type === 'dualityDice' && (!roll || BEFORE_ROLL_DICE.has(step.operation) !== (roll === 'before')))
@@ -248,6 +256,7 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
 
 class Execution {
   readonly staged: WorkflowState;
+  private evaluationState?: WorkflowState;
   readonly operations: Operation[] = [];
   readonly reports: string[] = [];
   private executed = 0;
@@ -277,8 +286,9 @@ class Execution {
 
   env(frame: Frame): EvalEnv {
     const actor = (id: string): ActorSnapshot => {
-      if (!Object.hasOwn(this.staged.actors, id)) throw new EvaluationError('reference', `Actor "${id}" is not available`);
-      return this.staged.actors[id];
+      const state = this.evaluationState ?? this.staged;
+      if (!Object.hasOwn(state.actors, id)) throw new EvaluationError('reference', `Actor "${id}" is not available`);
+      return state.actors[id];
     };
     return {
       root: name => this.root(frame, name),
@@ -297,11 +307,12 @@ class Execution {
   private root(frame: Frame, name: string): RuntimeValue | undefined {
     if (frame.extra && Object.hasOwn(frame.extra, name)) return frame.extra[name];
     const declared = frame.declared;
-    const sourceState = this.staged.sources[frame.source.key];
+    const state = this.evaluationState ?? this.staged;
+    const sourceState = state.sources[frame.source.key];
     switch (name) {
       case 'actor': return new ActorRef(this.ctx.actor);
       case 'source': return record({ id: frame.source.id, name: frame.source.name, category: frame.source.category });
-      case 'gm': return record({ fear: this.staged.fear.value });
+      case 'gm': return record({ fear: state.fear.value });
       case 'character': {
         const c = this.ctx.character;
         return record({ class: c.class, subclass: c.subclass, ancestries: Object.freeze([...c.ancestries]), community: c.community });
@@ -322,7 +333,7 @@ class Execution {
   }
 
   entity(ref: EntityRef): EntityState {
-    const found = this.staged.sources[ref.source]?.entities?.find(entity => entity.id === ref.id);
+    const found = (this.evaluationState ?? this.staged).sources[ref.source]?.entities?.find(entity => entity.id === ref.id);
     if (!found) throw new EvaluationError('reference', `Entity "${ref.id}" no longer exists`);
     return found;
   }
@@ -422,7 +433,7 @@ class Execution {
   resourceValue(source: RuntimeSource, id: string): number {
     const declaration = declarationsOf(source.automation).resources.get(id);
     if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no resource "${id}"`);
-    const stored = this.staged.sources[source.key]?.resources?.[id];
+    const stored = (this.evaluationState ?? this.staged).sources[source.key]?.resources?.[id];
     if (stored !== undefined) return stored;
     const frame = { ...this.sourceFrame(source), declared: { ...declarationsOf(source.automation), resources: new Map() } };
     const path = `${declaration.path}/initial`;
@@ -436,7 +447,7 @@ class Execution {
   stateValue(source: RuntimeSource, id: string): RuntimeValue {
     const declaration = declarationsOf(source.automation).states.get(id);
     if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no state "${id}"`);
-    const stored = this.staged.sources[source.key]?.state?.[id];
+    const stored = (this.evaluationState ?? this.staged).sources[source.key]?.state?.[id];
     const type = storable(declaration.step.valueType);
     if (stored !== undefined) return adapt(freezeState(stored), type, `Saved state "${id}"`);
     const frame = { ...this.sourceFrame(source), declared: { ...declarationsOf(source.automation), states: new Map() } };
@@ -549,8 +560,29 @@ class Execution {
       case 'modify': this.emit({ type: 'modify', source, stat: step.stat, value: this.number(frame, step.value, `${path}/value`) }); break;
       case 'grant': this.emit({ type: 'grant', source, stat: step.stat, lifetime: step.lifetime,
         amount: this.number(frame, step.amount, `${path}/amount`) }); break;
-      case 'rollModifier': this.emit({ type: 'rollModifier', source, ...number('value', step.value),
-        ...step.dice && { dice: dice(step.dice, `${path}/dice`) } }); break;
+      case 'experienceCost':
+        if (frame.depth !== 1 || step.resource !== 'stress' || !Number.isFinite(step.multiplier)
+            || this.operations.some(operation => operation.type === 'experienceCost'))
+          this.fail(frame, path, 'value', 'One Experience replacement needs Stress and a finite multiplier');
+        this.emit({ type: 'experienceCost', source, resource: step.resource, multiplier: step.multiplier });
+        break;
+      case 'experienceRefund': {
+        const pool = dice(step.dice, `${path}/dice`);
+        const match = typeof step.diceText === 'string' && /^(\d*)d(\d+)([+-]\d+)?$/i.exec(step.diceText.trim());
+        if (frame.depth !== 1 || !match || Number(match[1] || 1) !== pool.count || Number(match[2]) !== pool.sides
+            || Number(match[3] ?? 0) !== (pool.bonus ?? 0) || !Number.isFinite(step.min))
+          this.fail(frame, path, 'value', 'Experience refund dice and label must describe the same literal pool');
+        this.emit({ type: 'experienceRefund', source, dice: pool, diceText: step.diceText, min: step.min });
+        break;
+      }
+      case 'rollModifier': {
+        this.evaluationState = frame.trigger?.type === 'roll' && frame.trigger.phase === 'before' ? this.ctx.rollSnapshot : undefined;
+        try {
+          this.emit({ type: 'rollModifier', source, ...number('value', step.value),
+            ...step.dice && { dice: dice(step.dice, `${path}/dice`) } });
+        } finally { this.evaluationState = undefined; }
+        break;
+      }
       case 'rollOutcome': this.emit({ type: 'rollOutcome', source, outcome: step.outcome }); break;
       case 'rollDifficulty': this.emit({ type: 'rollDifficulty', source, value: this.number(frame, step.value, `${path}/value`) }); break;
       case 'dualityDice': this.emit({ ...structuredClone(step) as unknown as Operation, source, ...number('value', step.value) }); break;
@@ -810,6 +842,9 @@ class Execution {
   }
 
   private async choose(frame: Frame, step: Extract<Step, { type: 'choose' }>, path: string): Promise<RuntimeValue> {
+    if (step.inline && (!step.options || step.optionsFrom || step.min !== 1 || step.max !== 1
+        || step.options.some(option => option.condition !== undefined)))
+      this.fail(frame, `${path}/inline`, 'presentation', 'An inline choice needs unconditional explicit options and exactly one selection');
     const options: { id: string; label: string }[] = [];
     if (step.options) {
       step.options.forEach((option, j) => {
@@ -835,7 +870,8 @@ class Execution {
     this.available(frame, options.length, min, 'options are', path);
     const limit = Math.min(max, options.length);
     if (limit === 0) return Object.freeze([]);
-    const answer = await this.answer(path, this.provider(frame, 'choose', path)({ prompt: step.prompt, options, min, max: limit }));
+    const answer = await this.answer(path, this.provider(frame, 'choose', path)({ prompt: step.prompt, options, min, max: limit,
+      ...(step.inline && { binding: step.as }) }));
     return Object.freeze(this.selection(frame, answer, options.map(option => option.id), min, limit, path));
   }
 
@@ -885,7 +921,8 @@ class Execution {
 
   private async requestAmount(frame: Frame, step: Extract<Step, { type: 'requestAmount' }>, path: string): Promise<number> {
     const { min, max } = this.bounds(frame, step, path);
-    const answer = await this.answer(path, this.provider(frame, 'requestAmount', path)({ prompt: step.prompt, min, max }));
+    const answer = await this.answer(path, this.provider(frame, 'requestAmount', path)({ prompt: step.prompt, min, max,
+      ...(step.inline && { binding: step.as }) }));
     if (typeof answer !== 'number' || !Number.isInteger(answer) || answer < min || answer > max)
       this.fail(frame, path, 'interaction', `Enter a whole number from ${min} to ${max}`);
     return answer;
@@ -895,8 +932,12 @@ class Execution {
     const trait = step.trait === undefined ? undefined
       : typeof step.trait === 'string' ? step.trait : this.value(frame, step.trait, `${path}/trait`, 'string') as string;
     const difficulty = step.difficulty === undefined ? undefined : this.number(frame, step.difficulty, `${path}/difficulty`);
-    const answer = await this.answer(path, this.provider(frame, 'requestRoll', path)({ ...trait !== undefined && { trait },
-      attack: step.attack === true, reaction: step.reaction === true, ...difficulty !== undefined && { difficulty } }));
+    const request: RollRequest = { ...trait !== undefined && { trait },
+      origin: { source: frame.source.key, ...frame.rule && { rule: frame.rule }, ...step.action && { action: step.action } },
+      attack: step.attack === true, reaction: step.reaction === true, ...difficulty !== undefined && { difficulty } };
+    const blocker = this.ctx.rollAvailability?.(request);
+    if (blocker) this.fail(frame, path, 'unavailable', blocker);
+    const answer = await this.answer(path, this.provider(frame, 'requestRoll', path)(request));
     const roll = this.at(frame, path, () => checkRollData(answer, 'Requested roll'));
     const ref = new RollRef(this.nextRoll(), roll);
     this.emit({ type: 'requestRoll', roll: toJson(ref) });
@@ -1217,6 +1258,7 @@ export function rollMatches(trigger: Trigger, roll: Pick<RollContextData, 'kind'
     : on === 'trait' ? tags.some(tag => tag.startsWith('trait:'))
     : on === 'action' || on === 'reaction' || on === 'damage' ? roll.kind === on
     : on === 'attack' || on === 'spellcast' ? tags.includes(on)
+    : on.startsWith('source:') ? tags.includes(on.slice('source:'.length)) || tags.includes(on)
     : tags.includes(on);
   if (!target) return false;
   const audience = trigger.audience ?? 'self';
@@ -1263,6 +1305,7 @@ export async function runRule(ctx: RuntimeContext, source: RuntimeSource, ruleId
     const initial = exec.frame(source, rule.trigger);
     const scope = exec.at(initial, `${path}/trigger`, () => eventValue(rule.trigger, event));
     const frame = exec.frame(source, rule.trigger, scope);
+    frame.rule = rule.id;
     if (rule.condition !== undefined && !exec.boolean(frame, rule.condition, `${path}/condition`))
       return { status: 'skipped', reason: 'The rule condition is false' };
     await exec.steps(frame, rule.steps, `${path}/steps`);

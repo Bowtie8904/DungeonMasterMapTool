@@ -63,6 +63,7 @@
           "id": "option-guide-die",
           "label": "Guide Die",
           "description": "Only while guiding others.",
+          "presentation": { "mergeRollModifier": true, "optionId": "guide-die", "optionOwnUses": true },
           "trigger": { "type": "roll", "phase": "before", "on": "action", "activation": "optional", "audience": "self", "scope": "any", "defaultOn": false },
           "steps": [
             { "type": "rollModifier", "value": { "expr": "actor.base.proficiency" }, "dice": { "count": 1, "sides": { "expr": "actor.level >= 5 ? (8) : (6)" } } },

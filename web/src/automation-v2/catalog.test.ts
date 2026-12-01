@@ -79,6 +79,7 @@ describe('versioned catalog foundation', () => {
     }]);
     expect(convertedRules[1].condition).toEqual({ expr: '(!contains(event.roll.tags, "spellcast"))' });
     expect(convertedRules[1].steps).toEqual([
+      { type: 'rollModifier', value: 0 },
       { type: 'dualityDice', operation: 'advantage' },
       { type: 'dualityDice', operation: 'ignoreDisadvantage' },
       { type: 'dualityDice', operation: 'advantageDie', size: 8 },
@@ -496,7 +497,7 @@ describe('lossless v1 conversion boundaries', () => {
     [{ actions: [{ id: 'a', label: 'A', beastform: true }] }, '/actions/0/beastform', 'v1-unsupported'],
     [{ actions: [{ id: 'a', label: 'A', steps: [{ op: 'clear', resource: 'hp', amount: '1d4+1d6' }] }] }, '/actions/0/steps/0/amount', 'v1-dice'],
     [{ rollOptions: [{ id: 'a', label: 'A', roll: 'action', diceByLevel: { '5': 'd8' } }] }, '/rollOptions/0/dice', 'v1-ambiguous'],
-    [{ rollTriggers: [{ id: 'a', label: 'A', on: 'card:A' }] }, '/rollTriggers/0/on', 'v1-reference'],
+    [{ rollTriggers: [{ id: 'a', label: 'A', on: 'unmapped:A' }] }, '/rollTriggers/0/on', 'v1-reference'],
     [{ modifiers: [{ roll: 'any', value: 1 }] }, '/modifiers/0/roll', 'v1-unsupported'],
     [{ modifiers: [{ roll: 'attack', dice: '@tierd6' }] }, '/modifiers/0/dice', 'v1-dice'],
     [{ rollOptions: [{ id: 'a', label: 'A', roll: 'any', value: 1 }] }, '/rollOptions/0/roll', 'v1-unsupported'],

@@ -3,13 +3,15 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { emptyCharacter } from '../daggerheart/data';
 import {
-  actionCost, availableRollOptions, configuredRollOption, rollOptionDice, rollOptionQuantityMax, runActionDetailed, withSelectedAmount,
+  actionCost, availableRollOptions, configuredRollOption, experienceModifier, experienceRefundResult, experienceResource,
+  rollOptionDice, rollOptionQuantityMax, runActionDetailed, withSelectedAmount,
   selectedRollBonus, type Automation as V1Automation, type RollBonus, type RollOption,
 } from '../daggerheart/engine';
 import { convertV1Catalog } from './convert-v1';
+import { CatalogValidationError } from './diagnostics';
 import { sheetContext } from './dispatch';
 import { actionReport, ruleBlocker, runAndCommit } from './surfaces';
-import { CANCELLED, runRule, type RuntimeSource } from './runtime';
+import { CANCELLED, collectPassive, runRule, type RuntimeSource } from './runtime';
 import type { Category } from './schema';
 import { requestedRollTrait } from '../daggerheart/v2-sheet';
 import { rollEventContext } from './roll-event';
@@ -73,6 +75,129 @@ function dualityRoll(total = 14) {
 }
 
 describe('D2 conversion parity', () => {
+  it.each([
+    ['Cruel Precision', automation(namedCatalogEntry('domain-cards.json', 'Cruel Precision')), 'traitChoices'],
+    ['Versatile Fighter', automation(namedCatalogEntry('domain-cards.json', 'Versatile Fighter')), 'chooseTrait'],
+    ['Another Trait Choice', { rollOptions: [{ id: 'choice', label: 'Choice', roll: 'damage',
+      traitChoices: ['Strength', 'Presence'] }] }, 'traitChoices'],
+    ['Another Weapon Trait', { rollOptions: [{ id: 'choice', label: 'Choice', roll: 'attack', chooseTrait: true }] }, 'chooseTrait'],
+  ])('rejects %s at the trait field until v2 passive traits reach the sheet', (name, raw, field) => {
+    try {
+      convertedSource('trait-choice', name, 'domain-cards', raw);
+      throw new Error('Expected trait selection to be rejected');
+    } catch (error) {
+      expect(error).toBeInstanceOf(CatalogValidationError);
+      expect((error as CatalogValidationError).diagnostics).toContainEqual(expect.objectContaining({
+        path: `/entries/0/automation/rollOptions/0/${field}`,
+        code: 'v1-unsupported', message: expect.stringMatching(/passive trait modifiers.*sheet totals/),
+      }));
+    }
+  });
+
+  it.each([
+    ['dieSizes', { dieSizes: [6, 8] }],
+    ['input', { input: { label: 'Amount', min: 0, max: 5, default: 1 } }],
+    ['experience', { experience: { resource: 'stress', multiplier: 2 } }],
+  ])('rejects %s alongside passive stat modifiers at the original option path', (field, selection) => {
+    for (const modifierField of ['modifiers', 'conditionalModifiers']) {
+      const auto = { [modifierField]: [{ stat: 'trait.Agility', value: 4 }],
+        rollOptions: [{ id: 'alternative', label: 'Alternative', roll: 'action', ...selection }] };
+      try {
+        convertedSource('passive-option', 'Another Passive Option', 'classes', auto);
+        throw new Error('Expected the composed option to be rejected');
+      } catch (error) {
+        expect(error).toBeInstanceOf(CatalogValidationError);
+        expect((error as CatalogValidationError).diagnostics).toContainEqual(expect.objectContaining({
+          path: `/entries/0/automation/rollOptions/0/${field}`, code: 'v1-unsupported',
+          message: expect.stringMatching(/passive stat modifiers.*sheet totals/),
+        }));
+      }
+    }
+  });
+
+  it('rejects an Experience refund alongside passive stat modifiers at its original path', () => {
+    const auto = { modifiers: [{ stat: 'trait.Agility', value: 4 }], experienceRefund: { dice: '1d6', min: 5 } };
+    try {
+      convertedSource('passive-refund', 'Another Passive Refund', 'classes', auto);
+      throw new Error('Expected the composed refund to be rejected');
+    } catch (error) {
+      expect(error).toBeInstanceOf(CatalogValidationError);
+      expect((error as CatalogValidationError).diagnostics).toContainEqual(expect.objectContaining({
+        path: '/entries/0/automation/experienceRefund', code: 'v1-unsupported',
+        message: expect.stringMatching(/passive stat modifiers.*sheet totals/),
+      }));
+    }
+  });
+
+  it.each([
+    ['Adept', automation(namedCatalogEntry('classes.json', 'Adept'))],
+    ['Another Specialist', { rollOptions: [{ id: 'alternative', label: 'Alternative', roll: 'duality',
+      experience: { resource: 'stress', multiplier: 3 } }] }],
+  ])('preserves Experience replacement as a generic before-roll operation: %s', async (name, raw) => {
+    const source = convertedSource('specialist', name, 'classes', raw);
+    const c = emptyCharacter('Parity');
+    const event = { roll: rollEventContext({ kind: 'action', tags: ['action'] }) };
+    const rule = source.automation.rules.find(rule => rule.trigger.type === 'roll')!;
+    const result = completed(await runRule(sheetContext(c), source, rule.id, event));
+    const operation = result.operations.find(item => item.type === 'experienceCost')!;
+    const legacy = (raw as unknown as V1Automation).rollOptions![0].experience!;
+    expect(operation).toMatchObject({ type: 'experienceCost', source: source.key, ...legacy });
+    expect(experienceResource([], [legacy])).toBe('stress');
+    expect(experienceModifier(2, [], [legacy])).toBe(2 * legacy.multiplier);
+  });
+
+  it.each([
+    ['Honed Expertise', automation(namedCatalogEntry('classes.json', 'Honed Expertise'))],
+    ['Another Refund', { experienceRefund: { dice: '2d4', min: 6 } }],
+  ])('preserves a reusable Experience refund without rolling it passively: %s', async (name, raw) => {
+    const source = convertedSource('refund', name, 'classes', raw);
+    const c = emptyCharacter('Parity');
+    const roll = vi.fn(() => 6);
+    const passive = await collectPassive({ ...sheetContext(c), rollDie: roll }, [source]);
+    expect(passive.diagnostics).toEqual([]);
+    const legacy = (raw as unknown as V1Automation).experienceRefund!;
+    expect(passive.operations).toContainEqual(expect.objectContaining({
+      type: 'experienceRefund', source: source.key, diceText: legacy.dice, min: legacy.min,
+    }));
+    expect(roll).not.toHaveBeenCalled();
+    expect(experienceRefundResult(name, legacy, [], () => legacy.min).refunded).toBe(true);
+    expect(experienceRefundResult(name, legacy, [], () => legacy.min - 1).refunded).toBe(false);
+  });
+
+  it('matches reusable inline die choice, input and quantity precedence through the runtime', async () => {
+    const option: RollOption = { id: 'select', label: 'Select', roll: 'action', value: 9, dice: '2d6+1',
+      diceConditions: [{ markedHp: 1, dice: '3d8' }], dieSizes: [4, 10, 20],
+      quantity: { resource: 'hope', label: 'Tokens' },
+      input: { label: 'Amount', min: 0, max: 8, default: 3 }, cost: { hope: 1 } };
+    const c = emptyCharacter('Parity');
+    c.hope.on = 6;
+    c.hp.on = 1;
+    c.traits.find(trait => trait.name === 'Finesse')!.mod = 2;
+    c.traits.find(trait => trait.name === 'Agility')!.mod = 4;
+    c.features.push({ source: 'Class', name: 'Another Selector', text: '', automation: { rollOptions: [option] } });
+    const legacy = availableRollOptions(c, ['action'])[0];
+    const configured = configuredRollOption(c, legacy, 3);
+    const base: RollBonus = { value: 0, dice: [], applied: [], names: [], contributions: [] };
+    const expected = selectedRollBonus(c, base, [{ ...configured, option: { ...configured.option,
+      dice: '1d10', diceByLevel: undefined, diceByFeature: undefined, diceConditions: undefined } }]);
+    const source = convertedSource('another-selector', 'Another Selector', 'classes', { rollOptions: [option] });
+    const event = { roll: rollEventContext({ kind: 'action', tags: ['action'] }) };
+    const ctx = { ...sheetContext(c), interactions: {
+      requestAmount: () => 3,
+      choose: () => ['10'],
+    } };
+    const result = completed(await runRule(ctx, source, 'option-select', event));
+    expect(result.operations).toContainEqual(expect.objectContaining({ type: 'rollModifier', value: expected.value,
+      dice: { count: 1, sides: 10 } }));
+    expect(result.operations).toContainEqual(expect.objectContaining({ type: 'spend', amount: 3 }));
+    expect((await runRule({ ...ctx, interactions: { ...ctx.interactions, choose: () => ['invalid'] } },
+      source, 'option-select', event)).status).toBe('failed');
+    expect((await runRule({ ...ctx, interactions: { ...ctx.interactions, choose: () => CANCELLED } },
+      source, 'option-select', event)).status).toBe('cancelled');
+    expect((await runRule({ ...ctx, interactions: { ...ctx.interactions, requestAmount: () => 9 } },
+      source, 'option-select', event)).status).toBe('failed');
+  });
+
   it('converts an action roll and preserves its trait, attack, reaction and difficulty request', async () => {
     const raw = { actions: [{ id: 'check', label: 'Check the ward', actionRoll: {
       trait: 'Instinct', attack: true, reaction: true, difficulty: 12,
@@ -84,7 +209,8 @@ describe('D2 conversion parity', () => {
     const result = completed(await runRule({ ...sheetContext(c), interactions: {
       requestRoll: request => { requests.push(request); return dualityRoll(); },
     } }, source, 'action-check'));
-    expect(requests).toEqual([{ trait: 'Instinct', attack: true, reaction: true, difficulty: 12 }]);
+    expect(requests).toEqual([{ trait: 'Instinct', attack: true, reaction: true, difficulty: 12,
+      origin: { source: source.key, rule: 'action-check', action: 'check' } }]);
     expect(result.operations).toEqual(expect.arrayContaining([
       expect.objectContaining({ type: 'spend', resource: { resource: { actor: 'self', track: 'hope' } }, amount: 1 }),
       expect.objectContaining({ type: 'change', operation: 'mark', resource: { resource: { actor: 'self', track: 'stress' } }, amount: 1 }),
@@ -151,7 +277,7 @@ describe('D2 conversion parity', () => {
     const noHopeContext = sheetContext(noHope);
     const rule = source.automation.rules.find(item => item.id === 'action-use')!;
     expect(await runRule(noHopeContext, source, 'action-use')).toMatchObject({ status: 'failed' });
-    expect(await ruleBlocker(noHopeContext, source, rule)).toBe('Hope to spend: not enough available');
+    expect(await ruleBlocker(noHopeContext, source, rule)).toBe('Not enough hope');
     expect((await runRule({ ...noHopeContext, interactions: { requestAmount: () => CANCELLED } },
       source, 'action-use')).status).toBe('failed');
     expect((await runRule({ ...sheetContext(c), interactions: { requestAmount: () => CANCELLED } },
@@ -161,7 +287,7 @@ describe('D2 conversion parity', () => {
     }] })).toThrow(/store/);
   });
 
-  it('confirms before amount prompts and applies nothing when confirmation is declined', async () => {
+  it('selects the amount before confirmation and applies nothing when either is cancelled', async () => {
     const source = convertedSource('confirm', 'Confirm', 'items', { actions: [{
       id: 'use', label: 'Use', confirm: 'Spend now?', selectAmount: { resource: 'hope', label: 'Hope', min: 1 },
       cost: { hope: '@amount' },
@@ -176,7 +302,7 @@ describe('D2 conversion parity', () => {
     } }, [source], source, rule, { actor: c.name }, commit, {
       confirm: async () => { order.push('confirm'); return true; },
     });
-    expect(order).toEqual(['confirm', 'amount']);
+    expect(order).toEqual(['amount', 'confirm']);
     expect(outcome.status).toBe('applied');
     expect(commit).toHaveBeenCalledOnce();
 
@@ -187,7 +313,15 @@ describe('D2 conversion parity', () => {
       confirm: async () => { order.push('confirm'); return false; },
     });
     expect(declined.status).toBe('cancelled');
-    expect(order).toEqual(['confirm']);
+    expect(order).toEqual(['amount', 'confirm']);
+    expect(commit).toHaveBeenCalledOnce();
+    order.length = 0;
+    expect((await runAndCommit({ ...sheetContext(c), interactions: {
+      requestAmount: () => { order.push('amount'); return CANCELLED; },
+    } }, [source], source, rule, { actor: c.name }, commit, {
+      confirm: async () => { order.push('confirm'); return true; },
+    })).status).toBe('cancelled');
+    expect(order).toEqual(['amount']);
     expect(commit).toHaveBeenCalledOnce();
   });
 
@@ -265,7 +399,7 @@ describe('D2 conversion parity', () => {
     const rule = source.automation.rules.find(item => item.id === `option-${option.id}`)!;
     expect(await runRule({ ...emptyContext, interactions: { requestAmount: () => 1 } }, source, rule.id, event))
       .toMatchObject({ status: 'failed', diagnostics: [expect.objectContaining({ code: 'range' })] });
-    expect(await ruleBlocker(emptyContext, source, rule, event)).toBe(`${option.quantity!.label}: not enough available`);
+    expect(await ruleBlocker(emptyContext, source, rule, event)).toBe('Not enough Hope');
   });
 
   it('matches resource-multiplier roll bonuses and excludes empty pools', async () => {
@@ -342,5 +476,111 @@ describe('D2 conversion parity', () => {
     expect(unmarkedResult.operations).toContainEqual(expect.objectContaining({
       type: 'rollModifier', dice: { count: 1, sides: 6 },
     }));
+  });
+
+  it('preserves conditional dice without a base, ordered replacements and die-size-only conditions', async () => {
+    const variants: Partial<RollOption>[] = [
+      { diceByFeature: { Gift: '1d8' } },
+      { diceConditions: [{ markedHp: 1, dice: '1d8' }] },
+      { diceByFeature: { Gift: '1d8', Later: '2d6+3' },
+        diceConditions: [{ markedHp: 1, dieSize: 10 }, { markedHp: 2, dice: '3d4', dieSize: 12 }] },
+      { diceConditions: [{ markedHp: 1, dieSize: 8 }] },
+    ];
+    for (const option of variants) for (const marked of [0, 1, 2]) for (const features of [[], ['Gift'], ['Gift', 'Later']]) {
+      const legacy: RollOption = { id: 'bonus', label: 'Bonus', roll: 'action', ...option };
+      const source = convertedSource('conditional', 'Conditional', 'classes', { rollOptions: [legacy] });
+      const c = emptyCharacter('Parity');
+      c.hp.on = marked;
+      c.features.push(...features.map(name => ({ source: 'Class', name, text: '' })));
+      const expected = rollOptionDice(c, legacy);
+      const result = completed(await runRule(sheetContext(c), source, 'option-bonus',
+        { roll: rollEventContext({ kind: 'action', tags: ['action'] }) }));
+      const actual = result.operations.find(op => op.type === 'rollModifier')?.dice;
+      if (!expected) expect(actual).toMatchObject({ count: 0 });
+      else {
+        const match = /^(\d+)d(\d+)([+-]\d+)?$/.exec(expected)!;
+        expect(actual).toMatchObject({ count: Number(match[1]), sides: Number(match[2]) });
+        expect(record(actual).bonus ?? 0).toBe(Number(match[3] ?? 0));
+      }
+    }
+    expect(() => convertedSource('invalid', 'Invalid', 'classes', {
+      rollOptions: [{ id: 'bonus', label: 'Bonus', roll: 'action', diceByFeature: { Gift: 'invalid' } }],
+    })).toThrow(/dice/);
+  });
+
+  it('preserves quantity bonus precedence without scaling alternative sources', async () => {
+    const base: RollBonus = { value: 0, dice: [], applied: [], names: [], contributions: [] };
+    for (const fields of [
+      { value: 4 }, { traitValue: 'Strength' as const }, { derivedProficiency: true },
+      { resourceMultiplier: { resource: 'tide', value: 2 } },
+      { value: 4, traitValue: 'Strength' as const, derivedProficiency: true },
+      { value: 4, derivedProficiency: true, resourceMultiplier: { resource: 'tide', value: 2 } },
+      { value: 4, traitValue: 'Strength' as const, resourceMultiplier: { resource: 'tide', value: 2 } },
+    ]) for (const quantity of [1, 2, 3]) {
+      const option: RollOption = { id: 'bonus', label: 'Bonus', roll: 'action', ...fields,
+        quantity: { resource: 'hope', label: 'Hope' }, cost: { hope: 1 }, dice: '1d8+2' };
+      const auto: V1Automation = { resources: [{ id: 'tide', label: 'Tide', initial: 3 }], rollOptions: [option] };
+      const c = emptyCharacter('Parity');
+      c.hope.on = 6;
+      c.resources = { tide: 3 };
+      c.traits.find(trait => trait.name === 'Strength')!.mod = 3;
+      c.features.push({ source: 'Class', name: 'Bonus', text: '', automation: auto });
+      const selection = configuredRollOption(c, availableRollOptions(c, ['action'])[0], quantity);
+      const expected = selectedRollBonus(c, base, [selection]);
+      const source = convertedSource('quantity', 'Bonus', 'classes', auto as Record<string, unknown>);
+      const result = completed(await runRule({ ...sheetContext(c), interactions: { requestAmount: () => quantity } },
+        source, 'option-bonus', { roll: rollEventContext({ kind: 'action', tags: ['action'] }) }));
+      const modifier = result.operations.find(op => op.type === 'rollModifier')!;
+      expect(modifier.value).toBe(expected.value);
+      expect(modifier.dice).toEqual({ count: quantity, sides: 8, bonus: 2 });
+      expect(result.operations.find(op => op.type === 'spend')?.amount).toBe(quantity);
+    }
+  });
+
+  it('merges conditional costs in order using the pre-payment sheet, not a progression lifecycle', async () => {
+    const action = { id: 'use', label: 'Use', cost: { hope: 2, stress: 1 },
+      costConditions: [{ markedHp: 1, cost: { hope: 1 } }, { feature: 'Gift', cost: { stress: 0 } },
+        { stressFull: true, cost: { hope: 0 } }] };
+    const source = convertedSource('costs', 'Costs', 'classes', { actions: [action] });
+    for (const marked of [0, 1]) for (const gift of [false, true]) for (const full of [false, true]) {
+      const c = emptyCharacter('Parity');
+      c.hope.on = 4;
+      c.hp.on = marked;
+      c.stress.slots = 4;
+      c.stress.on = full ? 4 : 0;
+      if (gift) c.features.push({ source: 'Class', name: 'Gift', text: '' });
+      const expected = actionCost(c, action)!;
+      const result = await runRule(sheetContext(c), source, 'action-use');
+      if (full && !gift) expect(result.status).toBe('failed');
+      else {
+        const spends = completed(result).operations.filter(op => op.type === 'spend');
+        expect(spends.map(op => op.amount)).toEqual([expected.hope, expected.stress]);
+      }
+    }
+  });
+
+  it('matches Crimson Rite conditional HP cost and snapshots all predicates before any payment', async () => {
+    const raw = automation(namedCatalogEntry('classes.json', 'Crimson Rite'));
+    const action = record((raw.actions as unknown[])[0]);
+    const legacy = { id: 'use', label: 'Use', cost: action.cost, costConditions: action.costConditions };
+    const source = convertedSource('crimson-cost', 'Crimson Rite', 'classes', { actions: [legacy] });
+    for (const unmarked of [1, 3, 4]) for (const gift of [false, true]) {
+      const c = emptyCharacter('Parity');
+      c.hp.slots = 6;
+      c.hp.on = 6 - unmarked;
+      if (gift) c.features.push({ source: 'Class', name: 'Chasing Death', text: '' });
+      const expected = actionCost(c, legacy as Parameters<typeof actionCost>[1])!;
+      const result = completed(await runRule(sheetContext(c), source, 'action-use'));
+      expect(result.operations.find(op => op.type === 'spend')?.amount).toBe(expected.hp);
+    }
+    const c = emptyCharacter('Parity');
+    c.hope.on = 3;
+    c.stress.slots = 1;
+    const snapshot = convertedSource('snapshot', 'Snapshot', 'classes', { actions: [{
+      id: 'use', label: 'Use', cost: { stress: 1, hope: 2 },
+      costConditions: [{ stressFull: true, cost: { hope: 0 } }],
+    }] });
+    expect(completed(await runRule(sheetContext(c), snapshot, 'action-use')).operations.filter(op => op.type === 'spend')
+      .map(op => op.amount)).toEqual([1, 2]);
   });
 });

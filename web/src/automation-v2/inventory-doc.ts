@@ -13,7 +13,7 @@ function section(type: string, rows: Array<[string, FieldMapping, string?]>): st
   lines.push('| Field | Maps to | v2 target | Owner | Converts | Note |', '|---|---|---|---|---|---|');
   for (const [field, mapping, tag] of rows) {
     const note = [tag, mapping.note].filter(Boolean).join(' ');
-    lines.push(`| \`${field}\` | ${mapping.mapsTo} | ${cell(mapping.target)} | ${mapping.owner} | ${mapping.converts ? 'yes' : 'no'} | ${cell(note)} |`);
+    lines.push(`| \`${field}\` | ${mapping.mapsTo} | ${cell(mapping.target)} | ${mapping.convertedBy ? `${mapping.owner} (converted in ${mapping.convertedBy}2)` : mapping.owner} | ${mapping.converts ? 'yes' : 'no'} | ${cell(note)} |`);
   }
   lines.push('');
   return lines;
@@ -48,7 +48,7 @@ export function renderInventory(): string {
     '| Field | Property of the v1 interface. Properties of a parent interface are inherited by `RollOption`, `RollTrigger` and `RestBenefit` (all extend `ActionDef`). |',
     '| Maps to | `primitive`: expressible with v2 rules and steps without a handler. `handler`: needs a reusable code-backed handler owned by a later task. `core`: code-owned core rule or integration, configured but not reimplemented by JSON. |',
     '| v2 target | The v2 construct that carries the behavior: `step:<type>`, `trigger:<type>`, `event:<name>`, `rule.*`, `effect.*`, `resource.*`, `automation.*`, `expr:<name>`, `handler:<name>` or `core:<area>`. Several tokens are joined with `+`. |',
-    '| Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). |',
+    '| Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |',
     '| Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |',
     '',
     `Totals: ${all.length} fields in ${types.filter(type => rows.get(type)!.some(([, , tag]) => tag !== '(Inherited override.)')).length} interfaces;`

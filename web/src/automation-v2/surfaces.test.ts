@@ -60,7 +60,7 @@ async function completed(ctx: RuntimeContext, src: RuntimeSource, rule: string, 
 
 describe('v2 surfaces: commit runs', () => {
   it('moves every folded roll operation out of the committed result and keeps the full report', async () => {
-    expect([...FOLDED_OPERATIONS].sort()).toEqual(['damageRules', 'dualityDice', 'rollDifficulty', 'rollModifier', 'rollOutcome']);
+    expect([...FOLDED_OPERATIONS].sort()).toEqual(['damageRules', 'dualityDice', 'experienceCost', 'rollDifficulty', 'rollModifier', 'rollOutcome']);
     const rule = before('boost', [spendHope, { type: 'rollModifier', value: 2 }, { type: 'rollDifficulty', value: 14 },
       { type: 'dualityDice', operation: 'advantage' }]);
     const src = source({ rules: [rule] });
@@ -285,7 +285,7 @@ describe('v2 surfaces: titles and report lines', () => {
     ] } as Completed;
     expect(actionReport(ctx, src, rule, result, labels).lines).toEqual([
       'rolled 1d12+1 = 9: A trinket.',
-      'rolled magic damage = 9', 'rolled damage = 4', 'rolled 15', 'changed the dice; new total 6',
+      'rolled magic damage = 9', 'rolled damage = 4', 'changed the dice; new total 6',
       'changed the outcome to With Fear', 'changed the outcome to With Hope',
       'added +2+1d6 to the roll', 'added -1 to the roll', 'added +2d4 to the roll',
     ]);

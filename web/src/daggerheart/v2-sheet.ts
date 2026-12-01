@@ -13,20 +13,22 @@ import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { RollContextData, RollData, RollDie } from '../automation-v2/evaluate';
 import { dialogInteractions, unavailableCommit } from '../automation-v2/interactions';
 import { rollEventContext, rollEventData, rollKind, type SelectedWeapon } from '../automation-v2/roll-event';
-import { runRule, type Interactions, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
+import { collectPassive, runRule, type Interactions, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
   type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
-import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, rollModifierParts,
-  rollOptionViews, rollTriggerViews, rollVotes, ruleRollTitle, runAndCommit, sourceView, type BeforeRollFold, type RollRuleView,
+import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, rollModifierParts, rollModifierValues,
+  resourceViews, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleCost, ruleRollTitle, runAndCommit, sourceView,
+  type BeforeRollFold, type CostPart, type RollRuleView,
   type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun } from '../automation-v2/surfaces';
-import type { Rule } from '../automation-v2/schema';
+import type { Rule, Step } from '../automation-v2/schema';
 import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
 import { formatActionReport } from './action-summary';
 import { sourceInstances } from './automation-state';
 import { companionWeapon } from './companion';
 import { activeCards } from './copycat';
+import { canCastDomain } from './druid';
 import type { CharacterSheet, TraitName, Weapon } from './data';
 import { TRAIT_ORDER } from './data';
-import { activeWeapons, featureRollOrigin, traitTotal, weaponWithProfile, type ExtraDamagePool } from './engine';
+import { activeFeatures, activeWeapons, automationSources, featureRollOrigin, rollOptionSourceIndex, traitTotal, weaponWithProfile, type ExperienceCost, type ExtraDamagePool } from './engine';
 import { rollSourceFor } from './roll-source';
 import type { RollRequest } from './view';
 
@@ -56,13 +58,22 @@ export interface SheetRollInput {
   weapon?: Weapon;
   /** Feature, card, item or weapon that owns the roll. */
   rollSource?: RollSource;
+  /** Fear die from the attack that opened a weapon-damage roll. */
+  attackFear?: number;
 }
 
 const CARD_TAG = /^(?:featureAction:)?card:(?:Copycat\/)?([^/:]+)/;
 const NOT_OWN = new Set(['companion', 'feature']);
 
 function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions): RuntimeContext {
-  return sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions });
+  return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions }),
+    rollAvailability: request => {
+      const instance = sourceInstances(c).find(source => source.key === request.origin?.source);
+      if (request.trait === 'spellcast' && instance?.legacyKey.startsWith('card:') && !canCastDomain(c))
+        return 'Cannot cast domain spells in Beastform';
+      try { requestedRollTrait(c, request.trait); return undefined; }
+      catch (error) { return (error as Error).message; }
+    } };
 }
 
 const interactionsFor = (opts: V2SheetOptions, title: string, rollTitle?: string, rollSource?: RollSource) =>
@@ -78,6 +89,7 @@ export function requestedRollTrait(c: CharacterSheet, requested?: string): Trait
     if (!trait) throw new Error('No Spellcast trait is available');
     return trait;
   }
+
   if (requested === 'highest')
     return TRAIT_ORDER.reduce((best, name) => traitTotal(c, name) > traitTotal(c, best) ? name : best);
   if (requested === 'beastform') {
@@ -86,6 +98,18 @@ export function requestedRollTrait(c: CharacterSheet, requested?: string): Trait
     return trait;
   }
   throw new Error(`${requested} is not a trait`);
+}
+
+/** Source/action tags must survive both sending and reconstruction of a requested roll. */
+export function requestedRollTags(c: CharacterSheet, request: V2RollRequest): string[] {
+  const trait = requestedRollTrait(c, request.trait);
+  const key = sourceInstances(c).find(source => source.key === request.origin?.source)?.legacyKey;
+  const action = request.origin?.action ?? request.origin?.rule;
+  return [request.reaction ? 'reaction' : 'action',
+    ...(key?.startsWith('card:') && action ? [`featureAction:${key}:${action}`] : []),
+    ...(trait ? [`trait:${trait}`] : []), ...(request.attack ? ['attack'] : []),
+    ...(request.trait === 'spellcast' ? ['spellcast'] : []),
+    ...(key && (key.startsWith('card:') || key.startsWith('feat:')) ? [key] : [])];
 }
 
 /** Text variables of a source: the character name and, for class and heritage features, their origin. */
@@ -203,6 +227,12 @@ export interface V2RollPanel {
   count(): number;
   /** Advantage suggestion of the selected options and the hidden rules that apply. */
   votes(): RollVotes;
+  blocker(groups?: readonly string[], usingExperience?: boolean): string | undefined;
+  preview(): { value: number; dice: string[]; parts: RollContribution[]; records: V2ModifierPart[] };
+  costs(): CostPart[];
+  offersExperience(): boolean;
+  experiences(): V2ExperienceReplacement[];
+  refunds(): V2ExperienceRefund[];
   /** Extra damage pools of passive v2 `damageRules` for a damage roll; empty for other rolls. */
   damagePools(): ExtraDamagePool[];
   /** Calls `listener` after the player toggles an option; `advantage` is true when the option votes on advantage. */
@@ -214,7 +244,7 @@ export interface V2RollPanel {
    * staged state, and folds their roll changes. Commits nothing. Resolves `""` when the player cancelled,
    * otherwise the error to show. Once a stage was committed it resolves that stage again without running.
    */
-  stage(): Promise<V2RollStage | string>;
+  stage(usingExperience?: boolean): Promise<V2RollStage | string>;
   /**
    * Commits every run of a stage in one request, and only when it has state changes. Resolves null once applied
    * and otherwise the error to show; a failed or declined commit applies nothing.
@@ -226,17 +256,27 @@ export interface V2RollPanel {
   commit(stage: V2RollStage): Promise<string | null>;
 }
 
+export interface V2ExperienceReplacement extends ExperienceCost { source: string; rule: string }
+export interface V2ExperienceRefund { source: RuntimeSource; dice: string; min: number }
+export interface V2ModifierPart { source: RuntimeSource; rule: string; contribution: RollContribution; dice: string[] }
+export interface V2SelectedOption { source: RuntimeSource; rule: string; optionId: string; ownUses: boolean }
+
 /** Staged before-roll runs and the roll changes they fold into the outgoing roll. */
 export interface V2RollStage {
   /** Difficulty, advantage and Duality-die changes of every run. */
   fold: BeforeRollFold;
   /** Roll modifier contributions in run order, with their chat roll sources. */
   parts: RollContribution[];
+  /** Concrete modifier values for the combined roll expression. */
+  modifier: { value: number; merged: V2ModifierPart[]; separate: RollContribution[] };
+  experiences: V2ExperienceReplacement[];
+  options: V2SelectedOption[];
   /** One run per applied rule. */
   request: V2CommitRequest;
 }
 
 const OPTION_CHANGED = 'A selected bonus changed. Reopen this roll dialog.';
+const UNFOLDED_STATS = 'This option cannot be used with v2 passive stat modifiers until they are included in sheet totals. Keep the modifier source in v1.';
 
 /** Appends roll modifier contributions to an outgoing roll's expression and breakdown. */
 export function addRollParts(request: { expression: string; contributions?: RollContribution[] }, parts: readonly RollContribution[]): void {
@@ -250,25 +290,81 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
   const event = sheetRollEvent(c, input);
   const duality = event.roll.kind === 'action' || event.roll.kind === 'reaction';
   const element = el('div', { class: 'v2-roll-options' });
-  const rows: { view: RollRuleView; input?: HTMLInputElement }[] = [];
+  const rows: { view: RollRuleView; input?: HTMLInputElement; amount?: HTMLInputElement;
+    choices?: Map<string, HTMLSelectElement>; cost?: CostPart[];
+    preview?: { value: number; dice: string[] } }[] = [];
   const listeners: ((advantage: boolean) => void)[] = [];
   let pools: ExtraDamagePool[] = [];
+  let refunds: V2ExperienceRefund[] = [];
+  let resourceValues = new Map<string, number>();
   let committed: V2RollStage | undefined;
   let unavailable: string | undefined;
+  let passiveStatsProblem: string | undefined;
+  let checking = false;
   const showUnavailable = (message: string) => {
     unavailable = message;
     element.append(inlineMessage(message));
   };
   const all = sheetSources(c).sources;
-  const views = rollOptionViews(context(c, opts, all), all, event.roll, event.meta, source => sourceLabels(c, source))
-    .then(found => {
+  let previewGeneration = 0;
+  let pendingPreview = Promise.resolve();
+  const updatePreview = async (advantage: boolean) => {
+    const mine = ++previewGeneration;
+    const ctx = context(c, opts, all);
+    const [previews, resources] = await Promise.all([Promise.all(rows.map(async row => {
+      const lets: Step[] = [];
+      for (const step of row.view.rule.steps) {
+        if (step.type === 'requestAmount' && step.inline && row.amount)
+          lets.push({ type: 'let', as: step.as, value: Number.isFinite(row.amount.valueAsNumber) ? row.amount.valueAsNumber : 0 });
+        else if (step.type === 'choose' && step.inline) {
+          const choice = row.choices?.get(step.as);
+          if (choice) lets.push({ type: 'let', as: step.as, value: [choice.value] });
+        }
+      }
+      const [preview, cost] = await Promise.all([
+        rollPreview(ctx, row.view.source, row.view.rule, { roll: event.roll }, lets),
+        ruleCost(ctx, row.view.source, row.view.rule, { roll: event.roll }, lets),
+      ]);
+      return { preview, cost };
+    })), Promise.all(all.map(async source => ({ source, resources: await resourceViews(ctx, source) })))]);
+    if (mine !== previewGeneration) return;
+    rows.forEach((row, i) => { row.preview = previews[i].preview; row.cost = previews[i].cost; });
+    resourceValues = new Map(resources.flatMap(({ source, resources }) =>
+      resources.map(resource => [JSON.stringify([source.key, resource.id]), resource.value] as const)));
+    listeners.forEach(listener => listener(advantage));
+  };
+  const views = rollOptionViews(context(c, opts, all), all, event.roll, event.meta, source => sourceLabels(c, source),
+    { attackFear: input.attackFear })
+    .then(async found => {
+      const instances = sourceInstances(c);
+      found.sort((a, b) => {
+        const index = (source: RuntimeSource) => rollOptionSourceIndex(c, input.tags, {
+          key: instances.find(item => item.key === source.key)?.legacyKey ?? source.key, automation: source.automation,
+        });
+        return index(a.source) - index(b.source);
+      });
       for (const view of found) {
         if (view.hidden) { rows.push({ view }); continue; }
         const advantage = rollVotes([view.rule]).balance !== 0;
-        const option = rollOptionRow(view, () => listeners.forEach(listener => listener(advantage)));
-        rows.push({ view, input: option.input });
+        const option = rollOptionRow(view, (_checked, controlChanged) => {
+          if (controlChanged) {
+            checking = true;
+            const preview = updatePreview(false);
+            const generation = previewGeneration;
+            pendingPreview = preview.catch((error: Error) =>
+              showUnavailable(`Automation v2 preview is unavailable: ${error.message}`)).finally(() => {
+              if (generation === previewGeneration) {
+                checking = false;
+                listeners.forEach(listener => listener(false));
+              }
+            });
+          }
+          listeners.forEach(listener => listener(advantage));
+        });
+        rows.push({ view, input: option.input, amount: option.amount, choices: option.choices });
         element.append(option.row);
       }
+      await updatePreview(false);
     })
     .catch((error: Error) => showUnavailable(`Automation v2 options are unavailable: ${error.message}`));
   const damage = event.roll.kind !== 'damage' ? Promise.resolve()
@@ -280,31 +376,162 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
         });
       })
       .catch((error: Error) => showUnavailable(`Automation v2 damage rules are unavailable: ${error.message}`));
-  const ready = Promise.all([views, damage]).then(() => undefined);
+  const refundSources = all.filter(source => source.automation.rules.some(rule =>
+    rule.trigger.type === 'passive' && rule.steps.some(step => step.type === 'experienceRefund')));
+  const refundRules = collectPassive(context(c, opts, all), refundSources).then(result => {
+    if (result.diagnostics.length) throw new Error(result.diagnostics[0].message);
+    refunds = result.operations.flatMap(operation => {
+      if (operation.type !== 'experienceRefund') return [];
+      if (typeof operation.source !== 'string' || typeof operation.diceText !== 'string' || typeof operation.min !== 'number')
+        throw new Error('Invalid Experience refund operation');
+      const source = refundSources.find(item => item.key === operation.source);
+      if (!source) throw new Error('Experience refund source is no longer available');
+      return [{ source, dice: operation.diceText, min: operation.min }];
+    });
+  }).catch((error: Error) => showUnavailable(`Automation v2 Experience refund is unavailable: ${error.message}`));
+  const checkPassiveStats = async (sources: readonly RuntimeSource[]) => {
+    try {
+      const active = automationSources(c);
+      const result = await collectPassive(context(c, opts, sources),
+        sources.filter(source => active.some(automation => Object.is(automation, source.automation))));
+      if (result.diagnostics.length) return `Cannot check v2 passive stats: ${result.diagnostics[0].message}`;
+      return result.operations.some(operation => operation.type === 'modify'
+        || operation.type === 'grant' && operation.lifetime === 'source') ? UNFOLDED_STATS : undefined;
+    } catch (error) {
+      return `Cannot check v2 passive stats: ${(error as Error).message}`;
+    }
+  };
+  const passiveStats = checkPassiveStats(all).then(problem => { passiveStatsProblem = problem; });
+  const ready = Promise.all([views, damage, refundRules, passiveStats]).then(() => undefined);
   const selected = () => rows.filter(row => row.input ? row.input.checked && !row.view.blocker : row.view.checked);
+  const costs = () => committed ? [] : selected().flatMap(row => row.cost ?? row.view.cost);
+  const needsFoldedStats = (usingExperience: boolean) => {
+    if (selected().some(({ view }) => view.rule.steps.some(step =>
+      step.type === 'experienceCost' || step.type === 'requestAmount' && step.inline || step.type === 'choose' && step.inline)))
+      return true;
+    if (!usingExperience) return false;
+    const first = [...activeFeatures(c), ...c.heritage].find(feature =>
+      feature.automation?.experienceRefund || refunds.some(item => Object.is(item.source.automation, feature.automation)));
+    return !!first && refunds.some(item => Object.is(item.source.automation, first.automation));
+  };
+  const blocker = (otherGroups: readonly string[] = [], usingExperience = false) => {
+    if (unavailable) return unavailable;
+    if (checking) return 'Checking automation options...';
+    if (passiveStatsProblem && needsFoldedStats(usingExperience)) return passiveStatsProblem;
+    for (const { view, choices } of selected()) for (const choice of view.choices ?? []) {
+      const current = choices?.get(choice.binding)?.value;
+      if (!current || !choice.options.some(option => option.id === current)) return `${choice.label}: choose a valid option`;
+    }
+    for (const { view, amount } of selected()) {
+      if (!view.amount || !amount) continue;
+      const { min, max, label } = view.amount;
+      if (!Number.isInteger(amount.valueAsNumber) || amount.valueAsNumber < min || amount.valueAsNumber > max)
+        return `${label}: choose a whole number from ${min} to ${max}`;
+    }
+    const groups = [...otherGroups, ...selected().flatMap(row => row.view.rule.presentation?.selectionGroup ?? [])];
+    if (new Set(groups).size !== groups.length) return 'Choose only one cost or bonus from each exclusive group';
+    if (!committed) {
+      const totals = new Map<string, { amount: number; label: string }>();
+      const uses = new Map<string, { count: number; left: number; source: string }>();
+      const items = new Map<string, { amount: number; name: string }>();
+      for (const row of selected()) for (const cost of row.cost ?? row.view.cost) if ('resource' in cost.pool) {
+        const key = JSON.stringify([cost.pool.source, cost.pool.resource]);
+        const total = totals.get(key) ?? { amount: 0, label: cost.label };
+        total.amount += cost.amount;
+        totals.set(key, total);
+      }
+      for (const [key, total] of totals) {
+        const available = resourceValues.get(key);
+        if (available === undefined) return `Resource unavailable: ${total.label}`;
+        if (total.amount > available) return `Not enough ${total.label}`;
+      }
+      for (const { view } of selected()) if (view.counter) {
+        const key = JSON.stringify([view.source.key, view.counter.id]);
+        const total = uses.get(key) ?? { count: 0, left: view.counter.left, source: view.source.name };
+        total.count += view.rule.steps.filter(step => step.type === 'use' && step.counter === view.counter!.id).length;
+        uses.set(key, total);
+      }
+      for (const total of uses.values())
+        if (total.count > total.left) return `${total.source}: not enough uses left`;
+      for (const { view } of selected()) if (view.source.inventory) {
+        const total = items.get(view.source.key) ?? { amount: 0, name: view.source.name };
+        total.amount += view.rule.steps.reduce((sum, step) =>
+          sum + (step.type === 'consumeItem' && typeof step.amount === 'number' ? step.amount : 0), 0);
+        items.set(view.source.key, total);
+      }
+      for (const [key, total] of items) {
+        const item = c.inventory.find(entry => entry.instanceId === key);
+        if (total.amount > (item?.qty ?? 0)) return `${total.name}: not enough inventory`;
+      }
+    }
+    return undefined;
+  };
   return {
     element,
     ready,
     count: () => element.children.length,
     votes: () => rollVotes(selected().map(row => row.view.rule)),
+    blocker,
+    preview: () => selected().reduce<{ value: number; dice: string[]; parts: RollContribution[]; records: V2ModifierPart[] }>((result, row) => {
+      const value = row.preview?.value ?? row.view.preview?.value ?? row.view.value ?? 0;
+      const dice = row.preview?.dice ?? row.view.preview?.dice ?? row.view.dice;
+      result.value += value;
+      result.dice.push(...dice.map(term => term.replace(/^\+/, '')));
+      const expression = [value ? String(value) : '', ...dice].join('').replace(/^\+/, '');
+      if (expression) {
+        const contribution = { label: row.view.text, expression };
+        result.parts.push(contribution);
+        result.records.push({ source: row.view.source, rule: row.view.rule.id, contribution,
+          dice: dice.map(term => term.replace(/^\+/, '')) });
+      }
+      return result;
+    }, { value: 0, dice: [], parts: [], records: [] }),
+    costs,
+    offersExperience: () => rows.some(({ view }) => view.rule.steps.some(step => step.type === 'experienceCost')),
+    experiences: () => selected().flatMap(({ view }) => view.rule.steps.flatMap(step => step.type === 'experienceCost'
+      ? [{ source: view.source.key, rule: view.rule.id, resource: step.resource, multiplier: step.multiplier }] : [])),
+    refunds: () => refunds,
     damagePools: () => pools,
     onToggle: listener => { listeners.push(listener); },
     committed: () => !!committed,
-    async stage() {
+    async stage(usingExperience = false) {
       await ready;
+      await pendingPreview;
       if (unavailable) return unavailable;
-      if (committed) return committed;
       const sources = sheetSources(c).sources;
+      if (needsFoldedStats(usingExperience)) {
+        passiveStatsProblem = await checkPassiveStats(sources);
+        if (passiveStatsProblem) return passiveStatsProblem;
+      }
+      if (committed) return committed;
       const fold = emptyBeforeRollFold();
       const runs: V2CommitRun[] = [];
       const parts: RollContribution[] = [];
+      const modifier = { value: 0, merged: [] as V2ModifierPart[], separate: [] as RollContribution[] };
+      const experiences: V2ExperienceReplacement[] = [];
+      const options: V2SelectedOption[] = [];
+      const selectionProblem = blocker([], usingExperience);
+      if (selectionProblem) return selectionProblem;
       let state: WorkflowState | undefined;
-      for (const { view } of selected()) {
+      const rollSnapshot = context(c, opts, sources).state;
+      for (const { view, amount, choices } of selected()) {
         const source = sources.find(item => item.key === view.source.key);
         const rule = source?.automation.rules.find(item => item.id === view.rule.id);
         if (!source || !rule) return OPTION_CHANGED;
         const labels = sourceLabels(c, source);
+        if (rule.presentation?.optionId)
+          options.push({ source, rule: rule.id, optionId: rule.presentation.optionId,
+            ownUses: !!rule.presentation.optionOwnUses });
         const ctx = context(c, opts, sources, interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source)));
+        ctx.rollSnapshot = rollSnapshot;
+        if (view.amount && amount || choices?.size) {
+          const provider = ctx.interactions;
+          ctx.interactions = { ...provider,
+            requestAmount: request => view.amount && amount && request.binding === view.amount.binding
+              ? amount.valueAsNumber : provider?.requestAmount?.(request) ?? Promise.reject(new Error('Amount interaction is unavailable')),
+            choose: request => request.binding && choices?.has(request.binding) ? [choices.get(request.binding)!.value]
+              : provider?.choose?.(request) ?? Promise.reject(new Error('Choice interaction is unavailable')) };
+        }
         if (state) ctx.state = state;
         const result = await runRule(ctx, source, rule.id, { roll: event.roll });
         if (result.status === 'cancelled') return '';
@@ -314,18 +541,40 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
           return `${view.text} changes state inside a requested roll. State-changing roll options are blocked here to avoid a stale outer batch. Nothing was applied.`;
         const problem = foldBeforeRoll(fold, result.operations, view.text, duality);
         if (problem) return problem;
+        for (const operation of result.operations)
+          if (operation.type === 'experienceCost') {
+            if (operation.resource !== 'stress' || typeof operation.multiplier !== 'number' || !Number.isFinite(operation.multiplier))
+              return `${view.text} has an invalid Experience cost replacement.`;
+            experiences.push({ source: source.key, rule: rule.id, resource: operation.resource, multiplier: operation.multiplier });
+          }
         runs.push(commitRun(ctx, source, rule, result, labels, { label: view.text, event: { roll: event.roll }, phase: 'before' }));
         const rollSource = v2RollSource(c, source);
-        parts.push(...rollModifierParts({ source, rule }, result.operations, labels).map(part => ({ ...part, ...rollSource && { rollSource } })));
+        const contributions = rollModifierParts({ source, rule }, result.operations, labels)
+          .map(part => ({ ...part, ...rollSource && { rollSource } }));
+        parts.push(...contributions);
+        if (rule.presentation?.mergeRollModifier) {
+          const values = rollModifierValues(result.operations);
+          modifier.value += values.value;
+          let index = 0;
+          for (const operation of result.operations) if (operation.type === 'rollModifier')
+            modifier.merged.push({ source, rule: rule.id, contribution: contributions[index++],
+              dice: rollModifierValues([operation]).dice });
+        } else modifier.separate.push(...contributions);
         state = result.state;
       }
-      return { fold, parts, request: { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs } };
+      const expected = selected().flatMap(({ view }) => view.rule.steps.flatMap(step => step.type === 'experienceCost'
+        ? [{ source: view.source.key, rule: view.rule.id, resource: step.resource, multiplier: step.multiplier }] : []));
+      if (JSON.stringify(experiences) !== JSON.stringify(expected)) return OPTION_CHANGED;
+      return { fold, parts, modifier, experiences, options,
+        request: { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs } };
     },
     async commit(stage) {
       if (stage === committed || !needsCommit(stage.request)) return null;
       if (!await (opts.commit ?? unavailableCommit)(stage.request)) return `The roll was not sent because ${stage.request.label} was not applied.`;
       committed = stage;
       for (const row of rows) if (row.input) row.input.disabled = true;
+      for (const row of rows) if (row.amount) row.amount.disabled = true;
+      for (const row of rows) row.choices?.forEach(choice => { choice.disabled = true; });
       return null;
     },
   };

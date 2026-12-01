@@ -4,13 +4,13 @@
 // names or IDs. Runs stage their result and hand it to an injected commit callback; nothing here applies state.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Sheet UI surfaces".
 
-import { signed, type AdvantageDie } from '../daggerheart/data';
+import { signed, TRAIT_ORDER, type AdvantageDie } from '../daggerheart/data';
 import { noUsesLeftText, signedDice, sourceActionLabel, type ExtraDamagePool } from '../daggerheart/engine';
 import { applyReportLines, formatText, type TextVars } from '../daggerheart/texts';
 import type { JsonValue, RollContextData, RollData } from './evaluate';
 import { CANCELLED, collectPassive, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
-import type { Automation, Reset, ResourceRef, Rule, Step, Track, Trigger, Value } from './schema';
+import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
 
 type ResourceStep = Extract<Step, { type: 'resource' }>;
 type CounterStep = Extract<Step, { type: 'counter' }>;
@@ -65,6 +65,7 @@ export interface RollRuleView {
   name: string;
   text: string;
   value?: number;
+  preview?: { value: number; dice: string[] };
   dice: string[];
   cost: CostPart[];
   costText: string;
@@ -83,6 +84,9 @@ export interface RollRuleView {
   title?: string;
   /** `presentation.hidden` automatic or required before-roll rule: applied without a row. */
   hidden?: boolean;
+  amount?: { binding: string; label: string; min: number; max: number; value: number; costSuffix?: string; bonusSuffix?: string };
+  choices?: { binding: string; label: string; ariaLabel: string; value: string;
+    options: { id: string; label: string; detail?: number }[] }[];
 }
 
 const PROBE_RULE = '__v2-ui-probe';
@@ -96,7 +100,7 @@ const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armo
  * and never in `result.operations`, so a commit adapter does not send them as state changes.
  */
 export const FOLDED_OPERATIONS: ReadonlySet<string> = new Set(['rollModifier', 'rollDifficulty', 'rollOutcome',
-  'dualityDice', 'damageRules']);
+  'dualityDice', 'damageRules', 'experienceCost']);
 /** Advantage and disadvantage die sizes the roll dialog can roll. */
 const ADVANTAGE_DICE = new Set([4, 6, 8, 10, 12, 20, 100]);
 const isAdvantageDie = (size: number | undefined): size is AdvantageDie => size !== undefined && ADVANTAGE_DICE.has(size);
@@ -220,17 +224,32 @@ export async function counterView(ctx: RuntimeContext, source: RuntimeSource, st
 }
 
 /** Upfront cost: top-level spends before the first interactive or control step, merged per pool. */
-export async function ruleCost(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event?: RuntimeEvent): Promise<CostPart[]> {
+export async function ruleCost(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event?: RuntimeEvent,
+  overrides: readonly Step[] = []): Promise<CostPart[]> {
   const lets: Step[] = [];
   const parts: CostPart[] = [];
   for (const step of rule.steps) {
+    if (step.type === 'requestAmount') {
+      const override = overrides.find(item => item.type === 'let' && item.as === step.as);
+      lets.push(override ?? { type: 'let', as: step.as, value: step.inline ? 1 : 0 });
+      continue;
+    }
+    if (step.type === 'choose' && step.inline && step.options?.length) {
+      const override = overrides.find(item => item.type === 'let' && item.as === step.as);
+      if (override) { lets.push(override); continue; }
+      const selected = step.inline.default === undefined ? step.options[0].id
+        : await probe(ctx, source, step.inline.default, { trigger: rule.trigger, lets, event });
+      if (typeof selected !== 'string' || !step.options.some(option => option.id === selected)) break;
+      lets.push({ type: 'let', as: step.as, value: [selected] });
+      continue;
+    }
     if (STOPS.has(step.type)) break;
     if (step.type === 'let') { lets.push(step); continue; }
     if (step.type !== 'spend') continue;
     const options = { trigger: rule.trigger, lets, event };
     const pool = await resolvePool(ctx, source, step.resource, options);
     const amount = typeof step.amount === 'number' ? step.amount : number(await probe(ctx, source, step.amount, options));
-    if (!pool || amount === undefined) continue;
+    if (!pool || amount === undefined) throw new Error(`Could not determine the cost of ${rule.label ?? rule.id}`);
     const existing = parts.find(part => samePool(part.pool, pool));
     if (existing) existing.amount += amount;
     else parts.push({ pool, label: poolLabel(ctx, pool, TRACK_COST), amount });
@@ -254,6 +273,13 @@ function unpayableText(ctx: RuntimeContext, pool: PoolId): string {
  * every interaction cancelled reports the first unpayable spend, exhausted counter or missing item.
  */
 export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event?: RuntimeEvent): Promise<string | undefined> {
+  for (const step of rule.steps) {
+    if (step.type !== 'requestRoll') continue;
+    if (typeof step.trait === 'object') continue;
+    const blocker = ctx.rollAvailability?.({ trait: step.trait, attack: !!step.attack, reaction: !!step.reaction,
+      origin: { source: source.key, action: step.action } });
+    if (blocker) return blocker;
+  }
   const counters = declarations(source.automation).counters;
   for (const step of rule.steps) {
     if (step.type !== 'use') continue;
@@ -261,13 +287,22 @@ export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, ru
     const view = counter && await counterView(ctx, source, counter);
     if (view && view.left <= 0) return noUsesLeftText(view.per);
   }
+  for (const cost of await ruleCost(ctx, source, rule, event)) {
+    let available: number | undefined;
+    if ('track' in cost.pool) {
+      const track = ctx.state.actors[cost.pool.actor]?.tracks[cost.pool.track];
+      available = track && ('current' in track ? track.current : track.max - track.marked);
+    } else available = number(await probe(ctx, source, { expr: `resources[${JSON.stringify(cost.pool.resource)}]` }));
+    if (available !== undefined && cost.amount > available) return unpayableText(ctx, cost.pool);
+  }
   const result = await runRule({ ...ctx, interactions: CANCEL_ALL, rollDie: () => 1 }, source, rule.id, event);
   if (result.status !== 'failed') return undefined;
   const diagnostic = result.diagnostics[0];
   const step = stepAt(source.automation, diagnostic.path)
     ?? (diagnostic.code === 'range' ? stepAt(source.automation, diagnostic.path.slice(0, diagnostic.path.lastIndexOf('/'))) : undefined);
   if (diagnostic.code === 'range' && step?.type === 'requestAmount')
-    return `${step.prompt}: not enough available`;
+    return step.inline ? undefined : step.unavailable ?? `${step.prompt}: not enough available`;
+  if (diagnostic.code === 'unavailable') return diagnostic.message;
   if (diagnostic.code === 'unpayable') {
     const pool = step?.type === 'spend' ? await resolvePool(ctx, source, step.resource, { trigger: rule.trigger, event }) : undefined;
     return pool ? unpayableText(ctx, pool) : diagnostic.message;
@@ -298,11 +333,15 @@ const usesCounter = (rule: Rule, id: string) => [...walkSteps(rule.steps)].some(
 async function actionView(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, labels: SurfaceLabels): Promise<ActionView | undefined> {
   const condition = ruleCondition(ctx, source, rule);
   if (condition.ok && !condition.value) return undefined;
-  const vars = textVars(source, rule, labels);
+  const highest = rule.steps.some(step => step.type === 'requestRoll' && step.trait === 'highest');
+  const traits = ctx.state.actors[ctx.actor].stats.traits;
+  const trait = TRAIT_ORDER.reduce((best, name) => traits[name] > traits[best] ? name : best);
+  const vars = { ...textVars(source, rule, labels), ...highest && { trait, traitValue: signed(traits[trait]) } };
   const cost = await ruleCost(ctx, source, rule);
   const blocker = condition.ok ? await ruleBlocker(ctx, source, rule) : `Unavailable: ${condition.diagnostic.message}`;
   const counters = [...walkSteps(rule.steps)].flatMap(step => step.type === 'use' ? [step.counter] : []);
-  return { rule, text: buttonText(rule.texts?.button, rule.label ?? source.name, vars, costText(cost)), cost,
+  return { rule, text: buttonText(rule.texts?.button, highest ? `Attack ${signed(traits[trait])} (${trait})` : rule.label ?? source.name,
+    vars, highest ? '' : costText(cost)), cost,
     ...blocker && { blocker, title: blockedTitle(rule, blocker, vars) }, counters: [...new Set(counters)] };
 }
 
@@ -343,7 +382,8 @@ export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, lab
 function diceText(json: JsonValue | undefined): string | undefined {
   if (!json || typeof json !== 'object' || Array.isArray(json)) return undefined;
   const count = number(json.count), sides = number(json.sides), bonus = number(json.bonus);
-  if (count === undefined || sides === undefined || count === 0) return undefined;
+  if (count === undefined || sides === undefined) return undefined;
+  if (count === 0) return bonus ? signed(bonus) : undefined;
   return signedDice(`${count}d${sides}${bonus ? signed(bonus) : ''}`);
 }
 
@@ -352,14 +392,9 @@ export function rollSection(trigger: Extract<Trigger, { type: 'roll' }>): RollRu
   return trigger.section ?? (trigger.on.startsWith('source:') ? 'feature' : 'other');
 }
 
-async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event: RuntimeEvent,
-  labels: SurfaceLabels): Promise<RollRuleView | undefined> {
-  const trigger = rule.trigger;
-  if (trigger.type !== 'roll') return undefined;
-  const condition = ruleCondition(ctx, source, rule, event);
-  if (condition.ok && !condition.value) return undefined;
-  const vars = textVars(source, rule, labels);
-  const options = { trigger, event };
+export async function rollPreview(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event: RuntimeEvent,
+  lets: Step[] = []): Promise<{ value: number; dice: string[] }> {
+  const options = { trigger: rule.trigger, event, lets };
   let value = 0;
   const dice: string[] = [];
   for (const step of rule.steps) {
@@ -371,6 +406,56 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
       if (text) dice.push(text);
     }
   }
+  return { value, dice };
+}
+
+async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event: RuntimeEvent,
+  labels: SurfaceLabels, initial?: { attackFear?: number }): Promise<RollRuleView | undefined> {
+  const trigger = rule.trigger;
+  if (trigger.type !== 'roll') return undefined;
+  const condition = ruleCondition(ctx, source, rule, event);
+  if (condition.ok && !condition.value) return undefined;
+  const vars = textVars(source, rule, labels);
+  const lets: Step[] = [];
+  let amount: RollRuleView['amount'];
+  const choices: NonNullable<RollRuleView['choices']> = [];
+  for (const step of rule.steps) {
+    if (step.type === 'requestAmount' && step.inline) {
+      const min = number(await probe(ctx, source, step.min, { trigger, event, lets }));
+      const max = number(await probe(ctx, source, step.max, { trigger, event, lets }));
+      if (min === undefined || max === undefined) throw new Error(`${step.prompt}: amount bounds are unavailable`);
+      const limit = Math.min(max, step.maxLimit ?? 1000);
+      const fear = initial?.attackFear;
+      const value = step.initialFrom === 'attackFear' && Number.isInteger(fear) && fear! >= min && fear! <= limit
+        ? fear! : step.default ?? min;
+      amount = { binding: step.as, label: step.prompt, min, max: limit, value,
+        costSuffix: step.costSuffix, bonusSuffix: step.bonusSuffix };
+      lets.push({ type: 'let', as: step.as, value });
+    } else if (step.type === 'choose' && step.inline && step.options) {
+      const options: NonNullable<RollRuleView['choices']>[number]['options'] = [];
+      for (const option of step.options) {
+        const detail = option.detail === undefined ? undefined : number(await probe(ctx, source, option.detail, { trigger, event, lets }));
+        if (option.detail !== undefined && detail === undefined) throw new Error(`${step.prompt}: option details are unavailable`);
+        options.push({ id: option.id, label: option.label, ...detail !== undefined && { detail } });
+      }
+      const value = step.inline.default === undefined ? options[0]?.id
+        : await probe(ctx, source, step.inline.default, { trigger, event, lets });
+      if (typeof value !== 'string' || !options.some(option => option.id === value))
+        throw new Error(`${step.prompt}: the default is not an available choice`);
+      choices.push({ binding: step.as, label: step.prompt,
+        ariaLabel: step.inline.ariaLabel?.replace(/\{sourceAction\}/g, sourceActionLabel(labels.origin, source.name, rule.label ?? source.name))
+          ?? step.prompt, value, options });
+      lets.push({ type: 'let', as: step.as, value: [value] });
+    } else break;
+  }
+  const preview = await rollPreview(ctx, source, rule, event, lets);
+  const { value } = preview;
+  const displayDice = rule.presentation?.optionDice;
+  const dice = displayDice === undefined ? preview.dice
+    : [diceText(await probe(ctx, source, { count: displayDice.count, sides: displayDice.sides,
+      ...displayDice.bonus !== undefined && { bonus: displayDice.bonus } }, { trigger, event }))].filter((text): text is string => !!text);
+  const displayValue = rule.presentation?.optionValue === undefined ? value
+    : number(await probe(ctx, source, rule.presentation.optionValue, { trigger, event })) ?? 0;
   const cost = await ruleCost(ctx, source, rule, event);
   const costLabel = costText(cost);
   const declared = declarations(source.automation).counters;
@@ -379,14 +464,19 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
   const counter = counterStep && await counterView(ctx, source, counterStep);
   const blocker = condition.ok ? await ruleBlocker(ctx, source, rule, event) : `Unavailable: ${condition.diagnostic.message}`;
   const activation = trigger.activation;
-  const note = rule.texts?.optionNote ? formatText(rule.texts.optionNote, vars)
+  const optionNote = rule.texts?.optionNote ? formatText(rule.texts.optionNote, vars)
     : activation === 'required' ? 'required' : activation === 'automatic' ? 'applied automatically' : '';
+  const consumption = source.inventory && rule.steps.some(step => step.type === 'consumeItem' && step.amount === 1);
+  const quantity = ctx.state.quantities[source.key];
+  if (consumption && quantity === undefined) throw new Error(`Inventory quantity is unavailable for ${source.name}`);
+  const note = [consumption ? `uses up 1 ${source.name} (${quantity} left)` : '', optionNote].filter(Boolean).join('; ');
   const label = rule.label ?? source.name;
   return {
     source, rule, activation,
     name: rule.texts?.name ? formatText(rule.texts.name, vars) : source.name,
     text: rule.texts?.option ? formatText(rule.texts.option, vars) : label,
-    ...value && { value }, dice, cost, costText: costLabel,
+    ...displayValue && { value: displayValue }, preview, dice, cost, costText: costLabel, ...amount && { amount },
+    ...choices.length && { choices },
     ...counter && { counter },
     detail: [rule.description, sentence(note), counter ? `(${counter.left}/${counter.max} left)` : ''].filter(Boolean).join(' '),
     ...blocker && { blocker, title: blockedTitle(rule, blocker, vars) },
@@ -402,8 +492,8 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
  * and required rules are included with `hidden` set, so they apply without a row; hidden optional rules are not.
  */
 export async function rollOptionViews(ctx: RuntimeContext, sources: readonly RuntimeSource[], roll: RollContextData,
-  meta: RollMeta, labels: (source: RuntimeSource) => SurfaceLabels): Promise<RollRuleView[]> {
-  return rollViews(ctx, sources, 'before', roll, meta, labels);
+  meta: RollMeta, labels: (source: RuntimeSource) => SurfaceLabels, initial?: { attackFear?: number }): Promise<RollRuleView[]> {
+  return rollViews(ctx, sources, 'before', roll, meta, labels, initial);
 }
 
 /** After-roll trigger buttons for a finished roll. */
@@ -413,7 +503,8 @@ export async function rollTriggerViews(ctx: RuntimeContext, sources: readonly Ru
 }
 
 async function rollViews(ctx: RuntimeContext, sources: readonly RuntimeSource[], phase: 'before' | 'after',
-  roll: RollContextData, meta: RollMeta, labels: (source: RuntimeSource) => SurfaceLabels): Promise<RollRuleView[]> {
+  roll: RollContextData, meta: RollMeta, labels: (source: RuntimeSource) => SurfaceLabels,
+  initial?: { attackFear?: number }): Promise<RollRuleView[]> {
   const views: RollRuleView[] = [];
   for (const source of sources)
     for (const rule of source.automation.rules) {
@@ -424,7 +515,7 @@ async function rollViews(ctx: RuntimeContext, sources: readonly RuntimeSource[],
       if (!rollMatches(trigger, roll, meta, ctx.actor, source.key)) continue;
       if (phase === 'before' && !DUALITY_KINDS.has(roll.kind) && rule.steps.length
         && rule.steps.every(step => DUALITY_ONLY.has(step.type))) continue;
-      const view = await rollRuleView(ctx, source, rule, { roll }, labels(source));
+      const view = await rollRuleView(ctx, source, rule, { roll }, labels(source), initial);
       if (view) views.push(hidden ? { ...view, hidden } : view);
     }
   return views;
@@ -499,7 +590,7 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
     case 'roll': return typeof op.label === 'string' ? `rolled ${op.label} = ${total(op.roll) ?? 0}` : undefined;
     case 'chatRoll': return `${String(op.label)}: ${total(op.roll) ?? 0}`;
     case 'damageRoll': return `rolled ${typeof op.damageType === 'string' ? `${op.damageType} ` : ''}damage = ${total(op.roll) ?? 0}`;
-    case 'requestRoll': return `rolled ${total(op.roll) ?? 0}`;
+    case 'requestRoll': return undefined;
     case 'editDice': return `changed the dice; new total ${total(op.roll) ?? 0}`;
     case 'rollOutcome': return `changed the outcome to With ${op.outcome === 'fear' ? 'Fear' : 'Hope'}`;
     case 'rollModifier': {
@@ -596,9 +687,20 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   labels: SurfaceLabels, commit: V2Commit, options: { event?: RuntimeEvent; phase?: 'before' | 'after';
     confirm?: (text: string) => Promise<boolean>; check?: (result: Completed) => string | undefined } = {}): Promise<RunOutcome> {
   const label = rule.label ?? source.name;
-  if (rule.presentation?.confirm && options.confirm
-    && !await options.confirm(formatText(rule.presentation.confirm, textVars(source, rule, labels)))) return { status: 'cancelled' };
-  const result = await runRule(ctx, source, rule.id, options.event);
+  const blockerBefore = await ruleBlocker(ctx, source, rule, options.event);
+  if (blockerBefore) return { status: 'blocked', message: blockerBefore };
+  const confirm = async () => !rule.presentation?.confirm || !options.confirm
+    || await options.confirm(formatText(rule.presentation.confirm, textVars(source, rule, labels)));
+  const amountFirst = rule.steps[0]?.type === 'requestAmount' && !rule.steps[0].inline;
+  if (!amountFirst && !await confirm()) return { status: 'cancelled' };
+  let confirmed = !amountFirst;
+  const interactions = amountFirst ? { ...ctx.interactions, requestAmount: async (request: import('./runtime').AmountRequest) => {
+    const answer = await ctx.interactions?.requestAmount?.(request) ?? CANCELLED;
+    if (answer === CANCELLED || confirmed || !Number.isInteger(answer) || answer < request.min || answer > request.max) return answer;
+    confirmed = await confirm();
+    return confirmed ? answer : CANCELLED;
+  } } : ctx.interactions;
+  const result = await runRule({ ...ctx, interactions }, source, rule.id, options.event);
   if (result.status === 'cancelled') return { status: 'cancelled' };
   if (result.status === 'skipped') return { status: 'skipped', message: `${label} is not available right now.` };
   if (result.status === 'failed') return { status: 'failed', message: `Could not use ${label}: ${result.diagnostics[0]?.message ?? 'unknown error'}` };
@@ -625,9 +727,20 @@ export function rollModifierParts(view: Pick<RollRuleView, 'source' | 'rule'>, o
     if (op.type !== 'rollModifier') return [];
     const value = number(op.value);
     const dice = diceText(op.dice);
-    const parts = [value ? signed(value) : '', dice ?? ''].filter(Boolean);
-    return parts.length ? [{ label, expression: parts.join('').replace(/^\+/, '') }] : [];
+    return [{ label, expression: `${value ?? 0}${dice ?? ''}` }];
   });
+}
+
+/** Concrete modifier values from a completed run, for the roll owner's combined expression. */
+export function rollModifierValues(operations: readonly Operation[]): { value: number; dice: string[] } {
+  const result = { value: 0, dice: [] as string[] };
+  for (const op of operations) {
+    if (op.type !== 'rollModifier') continue;
+    result.value += number(op.value) ?? 0;
+    const dice = diceText(op.dice);
+    if (dice) result.dice.push(dice.replace(/^\+/, ''));
+  }
+  return result;
 }
 
 /** Before-roll changes of a roll other than its modifiers, folded from every selected option. */

@@ -66,6 +66,12 @@ export interface RulePresentation {
   cardOnly?: boolean;
   keepItem?: boolean;
   confirm?: string;
+  selectionGroup?: string;
+  optionValue?: NumberValue;
+  optionDice?: Dice;
+  mergeRollModifier?: boolean;
+  optionId?: string;
+  optionOwnUses?: boolean;
 }
 
 export interface Rule {
@@ -134,8 +140,12 @@ export type Step =
   | { type: 'chatRoll'; dice: Dice; label: string; as?: string }
   | { type: 'table'; dice: Dice; outcomes: TableOutcome[]; as?: string }
   | { type: 'requestRoll'; trait?: string | Expression; attack?: boolean; reaction?: boolean;
-      difficulty?: NumberValue; as: string }
-  | { type: 'requestAmount'; prompt: string; min: NumberValue; max: NumberValue; maxLimit?: number; as: string }
+      difficulty?: NumberValue; action?: string; as: string }
+  | { type: 'requestAmount'; prompt: string; min: NumberValue; max: NumberValue; maxLimit?: number; as: string;
+      inline?: boolean; unavailable?: string; costSuffix?: string; bonusSuffix?: string;
+      default?: number; initialFrom?: 'attackFear' }
+  | { type: 'experienceCost'; resource: 'stress'; multiplier: number }
+  | { type: 'experienceRefund'; dice: Dice; diceText: string; min: number }
   | { type: 'rollDifficulty'; value: NumberValue }
   | { type: 'rollModifier'; value?: NumberValue; dice?: Dice }
   | { type: 'rollOutcome'; outcome: 'hope' | 'fear' }
@@ -156,9 +166,10 @@ export type Step =
       trait?: Trait; feature?: { name: string; text: string }; automation?: Automation }
   | { type: 'restConfig'; extraMoves?: number; longMovesInShort?: boolean }
   | { type: 'deathMove'; kind: typeof DEATH_MOVE_KINDS[number]; moves?: ('risk' | 'avoid')[]; bonus?: number }
-  | { type: 'choose'; prompt: string; options?: { id: string; label: string; condition?: BooleanValue }[];
+  | { type: 'choose'; prompt: string; options?: { id: string; label: string; condition?: BooleanValue; detail?: NumberValue }[];
       optionsFrom?: { collection: Expression; item: string; id: Expression; label: Expression; condition?: BooleanValue };
-      min: NumberValue; max: NumberValue; maxLimit?: number; as: string }
+      min: NumberValue; max: NumberValue; maxLimit?: number; as: string;
+      inline?: { default?: string | Expression; ariaLabel?: string } }
   | { type: 'selectTargets'; prompt: string; from: 'connectedParty' | 'allActors'; includeSelf: boolean;
       min: NumberValue; max: NumberValue; maxLimit?: number; filter?: BooleanValue; as: string }
   | { type: 'selectEntities'; prompt: string; kind: string; min: NumberValue; max: NumberValue; maxLimit?: number;
@@ -180,6 +191,7 @@ export type Step =
 
 export interface AutomationPresentation {
   hideProseControls?: boolean;
+  spellcastDifficulty?: number;
 }
 
 export interface Automation {

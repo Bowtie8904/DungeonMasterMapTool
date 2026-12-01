@@ -2,7 +2,7 @@
 // Edit conventions:
 //  - One entry per line, keyed "Interface.property". The first helper argument is the plain boolean `converts`;
 //    flip it from false to true in the same commit that makes convert-v1.ts convert the field losslessly.
-//    A converting entry is always owned by A2 (the helper forces it).
+//    A converting entry is always owned by A2 (the helper forces it); wrap it in d2(...) when backlog task D2 delivered it.
 //  - p = expressible with v2 primitives, h = needs a reusable code-backed handler, c = code-owned core rule or integration.
 //  - kid(...) says the property value is (an array/map of) another inventoried interface so catalog walking can descend.
 //  - OVERRIDES refines inherited ActionDef fields for descendants that do not accept them yet.
@@ -30,6 +30,8 @@ export interface FieldMapping {
   child?: ChildRef;
   more?: readonly ChildRef[];
   note?: string;
+  /** Backlog task that delivered a converting field (ownership stays A2 once a field converts). */
+  convertedBy?: Owner;
 }
 
 const make = (mapsTo: MapsTo, converts: boolean, target: string, owner: Owner, note?: string): FieldMapping =>
@@ -37,6 +39,8 @@ const make = (mapsTo: MapsTo, converts: boolean, target: string, owner: Owner, n
 const p = (converts: boolean, target: string, owner: Owner, note?: string) => make('primitive', converts, target, owner, note);
 const h = (converts: boolean, target: string, owner: Owner, note?: string) => make('handler', converts, target, owner, note);
 const c = (converts: boolean, target: string, owner: Owner, note?: string) => make('core', converts, target, owner, note);
+/** Marks a converting field delivered by backlog task D2 rather than by A2's original converter work. */
+const d2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'D' });
 const kid = (m: FieldMapping, type: string, shape: Shape = 'object', path?: string, ignore?: readonly string[]): FieldMapping => {
   const ref: ChildRef = { type, shape, ...(path ? { path } : {}), ...(ignore ? { ignore } : {}) };
   return m.child ? { ...m, more: [...(m.more ?? []), ref] } : { ...m, child: ref };
@@ -58,7 +62,6 @@ const MUTAGEN = 'handler:paired-mutagen';
 const VAULT = 'handler:card-vaulting';
 const REST_PASSIVE_NOTE = 'Rest benefits become rest.started rules; rest.move modifiers become rest.move rules.';
 const HOST_COMMIT = 'Parity requires the host to apply or remove effects/resources atomically; that transaction is G-owned.';
-const CHOICE_UI = 'The value needs a shared roll-panel choice control and result binding, which F owns.';
 
 export const ROOT = 'Automation';
 
@@ -152,9 +155,9 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'EffectDef.endOnSourceSevere': p(false, 'effect.ends', 'K', 'End condition with actor source: the caster takes Severe damage.'),
   'EffectDef.sourceActorId': c(false, 'core:effect-instance', 'B', 'Runtime provenance (expr:source); never authored.'),
   'EffectDef.sourceKey': c(false, 'core:effect-instance', 'B', 'Runtime provenance (expr:source); never authored.'),
-  'EffectDef.unique': p(false, 'effect.stacking + trigger:roll', 'F', 'Filtering an effect to one eligible roll option needs a shared selection-group rule in the roll panel; F owns that UI contract.'),
+  'EffectDef.unique': p(false, 'effect.stacking + trigger:roll', 'D', 'D2 must expose effect-provided options and enforce one selected option per unique effect instance.'),
   'EffectDef.lockedHp': h(false, MUTAGEN, 'J', 'HP cost of extra mutagen benefits; also raises the core healing floor.'),
-  'EffectDef.die': kid(p(false, 'step:rollModifier', 'F', 'An effect-provided die must be resolved and shown in the roll-option panel; F owns that sheet integration.'), 'RollOption'),
+  'EffectDef.die': kid(p(false, 'step:rollModifier', 'D', 'D2 must expose an effect-provided die as a roll-panel option, preserving consumption and source identity.'), 'RollOption'),
   'EffectDef.rollOptions': kid(p(true, 'effect.automation + trigger:roll + step:rollModifier', 'A2'), 'RollOption', 'array'),
   'EffectDef.rollTriggers': kid(p(true, 'effect.automation + trigger:roll', 'A2'), 'RollTrigger', 'array'),
   'EffectDef.actions': kid(p(true, 'effect.automation + trigger:action', 'A2'), 'ActionDef', 'array'),
@@ -186,17 +189,17 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.requiresResource': p(true, 'rule.condition + expr:resource', 'A2'),
   'ActionDef.resourceEmpty': p(true, 'rule.condition + expr:resource', 'A2'),
   'ActionDef.summon': p(false, 'step:createEntity + step:requestAmount', 'J', 'Summoner Entity lifecycle is the named summon behavior family owned by J.'),
-  'ActionDef.table': kid(p(true, 'step:table', 'A2'), 'Step', 'array', 'outcomes[].steps'),
+  'ActionDef.table': d2(kid(p(true, 'step:table', 'A2'), 'Step', 'array', 'outcomes[].steps')),
   'ActionDef.minimumHope': p(true, 'rule.condition + expr:actor', 'A2'),
   'ActionDef.refreshUses': p(false, 'resource.reset + step:change', 'L', 'Refreshes rest-limited uses as if a rest had been taken.'),
   'ActionDef.portions': p(false, 'step:resource + step:consumeItem', 'G', 'Refilling portions consumes inventory stock and changes persistent resource state in a host commit; G owns it.'),
   'ActionDef.keepItem': p(true, 'none:keep-item', 'A2', 'When keepItem is true, the converter omits step:consumeItem.'),
-  'ActionDef.doomsday': kid(p(false, 'step:forEach + step:roll + step:applyEffect', 'K', 'The repeated visible rolls and scar/effect outcomes require the unfinished host-linked custom-effect workflow; K owns that behavior family.'), 'EffectDef', 'object', 'effect'),
+  'ActionDef.doomsday': kid(p(false, 'step:forEach + step:roll + step:applyEffect', 'L', 'L must support bounded repeated local rolls, scar changes, healing floors and the terminal core-state/effect outcomes; the runtime has no scar mutation primitive.'), 'EffectDef', 'object', 'effect'),
   'ActionDef.splendorAction': h(false, SPLENDOR, 'K'),
   'ActionDef.otherPlayerOnly': h(false, SPLENDOR, 'K'),
   'ActionDef.benefitsPerAmount': h(false, SPLENDOR, 'K'),
   'ActionDef.excludeSourceActor': h(false, SPLENDOR, 'K'),
-  'ActionDef.selectAmount': p(true, 'step:requestAmount + expr:results', 'A2'),
+  'ActionDef.selectAmount': d2(p(true, 'step:requestAmount + expr:results', 'A2')),
   'ActionDef.castTokens': p(false, 'step:requestAmount + step:spend + expr:results', 'G', 'The selected amount changes a later posted attack and its damage; G2 must apply that host roll transaction.'),
   'ActionDef.selectedAmount': p(false, 'expr:results', 'G', 'The amount is produced by the Cast Tokens posted-roll workflow; G2 owns the host-applied result.'),
   'ActionDef.spentTokenDamage': p(false, 'step:damageRoll + expr:results', 'G', 'Damage depends on the amount spent against a posted attack; G2 owns the posted-roll damage change.'),
@@ -210,26 +213,26 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.toggleEffect': kid(p(false, 'step:branch + step:applyEffect + step:removeEffect', 'G', 'Toggle adds/removes a persisted effect and must preserve DM-managed effects in the host commit; G owns it.'), 'EffectDef'),
   'ActionDef.copycat': h(false, 'handler:card-borrowing', 'J'),
   'ActionDef.giveFear': p(false, 'step:changeFear', 'G', 'Giving Fear changes host-authoritative GM state; G owns the transaction.'),
-  'ActionDef.chatDamage': p(false, 'step:damageRoll', 'F', 'A standalone damage button needs the generic feature-damage roll surface and host posting integration; F owns the sheet flow.'),
+  'ActionDef.chatDamage': p(false, 'step:damageRoll', 'D', 'D2 must open the generic standalone feature-damage dialog and post its result with source identity.'),
   'ActionDef.excludesEffect': p(true, 'rule.condition + expr:hasEffect', 'A2'),
   'ActionDef.vaultSource': h(false, VAULT, 'J'),
-  'ActionDef.resourceRoll': p(false, 'step:requestAmount + step:spend + step:damageRoll', 'F', 'A resource-funded damage roll needs the generic feature-damage dialog and its posted result flow; F owns the sheet integration.'),
+  'ActionDef.resourceRoll': p(false, 'step:requestAmount + step:spend + step:damageRoll', 'D', 'D2 must select an amount before opening a resource-funded damage dialog, preserve cancellation and bind its outgoing dice.'),
   'ActionDef.codexSwap': h(false, VAULT, 'J', 'Uncertain: swaps a vaulted/codex card; grouped with card vaulting.'),
   'ActionDef.requiresZeroHope': p(true, 'rule.condition + expr:actor', 'A2'),
   'ActionDef.loadoutDomain': p(true, 'rule.condition + expr:loadoutCount', 'A2'),
-  'ActionDef.hopeDice': p(false, 'step:requestAmount + step:spend + step:damageRoll', 'F', 'Hope-funded damage requires the generic feature-damage dialog and its posted result flow; F owns the sheet integration.'),
+  'ActionDef.hopeDice': p(false, 'step:requestAmount + step:spend + step:damageRoll', 'D', 'D2 must expose the Hope-funded damage dialog with per-die payment, preview and cancellation.'),
   'ActionDef.witchAction': h(false, LINKED, 'K'),
   'ActionDef.patronDice': p(false, 'step:resource + step:chatRoll + step:change', 'I', 'Warlock Patron Dice (heal, vengeance, ire).'),
   'ActionDef.spendFavor': p(false, 'step:spend + step:resource', 'I', 'Warlock Favor.'),
   'ActionDef.menacingReach': p(false, 'step:applyEffect', 'I', 'Warlock progression feature.'),
   'ActionDef.usesSource': p(true, 'step:use', 'A2'),
-  'ActionDef.magicOnly': p(false, 'rule.condition + expr:event', 'F', 'The legacy action button is gated by the selected weapon/card damage context, which must be supplied by F sheet integration.'),
+  'ActionDef.magicOnly': p(false, 'rule.condition + expr:event', 'D', 'D2 must supply the selected weapon/card damage context to generic action availability.'),
   'ActionDef.channelRawPower': kid(p(false, 'step:applyEffect', 'I', 'Druid Channel: Raw Power effect.'), 'EffectDef'),
   'ActionDef.chooseEffects': kid(p(false, 'step:choose + step:applyEffect', 'J', 'The selected effect definition participates in the Sorcerer/Mutagen effect workflow owned by J.'), 'EffectDef', 'object', 'options[].effect'),
   'ActionDef.rollDicePool': p(false, 'step:roll + step:setState', 'B', 'Rolls the persisted dice pool (Prayer Dice).'),
   'ActionDef.weaponRanges': p(true, 'rule.condition + expr:event + expr:lower', 'A2', 'Only roll options (any selected weapon, not spell damage) and triggers (own active weapons only) read it, case-insensitively against event.roll.weaponRange; plain actions reject it as inert.'),
   'ActionDef.requiresCompanion': h(false, COMPANION, 'J'),
-  'ActionDef.confirm': p(true, 'rule.presentation.confirm', 'A2'),
+  'ActionDef.confirm': d2(p(true, 'rule.presentation.confirm', 'A2')),
   'ActionDef.companion': h(false, COMPANION, 'J', 'comfortHope / comfortStress companion actions.'),
   'ActionDef.beastform': h(false, WILDSHAPE, 'J'),
   'ActionDef.assumeBeastform': h(false, WILDSHAPE, 'J', 'Item transformation into a fixed Beastform category.'),
@@ -247,20 +250,20 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.label': p(true, 'rule.label', 'A2'),
   'ActionDef.timing': p(true, 'trigger:action', 'A2'),
   'ActionDef.chatOnly': p(true, 'trigger:action', 'A2'),
-  'ActionDef.followUpAction': p(false, 'step:call', 'J', 'The second action is part of the unfinished card/companion workflow lifecycle; J owns that interaction family.'),
+  'ActionDef.followUpAction': p(false, 'step:call', 'G', 'G2 must create and authorize the host-generated chat follow-up action (Thought Delver), bind its originating action and persist claims; D2 integrates the resulting generic chat control.'),
   'ActionDef.downtime': c(false, 'core:rest-lifecycle + trigger:event + event:rest.move + step:table', 'L', 'Downtime move metadata (rest kind, additional, consumeItem, host-added craft recipe, table).'),
   'ActionDef.cost': p(true, 'step:spend', 'A2'),
-  'ActionDef.costConditions': kid(p(false, 'step:branch + step:spend + expr:actor', 'L', 'Conditional cost replacement belongs to the core action-cost/progression resolver; L owns that unfinished rule contract.'),
-    'SheetCondition', 'array', undefined, ['cost']),
+  'ActionDef.costConditions': d2(kid(p(true, 'step:let + step:spend + expr:actor', 'A2', 'Delivered generically by D2 (no longer deferred to L): ordered per-resource replacements use existing sheet predicates and snapshot all costs before payment.'),
+    'SheetCondition', 'array', undefined, ['cost'])),
   'ActionDef.mutagens': kid(h(false, MUTAGEN, 'J', 'Paired mutagen choices; benefits[].effect is walked.'), 'EffectDef', 'object', 'benefits[].effect'),
   'ActionDef.steps': kid(p(true, 'rule.steps', 'A2'), 'Step', 'array'),
   'ActionDef.uses': p(true, 'step:use + resource.reset', 'A2'),
-  'ActionDef.sendRoll': p(false, 'step:chatRoll', 'F', 'Plain roll posting, Evasion prompts and the outgoing chat message require F sheet/host integration.'),
-  'ActionDef.actionRoll': p(true, 'step:requestRoll', 'A2'),
+  'ActionDef.sendRoll': p(false, 'step:chatRoll', 'D', 'D2 must connect plain-roll requests, Evasion base previews and source-tagged chat posting to the sheet dialog.'),
+  'ActionDef.actionRoll': d2(p(true, 'step:requestRoll', 'A2')),
   'ActionDef.ancestryChoice': p(false, 'step:choose + step:setState', 'I', 'Character-creation ancestry or feature choice.'),
   'ActionDef.endEffect': p(false, 'step:removeEffect', 'G', HOST_COMMIT),
   'ActionDef.requiresEffect': p(true, 'rule.condition + expr:hasEffect', 'A2'),
-  'ActionDef.damage': p(false, 'step:damageRoll', 'F', 'Action damage requires the feature-damage dialog, weapon profile and posted damage flow; F owns that sheet integration.'),
+  'ActionDef.damage': p(false, 'step:damageRoll', 'D', 'D2 must bind action damage and weapon profiles to the generic outgoing damage dialog and chat roll.'),
   'ActionDef.target': p(false, 'step:selectTargets', 'G', 'actor, anyActor, party or allActors targeting.'),
   'ActionDef.chatBenefits': kid(p(false, 'trigger:action + step:selectTargets', 'G', 'Chat-claimed benefits.'), 'ChatBenefit', 'array'),
   'ActionDef.allowSourceOwner': p(false, 'step:selectTargets', 'G'),
@@ -287,42 +290,42 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
 
   // ---- RollOption (extends ActionDef) ---------------------------------------------------------------------------
   'RollOption.helpAllyDie': h(false, HOST_ROLL, 'K'),
-  'RollOption.dieSizes': p(false, 'step:choose + step:rollModifier', 'F', 'A die-size dropdown and its selected binding require the outgoing roll-dialog integration owned by F.'),
+  'RollOption.dieSizes': d2(p(true, 'step:choose + step:rollModifier', 'A2', 'Inline selection replaces the final dice after quantity and conditional dice, including the first-size row fallback. Same-source passive stat modifiers reject; active v2 passive stat modifiers on other sources block the roll until sheet totals include them.')),
   'RollOption.expendOn': p(false, 'trigger:roll + step:branch + step:resource', 'G', 'Emptying the resource after a host-resolved die face requires an atomic resource commit; G owns it.'),
   'RollOption.deathrun': h(false, MULTI_DICE, 'H'),
-  'RollOption.traitChoices': p(false, 'step:choose + step:rollModifier', 'F', 'Trait selection and its binding require the outgoing roll-dialog integration owned by F.'),
+  'RollOption.traitChoices': p(false, 'step:choose + step:rollModifier', 'D', 'V2 passive trait modifiers are not folded into sheet totals; default selection and damage bonuses can differ from v1.'),
   'RollOption.requiresRollOutcome': p(false, 'rule.condition + expr:event', 'G', 'Eligibility depends on the just-posted attack outcome and requires the G2 posted-roll event contract.'),
-  'RollOption.chooseTrait': p(false, 'step:choose', 'F', CHOICE_UI),
-  'RollOption.maximizeDie': p(false, 'step:editDice', 'G', 'Maximizing a die edits an already-posted roll and requires G2 host-side dice editing.'),
-  'RollOption.linkedDamageTrait': p(false, 'step:damageRoll + expr:actor', 'F', 'The selected attack trait must flow into the later feature-damage dialog; F owns that sheet integration.'),
-  'RollOption.linkedDamageMultiplier': p(false, 'step:damageRoll + expr:actor', 'F', 'Damage scaling must flow from the selected attack into the later feature-damage dialog; F owns that sheet integration.'),
-  'RollOption.allResourceDice': p(false, 'step:damageRoll + expr:resource', 'F', 'Selecting and rolling resource dice requires the feature-damage dialog and resource display; F owns that sheet integration.'),
+  'RollOption.chooseTrait': p(false, 'step:choose + step:rollModifier', 'D', 'V2 passive trait modifiers are not folded into sheet totals; default selection, weapon-trait previews and rolls can differ from v1.'),
+  'RollOption.maximizeDie': p(false, 'step:damageRoll', 'D', 'D2 must select one positive outgoing damage die and rewrite its expression before sending, preserving kept-die and host-capability checks; this is not a posted-roll edit.'),
+  'RollOption.linkedDamageTrait': p(false, 'step:damageRoll + expr:actor', 'D', 'D2 must carry the selected attack trait into the linked outgoing damage dialog.'),
+  'RollOption.linkedDamageMultiplier': p(false, 'step:damageRoll + expr:actor', 'D', 'D2 must carry quantity-scaled linked damage into the outgoing damage dialog.'),
+  'RollOption.allResourceDice': p(false, 'step:damageRoll + expr:resource', 'D', 'D2 must bind an entire resource dice pool to the outgoing damage preview and payment.'),
   'RollOption.advantageDie': p(true, 'step:dualityDice', 'A2'),
-  'RollOption.magicDamage': p(false, 'step:damageRoll', 'F', 'Changing the selected attack damage type requires the feature-damage dialog owned by F.'),
+  'RollOption.magicDamage': p(false, 'step:damageRoll', 'D', 'D2 must bind the outgoing damage type and magic tags to the generic damage dialog.'),
   'RollOption.rerollBelow': p(false, 'step:editDice', 'I', 'Shares the Slayer damage-reroll mechanism with rerollBelowProficiency (step:editDice); view.ts and the host already support it, so I migrates both together.'),
-  'RollOption.resourceMultiplier': p(true, 'step:rollModifier + expr:resource', 'A2'),
+  'RollOption.resourceMultiplier': d2(p(true, 'step:rollModifier + expr:resource', 'A2')),
   'RollOption.traitValue': p(true, 'step:rollModifier + expr:actor', 'A2'),
   'RollOption.derivedProficiency': p(true, 'step:rollModifier + expr:actor', 'A2'),
-  'RollOption.experience': p(false, 'step:spend + step:rollModifier', 'L', 'Experience substitution changes the core progression cost and Stress payment; L owns that unfinished rule contract.'),
+  'RollOption.experience': d2(p(true, 'step:experienceCost', 'A2', 'The roll panel substitutes the Experience cost and multiplier, checks combined costs and reports the result. Same-source passive stat modifiers reject; active v2 passive stat modifiers on other sources block the roll until sheet totals include them.')),
   'RollOption.preserveEffect': p(false, 'step:spend + step:removeEffect', 'G', 'Preserving an effect changes the host effect lifecycle and spends a resource atomically; G owns it.'),
   'RollOption.condition': kid(p(true, 'rule.condition + expr:actor', 'A2'), 'SheetCondition'),
-  'RollOption.secondaryWeaponDie': p(false, 'step:damageRoll + expr:equipped', 'F', 'Selecting a secondary weapon die requires the generic feature-damage dialog owned by F.'),
+  'RollOption.secondaryWeaponDie': p(false, 'step:damageRoll + expr:equipped', 'D', 'D2 must read the equipped secondary weapon die and show it in the outgoing damage preview.'),
   'RollOption.diceResource': p(false, 'step:rollModifier + step:spend + expr:resource', 'I', 'Slayer Dice: dice come from the resource.'),
   'RollOption.matchingDice': p(false, 'step:damageRules', 'G', 'Matching displayed damage dice requires G2 to expose and authoritatively edit the posted damage result.'),
-  'RollOption.effectValue': p(false, 'step:rollModifier + expr:state', 'J', 'The option reads and displays a persisted effect-owned counter; J owns that unfinished effect workflow.'),
+  'RollOption.effectValue': p(false, 'step:rollModifier + expr:state', 'D', 'D2 must bind and preview an effect-owned saved counter as an outgoing bonus; this is not Sorcerer/Mutagen effect selection.'),
   'RollOption.rerollBelowProficiency': p(false, 'step:editDice', 'I', 'Slayer Dice reroll.'),
-  'RollOption.exclusive': p(false, 'step:choose', 'F', 'Mutual exclusion needs a shared selection-group field and roll-panel validation; F owns that UI contract.'),
-  'RollOption.combo': p(false, 'step:rollModifier', 'F', 'Combo behavior depends on the selected attack sequence and must be carried into the outgoing roll; F owns that sheet integration.'),
-  'RollOption.proficiency': p(false, 'step:rollModifier + step:damageRoll', 'F', 'Attack proficiency must be carried into a later feature-damage action; F owns that sheet integration.'),
+  'RollOption.exclusive': d2(p(true, 'rule.presentation.selectionGroup', 'A2')),
+  'RollOption.combo': p(false, 'step:rollModifier', 'D', 'D2 must carry the selected outgoing attack sequence and Combo dice configuration into the generic damage dialog; F retains the Brawler handler itself.'),
+  'RollOption.proficiency': p(false, 'step:rollModifier + step:damageRoll', 'D', 'D2 must propagate an outgoing attack proficiency bonus into its later damage dialog.'),
   'RollOption.roll': p(true, 'trigger:roll', 'A2'),
   'RollOption.value': p(true, 'step:rollModifier', 'A2'),
   'RollOption.dice': p(true, 'step:rollModifier', 'A2'),
   'RollOption.diceByLevel': p(true, 'step:rollModifier + expr:actor', 'A2'),
-  'RollOption.diceByFeature': p(true, 'step:rollModifier + expr:hasFeature', 'A2'),
-  'RollOption.diceConditions': kid(p(true, 'step:rollModifier + rule.condition', 'A2'),
-    'SheetCondition', 'array', undefined, ['dice', 'dieSize']),
+  'RollOption.diceByFeature': d2(p(true, 'step:rollModifier + expr:hasFeature', 'A2')),
+  'RollOption.diceConditions': d2(kid(p(true, 'step:rollModifier + rule.condition', 'A2'),
+    'SheetCondition', 'array', undefined, ['dice', 'dieSize'])),
   'RollOption.excludeRolls': p(true, 'rule.condition + expr:event', 'A2'),
-  'RollOption.multiplier': p(false, 'step:rollModifier', 'G', 'Multiplying a completed attack roll changes an already-posted result and requires G2 host-side roll modification.'),
+  'RollOption.multiplier': p(false, 'step:damageRoll', 'D', 'D2 must wrap the outgoing damage expression and contributions once, preserving host multiplier capability checks; no posted-roll mutation is involved.'),
   'RollOption.description': p(true, 'rule.description', 'A2'),
   'RollOption.uses': p(true, 'step:use + resource.reset', 'A2'),
   'RollOption.consumeItem': p(true, 'step:consumeItem', 'A2'),
@@ -335,10 +338,10 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollOption.hopeDie': p(true, 'step:dualityDice', 'A2'),
   'RollOption.extraHopeDie': p(false, 'step:dualityDice + step:resource', 'G', 'Extra Hope die inclusion/dismissal depends on a host-owned resource and roll commit; G owns it.'),
   'RollOption.fearDie': p(true, 'step:dualityDice', 'A2'),
-  'RollOption.input': p(false, 'step:requestAmount', 'G', 'attackFear reads the posted Fear die, and the general input form also needs a requestAmount default value; G owns the unfinished posted-roll/input contract.'),
-  'RollOption.quantity': p(true, 'step:requestAmount + expr:results', 'A2'),
+  'RollOption.input': d2(p(true, 'step:requestAmount', 'A2', 'Inline numeric input uses its configured default or the valid preceding attack Fear face without editing that posted attack. Same-source passive stat modifiers reject; active v2 passive stat modifiers on other sources block the roll until sheet totals include them.')),
+  'RollOption.quantity': d2(p(true, 'step:requestAmount + expr:results', 'A2')),
   'RollOption.required': p(true, 'trigger:roll', 'A2'),
-  'RollOption.damageDie': p(false, 'step:damageRoll', 'F', 'Changing weapon damage dice requires the generic feature-damage dialog owned by F.'),
+  'RollOption.damageDie': p(false, 'step:damageRoll', 'D', 'D2 must propagate the selected outgoing weapon die override into the linked damage dialog.'),
   'RollOption.weaponName': p(true, 'rule.condition + expr:event', 'A2', 'Exact match on event.roll.weaponName when event.roll.ownWeapon is true.'),
 
   // ---- RollTrigger (extends ActionDef) --------------------------------------------------------------------------
@@ -396,13 +399,13 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'Automation.helpAllyDie': h(false, HOST_ROLL, 'K'),
   'Automation.texts': p(true, 'automation.texts', 'A2'),
   'Automation.attach': kid(p(true, 'step:attach', 'A2'), 'AttachmentDef'),
-  'Automation.hideSpellcast': p(true, 'automation.presentation.hideProseControls', 'A2'),
+  'Automation.hideSpellcast': d2(p(true, 'automation.presentation.hideProseControls', 'A2')),
   'Automation.spellcastSuccessSteps': kid(p(false, 'trigger:roll + step:rollOutcome', 'G', 'Success steps depend on a posted spellcast result and require G2 host-authoritative trigger processing.'),
     'Step', 'array'),
   'Automation.unarmoredBase': c(false, 'core:unarmored-base', 'L', 'Inline {score,trait,thresholdsByTier}.'),
   'Automation.conditionalDamageRewards': p(false, 'trigger:event + event:damage.after + step:change', 'L', 'Hope or Armor clear after damage under HP and Armor conditions.'),
   'Automation.banishDifficulty': p(false, 'step:requestAmount + step:setState', 'B', 'Stores a difficulty on the loadout card.'),
-  'Automation.spellcastDifficulty': p(false, 'step:rollDifficulty', 'G', 'Changing a posted spellcast difficulty is a host-side roll mutation owned by G2.'),
+  'Automation.spellcastDifficulty': d2(p(true, 'automation.presentation.spellcastDifficulty', 'A2', 'Delivered generically by D2 (no longer deferred to G): supplies the outgoing prose Spellcast roll difficulty before sending, including nested spells; does not edit a posted roll.')),
   'Automation.automaticRestUse': p(false, 'trigger:event + event:rest.started + step:use', 'L'),
   'Automation.automaticRestUseOnAttempt': p(false, 'trigger:event + event:rest.started + step:use', 'L'),
   'Automation.conditionalRollTriggers': kid(p(true, 'rule.condition', 'A2'), 'RollTrigger', 'array'),
@@ -410,18 +413,18 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'Automation.conditionalRollOptions': kid(p(true, 'rule.condition', 'A2'), 'RollOption', 'array'),
   'Automation.conditionalActions': kid(p(true, 'rule.condition', 'A2'), 'ActionDef', 'array'),
   'Automation.conditionalMitigation': kid(p(false, DAMAGE_BEFORE + ' + rule.condition', 'L'), 'MitigationOption', 'array'),
-  'Automation.experienceRefund': p(false, 'trigger:event + event:action.used + step:roll + step:branch + step:change', 'L', 'The refund changes core progression after action use and requires the unfinished progression lifecycle owned by L.'),
+  'Automation.experienceRefund': d2(p(true, 'step:experienceRefund', 'A2', 'The first active feature or heritage refund rolls on Experience use and reports whether its selected resource was spent. Same-source passive stat modifiers reject; active v2 passive stat modifiers on other sources block the roll until sheet totals include them.')),
   'Automation.lunarPhases': kid(h(false, LINKED, 'K', 'Witch lunar roll faces to effects; may reduce to step:table + step:applyEffect.'), 'EffectDef', 'object', '[].effect'),
   'Automation.ignoreWeaponBurden': c(false, 'core:weapon-burden', 'L', 'Core equipment rule toggle.'),
   'Automation.partyDowntime': h(false, PARTY, 'K'),
-  'Automation.classResourceOnly': p(false, 'rule.presentation.cardOnly', 'F', 'The class resource-only layout needs generic source-sheet presentation integration; F owns that UI contract.'),
+  'Automation.classResourceOnly': p(false, 'rule.presentation.cardOnly', 'D', 'D2 must preserve resource-only class layout without hiding eligible actions on source cards.'),
   'Automation.entity': kid(p(false, 'step:createEntity', 'J', 'Entity circles and summon lifecycle are the named summon behavior family owned by J.'), 'Step', 'array', 'steps'),
   'Automation.elementChoice': p(false, 'step:choose + step:setState', 'I', 'Druid Channel element choice.'),
   'Automation.dicePool': p(false, 'step:roll + step:setState', 'B', 'Persisted pool of rolled dice (Prayer Dice).'),
   'Automation.hopeReward': p(false, 'trigger:roll + step:changeFear + step:change', 'I', 'Slayer: reward on a roll.'),
   'Automation.companion': kid(h(false, COMPANION, 'J'), 'CompanionRules'),
   'Automation.companionTraining': h(false, COMPANION, 'J'),
-  'Automation.effectCounters': p(false, 'step:counter + rule.presentation.cardOnly', 'F', 'Displaying controls bound to persisted effect counters needs generic sheet-state integration; F owns that UI contract.'),
+  'Automation.effectCounters': p(false, 'step:counter + rule.presentation.cardOnly', 'D', 'D2 must show and adjust effect-bound counters on the source card using their persisted state and limits.'),
   'Automation.beastforms': kid(h(false, WILDSHAPE, 'J'), 'BeastformDef', 'array'),
   'Automation.beastformFree': h(false, WILDSHAPE, 'J'),
   'Automation.channelBenefit': kid(p(false, 'step:applyEffect', 'I', 'Druid Channel element benefit.'), 'EffectDef', 'object', 'effect'),
@@ -613,6 +616,26 @@ export const UNDECLARED: Readonly<Record<string, FieldMapping>> = {
 };
 
 const HOST_ITEM = 'Preserving or consuming an inventory item is a host-applied inventory commit owned by G.';
+const withoutAttribution = ({ convertedBy: _, ...mapping }: FieldMapping): FieldMapping => mapping;
+
+/** Concrete blockers for inherited action-only fields, from v1 applyRollOptions/runAction and the chat trigger path. */
+const INHERITED_ACTION_NOTES: Record<string, Record<string, string>> = {
+  RollOption: {
+    table: 'v1 rolls the table when the option is applied to an outgoing roll; D2 must run it inside the requested-roll option workflow and report it in the roll panel. Not implemented; conversion rejects it.',
+    costConditions: 'v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled, and the roll row still previews the base cost; D2 must model that split. Not implemented; conversion rejects it.',
+    selectAmount: 'Inert in v1 roll options (only sheet action buttons open the amount dialog); D2 keeps it an explicit rejection rather than silently dropping it.',
+    confirm: 'Inert in v1 roll options (only sheet action buttons confirm); D2 keeps it an explicit rejection rather than adding a confirmation v1 lacks.',
+    actionRoll: 'Inert in v1 roll options (only sheet action buttons request a roll); D2 keeps it an explicit rejection.',
+  },
+  RollTrigger: {
+    table: 'v1 runs it when a chat roll trigger is used against a posted roll; needs G2 host-authoritative after-roll transactions and per-roll claims.',
+    costConditions: 'v1 resolves the conditioned cost when a chat roll trigger is used against a posted roll; needs G2 host-authoritative after-roll transactions and per-roll claims.',
+    selectAmount: 'v1 opens the amount dialog from the chat roll trigger and sends it with the posted-roll claim; needs G2 host-authoritative after-roll transactions and per-roll claims.',
+    confirm: 'Inert in v1 chat roll triggers (no confirmation path); conversion rejects it until G2 defines after-roll trigger presentation.',
+    actionRoll: 'Inert in v1 chat roll triggers (no requested-roll path); conversion rejects it until G2 defines after-roll trigger workflows.',
+  },
+};
+
 const NOT_CONVERTED_REST = 'Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts.';
 
 /**
@@ -625,20 +648,17 @@ export const OVERRIDES: Readonly<Record<string, FieldMapping>> = (() => {
     for (const key of ['timing', 'chatOnly', 'keepItem', 'report']) {
       if (key === 'report') result[`${type}.${key}`] = { ...INVENTORY[`ActionDef.${key}`], converts: true, owner: 'A2' };
       else result[`${type}.${key}`] = { ...INVENTORY[`ActionDef.${key}`], converts: false,
-        owner: key === 'keepItem' ? 'G' : 'F', note: key === 'keepItem' ? HOST_ITEM
-          : 'Roll-option timing and chat-only visibility need the shared roll-sheet posting surface owned by F.' };
+        owner: key === 'keepItem' ? 'G' : 'D', note: key === 'keepItem' ? HOST_ITEM
+          : 'D2 must preserve inherited timing and visibility in generic roll surfaces or explicitly reject inert v1 combinations.' };
     }
   for (const type of ['RollOption', 'RollTrigger'])
-    for (const key of ['table', 'selectAmount', 'actionRoll', 'confirm']) {
-      result[`${type}.${key}`] = { ...INVENTORY[`ActionDef.${key}`], converts: false,
-        owner: type === 'RollOption' ? 'F' : 'G',
-        note: type === 'RollOption'
-          ? 'This action-only field is not part of the before-roll option contract; F owns any generic roll-panel action flow.'
-          : 'This action-only field cannot run from a posted-roll trigger; G owns the host-authoritative posted-roll contract.' };
+    for (const key of ['table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions']) {
+      result[`${type}.${key}`] = { ...withoutAttribution(INVENTORY[`ActionDef.${key}`]), converts: false,
+        owner: type === 'RollOption' ? 'D' : 'G', note: INHERITED_ACTION_NOTES[type][key] };
     }
   for (const [key, mapping] of Object.entries(INVENTORY))
     if (key.startsWith('ActionDef.') && mapping.converts)
-      result[`RestBenefit.${key.slice('ActionDef.'.length)}`] = { ...mapping, converts: false, owner: 'L', note: NOT_CONVERTED_REST };
+      result[`RestBenefit.${key.slice('ActionDef.'.length)}`] = { ...withoutAttribution(mapping), converts: false, owner: 'L', note: NOT_CONVERTED_REST };
   return result;
 })();
 

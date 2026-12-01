@@ -139,7 +139,9 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `change {resource, operation, amount, target?, as?}` | `gain` adds Hope/custom points; `clear` reduces marks/Hope/custom points; `mark` marks HP/Stress/Armor or subtracts custom points; `set` assigns a bounded value. `"all"` is only for clear/mark. Respect track caps, HP healing floors and core state rules. `as` returns the actual nonnegative amount changed, not the requested amount. An explicit actor target requires an explicit core track, not an ambiguous local pool. |
 | `consumeItem {amount}` | Consume whole units of the inventory source after a successful invocation; invalid on non-inventory/effect sources. |
 | `roll {dice, label?, as}` | Roll the explicit pool, returning a `roll` handle. `dice` is `{count, sides, bonus?}`; no random expression functions or implicit Proficiency multiplication. |
-| `rollModifier {value?, dice?}` | Add at least one flat/dice contribution to the current roll, before or after as selected by its trigger. Before-roll selection computes contributions against the pre-payment roll snapshot; combined costs/uses are checked before submission. |
+| `rollModifier {value?, dice?}` | Add a flat/dice contribution. Before-roll selection computes contributions against the pre-payment roll snapshot; combined costs/uses are checked before submission. |
+| `experienceCost {resource: "stress", multiplier}` | Replace the cost and multiplier of a selected Experience, directly in a before-roll rule. Multiple replacements or a missing Experience block the roll. |
+| `experienceRefund {dice, diceText, min}` | Declare a passive Experience refund; its literal dice text must describe the same pool. The first active feature/heritage declaration rolls only when an Experience is used and reports its payment or refund. |
 | `rollOutcome {outcome}` | Change a noncritical Duality outcome to Hope/Fear, not dice, total or automatic Hope rewards. Critical resolution stays core-owned. |
 | `changeFear {operation, amount}` | Gain, clear or set Fear through the core-owned Fear track. |
 | `chatRoll`, `table`, `requestRoll`, `requestAmount`, `rollDifficulty` | Represent plain chat rolls, bounded inclusive outcome tables, requested Duality/action rolls, bounded numeric input and a before-roll difficulty adjustment. |
@@ -507,11 +509,25 @@ Task D1's shared sheet surfaces are data-driven: they do not branch on feature, 
 resources read-only in the header. `ResourceView.group` is respected and `cardOnly` resources are
 omitted from the header. Read-only sheets disable v2 controls.
 
-**Interactions and display hints.** `choose`, `selectTargets`, `selectEntities`, `requestAmount` and
-`requestRoll` use themed dialogs; cancellation cancels the workflow. Honors include
+**Interactions and display hints.** `choose`, `selectTargets`, `selectEntities`, ordinary `requestAmount`
+and `requestRoll` use themed dialogs; cancellation cancels the workflow. A before-roll rule can start
+with inline `requestAmount` and `choose` controls. A bounded amount supports a literal `default`,
+optional `initialFrom: "attackFear"`, `unavailable`, `costSuffix` and `bonusSuffix`; the attack Fear
+face is used only when it is a whole number in range. An inline choice has unconditional explicit
+options, exactly one selection, an optional literal/expression default, optional numeric option details
+and an optional accessible label. Controls appear beside the checkbox and bind before preview/staging,
+without another dialog. Other inline placements are rejected. Honors include
 `presentation.hidden` (including hidden automatic rules), `presentation.confirm`,
 `presentation.cardOnly`, `presentation.hideProseControls`, trigger visibility/timing/section/default
-activation, and the documented `texts` fields. `keepItem` has no UI surface: v1 conversion preserves
+activation, and the documented `texts` fields. Before-roll `presentation.selectionGroup` blocks
+mutually exclusive selections across v1/v2 rows. Before-roll `presentation.optionValue` optionally
+specifies the numeric row preview independently of the mechanically evaluated modifier (v1 alternative
+bonus sources do not change the ordinary per-unit row text); `presentation.optionDice` similarly
+preserves the unselected dice preview. `mergeRollModifier` keeps converted v1 modifier terms in their
+original aggregate expression, while native rules retain their separate terms. `optionId` and
+`optionOwnUses` retain selected source/option tags, including independent-use keys. Action amount selection precedes
+`presentation.confirm`; cancelling either stage does not pay, report or commit. Availability is checked
+before enabling controls and again at runtime. `keepItem` has no UI surface: v1 conversion preserves
 it by omitting the `consumeItem` step. V2 resources are not manually adjustable yet. Rest/downtime
 actions, v2 modes/entities and their display/reporting, item-use reports, and `adjustDamage` are not
 implemented in the sheet.
@@ -521,7 +537,9 @@ implemented in the sheet.
 optional `event`/`phase`, `before`, completed `result`, `folded` operations, and a report. A selected
 roll-option stage runs rules in order on chained state and sends all runs in one callback; each run's
 state-changing operations remain in `result`, while classified roll-pipeline operations are in
-`folded`. The default callback only shows a notice, returns `false` and applies nothing.
+`folded`. Before-roll modifier expressions read the panel's original pre-payment snapshot via
+`RuntimeContext.rollSnapshot`; costs and other ordered steps continue to read chained staged state.
+The default callback only shows a notice, returns `false` and applies nothing.
 
 Before a roll, `rollModifier` contributions and `rollDifficulty` plus supported `dualityDice` changes
 are folded into the outgoing roll (difficulty and Duality changes apply to action/reaction rolls).
@@ -538,7 +556,15 @@ failed after-roll run is not reported as applied.
 
 **Requested rolls.** With a live `SheetBus`, a request opens the roll dialog for the requested trait,
 attack/reaction mode and difficulty, with `texts.roll` as its title when present. The requested reaction
-mode is locked, and the rule's roll source is attached to the outgoing request. The workflow accepts
+mode is locked, and the rule's roll source is attached to the outgoing request. Runtime requests carry
+`origin {source, rule, action?}`; converted `requestRoll.action` retains the v1 action ID. The sheet
+resolves that source instance to its canonical feature/card tag, including nested spells, and adds
+`featureAction:<card key>:<action>` for card actions. These mechanical identities survive posted-roll
+reconstruction and `source:<exact tag>` trigger matching. Highest-trait buttons retain
+`Attack +N (Trait)`; missing trait/Spellcast/Beastform availability disables the button with the same
+blocker as v1 and is still defended at execution. Requested rolls do not invent a generic "rolled N"
+report line. `automation.presentation.spellcastDifficulty` supplies prose Spellcast difficulty before
+sending, including nested spells; it is not a posted-roll edit. The workflow accepts
 only the matching ref from this sheet; it cancels on dialog cancellation or disconnect and times out
 after 30 seconds if no matching roll arrives (including a host-rejected roll). A failed/declined roll
 does not commit the outer run. Snapshot replay does not deliver roll messages to `SheetBus`, so it
@@ -586,9 +612,11 @@ Supported automation fields are `resources` (`id`, `label`, `initial`, optional 
 `damageTypeChoice`, `modifiers`, `actions`, `rollOptions`, `rollTriggers`, their corresponding
 `conditional*` arrays, `manual`, and `texts`. Ordinary action resource steps and simple modifier
 effects, literal single-pool dice, explicit costs and common feature/effect/resource/loadout gates
-convert. D2 additionally converts action `table`, `selectAmount`, `confirm` and `actionRoll`,
-`Automation.hideSpellcast`, and roll-option `diceByFeature`, `diceConditions`, `quantity` and
-`resourceMultiplier`. Details:
+convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `costConditions` and
+`actionRoll`, `Automation.hideSpellcast`/`spellcastDifficulty`/`experienceRefund`, and roll-option
+`diceByFeature`, `diceConditions`, `quantity`, `exclusive`, `resourceMultiplier`, `dieSizes`,
+`input` and `experience`. D2 remains incomplete: trait selection, effect-provided
+options/counters and outgoing damage workflows are not reassigned to F or counted as supported. Details:
 
 - `@level`, `@tier`, base/derived trait/Spellcast/Proficiency values, Hope, GM Fear, Armor values,
   domain-card counts and unambiguous declared custom resources become explicit typed expressions.
@@ -607,6 +635,25 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm` and 
 - Roll option contributions precede payment. Level dice select the highest matching threshold, with
   an explicit fallback; only options support current v1 `@tier`/`@fear` dice counts. Weapon-owned
   scopes, required/default selections and after-roll audiences remain explicit.
+  Quantity scales ordinary `value`, dice counts and costs, but not alternative bonus sources.
+  Mixed fields retain v1 precedence: resource multiplier, trait value, derived Proficiency, ordinary
+  value. Custom labels and per-unit previews do not acquire a second rendered bonus.
+- Inline die sizes replace the final dice after quantity and conditional variants; the first size is
+  the row fallback when no die is specified. Numeric input uses its own label, bounds and default in
+  preference to quantity's control. A valid preceding attack Fear face can initialize it without
+  modifying the posted attack. `traitChoices` and `chooseTrait` reject at their original paths until
+  v2 passive trait modifiers are included in sheet totals; otherwise highest-trait defaults,
+  previews and outgoing rolls can disagree with v1. A die-size, input, Experience replacement or
+  Experience refund field also rejects at its original path when its source contains passive stat
+  modifiers, because converting that source would otherwise lose its sheet-stat contributions. If
+  another v2 source has an active passive stat modifier, the dialog blocks these inline options and
+  selected v2 Experience refunds with an actionable message, and rechecks before staging. Passive
+  rules are evaluated normally, including nested branches; a legacy modifier source remains usable.
+- An Experience option replaces Hope with Stress and applies its configured multiplier. The first
+  eligible feature or heritage refund rolls on Experience use and reports whether that resource was
+  refunded. Selection, combined affordability and replacement conflicts are checked before sending.
+  The Experience payment remains after successful send; D1/G1 v2 option commits are before send and a
+  failed-send retry reuses the committed stage rather than paying it twice.
 - `when: "failure"` stays table-confirmed, not a newly invented known-failure test.
   `successIfKnown`, `failedOnly`, critical/ordinary Hope distinctions and explicit known-success
   requirements remain separate conditions. Outcome conversion never grants Hope automatically.
@@ -631,25 +678,28 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm` and 
 - `selectAmount` and roll-option `quantity` use the D1 amount surface and bind the selected value as
   `results.amount` or `results.quantity`. Supported action amounts select Hope, Stress, Armor, HP or a
   declared source resource; quantity supports Hope, Stress or a declared source resource, including
-  scaled costs, roll modifiers and dice counts. Selection cancellation cancels the rule. A range
-  failure is reported generically as “not enough available,” rather than v1's resource-specific
-  blocker. `selectAmount.store`, `base`, `addToRoll` and `heal` remain unsupported.
+  inline quantity, scaled costs, ordinary roll modifiers and dice counts. Action selection cancellation
+  cancels the rule before confirmation. Range failures use v1's resource-specific blocker.
+  `selectAmount.store`, `base`, `addToRoll` and `heal` remain unsupported.
 - `actionRoll` uses the requested-roll surface; explicit traits plus the v1 `highest`, `spellcast` and
   `beastform` aliases are resolved from the character sheet. `hideSpellcast` and a spellcast
-  `actionRoll` both suppress prose-derived casting controls. The v1 pre-click availability blockers
-  become v2 run-time failures; feature-action/source identity tags and the v1 “Attack +N (Trait)”
-  button wording are not reproduced, and an additional generic “rolled N” report line is shown.
-  `confirm` uses the generic rule confirmation, which currently runs before an amount prompt (v1
-  prompts for the amount first). Action-roll plus damage workflows remain unsupported.
+  `actionRoll` both suppress prose-derived casting controls. The actual sheet retains pre-click
+  availability, labels, feature/card/action identities, amount-before-confirmation order and reporting.
+  Action-roll plus damage workflows remain unsupported.
+- `costConditions` uses existing sheet predicates and ordered per-resource replacements, not a
+  progression lifecycle. All resulting costs are evaluated against the pre-payment snapshot before
+  any resource is spent. Inherited option/trigger combinations and conditional costs containing
+  unsupported amount placeholders still reject at the original path.
 - Action `table` outcomes must cover every possible total. The converter keeps the v1 ordering by
   applying action steps before the selected outcome's steps, and the report reconstructs the rolled
   dice expression and outcome text.
 - `diceByFeature` and `diceConditions` preserve v1 replacement order: the last matching variant
-  replaces the base dice. Conditional counts and die sizes are expressed through generic sheet and
-  feature conditions rather than feature-specific runtime logic.
+  replaces the previous dice, even when there is no base `dice`. Sheet-condition dice replacement
+  precedes its die-size override; a die-size-only condition does not create missing dice. Conditional
+  counts and die sizes use generic sheet/feature conditions, not feature-specific runtime logic.
 
 Unsupported fields/combinations fail at their original field path, including unimplemented
-source-shared pools, cross-source/tag identity resolution, preparation/consumption workflows,
+source-shared pools, unresolved cross-source resource references, preparation/consumption workflows,
 creation/progression, attachments, specialized features/handlers and complex action-roll-with-damage,
 rest or mitigation workflows. Numeric
 strings or old formulas are accepted only where their v1 meaning is known. Ambiguous mixed modifier
@@ -657,12 +707,24 @@ targets, inert/conflicting fields and duplicate IDs are errors. Expanding the co
 lossless fixture; do not approximate behavior to make the maintained catalogs pass.
 
 The maintained-field-by-field mapping (including each remaining owner) is generated in
-[`AUTOMATION_V2_INVENTORY.md`](AUTOMATION_V2_INVENTORY.md). The coverage test loads every
+[`AUTOMATION_V2_INVENTORY.md`](AUTOMATION_V2_INVENTORY.md). Fields whose conversion D2 delivered
+are listed as `A2 (converted in D2)`; this keeps the "only converting fields are A2" invariant without
+deferring work to the finished A2 task. D2 is still incomplete: every remaining `D` row (trait choices, effect options/counters, outgoing damage
+configuration such as `multiplier` and `maximizeDie`, and inherited roll-option `table`/`costConditions`)
+rejects at its original path. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **539/994** converted entries (up from the prior
-511/994 baseline and the initial 379/994 baseline). A conversion counts only when the whole entry's
+failure, and enforces a monotonic floor of **566/994** converted entries (up from the reviewed
+562/994 baseline). A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.
+
+Remaining D2 blockers include folding v2 passive trait modifiers into sheet totals for trait selection;
+effect-owned option/counter integration; outgoing feature/weapon damage requests, multiplier/maximize-die expression
+configuration and attack-to-damage selection propagation. They need generic UI/runtime contracts,
+not Brawler-specific ownership or edits to an already-posted attack. G2 retains actual posted-roll
+transactions, host claims and host-generated chat follow-ups; J retains Sorcerer/Mutagen effect-choice
+work; L owns Doomsday's scar/core-state integration. See the bounded backlog in
+[`AUTOMATION_V2.md`](AUTOMATION_V2.md).
 
 Run the focused foundation checks with `npm test -- automation-v2` in `web`.
 Build/resource validation follows the browser contract in [`ARCHITECTURE.md`](ARCHITECTURE.md#browser-resources-and-validation).

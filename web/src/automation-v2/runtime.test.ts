@@ -91,6 +91,28 @@ describe('v2 runtime: conditions, ordering and named outputs', () => {
     expect(ctx.state).toEqual(before);
   });
 
+  it('reads before-roll modifiers from an optional pre-payment snapshot without changing staged costs', async () => {
+    const src = source({ rules: [
+      passive([{ type: 'resource', id: 'tide', label: 'Tide', initial: 3 }]),
+      { id: 'roll', label: 'Roll', trigger: { type: 'roll', phase: 'before', on: 'any', activation: 'optional' },
+        steps: [{ type: 'spend', resource: { resource: 'tide' }, amount: 1 },
+          { type: 'rollModifier', value: expr('resources.tide + actor.tracks.hope.current + gm.fear') },
+          { type: 'let', value: expr('resources.tide'), as: 'remaining' }] },
+    ] });
+    const snapshot = state();
+    snapshot.sources['src-1'] = { source: { kind: 'feature', name: 'Source' }, resources: { tide: 3 } };
+    const staged = structuredClone(snapshot);
+    staged.sources['src-1'].resources!.tide = 2;
+    staged.actors.hero.tracks.hope.current = 1;
+    staged.fear.value = 0;
+    const event = { roll: { kind: 'action', tags: ['action'], weapon: false, magic: false } };
+    const result = completed(await runRule(context({ state: staged, rollSnapshot: snapshot }), src, 'roll', event));
+    expect(result.operations).toContainEqual(expect.objectContaining({ type: 'rollModifier', value: 8 }));
+    expect(result.results.remaining).toBe(1);
+    expect(result.state.sources['src-1'].resources!.tide).toBe(1);
+    expect(snapshot.sources['src-1'].resources!.tide).toBe(3);
+  });
+
   it('fails an unpayable cost without partial state', async () => {
     const src = source({ rules: [action([
       { type: 'change', resource: { track: 'stress' }, operation: 'mark', amount: 1 },
@@ -519,6 +541,11 @@ describe('v2 runtime: triggers and events', () => {
     expect(rollMatches(trigger({ on: 'duality' }), roll, self, 'hero', 'w1')).toBe(true);
     expect(rollMatches(trigger({ on: 'damage' }), roll, self, 'hero', 'w1')).toBe(false);
     expect(rollMatches(trigger({ on: 'trait:Agility' }), roll, self, 'hero', 'w1')).toBe(true);
+    for (const tag of ['card:Ward', 'featureAction:card:Ward:cast', 'feat:Ward']) {
+      expect(rollMatches(trigger({ on: `source:${tag}` }), { ...roll, tags: [...roll.tags, tag] }, self, 'hero', 'w1')).toBe(true);
+      expect(rollMatches(trigger({ on: `source:${tag}` }), roll, self, 'hero', 'w1')).toBe(false);
+    }
+    expect(rollMatches(trigger({ on: 'source:legacy' }), { ...roll, tags: ['source:legacy'] }, self, 'hero', 'w1')).toBe(true);
     expect(rollMatches(trigger({ on: 'attack', scope: 'sourceWeapon' }), roll, self, 'hero', 'w1')).toBe(true);
     expect(rollMatches(trigger({ on: 'attack', scope: 'sourceWeapon' }), roll, self, 'hero', 'w2')).toBe(false);
     expect(rollMatches(trigger({ scope: 'secondaryWeapon' }), roll, self, 'hero', 'w1')).toBe(false);

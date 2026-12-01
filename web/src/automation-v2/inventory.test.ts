@@ -197,14 +197,33 @@ describe('v1 inventory vocabulary', () => {
     expect(everyMapping.filter(([, mapping]) => mapping.owner === 'C').map(([key]) => key)).toEqual([]);
   });
 
-  it('has no fields left owned by task D', () => {
-    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'D').map(([key]) => key)).toEqual([]);
+  it('keeps unfinished generic UI work with D and names each concrete blocker', () => {
+    const remaining = everyMapping.filter(([, mapping]) => mapping.owner === 'D');
+    expect(remaining.map(([key]) => key)).toContain('EffectDef.unique');
+    expect(remaining.map(([key]) => key)).toContain('RollOption.maximizeDie');
+    expect(remaining.every(([, mapping]) => !mapping.converts && !!mapping.note)).toBe(true);
+    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F')).toHaveLength(8);
   });
 
   it('assigns finished task A2 exactly the fields that convert', () => {
     const mismatched = everyMapping.filter(([, mapping]) => (mapping.owner === 'A2') !== (mapping.converts === true))
       .map(([key, mapping]) => `${key}: owner ${mapping.owner}, converts ${mapping.converts}`);
     expect(mismatched).toEqual([]);
+  });
+
+  it('attributes D2-delivered conversions to D2, including the re-triaged pre-send and cost fields', () => {
+    const attributed = everyMapping.filter(([, mapping]) => mapping.convertedBy);
+    expect(attributed.every(([, mapping]) => mapping.converts && mapping.convertedBy === 'D')).toBe(true);
+    expect(attributed.map(([key]) => key)).toEqual(expect.arrayContaining([
+      'Automation.spellcastDifficulty', 'ActionDef.costConditions', 'RollOption.diceByFeature', 'RollOption.quantity',
+      'RollOption.dieSizes', 'RollOption.input',
+      'RollOption.experience', 'Automation.experienceRefund']));
+    expect(INVENTORY['Automation.spellcastDifficulty'].note).toMatch(/D2.*not edit a posted roll/);
+    expect(INVENTORY['ActionDef.costConditions'].note).toMatch(/D2/);
+    expect(everyMapping.filter(([key, mapping]) => mapping.convertedBy && !key.startsWith('ActionDef.')
+      && !key.startsWith('RollOption.') && !key.startsWith('Automation.'))).toEqual([]);
+    for (const key of ['RollOption.costConditions', 'RollTrigger.costConditions', 'RestBenefit.costConditions'])
+      expect(OVERRIDES[key].convertedBy, key).toBeUndefined();
   });
 
   it('describes every child reference with an inventoried interface', () => {

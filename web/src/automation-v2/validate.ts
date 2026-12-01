@@ -56,7 +56,7 @@ interface Context {
 }
 
 const DECLARATIONS = ['resource', 'counter', 'state'] as const;
-const PASSIVE_ONLY = new Set<string>(['resource', 'counter', 'state', 'modify', 'damageRules', 'weaponProfile',
+const PASSIVE_ONLY = new Set<string>(['resource', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
   'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove']);
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
@@ -262,6 +262,17 @@ class Validator {
     if (rule.trigger.type === 'watch') this.value(rule.trigger.condition, `${path}/trigger/condition`, context, 'boolean');
     if (rule.presentation?.confirm !== undefined && !userInvoked(rule.trigger))
       reject(`${path}/presentation/confirm`, 'presentation', 'Confirmation text only applies to user-invoked rules');
+    if ((rule.presentation?.selectionGroup !== undefined || rule.presentation?.optionValue !== undefined
+        || rule.presentation?.optionDice !== undefined || rule.presentation?.mergeRollModifier !== undefined
+        || rule.presentation?.optionId !== undefined || rule.presentation?.optionOwnUses !== undefined)
+      && (rule.trigger.type !== 'roll' || rule.trigger.phase !== 'before'))
+      reject(`${path}/presentation/selectionGroup`, 'presentation', 'Selection groups apply only to before-roll options');
+    if (rule.presentation?.optionOwnUses && !rule.presentation.optionId)
+      reject(`${path}/presentation/optionOwnUses`, 'presentation', 'Option-specific uses require an option ID');
+    if (rule.presentation?.optionValue !== undefined)
+      this.value(rule.presentation.optionValue, `${path}/presentation/optionValue`, context, 'number');
+    if (rule.presentation?.optionDice !== undefined)
+      this.dice(rule.presentation.optionDice, `${path}/presentation/optionDice`, context);
     this.texts(rule.texts, `${path}/texts`);
     if (rule.condition !== undefined) this.value(rule.condition, `${path}/condition`, context, 'boolean');
     this.steps(rule.steps, `${path}/steps`, context, true);
@@ -511,8 +522,32 @@ class Validator {
           output = 'roll';
           break;
         case 'requestAmount':
+          if (step.inline && (!topLevel || context.trigger?.type !== 'roll' || context.trigger.phase !== 'before'
+              || steps.slice(0, i).some(previous => !((previous.type === 'requestAmount' || previous.type === 'choose') && previous.inline))))
+            reject(`${at}/inline`, 'presentation', 'Inline controls must precede other steps of a before-roll rule');
+          if (!step.inline && (step.costSuffix !== undefined || step.bonusSuffix !== undefined
+              || step.default !== undefined || step.initialFrom !== undefined))
+            reject(at, 'presentation', 'Amount preview and default settings require an inline control');
           this.bounds(step, at, context, undefined, 'Require min <= max');
           output = 'number';
+          break;
+        case 'experienceCost':
+          if (!topLevel || context.trigger?.type !== 'roll' || context.trigger.phase !== 'before'
+              || steps.slice(0, i).some(previous => previous.type === 'experienceCost'))
+            reject(at, 'context', 'One Experience cost replacement is allowed directly in a before-roll rule');
+          break;
+        case 'experienceRefund':
+          if (!topLevel || context.trigger?.type !== 'passive')
+            reject(at, 'context', 'An Experience refund must be directly in a passive rule');
+          this.dice(step.dice, `${at}/dice`, context);
+          {
+            const match = /^(\d*)d(\d+)([+-]\d+)?$/i.exec(step.diceText.trim());
+            if (!match || typeof step.dice.count !== 'number' || typeof step.dice.sides !== 'number'
+                || step.dice.bonus !== undefined && typeof step.dice.bonus !== 'number'
+                || Number(match[1] || 1) !== step.dice.count || Number(match[2]) !== step.dice.sides
+                || Number(match[3] ?? 0) !== (step.dice.bonus ?? 0))
+              reject(`${at}/diceText`, 'value', 'Experience refund dice and label must describe the same literal pool');
+          }
           break;
         case 'rollDifficulty': this.value(step.value, `${at}/value`, context, 'number'); break;
         case 'dualityDice': {
@@ -577,6 +612,17 @@ class Validator {
           break;
         case 'choose': {
           let limit: number;
+          if (step.inline && (!topLevel || context.trigger?.type !== 'roll' || context.trigger.phase !== 'before'
+              || steps.slice(0, i).some(previous => !((previous.type === 'requestAmount' || previous.type === 'choose') && previous.inline))))
+            reject(`${at}/inline`, 'presentation', 'Inline controls must precede other steps of a before-roll rule');
+          if (step.inline && (!step.options || step.min !== 1 || step.max !== 1
+              || step.options.some(option => option.condition !== undefined)))
+            reject(`${at}/inline`, 'presentation', 'An inline choice needs unconditional explicit options and exactly one selection');
+          if (step.inline?.default !== undefined) {
+            if (typeof step.inline.default === 'object') this.value(step.inline.default, `${at}/inline/default`, context, 'string');
+            else if (!step.options?.some(option => option.id === step.inline?.default))
+              reject(`${at}/inline/default`, 'choice', 'The default must be an available option ID');
+          }
           if (step.options) {
             limit = step.options.length;
             const ids = new Set<string>();
@@ -584,6 +630,10 @@ class Validator {
               if (ids.has(option.id)) reject(`${at}/options/${j}/id`, 'duplicate', `Duplicate choice "${option.id}"`);
               ids.add(option.id);
               if (option.condition !== undefined) this.value(option.condition, `${at}/options/${j}/condition`, context, 'boolean');
+              if (option.detail !== undefined) {
+                if (!step.inline) reject(`${at}/options/${j}/detail`, 'presentation', 'Choice details require an inline control');
+                this.value(option.detail, `${at}/options/${j}/detail`, context, 'number');
+              }
             });
             if (step.optionsFrom) reject(`${at}/optionsFrom`, 'choice', 'Use either options or optionsFrom, not both');
           } else {

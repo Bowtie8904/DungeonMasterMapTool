@@ -54,19 +54,38 @@ export function sourceRow(view: SourceView, label: string, run: (view: ActionVie
 
 /** Roll-dialog option row text after the bold name: " - text (+value) +1d6 (cost)". */
 export function optionRowText(view: RollRuleView): string {
-  return ` - ${view.text}${view.value ? ` (${signed(view.value)})` : ''}${view.dice.map(dice => ` ${dice}`).join('')}`
-    + `${view.costText ? ` (${view.costText})` : ''}`;
+  const custom = view.rule.texts?.option !== undefined;
+  return ` - ${view.text}${view.value && !(custom && !view.amount?.bonusSuffix && view.text.includes(signed(view.value)))
+    ? ` (${signed(view.value)}${view.amount?.bonusSuffix ?? ''})` : ''}${view.dice.filter(dice =>
+    !(custom && view.text.includes(dice.replace(/^[+-]1?/, '')))).map(dice => ` ${dice}`).join('')}`
+    + `${view.costText ? ` (${view.costText}${view.amount?.costSuffix ?? ''})` : ''}`;
 }
 
 /** Roll-dialog option row with a checkbox; returns the row and its input. */
-export function rollOptionRow(view: RollRuleView, onChange?: (checked: boolean) => void): { row: HTMLElement; input: HTMLInputElement } {
+export function rollOptionRow(view: RollRuleView, onChange?: (checked: boolean, controlChanged: boolean) => void):
+  { row: HTMLElement; input: HTMLInputElement; amount?: HTMLInputElement; choices: Map<string, HTMLSelectElement> } {
   const input = el('input', { type: 'checkbox', checked: view.checked, disabled: view.disabled });
-  input.addEventListener('change', () => onChange?.(input.checked));
+  input.addEventListener('change', () => onChange?.(input.checked, false));
   const choice = el('label', { class: 'dh-roll-option' }, input,
     el('span', {}, el('b', {}, view.name), optionRowText(view),
       ...(view.detail ? [el('small', { class: 'muted' }, view.detail)] : []),
       ...(view.blocker ? [el('small', { class: 'error' }, view.blocker)] : [])));
-  return { row: el('div', { class: 'dh-roll-option-row' }, choice), input };
+  const amount = view.amount && el('input', { type: 'number', step: '1', min: String(view.amount.min), max: String(view.amount.max),
+    value: String(view.amount.value), ariaLabel: view.amount.label });
+  amount?.addEventListener('input', () => onChange?.(input.checked, true));
+  const choices = new Map<string, HTMLSelectElement>();
+  const controls = (view.choices ?? []).map(control => {
+    const select = el('select', { ariaLabel: control.ariaLabel },
+      ...control.options.map(option => el('option', { value: option.id },
+        `${option.label}${option.detail === undefined ? '' : ` (${signed(option.detail)})`}`)));
+    select.value = control.value;
+    select.addEventListener('change', () => onChange?.(input.checked, true));
+    choices.set(control.binding, select);
+    return el('label', { class: 'dh-roll-option-control' }, el('span', {}, control.label), select);
+  });
+  return { row: el('div', { class: 'dh-roll-option-row' }, choice,
+    ...amount ? [el('label', { class: 'dh-roll-option-control' }, el('span', {}, view.amount!.label), amount)] : [], ...controls), input,
+    choices, ...amount && { amount } };
 }
 
 const SECTION_CLASS: Record<RollRuleView['section'], string> = { result: 'small primary', feature: 'small', other: 'small related' };
