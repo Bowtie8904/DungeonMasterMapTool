@@ -166,7 +166,9 @@ export interface V2Row {
  * there is nothing to show. Invalid sources show their problem instead of disappearing.
  */
 export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { automation: unknown; label: string;
-  rollSource?: RollSource; register?: (refresh: () => void) => void }): V2Row | null {
+  rollSource?: RollSource; register?: (refresh: () => void) => void;
+  /** `resources` shows only the resources; `actions` leaves them out of a `resourceLayout: 'card'` source. Default: everything. */
+  part?: 'resources' | 'actions' }): V2Row | null {
   const { sources, problems } = sheetSources(c);
   const initial = sources.find(source => source.automation === input.automation);
   if (!initial) {
@@ -191,7 +193,8 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     if (!source) { if (mine === generation) { row.replaceChildren(); row.hidden = true; } return; }
     const view = await sourceView(context(c, opts, all), source, sourceLabels(c, source));
     if (mine !== generation) return;
-    const filled = sourceRow(view, input.label, action => run(action.rule), row);
+    const filled = sourceRow(view, input.label, action => run(action.rule), row,
+      input.part ?? (view.resourceLayout === 'card' ? 'actions' : 'all'));
     if (!filled) row.replaceChildren();
     if (opts.readOnly?.()) row.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input').forEach(control => { control.disabled = true; });
     if (!message.hidden) row.append(message);

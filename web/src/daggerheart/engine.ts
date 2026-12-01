@@ -586,6 +586,8 @@ export interface RestMoveModifier {
 export interface ActiveEffect extends EffectDef {
   id: string;
   source?: string;
+  /** Application-time bindings of a v2 effect (evaluated for the applying actor), read as `params`. */
+  params?: Record<string, number | boolean | string>;
   hpMaintenance?: number;
   onlineCondition?: { tokenId?: string; id: string; iconId?: string };
 }

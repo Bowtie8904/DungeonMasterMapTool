@@ -67,7 +67,7 @@ export interface ActorSnapshot {
     severeThreshold: number; traits: Record<Trait, number> };
   tracks: { hp: MarkedTrack; stress: MarkedTrack; armor: MarkedTrack; hope: { current: number; max: number } };
   /** Active effects by explicit key; `source` is the applying source instance key when known. */
-  effects: { id: string; key: string; source?: string }[];
+  effects: { id: string; key: string; source?: string; /** DM-managed: never replaced by a stacking rule. */ protected?: boolean }[];
   /** Whether the actor belongs to the connected party (for `selectTargets from: "connectedParty"`). */
   connected?: boolean;
 }

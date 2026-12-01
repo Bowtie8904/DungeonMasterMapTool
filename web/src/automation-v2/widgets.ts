@@ -2,7 +2,7 @@
 // same structure, classes and wording as the v1 sheet controls, and never look at feature names or IDs.
 
 import { el } from '../login';
-import type { ActionView, CounterView, ResourceView, RollRuleView, SourceView } from './surfaces';
+import type { ActionView, CounterView, EffectCounterView, ResourceView, RollRuleView, SourceView } from './surfaces';
 import { signed } from '../daggerheart/data';
 
 export const RESOURCE_READ_ONLY = 'Adjusting automation v2 resources is not available yet';
@@ -18,6 +18,12 @@ export function resourceField(view: ResourceView): HTMLElement {
     readOnly: true, title: RESOURCE_READ_ONLY });
   if (view.max !== undefined) input.max = String(view.max);
   return el('label', { class: 'muted', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, view.label, input);
+}
+
+/** Read-only counter of an active effect: its label and "value / dMax" (or "Inactive"). */
+export function effectCounterField(view: EffectCounterView): HTMLElement {
+  return el('span', { class: 'muted', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, view.label,
+    el('output', { ariaLabel: view.label }, view.text));
 }
 
 /** Sheet action button. It is disabled with the blocker as tooltip, and while its run is in progress. */
@@ -39,12 +45,20 @@ export function actionButton(view: ActionView, run: (view: ActionView) => Promis
 /**
  * Fills `row` (by default a new `div.row.actions`) with one v2 source: resources, free actions, limited-action
  * groups and trailing counters, in v1 order. Returns null when the source has nothing to show on the sheet.
+ * `part` `actions` omits the resources (a `resourceLayout: 'card'` source) and `resources` shows only them.
  */
 export function sourceRow(view: SourceView, label: string, run: (view: ActionView) => Promise<void>,
-  row: HTMLElement = el('div', { class: 'row actions' })): HTMLElement | null {
-  const { resources, layout } = view;
-  if (!resources.length && !layout.loose.length && !layout.groups.length && !layout.trailing.length) return null;
-  row.replaceChildren(...resources.map(resourceField), ...layout.loose.map(action => actionButton(action, run)));
+  row: HTMLElement = el('div', { class: 'row actions' }), part: 'all' | 'actions' | 'resources' = 'all'): HTMLElement | null {
+  const { layout } = view;
+  const resources = part === 'actions' ? [] : view.resources;
+  if (part === 'resources') {
+    if (!resources.length) return null;
+    row.replaceChildren(...resources.map(resourceField));
+    return row;
+  }
+  if (!resources.length && !view.effectCounters.length && !layout.loose.length && !layout.groups.length && !layout.trailing.length) return null;
+  row.replaceChildren(...resources.map(resourceField), ...view.effectCounters.map(effectCounterField),
+    ...layout.loose.map(action => actionButton(action, run)));
   for (const group of layout.groups)
     row.append(el('span', { class: 'row actions', ariaLabel: `${label} limited actions` },
       ...group.actions.map(action => actionButton(action, run)), usageCounter(group.counter)));

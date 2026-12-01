@@ -138,7 +138,17 @@
     },
     "automationPresentation": {
       "type": "object", "additionalProperties": false,
-      "properties": { "hideProseControls": { "type": "boolean" }, "spellcastDifficulty": { "type": "number" } }
+      "properties": {
+        "hideProseControls": { "type": "boolean" }, "spellcastDifficulty": { "type": "number" },
+        "effectCounters": {
+          "type": "array", "maxItems": 64,
+          "items": {
+            "type": "object", "required": ["label", "effect"], "additionalProperties": false,
+            "properties": { "label": { "$ref": "#/$defs/label" }, "effect": { "$ref": "#/$defs/label" }, "cardOnly": { "type": "boolean" } }
+          }
+        },
+        "resourceLayout": { "const": "card" }
+      }
     },
     "rulePresentation": {
       "type": "object", "additionalProperties": false,
@@ -346,7 +356,8 @@
       "type": "object", "required": ["type", "id", "valueType", "initial"], "additionalProperties": false,
       "properties": {
         "type": { "const": "state" }, "id": { "$ref": "#/$defs/id" }, "valueType": { "$ref": "#/$defs/stateType" },
-        "initial": { "$ref": "#/$defs/value" }, "reset": { "enum": ["rest", "shortRest", "longRest", "scene", "session"] }
+        "initial": { "$ref": "#/$defs/value" }, "reset": { "enum": ["rest", "shortRest", "longRest", "scene", "session"] },
+        "max": { "$ref": "#/$defs/nonnegative" }
       }
     },
     "setStateStep": {

@@ -201,7 +201,6 @@ describe('v1 inventory vocabulary', () => {
 
   it('keeps unfinished generic UI work with D and names each concrete blocker', () => {
     const remaining = everyMapping.filter(([, mapping]) => mapping.owner === 'D');
-    expect(remaining.map(([key]) => key)).toContain('EffectDef.unique');
     expect(remaining.map(([key]) => key)).toContain('RollOption.maximizeDie');
     expect(remaining.every(([, mapping]) => !mapping.converts && !!mapping.note)).toBe(true);
     expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F')).toHaveLength(9);
@@ -223,7 +222,7 @@ describe('v1 inventory vocabulary', () => {
     expect(INVENTORY['Automation.spellcastDifficulty'].note).toMatch(/D2.*not edit a posted roll/);
     expect(INVENTORY['ActionDef.costConditions'].note).toMatch(/D2/);
     expect(everyMapping.filter(([key, mapping]) => mapping.convertedBy && !key.startsWith('ActionDef.')
-      && !key.startsWith('RollOption.') && !key.startsWith('RollTrigger.') && !key.startsWith('Automation.'))).toEqual([]);
+      && !key.startsWith('RollOption.') && !key.startsWith('RollTrigger.') && !key.startsWith('Automation.') && !key.startsWith('EffectDef.'))).toEqual([]);
     expect(['RollOption.costConditions', 'RollOption.chatOnly', 'RollTrigger.chatOnly']
       .filter(key => OVERRIDES[key].convertedBy !== 'D')).toEqual([]);
     for (const key of ['RollTrigger.costConditions', 'RestBenefit.costConditions'])

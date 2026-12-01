@@ -3,19 +3,21 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { emptyCharacter } from '../daggerheart/data';
 import {
-  actionBlocker, actionCost, availableRollOptions, commitRollOptions, configuredRollOption, selectionBlocker, experienceModifier, experienceRefundResult, experienceResource,
+  actionBlocker, actionCost, addEffect, availableRollOptions, commitRollOptions, configuredRollOption, selectionBlocker, effectCounterMax, effectCounterText, experienceModifier, experienceRefundResult, experienceResource,
   rollOptionDice, rollOptionQuantityMax, runActionDetailed, withSelectedAmount,
   selectedRollBonus, type Automation as V1Automation, type RollBonus, type RollOption,
 } from '../daggerheart/engine';
-import { convertV1Catalog, withOptionTables } from './convert-v1';
+import { convertV1Catalog, convertV1Effect, withOptionTables } from './convert-v1';
 import { validateCatalog } from './validate';
 import { CatalogValidationError } from './diagnostics';
 import { sheetContext } from './dispatch';
-import { actionReport, costText, ruleBlocker, ruleCost, runAndCommit } from './surfaces';
+import { actionReport, costText, ruleBlocker, ruleCost, runAndCommit, sourceView } from './surfaces';
+import { sourceRow } from './widgets';
 import { CANCELLED, collectPassive, runRule, type RuntimeSource } from './runtime';
 import type { Category } from './schema';
 import { requestedRollTrait } from '../daggerheart/v2-sheet';
 import { rollEventContext } from './roll-event';
+import { installFakeDom } from './test-dom';
 
 const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
 
@@ -777,5 +779,202 @@ describe('D2 conversion parity', () => {
         expect(() => convertedSource('after', 'After', 'classes', { rollTriggers: [{ id: 'after', label: 'After', on: 'action',
           [field]: field === 'confirm' ? 'Sure' : field === 'keepItem' ? true : {} }] }), field).toThrow(CatalogValidationError);
     });
+  });
+});
+
+describe('D2 effect options, counters and layout conversion', () => {
+  const effectAction = (effect: Record<string, unknown>) => ({ actions: [{ id: 'apply', label: 'Apply', steps: [{ op: 'effect', effect }] }] });
+  const rejection = (build: () => unknown) => {
+    try { build(); } catch (error) {
+      if (error instanceof CatalogValidationError) return error.diagnostics[0];
+      throw error;
+    }
+    throw new Error('Expected a conversion diagnostic');
+  };
+
+  it.each([
+    [1, 4], [4, 4], [5, 6], [9, 6], [10, 8],
+  ])('derives the counter maximum like v1 effectCounterMax at level %i', async (level, max) => {
+    const counter = { value: 2, max: 4, maxByLevel: { 5: 6, 10: 8 } };
+    const source = convertedSource('surge', 'Surge', 'classes', { effectCounters: [{ label: 'Surge Die', effect: 'Surge' }],
+      ...effectAction({ name: 'Surge', kind: 'buff', counter }) });
+    const c = emptyCharacter('Counter');
+    c.level = level;
+    const apply = completed(await runRule(sheetContext(c), source, 'action-apply'));
+    const effect = apply.operations.find(operation => operation.type === 'applyEffect')!.effect as {
+      automation: { rules: { steps: { type: string; initial?: number; max?: unknown }[] }[] } };
+    expect(effect.automation.rules[0].steps[0]).toMatchObject({ type: 'state', initial: 2 });
+    const v1 = { name: 'Surge', kind: 'buff' as const, counter, id: 'e' };
+    c.effects.push(v1);
+    expect(effectCounterMax(c, v1)).toBe(max);
+    expect(effectCounterText(c, 'Surge')).toBe(`2 / d${max}`);
+  });
+
+  it('keeps the maximum off saved state and rejects a counter display for an effect the source does not define', () => {
+    const source = convertedSource('surge', 'Surge', 'classes', effectAction({ name: 'Surge', kind: 'buff', counter: { value: 1, max: 4 } }));
+    expect(JSON.stringify(source.automation)).toContain('"max":4');
+    expect(rejection(() => convertedSource('other', 'Other', 'classes',
+      { effectCounters: [{ label: 'Die', effect: 'Missing' }], ...effectAction({ name: 'Surge', kind: 'buff', counter: { value: 1, max: 4 } }) })))
+      .toMatchObject({ path: '/entries/0/automation/effectCounters/0/effect', code: 'v1-reference' });
+    expect(rejection(() => convertedSource('other', 'Other', 'classes',
+      effectAction({ name: 'Surge', kind: 'buff', counter: { value: 1, max: 4, maxByLevel: { 11: 5 } } }))))
+      .toMatchObject({ code: 'v1-level' });
+  });
+
+  it('rejects effectValue where v1 never reads it and where v1 ignores it', () => {
+    expect(rejection(() => convertedSource('inert', 'Inert', 'classes',
+      { rollOptions: [{ id: 'o', label: 'O', roll: 'damage', effectValue: true }] })))
+      .toMatchObject({ path: '/entries/0/automation/rollOptions/0/effectValue', code: 'v1-ambiguous' });
+    expect(rejection(() => convertedSource('ignored', 'Ignored', 'classes', effectAction({ name: 'Surge', kind: 'buff',
+      counter: { value: 1, max: 4 }, rollOptions: [{ id: 'o', label: 'O', roll: 'damage', effectValue: true, traitValue: 'Strength' }] }))))
+      .toMatchObject({ code: 'v1-ambiguous' });
+  });
+
+  it('adds counter value 0 for an effectValue option on an effect without a counter, as v1 does', async () => {
+    const effect = { name: 'Plain', kind: 'buff' as const, rollOptions: [{ id: 'o', label: 'O', roll: 'damage', effectValue: true }] };
+    const c = emptyCharacter('Plain');
+    c.effects.push({ ...effect, id: 'e' });
+    expect(availableRollOptions(c, ['damage'])[0].option.value).toBe(0);
+    const source = convertedSource('plain', 'Plain', 'classes', effectAction(effect));
+    const applied = completed(await runRule(sheetContext(c), source, 'action-apply'));
+    const rules = (applied.operations.find(operation => operation.type === 'applyEffect')!.effect as {
+      automation: { rules: { steps: { type: string; value?: unknown }[] }[] } }).automation.rules;
+    expect(rules[0].steps[0]).toEqual({ type: 'rollModifier', value: 0 });
+  });
+
+  it.each([
+    [1, [], 6], [4, [], 6], [5, [], 8], [7, ['Epic Poetry'], 10], [1, ['Epic Poetry'], 10],
+  ])('binds the Rally-style die for the applying actor at level %i with features %j', async (level, features, sides) => {
+    const die = { dice: '1d6', diceByLevel: { 5: '1d8' }, diceByFeature: { 'Epic Poetry': '1d10' } };
+    const source = convertedSource('rally', 'Rally', 'classes', effectAction({ name: 'Rally Die', kind: 'buff', unique: true, die,
+      rollOptions: [{ id: 'action', label: 'Spend', roll: 'action', dice: '@die' }],
+      actions: [{ id: 'stress', label: 'Clear', steps: [{ op: 'clear', resource: 'stress', amount: '@die' }] }] }));
+    const c = emptyCharacter('Bard');
+    c.level = level;
+    c.features = features.map(name => ({ source: 'Subclass', name, text: '' }));
+    const applied = completed(await runRule(sheetContext(c), source, 'action-apply'));
+    const operation = applied.operations.find(item => item.type === 'applyEffect')!;
+    expect(operation.params).toEqual({ dieCount: 1, dieSides: sides, dieBonus: 0 });
+    expect((operation.effect as { stacking: string }).stacking).toBe('replaceKey');
+    // The recipient reads the saved parameters, whoever applied the effect.
+    const recipient = emptyCharacter('Fighter');
+    recipient.level = 1;
+    const effectSource: RuntimeSource = { key: 'effect:1', kind: 'effect', id: 'Rally Die', name: 'Rally Die', category: 'classes',
+      automation: (operation.effect as unknown as { automation: RuntimeSource['automation'] }).automation,
+      params: operation.params as Record<string, number> };
+    const clear = completed(await runRule({ ...sheetContext(recipient, { sources: [effectSource] }), rollDie: () => 3 },
+      effectSource, 'action-stress'));
+    expect(clear.operations).toContainEqual(expect.objectContaining({ type: 'roll' }));
+  });
+
+  it('rejects a die without dice and "@die" outside an effect that declares one', () => {
+    expect(rejection(() => convertedSource('die', 'Die', 'classes', effectAction({ name: 'Die', kind: 'buff', die: { diceByLevel: { 5: '1d8' } } }))))
+      .toMatchObject({ path: '/entries/0/automation/actions/0/steps/0/effect/die/dice' });
+    expect(rejection(() => convertedSource('die', 'Die', 'classes',
+      effectAction({ name: 'Die', kind: 'buff', rollOptions: [{ id: 'o', label: 'O', roll: 'action', dice: '@die' }] }))))
+      .toMatchObject({ code: 'v1-dice' });
+  });
+
+  it.each([
+    [['action'], ['first']], [['reaction'], []], [['damage'], ['third']], [['action', 'damage'], ['first']],
+    [['trait:Agility', 'action'], ['first']],
+  ])('offers v1\'s first matching option of a unique effect for roll targets %j', async (targets, shown) => {
+    const rollOptions = [{ id: 'first', label: 'First', roll: 'action', value: 1 }, { id: 'second', label: 'Second', roll: 'action', value: 2 },
+      { id: 'third', label: 'Third', roll: 'damage', value: 3 }, { id: 'fourth', label: 'Fourth', roll: 'damage', value: 4 }];
+    const effect = { name: 'Boon', kind: 'buff' as const, unique: true, rollOptions };
+    const c = emptyCharacter('Unique');
+    c.effects.push({ ...effect, id: 'e' });
+    expect(availableRollOptions(c, targets).map(item => item.option.id)).toEqual(shown);
+    const source = convertedSource('boon', 'Boon', 'classes', effectAction(effect));
+    const applied = completed(await runRule(sheetContext(c), source, 'action-apply'));
+    const operation = applied.operations.find(item => item.type === 'applyEffect')!;
+    const instance: RuntimeSource = { key: 'effect:e', kind: 'effect', id: 'Boon', name: 'Boon', category: 'classes',
+      automation: (operation.effect as unknown as { automation: RuntimeSource['automation'] }).automation };
+    const roll = { ...rollEventContext({ kind: targets.includes('damage') ? 'damage' : 'action', tags: targets }) };
+    const ids: string[] = [];
+    for (const rule of instance.automation.rules) {
+      const result = await runRule(sheetContext(c, { sources: [instance] }), instance, rule.id, { roll });
+      if (result.status === 'completed') ids.push(rule.id.replace('option-', ''));
+    }
+    expect(ids).toEqual(shown);
+  });
+
+  it('converts classResourceOnly to a card resource layout and shows the effect counter on the card', async () => {
+    const source = convertedSource('class', 'Class', 'classes', { classResourceOnly: true,
+      resources: [{ id: 'circle', label: 'Circle', initial: 0 }],
+      effectCounters: [{ label: 'Die', effect: 'Surge', cardOnly: true }], ...effectAction({ name: 'Surge', kind: 'buff', counter: { value: 1, max: 4 } }) });
+    expect(source.automation.presentation).toEqual({ resourceLayout: 'card', effectCounters: [{ label: 'Die', effect: 'Surge', cardOnly: true }] });
+    const c = emptyCharacter('Card');
+    installFakeDom();
+    const view = await sourceView(sheetContext(c, { sources: [source] }), source, { actor: 'Card' });
+    expect(view.effectCounters).toEqual([{ label: 'Die', text: 'Inactive', cardOnly: true }]);
+    expect(view.resourceLayout).toBe('card');
+    expect((sourceRow(view, 'Class', async () => undefined, undefined, 'resources') as unknown as { text(): string }).text()).toContain('Circle');
+    expect((sourceRow(view, 'Class', async () => undefined, undefined, 'actions') as unknown as { text(): string }).text()).not.toContain('Circle');
+    expect(rejection(() => convertedSource('x', 'X', 'classes', { classResourceOnly: 'yes' }))).toMatchObject({ code: 'v1-shape' });
+  });
+});
+
+describe('D2 effect stacking follows the v1 path that applies the effect', () => {
+  const boon = (extra: Record<string, unknown> = {}) => ({ name: 'Boon', kind: 'buff' as const, ...extra });
+  /** A source whose only rule applies the converted effect, as a converted action step would. */
+  const applier = (key: string, effect: ReturnType<typeof convertV1Effect>): RuntimeSource => ({
+    key, kind: 'feature', id: key, name: key, category: 'classes',
+    automation: { rules: [{ id: 'apply', trigger: { type: 'action' }, label: 'Apply', steps: [{ type: 'applyEffect', effect }] }] } });
+  const removed = async (c: ReturnType<typeof emptyCharacter>, source: RuntimeSource) => {
+    const result = completed(await runRule(sheetContext(c, { sources: [source] }), source, 'apply'));
+    return result.operations.filter(operation => operation.type === 'removeEffect').map(operation => operation.id);
+  };
+
+  it.each([[{}], [{ unique: true }]])('maps browser self actions to replaceKey whatever unique is (%j)', extra => {
+    expect(convertV1Effect(boon(extra), false).stacking).toBe('replaceKey');
+  });
+
+  it('maps host-run actions to replaceKey only for unique effects', () => {
+    expect(convertV1Effect(boon({ unique: true }), true).stacking).toBe('replaceKey');
+    expect(convertV1Effect(boon(), true).stacking).toBe('replaceSource');
+  });
+
+  it('keeps host-run action shapes on the host rules in a converted source', () => {
+    const effect = (id: string, extra: Record<string, unknown>) => ({ id, label: id, ...extra,
+      steps: [{ op: 'effect', effect: boon() }] });
+    const stacking = (action: Record<string, unknown>) => {
+      const source = convertedSource('host', 'Host', 'classes', { actions: [action] });
+      const step = source.automation.rules[0].steps.find(item => item.type === 'applyEffect');
+      return (step as { effect: { stacking: string } }).effect.stacking;
+    };
+    expect(stacking(effect('self', {}))).toBe('replaceKey');
+    for (const shape of [{ target: 'allActors' }, { chatBenefits: [] }, { check: {} }])
+      expect(() => stacking(effect('host', shape))).toThrow(CatalogValidationError);
+  });
+
+  it('replaces a same-named effect from another source for a browser self action, as addEffect does', async () => {
+    const c = emptyCharacter('Browser');
+    c.effects.push({ id: 'old', name: 'Boon', kind: 'buff', source: 'Other source' });
+    const legacy = emptyCharacter('Legacy');
+    addEffect(legacy, { name: 'Boon', kind: 'buff' }, 'Other source');
+    addEffect(legacy, { name: 'Boon', kind: 'buff' }, 'This source');
+    expect(legacy.effects.map(effect => effect.source)).toEqual(['This source']);
+    expect(await removed(c, applier('this', convertV1Effect(boon(), false)))).toEqual(['old']);
+  });
+
+  it('keeps another source\'s same-named effect for a host-run action unless the effect is unique', async () => {
+    const c = emptyCharacter('Host');
+    c.effects.push({ id: 'theirs', name: 'Boon', kind: 'buff', sourceKey: 'other' }, { id: 'mine', name: 'Boon', kind: 'buff', sourceKey: 'this' });
+    expect(await removed(c, applier('this', convertV1Effect(boon(), true)))).toEqual(['mine']);
+    expect((await removed(c, applier('this', convertV1Effect(boon({ unique: true }), true)))).sort()).toEqual(['mine', 'theirs']);
+  });
+
+  it('never replaces a DM-managed effect, on either path', async () => {
+    const legacy = emptyCharacter('Legacy');
+    legacy.effects.push({ id: 'dm', name: 'Boon', kind: 'buff', dmManaged: true });
+    addEffect(legacy, { name: 'Boon', kind: 'buff' }, 'Feature');
+    expect(legacy.effects.map(effect => effect.id).includes('dm')).toBe(true);
+    expect(legacy.effects).toHaveLength(2);
+    for (const hostRun of [false, true]) {
+      const c = emptyCharacter('Managed');
+      c.effects.push({ id: 'dm', name: 'Boon', kind: 'buff', dmManaged: true, sourceKey: 'this' });
+      expect(await removed(c, applier('this', convertV1Effect(boon({ unique: true }), hostRun)))).toEqual([]);
+    }
   });
 });

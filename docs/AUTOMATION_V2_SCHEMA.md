@@ -132,7 +132,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `resource {id, label, initial, max?}` | Declare a numeric local pool with minimum zero. |
 | `resource {reset?, loss?, group?, groupMax?, cardOnly?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. |
 | `counter {id, max, per}` / `use {counter}` | Declare and consume a shared use limit. `per` is `rest`, `shortRest`, `longRest`, `scene` or `session`. A long rest satisfies short-rest/rest limits; scene limits also reset on rests/new sessions; session limits only on new sessions. Reconnects reset nothing. |
-| `state {id, valueType, initial, reset?}` / `setState {state, value}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). |
+| `state {id, valueType, initial, reset?, max?}` / `setState {state, value}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). |
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
 | `grant {stat, amount, lifetime}` | Capacity/stat grant. `lifetime: "source"` is passive and reversed on removal; `"permanent"` is an explicit non-passive grant. This declares intent, not a new persistence implementation. |
 | `spend {resource, amount, preview?}` | Pay a nonnegative cost: mark HP/Stress/Armor; subtract Hope/custom points. Unpayable costs fail, never clamp to a partial payment. Optional `preview` is a nonnegative number or expression that roll-option row text shows instead of `amount` (availability checks, combined-cost blocking and payment always use `amount`); v1 converts a roll option's `costConditions` with it because the v1 row keeps previewing the unconditioned base cost. Only a top-level spend of a before-roll rule honors it, so validation rejects it anywhere else (diagnostic code `preview`); a negative preview value shows as 0. v1 rolls an option table once after the send; v2 rolls it while staging, and the roll dialog replays the first faces of every staged option on any re-stage, so a retry never produces a new outcome. Table options are blocked inside requested rolls without rolling. |
@@ -518,7 +518,10 @@ options, exactly one selection, an optional literal/expression default, optional
 and an optional accessible label. Controls appear beside the checkbox and bind before preview/staging,
 without another dialog. Other inline placements are rejected. Honors include
 `presentation.hidden` (including hidden automatic rules), `presentation.confirm`,
-`presentation.cardOnly`, `presentation.hideProseControls`, trigger visibility/timing/section/default
+`presentation.cardOnly`, `presentation.hideProseControls`, `presentation.resourceLayout: "card"` (resources stay in the
+header and on the compact source card but leave the action row), `presentation.effectCounters` (read-only
+"value / dMax" or "Inactive" of the first active effect with that name, from its number state `counter` and the state
+step's derived, never-saved `max`), trigger visibility/timing/section/default
 activation, and the documented `texts` fields. Before-roll `presentation.selectionGroup` blocks
 mutually exclusive selections across v1/v2 rows. Before-roll `presentation.optionValue` optionally
 specifies the numeric row preview independently of the mechanically evaluated modifier (v1 alternative
