@@ -2920,7 +2920,10 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   /** The trait that replaces the roll's own: a v1 chooseTrait option's choice, else the first selected v2 option's `rollTrait`. */
   const chosenRollTrait = (): TraitName | undefined => {
     const index = options.findIndex((s, i) => checked.has(i) && s.option.chooseTrait);
-    return index >= 0 ? traitChoices.get(index) : v2Panel?.rollTrait() as TraitName | undefined;
+    const modern = v2Panel?.rollTrait();
+    // Source order decides which selected option swaps the trait, whether it is a v1 or a v2 option; a tie goes to v1.
+    if (index >= 0 && (!modern || rollOptionSourceIndex(c, currentTargets(), options[index]) <= modern.rank)) return traitChoices.get(index);
+    return modern?.trait as TraitName | undefined;
   };
   const currentTrait = () => {
     const chosen = chosenRollTrait();
@@ -2983,8 +2986,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const blocker = () => {
     try { selected(); } catch (e) { return (e as Error).message; }
     if (combos() > 1) return 'Choose only one Combo Strike cost';
-    const v2Blocker = v2Panel?.blocker(selected().flatMap(selection => selection.option.exclusive ?? []),
-      !weapon && exp.value !== '');
+    const v2Blocker = v2Panel?.blocker(selected().flatMap(selection => selection.option.exclusive ?? []));
     if (v2Blocker) return v2Blocker;
     if (weapon && damagePool(c, weapon, v2Pools())?.dropLowest && !supportsKeptDice?.()) return 'This host does not support kept damage dice. Update the host to use this weapon feature.';
     if (selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow) && !supportsDruidAutomation?.()) return 'Update the host to use damage-die rerolls.';
@@ -3230,7 +3232,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       }
       let staged: V2RollStage | undefined;
       if (panel) {
-        const result = await panel.stage(!weapon && exp.value !== '');
+        const result = await panel.stage();
         if (typeof result === 'string') { error.textContent = result; return; }
         staged = result;
         const changed = blocker();

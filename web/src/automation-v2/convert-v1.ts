@@ -104,8 +104,12 @@ function declaresEffectCounter(value: unknown, name: string): boolean {
   return value.name === name && isObject(value.counter) || Object.values(value).some(item => declaresEffectCounter(item, name));
 }
 
+/** A row blocker: a leading `require` step ordered by where v1's `actionBlocker` checks it. */
+interface Gate { rank: number; step: Step }
+
 class SourceConverter {
   private readonly resources = new Set<string>();
+  private readonly resourceLabels = new Map<string, string>();
   private readonly counters: Step[] = [];
   private readonly ids = new Set<string>();
   private sourceLimit = false;
@@ -166,6 +170,7 @@ class SourceConverter {
         if ([...this.resources].some(existing => existing.toLowerCase() === id.toLowerCase()))
           reject(`${at}/id`, 'v1-ambiguous', `Duplicate or case-ambiguous resource "${id}"`);
         this.resources.add(id);
+        this.resourceLabels.set(id, text(definition.label, `${at}/label`));
         return { definition, id, at };
       });
       const steps: Step[] = definitions.map(({ definition, id, at }) => {
@@ -442,8 +447,8 @@ class SourceConverter {
    * Spellcast dice), and rest or downtime `timing`. Those become leading `require` steps, the row's availability checks
    * (surfaces `ruleBlocker`), in v1's order, and a failing one shows the row disabled with its message.
    */
-  private rollRowBlockers(input: LegacyObject, path: string, kind: 'option' | 'trigger'): Step[] {
-    const blockers: Step[] = [];
+  private rollRowBlockers(input: LegacyObject, path: string, kind: 'option' | 'trigger'): Gate[] {
+    const blockers: Gate[] = [];
     if (input.chatOnly !== undefined) flag(input.chatOnly, `${path}/chatOnly`);
     // v1 reads hopeDice only in the sheet action button, so it is a documented no-op on roll options and triggers.
     if (input.hopeDice !== undefined) {
@@ -474,28 +479,33 @@ class SourceConverter {
         amount ??= { resource, min: 1, path: `${at}/resource` };
       }
       if (amount && amount.min > 0)
-        blockers.push({ type: 'require', when: formula(`(${expression(this.available(amount.resource, amount.path))}) >= ${amount.min}`),
-          unavailable: `Not enough ${amount.resource}` });
+        blockers.push({ rank: 10, step: { type: 'require', when: formula(`(${expression(this.available(amount.resource, amount.path))}) >= ${amount.min}`),
+          unavailable: `Not enough ${amount.resource}` } });
       if (input.actionRoll !== undefined) {
         const at = `${path}/actionRoll`;
         const spec = object(input.actionRoll, at, ['trait', 'attack', 'reaction', 'difficulty']);
         const spellcast = spec.trait !== undefined && oneOf(spec.trait, ROLL_TRAITS, `${at}/trait`) === 'spellcast';
         for (const key of ['attack', 'reaction'] as const) if (spec[key] !== undefined) flag(spec[key], `${at}/${key}`);
         if (spec.difficulty !== undefined) numeric(spec.difficulty, `${at}/difficulty`);
-        if (spellcast) blockers.push({ type: 'require', when: formula('actor.hasSpellcast'), unavailable: 'No Spellcast trait is available' });
+        if (spellcast) blockers.push({ rank: 70, step: { type: 'require', when: formula('actor.hasSpellcast'), unavailable: 'No Spellcast trait is available' } });
       }
       if (input.sendRoll !== undefined) {
         // v1 never sends a roll option's sendRoll (the host reads sendRoll only from actions and roll triggers), but its blocker
         // still asks for a positive Spellcast trait when the dice count @spellcast.
-        const roll = this.sendRoll(input.sendRoll, `${path}/sendRoll`);
-        if (roll.minimumCount !== undefined)
-          blockers.push({ type: 'require', when: formula('actor.base.spellcast >= 1'), unavailable: roll.unavailable! });
+        // Nothing sends it, so any dice text v1 accepts is accepted here; only the @spellcast blocker is read.
+        const at = `${path}/sendRoll`;
+        const roll = object(input.sendRoll, at, ['dice', 'base', 'label']);
+        const dice = text(roll.dice, `${at}/dice`);
+        text(roll.label, `${at}/label`);
+        if (roll.base !== undefined) oneOf(roll.base, ['evasion'], `${at}/base`);
+        if (dice.includes('@spellcast'))
+          blockers.push({ rank: 80, step: { type: 'require', when: formula('actor.base.spellcast >= 1'), unavailable: 'Requires a positive Spellcast trait to roll dice' } });
       }
     }
     // v1's actionBlocker exempts `ancestryChoice` from the rest/downtime block, but roll options and triggers do not accept
     // that field (it is rejected as unsupported), so that exemption can never apply here.
     if (input.timing !== undefined && oneOf(input.timing, ['action', 'downtime', 'rest'], `${path}/timing`) !== 'action')
-      blockers.push({ type: 'require', when: false, unavailable: 'Choose this move in the rest dialog' });
+      blockers.push({ rank: 90, step: { type: 'require', when: false, unavailable: 'Choose this move in the rest dialog' } });
     return blockers;
   }
 
@@ -574,27 +584,48 @@ class SourceConverter {
     this.counters.push({ type: 'counter', id, max, per: oneOf(input.per, WINDOWS, `${path}/per`) });
   }
 
-  private gates(input: LegacyObject, path: string): string[] {
+  /**
+   * v1 gates, split by what v1 does when one fails. Where v1 filters the row out (a modifier, and the fields each of
+   * `availableRollOptions`, `triggerApplies` and the sheet's action row filter) it is a rule condition and the row is hidden.
+   * Where only `actionBlocker` checks it, v1 shows the row disabled with a message, so it is a ranked blocker (the rank is the
+   * position of its check in `actionBlocker`) that becomes a leading `require` step.
+   */
+  private gates(input: LegacyObject, path: string, kind: 'modifier' | 'action' | 'option' | 'trigger'): { conditions: string[]; blockers: Gate[] } {
     const conditions: string[] = [];
-    for (const [key, fn, negate] of [
-      ['requiresFeature', 'hasFeature', false], ['excludesFeature', 'hasFeature', true],
-      ['requiresEffect', 'hasEffect', false], ['excludesEffect', 'hasEffect', true],
+    const blockers: Gate[] = [];
+    const disabled: readonly string[] = kind === 'action' ? ['loadoutDomain', 'requiresZeroHope', 'minimumHope', 'excludesFeature',
+      'requiresEffect', 'excludesEffect', 'requiresResource', 'resourceEmpty']
+      : kind === 'option' ? ['requiresZeroHope', 'minimumHope']
+      : kind === 'trigger' ? ['requiresZeroHope', 'minimumHope', 'requiresFeature', 'excludesFeature', 'excludesEffect'] : [];
+    const gate = (key: string, rank: number, when: string, unavailable: string) => {
+      if (disabled.includes(key)) blockers.push({ rank, step: { type: 'require', when: formula(when), unavailable } });
+      else conditions.push(when);
+    };
+    for (const [key, fn, negate, rank, message] of [
+      ['requiresFeature', 'hasFeature', false, 50, 'Required feature is not available'],
+      ['excludesFeature', 'hasFeature', true, 60, 'This option has been replaced by another feature'],
+      ['requiresEffect', 'hasEffect', false, 100, 'Required effect is not active'],
+      ['excludesEffect', 'hasEffect', true, 110, 'Effect is already active'],
     ] as const) if (input[key] !== undefined)
-      conditions.push(`${negate ? '!' : ''}${fn}(${JSON.stringify(text(input[key], pointer(path, key)))})`);
+      gate(key, rank, `${negate ? '!' : ''}${fn}(${JSON.stringify(text(input[key], pointer(path, key)))})`, message);
     for (const key of ['requiresResource', 'resourceEmpty'] as const) if (input[key] !== undefined) {
       const id = this.customResource(input[key], pointer(path, key));
-      conditions.push(`resources[${JSON.stringify(id)}] ${key === 'requiresResource' ? '>' : '=='} 0`);
+      const label = this.resourceLabels.get(id) ?? id;
+      gate(key, key === 'requiresResource' ? 120 : 130, `resources[${JSON.stringify(id)}] ${key === 'requiresResource' ? '>' : '=='} 0`,
+        key === 'requiresResource' ? `Requires ${label}` : `Only while ${label} is empty`);
     }
-    if (input.minimumHope !== undefined) conditions.push(`actor.tracks.hope.current >= ${numeric(input.minimumHope, `${path}/minimumHope`)}`);
+    if (input.minimumHope !== undefined)
+      gate('minimumHope', 40, `actor.tracks.hope.current >= ${numeric(input.minimumHope, `${path}/minimumHope`)}`, 'Not enough Hope');
     if (input.requiresZeroHope !== undefined && flag(input.requiresZeroHope, `${path}/requiresZeroHope`))
-      conditions.push('actor.tracks.hope.current == 0');
+      gate('requiresZeroHope', 30, 'actor.tracks.hope.current == 0', 'Requires zero Hope');
     if (input.loadoutDomain !== undefined) {
-      const gate = object(input.loadoutDomain, `${path}/loadoutDomain`, ['domain', 'min']);
-      const min = numeric(gate.min, `${path}/loadoutDomain/min`);
+      const domain = object(input.loadoutDomain, `${path}/loadoutDomain`, ['domain', 'min']);
+      const min = numeric(domain.min, `${path}/loadoutDomain/min`);
       if (!Number.isInteger(min) || min < 0) reject(`${path}/loadoutDomain/min`, 'v1-bounds', 'Domain count must be a nonnegative integer');
-      conditions.push(`loadoutCount(${JSON.stringify(text(gate.domain, `${path}/loadoutDomain/domain`))}) >= ${min}`);
+      gate('loadoutDomain', 20, `loadoutCount(${JSON.stringify(text(domain.domain, `${path}/loadoutDomain/domain`))}) >= ${min}`,
+        'Requires more matching domain cards in the active loadout');
     }
-    return conditions;
+    return { conditions, blockers };
   }
 
   private rollTarget(value: unknown, path: string): RollTarget {
@@ -614,7 +645,7 @@ class SourceConverter {
     if ((input.stat === undefined) === (input.roll === undefined)) reject(path, 'v1-ambiguous', 'A modifier must select exactly one of stat or roll');
     if (input.consume !== undefined && flag(input.consume, `${path}/consume`))
       reject(`${path}/consume`, 'v1-unsupported', 'Consumable/prepared modifiers require their selection and expiration workflow');
-    const gates = this.gates(input, path);
+    const gates = this.gates(input, path, 'modifier').conditions;
     if (input.hopeMin !== undefined) gates.push(`actor.tracks.hope.current >= ${numeric(input.hopeMin, `${path}/hopeMin`)}`);
     if (input.requiresArmor !== undefined && flag(input.requiresArmor, `${path}/requiresArmor`))
       gates.push('equipped("armor")');
@@ -838,7 +869,7 @@ class SourceConverter {
         reject(pointer(path, key), 'v1-ambiguous', `${key} is only read by roll options and triggers; v1 actions ignore it, so remove it`);
     if (kind === 'option' && input.table !== undefined && !optionTables)
       reject(`${path}/table`, 'v1-unsupported', 'v1 rolls a roll option table once after a successful send; v2 must roll it inside the post-send commit path (subtask F1) and reveal nothing before the send, so conversion rejects it until then');
-    const rowBlockers = kind === 'action' ? [] : this.rollRowBlockers(input, path, kind);
+    const rowBlockers: Gate[] = kind === 'action' ? [] : this.rollRowBlockers(input, path, kind);
     this.hostRun = kind === 'action' && (input.target !== undefined || input.check !== undefined
       || input.chatBenefits !== undefined && input.actionRoll === undefined);
     const legacyId = identifier(input.id, `${path}/id`);
@@ -846,7 +877,7 @@ class SourceConverter {
     if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its action/option/trigger namespace in v2');
     if (this.ids.has(id)) reject(`${path}/id`, 'v1-ambiguous', `Duplicate ${kind} ID "${legacyId}", including conditional entries`);
     this.ids.add(id);
-    const gates = this.gates(input, path);
+    const { conditions: gates, blockers: gateBlockers } = this.gates(input, path, kind);
     let trigger: Trigger;
     if (kind === 'action') trigger = { type: 'action',
       timing: input.timing === undefined ? 'action' : oneOf(input.timing, ['action', 'downtime', 'rest'], `${path}/timing`),
@@ -888,7 +919,7 @@ class SourceConverter {
         gates.push('event.roll.magic');
       }
     }
-    const rule: Rule = { id, label: text(input.label, `${path}/label`), trigger, steps: [...rowBlockers] };
+    const rule: Rule = { id, label: text(input.label, `${path}/label`), trigger, steps: [...rowBlockers, ...gateBlockers].sort((a, b) => a.rank - b.rank).map(item => item.step) };
     if (input.description !== undefined) rule.description = text(input.description, `${path}/description`, true);
     if (input.texts !== undefined) rule.texts = texts(input.texts, `${path}/texts`);
     const selectedAmount = kind === 'action' && input.selectAmount !== undefined;

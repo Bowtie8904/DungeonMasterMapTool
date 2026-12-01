@@ -735,7 +735,8 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   if (blockerBefore) return { status: 'blocked', message: blockerBefore };
   const confirm = async () => !rule.presentation?.confirm || !options.confirm
     || await options.confirm(formatText(rule.presentation.confirm, textVars(source, rule, labels)));
-  const amountFirst = rule.steps[0]?.type === 'requestAmount' && !rule.steps[0].inline;
+  const first = rule.steps.find(step => step.type !== 'require');
+  const amountFirst = first?.type === 'requestAmount' && !first.inline;
   if (!amountFirst && !await confirm()) return { status: 'cancelled' };
   let confirmed = !amountFirst;
   const interactions = amountFirst ? { ...ctx.interactions, requestAmount: async (request: import('./runtime').AmountRequest) => {

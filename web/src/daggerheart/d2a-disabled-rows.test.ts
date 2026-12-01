@@ -159,7 +159,10 @@ describe('D2-a disabled roll option rows', () => {
     reject({ resourceRoll: { resource: 'hope', sides: 1 } });
     reject({ resourceRoll: { resource: 'mana', sides: 6 } });
     reject({ actionRoll: { trait: 'nope' } });
-    reject({ sendRoll: { dice: 'not dice', label: 'X' } });
+    reject({ sendRoll: { dice: '2d6' } });
+    // Nothing sends an option's sendRoll, so any dice text is accepted.
+    expect(() => converted(withOption({ sendRoll: { dice: '2d6+1', label: 'X' } }))).not.toThrow();
+    expect(() => converted(withOption({ sendRoll: { dice: 'not dice', label: 'X' } }))).not.toThrow();
     reject({ timing: 'later' });
   });
 

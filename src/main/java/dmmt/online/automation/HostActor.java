@@ -13,7 +13,7 @@ import java.util.function.Supplier;
  * by the caller and read lazily one value at a time, so a passive modifier can read another derived stat without
  * computing every stat (task P3 computes them).
  */
-public record HostActor(String id, String name, double level, double tier, double baseProficiency, double baseSpellcast,
+public record HostActor(String id, String name, double level, double tier, boolean hasSpellcast, double baseProficiency, double baseSpellcast,
                         Map<String, Double> baseTraits, Stats stats, Track hp, Track stress, Track armor,
                         double hopeCurrent, double hopeMax) {
     /** Trait names in schema order. */
@@ -67,6 +67,7 @@ public record HostActor(String id, String name, double level, double tier, doubl
         out.put("name", name);
         out.put("level", level);
         out.put("tier", tier);
+        out.put("hasSpellcast", hasSpellcast);
         out.put("base", HostValues.record(base));
         out.put("stats", HostValues.lazy(derived));
         out.put("tracks", HostValues.record(tracks));
@@ -103,7 +104,7 @@ public record HostActor(String id, String name, double level, double tier, doubl
         Map<String, Double> traits = new LinkedHashMap<>();
         for (String trait : TRAITS) traits.put(trait, baseTrait(sheet, trait));
         double level = number(sheet, "level");
-        return new HostActor(id, SheetQueries.text(sheet.get("name"), "name"), level, tierOf(level),
+        return new HostActor(id, SheetQueries.text(sheet.get("name"), "name"), level, tierOf(level), spellcast != null,
                 number(sheet.path("proficiency"), "proficiency.on", "on"), spellcast == null ? 0 : baseTrait(sheet, spellcast),
                 traits, stats, track(sheet, "hp"), track(sheet, "stress"), track(sheet, "armorTrack"),
                 number(sheet.path("hope"), "hope.on", "on"), number(sheet.path("hope"), "hope.slots", "slots"));
