@@ -249,7 +249,8 @@ export async function ruleCost(ctx: RuntimeContext, source: RuntimeSource, rule:
     const options = { trigger: rule.trigger, lets, event };
     const pool = await resolvePool(ctx, source, step.resource, options);
     const shown = basis === 'preview' && step.preview !== undefined ? step.preview : step.amount;
-    const amount = typeof shown === 'number' ? shown : number(await probe(ctx, source, shown, options));
+    const probed = typeof shown === 'number' ? shown : number(await probe(ctx, source, shown, options));
+    const amount = shown === step.preview && probed !== undefined ? Math.max(0, probed) : probed;
     if (!pool || amount === undefined) throw new Error(`Could not determine the cost of ${rule.label ?? rule.id}`);
     const existing = parts.find(part => samePool(part.pool, pool));
     if (existing) existing.amount += amount;
@@ -458,7 +459,8 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
   const displayValue = rule.presentation?.optionValue === undefined ? value
     : number(await probe(ctx, source, rule.presentation.optionValue, { trigger, event })) ?? 0;
   const cost = await ruleCost(ctx, source, rule, event);
-  const costLabel = costText(await ruleCost(ctx, source, rule, event, [], 'preview'));
+  const costLabel = costText(rule.steps.some(step => step.type === 'spend' && step.preview !== undefined)
+    ? await ruleCost(ctx, source, rule, event, [], 'preview') : cost);
   const declared = declarations(source.automation).counters;
   const use = rule.steps.find((step): step is Extract<Step, { type: 'use' }> => step.type === 'use');
   const counterStep = use && declared.find(step => step.id === use.counter);

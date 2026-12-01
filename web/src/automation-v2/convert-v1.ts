@@ -398,6 +398,8 @@ class SourceConverter {
    */
   private inertRollFields(input: LegacyObject, path: string, kind: 'option' | 'trigger'): void {
     if (input.chatOnly !== undefined) flag(input.chatOnly, `${path}/chatOnly`);
+    // v1's actionBlocker exempts `ancestryChoice` from the rest/downtime block, but roll options and triggers do not accept
+    // that field (it is rejected as unsupported), so that exemption can never apply here and the combination stays rejected.
     if (input.timing !== undefined && oneOf(input.timing, ['action', 'downtime', 'rest'], `${path}/timing`) !== 'action')
       reject(`${path}/timing`, 'v1-unsupported', `v1 blocks a roll ${kind} with downtime or rest timing ("Choose this move in the rest dialog"); remove the field or the ${kind}`);
     if (kind !== 'option') return;

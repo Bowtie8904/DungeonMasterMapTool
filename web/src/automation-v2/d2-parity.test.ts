@@ -8,6 +8,7 @@ import {
   selectedRollBonus, type Automation as V1Automation, type RollBonus, type RollOption,
 } from '../daggerheart/engine';
 import { convertV1Catalog } from './convert-v1';
+import { validateCatalog } from './validate';
 import { CatalogValidationError } from './diagnostics';
 import { sheetContext } from './dispatch';
 import { actionReport, costText, ruleBlocker, ruleCost, runAndCommit } from './surfaces';
@@ -740,6 +741,26 @@ describe('D2 conversion parity', () => {
       try { convertedSource('blocked', 'Blocked', 'classes', auto as unknown as Record<string, unknown>); expect.unreachable(); } catch (error) {
         expect((error as CatalogValidationError).diagnostics[0].path).toMatch(message);
       }
+    });
+
+    it('honors spend.preview only on top-level before-roll option spends and never previews a negative cost', async () => {
+      const catalogWith = (auto: Record<string, unknown>) => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1,
+        category: 'classes', label: 'classes', entries: [{ id: 'p', name: 'P', automation: auto }] });
+      const action = catalogWith({ actions: [{ id: 'use', label: 'Use', cost: { hope: 1 } }] });
+      const rules = (action.entries[0].automation as { rules: Array<{ steps: Array<Record<string, unknown>> }> }).rules;
+      rules[0].steps.find(step => step.type === 'spend')!.preview = 2;
+      try { validateCatalog(action); expect.unreachable(); } catch (error) {
+        expect((error as CatalogValidationError).diagnostics[0]).toMatchObject({ code: 'preview', path: expect.stringMatching(/\/preview$/) });
+      }
+      const option = catalogWith({ rollOptions: [{ id: 'o', label: 'O', roll: 'action', cost: { hope: 1 },
+        costConditions: [{ markedHp: 1, cost: { hope: 2 } }] }] });
+      expect(() => validateCatalog(option)).not.toThrow();
+      const source = convertedSource('neg', 'Neg', 'classes', { rollOptions: [{ id: 'o', label: 'O', roll: 'action', cost: { hope: 1 },
+        costConditions: [{ markedHp: 1, cost: { hope: 2 } }] }] });
+      const rule = structuredClone(source.automation.rules[0]);
+      for (const step of rule.steps) if (step.type === 'spend') step.preview = -4;
+      const c = emptyCharacter('Parity');
+      expect(costText(await ruleCost(sheetContext(c), source, rule, optionEvent, [], 'preview'))).toBe('');
     });
 
     it('leaves the G2-owned roll trigger action fields unconverted', () => {

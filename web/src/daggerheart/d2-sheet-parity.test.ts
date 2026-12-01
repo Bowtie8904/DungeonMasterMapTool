@@ -1077,4 +1077,128 @@ describe('D2 real sheet and dialog parity', () => {
     expect((transcripts[0] as { net: number[] }).net).toEqual(random ? [0, 2] : [1, 0]);
     expect(transcripts[1]).toEqual(transcripts[0]);
   });
+
+  describe('option tables are fixed per roll attempt', () => {
+    const table = { dice: '1d2', outcomes: [
+      { min: 1, text: 'Calm', steps: [{ op: 'gain', resource: 'hope', amount: 1 }] },
+      { min: 2, text: 'Storm', steps: [{ op: 'mark', resource: 'stress', amount: 2 }] }] };
+    /** Alternates the platform random source between the lowest and highest face on every call. */
+    const alternating = (startHigh = false) => {
+      let calls = startHigh ? 1 : 0;
+      return vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView>(array: T) => {
+        (array as unknown as Uint32Array)[0] = calls++ % 2 ? 0xffffffff : 0;
+        return array;
+      });
+    };
+    const open = async (auto: Automation, tweak?: (c: ReturnType<typeof emptyCharacter>) => void) => {
+      const { body } = installFakeDom();
+      const c = character(auto, 2);
+      if (tweak) { tweak(c); expect(syncAutomationState(c)).toBeUndefined(); }
+      c.hope.slots = 6;
+      c.stress.slots = 6;
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      return { ui, dialog };
+    };
+
+    it('replays the first table result after a declined commit', async () => {
+      const secure = alternating();
+      const { ui, dialog } = await open({ rollOptions: [{ id: 'omen', label: 'Omen', roll: 'action', value: 1, table }] } as unknown as Automation);
+      ui.commit.mockResolvedValueOnce(false);
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(ui.rolls).toEqual([]);
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(ui.rolls).toHaveLength(1);
+      const outcomes = ui.commit.mock.calls.map(call => call[0].runs[0].result.operations.find(op => op.type === 'table')?.outcome);
+      expect(outcomes).toHaveLength(2);
+      expect(outcomes[1]).toBe(outcomes[0]);
+      secure.mockRestore();
+    });
+
+    it('replays a failing table outcome instead of letting a retry roll again', async () => {
+      const secure = alternating(true);
+      const { ui, dialog } = await open({ rollOptions: [{ id: 'omen', label: 'Omen', roll: 'action', value: 1, table }] } as unknown as Automation,
+        c => {
+          // The high face's steps cannot be paid (unpayable at staging, while the low-face availability dry run still passes); a
+          // retry must not get a second chance at the low face.
+          const step = (c.features[0].automation as unknown as { rules: Array<{ steps: Array<{ type: string }> }> }).rules[0].steps
+            .find(item => item.type === 'table') as unknown as
+            { outcomes: Array<{ steps: unknown[] }> };
+          step.outcomes[1].steps.push({ type: 'spend', resource: { track: 'hope' }, amount: 99 });
+        });
+      const texts: string[] = [];
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await dialog.buttons('Roll to chat')[0].click();
+        await settle();
+        texts.push(dialog.text());
+      }
+      expect(ui.rolls).toEqual([]);
+      expect(texts[0]).toContain('Could not use');
+      expect(texts[1]).toBe(texts[0]);
+      expect(texts[2]).toBe(texts[0]);
+      secure.mockRestore();
+    });
+
+    it('blocks a table option inside a requested roll before rolling it', async () => {
+      const secure = alternating();
+      const { body } = installFakeDom();
+      const c = character({ actions: [{ id: 'cast', label: 'Cast Ward', actionRoll: { trait: 'Instinct' } }] }, 2);
+      c.features.push({ source: 'Class', name: 'Omen', text: '', automation: converted({ rollOptions: [{ id: 'omen',
+        label: 'Omen', roll: 'action', value: 1, table }] } as unknown as Automation) });
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      void ui.root.buttons('Cast Ward')[0].click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Omen'))!;
+      await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      const rolled = secure.mock.calls.length;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await dialog.buttons('Roll to chat')[0].click();
+        await settle();
+        expect(dialog.text()).toContain('changes state inside a requested roll');
+      }
+      expect(secure.mock.calls.length).toBe(rolled);
+      expect(ui.rolls).toEqual([]);
+      expect(ui.commit).not.toHaveBeenCalled();
+      secure.mockRestore();
+    });
+  });
+
+  it('sums two selected conditioned options like v1 and blocks on the conditioned total', async () => {
+    const one = (id: string): Automation => ({ rollOptions: [{ id, label: id, roll: 'action', value: 1, cost: { hope: 1 },
+      costConditions: [{ markedHp: 1, cost: { hope: 3 } }] }] });
+    const blockers: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character(one('first'), version);
+      c.features.push({ source: 'Class', name: 'Other', text: '', automation: version === 1 ? one('second') : converted(one('second')) });
+      c.hope.on = 5;
+      c.hp.slots = 6;
+      c.hp.on = 1;
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const rows = dialog.querySelectorAll('div.dh-roll-option-row');
+      expect(rows).toHaveLength(2);
+      for (const row of rows) await row.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      blockers.push({ rows: rows.map(row => row.text()), disabled: dialog.buttons('Roll to chat')[0].disabled,
+        blocked: dialog.text().includes('Not enough Hope'), sent: ui.rolls.length });
+    }
+    expect(blockers[1]).toEqual(blockers[0]);
+    expect(blockers[0]).toMatchObject({ disabled: true, blocked: true, sent: 0 });
+  });
 });
