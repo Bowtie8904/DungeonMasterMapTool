@@ -61,7 +61,7 @@ describe('D2-c3 requestDamage validation diagnostics', () => {
   });
 
   it('accepts an action, an after-roll rule, an expression dice count and a full configuration', () => {
-    expect(() => validateCatalog(catalog([{ ...damage(), dice: { count: { expr: 'actor.tier' }, sides: 6 } }]))).not.toThrow();
+    expect(() => validateCatalog(catalog([{ type: 'requestDamage', dice: { count: { expr: 'actor.tier' }, sides: 6 } } as Step]))).not.toThrow();
     expect(() => validateCatalog(catalog([damage({ damageType: 'physical', fixed: true, extraDice: 3, spellcastCount: true })]))).not.toThrow();
     expect(() => validateCatalog(catalog([damage()], { type: 'roll', phase: 'after', on: 'attack', activation: 'optional' }))).not.toThrow();
   });

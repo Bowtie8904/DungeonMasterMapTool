@@ -13,11 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-<<<<<<< HEAD
-Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 178 convert today, 318 do not (owners: D, F, G2, G3, H, I, J, K, L, L2, N, Q).
-=======
-Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 173 convert today, 323 do not (owners: D, F, G2, G3, H, I, J, K, L, L2, N, Q).
->>>>>>> D2-c3: convert ActionDef.damage into a requestDamage step and interaction
+Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 179 convert today, 317 do not (owners: D, F, G2, G3, H, I, J, K, L, L2, N, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -322,12 +318,9 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `actionRoll` | primitive | step:requestRoll | D | no | (Inherited override.) Partly delivered by D2: only sheet action buttons request a roll, but actionBlocker disables a Spellcast actionRoll row while no Spellcast trait exists. Other traits convert as a proven no-op; Spellcast rejects, because v2 hides rows instead of disabling them. Converts fully once D2-a adds a disabled-row presentation with a blocker message. |
 | `confirm` | primitive | rule.presentation.confirm | A2 (converted in D2) | yes | (Inherited override.) Documented no-op delivered by D2: only sheet action buttons confirm, so v1 ignores it on a roll option and the conversion adds no confirmation. |
 | `costConditions` | primitive | step:let + step:spend + expr:actor | A2 (converted in D2) | yes | (Inherited override.) Delivered by D2: v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled; the converted spends snapshot the conditioned amounts and the roll row keeps previewing the base cost through spend.preview. |
-<<<<<<< HEAD
 | `resourceRoll` | primitive | step:requestAmount + step:requestChatRoll + step:spend | D | no | (Inherited override.) v1 never rolls it from a roll option, but actionBlocker disables the option row ("Not enough &lt;resource&gt;") while that resource is empty; v2 would hide the row. Converts once D2-a adds a disabled-row presentation with a blocker message. |
 | `hopeDice` | primitive | step:requestAmount + step:requestChatRoll + step:spend | A2 (converted in D2) | yes | (Inherited override.) Documented no-op delivered by D2: only the sheet action button reads hopeDice (no blocker or option path does), so v1 ignores it on a roll option. |
-=======
 | `damage` | primitive | step:requestDamage | G2 | no | (Inherited override.) v1 opens a roll option or trigger damage dialog from the chat card of a posted roll; G2 converts it with the chat follow-up actions. |
->>>>>>> D2-c3: convert ActionDef.damage into a requestDamage step and interaction
 | `sendRoll` | primitive | step:requestChatRoll | D | no | (Inherited override.) v1 runs the sendRoll of a roll option only through the host path (OnlineSessionServer), which posts the chat roll; the browser has no such path to convert until the host reads are ported (task R). |
 
 ## RollTrigger
@@ -390,14 +383,10 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `actionRoll` | primitive | step:requestRoll | G2 | no | (Inherited override.) Inert in v1 chat roll triggers (no requested-roll path); conversion rejects it until G2 defines after-roll trigger workflows. |
 | `confirm` | primitive | rule.presentation.confirm | G2 | no | (Inherited override.) Inert in v1 chat roll triggers (no confirmation path); conversion rejects it until G2 defines after-roll trigger presentation. |
 | `costConditions` | primitive | step:let + step:spend + expr:actor | G2 | no | (Inherited override.) v1 resolves the conditioned cost when a chat roll trigger is used against a posted roll; needs G2 host-authoritative after-roll transactions and per-roll claims. |
-<<<<<<< HEAD
 | `resourceRoll` | primitive | step:requestAmount + step:requestChatRoll + step:spend | G2 | no | (Inherited override.) v1 runs a roll trigger resourceRoll on the host (OnlineSessionServer, ArcanaSageRules) against the posted roll with its claim, or opens the dialog from the chat card; needs G2 host-authoritative after-roll transactions and claims. |
 | `hopeDice` | primitive | step:requestAmount + step:requestChatRoll + step:spend | A2 (converted in D2) | yes | (Inherited override.) Documented no-op delivered by D2: only the sheet action button reads hopeDice, so v1 ignores it on a roll trigger. |
-| `sendRoll` | primitive | step:requestChatRoll | G2 | no | (Inherited override.) v1 runs the sendRoll of a roll trigger on the host (OnlineSessionServer), which rolls and posts it with the claim of the posted roll; needs G2 host-authoritative after-roll transactions and claims. |
-=======
 | `damage` | primitive | step:requestDamage | G2 | no | (Inherited override.) v1 opens a roll option or trigger damage dialog from the chat card of a posted roll; G2 converts it with the chat follow-up actions. |
-| `sendRoll` | primitive | step:requestChatRoll | D | no | (Inherited override.) v1 runs the sendRoll of a roll trigger on the host (OnlineSessionServer), which rolls and posts it with the claim of the posted roll; needs G2 host-authoritative after-roll transactions and claims. |
->>>>>>> D2-c3: convert ActionDef.damage into a requestDamage step and interaction
+| `sendRoll` | primitive | step:requestChatRoll | G2 | no | (Inherited override.) v1 runs the sendRoll of a roll trigger on the host (OnlineSessionServer), which rolls and posts it with the claim of the posted roll; needs G2 host-authoritative after-roll transactions and claims. |
 
 ## Automation
 
