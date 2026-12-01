@@ -235,6 +235,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     {
       onOpen: () => {},
       onStatus: (s) => {
+        if (s === 'closed' || s === 'kicked' || s === 'unauthorized') bus.deliverRoll(null);
         if (s === 'unauthorized' && !unauthorized) {
           unauthorized = true;
           if (dmSheetAuthorization()) report('The DM sheet session is unavailable. Close and reopen it while hosting.');
@@ -253,6 +254,10 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
         if (m.type === 'roster') {
           connectedPlayers.clear();
           for (const player of m.players) if (player.connections > 0) connectedPlayers.add(player.playerId);
+          return;
+        }
+        if (m.type === 'roll') {
+          bus.deliverRoll(m);
           return;
         }
         if (m.type === 'catalogChanged') {

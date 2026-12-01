@@ -192,7 +192,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.minimumHope': p(true, 'rule.condition + expr:actor', 'A2'),
   'ActionDef.refreshUses': p(false, 'resource.reset + step:change', 'L', 'Refreshes rest-limited uses as if a rest had been taken.'),
   'ActionDef.portions': p(false, 'step:resource + step:consumeItem', 'G', 'Refilling portions consumes inventory stock and changes persistent resource state in a host commit; G owns it.'),
-  'ActionDef.keepItem': p(true, 'rule.presentation.keepItem', 'A2'),
+  'ActionDef.keepItem': p(true, 'none:keep-item', 'A2', 'When keepItem is true, the converter omits step:consumeItem.'),
   'ActionDef.doomsday': kid(p(false, 'step:forEach + step:roll + step:applyEffect', 'D', 'Doomsday needs repeated visible dice rolls and scar/effect outcomes in the action UI; D owns that interaction.'), 'EffectDef', 'object', 'effect'),
   'ActionDef.splendorAction': h(false, SPLENDOR, 'K'),
   'ActionDef.otherPlayerOnly': h(false, SPLENDOR, 'K'),

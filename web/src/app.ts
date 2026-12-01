@@ -312,6 +312,8 @@ export class App {
       this.drawingHistory = [];
       this.toast('Connection lost before confirmation. Drawing undo history was reset.');
     }
+    if (s === 'closed' || s === 'kicked' || s === 'unauthorized')
+      for (const handle of this.sheetHandles.values()) handle.bus.deliverRoll(null);
     if (s === 'unauthorized') {
       this.dispose();
       this.onLoggedOut();
@@ -1330,6 +1332,7 @@ export class App {
       }
       case 'roll':
         this.addLog({ kind: 'roll', m: msg });
+        for (const handle of this.sheetHandles.values()) handle.bus.deliverRoll(msg);
         break;
       case 'handouts':
         this.handouts.update(msg.folders, msg.files);

@@ -1,0 +1,186 @@
+// Generic automation v2 widgets (backlog task D1). They render surface read models from surfaces.ts with the
+// same structure, classes and wording as the v1 sheet controls, and never look at feature names or IDs.
+
+import { el } from '../login';
+import type { ActionView, CounterView, ResourceView, RollRuleView, SourceView } from './surfaces';
+import { signed } from '../daggerheart/data';
+
+export const RESOURCE_READ_ONLY = 'Adjusting automation v2 resources is not available yet';
+
+/** Remaining uses of a limited source or action, as "left/max per rest". */
+export function usageCounter(view: CounterView): HTMLElement {
+  return el('span', { class: 'muted usage-counter', style: 'font-size:11.5px' }, view.text);
+}
+
+/** A declared source resource with its current value. Manual adjustment needs a commit path and is read-only for now. */
+export function resourceField(view: ResourceView): HTMLElement {
+  const input = el('input', { type: 'number', min: '0', step: '1', value: String(view.value), ariaLabel: view.label,
+    readOnly: true, title: RESOURCE_READ_ONLY });
+  if (view.max !== undefined) input.max = String(view.max);
+  return el('label', { class: 'muted', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, view.label, input);
+}
+
+/** Sheet action button. It is disabled with the blocker as tooltip, and while its run is in progress. */
+export function actionButton(view: ActionView, run: (view: ActionView) => Promise<void>): HTMLButtonElement {
+  const button = el('button', { type: 'button', class: 'small primary', disabled: !!view.blocker, title: view.title ?? '' }, view.text);
+  let busy = false;
+  button.addEventListener('click', async () => {
+    if (busy || view.blocker) return;
+    busy = true;
+    button.disabled = true;
+    try { await run(view); } finally {
+      busy = false;
+      button.disabled = !!view.blocker;
+    }
+  });
+  return button;
+}
+
+/**
+ * Fills `row` (by default a new `div.row.actions`) with one v2 source: resources, free actions, limited-action
+ * groups and trailing counters, in v1 order. Returns null when the source has nothing to show on the sheet.
+ */
+export function sourceRow(view: SourceView, label: string, run: (view: ActionView) => Promise<void>,
+  row: HTMLElement = el('div', { class: 'row actions' })): HTMLElement | null {
+  const { resources, layout } = view;
+  if (!resources.length && !layout.loose.length && !layout.groups.length && !layout.trailing.length) return null;
+  row.replaceChildren(...resources.map(resourceField), ...layout.loose.map(action => actionButton(action, run)));
+  for (const group of layout.groups)
+    row.append(el('span', { class: 'row actions', ariaLabel: `${label} limited actions` },
+      ...group.actions.map(action => actionButton(action, run)), usageCounter(group.counter)));
+  row.append(...layout.trailing.map(usageCounter));
+  return row;
+}
+
+/** Roll-dialog option row text after the bold name: " - text (+value) +1d6 (cost)". */
+export function optionRowText(view: RollRuleView): string {
+  return ` - ${view.text}${view.value ? ` (${signed(view.value)})` : ''}${view.dice.map(dice => ` ${dice}`).join('')}`
+    + `${view.costText ? ` (${view.costText})` : ''}`;
+}
+
+/** Roll-dialog option row with a checkbox; returns the row and its input. */
+export function rollOptionRow(view: RollRuleView, onChange?: (checked: boolean) => void): { row: HTMLElement; input: HTMLInputElement } {
+  const input = el('input', { type: 'checkbox', checked: view.checked, disabled: view.disabled });
+  input.addEventListener('change', () => onChange?.(input.checked));
+  const choice = el('label', { class: 'dh-roll-option' }, input,
+    el('span', {}, el('b', {}, view.name), optionRowText(view),
+      ...(view.detail ? [el('small', { class: 'muted' }, view.detail)] : []),
+      ...(view.blocker ? [el('small', { class: 'error' }, view.blocker)] : [])));
+  return { row: el('div', { class: 'dh-roll-option-row' }, choice), input };
+}
+
+const SECTION_CLASS: Record<RollRuleView['section'], string> = { result: 'small primary', feature: 'small', other: 'small related' };
+
+/** After-roll trigger button, styled by its presentation section. */
+export function rollTriggerButton(view: RollRuleView, run: (view: RollRuleView) => Promise<void>): HTMLButtonElement {
+  const button = el('button', { type: 'button', class: SECTION_CLASS[view.section], disabled: !!view.blocker, title: view.title ?? '' }, view.button);
+  let busy = false;
+  button.addEventListener('click', async () => {
+    if (busy || view.blocker) return;
+    busy = true;
+    button.disabled = true;
+    try { await run(view); } finally {
+      busy = false;
+      button.disabled = !!view.blocker;
+    }
+  });
+  return button;
+}
+
+/** Inline error or status message, announced to assistive technology. */
+export function inlineMessage(text: string): HTMLElement {
+  return el('div', { class: 'error', role: 'alert' }, text);
+}
+
+/** "ACTION USED"-style report body: title and one item per line. */
+export function reportView(report: { title: string; lines: readonly string[] }): HTMLElement {
+  return el('div', { class: 'v2-report' }, el('p', {}, el('b', {}, report.title)),
+    ...(report.lines.length ? [el('ul', {}, ...report.lines.map(line => el('li', {}, line)))] : []));
+}
+
+export interface SelectionItem { id: string; label: string; detail?: string }
+export interface SelectionRequest { title: string; prompt: string; items: readonly SelectionItem[]; min: number; max: number }
+
+function countText(min: number, max: number): string {
+  return min === max ? `exactly ${min}` : max >= 2147483647 ? `at least ${min}` : `${min} to ${max}`;
+}
+
+function modal(title: string, ...children: Array<Node | string>): HTMLDialogElement {
+  const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: title }, el('h4', {}, title), ...children);
+  document.body.append(dialog);
+  return dialog;
+}
+
+/**
+ * Themed selection dialog for choices, targets and entities. Single answers use radio buttons, others checkboxes.
+ * Resolves the selected IDs, or undefined when cancelled.
+ */
+export function selectionDialog(request: SelectionRequest): Promise<string[] | undefined> {
+  const previous = document.activeElement;
+  const single = request.min === 1 && request.max === 1;
+  const name = `v2-select-${Math.random().toString(36).slice(2)}`;
+  const inputs = request.items.map(item => ({ item, input: el('input', { type: single ? 'radio' : 'checkbox', name, value: item.id }) }));
+  const list = el('fieldset', { class: 'v2-selection' }, el('legend', {}, request.prompt),
+    ...inputs.map(({ item, input }) => el('label', { class: 'dh-roll-option' }, input,
+      el('span', {}, item.label, ...(item.detail ? [el('small', { class: 'muted' }, item.detail)] : [])))));
+  if (!inputs.length) list.append(el('p', { class: 'muted' }, 'Nothing is available to choose.'));
+  if (single && inputs.length) inputs[0].input.checked = true;
+  const error = el('div', { class: 'error', role: 'alert' });
+  const cancel = el('button', { type: 'button' }, 'Cancel');
+  const go = el('button', { type: 'button', class: 'primary', disabled: inputs.length < request.min }, 'Continue');
+  const dialog = modal(request.title, list, error, el('div', { class: 'acts' }, cancel, go));
+  return new Promise(resolve => {
+    let selected: string[] | undefined;
+    cancel.addEventListener('click', () => dialog.close());
+    go.addEventListener('click', () => {
+      const ids = inputs.filter(({ input }) => input.checked).map(({ item }) => item.id);
+      if (ids.length < request.min || ids.length > request.max) {
+        error.textContent = `Select ${countText(request.min, request.max)}.`;
+        return;
+      }
+      selected = ids;
+      dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+      resolve(selected);
+    }, { once: true });
+    dialog.showModal();
+    (inputs[0]?.input ?? cancel).focus();
+  });
+}
+
+export interface AmountRequestView { title: string; prompt: string; min: number; max: number }
+
+/** Themed whole-number dialog with the v1 amount wording. Resolves the amount, or undefined when cancelled. */
+export function amountDialog(request: AmountRequestView): Promise<number | undefined> {
+  const previous = document.activeElement;
+  const input = el('input', { type: 'number', min: String(request.min), max: String(request.max), step: '1',
+    value: String(request.min), ariaLabel: request.prompt });
+  const error = el('div', { class: 'error', role: 'alert' });
+  const cancel = el('button', { type: 'button' }, 'Cancel');
+  const go = el('button', { type: 'button', class: 'primary', disabled: request.max < request.min }, 'Continue');
+  const dialog = modal(request.title, el('label', {}, request.prompt, input), error, el('div', { class: 'acts' }, cancel, go));
+  return new Promise(resolve => {
+    let selected: number | undefined;
+    cancel.addEventListener('click', () => dialog.close());
+    go.addEventListener('click', () => {
+      const n = input.valueAsNumber;
+      if (!Number.isInteger(n) || n < request.min || n > request.max) {
+        error.textContent = `Enter a whole number from ${request.min} to ${request.max}.`;
+        return;
+      }
+      selected = n;
+      dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+      resolve(selected);
+    }, { once: true });
+    dialog.showModal();
+    input.focus();
+    input.select();
+  });
+}

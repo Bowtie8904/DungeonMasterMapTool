@@ -4,7 +4,7 @@ import { rerollRequest, rollButtons, rollContext, type RollButtonHost, type Roll
 import { emptyCharacter, type CharacterSheet } from './data';
 import type { ChatMessage, RollMessage } from '../protocol';
 import { applyRest, rollTriggerSection } from './engine';
-import { SheetBus, type WeaponDamageAction } from './view';
+import { SheetBus, type RollRequest, type WeaponDamageAction } from './view';
 import type { CompendiumFile } from './compendium';
 import { renderLogEntry } from '../chat';
 
@@ -125,6 +125,33 @@ const original: RollMessage = {
 };
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('automation v2 chat-card triggers', () => {
+  it('asks only the roller\'s own client for v2 after-roll controls and places them in their section', async () => {
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    const c = character('Bob', undefined);
+    const bus = new SheetBus();
+    const control = new FakeElement('span');
+    const v2RollActions = vi.fn(async () => [{ section: 'feature' as const, element: control as unknown as HTMLElement }]);
+    bus.v2RollActions = v2RollActions;
+    const { host } = hostFor({ 'actor-b': c });
+    host.sheet = async (id: string) => id === 'actor-b'
+      ? { character: c, bus, save: Object.assign(() => undefined, { flush: async () => undefined }) } : undefined;
+
+    const own = rollButtons(original, { ...host, playerId: 'player-b' }) as unknown as FakeElement;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(v2RollActions).toHaveBeenCalledWith(original);
+    const group = own.queryAll('div').find(node => node.className === 'roll-action-group feature')!;
+    expect(group.children).toContain(control);
+    expect(own.hidden).toBe(false);
+
+    v2RollActions.mockClear();
+    const other = rollButtons(original, { ...host, playerId: 'player-a' }) as unknown as FakeElement;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(v2RollActions).not.toHaveBeenCalled();
+    expect(other.queryAll('span')).not.toContain(control);
+  });
+});
 
 describe('cross-player roll buttons', () => {
   it('shows the actual feature source and disabled reason without changing action reports', async () => {
@@ -1042,6 +1069,7 @@ describe('cross-player roll buttons', () => {
     expect(host.toast).not.toHaveBeenCalled();
     expect(sent[0]).toMatchObject({ expression: '2d12+2+1d8',
       contributions: expect.arrayContaining([{ label: 'Advantage - Retry', expression: '1d8' }]) });
+    expect(sheet.bus.sent.get((sent[0] as RollRequest).ref!)?.request).toBe(sent[0]);
   });
 
   it('does not pay for an added-die reroll if the rolling sheet is unavailable', async () => {

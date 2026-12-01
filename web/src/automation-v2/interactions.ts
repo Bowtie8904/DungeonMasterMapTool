@@ -1,0 +1,55 @@
+// Automation v2 interaction providers backed by the generic widgets (backlog task D1). Cancelling a dialog
+// returns CANCELLED, which cancels the whole run without staging anything.
+
+import { noticeDialog } from '../dialogs';
+import { el } from '../login';
+import { CANCELLED, type Interactions, type RollRequest } from './runtime';
+import type { V2Commit } from './surfaces';
+import { amountDialog, reportView, selectionDialog } from './widgets';
+
+export const ROLL_REQUEST_UNAVAILABLE = 'Rolls requested by automation v2 rules are not available yet. Nothing was applied.';
+export const COMMIT_UNAVAILABLE = 'Applying automation v2 results is not available yet. Nothing was applied or spent.';
+
+export interface DialogInteractionOptions {
+  /** Dialog title, usually the action label. */
+  title: string;
+  /** Title of the roll dialog a requested roll opens; defaults to `title`. */
+  rollTitle?: string;
+  /**
+   * Makes a requested roll titled `title` and resolves its documented `event.roll` data, or undefined when the
+   * player cancels. Without it, requested rolls show an in-app notice and cancel the run.
+   */
+  performRoll?: (request: RollRequest, title: string, rollSource?: import('../protocol').RollSource) => Promise<unknown>;
+  /** Source of the rule requesting the roll. */
+  rollSource?: import('../protocol').RollSource;
+}
+
+/** Runtime interactions shown as themed in-app dialogs. */
+export function dialogInteractions(options: DialogInteractionOptions): Interactions {
+  const select = async (prompt: string, items: { id: string; label: string; detail?: string }[], min: number, max: number) =>
+    await selectionDialog({ title: options.title, prompt, items, min, max }) ?? CANCELLED;
+  return {
+    choose: request => select(request.prompt, request.options, request.min, request.max),
+    selectTargets: request => select(request.prompt, request.candidates.map(item => ({ id: item.id, label: item.name })),
+      request.min, request.max),
+    selectEntities: request => select(request.prompt, request.candidates.map(item => ({ id: item.id, label: item.name, detail: item.kind })),
+      request.min, request.max),
+    requestAmount: async request => await amountDialog({ title: options.title, ...request }) ?? CANCELLED,
+    requestRoll: async request => {
+      if (!options.performRoll) {
+        await noticeDialog(ROLL_REQUEST_UNAVAILABLE, options.title);
+        return CANCELLED;
+      }
+      return await options.performRoll(request, options.rollTitle ?? options.title, options.rollSource) ?? CANCELLED;
+    },
+  };
+}
+
+/**
+ * Default commit callback until host commits are connected: shows what would have been applied and applies nothing.
+ * Resolves false so callers never treat the result as applied.
+ */
+export const unavailableCommit: V2Commit = async request => {
+  await noticeDialog(el('div', {}, el('p', {}, COMMIT_UNAVAILABLE), ...request.runs.map(run => reportView(run.report))), request.label);
+  return false;
+};

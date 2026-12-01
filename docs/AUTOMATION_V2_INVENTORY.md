@@ -152,7 +152,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `minimumHope` | primitive | rule.condition + expr:actor | A2 | yes |  |
 | `refreshUses` | primitive | resource.reset + step:change | L | no | Refreshes rest-limited uses as if a rest had been taken. |
 | `portions` | primitive | step:resource + step:consumeItem | G | no | Refilling portions consumes inventory stock and changes persistent resource state in a host commit; G owns it. |
-| `keepItem` | primitive | rule.presentation.keepItem | A2 | yes |  |
+| `keepItem` | primitive | none:keep-item | A2 | yes | When keepItem is true, the converter omits step:consumeItem. |
 | `doomsday` | primitive | step:forEach + step:roll + step:applyEffect | D | no | Doomsday needs repeated visible dice rolls and scar/effect outcomes in the action UI; D owns that interaction. |
 | `splendorAction` | handler | handler:splendor-workflow | K | no |  |
 | `otherPlayerOnly` | handler | handler:splendor-workflow | K | no |  |
@@ -311,7 +311,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `weaponName` | primitive | rule.condition + expr:event | A2 | yes | Exact match on event.roll.weaponName when event.roll.ownWeapon is true. |
 | `timing` | primitive | trigger:action | D | no | (Inherited override.) Parity requires roll dialogs, post-roll dice editing, or option/trigger timing and visibility controls that the isolated runtime does not present; D owns the UI. |
 | `chatOnly` | primitive | trigger:action | D | no | (Inherited override.) Parity requires roll dialogs, post-roll dice editing, or option/trigger timing and visibility controls that the isolated runtime does not present; D owns the UI. |
-| `keepItem` | primitive | rule.presentation.keepItem | G | no | (Inherited override.) Preserving or consuming an inventory item is a host-applied inventory commit owned by G. |
+| `keepItem` | primitive | none:keep-item | G | no | (Inherited override.) Preserving or consuming an inventory item is a host-applied inventory commit owned by G. |
 | `report` | primitive | step:report | A2 | yes | (Inherited override.) |
 
 ## RollTrigger
@@ -367,7 +367,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `rollSection` | primitive | trigger:roll | A2 | yes |  |
 | `timing` | primitive | trigger:action | D | no | (Inherited override.) Parity requires roll dialogs, post-roll dice editing, or option/trigger timing and visibility controls that the isolated runtime does not present; D owns the UI. |
 | `chatOnly` | primitive | trigger:action | D | no | (Inherited override.) Parity requires roll dialogs, post-roll dice editing, or option/trigger timing and visibility controls that the isolated runtime does not present; D owns the UI. |
-| `keepItem` | primitive | rule.presentation.keepItem | G | no | (Inherited override.) Preserving or consuming an inventory item is a host-applied inventory commit owned by G. |
+| `keepItem` | primitive | none:keep-item | G | no | (Inherited override.) Preserving or consuming an inventory item is a host-applied inventory commit owned by G. |
 | `report` | primitive | step:report | A2 | yes | (Inherited override.) |
 
 ## Automation
@@ -498,7 +498,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `requiresResource` | primitive | rule.condition + expr:resource | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `resourceEmpty` | primitive | rule.condition + expr:resource | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `minimumHope` | primitive | rule.condition + expr:actor | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
-| `keepItem` | primitive | rule.presentation.keepItem | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `keepItem` | primitive | none:keep-item | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `excludesEffect` | primitive | rule.condition + expr:hasEffect | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `requiresZeroHope` | primitive | rule.condition + expr:actor | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `loadoutDomain` | primitive | rule.condition + expr:loadoutCount | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |

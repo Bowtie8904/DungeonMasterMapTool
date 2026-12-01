@@ -14,6 +14,7 @@ import { activeCardSources } from './copycat';
 import { rollSourceFor } from './roll-source';
 import type { Automation, AvailableRollTrigger, RollActionSection, RollContext } from './engine';
 import type { RollRequest, SheetBus } from './view';
+import type { V2ChatAction } from './v2-sheet';
 import { criticalMeleeBonus } from './brawler';
 import { chooseRollModification, damageDieChoices } from './sorcerer-view';
 import { chooseWarlockAmount } from './warlock-view';
@@ -478,7 +479,7 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
   const box = el('div', { class: 'roll-actions' });
   let claiming = false;
 
-  const paint = (sheets: Array<{ actorId: string; sheet: RollButtonSheet }>) => {
+  const paint = (sheets: Array<{ actorId: string; sheet: RollButtonSheet }>, v2: readonly V2ChatAction[] = []) => {
     const sections: Record<RollActionSection, HTMLElement[]> = { result: [], feature: [], other: [] };
     const buttons = sections.result;
     const rolledActor = actorId ? sheets.find((entry) => entry.actorId === actorId) : undefined;
@@ -781,6 +782,15 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
               const request = rerollRequest(m, t, undefined, rolledActor?.sheet.character);
               if (!request) throw new Error('The original roll is no longer available to repeat.');
               if (!host.send(request)) throw new Error('Not connected. The reroll was not sent.');
+              if (rolledActor && request.ref) {
+                const original = m.ref ? rolledActor.sheet.bus.sent.get(m.ref) : undefined;
+                const rollSource = request.rollSource ?? original?.input.rollSource;
+                rolledActor.sheet.bus.recordSent(request.ref, { request, input: {
+                  tags: request.source?.split(',').filter(Boolean) ?? [],
+                  ...original?.input.weapon && { weapon: original.input.weapon },
+                  ...rollSource && { rollSource },
+                } });
+              }
             }
           } catch (error) {
             host.toast((error as Error).message);
@@ -790,6 +800,7 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
         sections[section].push(actionPreview(b, rollSourceFor(c, t.key)));
       }
     }
+    for (const action of v2) sections[action.section].push(action.element);
     const groups = (Object.keys(sections) as RollActionSection[]).filter(section => sections[section].length)
       .map(section => el('div', { class: `roll-action-group ${section}`, role: 'group', ariaLabel: SECTION_LABEL[section] }, ...sections[section]));
     box.replaceChildren(...groups);
@@ -802,7 +813,14 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
       const sheet = await host.sheet(id);
       return sheet ? { actorId: id, sheet } : undefined;
     }));
-    paint(values.filter((value): value is { actorId: string; sheet: RollButtonSheet } => !!value));
+    const sheets = values.filter((value): value is { actorId: string; sheet: RollButtonSheet } => !!value);
+    // Automation v2 after-roll triggers react to the roller's own roll, so only the roller's client places them.
+    const rolled = actorId && m.fromId === host.playerId ? sheets.find(entry => entry.actorId === actorId) : undefined;
+    const v2 = await rolled?.sheet.bus.v2RollActions?.(m).catch((error: Error) => {
+      host.toast(`Automation v2 roll triggers are unavailable: ${error.message}`);
+      return [];
+    }) ?? [];
+    paint(sheets, v2);
   };
 
   box.hidden = true;

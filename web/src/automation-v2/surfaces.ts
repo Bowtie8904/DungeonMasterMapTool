@@ -1,0 +1,782 @@
+// Automation v2 sheet surfaces (backlog task D1). Read models of a source's v2 rules for the generic widgets:
+// sheet actions with costs, limits and blockers, declared resources and counters, roll options and triggers,
+// and action reports. Everything is derived from rule and step data through the runtime, never from feature
+// names or IDs. Runs stage their result and hand it to an injected commit callback; nothing here applies state.
+// Contract: docs/AUTOMATION_V2_SCHEMA.md, "Sheet UI surfaces".
+
+import { signed, type AdvantageDie } from '../daggerheart/data';
+import { noUsesLeftText, signedDice, sourceActionLabel, type ExtraDamagePool } from '../daggerheart/engine';
+import { applyReportLines, formatText, type TextVars } from '../daggerheart/texts';
+import type { JsonValue, RollContextData, RollData } from './evaluate';
+import { CANCELLED, collectPassive, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
+  type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
+import type { Automation, Reset, ResourceRef, Rule, Step, Track, Trigger, Value } from './schema';
+
+type ResourceStep = Extract<Step, { type: 'resource' }>;
+type CounterStep = Extract<Step, { type: 'counter' }>;
+export type Completed = Extract<RuntimeResult, { status: 'completed' }>;
+
+/** Display context of a source: the acting character's name and, for features, the class or heritage origin. */
+export interface SurfaceLabels { actor: string; origin?: string }
+
+/** A pool a spend or change addresses: a core track or a source-local resource. */
+export type PoolId = { actor: string; track: Track } | { actor: string; source: string; resource: string };
+
+export interface CostPart { pool: PoolId; label: string; amount: number }
+export interface ResourceView {
+  id: string;
+  label: string;
+  value: number;
+  max?: number;
+  /** Shared header group of grouped resources. */
+  group?: string;
+  /** Shown only on its own row or card, never in the sheet header (`cardOnly` step or `presentation.cardOnly` rule). */
+  cardOnly?: boolean;
+}
+export interface CounterView { id: string; max: number; used: number; left: number; per: Reset; text: string }
+
+export interface ActionView {
+  rule: Rule;
+  /** Button text: `texts.button` or the rule label, followed by the automatic cost. */
+  text: string;
+  cost: CostPart[];
+  /** Why the action cannot run now; the button is disabled. */
+  blocker?: string;
+  /** Tooltip shown on a blocked button (`texts.blocked` prefix and the blocker). */
+  title?: string;
+  /** Counters the rule uses, in step order. */
+  counters: string[];
+}
+
+export interface SourceView {
+  source: RuntimeSource;
+  resources: ResourceView[];
+  counters: CounterView[];
+  actions: ActionView[];
+  /** Row layout: free actions, then counter groups, then counters shown at the row end. */
+  layout: { loose: ActionView[]; groups: { counter: CounterView; actions: ActionView[] }[]; trailing: CounterView[] };
+}
+
+export interface RollRuleView {
+  source: RuntimeSource;
+  rule: Rule;
+  activation: 'automatic' | 'optional' | 'required';
+  /** Bold source name and the short text after it. */
+  name: string;
+  text: string;
+  value?: number;
+  dice: string[];
+  cost: CostPart[];
+  costText: string;
+  counter?: CounterView;
+  /** Description, note and remaining uses. */
+  detail: string;
+  blocker?: string;
+  /** Initial selection: selected when default-on, required or automatic and not blocked. */
+  checked: boolean;
+  /** Required and automatic rows cannot be toggled; blocked rows cannot be selected. */
+  disabled: boolean;
+  /** After-roll section: `result`, `feature` or `other`. */
+  section: 'result' | 'feature' | 'other';
+  /** After-roll button text with cost. */
+  button: string;
+  title?: string;
+  /** `presentation.hidden` automatic or required before-roll rule: applied without a row. */
+  hidden?: boolean;
+}
+
+const PROBE_RULE = '__v2-ui-probe';
+const PROBE_RESULT = '__v2UiProbe';
+const STOPS = new Set<Step['type']>(['choose', 'requestAmount', 'selectTargets', 'selectEntities', 'requestRoll',
+  'branch', 'forEach', 'call', 'handler']);
+const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP' };
+const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slots', hp: 'HP' };
+/**
+ * Roll-pipeline operations the roll owner folds into the roll itself. A commit run lists them in `folded`
+ * and never in `result.operations`, so a commit adapter does not send them as state changes.
+ */
+export const FOLDED_OPERATIONS: ReadonlySet<string> = new Set(['rollModifier', 'rollDifficulty', 'rollOutcome',
+  'dualityDice', 'damageRules']);
+/** Advantage and disadvantage die sizes the roll dialog can roll. */
+const ADVANTAGE_DICE = new Set([4, 6, 8, 10, 12, 20, 100]);
+const isAdvantageDie = (size: number | undefined): size is AdvantageDie => size !== undefined && ADVANTAGE_DICE.has(size);
+/** Steps that only change Duality rolls. */
+const DUALITY_ONLY = new Set<Step['type']>(['dualityDice', 'rollDifficulty']);
+const DUALITY_KINDS = new Set(['action', 'reaction']);
+
+const CANCEL_ALL: Interactions = {
+  choose: () => CANCELLED, selectTargets: () => CANCELLED, selectEntities: () => CANCELLED,
+  requestAmount: () => CANCELLED, requestRoll: () => CANCELLED,
+};
+
+const number = (value: JsonValue | undefined): number | undefined => typeof value === 'number' ? value : undefined;
+const sentence = (text: string) => text && text[0].toUpperCase() + text.slice(1);
+export const perText = (per: Reset) => per.replace(/([A-Z])/g, ' $1').toLowerCase();
+
+/** Resource and counter declarations: top-level steps of unconditional passive rules. */
+export function declarations(automation: Automation): { resources: ResourceStep[]; counters: CounterStep[] } {
+  const resources: ResourceStep[] = [];
+  const counters: CounterStep[] = [];
+  for (const rule of automation.rules) {
+    if (rule.trigger.type !== 'passive' || rule.condition !== undefined) continue;
+    for (const step of rule.steps)
+      if (step.type === 'resource') resources.push(step);
+      else if (step.type === 'counter') counters.push(step);
+  }
+  return { resources, counters };
+}
+
+/** Every step of a list, including nested branch, loop and table steps. */
+export function* walkSteps(steps: readonly Step[]): Generator<Step> {
+  for (const step of steps) {
+    yield step;
+    if (step.type === 'branch') { yield* walkSteps(step.then); if (step.else) yield* walkSteps(step.else); }
+    else if (step.type === 'forEach') yield* walkSteps(step.steps);
+    else if (step.type === 'table') for (const outcome of step.outcomes) if (outcome.steps) yield* walkSteps(outcome.steps);
+  }
+}
+
+/** The step at a runtime diagnostic path (`/rules/<i>/steps/<j>...`), if any. */
+export function stepAt(automation: Automation, path: string): Step | undefined {
+  if (!path.startsWith('/rules/')) return undefined;
+  let node: unknown = automation;
+  for (const raw of path.slice(1).split('/')) {
+    if (node === null || typeof node !== 'object') return undefined;
+    node = (node as Record<string, unknown>)[raw.replace(/~1/g, '/').replace(/~0/g, '~')];
+  }
+  return node !== null && typeof node === 'object' && typeof (node as { type?: unknown }).type === 'string' ? node as Step : undefined;
+}
+
+/**
+ * Evaluates a value exactly as a step of `source` would, by running a one-step probe rule on a staged copy.
+ * Returns undefined when the value cannot be evaluated now.
+ */
+export async function probe(ctx: RuntimeContext, source: RuntimeSource, value: Value,
+  options: { trigger?: Trigger; lets?: readonly Step[]; event?: RuntimeEvent } = {}): Promise<JsonValue | undefined> {
+  const rule: Rule = { id: PROBE_RULE, trigger: options.trigger ?? { type: 'action' },
+    steps: [...options.lets ?? [], { type: 'let', value, as: PROBE_RESULT }] };
+  const derived: RuntimeSource = { ...source, automation: { ...source.automation, rules: [...source.automation.rules, rule] } };
+  const result = await runRule({ ...ctx, interactions: undefined }, derived, PROBE_RULE, options.trigger ? options.event : undefined);
+  return result.status === 'completed' ? result.results[PROBE_RESULT] : undefined;
+}
+
+function textVars(source: RuntimeSource, rule: Rule, labels: SurfaceLabels): TextVars {
+  return { actor: labels.actor, source: source.name, origin: labels.origin, label: rule.label ?? source.name };
+}
+
+/** Title of a roll a rule makes or requests: `texts.roll`, else the rule label, else the source name. */
+export function ruleRollTitle(source: RuntimeSource, rule: Rule, labels: SurfaceLabels): string {
+  return rule.texts?.roll ? formatText(rule.texts.roll, textVars(source, rule, labels)) : rule.label ?? source.name;
+}
+
+function poolLabel(ctx: RuntimeContext, pool: PoolId, table: Record<Track, string>): string {
+  if ('track' in pool) return table[pool.track];
+  const owner = ctx.sources?.[pool.source];
+  return owner ? declarations(owner.automation).resources.find(r => r.id === pool.resource)?.label ?? pool.resource : pool.resource;
+}
+
+function poolOf(json: JsonValue | undefined): PoolId | undefined {
+  const target = json && typeof json === 'object' && !Array.isArray(json) ? json.resource : undefined;
+  if (!target || typeof target !== 'object' || Array.isArray(target) || typeof target.actor !== 'string') return undefined;
+  if (typeof target.track === 'string') return { actor: target.actor, track: target.track as Track };
+  return typeof target.source === 'string' && typeof target.resource === 'string'
+    ? { actor: target.actor, source: target.source, resource: target.resource } : undefined;
+}
+
+const samePool = (a: PoolId, b: PoolId) => a.actor === b.actor && ('track' in a
+  ? 'track' in b && a.track === b.track : !('track' in b) && a.source === b.source && a.resource === b.resource);
+
+async function resolvePool(ctx: RuntimeContext, source: RuntimeSource, ref: ResourceRef,
+  options: { trigger?: Trigger; lets?: readonly Step[]; event?: RuntimeEvent }): Promise<PoolId | undefined> {
+  if ('track' in ref) return { actor: ctx.actor, track: ref.track };
+  if ('resource' in ref) return { actor: ctx.actor, source: source.key, resource: ref.resource };
+  return poolOf(await probe(ctx, source, ref, options));
+}
+
+/** Current value and maximum of each declared resource of a source. */
+export async function resourceViews(ctx: RuntimeContext, source: RuntimeSource): Promise<ResourceView[]> {
+  const views: ResourceView[] = [];
+  for (const rule of source.automation.rules) {
+    if (rule.trigger.type !== 'passive' || rule.condition !== undefined) continue;
+    for (const step of rule.steps) {
+      if (step.type !== 'resource') continue;
+      const value = number(await probe(ctx, source, { expr: `resources[${JSON.stringify(step.id)}]` }));
+      if (value === undefined) continue;
+      const max = step.max === undefined ? undefined : number(await probe(ctx, source, step.max));
+      views.push({ id: step.id, label: step.label, value, ...max !== undefined && { max }, ...step.group && { group: step.group },
+        ...(step.cardOnly || rule.presentation?.cardOnly) && { cardOnly: true } });
+    }
+  }
+  return views;
+}
+
+/** Remaining uses of a declared counter. */
+export async function counterView(ctx: RuntimeContext, source: RuntimeSource, step: CounterStep): Promise<CounterView | undefined> {
+  const max = number(await probe(ctx, source, step.max));
+  if (max === undefined) return undefined;
+  const used = ctx.state.sources[source.key]?.counters?.[step.id]?.used ?? 0;
+  const left = Math.max(0, max - used);
+  return { id: step.id, max, used, left, per: step.per, text: `${left}/${max} per ${perText(step.per)}` };
+}
+
+/** Upfront cost: top-level spends before the first interactive or control step, merged per pool. */
+export async function ruleCost(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event?: RuntimeEvent): Promise<CostPart[]> {
+  const lets: Step[] = [];
+  const parts: CostPart[] = [];
+  for (const step of rule.steps) {
+    if (STOPS.has(step.type)) break;
+    if (step.type === 'let') { lets.push(step); continue; }
+    if (step.type !== 'spend') continue;
+    const options = { trigger: rule.trigger, lets, event };
+    const pool = await resolvePool(ctx, source, step.resource, options);
+    const amount = typeof step.amount === 'number' ? step.amount : number(await probe(ctx, source, step.amount, options));
+    if (!pool || amount === undefined) continue;
+    const existing = parts.find(part => samePool(part.pool, pool));
+    if (existing) existing.amount += amount;
+    else parts.push({ pool, label: poolLabel(ctx, pool, TRACK_COST), amount });
+  }
+  return parts;
+}
+
+/** v1 cost wording: "1 Hope, 2 Resolve"; zero amounts are omitted. */
+export function costText(parts: readonly CostPart[]): string {
+  return parts.filter(part => part.amount).map(part => `${part.amount} ${part.label}`).join(', ');
+}
+
+function unpayableText(ctx: RuntimeContext, pool: PoolId): string {
+  if (!('track' in pool)) return `Not enough ${poolLabel(ctx, pool, TRACK_COST)}`;
+  return pool.track === 'hope' ? 'Not enough Hope' : pool.track === 'armor' ? 'Not enough free Armor Slots'
+    : `Not enough free ${pool.track.toUpperCase()}`;
+}
+
+/**
+ * Why a rule cannot run now, in v1 wording. Exhausted top-level counters come first, then a dry run with
+ * every interaction cancelled reports the first unpayable spend, exhausted counter or missing item.
+ */
+export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event?: RuntimeEvent): Promise<string | undefined> {
+  const counters = declarations(source.automation).counters;
+  for (const step of rule.steps) {
+    if (step.type !== 'use') continue;
+    const counter = counters.find(item => item.id === step.counter);
+    const view = counter && await counterView(ctx, source, counter);
+    if (view && view.left <= 0) return noUsesLeftText(view.per);
+  }
+  const result = await runRule({ ...ctx, interactions: CANCEL_ALL, rollDie: () => 1 }, source, rule.id, event);
+  if (result.status !== 'failed') return undefined;
+  const diagnostic = result.diagnostics[0];
+  const step = stepAt(source.automation, diagnostic.path);
+  if (diagnostic.code === 'unpayable') {
+    const pool = step?.type === 'spend' ? await resolvePool(ctx, source, step.resource, { trigger: rule.trigger, event }) : undefined;
+    return pool ? unpayableText(ctx, pool) : diagnostic.message;
+  }
+  if (diagnostic.code === 'exhausted')
+    return noUsesLeftText(step?.type === 'use' ? counters.find(item => item.id === step.counter)?.per : undefined);
+  return diagnostic.code === 'inventory' ? diagnostic.message : undefined;
+}
+
+function blockedTitle(rule: Rule, blocker: string, vars: TextVars): string {
+  return rule.texts?.blocked ? `${formatText(rule.texts.blocked, vars)} ${blocker}`.trim() : blocker;
+}
+
+function buttonText(template: string | undefined, fallback: string, vars: TextVars, cost: string): string {
+  const text = template ? formatText(template, vars) : fallback;
+  return cost ? `${text} (${cost})` : text;
+}
+
+/** Sheet-visible action rules: action timing, not chat-only, not hidden. */
+export function isSheetAction(rule: Rule): boolean {
+  const trigger = rule.trigger;
+  return trigger.type === 'action' && trigger.visibility !== 'chat' && (trigger.timing ?? 'action') === 'action'
+    && !rule.presentation?.hidden;
+}
+
+const usesCounter = (rule: Rule, id: string) => [...walkSteps(rule.steps)].some(step => step.type === 'use' && step.counter === id);
+
+async function actionView(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, labels: SurfaceLabels): Promise<ActionView | undefined> {
+  const condition = ruleCondition(ctx, source, rule);
+  if (condition.ok && !condition.value) return undefined;
+  const vars = textVars(source, rule, labels);
+  const cost = await ruleCost(ctx, source, rule);
+  const blocker = condition.ok ? await ruleBlocker(ctx, source, rule) : `Unavailable: ${condition.diagnostic.message}`;
+  const counters = [...walkSteps(rule.steps)].flatMap(step => step.type === 'use' ? [step.counter] : []);
+  return { rule, text: buttonText(rule.texts?.button, rule.label ?? source.name, vars, costText(cost)), cost,
+    ...blocker && { blocker, title: blockedTitle(rule, blocker, vars) }, counters: [...new Set(counters)] };
+}
+
+/** The sheet row of one v2 source: resources, actions and limited-use counters laid out like v1 rows. */
+export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, labels: SurfaceLabels): Promise<SourceView> {
+  const resources = await resourceViews(ctx, source);
+  const declared = declarations(source.automation).counters;
+  const counters: CounterView[] = [];
+  for (const step of declared) {
+    const view = await counterView(ctx, source, step);
+    if (view) counters.push(view);
+  }
+  const actions: ActionView[] = [];
+  for (const rule of source.automation.rules) {
+    if (!isSheetAction(rule)) continue;
+    const view = await actionView(ctx, source, rule, labels);
+    if (view) actions.push(view);
+  }
+  const sheetRules = source.automation.rules.filter(isSheetAction);
+  const grouped = new Set<ActionView>();
+  const groups: SourceView['layout']['groups'] = [];
+  const trailing: CounterView[] = [];
+  for (const counter of counters) {
+    const users = sheetRules.filter(rule => usesCounter(rule, counter.id));
+    if (!users.length) {
+      if (!source.automation.rules.some(rule => !isSheetAction(rule) && usesCounter(rule, counter.id))) trailing.push(counter);
+      continue;
+    }
+    if (users.length === sheetRules.length) { trailing.push(counter); continue; }
+    const members = actions.filter(action => users.includes(action.rule) && !grouped.has(action));
+    members.forEach(action => grouped.add(action));
+    groups.push({ counter, actions: members });
+  }
+  return { source, resources, counters, actions,
+    layout: { loose: actions.filter(action => !grouped.has(action)), groups, trailing } };
+}
+
+function diceText(json: JsonValue | undefined): string | undefined {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return undefined;
+  const count = number(json.count), sides = number(json.sides), bonus = number(json.bonus);
+  if (count === undefined || sides === undefined || count === 0) return undefined;
+  return signedDice(`${count}d${sides}${bonus ? signed(bonus) : ''}`);
+}
+
+/** Default after-roll section: `trigger.section`, else `feature` for source-targeted triggers, else `other`. */
+export function rollSection(trigger: Extract<Trigger, { type: 'roll' }>): RollRuleView['section'] {
+  return trigger.section ?? (trigger.on.startsWith('source:') ? 'feature' : 'other');
+}
+
+async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event: RuntimeEvent,
+  labels: SurfaceLabels): Promise<RollRuleView | undefined> {
+  const trigger = rule.trigger;
+  if (trigger.type !== 'roll') return undefined;
+  const condition = ruleCondition(ctx, source, rule, event);
+  if (condition.ok && !condition.value) return undefined;
+  const vars = textVars(source, rule, labels);
+  const options = { trigger, event };
+  let value = 0;
+  const dice: string[] = [];
+  for (const step of rule.steps) {
+    if (step.type !== 'rollModifier') continue;
+    if (step.value !== undefined) value += number(await probe(ctx, source, step.value, options)) ?? 0;
+    if (step.dice) {
+      const { count, sides, bonus } = step.dice;
+      const text = diceText(await probe(ctx, source, { count, sides, ...bonus !== undefined && { bonus } }, options));
+      if (text) dice.push(text);
+    }
+  }
+  const cost = await ruleCost(ctx, source, rule, event);
+  const costLabel = costText(cost);
+  const declared = declarations(source.automation).counters;
+  const use = rule.steps.find((step): step is Extract<Step, { type: 'use' }> => step.type === 'use');
+  const counterStep = use && declared.find(step => step.id === use.counter);
+  const counter = counterStep && await counterView(ctx, source, counterStep);
+  const blocker = condition.ok ? await ruleBlocker(ctx, source, rule, event) : `Unavailable: ${condition.diagnostic.message}`;
+  const activation = trigger.activation;
+  const note = rule.texts?.optionNote ? formatText(rule.texts.optionNote, vars)
+    : activation === 'required' ? 'required' : activation === 'automatic' ? 'applied automatically' : '';
+  const label = rule.label ?? source.name;
+  return {
+    source, rule, activation,
+    name: rule.texts?.name ? formatText(rule.texts.name, vars) : source.name,
+    text: rule.texts?.option ? formatText(rule.texts.option, vars) : label,
+    ...value && { value }, dice, cost, costText: costLabel,
+    ...counter && { counter },
+    detail: [rule.description, sentence(note), counter ? `(${counter.left}/${counter.max} left)` : ''].filter(Boolean).join(' '),
+    ...blocker && { blocker, title: blockedTitle(rule, blocker, vars) },
+    checked: !blocker && (activation !== 'optional' || !!trigger.defaultOn),
+    disabled: !!blocker || activation !== 'optional',
+    section: rollSection(trigger),
+    button: buttonText(rule.texts?.chatButton, label, vars, costLabel),
+  };
+}
+
+/**
+ * Roll-dialog option rows: before-roll rules that apply to this roll, in sheet source order. Hidden automatic
+ * and required rules are included with `hidden` set, so they apply without a row; hidden optional rules are not.
+ */
+export async function rollOptionViews(ctx: RuntimeContext, sources: readonly RuntimeSource[], roll: RollContextData,
+  meta: RollMeta, labels: (source: RuntimeSource) => SurfaceLabels): Promise<RollRuleView[]> {
+  return rollViews(ctx, sources, 'before', roll, meta, labels);
+}
+
+/** After-roll trigger buttons for a finished roll. */
+export async function rollTriggerViews(ctx: RuntimeContext, sources: readonly RuntimeSource[], roll: RollData,
+  meta: RollMeta, labels: (source: RuntimeSource) => SurfaceLabels): Promise<RollRuleView[]> {
+  return rollViews(ctx, sources, 'after', roll, meta, labels);
+}
+
+async function rollViews(ctx: RuntimeContext, sources: readonly RuntimeSource[], phase: 'before' | 'after',
+  roll: RollContextData, meta: RollMeta, labels: (source: RuntimeSource) => SurfaceLabels): Promise<RollRuleView[]> {
+  const views: RollRuleView[] = [];
+  for (const source of sources)
+    for (const rule of source.automation.rules) {
+      const trigger = rule.trigger;
+      if (trigger.type !== 'roll' || trigger.phase !== phase) continue;
+      const hidden = !!rule.presentation?.hidden;
+      if (hidden && (phase === 'before' ? trigger.activation === 'optional' : trigger.activation !== 'automatic')) continue;
+      if (!rollMatches(trigger, roll, meta, ctx.actor, source.key)) continue;
+      if (phase === 'before' && !DUALITY_KINDS.has(roll.kind) && rule.steps.length
+        && rule.steps.every(step => DUALITY_ONLY.has(step.type))) continue;
+      const view = await rollRuleView(ctx, source, rule, { roll }, labels(source));
+      if (view) views.push(hidden ? { ...view, hidden } : view);
+    }
+  return views;
+}
+
+/**
+ * v1-style "ACTION USED" lines for a completed run: leading spends merge into one "spent ..." line, then
+ * one line per visible change, then report texts. `texts.report` replaces the generated effect lines.
+ */
+export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, result: Completed,
+  labels: SurfaceLabels): { title: string; lines: string[] } {
+  const vars = textVars(source, rule, labels);
+  const title = rule.texts?.reportTitle ?? source.automation.texts?.reportTitle;
+  const actorName = (id: string) => result.state.actors[id]?.name ?? ctx.state.actors[id]?.name ?? id;
+  const prefix = (actor: string) => actor === ctx.actor ? '' : `${actorName(actor)}: `;
+  const operations = result.operations;
+  const leading: CostPart[] = [];
+  let index = 0;
+  for (; index < operations.length; index++) {
+    const op = operations[index];
+    if (op.type === 'use') continue;
+    if (op.type !== 'spend') break;
+    const pool = poolOf(op.resource);
+    if (!pool) break;
+    const existing = leading.find(part => samePool(part.pool, pool));
+    if (existing) existing.amount += number(op.amount) ?? 0;
+    else leading.push({ pool, label: poolLabel(ctx, pool, TRACK_COST), amount: number(op.amount) ?? 0 });
+  }
+  const costLine = costText(leading) ? `spent ${costText(leading)}` : undefined;
+  const lines: string[] = costLine ? [costLine] : [];
+  const effectNames = new Map<string, string>();
+  for (const op of operations.slice(index)) {
+    const line = operationLine(ctx, op, effectNames, prefix);
+    if (line) lines.push(line);
+  }
+  return {
+    title: title ? formatText(title, vars) : sourceActionLabel(labels.origin, source.name, rule.label ?? source.name),
+    lines: applyReportLines(rule.texts, lines, vars, costLine),
+  };
+}
+
+function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<string, string>,
+  prefix: (actor: string) => string): string | undefined {
+  const amount = number(op.amount) ?? 0;
+  const total = (roll: JsonValue | undefined) => roll && typeof roll === 'object' && !Array.isArray(roll)
+    && roll.roll && typeof roll.roll === 'object' && !Array.isArray(roll.roll) ? number(roll.roll.total) : undefined;
+  switch (op.type) {
+    case 'spend': case 'change': {
+      const pool = poolOf(op.resource);
+      if (!pool) return undefined;
+      const who = prefix(pool.actor);
+      const label = poolLabel(ctx, pool, TRACK_LINE);
+      if (op.type === 'spend') return `${who}spent ${amount} ${poolLabel(ctx, pool, TRACK_COST)}`;
+      if (op.operation === 'set') return `${who}set ${label} to ${number(op.after) ?? 0}`;
+      if (!('track' in pool)) return `${who}${op.operation === 'gain' ? 'gained' : 'spent'} ${amount} ${label}`;
+      return `${who}${op.operation === 'clear' ? 'cleared' : op.operation === 'gain' ? 'gained' : 'marked'} ${amount} ${label}`;
+    }
+    case 'changeFear': {
+      const before = number(op.before) ?? 0, after = number(op.after) ?? 0;
+      return op.operation === 'set' ? `set Fear to ${after}` : op.operation === 'gain' ? `gained ${after - before} Fear`
+        : `cleared ${before - after} Fear`;
+    }
+    case 'applyEffect': {
+      const effect = op.effect && typeof op.effect === 'object' && !Array.isArray(op.effect) ? op.effect : {};
+      const name = typeof effect.name === 'string' ? effect.name : String(effect.key ?? '');
+      if (typeof effect.key === 'string') effectNames.set(effect.key, name);
+      return `${prefix(String(op.holder))}${effect.kind === 'debuff' ? 'afflicted by' : 'gained'} ${name}`;
+    }
+    case 'removeEffect':
+      if (op.reason === 'replaced') return undefined;
+      return `${prefix(String(op.holder))}ended ${effectNames.get(String(op.key)) ?? String(op.key)}`;
+    case 'roll': return typeof op.label === 'string' ? `rolled ${op.label} = ${total(op.roll) ?? 0}` : undefined;
+    case 'chatRoll': return `${String(op.label)}: ${total(op.roll) ?? 0}`;
+    case 'damageRoll': return `rolled ${typeof op.damageType === 'string' ? `${op.damageType} ` : ''}damage = ${total(op.roll) ?? 0}`;
+    case 'requestRoll': return `rolled ${total(op.roll) ?? 0}`;
+    case 'editDice': return `changed the dice; new total ${total(op.roll) ?? 0}`;
+    case 'rollOutcome': return `changed the outcome to With ${op.outcome === 'fear' ? 'Fear' : 'Hope'}`;
+    case 'rollModifier': {
+      const parts = [number(op.value) ? signed(number(op.value)!) : '', diceText(op.dice) ?? ''].join('');
+      return parts ? `added ${parts} to the roll` : undefined;
+    }
+    case 'table': return `rolled ${total(op.roll) ?? 0}: ${String(op.text)}`;
+    case 'report': return typeof op.text === 'string' ? op.text : undefined;
+    default: return undefined;
+  }
+}
+
+/** One staged run of a commit request. */
+export interface V2CommitRun {
+  source: RuntimeSource;
+  /** Rule ID that produced the result. */
+  rule: string;
+  label: string;
+  event?: RuntimeEvent;
+  /** Roll phase of a roll-triggered run. */
+  phase?: 'before' | 'after';
+  /** The workflow state the run started from. */
+  before: WorkflowState;
+  /** The completed result without `FOLDED_OPERATIONS`; these are the state changes to apply. */
+  result: Completed;
+  /**
+   * Roll-pipeline operations the roll owner folds into the roll itself. Never state changes: a commit adapter
+   * must not send them to the host. After-roll runs list the outcome and total changes their chat card shows.
+   */
+  folded: Operation[];
+  /** Report of the whole run, folded operations included. */
+  report: { title: string; lines: string[] };
+}
+
+/**
+ * Staged, completed runs handed to the owner for committing together. Each run starts from the previous run's
+ * staged state. The callback decides how to apply them and applies all or nothing.
+ */
+export interface V2CommitRequest {
+  /** Workflow actor ID of the acting character. */
+  actor: string;
+  sources: readonly RuntimeSource[];
+  /** What is being applied, for messages. */
+  label: string;
+  runs: V2CommitRun[];
+}
+
+/** Applies staged results. Resolves true once applied; false when nothing was applied (the callback informs the user). */
+export type V2Commit = (request: V2CommitRequest) => Promise<boolean>;
+
+/** A commit run of a completed result: folded operations move from the result to `folded`. */
+export function commitRun(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, result: Completed, labels: SurfaceLabels,
+  options: { label?: string; event?: RuntimeEvent; phase?: 'before' | 'after' } = {}): V2CommitRun {
+  return {
+    source, rule: rule.id, label: options.label ?? rule.label ?? source.name,
+    ...options.event && { event: options.event }, ...options.phase && { phase: options.phase },
+    before: ctx.state,
+    result: { ...result, operations: result.operations.filter(op => !FOLDED_OPERATIONS.has(op.type)) },
+    folded: result.operations.filter(op => FOLDED_OPERATIONS.has(op.type)),
+    report: actionReport(ctx, source, rule, result, labels),
+  };
+}
+
+export type RunOutcome =
+  | { status: 'applied'; request: V2CommitRequest }
+  | { status: 'notApplied'; request: V2CommitRequest }
+  | { status: 'cancelled' }
+  | { status: 'skipped'; message: string }
+  | { status: 'failed'; message: string }
+  /** The run staged roll changes its owner cannot apply; nothing was committed. */
+  | { status: 'blocked'; message: string };
+
+/**
+ * Runs one rule with the given interactions and hands a completed result to `commit`. Cancelling at
+ * `presentation.confirm` or any prompt stages nothing; failures and skips come back as messages. `check`
+ * may block a completed result before anything is committed. A result without state changes (only folded
+ * roll operations, or nothing at all) is applied without calling `commit`.
+ */
+export async function runAndCommit(ctx: RuntimeContext, sources: readonly RuntimeSource[], source: RuntimeSource, rule: Rule,
+  labels: SurfaceLabels, commit: V2Commit, options: { event?: RuntimeEvent; phase?: 'before' | 'after';
+    confirm?: (text: string) => Promise<boolean>; check?: (result: Completed) => string | undefined } = {}): Promise<RunOutcome> {
+  const label = rule.label ?? source.name;
+  if (rule.presentation?.confirm && options.confirm
+    && !await options.confirm(formatText(rule.presentation.confirm, textVars(source, rule, labels)))) return { status: 'cancelled' };
+  const result = await runRule(ctx, source, rule.id, options.event);
+  if (result.status === 'cancelled') return { status: 'cancelled' };
+  if (result.status === 'skipped') return { status: 'skipped', message: `${label} is not available right now.` };
+  if (result.status === 'failed') return { status: 'failed', message: `Could not use ${label}: ${result.diagnostics[0]?.message ?? 'unknown error'}` };
+  const blocker = options.check?.(result);
+  if (blocker) return { status: 'blocked', message: blocker };
+  const request: V2CommitRequest = { actor: ctx.actor, sources, label,
+    runs: [commitRun(ctx, source, rule, result, labels, { event: options.event, phase: options.phase })] };
+  if (!needsCommit(request)) return { status: 'applied', request };
+  return await commit(request) ? { status: 'applied', request } : { status: 'notApplied', request };
+}
+
+/** True when a request has state changes to apply; runs that only fold into a roll need no commit. */
+export function needsCommit(request: V2CommitRequest): boolean {
+  return request.runs.some(run => run.result.operations.length > 0);
+}
+
+/** Roll contributions of before-roll operations: one per `rollModifier`, labelled like v1 applied options. */
+export function rollModifierParts(view: Pick<RollRuleView, 'source' | 'rule'>, operations: readonly Operation[], labels: SurfaceLabels):
+  { label: string; expression: string }[] {
+  const vars = textVars(view.source, view.rule, labels);
+  const label = view.rule.texts?.applied ? formatText(view.rule.texts.applied, vars)
+    : sourceActionLabel(labels.origin, view.source.name, view.rule.label ?? view.source.name);
+  return operations.flatMap(op => {
+    if (op.type !== 'rollModifier') return [];
+    const value = number(op.value);
+    const dice = diceText(op.dice);
+    const parts = [value ? signed(value) : '', dice ?? ''].filter(Boolean);
+    return parts.length ? [{ label, expression: parts.join('').replace(/^\+/, '') }] : [];
+  });
+}
+
+/** Before-roll changes of a roll other than its modifiers, folded from every selected option. */
+export interface BeforeRollFold {
+  /** Difficulty of a Duality roll; the last option that sets one wins. */
+  difficulty?: number;
+  /** Labels of the options that ignore disadvantage. */
+  ignoreDisadvantage: string[];
+  /** Largest advantage or disadvantage die size set by an option. */
+  advantageDie?: AdvantageDie;
+  disadvantageDie?: AdvantageDie;
+  /** Duality dice replaced by a d20. */
+  hopeD20: boolean;
+  fearD20: boolean;
+}
+
+export const emptyBeforeRollFold = (): BeforeRollFold => ({ ignoreDisadvantage: [], hopeD20: false, fearD20: false });
+
+const cannotApply = (label: string, what: string) =>
+  `${label} changes this roll in a way the roll dialog cannot apply yet (${what}). The roll was not sent.`;
+const cannotChange = (label: string, what: string) =>
+  `${label} changes this roll in a way its chat card cannot show yet (${what}). Nothing was applied.`;
+export const adjustDamageBlocker = (label: string) =>
+  `${label} adjusts damage, which belongs to the damage pipeline and is not available yet. Nothing was applied.`;
+
+function foldDuality(fold: BeforeRollFold, op: Operation, label: string): string | undefined {
+  const size = number(op.size);
+  switch (op.operation) {
+    // The dialog's advantage control stays authoritative; option rows only suggest a setting.
+    case 'advantage': case 'disadvantage': return undefined;
+    case 'ignoreDisadvantage': fold.ignoreDisadvantage.push(label); return undefined;
+    case 'advantageDie': case 'disadvantageDie': {
+      if (!isAdvantageDie(size))
+        return cannotApply(label, `d${size} ${op.operation === 'advantageDie' ? 'advantage' : 'disadvantage'} die`);
+      if (size > (fold[op.operation] ?? 0)) fold[op.operation] = size;
+      return undefined;
+    }
+    case 'replaceDie':
+      if (size === 12) return undefined;
+      if (size !== 20) return cannotApply(label, `d${size} ${op.die === 'fear' ? 'Fear' : 'Hope'} die`);
+      if (op.die === 'fear') fold.fearD20 = true; else fold.hopeD20 = true;
+      return undefined;
+    default: return cannotApply(label, `Duality dice: ${String(op.operation)}`);
+  }
+}
+
+/**
+ * Folds one option's before-roll operations into `fold`. Roll modifiers are folded through `rollModifierParts`;
+ * Duality-only changes are no-ops on other rolls. Returns why the roll cannot be sent when an operation
+ * cannot be applied by the roll dialog.
+ */
+export function foldBeforeRoll(fold: BeforeRollFold, operations: readonly Operation[], label: string, duality: boolean): string | undefined {
+  for (const op of operations) {
+    let problem: string | undefined;
+    switch (op.type) {
+      case 'rollDifficulty': if (duality && typeof op.value === 'number') fold.difficulty = op.value; break;
+      case 'dualityDice': if (duality) problem = foldDuality(fold, op, label); break;
+      case 'adjustDamage': problem = adjustDamageBlocker(label); break;
+      case 'rollOutcome': problem = cannotApply(label, 'outcome before the roll'); break;
+      case 'damageRules': problem = cannotApply(label, 'damage dice rules outside a passive rule'); break;
+    }
+    if (problem) return problem;
+  }
+  return undefined;
+}
+
+/** Advantage suggestion of roll rules; the roll dialog's advantage control stays authoritative. */
+export interface RollVotes { balance: number; advantageDie?: AdvantageDie; disadvantageDie?: AdvantageDie }
+
+/** Advantage suggestions of rules' steps: +1 per advantage, -1 per disadvantage, and the largest literal die sizes. */
+export function rollVotes(rules: readonly Rule[]): RollVotes {
+  let balance = 0;
+  let advantageDie: AdvantageDie | undefined;
+  let disadvantageDie: AdvantageDie | undefined;
+  for (const rule of rules)
+    for (const step of walkSteps(rule.steps)) {
+      if (step.type !== 'dualityDice') continue;
+      if (step.operation === 'advantage') balance++;
+      else if (step.operation === 'disadvantage') balance--;
+      else if (step.operation === 'advantageDie' && isAdvantageDie(step.size) && step.size > (advantageDie ?? 0)) advantageDie = step.size;
+      else if (step.operation === 'disadvantageDie' && isAdvantageDie(step.size) && step.size > (disadvantageDie ?? 0)) disadvantageDie = step.size;
+    }
+  return { balance, ...advantageDie && { advantageDie }, ...disadvantageDie && { disadvantageDie } };
+}
+
+/**
+ * Damage dice rules (`damageRules`) of active passive rules as extra damage pools for a damage roll, labelled
+ * with the step `label` or else the source name. Rules of a weapon source apply only to rolls with that weapon
+ * (`weapon` is the rolled weapon's source key). Other `damageRules` operations are blocked by `foldBeforeRoll`.
+ */
+export async function passiveDamagePools(ctx: RuntimeContext, sources: readonly RuntimeSource[], weapon?: string):
+  Promise<{ source: RuntimeSource; pool: ExtraDamagePool }[]> {
+  const { operations } = await collectPassive(ctx, sources.filter(source => source.kind !== 'weapon' || source.key === weapon));
+  return operations.flatMap(op => {
+    const source = op.type === 'damageRules' ? sources.find(item => item.key === op.source) : undefined;
+    if (!source) return [];
+    const onesAs = number(op.onesAs), onesBonus = number(op.onesBonus);
+    return [{ source, pool: {
+      extraDice: number(op.extraDice) ?? 0, dropLowest: number(op.dropLowest) ?? 0,
+      ...op.maximumOnes === true && { maximumOnes: true }, ...op.proficiencyOnly === true && { proficiencyOnly: true },
+      ...onesAs && { onesAs }, ...onesBonus && { onesBonus },
+      ...(op.explode === 'once' || op.explode === 'repeat') && { explode: op.explode },
+      label: typeof op.label === 'string' && op.label ? op.label : source.name,
+    } }];
+  });
+}
+
+/** After-roll changes of a finished roll, as its roller's chat card shows them. */
+export interface AfterRollFold {
+  /** The event roll after its last `editDice`, if any. */
+  edited?: RollData;
+  /** Sum of flat after-roll modifiers. */
+  bonus: number;
+  outcome?: 'hope' | 'fear';
+}
+
+/**
+ * Folds an after-roll run's operations. Dice edits of the event roll are folded (the last one wins); edits of
+ * rolls the rule made itself stay ordinary operations. Returns a blocker for changes the chat card cannot show.
+ */
+export function foldAfterRoll(operations: readonly Operation[], label: string): { fold: AfterRollFold } | { blocker: string } {
+  const fold: AfterRollFold = { bonus: 0 };
+  for (const op of operations)
+    switch (op.type) {
+      case 'rollModifier':
+        if (op.dice !== undefined) return { blocker: cannotChange(label, 'dice added after the roll') };
+        fold.bonus += number(op.value) ?? 0;
+        break;
+      case 'rollOutcome': fold.outcome = op.outcome === 'fear' ? 'fear' : 'hope'; break;
+      case 'editDice': {
+        const roll = op.roll && typeof op.roll === 'object' && !Array.isArray(op.roll) ? op.roll.roll : undefined;
+        if (op.from === 'event-roll' && roll && typeof roll === 'object') fold.edited = roll as unknown as RollData;
+        break;
+      }
+      case 'dualityDice': return { blocker: cannotChange(label, `Duality dice: ${String(op.operation)}`) };
+      case 'adjustDamage': return { blocker: adjustDamageBlocker(label) };
+      case 'rollDifficulty': case 'damageRules': return { blocker: cannotChange(label, op.type) };
+    }
+  return { fold };
+}
+
+const POSTED_CHANGE = new Map([
+  ['rollModifier', 'total'], ['rollOutcome', 'outcome'], ['rollDifficulty', 'difficulty'], ['damageRules', 'damage dice rules'],
+]);
+
+/**
+ * Why an after-roll run of a roll already in chat cannot be applied: changing its dice, total, outcome,
+ * difficulty or damage must be authoritative on the host, and automation v2 has no host path for that yet.
+ * Edits of rolls the rule made itself are ordinary operations.
+ */
+export function postedRollChange(operations: readonly Operation[], label: string): string | undefined {
+  for (const op of operations) {
+    if (op.type === 'adjustDamage') return adjustDamageBlocker(label);
+    const what = op.type === 'dualityDice' ? `Duality dice: ${String(op.operation)}`
+      : op.type === 'editDice' && op.from === 'event-roll' ? 'dice' : POSTED_CHANGE.get(op.type);
+    if (what) return `${label} changes a roll that is already in chat (${what}). Changing a posted roll needs the host, `
+      + 'which automation v2 cannot do yet. Nothing was applied.';
+  }
+  return undefined;
+}
+
+/** A finished roll with an after-roll fold applied: edited dice, then flat modifiers, then the outcome. */
+export function applyAfterRoll(roll: RollData, fold: AfterRollFold): RollData {
+  const base = fold.edited ?? roll;
+  const total = base.total + fold.bonus;
+  const outcome = roll.hasDuality && fold.outcome ? fold.outcome : base.outcome;
+  return { ...base, tags: [...base.tags], dice: base.dice.map(die => ({ ...die })), total, outcome,
+    success: base.successKnown && (base.critical || total >= base.difficulty) };
+}

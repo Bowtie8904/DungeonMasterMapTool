@@ -2,12 +2,14 @@
 
 This is the normative technical reference for the isolated v2 schema foundation. It defines catalog
 shapes, validation and conversion semantics for tasks that consume or produce v2 automation data.
-It does not mean that v2 is wired into the live catalog loaders or sheet UI. Task G1 adds an
-Online Play batch endpoint and browser commit helper; D1 still owns wiring sheet UI and roll events.
+It does not mean that v2 is wired into the live catalog loaders. Task G1 adds an Online Play batch
+endpoint and browser commit helper; task D1 renders v2 sources on the sheet and builds roll events
+([Sheet UI surfaces](#sheet-ui-surfaces)), but the two are not connected yet.
 Backlog task A2 completes the schema foundation and defines incremental v1/v2 coexistence; task B
 adds the persisted generic state described under [Persisted automation state](#persisted-automation-state);
 task C adds the isolated workflow runtime and sheet dispatch described under [Runtime](#runtime).
-UI integration remains in D1; G1 supplies the host batch endpoint and browser commit helper.
+D1 adds generic sheet UI surfaces with an injected commit callback; G1 supplies the host batch
+endpoint and browser commit helper; task F connects them.
 The product-level design decisions and dependency-ordered backlog remain in
 [`AUTOMATION_V2.md`](AUTOMATION_V2.md).
 
@@ -20,7 +22,7 @@ The product-level design decisions and dependency-ordered backlog remain in
 - JSON text loading rejects duplicate keys, including escaped spellings of the same key. Errors throw `CatalogValidationError` with `diagnostics[] {path, code, message, category?, entryId?, entryName?}`. `path` is an RFC 6901 JSON Pointer; expression errors additionally identify a 1-based column. No coercion, automatic defaults, dropped properties or partial converted result are returned.
 - The envelope is `{format: "dmmap-daggerheart", version: 2, category, label?, entries, templates?}`. Categories remain the nine existing categories; subclasses remain entries in `classes`. Entry `id` and `name`, nested `features[]`/`spells[]` names, and all their explicit `automation` positions are checked.
 - Automation, steps, triggers, templates, expressions and handler signatures are closed shapes: unknown fields are errors. Non-automation catalog/entry metadata remains opaque JSON and is preserved, including artwork, category statistics, legacy `_catalogFeatureId` identities and `_editorOriginal` snapshots written by the removed catalog editor. Arbitrary metadata containing an `automation` key is **not** an executable source. This schema is not a replacement for all category-specific content validation.
-- Do not feed the result to the legacy `engine.ts`, sheet persistence or host catalog loader. v2 sources run only through the task C runtime ([Runtime](#runtime)); D1 still owns wiring v2 UI and roll events, while host commits use the G1 batch contract below. Saved generic state is described under [Persisted automation state](#persisted-automation-state); the legacy catalog editor has been removed (task E).
+- Do not feed the result to the legacy `engine.ts`, sheet persistence or host catalog loader. v2 sources run only through the task C runtime ([Runtime](#runtime)); D1's sheet surfaces ([Sheet UI surfaces](#sheet-ui-surfaces)) hand staged results to an injected commit callback, while host commits use the G1 batch contract below. Saved generic state is described under [Persisted automation state](#persisted-automation-state); the legacy catalog editor has been removed (task E).
 
 ### Incremental v1/v2 coexistence
 
@@ -39,9 +41,9 @@ converts; otherwise it throws the collected diagnostics. `version: 2` catalogs m
 sources; a source without `rules` fails with diagnostic code `v1-source`. A v2 source that also
 contains any legacy fields fails the closed v2 shape check. The envelope becomes version 2 only
 after the final source has migrated. Existing app loaders still consume v1. Task C's runtime can
-enumerate and run v2 sources on a sheet beside v1 sources (see [Runtime](#runtime)), but nothing in
-the sheet UI or host invokes it yet, so maintained catalogs stay v1 until their migration tasks wire
-the affected surfaces.
+enumerate and run v2 sources on a sheet beside v1 sources (see [Runtime](#runtime)), and D1's sheet
+surfaces render them, but their results cannot be applied until task F connects the G1 commit path.
+Maintained catalogs therefore stay v1 until their migration tasks wire the affected surfaces.
 
 ### Rules, source scope and templates
 
@@ -52,8 +54,8 @@ cost-appending semantics from `DAGGERHEART_DATA.md`; unknown fields/placeholders
 User-invoked rules require a label. Conditions are booleans or `{expr: "..."}`, never truthy strings.
 An intentionally empty action is valid and retains its normal labeled "used" report; it is not an
 invalid-configuration fallback. Presentation hints include hidden/card-only controls, item-retention
-and confirmation text for user-invoked rules, and hiding prose controls; they describe UI parity but
-do not implement UI behavior.
+and confirmation text for user-invoked rules, and hiding prose controls; they describe UI parity, and
+[Sheet UI surfaces](#sheet-ui-surfaces) lists the ones the sheet honors so far.
 
 | Trigger | Meaning |
 |---|---|
@@ -69,8 +71,9 @@ Roll `on` accepts `any`, `duality`, `trait`, `action`, `reaction`, `attack`, `da
 `duality` includes action/reaction Duality rolls, not plain/damage rolls. `trait` requires a trait.
 Roll `scope` is `any` (default), `sourceWeapon`, `primaryWeapon`, `secondaryWeapon` or `anyWeapon`;
 weapon scopes exclude unrelated spell-damage rolls. `sourceWeapon` means the originating weapon,
-not whichever weapon is equipped first. An after-roll rule has one claim per source/rule/roll;
-this does not bypass its configured counters or imply an implemented host transaction.
+not whichever weapon is equipped first. An after-roll rule has one claim per source/rule/roll (currently
+tracked on the roller's client only); this does not bypass its configured counters or imply an
+implemented host transaction.
 
 Resource and counter IDs are **source-local**, not new global sheet keys. Source/instance identity and
 its persistence are defined under [Persisted automation state](#persisted-automation-state), not inferred
@@ -229,8 +232,8 @@ the locked-HP floor; unsaved client-side sheet edits can therefore produce a sta
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
 implemented in `web/src/daggerheart/automation-state.ts`. It is a persisted, validated mirror of
-legacy feature state. The v2 runtime reads a copy of its `sources` and returns staged non-legacy records. D1 has not yet
-wired sheet UI actions to the G1 commit helper.
+legacy feature state. The v2 runtime reads a copy of its `sources` and returns staged non-legacy records. D1's sheet
+surfaces pass them to an injected commit callback; they are not connected to the G1 commit helper yet.
 
 ```json
 {"version": 1, "sources": {"<instance key>": {
@@ -443,8 +446,9 @@ accept expression-valued bounds only when a finite `maxLimit` is supplied.
 
 ### Runtime
 
-Task C's runtime lives in `web/src/automation-v2/`. It is isolated: no sheet view, roll dialog,
-Online Play host or DM Link path calls it yet, and it has no wire or `RemoteCompatibility` change.
+Task C's runtime lives in `web/src/automation-v2/`. It has no wire or `RemoteCompatibility` change.
+The sheet view and roll dialog call it through [Sheet UI surfaces](#sheet-ui-surfaces); no Online Play
+host or DM Link path does.
 
 - `evaluate.ts` interprets parsed expressions over typed runtime values (numbers, strings, booleans,
   arrays, records, `absent` optionals and opaque actor/resource/effect/entity/roll handles). Handles
@@ -491,8 +495,82 @@ after `syncAutomationState`, validating each block. Rows without an instance ID,
 unreadable or newer saved state are reported as problems, never skipped silently; v1 sources are
 ignored and stay on `engine.ts`. `sheetContext`, `v2Actions` and `runSheetRule` build a runtime
 context from the sheet and run a rule without modifying it. v2 passive operations are not folded into
-the sheet's derived stats, and Fear and other actors must be supplied by the caller. D1 owns UI
-integration; G1's `buildBatch`/`commitBatch` helpers provide the host commit boundary.
+the sheet's derived stats, and Fear and other actors must be supplied by the caller. D1's sheet UI
+surfaces are described below; G1's `buildBatch`/`commitBatch` helpers provide the host commit boundary.
+
+### Sheet UI surfaces
+
+Task D1's shared sheet surfaces are data-driven: they do not branch on feature, card or rule names.
+`surfaces.ts` builds source/action/resource/counter read models and before/after roll views;
+`widgets.ts` renders the rows, option controls, reports, inline status and themed choice/amount dialogs.
+`view.ts` delegates v2 sources to `v2SourceRow`, adds v2 options to the roll dialog and displays v2
+resources read-only in the header. `ResourceView.group` is respected and `cardOnly` resources are
+omitted from the header. Read-only sheets disable v2 controls.
+
+**Interactions and display hints.** `choose`, `selectTargets`, `selectEntities`, `requestAmount` and
+`requestRoll` use themed dialogs; cancellation cancels the workflow. Honors include
+`presentation.hidden` (including hidden automatic rules), `presentation.confirm`,
+`presentation.cardOnly`, `presentation.hideProseControls`, trigger visibility/timing/section/default
+activation, and the documented `texts` fields. `keepItem` has no UI surface: v1 conversion preserves
+it by omitting the `consumeItem` step. V2 resources are not manually adjustable yet. Rest/downtime
+actions, v2 modes/entities and their display/reporting, item-use reports, and `adjustDamage` are not
+implemented in the sheet.
+
+**Commit boundary and folded operations.** `SheetViewOptions.onV2Commit` receives the actual
+`V2CommitRequest { actor, sources, label, runs[] }`. Each run carries `source`, `rule`, `label`,
+optional `event`/`phase`, `before`, completed `result`, `folded` operations, and a report. A selected
+roll-option stage runs rules in order on chained state and sends all runs in one callback; each run's
+state-changing operations remain in `result`, while classified roll-pipeline operations are in
+`folded`. The default callback only shows a notice, returns `false` and applies nothing.
+
+Before a roll, `rollModifier` contributions and `rollDifficulty` plus supported `dualityDice` changes
+are folded into the outgoing roll (difficulty and Duality changes apply to action/reaction rolls).
+Passive `damageRules` feed the outgoing damage request. `rollOutcome` before a roll, `damageRules`
+from a selected option, and `adjustDamage` are blocked; unsupported roll operations are not silently
+applied. The roll is not sent if its commit is declined or fails. State-changing v2 options are
+specifically blocked within a requested roll, because their separate nested commit would stale the
+outer run's G1 batch.
+
+After a roll, changes to the posted roll are blocked pending host support: `rollModifier`,
+`rollOutcome`, `rollDifficulty`, `damageRules`, `dualityDice`, `adjustDamage`, and `editDice` of the
+event roll. `editDice` of a roll made by the rule itself remains an ordinary operation. A declined or
+failed after-roll run is not reported as applied.
+
+**Requested rolls.** With a live `SheetBus`, a request opens the roll dialog for the requested trait,
+attack/reaction mode and difficulty, with `texts.roll` as its title when present. The requested reaction
+mode is locked, and the rule's roll source is attached to the outgoing request. The workflow accepts
+only the matching ref from this sheet; it cancels on dialog cancellation or disconnect and times out
+after 30 seconds if no matching roll arrives (including a host-rejected roll). A failed/declined roll
+does not commit the outer run. Snapshot replay does not deliver roll messages to `SheetBus`, so it
+cannot satisfy a pending requested roll; replay behavior is unchanged.
+
+**After-roll controls and execution.** Only the roller's own client paints controls on that roll's chat
+card. Optional `self` rules get buttons in their configured/default section; hidden optional rules stay
+hidden. Automatic `self` rules have no button, including hidden automatic rules: they run once per
+sent roll, sequentially on staged state, with one commit request for all eligible state changes. Duplicate
+delivery is ignored. `ally` and `any` audiences are unsupported and are not shown or run. A repaint
+reuses the same control and status element for a given roll/source/rule; a running claim cannot run twice.
+
+**Roll events and reconstruction.** `sheetRollEvent` supplies the before-roll fields from the actual
+dialog input: tag-derived kind, tags, selected weapon/name/effective range/ownership, magic, damage
+source and active spell card/domain. After-roll fields are reconstructed from the host message. When its
+`ref` matches a roll sent by this sheet, saved request details preserve the selected weapon (including
+feature or inactive weapons), tags and roll source; otherwise message-based reconstruction remains the
+fallback (weapon lookup is limited to active and companion weapons). Each dice term of a `RollDetail`
+expression claims its own faces in order, with that term's sides and keep/drop rule (as the chat card
+shows them); faces no term accounts for are omitted. `RollDetail` does not transmit kept/dropped status, so the
+inference cannot represent host-only edits not encoded by that expression. Malformed rolls safely produce
+no triggers. The schema fields and their producer tests are in `roll-event.ts` and `roll-event.test.ts`.
+
+**Remaining gaps and backlog owners.** F owns the atomic D1/G1 multi-run commit integration (including
+requested-roll batch safety), manual resource adjustment, chat display of G1 `automationRolls`, and
+party inputs for `selectTargets`; host-linked targets move to K if needed. F owns mode display and
+item-use/mode-change reports; J owns entity display and entity-change reports. G2 owns host-applied posted-roll
+changes, durable claims, ally/any audiences and the missing `RollDetail` semantics; it must assess
+`RemoteCompatibility.VERSION` for any protocol change. L owns rest/downtime actions and `adjustDamage`.
+M owns a public expression-evaluation API to replace the current trial-run probe. D2/G2 retain their
+converter inventory scopes. The schema permits `activation: required` only on before-roll triggers, so
+after-roll required activation is not a gap.
 
 ### v1 conversion subset and parity fixtures
 

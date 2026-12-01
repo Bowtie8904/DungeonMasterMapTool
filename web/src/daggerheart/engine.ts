@@ -3,7 +3,7 @@
 
 import { Advantage, CharacterSheet, Feature, Weapon, TraitName, TRAIT_ORDER, signed, tierOf } from './data';
 import type { AdvantageDie } from './data';
-import type { RollContribution } from '../protocol';
+import type { RollContribution, RollSource } from '../protocol';
 import type { MitigationOption } from './damage';
 import { hpHealingFloor, syncDeathState } from './death';
 import { syncBrawler } from './brawler';
@@ -1377,16 +1377,17 @@ export function suggestedAdvantage(selected: AvailableRollOption[]): Advantage {
   return balance === 0 ? 0 : balance > 0 ? 1 : -1;
 }
 
-export function rollAdvantageDie(selected: AvailableRollOption[]): AdvantageDie {
+export function rollAdvantageDie(selected: AvailableRollOption[], extra?: AdvantageDie): AdvantageDie {
   const die = selected.reduce<AdvantageDie | undefined>((current, { option }) => {
     const candidate = option.helpAllyDie ? undefined : option.advantageDie;
     return candidate !== undefined && (current === undefined || candidate > current) ? candidate : current;
-  }, undefined);
+  }, extra);
   return die ?? 6;
 }
 
-export function rollDisadvantageDie(c: CharacterSheet): AdvantageDie {
-  return c.effects.find(effect => effect.disadvantageDie !== undefined)?.disadvantageDie ?? 6;
+export function rollDisadvantageDie(c: CharacterSheet, extra?: AdvantageDie): AdvantageDie {
+  const die = c.effects.find(effect => effect.disadvantageDie !== undefined)?.disadvantageDie;
+  return extra !== undefined && (die === undefined || extra > die) ? extra : die ?? 6;
 }
 
 export function effectiveAdvantage(requested: Advantage, selected: AvailableRollOption[]): Advantage {
@@ -1480,10 +1481,11 @@ export function traitContributions(c: CharacterSheet, name: TraitName): RollCont
   ];
 }
 
-export function damageContributions(c: CharacterSheet, weapon: CharacterSheet['activeWeapons'][number], bonus: RollBonus, proficiencyBonus = 0): RollContribution[] {
+export function damageContributions(c: CharacterSheet, weapon: CharacterSheet['activeWeapons'][number], bonus: RollBonus, proficiencyBonus = 0, extra: readonly ExtraDamagePool[] = []): RollContribution[] {
   const label = weapon.generated === 'feature' ? damageRollLabel(weapon.name) : `${weapon.name} damage`;
   const proficiency = derivedStats(c).proficiency + proficiencyBonus;
-  const pool = damagePool(c, weapon);
+  const pool = damagePool(c, weapon, extra);
+  const applies = (p: ExtraDamagePool) => !p.proficiencyOnly || !weapon.fixedDice;
   const additions = !pool?.dropLowest && /^(?:\d*d\d+\+)*\d*d\d+(?:[+-]\d+)?$/i.test(weapon.damage.replace(/\s/g, '')) ? [
     ...(weapon.automation?.damage?.extraDice ? [{
       label: weapon.feature?.name ?? weapon.name, count: weapon.automation.damage.extraDice,
@@ -1492,6 +1494,7 @@ export function damageContributions(c: CharacterSheet, weapon: CharacterSheet['a
     ...c.effects.filter(e => e.damage?.extraDice && (!e.damage.proficiencyOnly || !weapon.fixedDice)).map(e => ({
       label: e.name, count: e.damage!.extraDice!, rollSource: rollSourceFor(c, `effect:${e.id}`),
     })),
+    ...extra.filter(p => p.extraDice && applies(p)).map(p => ({ label: p.label, count: p.extraDice, rollSource: p.rollSource })),
   ] : [];
   const base = damageExpression(weapon.damage, proficiency, { ...bonus, value: 0, dice: [] },
     additions.length ? { ...pool!, extraDice: 0 } : pool, weapon.fixedDice);
@@ -1505,6 +1508,9 @@ export function damageContributions(c: CharacterSheet, weapon: CharacterSheet['a
     ...sources.map((s) => ({ label: s.label.slice(0, 120), impact: diceCount(s.value) })),
     ...c.effects.filter(e => !additions.length && e.damage && (!e.damage.proficiencyOnly || !weapon.fixedDice) && (e.damage.extraDice || e.damage.dropLowest)).map(e => ({
       label: e.name, impact: `Each pool: roll ${e.damage!.extraDice} extra; discard ${e.damage!.dropLowest} lowest`,
+    })),
+    ...extra.filter(p => !additions.length && applies(p) && (p.extraDice || p.dropLowest)).map(p => ({
+      label: p.label.slice(0, 120), impact: `Each pool: roll ${p.extraDice} extra; discard ${p.dropLowest} lowest`,
     })),
     ...(raw < 1 ? [{ label: 'Minimum Proficiency', impact: diceCount(1 - raw) }] : []),
     ...(!additions.length && weapon.automation?.damage && (weapon.automation.damage.extraDice || weapon.automation.damage.dropLowest)
@@ -1938,8 +1944,11 @@ export function damageExpression(damage: string, proficiency: number, extra: Rol
   return e;
 }
 
-export function damagePool(c: CharacterSheet, weapon: CharacterSheet['activeWeapons'][number]): Automation['damage'] {
-  const pools = [weapon.automation?.damage, ...c.effects.map(e => e.damage)]
+/** A damage pool contributed by another automation format (v2 `damageRules`), labelled for the breakdown. */
+export type ExtraDamagePool = NonNullable<Automation['damage']> & { label: string; rollSource?: RollSource };
+
+export function damagePool(c: CharacterSheet, weapon: CharacterSheet['activeWeapons'][number], extra: readonly ExtraDamagePool[] = []): Automation['damage'] {
+  const pools = [weapon.automation?.damage, ...c.effects.map(e => e.damage), ...extra]
     .filter((p): p is NonNullable<Automation['damage']> => !!p && (!p.proficiencyOnly || !weapon.fixedDice));
   if (!pools.length) return undefined;
   const rule = pools.find(p => p.onesAs || p.explode || p.onesBonus);
@@ -1952,8 +1961,8 @@ export function damagePool(c: CharacterSheet, weapon: CharacterSheet['activeWeap
 }
 
 /** Host-applied damage dice rules of the weapon's damage pool, sent with the damage roll. */
-export function weaponDamageRules(c: CharacterSheet, weapon: Weapon): { onesAs?: number; onesBonus?: number; explode?: 'once' | 'repeat'; label?: string } | undefined {
-  const pool = damagePool(c, weapon);
+export function weaponDamageRules(c: CharacterSheet, weapon: Weapon, extra: readonly ExtraDamagePool[] = []): { onesAs?: number; onesBonus?: number; explode?: 'once' | 'repeat'; label?: string } | undefined {
+  const pool = damagePool(c, weapon, extra);
   if (!pool?.onesAs && !pool?.explode && !pool?.onesBonus) return undefined;
   return { ...(pool.onesAs ? { onesAs: pool.onesAs } : {}), ...(pool.onesBonus ? { onesBonus: pool.onesBonus } : {}),
     ...(pool.explode ? { explode: pool.explode } : {}),
