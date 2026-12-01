@@ -120,6 +120,25 @@ class SourceAutomationTest {
         assertEquals(Set.of("stance"), declarations.modeGroups());
     }
 
+    @Test
+    void modeGroupsAreFoundInsideForEachAndTableSteps() {
+        String effect = "{\"key\":\"k\",\"name\":\"N\",\"kind\":\"buff\",\"duration\":\"manual\",\"stacking\":\"stack\"}";
+        JsonNode nested = json("""
+                {"rules":[{"id":"shift","label":"Shift","trigger":{"type":"action"},"steps":[
+                  {"type":"selectTargets","prompt":"Who","from":"allActors","includeSelf":true,"min":1,"max":1,"as":"targets"},
+                  {"type":"forEach","collection":{"expr":"results.targets"},"item":"n","maxIterations":1,"steps":[
+                    {"type":"setMode","group":"form","mode":"bear","effect":%1$s}]},
+                  {"type":"table","dice":{"count":1,"sides":6},"outcomes":[
+                    {"min":1,"max":3,"text":"Low"},
+                    {"min":4,"text":"High","steps":[
+                      {"type":"branch","condition":true,"then":[],"else":[
+                        {"type":"setMode","group":"stance","mode":"guard","effect":%1$s}]}]}]}]}]}""".formatted(effect));
+        SourceAutomation.Validation validation = SourceAutomation.of(nested).validate("classes", "Shift");
+        assertTrue(validation.valid(), validation.problem());
+        assertEquals(List.of("form", "stance"), List.copyOf(validation.automation().declarations().modeGroups()));
+        assertEquals(List.of(), validation.automation().resources());
+    }
+
     private static JsonNode sheet(int level) {
         return json("""
                 {"name":"Rook","level":%d,"traits":[],"proficiency":{"on":1},"hp":{"on":0,"slots":6},

@@ -63,6 +63,8 @@ public final class SourceAutomation {
      * version, so a source migrated to v2 in the catalog never revives a stale v1 copy on the sheet), else the stored
      * copy. {@code catalogCopy} is the catalog lookup's result, or null when the catalog has no source of that name;
      * how an unreadable catalog is handled is the caller's decision, since this method only sees the lookup's result.
+     * On the host pass {@code catalogAutomation(key, name, null)}: a non-null fallback there would make the stored
+     * copy look like the catalog's ({@link #origin()} {@code CATALOG}).
      */
     public static SourceAutomation resolve(JsonNode catalogCopy, JsonNode stored) {
         if (catalogCopy != null && !catalogCopy.isMissingNode() && !catalogCopy.isNull())

@@ -18,9 +18,10 @@ import java.util.Set;
  * <p>Totals add three parts: the sheet's base value, v1 {@code modifiers} (host rules, unchanged since before v2) and
  * the v2 passive {@code modify}/{@code grant} operations of the active v2 sources, folded by {@link PassiveStatFold}
  * at parity with the browser (task P3). Both read each source's stored automation through {@link SourceAutomation}
- * (task P4): v1 modifiers only from v1 sources, v2 rules only from validated v2 sources. A v2 source whose operations cannot be evaluated contributes nothing to the
- * total another v2 modifier reads (as in the browser), but a host total requested by the server fails visibly with
- * the source's problem instead of returning a value that silently leaves it out.
+ * (task P4): v1 modifiers only from v1 sources, v2 rules only from validated v2 sources. A v2 source whose
+ * operations cannot be evaluated contributes nothing to the total another v2 modifier reads (as in the browser), but
+ * a host total requested by the server fails visibly with the source's problem instead of returning a value that
+ * silently leaves it out.
  */
 final class CharacterSheetRules {
     private CharacterSheetRules() {

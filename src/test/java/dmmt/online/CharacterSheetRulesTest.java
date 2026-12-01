@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class CharacterSheetRulesTest {
     private final ObjectMapper mapper = new ObjectMapper();
@@ -108,5 +109,22 @@ class CharacterSheetRulesTest {
                  "effects":[{"modifiers":[{"stat":"loadoutMax","value":"@tier"}]}]}
                 """);
         assertNull(CharacterSheetRules.problem(sheet, mapper.createObjectNode(), false, 0, java.util.Set.of()));
+    }
+
+    @Test
+    void anAutomationWithRulesIsV2AndItsV1LookingModifiersNeverCount() throws Exception {
+        JsonNode sheet = mapper.readTree("""
+                {"level":1,"proficiency":{"on":2},"traits":[{"name":"Agility","mod":1}],
+                 "features":[{"name":"Hybrid","automation":{"rules":[],
+                   "modifiers":[{"stat":"proficiency","value":5},{"stat":"traits","value":5},{"stat":"loadoutMax","value":5}],
+                   "conditionalModifiers":[{"stat":"proficiency","value":5}]}}]}
+                """);
+        CharacterSheetRules.HostTotals totals = CharacterSheetRules.hostTotals(sheet, 0, java.util.Set.of());
+        assertEquals(2, totals.proficiency());
+        assertEquals(1, totals.traits().get("Agility"));
+        assertEquals(5.0, totals.loadoutCapacity());
+        // The block is a v2 source (invalid, with no instance ID), so it fails visibly instead of counting as v1.
+        assertEquals(1, CharacterSheetRules.statProblems(sheet, 0, java.util.Set.of(), java.util.List.of("proficiency")).size());
+        assertThrows(IllegalArgumentException.class, () -> CharacterSheetRules.proficiencyTotal(sheet, 0, java.util.Set.of()));
     }
 }
