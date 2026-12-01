@@ -520,7 +520,7 @@ without another dialog. Other inline placements are rejected. Honors include
 `presentation.hidden` (including hidden automatic rules), `presentation.confirm`,
 `presentation.cardOnly`, `presentation.hideProseControls`, `presentation.resourceLayout: "card"` (resources stay in the
 header and on the compact source card but leave the action row), `presentation.effectCounters` (read-only
-"value / dMax" or "Inactive" of the first active effect with that key, from its number state `counter` and the state
+"value / dMax" or "Inactive" of the first active effect with that name, from its number state `counter` and the state
 step's derived, never-saved `max`), trigger visibility/timing/section/default
 activation, and the documented `texts` fields. Before-roll `presentation.selectionGroup` blocks
 mutually exclusive selections across v1/v2 rows. Before-roll `presentation.optionValue` optionally

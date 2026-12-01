@@ -24,7 +24,7 @@
             "name": "Steady",
             "kind": "buff",
             "duration": "shortRest",
-            "stacking": "replaceSource",
+            "stacking": "replaceKey",
             "text": "A temporary, replace-by-key bonus.",
             "automation": {
               "rules": [{

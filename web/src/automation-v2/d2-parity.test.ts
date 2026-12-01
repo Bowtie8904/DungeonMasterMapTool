@@ -3,11 +3,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { emptyCharacter } from '../daggerheart/data';
 import {
-  actionCost, availableRollOptions, effectCounterMax, effectCounterText, configuredRollOption, experienceModifier, experienceRefundResult, experienceResource,
+  actionCost, addEffect, availableRollOptions, effectCounterMax, effectCounterText, configuredRollOption, experienceModifier, experienceRefundResult, experienceResource,
   rollOptionDice, rollOptionQuantityMax, runActionDetailed, withSelectedAmount,
   selectedRollBonus, type Automation as V1Automation, type RollBonus, type RollOption,
 } from '../daggerheart/engine';
-import { convertV1Catalog } from './convert-v1';
+import { convertV1Catalog, convertV1Effect } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
 import { sheetContext } from './dispatch';
 import { actionReport, ruleBlocker, runAndCommit, sourceView } from './surfaces';
@@ -717,5 +717,69 @@ describe('D2 effect options, counters and layout conversion', () => {
     expect((sourceRow(view, 'Class', async () => undefined, undefined, 'resources') as unknown as { text(): string }).text()).toContain('Circle');
     expect((sourceRow(view, 'Class', async () => undefined, undefined, 'actions') as unknown as { text(): string }).text()).not.toContain('Circle');
     expect(rejection(() => convertedSource('x', 'X', 'classes', { classResourceOnly: 'yes' }))).toMatchObject({ code: 'v1-shape' });
+  });
+});
+
+describe('D2 effect stacking follows the v1 path that applies the effect', () => {
+  const boon = (extra: Record<string, unknown> = {}) => ({ name: 'Boon', kind: 'buff' as const, ...extra });
+  /** A source whose only rule applies the converted effect, as a converted action step would. */
+  const applier = (key: string, effect: ReturnType<typeof convertV1Effect>): RuntimeSource => ({
+    key, kind: 'feature', id: key, name: key, category: 'classes',
+    automation: { rules: [{ id: 'apply', trigger: { type: 'action' }, label: 'Apply', steps: [{ type: 'applyEffect', effect }] }] } });
+  const removed = async (c: ReturnType<typeof emptyCharacter>, source: RuntimeSource) => {
+    const result = completed(await runRule(sheetContext(c, { sources: [source] }), source, 'apply'));
+    return result.operations.filter(operation => operation.type === 'removeEffect').map(operation => operation.id);
+  };
+
+  it.each([[{}], [{ unique: true }]])('maps browser self actions to replaceKey whatever unique is (%j)', extra => {
+    expect(convertV1Effect(boon(extra), false).stacking).toBe('replaceKey');
+  });
+
+  it('maps host-run actions to replaceKey only for unique effects', () => {
+    expect(convertV1Effect(boon({ unique: true }), true).stacking).toBe('replaceKey');
+    expect(convertV1Effect(boon(), true).stacking).toBe('replaceSource');
+  });
+
+  it('keeps host-run action shapes on the host rules in a converted source', () => {
+    const effect = (id: string, extra: Record<string, unknown>) => ({ id, label: id, ...extra,
+      steps: [{ op: 'effect', effect: boon() }] });
+    const stacking = (action: Record<string, unknown>) => {
+      const source = convertedSource('host', 'Host', 'classes', { actions: [action] });
+      const step = source.automation.rules[0].steps.find(item => item.type === 'applyEffect');
+      return (step as { effect: { stacking: string } }).effect.stacking;
+    };
+    expect(stacking(effect('self', {}))).toBe('replaceKey');
+    for (const shape of [{ target: 'allActors' }, { chatBenefits: [] }, { check: {} }])
+      expect(() => stacking(effect('host', shape))).toThrow(CatalogValidationError);
+  });
+
+  it('replaces a same-named effect from another source for a browser self action, as addEffect does', async () => {
+    const c = emptyCharacter('Browser');
+    c.effects.push({ id: 'old', name: 'Boon', kind: 'buff', source: 'Other source' });
+    const legacy = emptyCharacter('Legacy');
+    addEffect(legacy, { name: 'Boon', kind: 'buff' }, 'Other source');
+    addEffect(legacy, { name: 'Boon', kind: 'buff' }, 'This source');
+    expect(legacy.effects.map(effect => effect.source)).toEqual(['This source']);
+    expect(await removed(c, applier('this', convertV1Effect(boon(), false)))).toEqual(['old']);
+  });
+
+  it('keeps another source\'s same-named effect for a host-run action unless the effect is unique', async () => {
+    const c = emptyCharacter('Host');
+    c.effects.push({ id: 'theirs', name: 'Boon', kind: 'buff', sourceKey: 'other' }, { id: 'mine', name: 'Boon', kind: 'buff', sourceKey: 'this' });
+    expect(await removed(c, applier('this', convertV1Effect(boon(), true)))).toEqual(['mine']);
+    expect((await removed(c, applier('this', convertV1Effect(boon({ unique: true }), true)))).sort()).toEqual(['mine', 'theirs']);
+  });
+
+  it('never replaces a DM-managed effect, on either path', async () => {
+    const legacy = emptyCharacter('Legacy');
+    legacy.effects.push({ id: 'dm', name: 'Boon', kind: 'buff', dmManaged: true });
+    addEffect(legacy, { name: 'Boon', kind: 'buff' }, 'Feature');
+    expect(legacy.effects.map(effect => effect.id).includes('dm')).toBe(true);
+    expect(legacy.effects).toHaveLength(2);
+    for (const hostRun of [false, true]) {
+      const c = emptyCharacter('Managed');
+      c.effects.push({ id: 'dm', name: 'Boon', kind: 'buff', dmManaged: true, sourceKey: 'this' });
+      expect(await removed(c, applier('this', convertV1Effect(boon({ unique: true }), hostRun)))).toEqual([]);
+    }
   });
 });

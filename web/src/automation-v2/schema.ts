@@ -194,7 +194,7 @@ export type Step =
 export interface AutomationPresentation {
   hideProseControls?: boolean;
   spellcastDifficulty?: number;
-  /** Read-only displays of the number state `counter` of the active effect with this key (`cardOnly` keeps it off the sheet header). */
+  /** Read-only displays of the number state `counter` of the first active effect with this name (a converted effect's key) (`cardOnly` keeps it off the sheet header). */
   effectCounters?: { label: string; effect: string; cardOnly?: boolean }[];
   /** `card`: resources show in the sheet header and on the compact source card, not repeated in the action row. */
   resourceLayout?: 'card';

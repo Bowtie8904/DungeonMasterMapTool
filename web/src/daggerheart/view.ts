@@ -1455,10 +1455,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
           const errorMessage = inlineMessage('');
           errorMessage.hidden = true;
           const sources = sheetSources(c).sources;
+          const featureAutomations = new Set<unknown>([...activeFeatures(c), ...c.heritage].map(f => f.automation));
           void Promise.all(sources.map(async source => {
             const ctx = sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 } });
             return { source, resources: await resourceViews(ctx, source),
-              counters: source.kind === 'feature' || source.kind === 'heritage' ? await effectCounterViews(ctx, source) : [] };
+              counters: featureAutomations.has(source.automation) ? await effectCounterViews(ctx, source) : [] };
           })).then(rows => {
             const resources = rows.flatMap(row => row.resources.filter(resource => !resource.cardOnly && !hidden.has(resource.id))
               .map(resource => ({ source: row.source, resource })));

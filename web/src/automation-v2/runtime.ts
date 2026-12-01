@@ -1031,7 +1031,7 @@ class Execution {
 
   // ---- effects, entities and modes ----
 
-  private effectsOf(frame: Frame, holder: string, path: string): { id: string; key: string; source?: string }[] {
+  private effectsOf(frame: Frame, holder: string, path: string): { id: string; key: string; source?: string; protected?: boolean }[] {
     if (holder.startsWith('entity:')) {
       let list = this.entityEffects.get(holder);
       if (!list) { list = []; this.entityEffects.set(holder, list); }
@@ -1040,7 +1040,7 @@ class Execution {
     return this.actorSnapshot(frame, holder, path).effects;
   }
 
-  private removeEffects(holder: string, list: { id: string; key: string; source?: string }[],
+  private removeEffects(holder: string, list: { id: string; key: string; source?: string; protected?: boolean }[],
     match: (effect: { id: string; key: string; source?: string }) => boolean, reason: string): void {
     for (let i = list.length - 1; i >= 0; i--) {
       if (!match(list[i])) continue;
@@ -1061,9 +1061,10 @@ class Execution {
     const bindings = Object.fromEntries(Object.entries(effect.bindings ?? {})
       .map(([key, value]) => [key, toJson(this.value(frame, value, `${path}/bindings/${key}`))]));
     const list = this.effectsOf(frame, holder, path);
-    if (effect.stacking === 'replaceKey') this.removeEffects(holder, list, other => other.key === effect.key, 'replaced');
+    if (effect.stacking === 'replaceKey') this.removeEffects(holder, list, other => other.key === effect.key && !(other as { protected?: boolean }).protected, 'replaced');
     else if (effect.stacking === 'replaceSource')
-      this.removeEffects(holder, list, other => other.key === effect.key && other.source === frame.source.key, 'replaced');
+      this.removeEffects(holder, list, other => other.key === effect.key && other.source === frame.source.key
+        && !(other as { protected?: boolean }).protected, 'replaced');
     if (list.length >= MAX_RUNTIME_ITEMS) this.fail(frame, path, 'limit', `A holder carries at most ${MAX_RUNTIME_ITEMS} effects`);
     const id = this.newId(frame, path);
     list.push({ id, key: effect.key, source: frame.source.key });

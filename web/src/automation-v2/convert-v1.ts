@@ -82,6 +82,8 @@ class SourceConverter {
   private readonly counters: Step[] = [];
   private readonly ids = new Set<string>();
   private sourceLimit = false;
+  /** The action being converted runs on the host (`target`, `check` or `chatBenefits`) rather than as a browser self action. */
+  private hostRun = false;
   private passiveStats = false;
 
   /** `counter`: the converted effect declares number state `counter`; `die`: its `@die` placeholders read the application-time bindings. */
@@ -560,8 +562,7 @@ class SourceConverter {
     const name = text(input.name, `${path}/name`);
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
-      // A unique effect replaces any same-named effect; others only replace the same source's (host removeEffects).
-      stacking: input.unique !== undefined && flag(input.unique, `${path}/unique`) ? 'replaceKey' : 'replaceSource' };
+      stacking: this.stacking(input, path) };
     if (input.text !== undefined) effect.text = text(input.text, `${path}/text`, true);
     const automation: LegacyObject = {};
     for (const key of ['modifiers', 'rollOptions', 'rollTriggers', 'actions', 'damage'] as const)
@@ -585,6 +586,16 @@ class SourceConverter {
     return effect;
   }
 
+  /**
+   * Browser self actions (`addEffect`) replace any same-named effect that is not DM-managed, whatever its source and
+   * `unique`; host-run actions (`applyFeatureSteps`) replace by name only for `unique` effects and otherwise only
+   * those of the same source actor and source.
+   */
+  private stacking(input: LegacyObject, path: string): Effect['stacking'] {
+    const unique = input.unique !== undefined && flag(input.unique, `${path}/unique`);
+    return !this.hostRun || unique ? 'replaceKey' : 'replaceSource';
+  }
+
   /** v1 `counter {value, max, maxByLevel}`: the value is effect-owned number state; the maximum is derived from the level. */
   private effectCounter(value: unknown, path: string): Extract<Step, { type: 'state' }> {
     const input = object(value, path, ['value', 'max', 'maxByLevel']);
@@ -604,7 +615,12 @@ class SourceConverter {
     return { type: 'state', id: 'counter', valueType: 'number', initial, max };
   }
 
-  /** v1 `die`: the Rally-style die is evaluated for the applying actor and substituted for `@die` (`params.die*`). */
+  /**
+   * v1 `die`: the Rally-style die is evaluated for the applying actor and substituted for `@die` (`params.die*`).
+   * `diceByFeature` follows the host, the only path that resolves `die` today: it matches the caster's own features by
+   * name, whereas the browser's `hasFeature` also counts heritage, companion and effect-granted features. `hasFeature`
+   * here is the v2 query, so it answers like the browser.
+   */
   private effectDie(value: unknown, path: string): Record<string, NumberValue> {
     const input = object(value, path, ['dice', 'diceByLevel', 'diceByFeature']);
     if (input.dice === undefined) reject(`${path}/dice`, 'v1-shape', 'An effect die needs base dice');
@@ -623,10 +639,12 @@ class SourceConverter {
     options.forEach((option, i) => {
       if (!isObject(option)) return;
       const target = text(option.roll, `${path}/rollOptions/${i}/roll`);
-      const rule = converted.rules.find(item => item.id === `option-${identifier(option.id, `${path}/rollOptions/${i}/id`)}`);
+      const id = `option-${identifier(option.id, `${path}/rollOptions/${i}/id`)}`;
+      const rule = converted.rules.find(item => item.id === id);
+      if (!rule) throw new Error(`Unique effect option ${id} was not converted`);
       const gate = [`contains(event.roll.tags, ${JSON.stringify(target)})`,
         ...earlier.map(roll => `!contains(event.roll.tags, ${JSON.stringify(roll)})`)].join(' && ');
-      if (rule) rule.condition = formula(rule.condition === undefined ? gate
+      rule.condition = formula(rule.condition === undefined ? gate
         : `(${gate}) && (${typeof rule.condition === 'object' ? rule.condition.expr : String(rule.condition)})`);
       earlier.push(target);
     });
@@ -683,6 +701,8 @@ class SourceConverter {
     if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges'])
       if (input[key] !== undefined)
         reject(pointer(path, key), 'v1-ambiguous', `${key} is only read by roll options and triggers; v1 actions ignore it, so remove it`);
+    this.hostRun = kind === 'action' && (input.target !== undefined || input.check !== undefined
+      || input.chatBenefits !== undefined && input.actionRoll === undefined);
     const legacyId = identifier(input.id, `${path}/id`);
     const id = `${kind}-${legacyId}`;
     if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its action/option/trigger namespace in v2');
@@ -1024,6 +1044,13 @@ class SourceConverter {
       array(input.excludeRolls, `${path}/excludeRolls`).forEach((target, i) =>
         gates.push(`!contains(event.roll.tags, ${JSON.stringify(text(target, `${path}/excludeRolls/${i}`))})`));
   }
+}
+
+/** Converts one v1 effect definition the way an action converts its `effect` step; `hostRun` selects the host stacking rules. */
+export function convertV1Effect(value: unknown, hostRun: boolean, path = '/effect'): Effect {
+  const converter = new SourceConverter();
+  (converter as unknown as { hostRun: boolean }).hostRun = hostRun;
+  return (converter as unknown as { effect(value: unknown, path: string): Effect }).effect(value, path);
 }
 
 /** Converts one legacy source while preserving the catalog-wide identity check for v1 pools. */

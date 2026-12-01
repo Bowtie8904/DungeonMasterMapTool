@@ -470,6 +470,7 @@ class Validator {
             if (step.max !== undefined) {
               if (step.valueType !== 'number') reject(`${at}/max`, 'state', 'Only a number state can have a maximum');
               this.value(step.max, `${at}/max`, context, 'number');
+              if (typeof step.max === 'number' && step.max < 0) reject(`${at}/max`, 'bounds', 'The state maximum cannot be negative');
             }
           }
           break;

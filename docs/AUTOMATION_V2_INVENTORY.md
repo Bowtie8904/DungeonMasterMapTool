@@ -105,9 +105,9 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `endOnSourceSevere` | primitive | effect.ends | K | no | End condition with actor source: the caster takes Severe damage. |
 | `sourceActorId` | core | core:effect-instance | Q | no | Runtime provenance (expr:source); never authored. |
 | `sourceKey` | core | core:effect-instance | Q | no | Runtime provenance (expr:source); never authored. |
-| `unique` | primitive | effect.stacking + trigger:roll | A2 (converted in D2) | yes | A unique effect replaces any same-named effect (replaceKey, others replaceSource) and offers only its first roll option whose roll target the roll carries, as a gate on each option. |
+| `unique` | primitive | effect.stacking + trigger:roll | A2 (converted in D2) | yes | Stacking follows the v1 path: browser self actions replace any same-named effect that is not DM-managed (replaceKey); host-run actions (target, check, chatBenefits) replace by name only when unique, otherwise only the same source (replaceSource). A unique effect also offers only its first roll option whose roll target the roll carries, as a gate on each option. |
 | `lockedHp` | handler | handler:paired-mutagen | J | no | HP cost of extra mutagen benefits; also raises the core healing floor. |
-| `die` | primitive | effect.bindings + step:rollModifier | A2 (converted in D2) | yes | The die is evaluated for the applying actor into the effect bindings dieCount/dieSides/dieBonus; "@die" in dice and roll amounts reads them as params. Inert in the browser v1 engine; the host resolves it. |
+| `die` | primitive | effect.bindings + step:rollModifier | A2 (converted in D2) | yes | The die is evaluated for the applying actor into the effect bindings dieCount/dieSides/dieBonus; "@die" in dice and roll amounts reads them as params. Inert in the browser v1 engine; the host resolves it, so diceByFeature matches the caster by feature name as the host does. |
 | `rollOptions` | primitive | effect.automation + trigger:roll + step:rollModifier | A2 | yes |  |
 | `rollTriggers` | primitive | effect.automation + trigger:roll | A2 | yes |  |
 | `actions` | primitive | effect.automation + trigger:action | A2 | yes |  |
@@ -415,7 +415,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `hopeReward` | primitive | trigger:roll + step:changeFear + step:change | I | no | Slayer: reward on a roll. |
 | `companion` | handler | handler:companion-lifecycle | J | no |  |
 | `companionTraining` | handler | handler:companion-lifecycle | J | no |  |
-| `effectCounters` | primitive | automation.presentation.effectCounters | A2 (converted in D2) | yes | Read-only "value / dMax" or "Inactive" of the first active effect with that key, on the source row and (unless cardOnly) the sheet header. |
+| `effectCounters` | primitive | automation.presentation.effectCounters | A2 (converted in D2) | yes | Read-only "value / dMax" or "Inactive" of the first active effect with that name, on the source row and (unless cardOnly) the sheet header. |
 | `beastforms` | handler | handler:wildshape-transformation | J | no |  |
 | `beastformFree` | handler | handler:wildshape-transformation | J | no |  |
 | `channelBenefit` | primitive | step:applyEffect | I | no | Druid Channel element benefit. |

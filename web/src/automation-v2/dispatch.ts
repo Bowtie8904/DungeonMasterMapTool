@@ -77,7 +77,6 @@ function validationProblem(automation: object, category: Category, name: string,
   return result === true ? undefined : result;
 }
 
-/** v2 sources of a sheet. Call `syncAutomationState` first so rows carry instance IDs. */
 /** The application-time bindings a v2 effect instance saved (its `params`); anything but plain scalars is ignored. */
 function effectParams(effect: Record<string, unknown> | undefined): { params?: Record<string, number | boolean | string> } {
   const saved = effect?.params;
@@ -88,6 +87,7 @@ function effectParams(effect: Record<string, unknown> | undefined): { params?: R
   return Object.keys(params).length ? { params } : {};
 }
 
+/** v2 sources of a sheet. Call `syncAutomationState` first so rows carry instance IDs. */
 export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): SheetSources {
   const sources: RuntimeSource[] = [];
   const problems: SourceProblem[] = [];
@@ -147,6 +147,7 @@ export function sheetActor(c: CharacterSheet, id: string): ActorSnapshot {
     effects: c.effects.map(effect => {
       const key = (effect as { key?: unknown }).key;
       return { id: effect.id, key: typeof key === 'string' && key ? key : effect.name,
+        ...effect.dmManaged && { protected: true },
         ...(typeof effect.sourceKey === 'string' ? { source: effect.sourceKey }
           : effect.source !== undefined ? { source: effect.source } : {}) };
     }),
