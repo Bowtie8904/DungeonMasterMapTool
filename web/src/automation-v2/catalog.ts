@@ -143,6 +143,9 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
         // Cross-source/external resource bindings and source-tag selectors have no field of their own; task N owns them.
         // Any other rejection without an owning field is a converter gap and is reported as A2.
         if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-reference') && !owners.includes('N')) owners.push('N');
+        // The damage dialog v1 opens from a posted attack's or an effect's chat damage button (bus.damage, by feature or effect name) has no
+        // field of its own either; task G2 owns the chat follow-up actions that resolve it.
+        if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-chat-damage') && !owners.includes('G2')) owners.push('G2');
         legacy.push({ ...identity, status: 'legacy', automation: structuredClone(automation),
           diagnostics: error.diagnostics, fields, owners: owners.length ? owners.sort() : ['A2'] });
         sources.push({ ...identity, status: 'legacy' });

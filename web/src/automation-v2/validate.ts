@@ -544,6 +544,19 @@ class Validator {
           if (typeof step.unavailable !== 'string' || !step.unavailable.trim())
             reject(`${at}/unavailable`, 'value', 'unavailable must be a nonblank message');
           break;
+        case 'requestDamage': {
+          if (context.trigger?.type === 'roll' && context.trigger.phase === 'before')
+            reject(at, 'context', 'requestDamage cannot run in a before-roll rule');
+          const { count, sides, bonus } = step.dice;
+          // The dice count may be an expression (a source resource v1 substituted); the sides and bonus are literal.
+          if (typeof count === 'number' ? !Number.isInteger(count) || count < 0 || count > 1000 : false)
+            reject(`${at}/dice`, 'bounds', 'requestDamage dice must be literal whole numbers: 0-1000 dice, 2-1000 sides and a bonus within 1000');
+          if (typeof count !== 'number') this.value(count, `${at}/dice/count`, context, 'number');
+          if (typeof sides !== 'number' || !Number.isInteger(sides) || sides < 2 || sides > 1000
+              || bonus !== undefined && (typeof bonus !== 'number' || !Number.isInteger(bonus) || Math.abs(bonus) > 1000))
+            reject(`${at}/dice`, 'bounds', 'requestDamage dice must be literal whole numbers: 0-1000 dice, 2-1000 sides and a bonus within 1000');
+          break;
+        }
         case 'table': {
           this.dice(step.dice, `${at}/dice`, context);
           const ranges: { min: number; max: number }[] = [];

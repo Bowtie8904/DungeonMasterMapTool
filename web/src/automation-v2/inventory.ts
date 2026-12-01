@@ -263,7 +263,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.ancestryChoice': p(false, 'step:choose + step:setState', 'I', 'Character-creation ancestry or feature choice.'),
   'ActionDef.endEffect': p(false, 'step:removeEffect', 'G3', HOST_COMMIT),
   'ActionDef.requiresEffect': p(true, 'rule.condition + expr:hasEffect', 'A2'),
-  'ActionDef.damage': p(false, 'step:damageRoll', 'D', 'D2 must bind action damage and weapon profiles to the generic outgoing damage dialog and chat roll.'),
+  'ActionDef.damage': d2(p(true, 'step:requestDamage', 'D', 'A sheet action opens the damage dialog of a feature weapon built from {dice, fixed, extraDice, type, count: "spellcast"} (literal dice only), titled and sourced like the action, with the cost and blocker of the action enforced inside it. The dialog rolls and posts the damage, so nothing is revealed before the send; the action is charged after the send and v1 logs no report. Only sheet actions convert: v1 opens the damage of a trigger, option or effect action from the chat card, and reads the damage of a source with an attack action roll as the weapon of that attack.')),
   'ActionDef.target': p(false, 'step:selectTargets', 'G3', 'actor, anyActor, party or allActors targeting.'),
   'ActionDef.chatBenefits': kid(p(false, 'trigger:action + step:selectTargets', 'G3', 'Chat-claimed benefits.'), 'ChatBenefit', 'array'),
   'ActionDef.allowSourceOwner': p(false, 'step:selectTargets', 'G2'),
@@ -677,6 +677,8 @@ export const OVERRIDES: Readonly<Record<string, FieldMapping>> = (() => {
       note: INHERITED_ACTION_NOTES[type].resourceRoll };
     result[`${type}.hopeDice`] = d2({ ...withoutAttribution(INVENTORY['ActionDef.hopeDice']), converts: true, owner: 'A2',
       note: INHERITED_ACTION_NOTES[type].hopeDice });
+    result[`${type}.damage`] = { ...withoutAttribution(INVENTORY['ActionDef.damage']), converts: false, owner: 'G2',
+      note: 'v1 opens a roll option or trigger damage dialog from the chat card of a posted roll; G2 converts it with the chat follow-up actions.' };
     result[`${type}.sendRoll`] = { ...withoutAttribution(INVENTORY['ActionDef.sendRoll']), converts: false, owner: host,
       note: INHERITED_ACTION_NOTES[type].sendRoll };
   }

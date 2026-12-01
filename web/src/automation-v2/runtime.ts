@@ -52,12 +52,17 @@ export interface TargetRequest { prompt: string; candidates: { id: string; name:
 export interface EntityRequest { prompt: string; candidates: { id: string; kind: string; name: string }[]; min: number; max: number }
 export interface AmountRequest { prompt: string; min: number; max: number; binding?: string;
   /** Label of the dialog's confirming button; the default is "Continue". */
-  submit?: string }
+  submit?: string;
+  /** The step's `as`: the name its answer is bound to, also for a non-inline request. */
+  as?: string }
 /** A plain roll the roll owner posts to the chat, rolled by the host: `count` dice of `sides` (kept highest `keep`) after an optional named base. */
 export interface ChatRollRequest { label: string; count: number; sides?: number; keep?: number;
   base?: { label: string; value: number }; origin: { source: string; rule?: string };
   /** A damage roll of this type, with a flat `bonus` after the dice, paid for by `spent` (named in the roll's breakdown). */
   damage?: 'magic' | 'physical'; bonus?: number; spent?: string }
+/** A damage roll the roll owner makes in its damage dialog: `dice` as written, scaled and typed like the source's own damage action. */
+export interface DamageRequest { dice: { count: number; sides: number; bonus?: number }; damageType?: 'physical' | 'magic'; fixed?: boolean;
+  extraDice?: number; spellcastCount?: boolean; origin: { source: string; rule?: string } }
 export interface RollRequest { trait?: string; attack: boolean; reaction: boolean; difficulty?: number;
   origin?: { source: string; rule?: string; action?: string } }
 
@@ -71,6 +76,11 @@ export interface Interactions {
   requestRoll?(request: RollRequest): Answer<unknown>;
   /** Posts a plain roll to the chat. Resolves true once it was sent; the host rolls it, so the run never learns the result. */
   requestChatRoll?(request: ChatRollRequest): Answer<boolean>;
+  /**
+   * Opens the roll owner's damage dialog for a damage roll of the source and resolves true once the roll was sent. The owner
+   * rolls and posts it, so the run never learns the result; closing the dialog unsent cancels the run.
+   */
+  requestDamage?(request: DamageRequest): Answer<boolean>;
 }
 
 export interface HandlerApi {
@@ -254,6 +264,7 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   if ((step.type === 'choose' || step.type === 'requestAmount') && step.inline && roll !== 'before')
     return 'Inline controls require a before-roll trigger';
   if (step.type === 'requestChatRoll' && roll === 'before') return 'requestChatRoll cannot run in a before-roll rule';
+  if (step.type === 'requestDamage' && roll === 'before') return 'requestDamage cannot run in a before-roll rule';
   if (step.type === 'outgoingDamage' && roll !== 'before') return 'outgoingDamage requires a before-roll trigger';
   if (step.type === 'experienceCost' && roll !== 'before') return 'Experience cost replacement requires a before-roll trigger';
   if (step.type === 'rollOutcome' && roll !== 'after') return 'rollOutcome requires an after-roll trigger';
@@ -539,6 +550,7 @@ class Execution {
         if (!this.boolean(frame, step.when, `${path}/when`))
           this.fail(frame, path, 'unavailable', step.unavailable.replaceAll('{source}', frame.source.name));
         return undefined;
+      case 'requestDamage': return this.requestDamage(frame, step, path);
       case 'requestAmount': return this.requestAmount(frame, step, path);
       case 'choose': return this.choose(frame, step, path);
       case 'selectTargets': return this.selectTargets(frame, step, path);
@@ -947,7 +959,7 @@ class Execution {
 
   private async requestAmount(frame: Frame, step: Extract<Step, { type: 'requestAmount' }>, path: string): Promise<number> {
     const { min, max } = this.bounds(frame, step, path);
-    const answer = await this.answer(path, this.provider(frame, 'requestAmount', path)({ prompt: step.prompt, min, max,
+    const answer = await this.answer(path, this.provider(frame, 'requestAmount', path)({ prompt: step.prompt, min, max, as: step.as,
       ...(step.inline && { binding: step.as }), ...step.submit !== undefined && { submit: step.submit } }));
     if (typeof answer !== 'number' || !Number.isInteger(answer) || answer < min || answer > max)
       this.fail(frame, path, 'interaction', `Enter a whole number from ${min} to ${max}`);
@@ -990,6 +1002,24 @@ class Execution {
       ...step.keep !== undefined && { keep: step.keep }, ...base && { base },
       ...step.damage !== undefined && { damage: step.damage }, ...bonus !== undefined && { bonus },
       ...step.spent !== undefined && { spent: step.spent } });
+    return undefined;
+  }
+
+  private async requestDamage(frame: Frame, step: Extract<Step, { type: 'requestDamage' }>, path: string): Promise<undefined> {
+    const { sides, bonus } = step.dice;
+    const count = this.number(frame, step.dice.count, `${path}/dice/count`);
+    if (!Number.isInteger(count) || count < 0 || count > 1000) this.fail(frame, `${path}/dice/count`, 'value', 'The dice count must be a whole number from 0 to 1000');
+    if (typeof sides !== 'number' || bonus !== undefined && typeof bonus !== 'number')
+      this.fail(frame, `${path}/dice`, 'value', 'The damage dice must be literal numbers');
+    const request: DamageRequest = { dice: { count, sides, ...bonus !== undefined && { bonus } },
+      ...step.damageType !== undefined && { damageType: step.damageType },
+      ...step.fixed !== undefined && { fixed: step.fixed }, ...step.extraDice !== undefined && { extraDice: step.extraDice },
+      ...step.spellcastCount !== undefined && { spellcastCount: step.spellcastCount },
+      origin: { source: frame.source.key, ...frame.rule && { rule: frame.rule } } };
+    const answer = await this.answer(path, this.provider(frame, 'requestDamage', path)(request));
+    if (answer !== true) this.fail(frame, path, 'interaction', 'The damage roll was not sent');
+    const { origin: _origin, ...fields } = request;
+    this.emit({ type: 'requestDamage', ...fields });
     return undefined;
   }
 

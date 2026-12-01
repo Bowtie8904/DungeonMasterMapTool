@@ -601,6 +601,37 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (!sent) opts.onLog?.('Not connected. The roll was not sent and nothing was spent.');
     return sent;
   };
+  /**
+   * A v2 rule's damage request: opens the damage dialog of a sheet damage action exactly as v1 does, titled with the source's row label
+   * and charging the action's cost beside the selected options'. Resolves true once the roll was sent, false when the dialog closed
+   * unsent or could not open; nothing is spent or applied before the send.
+   */
+  v2Options.performDamage = (request, rollSource, sourceLabel, pending) => new Promise<boolean>(resolve => {
+    const { count, sides, bonus } = request.dice;
+    const spec: NonNullable<ActionDef['damage']> = { dice: `${count}d${sides}${bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : ''}`,
+      ...request.fixed !== undefined && { fixed: request.fixed }, ...request.extraDice !== undefined && { extraDice: request.extraDice },
+      ...request.damageType !== undefined && { type: request.damageType }, ...request.spellcastCount && { count: 'spellcast' as const } };
+    let paid: Record<string, number> = {};
+    let blocked: string | undefined;
+    const recheck = async () => {
+      const current = await pending.check();
+      paid = {};
+      for (const part of current.cost) {
+        const key = 'track' in part.pool ? part.pool.actor === 'self' ? part.pool.track : undefined : part.pool.resource;
+        if (key) paid[key] = (paid[key] ?? 0) + part.amount;
+      }
+      blocked = current.blocker;
+      return blocked;
+    };
+    let sent = false;
+    void recheck().then(() => {
+      if (blocked) { resolve(false); return; }
+      openWeaponDamage(featureWeapon(sourceLabel ?? rollSource?.name ?? 'Damage', spec), false, ['damage'], () => { sent = true; }, rollSource,
+        undefined, undefined, 0, 0, undefined, undefined, undefined,
+        // The dialog closes before it reports a sent roll, so settle once that report had its turn.
+        { onClose: () => queueMicrotask(() => resolve(sent)), pending: { cost: () => paid, blocker: () => blocked, recheck } });
+    }, (error: Error) => { opts.onLog?.(`Could not use ${sourceLabel ?? 'this action'}: ${error.message}`); resolve(false); });
+  });
   const rollDuality = (label: string, trait: TraitName | null, targets: string[], weapon?: Weapon, rollSource?: RollSource, difficulty?: number) => {
     const allTargets = [...targets, 'action', ...(weapon?.profile ? [`weaponProfile:${weapon.profile}`] : [])];
     const source = rollSource ?? (targets.includes('companion') ? rollSourceFor(c, 'companion') : weapon ? rollSourceFor(c, `weapon:${weapon.name}`) : undefined);
@@ -683,13 +714,13 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   }
   const rollDamage = (label: string, expression: string, rollSource?: RollSource) =>
     sendRoll('damage', undefined, rollSource, undefined, { tags: ['damage'], ...(rollSource && { rollSource }) })({ label, expression });
-  const openWeaponDamage = (w: Weapon, critical = false, targets = ['damage'], after?: () => void, rollSource?: RollSource, pendingAction?: PendingAction, attackFear?: number, proficiencyBonus = 0, linkedBonus = 0, action?: WeaponDamageAction, outcome?: 'hope' | 'fear' | 'critical', linkedSource?: RollSource) => {
+  const openWeaponDamage = (w: Weapon, critical = false, targets = ['damage'], after?: () => void, rollSource?: RollSource, pendingAction?: PendingAction, attackFear?: number, proficiencyBonus = 0, linkedBonus = 0, action?: WeaponDamageAction, outcome?: 'hope' | 'fear' | 'critical', linkedSource?: RollSource, hooks?: DamageDialogHooks) => {
     const exhausted = c.effects.find(e => e.deathrun && deathrunProficiency(c, e.counter?.value ?? 0) <= 0);
     if (exhausted && !targets.includes('spelldamage')) {
-      if (!opts.onFeature) { opts.onLog?.('End the exhausted Deathrun before rolling damage.'); return; }
+      if (!opts.onFeature) { opts.onLog?.('End the exhausted Deathrun before rolling damage.'); hooks?.onClose?.(); return; }
       void opts.onFeature(`effect:${exhausted.id}`, 'end').then(() =>
-        openWeaponDamage(w, critical, targets, after, rollSource, pendingAction, attackFear, proficiencyBonus, linkedBonus, action, outcome, linkedSource))
-        .catch((e: Error) => opts.onLog?.(`Could not end Deathrun: ${e.message}`));
+        openWeaponDamage(w, critical, targets, after, rollSource, pendingAction, attackFear, proficiencyBonus, linkedBonus, action, outcome, linkedSource, hooks))
+        .catch((e: Error) => { opts.onLog?.(`Could not end Deathrun: ${e.message}`); hooks?.onClose?.(); });
       return;
     }
     const title = `${w.name}${w.profile ? ` (${w.profile})` : ''}`;
@@ -706,7 +737,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       action ? request => action.submit(request) : opts.onRoll);
     openRollDialog(root, c, w.generated === 'feature' ? damageRollLabel(title) : `${title} damage`, [], bonus, sendDamage,
       () => { consumeBonus(c, action ? rollBonus(c, targets, w, false, v2.rollInput(targets)) : bonus); after?.(); render(); }, targets, w, opts.supportsKeptDice, undefined, critical, action?.pending ?? pendingAction, opts.supportsRollMultipliers, attackFear, opts.supportsBrawlerRolls, proficiencyBonus, opts.supportsDruidAutomation, opts.supportsSeraphAutomation, opts.supportsDomainCardAutomation, opts.supportsZeroKeptDice, !!action, outcome, opts.supportsWeaponAutomation, opts.supportsHelpAlly,
-      v2);
+      v2, hooks?.onClose, false, hooks?.pending);
   };
   if (opts.bus) opts.bus.spellDamage = (label, spec, critical, onSent, rollSource, pendingAction) => {
     const spell = featureWeapon(label, { ...spec, type: spec.type ?? 'magic' });
@@ -2752,7 +2783,16 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   return root;
 }
 
+/** What a v2 action needs from the damage dialog it opens: to hear when the dialog closes, and to have the action's cost and blocker enforced in it. */
+export interface DamageDialogHooks { onClose?: () => void; pending?: V2Pending }
+
 export interface PendingAction { key: string; automation: Automation; action: ActionDef; blocker?: () => string | null }
+
+/**
+ * A v2 action a damage dialog pays for once its roll is sent: the cost v1 charges beside the selected options', and why the action can
+ * no longer run. `recheck` re-reads the sheet (the dialog stays open while it changes) and refreshes `cost` and `blocker`.
+ */
+export interface V2Pending { cost(): Record<string, number>; blocker(): string | undefined; recheck(): Promise<string | undefined> }
 
 /** Dialog that splits exactly `total` Hope among other characters and submits the allocations. */
 export function openHopeDistribution(host: HTMLElement, title: string, total: number, actors: Array<{ id: string; name: string }>,
@@ -2816,7 +2856,7 @@ function openHopeTransfer(host: HTMLElement, c: CharacterSheet, send: (amount: n
 
 /** Small modal: advantage and Experience spend; posts the duality roll to the chat. */
 export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: string, trait: RollContribution[], bonus: RollBonus, onRoll: (r: RollRequest) => boolean | Promise<boolean>, onSent: () => void, targets: string[], weapon?: Weapon, supportsKeptDice?: () => boolean, actionWeapon?: Weapon, critical = false, pendingAction?: PendingAction, supportsRollMultipliers?: () => boolean, attackFear?: number, supportsBrawlerRolls?: () => boolean, proficiencyBonus = 0, supportsDruidAutomation?: () => boolean, supportsSeraphAutomation?: () => boolean, supportsDomainCardAutomation?: () => boolean, supportsZeroKeptDice?: () => boolean, halfProficiency = false, outcome?: 'hope' | 'fear' | 'critical', supportsWeaponAutomation?: () => boolean, supportsHelpAlly?: () => boolean,
-  v2?: V2RollPanelFactory, onClose?: () => void, lockRequestedReaction = false): void {
+  v2?: V2RollPanelFactory, onClose?: () => void, lockRequestedReaction = false, v2Pending?: V2Pending): void {
   const mod = trait.reduce((n, s) => n + Number(s.expression), 0);
   let reaction = targets.includes('reaction');
   const canChooseReaction = !lockRequestedReaction && !weapon && !pendingAction && !targets.includes('attack') && targets.some((target) => target.startsWith('trait:'));
@@ -2951,7 +2991,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     if (weapon && maximizing() && !maximizableDamageDice(damageText(combined()).text).length)
       return 'No available damage dice can be maximized.';
     if (weapon && maximizing()
-        && /kh0/i.test(maximizeDamageDie(damageText(combined()).text, maximizedDie()))
+        && /kh0\b/i.test(maximizeDamageDie(damageText(combined()).text, maximizedDie()))
         && !supportsZeroKeptDice?.()) return 'Update the host to maximize a die in this damage pool.';
     const active = availableRollOptions(c, currentTargets(), weapon ?? actionWeapon, outcome);
     if (selected().some((s) => !active.some((a) => a.key === s.key && a.option.id === s.option.id && a.active === s.active))) return 'A selected bonus changed. Reopen this roll dialog.';
@@ -2965,12 +3005,19 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       const why = actionBlocker(c, pendingAction.key, pendingAction.automation, pendingAction.action);
       if (why) return why;
     }
+    if (v2Pending) {
+      const changed = v2Pending.blocker();
+      if (changed) return changed;
+    }
     const costs: Record<string, number> = {};
     for (const part of v2Panel?.costs() ?? []) if ('track' in part.pool && part.pool.actor === 'self')
       costs[part.pool.track] = (costs[part.pool.track] ?? 0) + part.amount;
     return selectionBlocker(c, [...selected(), ...(pendingAction ? [{
       key: `${pendingAction.key}:pending`, source: label, automation: {},
       option: { id: 'pending', label, roll: '', cost: actionCost(c, pendingAction.action) },
+    }] : []), ...(v2Pending ? [{
+      key: 'v2:pending', source: label, automation: {},
+      option: { id: 'v2-pending', label, roll: '', cost: v2Pending.cost() },
     }] : []), ...(Object.keys(costs).length ? [{
       key: 'v2:roll-costs', source: label, automation: {},
       option: { id: 'v2-roll-costs', label, roll: '', cost: costs },
@@ -2981,7 +3028,10 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const maximizing = () => selected().some(s => s.option.maximizeDie) || v2Outgoing().some(s => s.maximizeDie);
   const maximizedDie = () => {
     const v1 = options.findIndex((s, i) => checked.has(i) && s.option.maximizeDie);
-    return v1 >= 0 ? Number(dieChoices.get(v1)?.value) : Number(v2Outgoing().find(s => s.maximizeDie)?.maximize);
+    if (v1 >= 0) return Number(dieChoices.get(v1)?.value);
+    const chosen = Number(v2Outgoing().find(s => s.maximizeDie)?.maximize);
+    // A v2 panel built without the dialog's weapon has no Damage die control; use the first die, which every control defaults to.
+    return Number.isFinite(chosen) ? chosen : maximizableDamageDice(damageText(combined()).text)[0]?.index ?? 0;
   };
   const crit = el('input', { type: 'checkbox' });
   crit.checked = critical;
@@ -3020,7 +3070,25 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     }
     return damageRollFormula(expression, contributions, selected(), v2Outgoing().filter(s => s.multiplier === 2).map(s => s.label));
   };
+  /** A v2 action's blocker and cost are re-read after every change of the dialog, as v1 re-reads its pending action's. */
+  let rechecking = false;
+  let recheckAgain = false;
+  const refreshPending = (): void => {
+    if (!v2Pending) return;
+    // A change during a re-check is read by one more pass once it ends, so the shown error is never stale.
+    if (rechecking) { recheckAgain = true; return; }
+    rechecking = true;
+    recheckAgain = false;
+    void v2Pending.recheck().then(() => {
+      rechecking = false;
+      const invalid = blocker();
+      error.textContent = invalid ?? '';
+      go.disabled = sending || !!invalid;
+      if (recheckAgain) refreshPending();
+    }, () => { rechecking = false; });
+  };
   const update = () => {
+    refreshPending();
     experienceLabel.textContent = `${targets.includes('companion') ? 'Companion Experience' : 'Experience'} (${options.some(s => s.option.experience) || v2Panel?.offersExperience() ? '1 Hope, or 1 Stress with Adept' : 'spend 1 Hope'})`;
     const currentSelections = options.filter((_, i) => checked.has(i));
     const hasHelp = currentSelections.some(s => s.option.helpAllyDie);
@@ -3151,6 +3219,10 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     const panel = v2Panel;
     setSending(true);
     try {
+      if (v2Pending) {
+        const changed = await v2Pending.recheck();
+        if (changed) { error.textContent = changed; return; }
+      }
       let staged: V2RollStage | undefined;
       if (panel) {
         const result = await panel.stage(!weapon && exp.value !== '');

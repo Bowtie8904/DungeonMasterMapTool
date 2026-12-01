@@ -107,7 +107,7 @@ const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armo
  * and never in `result.operations`, so a commit adapter does not send them as state changes.
  */
 export const FOLDED_OPERATIONS: ReadonlySet<string> = new Set(['rollModifier', 'rollDifficulty', 'rollOutcome',
-  'dualityDice', 'damageRules', 'experienceCost', 'outgoingDamage', 'requestChatRoll']);
+  'dualityDice', 'damageRules', 'experienceCost', 'outgoingDamage', 'requestChatRoll', 'requestDamage']);
 /** Advantage and disadvantage die sizes the roll dialog can roll. */
 const ADVANTAGE_DICE = new Set([4, 6, 8, 10, 12, 20, 100]);
 const isAdvantageDie = (size: number | undefined): size is AdvantageDie => size !== undefined && ADVANTAGE_DICE.has(size);
@@ -117,7 +117,7 @@ const DUALITY_KINDS = new Set(['action', 'reaction']);
 
 const CANCEL_ALL: Interactions = {
   choose: () => CANCELLED, selectTargets: () => CANCELLED, selectEntities: () => CANCELLED,
-  requestAmount: () => CANCELLED, requestRoll: () => CANCELLED, requestChatRoll: () => CANCELLED,
+  requestAmount: () => CANCELLED, requestRoll: () => CANCELLED, requestChatRoll: () => CANCELLED, requestDamage: () => CANCELLED,
 };
 
 const number = (value: JsonValue | undefined): number | undefined => typeof value === 'number' ? value : undefined;
@@ -571,7 +571,7 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
   let index = 0;
   for (; index < operations.length; index++) {
     const op = operations[index];
-    if (op.type === 'use' || op.type === 'requestChatRoll') continue;
+    if (op.type === 'use' || op.type === 'requestChatRoll' || op.type === 'requestDamage') continue;
     if (op.type !== 'spend') break;
     const pool = poolOf(op.resource);
     if (!pool) break;
