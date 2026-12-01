@@ -293,6 +293,8 @@ brief includes the items it owns.
 | D2-c1 | `maximizedDie()` returns `NaN` if the dialog has a weapon but the v2 panel was built without `input.weapon`. Also confirm the `/kh0/` to `/kh0/` blocker change is intended. | D2-c3 |
 | D2-c3 | A v2 action that posts a roll through the host (`requestDamage`, `requestChatRoll`) pays its costs in the later host commit. If that commit is rejected (stale or disconnected), the roll is already in chat and nothing was paid; v1 pays locally when it sends. The commit path must order or couple the post and the payment so a posted roll is never left unpaid. | F1 |
 | D2-c2 | After "Not connected", v2 offers a "Try again" prompt that re-posts the same roll; v1 kept the amount dialog open so the player could also change the amount. Documented in the schema reference and the inventory note. Accepted as a minor flow difference. | (none, recorded) |
+| P2 | P2 uses its own shared fixture (`evaluation-conformance.json`, asserted by `EvaluationConformanceTest` and `evaluation-conformance.test.ts`) instead of the fixtures in `evaluate.test.ts`. Accepted deviation. | (none, recorded) |
+| P2 | `HostEnv.forSheet` takes the disabled-actor set (copycat-disabled sources) as a parameter, where the browser reads a global set. Host callers must pass the same set, or effect-granted features from disabled sources count on the host but not in the browser. P3 must pass it and test it. | P3 |
 
 ## Contract changes
 
