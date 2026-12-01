@@ -506,6 +506,88 @@ matches the browser. The shared fixture `host-stat-parity.json` (v1-only, all-v2
 `convert-v1.ts`, plus problem cases) is asserted by `p3-host-stat-parity.test.ts` and `CharacterSheetRulesParityTest`;
 a case's `host` block records the reviewed host outcome where the host differs for one of those reasons.
 
+### Host automation accessor
+
+Task P4 adds `dmmt.online.automation.SourceAutomation`, the one accessor through which Online Play host code reads a
+source's automation. A host read of a v1 field is ported (acceptance criterion 7) by routing it through this
+accessor and adding the v2 branch beside the unchanged v1 branch; tasks F3, G2, G3 and later port their own fields
+this way, and R2 ports A2's fields.
+
+**Which copy.** Host code identifies a source in one of two ways, and each keeps its existing copy rule:
+
+| Read | Source identified by | Copy read | Accessor |
+|---|---|---|---|
+| Sheet scope: stat totals, save checks (`CharacterSheetRules`, `PassiveStatFold`) | the row, effect instance or borrowed card the sheet walk visits | the stored copy, which `CatalogSheets` refreshes from the catalog on every save | `SourceAutomation.of(row.automation)`; a v1 effect instance passes the effect object, whose `EffectDef` fields sit on it |
+| Action scope: actions, roll triggers, uses, reloading (`OnlineSessionServer.catalogAutomation`) | the legacy usage key (`feat:`, `card:`, `weapon:`, `armor:`, `item:<name>`, `card:<card>/<spell>`) and the source's name | the catalog copy when the catalog indexes that name, else the stored copy (Copycat's borrowed card and effects always use the stored copy) | `SourceAutomation.resolve(catalogCopy, storedCopy)` |
+
+The catalog index keeps v2 blocks (P1), so a source migrated to v2 in the catalog wins over a stale v1 copy on the
+sheet. The accessor never falls back from a v2 copy to a v1 copy and never converts: v2 state is keyed by the source
+instance key (see [Persisted automation state](#persisted-automation-state)), which the caller derives as before.
+
+**The view.** `version()` is `V1` (an automation object without `rules`, including `{}`), `V2` (an object with
+`rules`) or `NONE` (no automation object), and `origin()` says whether the stored or the catalog copy was read.
+
+- `v1()` returns the raw v1 automation and throws for any other version, so a v1 read cannot silently read a v2 block.
+- `validate(category, name)` validates a v2 source as a single-entry catalog of the source's category and returns the
+  validated `V2` view or the problem text (up to five `<path>: <message>` diagnostics). `v2(category, name)` returns
+  the view or throws `IllegalArgumentException` naming the source. Catalog validation only logs problems at load,
+  so host code must validate a v2 source before reading it. Both throw for a source that is not v2.
+- `V2.rules()` and `V2.rules(triggerType)` return the rules with their `/rules/<index>` pointers; `V2.steps(triggerType,
+  stepType)` returns matching top-level steps with their pointers; `V2.declarations()` returns the declared resources,
+  counters and state (top-level steps of unconditional passive rules) and the `setMode` groups, and `V2.resources()`
+  the resources alone.
+- `SourceAutomation.environment(sheet, actorId, stats, disabledActors, roots)` builds a `HostEnv.forSheet`. The
+  disabled-actor set is required: on the host it is `CharacterSheetRules.disabledActors(campaign)`. `evaluate(value,
+  env)` evaluates a step value in the [host evaluation subset](#host-evaluation-subset), and `applies(rule, env)`
+  evaluates a rule's condition. Evaluation failures, including `unsupported` constructs, throw `EvaluationException`;
+  report them with the step's pointer instead of substituting a value.
+
+`CharacterSheetRules` reads its v1 `modifiers`/`conditionalModifiers` through `of(...).v1()` and skips every other
+version, and `PassiveStatFold` validates and reads v2 rules and declarations through the same view.
+
+**Worked example: porting `reloading`.** v1 `automation.reloading: {dice: "1d6", fail: 1}` converts to a passive
+rule step `{type: "reloading", dice: {count: 1, sides: 6}, fail: 1}`. The host reads it in `applyReloading`:
+
+```java
+// Before: v1 only.
+JsonNode reloading = catalogAutomation("weapon:" + name, name, weapon.path("automation")).path("reloading");
+if (!reloading.isObject()) return false;
+String dice = reloading.path("dice").asText("1d6");
+int fail = reloading.path("fail").asInt(1);
+
+// After: the same copy rule, one branch per version, nothing converted.
+JsonNode catalogCopy = catalogs().automation("weapon:" + name, name, null); // null: not in the catalog
+SourceAutomation automation = SourceAutomation.resolve(catalogCopy, weapon.path("automation"));
+String dice;
+int fail;
+if (automation.isV2()) {
+    SourceAutomation.V2 rules = automation.v2("weapons", name); // invalid v2 throws, naming the weapon
+    HostEnv env = SourceAutomation.environment(sheet, actor.getId(), stats,
+            CharacterSheetRules.disabledActors(campaign), Map.of("gm", Map.of("fear", campaign.getFear())));
+    JsonNode step = null;
+    for (SourceAutomation.Rule rule : rules.rules("passive"))
+        for (JsonNode candidate : rule.steps())
+            if (step == null && "reloading".equals(candidate.path("type").asText()) && SourceAutomation.applies(rule, env))
+                step = candidate;
+    if (step == null) return false;
+    dice = whole(step.path("dice").get("count"), env) + "d" + whole(step.path("dice").get("sides"), env);
+    fail = whole(step.get("fail"), env);
+} else if (automation.isV1() && automation.v1().path("reloading").isObject()) {
+    JsonNode reloading = automation.v1().path("reloading"); // the v1 branch is the unchanged v1 read
+    dice = reloading.path("dice").asText("1d6");
+    fail = reloading.path("fail").asInt(1);
+} else return false;
+
+// whole(value, env): (int) HostEvaluator.number(SourceAutomation.evaluate(value, env), "Value"), after checking that
+// the number is whole; an EvaluationException is reported with the step's pointer, never replaced by a default.
+```
+
+A port can skip building the environment when `V2.steps("passive", "reloading")` is empty. It adds host parity tests
+that run the same weapon as a v1 source and as its converted v2 source and expect the same host outcome, and a test
+that a stored v1 copy beside a v2 catalog copy is ignored. The v1 branch keeps its v1 semantics until M removes it.
+`resolve` takes the catalog lookup's result and does not handle an unreadable catalog: `Snapshot.automation` and
+`catalogAutomation` currently return the stored copy in that case, and that behaviour is unchanged by P4.
+
 ### Runtime
 
 Task C's runtime lives in `web/src/automation-v2/`. It has no wire or `RemoteCompatibility` change.

@@ -2,7 +2,6 @@ package dmmt.online.automation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -43,9 +42,11 @@ public final class PassiveStatFold {
     /** An active source in the browser's {@code namedSources} order; only v2 automations are kept. */
     private record Named(String label, JsonNode automation) { }
 
-    /** {@code RuntimeSource}. */
-    private record Source(String key, String kind, String id, String name, String category, JsonNode automation,
-                          boolean inventory, Map<String, Object> params) { }
+    /** {@code RuntimeSource}; {@code v2} is the validated automation read through {@link SourceAutomation}. */
+    private record Source(String key, String kind, String id, String name, String category, SourceAutomation.V2 v2,
+                          boolean inventory, Map<String, Object> params) {
+        JsonNode automation() { return v2.raw(); }
+    }
 
     private record Instance(String key, String kind, String name, JsonNode automation, JsonNode effect) { }
 
@@ -80,7 +81,7 @@ public final class PassiveStatFold {
     private HostActor actor;
     private SheetQueries queries;
     private HostValues.Fields character;
-    private final Map<JsonNode, String> validation = new IdentityHashMap<>();
+    private final Map<JsonNode, SourceAutomation.Validation> validation = new IdentityHashMap<>();
 
     /**
      * @param fear           the GM's current Fear ({@code gm.fear})
@@ -129,7 +130,7 @@ public final class PassiveStatFold {
     // ---- source walk (engine.ts namedSources) ----
 
     static boolean isV2(JsonNode automation) {
-        return automation != null && automation.isObject() && automation.has("rules");
+        return SourceAutomation.of(automation).isV2();
     }
 
     private List<Named> activeV2() {
@@ -255,15 +256,15 @@ public final class PassiveStatFold {
                 out.problems.putIfAbsent(instance.key(), "Saved automation state is invalid or from a newer version, so v2 sources cannot run");
                 continue;
             }
-            String problem = validationProblem(instance.automation(), category, instance.name());
-            if (problem != null) {
-                out.problems.putIfAbsent(instance.key(), "Invalid v2 automation: " + problem);
+            SourceAutomation.Validation checked = validation(instance.automation(), category, instance.name());
+            if (!checked.valid()) {
+                out.problems.putIfAbsent(instance.key(), "Invalid v2 automation: " + checked.problem());
                 continue;
             }
             JsonNode catalogId = row == null ? null : row.path("catalog").get("id");
             String id = catalogId != null && catalogId.isTextual() && !catalogId.textValue().isEmpty() ? catalogId.textValue() : instance.name();
             out.byAutomation.putIfAbsent(instance.automation(), new Source(instance.key(), instance.kind(), id, instance.name(), category,
-                    instance.automation(), category.equals("items") || category.equals("consumables"), effectParams(instance.effect())));
+                    checked.automation(), category.equals("items") || category.equals("consumables"), effectParams(instance.effect())));
         }
         setup = out;
         return out;
@@ -286,27 +287,9 @@ public final class PassiveStatFold {
                 : KIND_CATEGORY.get(instance.kind());
     }
 
-    /** {@code validationProblem}: the automation validated as a single-entry catalog, cached per automation object. */
-    private String validationProblem(JsonNode automation, String category, String name) {
-        if (validation.containsKey(automation)) return validation.get(automation);
-        String result = null;
-        ObjectNode catalog = JsonNodeFactory.instance.objectNode();
-        catalog.put("format", "dmmap-daggerheart").put("version", 2).put("category", category);
-        ObjectNode entry = catalog.putArray("entries").addObject();
-        entry.put("id", "source").put("name", name.isEmpty() ? "source" : name).set("automation", automation);
-        try {
-            CatalogSources.validate(catalog, CatalogSources.Options.NONE);
-        } catch (CatalogValidationException e) {
-            List<Diagnostic> diagnostics = e.diagnostics();
-            List<String> parts = new ArrayList<>();
-            for (Diagnostic diagnostic : diagnostics.subList(0, Math.min(5, diagnostics.size()))) {
-                String path = diagnostic.path().replaceFirst("^/entries/0/automation", "");
-                parts.add((path.isEmpty() ? "/" : path) + ": " + diagnostic.message());
-            }
-            result = String.join("; ", parts) + (diagnostics.size() > 5 ? " (and " + (diagnostics.size() - 5) + " more)" : "");
-        }
-        validation.put(automation, result);
-        return result;
+    /** {@code validationProblem} through {@link SourceAutomation#validate}, cached per automation object. */
+    private SourceAutomation.Validation validation(JsonNode automation, String category, String name) {
+        return validation.computeIfAbsent(automation, ignored -> SourceAutomation.of(automation).validate(category, name));
     }
 
     /** {@code effectParams}: plain scalars of a v2 effect instance's saved {@code params}. */
@@ -537,40 +520,21 @@ public final class PassiveStatFold {
 
     private Collected collect(Source source, Set<String> wanted) {
         Collected out = new Collected();
-        JsonNode rules = source.automation().get("rules");
-        for (int index = 0; index < rules.size(); index++) {
-            JsonNode rule = rules.get(index);
-            if (!"passive".equals(rule.path("trigger").path("type").asText(null)) || !touchesStats(rule.get("steps"), wanted)) continue;
-            String path = "/rules/" + index;
+        for (SourceAutomation.Rule rule : source.v2().rules("passive")) {
+            if (!touchesStats(rule.steps(), wanted)) continue;
+            String path = rule.path();
             try {
                 Exec exec = new Exec(source);
                 Frame frame = exec.frame();
-                JsonNode condition = rule.get("condition");
+                JsonNode condition = rule.condition();
                 if (condition != null && !exec.bool(frame, condition, path + "/condition")) continue;
-                exec.steps(frame, rule.get("steps"), path + "/steps", wanted);
+                exec.steps(frame, rule.steps(), path + "/steps", wanted);
                 out.operations.addAll(exec.operations);
             } catch (Failure failure) {
                 out.diagnostics.add(failure);
             } catch (EvaluationException error) {
                 out.diagnostics.add(new Failure("", error.code(), error.getMessage()));
             }
-        }
-        return out;
-    }
-
-    private static List<JsonNode> nestedSteps(JsonNode step) {
-        List<JsonNode> out = new ArrayList<>();
-        switch (step.path("type").asText("")) {
-            case "branch" -> {
-                out.add(step.get("then"));
-                out.add(step.has("else") ? step.get("else") : JsonNodeFactory.instance.arrayNode());
-            }
-            case "forEach" -> out.add(step.get("steps"));
-            case "table" -> {
-                for (JsonNode outcome : step.path("outcomes"))
-                    out.add(outcome.has("steps") ? outcome.get("steps") : JsonNodeFactory.instance.arrayNode());
-            }
-            default -> { }
         }
         return out;
     }
@@ -583,7 +547,7 @@ public final class PassiveStatFold {
             String type = step.path("type").asText("");
             if ((type.equals("modify") || type.equals("grant")) && wanted.contains(step.path("stat").asText(null))) return true;
             if (type.equals("call")) return true;
-            for (JsonNode nested : nestedSteps(step)) if (touchesStats(nested, wanted)) return true;
+            for (JsonNode nested : SourceAutomation.nestedSteps(step)) if (touchesStats(nested, wanted)) return true;
         }
         return false;
     }
@@ -594,36 +558,18 @@ public final class PassiveStatFold {
 
     private final Map<JsonNode, Declared> declared = new IdentityHashMap<>();
 
-    /** {@code declarationsOf}: top-level declarations of unconditional passive rules, and mode groups. */
-    private Declared declarationsOf(JsonNode automation) {
-        Declared cached = declared.get(automation);
+    /** {@code declarationsOf}: the source's declared resources and state by ID, and its mode groups. */
+    private Declared declarationsOf(Source source) {
+        Declared cached = declared.get(source.automation());
         if (cached != null) return cached;
-        Declared out = new Declared(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashSet<>());
-        JsonNode rules = automation.get("rules");
-        for (int i = 0; i < rules.size(); i++) {
-            JsonNode rule = rules.get(i);
-            if ("passive".equals(rule.path("trigger").path("type").asText(null)) && !rule.has("condition")) {
-                JsonNode steps = rule.path("steps");
-                for (int j = 0; j < steps.size(); j++) {
-                    JsonNode step = steps.get(j);
-                    String type = step.path("type").asText("");
-                    Declaration declaration = new Declaration(step, "/rules/" + i + "/steps/" + j);
-                    if (type.equals("resource")) out.resources().put(step.path("id").asText(), declaration);
-                    else if (type.equals("state")) out.states().put(step.path("id").asText(), declaration);
-                }
-            }
-            walkModes(rule.path("steps"), out.modes());
-        }
-        declared.put(automation, out);
+        SourceAutomation.Declarations declarations = source.v2().declarations();
+        Declared out = new Declared(new LinkedHashMap<>(), new LinkedHashMap<>(), declarations.modeGroups());
+        for (SourceAutomation.Declaration resource : declarations.resources())
+            out.resources().put(resource.id(), new Declaration(resource.step().node(), resource.step().path()));
+        for (SourceAutomation.Declaration state : declarations.states())
+            out.states().put(state.id(), new Declaration(state.step().node(), state.step().path()));
+        declared.put(source.automation(), out);
         return out;
-    }
-
-    private static void walkModes(JsonNode steps, Set<String> modes) {
-        if (!steps.isArray()) return;
-        for (JsonNode step : steps) {
-            if ("setMode".equals(step.path("type").asText(null))) modes.add(step.path("group").asText());
-            for (JsonNode nested : nestedSteps(step)) if (nested != null) walkModes(nested, modes);
-        }
     }
 
     private static final class Frame {
@@ -656,7 +602,7 @@ public final class PassiveStatFold {
         }
 
         Frame frame() {
-            return new Frame(declarationsOf(source.automation()), new LinkedHashMap<>(), new LinkedHashMap<>(), 1);
+            return new Frame(declarationsOf(source), new LinkedHashMap<>(), new LinkedHashMap<>(), 1);
         }
 
         Failure fail(String path, String code, String message) {
@@ -847,7 +793,7 @@ public final class PassiveStatFold {
         }
 
         private Double resourceMax(String id) {
-            Declaration declaration = declarationsOf(source.automation()).resources().get(id);
+            Declaration declaration = declarationsOf(source).resources().get(id);
             JsonNode max = declaration.step().get("max");
             if (max == null) return null;
             Frame frame = frame();
@@ -860,10 +806,10 @@ public final class PassiveStatFold {
         }
 
         private double resourceValue(String id) {
-            Declaration declaration = declarationsOf(source.automation()).resources().get(id);
+            Declaration declaration = declarationsOf(source).resources().get(id);
             JsonNode stored = prepare().savedSources.path(source.key()).path("resources").get(id);
             if (stored != null) return stored.doubleValue();
-            Declared all = declarationsOf(source.automation());
+            Declared all = declarationsOf(source);
             Frame frame = new Frame(new Declared(Map.of(), all.states(), all.modes()), new LinkedHashMap<>(), new LinkedHashMap<>(), 1);
             String path = declaration.path() + "/initial";
             return guarded(source.key() + "/" + id, path, () -> {
@@ -874,11 +820,11 @@ public final class PassiveStatFold {
         }
 
         private Object stateValue(String id) {
-            Declaration declaration = declarationsOf(source.automation()).states().get(id);
+            Declaration declaration = declarationsOf(source).states().get(id);
             JsonNode stored = prepare().savedSources.path(source.key()).path("state").get(id);
             JsonNode type = declaration.step().get("valueType");
             if (stored != null) return adapt(HostValues.fromJson(stored), type, "Saved state \"" + id + "\"");
-            Declared all = declarationsOf(source.automation());
+            Declared all = declarationsOf(source);
             Frame frame = new Frame(new Declared(all.resources(), Map.of(), all.modes()), new LinkedHashMap<>(), new LinkedHashMap<>(), 1);
             String path = declaration.path() + "/initial";
             return at(path, () -> adapt(HostEvaluator.evaluateValue(declaration.step().get("initial"), env(frame)), type, "Value"));

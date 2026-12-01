@@ -1,0 +1,290 @@
+package dmmt.online.automation;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * The one accessor through which Online Play host code reads a source's automation, whether it is v1 or v2 (task P4).
+ *
+ * <p>Host code first chooses which copy of a source's automation it reads, with the same rule it always used: a
+ * sheet-scope read (stat totals, save checks) reads the copy stored on the sheet row, effect instance or borrowed
+ * card ({@link #of}); an action-scope read that looks the source up in the catalog by its usage key and name prefers
+ * the catalog copy and keeps the stored copy only for a source the catalog does not index ({@link #resolve}). The
+ * resulting view says which version the source is. It never converts one version into the other and never falls back
+ * from a v2 copy to a v1 copy: a v2 source has no v1 fields, so a v1 read of it is a programming error and throws.
+ *
+ * <p>v1 sources expose their raw automation ({@link #v1()}). v2 sources expose their automation only after it has been
+ * validated against the schema for the source's catalog category ({@link #validate}, {@link #v2}), as rules,
+ * declarations and the helpers later ports need: rules by trigger type, top-level steps of a type, declared
+ * resources, counters, state and mode groups, and expression evaluation through {@link HostEvaluator} in a
+ * {@link HostEnv} built with the session's disabled-actor set.
+ */
+public final class SourceAutomation {
+    /** Which automation model a source uses. {@code NONE}: the source has no automation object. */
+    public enum Version { NONE, V1, V2 }
+
+    /** Which copy the view was read from. */
+    public enum Origin {
+        /** The copy stored on the sheet (row, effect instance or borrowed card). */
+        STORED,
+        /** The catalog's copy, found by the source's name. */
+        CATALOG
+    }
+
+    private final JsonNode automation;
+    private final Version version;
+    private final Origin origin;
+
+    private SourceAutomation(JsonNode automation, Origin origin) {
+        this.automation = automation;
+        this.origin = origin;
+        this.version = automation == null || !automation.isObject() ? Version.NONE
+                : CatalogSources.isV2(automation) ? Version.V2 : Version.V1;
+    }
+
+    /**
+     * The stored copy as it is: a row's {@code automation} (null or a missing node when it has none), or a v1 effect
+     * instance, whose {@code EffectDef} fields sit on the effect object itself.
+     */
+    public static SourceAutomation of(JsonNode stored) {
+        return new SourceAutomation(stored == null || stored.isMissingNode() ? null : stored, Origin.STORED);
+    }
+
+    /**
+     * The copy an action-scope host read uses: the catalog copy when the catalog indexes the source's name (whatever its
+     * version, so a source migrated to v2 in the catalog never revives a stale v1 copy on the sheet), else the stored
+     * copy. {@code catalogCopy} is the catalog lookup's result, or null when the catalog has no source of that name;
+     * how an unreadable catalog is handled is the caller's decision, since this method only sees the lookup's result.
+     */
+    public static SourceAutomation resolve(JsonNode catalogCopy, JsonNode stored) {
+        if (catalogCopy != null && !catalogCopy.isMissingNode() && !catalogCopy.isNull())
+            return new SourceAutomation(catalogCopy, Origin.CATALOG);
+        return of(stored);
+    }
+
+    public Version version() { return version; }
+
+    public Origin origin() { return origin; }
+
+    public boolean isV1() { return version == Version.V1; }
+
+    public boolean isV2() { return version == Version.V2; }
+
+    /** The raw v1 automation object. Throws unless this is a v1 source: no v1 view of a v2 source exists. */
+    public JsonNode v1() {
+        if (version != Version.V1) throw new IllegalStateException("Not a v1 automation source (" + version + ")");
+        return automation;
+    }
+
+    /** The raw automation object of either version, or null for {@code NONE}; for identity keys and diagnostics only. */
+    public JsonNode raw() {
+        return automation;
+    }
+
+    /** A v2 source's schema validation: the validated view, or the problem that keeps it from running. */
+    public record Validation(V2 automation, String problem) {
+        public boolean valid() { return problem == null; }
+    }
+
+    /**
+     * Validates a v2 source as a single entry of a {@code category} catalog ({@code validationProblem} in dispatch.ts).
+     * The problem lists up to five diagnostics as {@code <path in the automation>: <message>}.
+     */
+    public Validation validate(String category, String name) {
+        if (version != Version.V2) throw new IllegalStateException("Not a v2 automation source (" + version + ")");
+        ObjectNode catalog = JsonNodeFactory.instance.objectNode();
+        catalog.put("format", "dmmap-daggerheart").put("version", 2).put("category", category);
+        ObjectNode entry = catalog.putArray("entries").addObject();
+        entry.put("id", "source").put("name", name == null || name.isEmpty() ? "source" : name).set("automation", automation);
+        try {
+            CatalogSources.validate(catalog, CatalogSources.Options.NONE);
+        } catch (CatalogValidationException e) {
+            List<Diagnostic> diagnostics = e.diagnostics();
+            List<String> parts = new ArrayList<>();
+            for (Diagnostic diagnostic : diagnostics.subList(0, Math.min(5, diagnostics.size()))) {
+                String path = diagnostic.path().replaceFirst("^/entries/0/automation", "");
+                parts.add((path.isEmpty() ? "/" : path) + ": " + diagnostic.message());
+            }
+            return new Validation(null, String.join("; ", parts)
+                    + (diagnostics.size() > 5 ? " (and " + (diagnostics.size() - 5) + " more)" : ""));
+        }
+        return new Validation(new V2(automation), null);
+    }
+
+    /** The validated v2 view; throws with the source's name and the validation problem when it is invalid. */
+    public V2 v2(String category, String name) {
+        Validation validation = validate(category, name);
+        if (!validation.valid())
+            throw new IllegalArgumentException("The v2 automation of " + name + " is invalid: " + validation.problem());
+        return validation.automation();
+    }
+
+    /** One rule of a v2 source, with its JSON Pointer inside the automation ({@code /rules/<index>}). */
+    public record Rule(int index, JsonNode node) {
+        public String path() { return "/rules/" + index; }
+
+        public String id() { return node.path("id").asText(); }
+
+        public String triggerType() { return node.path("trigger").path("type").asText(null); }
+
+        /** The rule's condition, or null when it has none (it always applies). */
+        public JsonNode condition() { return node.get("condition"); }
+
+        public JsonNode steps() { return node.get("steps"); }
+    }
+
+    /** One step with its JSON Pointer inside the automation. */
+    public record Step(String path, JsonNode node) {
+        public String type() { return node.path("type").asText(""); }
+    }
+
+    /** A declaration step ({@code resource}, {@code counter}, {@code state}) by ID. */
+    public record Declaration(String id, Step step) { }
+
+    /**
+     * Declared slots: top-level {@code resource}/{@code counter}/{@code state} steps of unconditional passive rules,
+     * in rule and step order, and the mode groups any rule sets with {@code setMode} at any depth.
+     */
+    public record Declarations(List<Declaration> resources, List<Declaration> counters, List<Declaration> states,
+                               Set<String> modeGroups) { }
+
+    /** A validated v2 source. Obtain it through {@link SourceAutomation#v2} or {@link SourceAutomation#validate}. */
+    public static final class V2 {
+        private final JsonNode automation;
+        private List<Rule> rules;
+        private Declarations declarations;
+
+        private V2(JsonNode automation) {
+            this.automation = automation;
+        }
+
+        /** The validated automation object, for identity keys; read it through the methods below. */
+        public JsonNode raw() { return automation; }
+
+        public List<Rule> rules() {
+            if (rules == null) {
+                List<Rule> out = new ArrayList<>();
+                JsonNode nodes = automation.get("rules");
+                for (int i = 0; i < nodes.size(); i++) out.add(new Rule(i, nodes.get(i)));
+                rules = List.copyOf(out);
+            }
+            return rules;
+        }
+
+        /** The rules with this trigger type ({@code passive}, {@code action}, {@code roll}...), in source order. */
+        public List<Rule> rules(String triggerType) {
+            List<Rule> out = new ArrayList<>();
+            for (Rule rule : rules()) if (Objects.equals(triggerType, rule.triggerType())) out.add(rule);
+            return out;
+        }
+
+        /** The top-level steps of this type in the rules with this trigger type, in source order. */
+        public List<Step> steps(String triggerType, String stepType) {
+            List<Step> out = new ArrayList<>();
+            for (Rule rule : rules(triggerType)) {
+                JsonNode steps = rule.steps();
+                for (int i = 0; i < steps.size(); i++)
+                    if (stepType.equals(steps.get(i).path("type").asText(null)))
+                        out.add(new Step(rule.path() + "/steps/" + i, steps.get(i)));
+            }
+            return out;
+        }
+
+        public Declarations declarations() {
+            if (declarations != null) return declarations;
+            List<Declaration> resources = new ArrayList<>();
+            List<Declaration> counters = new ArrayList<>();
+            List<Declaration> states = new ArrayList<>();
+            Set<String> modes = new LinkedHashSet<>();
+            for (Rule rule : rules()) {
+                if ("passive".equals(rule.triggerType()) && rule.condition() == null) {
+                    JsonNode steps = rule.node().path("steps");
+                    for (int j = 0; j < steps.size(); j++) {
+                        JsonNode step = steps.get(j);
+                        Declaration declaration = new Declaration(step.path("id").asText(),
+                                new Step(rule.path() + "/steps/" + j, step));
+                        switch (step.path("type").asText("")) {
+                            case "resource" -> resources.add(declaration);
+                            case "counter" -> counters.add(declaration);
+                            case "state" -> states.add(declaration);
+                            default -> { }
+                        }
+                    }
+                }
+                modeGroups(rule.node().path("steps"), modes);
+            }
+            declarations = new Declarations(List.copyOf(resources), List.copyOf(counters), List.copyOf(states),
+                    java.util.Collections.unmodifiableSet(modes));
+            return declarations;
+        }
+
+        /** The declared resources ({@link #declarations()}), in declaration order. */
+        public List<Declaration> resources() { return declarations().resources(); }
+
+        private static void modeGroups(JsonNode steps, Set<String> modes) {
+            if (!steps.isArray()) return;
+            for (JsonNode step : steps) {
+                if ("setMode".equals(step.path("type").asText(null))) modes.add(step.path("group").asText());
+                for (JsonNode nested : nestedSteps(step)) if (nested != null) modeGroups(nested, modes);
+            }
+        }
+    }
+
+    /**
+     * The nested step lists of a {@code branch} ({@code then}, then {@code else} or an empty list), {@code forEach}
+     * ({@code steps}) or {@code table} (each outcome's {@code steps} or an empty list); none for other steps. An entry
+     * is null where a malformed step lacks the list.
+     */
+    public static List<JsonNode> nestedSteps(JsonNode step) {
+        List<JsonNode> out = new ArrayList<>();
+        switch (step.path("type").asText("")) {
+            case "branch" -> {
+                out.add(step.get("then"));
+                out.add(step.has("else") ? step.get("else") : JsonNodeFactory.instance.arrayNode());
+            }
+            case "forEach" -> out.add(step.get("steps"));
+            case "table" -> {
+                for (JsonNode outcome : step.path("outcomes"))
+                    out.add(outcome.has("steps") ? outcome.get("steps") : JsonNodeFactory.instance.arrayNode());
+            }
+            default -> { }
+        }
+        return out;
+    }
+
+    // ---- evaluation ----
+
+    /**
+     * A sheet environment for evaluating a v2 source's expressions on the host ({@link HostEnv#forSheet}).
+     * {@code disabledActors} is the session's disabled actor IDs (on the host, {@code CharacterSheetRules
+     * .disabledActors(campaign)}); it is required, because an empty set would count automation from disabled actors.
+     * {@code roots} supplies the other roots the expression may read ({@code source}, {@code gm}, {@code params}...).
+     */
+    public static HostEnv environment(JsonNode sheet, String actorId, HostActor.Stats stats, Set<String> disabledActors,
+                                      Map<String, ?> roots) {
+        return HostEnv.forSheet(sheet, actorId, stats, disabledActors, roots);
+    }
+
+    /**
+     * Evaluates a step value or condition ({@code {expr}} or a literal) in the host subset. Failures, including
+     * expressions outside the subset ({@code unsupported}), throw {@link EvaluationException}; report them with the
+     * step's path rather than substituting a value.
+     */
+    public static Object evaluate(JsonNode value, HostEnv env) {
+        return HostEvaluator.evaluateValue(value, env);
+    }
+
+    /** Whether a rule applies: true without a condition, else its condition, which must be a boolean. */
+    public static boolean applies(Rule rule, HostEnv env) {
+        JsonNode condition = rule.condition();
+        return condition == null || HostEvaluator.bool(evaluate(condition, env), "Value");
+    }
+}

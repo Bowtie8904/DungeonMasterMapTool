@@ -1,10 +1,10 @@
 package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import dmmt.online.automation.CatalogSources;
 import dmmt.online.automation.EvaluationException;
 import dmmt.online.automation.HostActor;
 import dmmt.online.automation.PassiveStatFold;
+import dmmt.online.automation.SourceAutomation;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -17,7 +17,8 @@ import java.util.Set;
  *
  * <p>Totals add three parts: the sheet's base value, v1 {@code modifiers} (host rules, unchanged since before v2) and
  * the v2 passive {@code modify}/{@code grant} operations of the active v2 sources, folded by {@link PassiveStatFold}
- * at parity with the browser (task P3). A v2 source whose operations cannot be evaluated contributes nothing to the
+ * at parity with the browser (task P3). Both read each source's stored automation through {@link SourceAutomation}
+ * (task P4): v1 modifiers only from v1 sources, v2 rules only from validated v2 sources. A v2 source whose operations cannot be evaluated contributes nothing to the
  * total another v2 modifier reads (as in the browser), but a host total requested by the server fails visibly with
  * the source's problem instead of returning a value that silently leaves it out.
  */
@@ -95,8 +96,9 @@ final class CharacterSheetRules {
         for (JsonNode effect : sheet.path("effects")) sources.add(effect);
         sources.addAll(CopycatCards.borrowedAutomation(sheet));
         for (JsonNode source : sources) {
-            if (CatalogSources.isV2(source)) continue; // v2 blocks are folded by PassiveStatFold; v1 fields there are invalid
-            for (JsonNode modifier : source.path("modifiers")) {
+            SourceAutomation automation = SourceAutomation.of(source);
+            if (!automation.isV1()) continue; // v2 blocks are folded by PassiveStatFold; NONE has no modifiers
+            for (JsonNode modifier : automation.v1().path("modifiers")) {
                 if ("loadoutMax".equals(modifier.path("stat").asText())) {
                     capacity += value(modifier.path("value"), sheet, fear);
                 }
@@ -259,9 +261,10 @@ final class CharacterSheetRules {
             sources.addAll(CopycatCards.borrowedAutomation(sheet));
             List<JsonNode> modifiers = new ArrayList<>();
             for (JsonNode source : sources) {
-                if (CatalogSources.isV2(source)) continue;
-                for (JsonNode modifier : source.path("modifiers")) modifiers.add(modifier);
-                for (JsonNode modifier : source.path("conditionalModifiers")) modifiers.add(modifier);
+                SourceAutomation automation = SourceAutomation.of(source);
+                if (!automation.isV1()) continue;
+                for (JsonNode modifier : automation.v1().path("modifiers")) modifiers.add(modifier);
+                for (JsonNode modifier : automation.v1().path("conditionalModifiers")) modifiers.add(modifier);
             }
             for (JsonNode modifier : modifiers) {
                 if (!stat.equals(modifier.path("stat").asText())
