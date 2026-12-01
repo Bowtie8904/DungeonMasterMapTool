@@ -484,6 +484,11 @@ class Validator {
           if (step.type === 'change' && 'track' in step.resource
               && (step.operation === 'gain' && step.resource.track !== 'hope' || step.operation === 'mark' && step.resource.track === 'hope'))
             reject(`${at}/operation`, 'resource', 'Gain Hope; mark HP, Stress or Armor. Use clear or set explicitly for other changes');
+          if (step.type === 'spend' && step.preview !== undefined) {
+            if (!topLevel || context.trigger?.type !== 'roll' || context.trigger.phase !== 'before')
+              reject(`${at}/preview`, 'preview', 'spend.preview is only honored on top-level spends of a before-roll option rule (it changes the roll row cost text)');
+            this.value(step.preview, `${at}/preview`, context, 'number');
+          }
           if (step.amount !== 'all') this.value(step.amount, `${at}/amount`, context, 'number');
           else if (step.type === 'change' && !['clear', 'mark'].includes(step.operation))
             reject(`${at}/amount`, 'amount', '"all" is only defined for clear or mark');

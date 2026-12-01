@@ -13,7 +13,7 @@ import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { RollContextData, RollData, RollDie } from '../automation-v2/evaluate';
 import { dialogInteractions, unavailableCommit } from '../automation-v2/interactions';
 import { rollEventContext, rollEventData, rollKind, type SelectedWeapon } from '../automation-v2/roll-event';
-import { collectPassive, runRule, type Interactions, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
+import { collectPassive, cryptoDie, runRule, type Interactions, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
   type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, rollModifierParts, rollModifierValues,
   resourceViews, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleCost, ruleRollTitle, runAndCommit, sourceView,
@@ -298,6 +298,12 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
   let refunds: V2ExperienceRefund[] = [];
   let resourceValues = new Map<string, number>();
   let committed: V2RollStage | undefined;
+  /**
+   * Dice rolled by staged option runs, per row and in roll order. v1 rolls an option table once, after the send; v2 rolls it
+   * while staging, so every re-stage in this dialog (a declined or failed commit, a retried send) replays the first faces and a
+   * retry can never produce a different outcome.
+   */
+  const stagedDice = new Map<string, Array<[number, number]>>();
   let unavailable: string | undefined;
   let passiveStatsProblem: string | undefined;
   let checking = false;
@@ -519,12 +525,28 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
         const source = sources.find(item => item.key === view.source.key);
         const rule = source?.automation.rules.find(item => item.id === view.rule.id);
         if (!source || !rule) return OPTION_CHANGED;
+        if (requested && rule.steps.some(step => step.type === 'table'))
+          return `${view.text} changes state inside a requested roll. State-changing roll options are blocked here to avoid a stale outer batch. Nothing was applied.`;
         const labels = sourceLabels(c, source);
         if (rule.presentation?.optionId)
           options.push({ source, rule: rule.id, optionId: rule.presentation.optionId,
             ownUses: !!rule.presentation.optionOwnUses });
         const ctx = context(c, opts, sources, interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source)));
         ctx.rollSnapshot = rollSnapshot;
+        const faces = stagedDice.get(`${source.key}
+${rule.id}`) ?? [];
+        stagedDice.set(`${source.key}
+${rule.id}`, faces);
+        let rolled = 0;
+        ctx.rollDie = sides => {
+          const known = faces[rolled];
+          if (known?.[0] === sides) { rolled++; return known[1]; }
+          const face = cryptoDie(sides);
+          faces.length = rolled;
+          faces.push([sides, face]);
+          rolled++;
+          return face;
+        };
         if (view.amount && amount || choices?.size) {
           const provider = ctx.interactions;
           ctx.interactions = { ...provider,

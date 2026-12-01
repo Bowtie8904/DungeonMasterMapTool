@@ -3,14 +3,15 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { emptyCharacter } from '../daggerheart/data';
 import {
-  actionCost, availableRollOptions, configuredRollOption, experienceModifier, experienceRefundResult, experienceResource,
+  actionBlocker, actionCost, availableRollOptions, commitRollOptions, configuredRollOption, selectionBlocker, experienceModifier, experienceRefundResult, experienceResource,
   rollOptionDice, rollOptionQuantityMax, runActionDetailed, withSelectedAmount,
   selectedRollBonus, type Automation as V1Automation, type RollBonus, type RollOption,
 } from '../daggerheart/engine';
-import { convertV1Catalog } from './convert-v1';
+import { convertV1Catalog, withOptionTables } from './convert-v1';
+import { validateCatalog } from './validate';
 import { CatalogValidationError } from './diagnostics';
 import { sheetContext } from './dispatch';
-import { actionReport, ruleBlocker, runAndCommit } from './surfaces';
+import { actionReport, costText, ruleBlocker, ruleCost, runAndCommit } from './surfaces';
 import { CANCELLED, collectPassive, runRule, type RuntimeSource } from './runtime';
 import type { Category } from './schema';
 import { requestedRollTrait } from '../daggerheart/v2-sheet';
@@ -582,5 +583,199 @@ describe('D2 conversion parity', () => {
     }] });
     expect(completed(await runRule(sheetContext(c), snapshot, 'action-use')).operations.filter(op => op.type === 'spend')
       .map(op => op.amount)).toEqual([1, 2]);
+  });
+
+  describe('roll option table, conditioned cost and inherited action fields', () => {
+    const optionEvent = { roll: rollEventContext({ kind: 'action', tags: ['action'] }) };
+
+    it('scales only the base option cost by quantity, lets a matched condition replace it unscaled and previews the base', async () => {
+      const option = { id: 'boost', label: 'Boost', roll: 'action', value: 2, quantity: { resource: 'hope', label: 'Hope' },
+        cost: { hope: 1, stress: 1 },
+        costConditions: [{ markedHp: 1, cost: { hope: 5 } }, { feature: 'Gift', cost: { stress: 0, armor: 1 } }] };
+      const auto = { rollOptions: [option] } as unknown as V1Automation;
+      const source = convertedSource('boost', 'Boost', 'classes', auto as unknown as Record<string, unknown>);
+      for (const marked of [0, 1]) for (const gift of [false, true]) for (const quantity of [1, 3]) {
+        const c = emptyCharacter('Parity');
+        c.hope.on = 9;
+        c.stress.slots = 9;
+        c.armorTrack.slots = 3;
+        c.hp.on = marked;
+        if (gift) c.features.push({ source: 'Class', name: 'Gift', text: '' });
+        c.features.push({ source: 'Class', name: 'Boost', text: '', automation: auto });
+        const selection = configuredRollOption(c, availableRollOptions(c, ['action']).find(item => item.option.id === 'boost')!, quantity);
+        const expected = actionCost(c, selection.option) as Record<string, number>;
+        const result = completed(await runRule({ ...sheetContext(c), interactions: { requestAmount: () => quantity } },
+          source, 'option-boost', optionEvent));
+        const spends = result.operations.filter(op => op.type === 'spend').map(op => op.amount);
+        expect(spends, JSON.stringify({ marked, gift, quantity })).toEqual(['hope', 'stress', 'armor']
+          .map(key => expected[key] ?? 0));
+        const rule = source.automation.rules.find(item => item.id === 'option-boost')!;
+        expect(costText(await ruleCost(sheetContext(c), source, rule, optionEvent, [], 'preview'))).toBe('1 Hope, 1 Stress');
+      }
+    });
+
+    it('previews the unconditioned base cost and blocks on the conditioned payment, like the v1 roll row', async () => {
+      const option = { id: 'pay', label: 'Pay', roll: 'action', cost: { hope: 1 }, costConditions: [{ markedHp: 1, cost: { hope: 3 } }] };
+      const auto = { rollOptions: [option] } as unknown as V1Automation;
+      const source = convertedSource('pay', 'Pay', 'classes', auto as unknown as Record<string, unknown>);
+      const rule = source.automation.rules.find(item => item.id === 'option-pay')!;
+      const c = emptyCharacter('Parity');
+      c.hope.on = 2;
+      c.hp.on = 1;
+      c.features.push({ source: 'Class', name: 'Pay', text: '', automation: auto });
+      const [selection] = availableRollOptions(c, ['action']);
+      expect(costText(await ruleCost(sheetContext(c), source, rule, optionEvent, [], 'preview'))).toBe('1 Hope');
+      expect(costText(await ruleCost(sheetContext(c), source, rule, optionEvent))).toBe('3 Hope');
+      expect(selectionBlocker(c, [selection])).toBe('Not enough Hope');
+      expect(await ruleBlocker(sheetContext(c), source, rule, optionEvent)).toBe('Not enough Hope');
+      c.hp.on = 0;
+      expect(selectionBlocker(c, [selection])).toBeNull();
+      expect(await ruleBlocker(sheetContext(c), source, rule, optionEvent)).toBeUndefined();
+    });
+
+    it.each([1, 2])('rolls an option table when the option is applied and runs its steps (roll %i)', async total => {
+      const option = { id: 'omen', label: 'Omen', roll: 'action', table: { dice: '1d2', outcomes: [
+        { min: 1, text: 'Calm', steps: [{ op: 'gain', resource: 'hope', amount: 1 }] },
+        { min: 2, text: 'Storm', steps: [{ op: 'mark', resource: 'stress', amount: 2 }] }] },
+      steps: [{ op: 'gain', resource: 'hope', amount: 1 }] };
+      const auto = { rollOptions: [option] } as unknown as V1Automation;
+      const legacy = emptyCharacter('Parity');
+      legacy.hope.slots = 6;
+      legacy.stress.slots = 6;
+      legacy.features.push({ source: 'Class', name: 'Omen', text: '', automation: auto });
+      const [hope0, stress0] = [legacy.hope.on, legacy.stress.on];
+      vi.spyOn(Math, 'random').mockReturnValue(total === 1 ? 0 : 0.9);
+      commitRollOptions(legacy, availableRollOptions(legacy, ['action']));
+      vi.restoreAllMocks();
+      const c = emptyCharacter('Parity');
+      c.hope.slots = 6;
+      c.stress.slots = 6;
+      const source = withOptionTables(() => convertedSource('omen', 'Omen', 'classes', auto as unknown as Record<string, unknown>));
+      const result = completed(await runRule({ ...sheetContext(c), rollDie: () => total }, source, 'option-omen', optionEvent));
+      const changes = result.operations.filter(op => op.type === 'change');
+      expect(changes.map(op => [((op.resource as { resource: { track: string } }).resource).track, op.amount])).toEqual(total === 1
+        ? [['hope', 1], ['hope', 1]] : [['hope', 1], ['stress', 2]]);
+      expect(legacy.hope.on - hope0).toBe(total === 1 ? 2 : 1);
+      expect(legacy.stress.on - stress0).toBe(total === 1 ? 0 : 2);
+      const rule = source.automation.rules.find(item => item.id === 'option-omen')!;
+      expect(actionReport(sheetContext(c), source, rule, result, { actor: 'Parity' }).lines.join(' ')).toContain(`rolled 1d2 = ${total}:`);
+    });
+
+    it('keeps chatOnly and an action timing as no-ops that v1 ignores on options and triggers', async () => {
+      const options = [{ id: 'quiet', label: 'Quiet', roll: 'action', value: 1, chatOnly: true, timing: 'action' }];
+      const triggers = [{ id: 'after', label: 'After', on: 'action', chatOnly: true, timing: 'action' }];
+      const c = emptyCharacter('Parity');
+      c.features.push({ source: 'Class', name: 'Quiet', text: '',
+        automation: { rollOptions: options, rollTriggers: triggers } as unknown as V1Automation });
+      expect(availableRollOptions(c, ['action']).map(item => item.option.id)).toEqual(['quiet']);
+      expect(selectionBlocker(c, availableRollOptions(c, ['action']))).toBeNull();
+      const converted = convertedSource('quiet', 'Quiet', 'classes', { rollOptions: options, rollTriggers: triggers });
+      expect(converted.automation.rules.map(rule => [rule.id, rule.trigger.type, 'visibility' in rule.trigger, 'timing' in rule.trigger]))
+        .toEqual([['option-quiet', 'roll', false, false], ['trigger-after', 'roll', false, false]]);
+      expect(completed(await runRule(sheetContext(c), converted, 'option-quiet', optionEvent)).operations
+        .map(op => op.type)).toEqual(['rollModifier']);
+    });
+
+    it.each([
+      ['an option', 'rollOptions', { id: 'late', label: 'Late', roll: 'action', value: 1, timing: 'rest' }],
+      ['an option', 'rollOptions', { id: 'late', label: 'Late', roll: 'action', value: 1, timing: 'downtime' }],
+      ['a trigger', 'rollTriggers', { id: 'late', label: 'Late', on: 'action', timing: 'rest' }],
+    ] as const)('rejects rest and downtime timing on %s because v1 blocks it', (_name, key, entry) => {
+      const c = emptyCharacter('Parity');
+      const auto = { [key]: [entry] } as unknown as V1Automation;
+      c.features.push({ source: 'Class', name: 'Late', text: '', automation: auto });
+      if (key === 'rollOptions')
+        expect(selectionBlocker(c, availableRollOptions(c, ['action']))).toBe('Choose this move in the rest dialog');
+      else expect(actionBlocker(c, 'k', auto, auto.rollTriggers![0] as never)).toBe('Choose this move in the rest dialog');
+      expect(() => convertedSource('late', 'Late', 'classes', { [key]: [entry] })).toThrow(CatalogValidationError);
+      try { convertedSource('late', 'Late', 'classes', { [key]: [entry] }); } catch (error) {
+        expect((error as CatalogValidationError).diagnostics[0].path).toMatch(/\/timing$/);
+      }
+    });
+
+    it('converts the inert selectAmount (min 0), confirm and non-Spellcast actionRoll on options as proven v1 no-ops', async () => {
+      const inert = { selectAmount: { resource: 'hope', label: 'Hope', min: 0 }, confirm: 'Really?',
+        actionRoll: { trait: 'Instinct', attack: true } };
+      const plain = { id: 'inert', label: 'Inert', roll: 'action', value: 2 };
+      for (const hope of [0, 3]) {
+        const withFields = { rollOptions: [{ ...plain, ...inert }] } as unknown as V1Automation;
+        const without = { rollOptions: [plain] } as unknown as V1Automation;
+        const sheet = (auto: V1Automation) => {
+          const c = emptyCharacter('Parity');
+          c.hope.on = hope;
+          c.features.push({ source: 'Class', name: 'Inert', text: '', automation: auto });
+          return c;
+        };
+        const [a] = availableRollOptions(sheet(withFields), ['action']);
+        const [b] = availableRollOptions(sheet(without), ['action']);
+        const c = sheet(withFields);
+        expect({ ...a.option, selectAmount: undefined, confirm: undefined, actionRoll: undefined })
+          .toEqual({ ...b.option, selectAmount: undefined, confirm: undefined, actionRoll: undefined });
+        expect(selectionBlocker(c, [a])).toBeNull();
+        expect(actionBlocker(c, 'k', withFields, a.option)).toBeNull();
+        commitRollOptions(c, [a]);
+        expect(c.hope.on).toBe(hope);
+        const converted = convertedSource('inert', 'Inert', 'classes', withFields as unknown as Record<string, unknown>);
+        const reference = convertedSource('inert', 'Inert', 'classes', without as unknown as Record<string, unknown>);
+        expect(converted.automation).toEqual(reference.automation);
+        const events: string[] = [];
+        const result = completed(await runRule({ ...sheetContext(c), interactions: {
+          requestAmount: () => { events.push('amount'); return CANCELLED; },
+          confirm: async () => { events.push('confirm'); return true; },
+          requestRoll: () => { events.push('roll'); return CANCELLED; },
+        } as never }, converted, 'option-inert', optionEvent));
+        expect(events).toEqual([]);
+        expect(result.operations.map(op => op.type)).toEqual(['rollModifier']);
+      }
+    });
+
+    it.each([
+      ['selectAmount above zero', { selectAmount: { resource: 'hope', label: 'Hope' } }, 'Not enough hope', /selectAmount\/min/],
+      ['a Spellcast actionRoll', { actionRoll: { trait: 'spellcast' } }, 'No Spellcast trait is available', /actionRoll\/trait/],
+    ])('rejects %s because v1 disables the option row', (_name, fields, blocker, message) => {
+      const c = emptyCharacter('Parity');
+      c.hope.on = 0;
+      const auto = { rollOptions: [{ id: 'blocked', label: 'Blocked', roll: 'action', value: 1, ...fields }] } as unknown as V1Automation;
+      c.features.push({ source: 'Class', name: 'Blocked', text: '', automation: auto });
+      expect(actionBlocker(c, 'k', auto, auto.rollOptions![0])).toBe(blocker);
+      try { convertedSource('blocked', 'Blocked', 'classes', auto as unknown as Record<string, unknown>); expect.unreachable(); } catch (error) {
+        expect((error as CatalogValidationError).diagnostics[0].path).toMatch(message);
+      }
+    });
+
+    it('honors spend.preview only on top-level before-roll option spends and never previews a negative cost', async () => {
+      const catalogWith = (auto: Record<string, unknown>) => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1,
+        category: 'classes', label: 'classes', entries: [{ id: 'p', name: 'P', automation: auto }] });
+      const action = catalogWith({ actions: [{ id: 'use', label: 'Use', cost: { hope: 1 } }] });
+      const rules = (action.entries[0].automation as { rules: Array<{ steps: Array<Record<string, unknown>> }> }).rules;
+      rules[0].steps.find(step => step.type === 'spend')!.preview = 2;
+      try { validateCatalog(action); expect.unreachable(); } catch (error) {
+        expect((error as CatalogValidationError).diagnostics[0]).toMatchObject({ code: 'preview', path: expect.stringMatching(/\/preview$/) });
+      }
+      const option = catalogWith({ rollOptions: [{ id: 'o', label: 'O', roll: 'action', cost: { hope: 1 },
+        costConditions: [{ markedHp: 1, cost: { hope: 2 } }] }] });
+      expect(() => validateCatalog(option)).not.toThrow();
+      const source = convertedSource('neg', 'Neg', 'classes', { rollOptions: [{ id: 'o', label: 'O', roll: 'action', cost: { hope: 1 },
+        costConditions: [{ markedHp: 1, cost: { hope: 2 } }] }] });
+      const rule = structuredClone(source.automation.rules[0]);
+      for (const step of rule.steps) if (step.type === 'spend') step.preview = -4;
+      const c = emptyCharacter('Parity');
+      expect(costText(await ruleCost(sheetContext(c), source, rule, optionEvent, [], 'preview'))).toBe('');
+    });
+
+    it('rejects a roll option table until the post-send commit path (F1) exists', () => {
+      const option = { id: 'omen', label: 'Omen', roll: 'action', table: { dice: '1d2', outcomes: [{ min: 1, max: 2, text: 'Calm' }] } };
+      try { convertedSource('omen', 'Omen', 'classes', { rollOptions: [option] }); expect.unreachable(); } catch (error) {
+        expect((error as CatalogValidationError).diagnostics[0]).toMatchObject({ path: expect.stringMatching(/\/table$/),
+          message: expect.stringContaining('F1') });
+      }
+      expect(() => withOptionTables(() => convertedSource('omen', 'Omen', 'classes', { rollOptions: [option] }))).not.toThrow();
+    });
+
+    it('leaves the G2-owned roll trigger action fields unconverted', () => {
+      for (const field of ['table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'keepItem'])
+        expect(() => convertedSource('after', 'After', 'classes', { rollTriggers: [{ id: 'after', label: 'After', on: 'action',
+          [field]: field === 'confirm' ? 'Sure' : field === 'keepItem' ? true : {} }] }), field).toThrow(CatalogValidationError);
+    });
   });
 });

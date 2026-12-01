@@ -91,6 +91,7 @@ describe('v1 inventory completeness', () => {
     expect(resolveField('RollOption', 'description')?.key).toBe('RollOption.description');
     expect(resolveField('RollOption', 'noSuchField')).toBeUndefined();
     expect(resolveField('RollOption', 'timing')?.mapping.converts).toBe(false);
+    expect(resolveField('RollTrigger', 'table')?.mapping.converts).toBe(false);
   });
 });
 
@@ -203,7 +204,7 @@ describe('v1 inventory vocabulary', () => {
     expect(remaining.map(([key]) => key)).toContain('EffectDef.unique');
     expect(remaining.map(([key]) => key)).toContain('RollOption.maximizeDie');
     expect(remaining.every(([, mapping]) => !mapping.converts && !!mapping.note)).toBe(true);
-    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F')).toHaveLength(8);
+    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F')).toHaveLength(9);
   });
 
   it('assigns finished task A2 exactly the fields that convert', () => {
@@ -222,8 +223,10 @@ describe('v1 inventory vocabulary', () => {
     expect(INVENTORY['Automation.spellcastDifficulty'].note).toMatch(/D2.*not edit a posted roll/);
     expect(INVENTORY['ActionDef.costConditions'].note).toMatch(/D2/);
     expect(everyMapping.filter(([key, mapping]) => mapping.convertedBy && !key.startsWith('ActionDef.')
-      && !key.startsWith('RollOption.') && !key.startsWith('Automation.'))).toEqual([]);
-    for (const key of ['RollOption.costConditions', 'RollTrigger.costConditions', 'RestBenefit.costConditions'])
+      && !key.startsWith('RollOption.') && !key.startsWith('RollTrigger.') && !key.startsWith('Automation.'))).toEqual([]);
+    expect(['RollOption.costConditions', 'RollOption.chatOnly', 'RollTrigger.chatOnly']
+      .filter(key => OVERRIDES[key].convertedBy !== 'D')).toEqual([]);
+    for (const key of ['RollTrigger.costConditions', 'RestBenefit.costConditions'])
       expect(OVERRIDES[key].convertedBy, key).toBeUndefined();
   });
 
