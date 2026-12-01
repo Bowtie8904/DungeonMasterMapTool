@@ -16,15 +16,17 @@ public interface HostEnv {
 
     /**
      * A top-level scope value other than {@code actor} ({@code source}, {@code gm}, {@code params}, {@code results}...),
-     * or null when the name is unavailable. Values must be host runtime values ({@link HostValues}).
+     * or null when the name is unavailable. Values are normalized with {@link HostValues#normalize} when read, so boxed
+     * integers become doubles and unsupported types fail with a {@code value} error.
      */
     Object root(String name);
 
     SheetQueries queries();
 
-    /** An environment with fixed roots. */
+    /** An environment with fixed roots, normalized now with {@link HostValues#normalize} (bad roots fail here). */
     static HostEnv of(HostActor actor, SheetQueries queries, Map<String, ?> roots) {
-        Map<String, Object> copy = new LinkedHashMap<>(roots);
+        Map<String, Object> copy = new LinkedHashMap<>();
+        roots.forEach((name, value) -> copy.put(name, HostValues.normalize(value, name)));
         return new HostEnv() {
             @Override public HostActor actor() { return actor; }
             @Override public Object root(String name) { return copy.get(name); }
@@ -35,6 +37,11 @@ public interface HostEnv {
     /**
      * An environment for a saved sheet: the actor read model and queries come from the sheet, {@code character} is the
      * sheet's identity and {@code extra} supplies the remaining roots (an {@code extra} entry wins).
+     *
+     * <p>{@code disabledActors} is required and must be the same set the browser uses for this session: the IDs of
+     * disabled actors whose copied (copycat) automation is unavailable ({@code setDisabledCopycatSources} in
+     * copycat.ts, fed from the actors marked disabled). Passing an empty set when actors are disabled would let
+     * effect-granted features from disabled sources count on the host.
      */
     static HostEnv forSheet(JsonNode sheet, String actorId, HostActor.Stats stats, Set<String> disabledActors,
                             Map<String, ?> extra) {

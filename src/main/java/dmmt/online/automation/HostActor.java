@@ -95,7 +95,8 @@ public record HostActor(String id, String name, double level, double tier, doubl
         String spellcast = null;
         for (JsonNode trait : sheet.path("traits")) {
             if (Js.truthy(trait.get("spellcast"))) {
-                spellcast = SheetQueries.text(trait.get("name"), "traits[].name");
+                // As dispatch.ts: a missing or empty spellcast trait name is falsy, so the base spellcast is 0.
+                if (Js.truthy(trait.get("name"))) spellcast = SheetQueries.text(trait.get("name"), "traits[].name");
                 break;
             }
         }

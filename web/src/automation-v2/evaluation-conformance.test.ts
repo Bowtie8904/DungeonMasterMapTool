@@ -88,7 +88,10 @@ describe('shared v2 host evaluation conformance', () => {
   it('has uniquely named expression and step-data cases with values and errors', () => {
     const { cases } = fixture;
     expect(new Set(cases.map(item => item.name)).size).toBe(cases.length);
-    for (const item of cases) expect((item.expr === undefined) !== (item.value === undefined), item.name).toBe(true);
+    for (const item of cases) {
+      expect((item.expr === undefined) !== (item.value === undefined), item.name).toBe(true);
+      expect(['js', 'spec', 'ts'], item.name).toContain(item.verified);
+    }
     expect(cases.some(item => 'value' in item.expect)).toBe(true);
     expect(cases.some(item => 'error' in item.expect)).toBe(true);
   });

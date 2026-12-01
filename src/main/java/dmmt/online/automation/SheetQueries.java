@@ -42,11 +42,13 @@ public interface SheetQueries {
 
     /**
      * Queries over a saved (browser-normalized) sheet. {@code disabledActors} are the IDs of disabled actors, whose
-     * effect-granted features are unavailable ({@code actorAutomationAvailable} in copycat.ts). Malformed rows that the
+     * effect-granted features are unavailable ({@code actorAutomationAvailable} in copycat.ts); it must match the set
+     * the browser uses (see {@link HostEnv#forSheet}). Malformed rows that the
      * browser code would crash on fail with a {@code value} error.
      */
     static SheetQueries fromSheet(JsonNode sheet, Set<String> disabledActors) {
-        Set<String> disabled = Set.copyOf(disabledActors);
+        Set<String> disabled = Set.copyOf(java.util.Objects.requireNonNull(disabledActors,
+                "disabledActors is required: pass the session's disabled actor IDs (empty only when none are disabled)"));
         return new SheetQueries() {
             @Override
             public boolean hasFeature(String name) {

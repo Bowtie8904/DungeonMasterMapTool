@@ -12,6 +12,8 @@ export interface EvaluationCase {
   stats?: string;
   roots?: Record<string, unknown>;
   disabledActors?: string[];
+  /** What independently confirms the outcome: JavaScript semantics, the schema doc, or an evaluate.ts-only choice. */
+  verified: 'js' | 'spec' | 'ts';
   /** The TypeScript outcome; also the Java outcome unless `host` is present. */
   expect: Outcome;
   /** The Java host outcome for expressions outside the host evaluation subset. */

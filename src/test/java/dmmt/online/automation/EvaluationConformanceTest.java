@@ -98,7 +98,10 @@ class EvaluationConformanceTest {
         JsonNode stats = fixture.get("stats").get(item.path("stats").asText(defaults.get("stats").textValue()));
         Map<String, Object> roots = new LinkedHashMap<>();
         for (JsonNode source : List.of(defaults.get("roots"), item.path("roots")))
-            for (String key : Js.keys(source.isObject() ? source : JSON.objectNode())) roots.put(key, decode(source.get(key)));
+            for (String key : Js.keys(source.isObject() ? source : JSON.objectNode())) {
+                Object value = decode(source.get(key));
+                if (value != TYPESCRIPT_ONLY) roots.put(key, value);
+            }
         Set<String> disabled = new HashSet<>(strings(item.path("disabledActors")));
         try {
             HostEnv env = HostEnv.forSheet(sheet, defaults.get("actor").textValue(), stats(stats), disabled, roots);
@@ -146,6 +149,62 @@ class EvaluationConformanceTest {
         assertEquals("condition: expected a boolean, got absent optional", error.getMessage());
         assertEquals(new Diagnostic("/rules/0/condition", "type", "condition: expected a boolean, got absent optional"),
                 error.diagnostic("/rules/0/condition"));
+    }
+
+    private static HostEnv rootsOnly(Map<String, ?> roots) {
+        return HostEnv.of(null, SheetQueries.fromSheet(JSON.objectNode(), Set.of()), roots);
+    }
+
+    @Test
+    void callerRootsAreNormalized() {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("bonus", 2);
+        params.put("big", 3L);
+        params.put("nested", Map.of("count", (short) 4));
+        HostEnv env = rootsOnly(Map.of("params", params, "xs", List.of(1, 2, (byte) 3), "flag", true,
+                "json", new ObjectMapper().valueToTree(Map.of("n", 5))));
+        assertEquals(3.0, HostEvaluator.evaluate("params.bonus + 1", env));
+        assertEquals(7.0, HostEvaluator.evaluate("params.big + params.nested.count", env));
+        assertEquals(6.0, HostEvaluator.evaluate("sum(xs)", env));
+        assertEquals(true, HostEvaluator.evaluate("contains(xs, 3) && flag", env));
+        assertEquals(5.0, HostEvaluator.evaluate("json.n", env));
+        assertEquals(HostValues.Opt.of(2.0), HostEvaluator.evaluate("at(xs, 1)", env));
+    }
+
+    @Test
+    void unsupportedRootTypesFailWhenTheEnvironmentIsBuilt() {
+        EvaluationException error = assertThrows(EvaluationException.class, () -> rootsOnly(Map.of("params", Map.of("bonus", 1.5f))));
+        assertEquals("value", error.code());
+        assertEquals("params.bonus: java.lang.Float is not a host runtime value", error.getMessage());
+        error = assertThrows(EvaluationException.class, () -> rootsOnly(Map.of("xs", List.of(1, new java.math.BigDecimal("2")))));
+        assertEquals("xs[1]: java.math.BigDecimal is not a host runtime value", error.getMessage());
+        error = assertThrows(EvaluationException.class, () -> rootsOnly(Map.of("p", Map.of(1, 2))));
+        assertEquals("p: record keys must be strings", error.getMessage());
+    }
+
+    @Test
+    void customEnvironmentsAreNormalizedWhenRead() {
+        HostEnv custom = new HostEnv() {
+            @Override public HostActor actor() { return null; }
+            @Override public Object root(String name) {
+                return switch (name) {
+                    case "n" -> 2;
+                    case "bad" -> new Object();
+                    case "lazy" -> HostValues.lazy(Map.of("x", () -> 4));
+                    default -> null;
+                };
+            }
+            @Override public SheetQueries queries() { return null; }
+        };
+        assertEquals(3.0, HostEvaluator.evaluate("n + 1", custom));
+        assertEquals(5.0, HostEvaluator.evaluate("lazy.x + 1", custom));
+        EvaluationException error = assertThrows(EvaluationException.class, () -> HostEvaluator.evaluate("bad == 1", custom));
+        assertEquals("bad: java.lang.Object is not a host runtime value", error.getMessage());
+    }
+
+    @Test
+    void disabledActorsAreRequired() {
+        assertThrows(NullPointerException.class, () -> SheetQueries.fromSheet(JSON.objectNode(), null));
     }
 
     @Test

@@ -66,9 +66,38 @@ public final class HostEvaluator {
 
     /**
      * Evaluates catalog step data ({@code evaluateValue} without a declared type): literals are data, {@code {expr}}
-     * is an expression and other objects are records.
+     * is an expression and other objects are records. Every expression in the value is checked against the subset
+     * before any of it is evaluated, so an out-of-subset expression is reported even when an earlier field would fail.
      */
     public static Object evaluateValue(JsonNode value, HostEnv env) {
+        checkValue(value);
+        return evaluateChecked(value, env);
+    }
+
+    /**
+     * Throws {@code unsupported} for the first out-of-subset expression in step data. Expressions that do not parse
+     * are left to evaluation, which reports them in evaluation order exactly as evaluate.ts does.
+     */
+    public static void checkValue(JsonNode value) {
+        if (value.isArray()) {
+            for (JsonNode item : value) checkValue(item);
+        } else if (value.isObject()) {
+            JsonNode text = value.get("expr");
+            if (text != null && text.isTextual()) {
+                Node node;
+                try {
+                    node = parse(text.textValue());
+                } catch (EvaluationException e) {
+                    return;
+                }
+                HostSubset.check(node);
+            } else {
+                for (String key : Js.keys(value)) checkValue(value.get(key));
+            }
+        }
+    }
+
+    private static Object evaluateChecked(JsonNode value, HostEnv env) {
         if (value.isNumber()) {
             double number = value.doubleValue();
             if (!Double.isFinite(number)) throw new EvaluationException("number", "Numbers must be finite");
@@ -80,7 +109,7 @@ public final class HostEvaluator {
             if (value.size() > MAX_RUNTIME_ITEMS)
                 throw new EvaluationException("limit", "Collection has " + value.size() + " items; at most " + MAX_RUNTIME_ITEMS + " are allowed");
             List<Object> items = new ArrayList<>();
-            for (JsonNode item : value) items.add(evaluateValue(item, env));
+            for (JsonNode item : value) items.add(evaluateChecked(item, env));
             return Collections.unmodifiableList(items);
         }
         if (!value.isObject()) throw new EvaluationException("value", "Malformed value " + Js.stringify(value));
@@ -91,7 +120,7 @@ public final class HostEvaluator {
             return evaluate(text.textValue(), env);
         }
         Map<String, Object> fields = new LinkedHashMap<>();
-        for (String key : Js.keys(value)) fields.put(key, evaluateValue(value.get(key), env));
+        for (String key : Js.keys(value)) fields.put(key, evaluateChecked(value.get(key), env));
         return HostValues.record(fields);
     }
 
@@ -215,6 +244,7 @@ public final class HostEvaluator {
         private Object reference(Reference node) {
             String root = node.path().get(0);
             Object current = root.equals("actor") ? (env.actor() == null ? null : ActorHandle.INSTANCE) : env.root(root);
+            if (current != null) current = HostValues.normalize(current, root);
             String name = String.join(".", node.path());
             if (current == null) throw fail("reference", "Unknown or unavailable reference \"" + name + "\"", node);
             for (String key : node.path().subList(1, node.path().size())) {

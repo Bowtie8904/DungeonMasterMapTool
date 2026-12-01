@@ -46,24 +46,77 @@ public final class HostValues {
         private ActorHandle() { }
     }
 
-    /** An immutable record of already computed values. */
+    /** Records built by this class; their field values are already normalized (see {@link #normalize}). */
+    private abstract static class Normalized implements Fields { }
+
+    /** An immutable record; values are normalized with {@link #normalize}. */
     public static Fields record(Map<String, ?> values) {
-        Map<String, Object> copy = Collections.unmodifiableMap(new LinkedHashMap<>(values));
-        return new Fields() {
+        Map<String, Object> copy = new LinkedHashMap<>();
+        values.forEach((key, value) -> copy.put(key, normalize(value, key)));
+        Map<String, Object> fields = Collections.unmodifiableMap(copy);
+        return new Normalized() {
+            @Override public boolean has(String key) { return fields.containsKey(key); }
+            @Override public Object get(String key) { return fields.get(key); }
+            @Override public List<String> keys() { return List.copyOf(fields.keySet()); }
+        };
+    }
+
+    /**
+     * A record whose fields are computed when read, so unread derived stats are never computed. Each value is
+     * normalized with {@link #normalize} when it is read.
+     */
+    public static Fields lazy(Map<String, ? extends Supplier<?>> getters) {
+        Map<String, Supplier<?>> copy = Collections.unmodifiableMap(new LinkedHashMap<>(getters));
+        return new Normalized() {
             @Override public boolean has(String key) { return copy.containsKey(key); }
-            @Override public Object get(String key) { return copy.get(key); }
+            @Override public Object get(String key) { return normalize(copy.get(key).get(), key); }
             @Override public List<String> keys() { return List.copyOf(copy.keySet()); }
         };
     }
 
-    /** A record whose fields are computed when read, so unread derived stats are never computed. */
-    public static Fields lazy(Map<String, Supplier<Object>> getters) {
-        Map<String, Supplier<Object>> copy = Collections.unmodifiableMap(new LinkedHashMap<>(getters));
-        return new Fields() {
-            @Override public boolean has(String key) { return copy.containsKey(key); }
-            @Override public Object get(String key) { return copy.get(key).get(); }
-            @Override public List<String> keys() { return List.copyOf(copy.keySet()); }
-        };
+    /**
+     * A caller-supplied value as a host runtime value: integral boxed numbers ({@link Integer}, {@link Long},
+     * {@link Short}, {@link Byte}) become doubles, {@link Map}s with string keys become records, lists are copied with
+     * normalized elements, JSON becomes data ({@link #fromJson}) and records from elsewhere are read through a
+     * normalizing view. Anything else (null, {@link Float}, {@link java.math.BigDecimal}, arbitrary objects) fails
+     * with a {@code value} error naming {@code where}, instead of being coerced or crashing evaluation later.
+     */
+    public static Object normalize(Object value, String where) {
+        if (value instanceof Double || value instanceof Boolean || value instanceof String || value instanceof Normalized
+                || value instanceof ActorHandle) return value;
+        if (value instanceof Integer || value instanceof Long || value instanceof Short || value instanceof Byte)
+            return ((Number) value).doubleValue();
+        if (value instanceof JsonNode json) {
+            if (json.isNull() || json.isMissingNode()) throw unsupported(value, where);
+            return fromJson(json);
+        }
+        if (value instanceof Opt opt) return opt.present() ? Opt.of(normalize(opt.value(), where)) : opt;
+        if (value instanceof List<?> list) {
+            List<Object> items = new ArrayList<>(list.size());
+            for (int i = 0; i < list.size(); i++) items.add(normalize(list.get(i), where + "[" + i + "]"));
+            return Collections.unmodifiableList(items);
+        }
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> fields = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                if (!(entry.getKey() instanceof String key)) throw new EvaluationException("value", where + ": record keys must be strings");
+                fields.put(key, normalize(entry.getValue(), where + "." + key));
+            }
+            return record(fields);
+        }
+        if (value instanceof Fields fields) {
+            return new Normalized() {
+                @Override public boolean has(String key) { return fields.has(key); }
+                @Override public Object get(String key) { return normalize(fields.get(key), where + "." + key); }
+                @Override public List<String> keys() { return fields.keys(); }
+            };
+        }
+        throw unsupported(value, where);
+    }
+
+    private static EvaluationException unsupported(Object value, String where) {
+        return new EvaluationException("value", where + ": " + (value == null ? "null" : value.getClass().getName())
+                + " is not a host runtime value");
     }
 
     /** {@code describe()} from evaluate.ts; {@code null} stands for JavaScript {@code undefined}. */

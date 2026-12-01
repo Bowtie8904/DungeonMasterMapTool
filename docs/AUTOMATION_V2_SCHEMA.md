@@ -465,10 +465,16 @@ the transaction boundary in `AUTOMATION_V2.md`), so it supports a subset of the 
 - Outside the subset: `track`, `resource` and `entityStat` (handles and entities), a bare `actor` handle, and the
   roots `event`, `entities`, `candidate` and `die`. The check is static over the whole expression, including
   branches that would not run, and fails with code `unsupported` and the construct's column before evaluation
-  starts. Unknown functions and roots are not subset decisions; they fail as in TypeScript (`function`, `reference`).
+  starts; for step data every `{expr}` in the value is checked before any of it is evaluated. Unknown functions
+  and roots are not subset decisions; they fail as in TypeScript (`function`, `reference`).
+- Caller-supplied roots are normalized when the environment is built or a root is read: boxed integers become
+  doubles, maps become records, and any other type fails with a `value` error rather than being coerced. Sheet
+  environments require the session's disabled-actor IDs, the same set the browser passes to
+  `setDisabledCopycatSources`.
 
 Inside the subset the results, error codes and messages equal `evaluate.ts`: JavaScript double arithmetic (no integer
-type, real division, `%` with the dividend's sign, `-0` normalized only where `evaluate.ts` does), short-circuit
+type, real division, `%` with the dividend's sign, `-0` normalized only where `evaluate.ts` does, numbers in
+messages formatted as JavaScript's `Number#toString`), short-circuit
 `&&`/`||`/`?:`, no coercion, and the same `type`, `reference`, `number`, `range`, `arity`, `value`, `limit`,
 `function` and `expression` failures. Sheet queries come from `SheetQueries`, which reads the saved sheet like
 `contextFor` in `dispatch.ts` (`weaponDie` is the first die of the active, or effect replacement, weapon in the

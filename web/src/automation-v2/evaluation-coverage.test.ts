@@ -6,16 +6,19 @@ import { caseNodes, operatorOf, readFixture } from './evaluation-fixture';
 // code of evaluate.ts must be classified for the host evaluation subset, and every one in the subset must be exercised
 // by a shared case of evaluation-conformance.json (and so by the Java conformance test too). A new or changed
 // evaluate.ts construct fails here until it is classified and covered.
-const source = readFileSync(new URL('./evaluate.ts', import.meta.url), 'utf8');
+const read = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
+const source = read('./evaluate.ts');
+const runtime = read('./runtime.ts');
+const validator = read('./validate.ts');
 const fixture = readFixture();
 const inSubset = fixture.cases.filter(item => !item.host);
 
 /** The text of evaluate.ts between two markers. */
-function between(start: string, end: string): string {
-  const from = source.indexOf(start);
-  const to = source.indexOf(end, from);
-  if (from < 0 || to < 0) throw new Error(`evaluate.ts no longer contains "${start}" … "${end}"; update this guard`);
-  return source.slice(from + start.length, to);
+function between(start: string, end: string, text = source): string {
+  const from = text.indexOf(start);
+  const to = text.indexOf(end, from);
+  if (from < 0 || to < 0) throw new Error(`The source no longer contains "${start}" … "${end}"; update this guard`);
+  return text.slice(from + start.length, to);
 }
 
 const matches = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map(match => match[1]);
@@ -31,6 +34,17 @@ const operators = new Set([
   ...matches(binaryBlock, /operator === '([^']+)'/g),
   ...matches(binaryBlock, /case '([^']+)':/g),
   ...source.includes("case 'conditional':") ? ['?:'] : [],
+]);
+/**
+ * Top-level names an expression can read: runtime.ts `root()` cases and the names its child frames bind
+ * (`candidate`, `die`...), plus every name validate.ts adds to an expression scope.
+ */
+const roots = new Set([
+  ...matches(between('private root(frame: Frame, name: string)', 'entity(ref: EntityRef)', runtime), /case '(\w+)':/g),
+  ...matches(runtime, /child\(\w+, \{ (\w+):/g),
+  ...matches(between('function scopeFor(', 'return scope;', validator), /^\s+(\w+): /gm),
+  ...matches(between('function scopeFor(', 'return scope;', validator), /scope\.(\w+) =/g),
+  ...matches(validator, /scope: \{ \.\.\.context\.scope, (\w+):/g),
 ]);
 /** Codes evaluate(), evaluateValue(), equal() and parse() can raise. */
 const codes = new Set([...matches(evaluationCode, /fail\('(\w+)'/g), ...matches(evaluationCode, /EvaluationError\('(\w+)'/g)]);
@@ -53,6 +67,13 @@ describe('host evaluation subset drift guard', () => {
     const { functions: inside, excludedFunctions: outside } = fixture.subset;
     expect(inside.filter(name => outside.includes(name))).toEqual([]);
     expect([...functions].sort()).toEqual([...inside, ...outside].sort());
+  });
+
+  it('classifies every runtime and validator root as in or outside the host subset', () => {
+    const { roots: inside, excludedRoots: outside } = fixture.subset;
+    expect(inside.filter(name => outside.includes(name))).toEqual([]);
+    expect(roots.size).toBeGreaterThan(10);
+    expect([...roots].sort()).toEqual([...inside, ...outside].sort());
   });
 
   it('lists every evaluate.ts operator', () => {
