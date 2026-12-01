@@ -61,7 +61,7 @@ folder's contents, which emptied the main checkout's `node_modules` once.
 | Regenerate inventory doc | `cd web; npm run automation:inventory` (then `git diff --exit-code docs/AUTOMATION_V2_INVENTORY.md` must be clean after committing) |
 | Coverage floor | `cd web; npx vitest run src/automation-v2/coverage.test.ts src/automation-v2/inventory.test.ts` |
 | Focused Java tests | `mvn -q -Dtest=<TestClass>[,<TestClass>] test` |
-| All Java tests | `mvn -q test`. Known flaky on Windows: `OnlineMapSwitchTest` ("Failed to close extension context") and `TokenBrowserTest` (JavaFX `NullPointerException` on `data`). If one of these is the only failure, rerun that class alone and report it. |
+| All Java tests | `mvn -q test`. Known flaky on Windows: `OnlineMapSwitchTest` ("Failed to close extension context") `TokenBrowserTest` (JavaFX `NullPointerException` on `data`) and `ChatPanelTest.breakdownSourcePreviewOpensOnKeyboardFocusAndEscapeClosesIt` (JavaFX focus). If one of these is the only failure, rerun that class alone and report it. |
 | Before running the Java app | `cd web; npm run build`, then `mvn process-resources` from the root |
 
 Every subtask runs its focused tests, the coverage/inventory tests, `npm run build`, and, if it touches
@@ -145,7 +145,7 @@ the staged commit callback.
 | ID | Scope | Depends | Owned files | Model | Wave | Status |
 |---|---|---|---|---|---|---|
 | P1 | Validate mixed v1/v2 envelopes in `CatalogFiles`/`HostCatalog` per the schema, with file/entry/field diagnostics. Share conformance fixtures with the TypeScript validator under `src/test/resources/daggerheart/automation-v2/`. | X2 | `CatalogFiles.java`, `HostCatalog.java`, new Java v2 package, shared fixtures | Opus | 1 | merged |
-| P2 | Java evaluator for the host expression subset (conditions, passive modifiers, costs, bounds), with conformance tests that run the same fixtures as `evaluate.test.ts`. Include the equipped-weapon damage-die accessor that D2-c1 adds for `secondaryWeaponDie`. | P1 | new Java v2 package, shared fixtures, `evaluate.test.ts` (fixture loading only) | Opus | 2 | open |
+| P2 | Java evaluator for the host expression subset (conditions, passive modifiers, costs, bounds), with conformance tests that run the same fixtures as `evaluate.test.ts`. Include the equipped-weapon damage-die accessor that D2-c1 adds for `secondaryWeaponDie`. | P1 | new Java v2 package, shared fixtures, `evaluate.test.ts` (fixture loading only) | Opus | 2 | merged |
 | P3 | Compute `CharacterSheetRules` host stat totals from v2 passive modifiers at parity with O1/O2. Browser/host parity tests for mixed sources. | P2, O2 | `CharacterSheetRules.java` | Opus | 3 | open |
 | P4 | One accessor through which host code reads a source's automation, whether v1 or v2. Route existing reads in `CharacterSheetRules` through it as the pattern, and document it for later ports. Closes P. | P3 | new accessor, `CharacterSheetRules.java` | Opus | 4 | open |
 
@@ -295,6 +295,8 @@ brief includes the items it owns.
 | D2-c2 | After "Not connected", v2 offers a "Try again" prompt that re-posts the same roll; v1 kept the amount dialog open so the player could also change the amount. Documented in the schema reference and the inventory note. Accepted as a minor flow difference. | (none, recorded) |
 | P2 | P2 uses its own shared fixture (`evaluation-conformance.json`, asserted by `EvaluationConformanceTest` and `evaluation-conformance.test.ts`) instead of the fixtures in `evaluate.test.ts`. Accepted deviation. | (none, recorded) |
 | P2 | `HostEnv.forSheet` takes the disabled-actor set (copycat-disabled sources) as a parameter, where the browser reads a global set. Host callers must pass the same set, or effect-granted features from disabled sources count on the host but not in the browser. P3 must pass it and test it. | P3 |
+| P2 | `HostValues.fromJson` throws `IllegalArgumentException` for a nested JSON null instead of an `EvaluationException` with code `value`; a null in `HostEnv.forSheet`'s `extra` now fails at construction. Make host callers' sheet data errors visible as evaluation diagnostics. | P3 |
+| P2 | Some `ts`-tagged evaluation fixtures pin TS behaviour for malformed sheets (an empty armor row or an item without `qty` counts as equipped, a companion option without `id`, `at(xs, 1e300)` gives absent, `hasEffect` key-over-name). Confirm each against v1 browser behaviour when host reads are ported. | R2 |
 
 ## Contract changes
 
