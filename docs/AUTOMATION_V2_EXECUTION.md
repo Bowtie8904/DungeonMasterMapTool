@@ -147,7 +147,7 @@ the staged commit callback.
 | P1 | Validate mixed v1/v2 envelopes in `CatalogFiles`/`HostCatalog` per the schema, with file/entry/field diagnostics. Share conformance fixtures with the TypeScript validator under `src/test/resources/daggerheart/automation-v2/`. | X2 | `CatalogFiles.java`, `HostCatalog.java`, new Java v2 package, shared fixtures | Opus | 1 | merged |
 | P2 | Java evaluator for the host expression subset (conditions, passive modifiers, costs, bounds), with conformance tests that run the same fixtures as `evaluate.test.ts`. Include the equipped-weapon damage-die accessor that D2-c1 adds for `secondaryWeaponDie`. | P1 | new Java v2 package, shared fixtures, `evaluate.test.ts` (fixture loading only) | Opus | 2 | merged |
 | P3 | Compute `CharacterSheetRules` host stat totals from v2 passive modifiers at parity with O1/O2. Browser/host parity tests for mixed sources. | P2, O2 | `CharacterSheetRules.java` | Opus | 3 | merged |
-| P4 | One accessor through which host code reads a source's automation, whether v1 or v2. Route existing reads in `CharacterSheetRules` through it as the pattern, and document it for later ports. Closes P. | P3 | new accessor, `CharacterSheetRules.java` | Opus | 4 | open |
+| P4 | One accessor through which host code reads a source's automation, whether v1 or v2. Route existing reads in `CharacterSheetRules` through it as the pattern, and document it for later ports. Closes P. | P3 | new accessor, `CharacterSheetRules.java` | Opus | 4 | merged |
 
 ### F: Brawler pilot and sheet commit integration
 
