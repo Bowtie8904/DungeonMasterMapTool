@@ -104,9 +104,9 @@ The converted floor must never drop across a merge.
 
 | ID | Work | Model | Status |
 |---|---|---|---|
-| X1 | In AUTOMATION_V2.md, reconcile acceptance criterion 7 with D2 and R. Fields that convert before P exists (D2 and earlier) have their host reads ported by R; criterion 7 applies to subtasks that start after P merges. D2-owned fields read on the host today: `chatDamage`, `maximizeDie`, `sendRoll`, `magicOnly` (`OnlineSessionServer`), `resourceRoll` (`OnlineSessionServer`, `ArcanaSageRules`). | Opus | open |
-| X2 | Complete the Java host file list under "Current implementation references". Add `ArcanaSageRules`, `ArmorFeatureRules`, `ChatActionReports`, `DeathMoves`, `DmCustomEffects`, `DmEffectProtection`, `DruidEffects`, `HelpAllyRules`, `InvisibilityEffects`, `OnlineTokenConditions`, `PairedEquipment`, `SpecialCardActions`, `SplendorActions` and `WitchEffects`, and confirm each one reads automation fields. | Opus | open |
-| X3 | Make split ownership machine-checkable. Add `G2`, `G3` and `L2` to `Owner` in `inventory.ts`, reassign rows per the G2/G3 and L/L2 lists in the backlog table, update the contract's note that "the inventory keeps the family letter", regenerate the inventory doc, and keep all tests green. | Sonnet | open |
+| X1 | In AUTOMATION_V2.md, reconcile acceptance criterion 7 with D2 and R. Fields that convert before P exists (D2 and earlier) have their host reads ported by R; criterion 7 applies to subtasks that start after P merges. D2-owned fields read on the host today: `chatDamage`, `maximizeDie`, `sendRoll`, `magicOnly` (`OnlineSessionServer`), `resourceRoll` (`OnlineSessionServer`, `ArcanaSageRules`). | Opus | merged |
+| X2 | Complete the Java host file list under "Current implementation references". Add `ArcanaSageRules`, `ArmorFeatureRules`, `ChatActionReports`, `DeathMoves`, `DmCustomEffects`, `DmEffectProtection`, `DruidEffects`, `HelpAllyRules`, `InvisibilityEffects`, `OnlineTokenConditions`, `PairedEquipment`, `SpecialCardActions`, `SplendorActions` and `WitchEffects`, and confirm each one reads automation fields. | Opus | merged |
+| X3 | Make split ownership machine-checkable. Add `G2`, `G3` and `L2` to `Owner` in `inventory.ts`, reassign rows per the G2/G3 and L/L2 lists in the backlog table, update the contract's note that "the inventory keeps the family letter", regenerate the inventory doc, and keep all tests green. | Sonnet | merged |
 
 ## Subtasks
 
