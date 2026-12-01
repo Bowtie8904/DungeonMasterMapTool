@@ -1,0 +1,290 @@
+# Automation v2: execution plan
+
+This file turns the backlog in [AUTOMATION_V2.md](AUTOMATION_V2.md) into subtasks, each sized for one
+agent session. It also tracks their execution status. The design contract stays in AUTOMATION_V2.md,
+the schema in [AUTOMATION_V2_SCHEMA.md](AUTOMATION_V2_SCHEMA.md), and the field work list in
+[AUTOMATION_V2_INVENTORY.md](AUTOMATION_V2_INVENTORY.md). When this file and the contract disagree, the
+contract wins: fix this file, or raise a contract change (see "Contract changes").
+
+Unlike AUTOMATION_V2.md, this file is meant to change while work runs. Status columns are updated by
+the orchestrator when a subtask merges. Sessions do not edit status columns.
+
+## Roles
+
+- **Orchestrator** (one long-running session, Opus): schedules subtasks, writes each session's brief
+  from this file, verifies results, merges, regenerates the inventory, updates status, and owns
+  contract edits. It does not implement subtasks except wave 0 and integration fixes.
+- **Subtask session** (one per subtask, own git worktree and branch): implements exactly one row
+  below and stops. It never edits AUTOMATION_V2.md, this file, or another subtask's rows.
+- **Reviewer** (subagent the orchestrator spawns per finished subtask): reads the diff and the
+  subtask row cold, without the session's own summary, and reports parity gaps, feature-name
+  branches, lossy conversions and missing tests.
+
+## Subtask session brief (template)
+
+The orchestrator fills this template for each session:
+
+```
+You are implementing subtask <ID> of the automation v2 migration in E:\DungeonMasterMapTool\DungeonMasterMapTool.
+Read first: docs/AUTOMATION_V2.md (contract; especially "Scope and design principles",
+"Migration acceptance criteria", "Field ownership and completion rules"), the parent task's row in its
+backlog table (<parent>), the relevant AUTOMATION_V2_SCHEMA.md sections (<sections>), and the subtask
+row in docs/AUTOMATION_V2_EXECUTION.md (<ID>).
+Scope: <inventory rows / behaviors>. Owned files: <files>. You may read anything.
+You may make small edits outside the owned files only when the change is required for the scope;
+list each one in your final report.
+Not in scope: <non-goals, including other subtasks' rows>.
+Done when: <exit criteria> and every verify command below passes.
+Verify: <commands>.
+Rules: no feature-name branches in shared code; no lossy conversions; no row reassignment without a
+named blocker (report it instead, do not reassign); do not lower automationEntries; do not commit
+build output under src/main/resources/web/assets; do not edit docs/AUTOMATION_V2.md or
+docs/AUTOMATION_V2_EXECUTION.md. If the agreed primitives or handlers cannot express a behavior, stop
+and report a proposed reusable extension instead of adding a special case.
+Finish by committing on your branch and reporting: rows converted, new coverage floor, files touched
+outside your owned set, open problems, and anything you could not verify.
+```
+
+## Verification commands
+
+Run from the worktree root unless noted.
+
+| Purpose | Command |
+|---|---|
+| Focused browser tests | `cd web; npx vitest run <paths>` |
+| All browser tests | `cd web; npm test` |
+| Type check and build | `cd web; npm run build` |
+| Regenerate inventory doc | `cd web; npm run automation:inventory` (then `git diff --exit-code docs/AUTOMATION_V2_INVENTORY.md` must be clean after committing) |
+| Coverage floor | `cd web; npx vitest run src/automation-v2/coverage.test.ts src/automation-v2/inventory.test.ts` |
+| Focused Java tests | `mvn -q -Dtest=<TestClass>[,<TestClass>] test` |
+| All Java tests | `mvn -q test` |
+| Before running the Java app | `cd web; npm run build`, then `mvn process-resources` from the root |
+
+Every subtask runs its focused tests, the coverage/inventory tests, `npm run build`, and, if it touches
+Java, the focused Java tests. The orchestrator runs `npm test` and `mvn -q test` after each merge.
+
+## Merge protocol
+
+Almost every subtask edits `convert-v1.ts`, `inventory.ts`, `coverage-baseline.json` and the generated
+inventory doc, so merges are serial even when development runs in parallel.
+
+1. The session commits on its own branch, without built assets.
+2. The orchestrator checks the diff against the subtask row and runs a cold review subagent.
+3. The orchestrator rebases the branch onto `rewrite-hardcoded-automation`. It resolves conflicts in
+   `inventory.ts` and the baseline by taking the union of conversions and the higher `converted`
+   count. It then reruns `npm run automation:inventory` and the coverage tests.
+4. The orchestrator runs the full suites. On failure it sends the problem back to the session (or a
+   fresh one) rather than patching around it.
+5. The orchestrator merges, runs `npm run build`, commits the rebuilt assets in a separate commit, and
+   updates the status column here and the parent's label in AUTOMATION_V2.md when the parent's exit
+   criteria hold.
+
+The converted floor must never drop across a merge.
+
+## Scheduling
+
+- A subtask is **ready** when every subtask in its Depends column is merged.
+- Keep at most 4 subtask sessions in flight. Prefer the critical path:
+  O1 → O2 → P3 → P4 → F1 → R1/R2 → R3, and G2a → G2b → G3a → K/L → L2 → M.
+- Run two ready subtasks in parallel only if their owned files are disjoint, except for the shared
+  converter/inventory files covered by the merge protocol.
+- Waves below are indicative. The Depends column is authoritative.
+- From R onward, every conversion subtask also rewrites the maintained-catalog sources it converts as
+  v2 `rules` blocks and ports their host reads (contract, task R).
+
+### Model choice
+
+- **Opus**: defines a contract or handler interface that later subtasks build on; needs Java/TypeScript
+  conformance; cuts over live paths; or carries high parity risk across host and browser.
+- **Sonnet**: converts rows onto an interface that already exists and has a pilot to copy, or does
+  bounded browser-only or host-only work.
+- **Haiku**: not used for implementation. Parity errors cost more than the savings.
+
+## Wave 0: contract fixes (orchestrator, before wave 1)
+
+| ID | Work | Model | Status |
+|---|---|---|---|
+| X1 | In AUTOMATION_V2.md, reconcile acceptance criterion 7 with D2 and R. Fields that convert before P exists (D2 and earlier) have their host reads ported by R; criterion 7 applies to subtasks that start after P merges. D2-owned fields read on the host today: `chatDamage`, `maximizeDie`, `sendRoll`, `magicOnly` (`OnlineSessionServer`), `resourceRoll` (`OnlineSessionServer`, `ArcanaSageRules`). | Opus | open |
+| X2 | Complete the Java host file list under "Current implementation references". Add `ArcanaSageRules`, `ArmorFeatureRules`, `ChatActionReports`, `DeathMoves`, `DmCustomEffects`, `DmEffectProtection`, `DruidEffects`, `HelpAllyRules`, `InvisibilityEffects`, `OnlineTokenConditions`, `PairedEquipment`, `SpecialCardActions`, `SplendorActions` and `WitchEffects`, and confirm each one reads automation fields. | Opus | open |
+| X3 | Make split ownership machine-checkable. Add `G2`, `G3` and `L2` to `Owner` in `inventory.ts`, reassign rows per the G2/G3 and L/L2 lists in the backlog table, update the contract's note that "the inventory keeps the family letter", regenerate the inventory doc, and keep all tests green. | Sonnet | open |
+
+## Subtasks
+
+Columns: **Depends** lists subtasks or finished parent tasks; **Owned files** lists the main files a
+session may change freely (tests next to them are implied); **Status** is `open`, `running`, `review`
+or `merged`.
+
+### D2 (finish): sheet and dialog parity
+
+Parent row: D2. Use `web/src/automation-v2/d2-parity.test.ts` and
+`web/src/daggerheart/d2-sheet-parity.test.ts` as the pattern. Until F1 merges, in-roll state commits use
+the staged commit callback.
+
+| ID | Scope (inventory rows) | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| D2-b | Item 2, effect options and counters: `EffectDef.counter`, `unique`, `die`; `RollOption.effectValue`; `Automation.effectCounters`, `classResourceOnly`. | X3 | `convert-v1.ts`, `inventory.ts`, `d2-parity.test.ts`, `v2-sheet.ts`, `surfaces.ts` | Sonnet | 1 | open |
+| D2-d | Items 4 and 5: `RollOption.table`, `costConditions`, `timing`, `chatOnly`; `RollTrigger.timing`, `chatOnly`. Inert `RollOption.selectAmount`, `confirm` and `actionRoll` become documented no-ops, with a test proving v1 ignored them. The G-owned `RollTrigger` inherited overrides stay with G2. | X3 | `convert-v1.ts`, `inventory.ts`, `d2-parity.test.ts`, `schema.ts` | Sonnet | 1 | open |
+| D2-c1 | Item 3, damage side: `ActionDef.damage`, `chatDamage`, `magicOnly`, `sendRoll`; `RollOption.multiplier`, `maximizeDie`, `damageDie`, `proficiency`, `secondaryWeaponDie`, `magicDamage`. | D2-d | `convert-v1.ts`, `inventory.ts`, `roll-event.ts`, `v2-sheet.ts`, `damage-view.ts` (dialog side only) | Sonnet | 2 | open |
+| D2-c2 | Item 3, resource and composition side: `ActionDef.resourceRoll`, `hopeDice`; `RollOption.allResourceDice`, `linkedDamageTrait`, `linkedDamageMultiplier`, `combo`, including composition and boundary cases with D2-c1 fields. | D2-c1 | same as D2-c1 | Sonnet | 3 | open |
+| D2-a | Item 1: `RollOption.traitChoices`, `chooseTrait`. Remove D2's cross-source passive-modifier block for inline options and Experience refunds, and convert the same-source combinations. Closes D2: no D row open, no coverage entry names D. | O2, D2-c2 | `convert-v1.ts`, `inventory.ts`, `v2-sheet.ts`, `surfaces.ts` | Sonnet | 4 | open |
+
+### O: passive modifiers in browser derived values
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| O1 | Fold v2 passive operations into sheet totals and breakdowns: traits, Evasion, thresholds, HP/Stress maximums, Proficiency, armor score, loadout capacity. Keep v1 stacking, condition and effect-gating semantics. Make `dispatch.ts` fold passive operations. Mixed v1/v2 parity tests. | — | `dispatch.ts`, `data.ts`/`rules.ts` derived-value code, `view.ts` breakdowns | Opus | 1 | open |
+| O2 | Roll bonuses: roll defaults, previews and the roll dialog, plus conditional and effect-gated roll modifiers. Closes O. | O1 | `rollbuttons.ts`, `roll-source.ts`, `v2-sheet.ts` (roll dialog), `dispatch.ts` | Sonnet | 2 | open |
+
+### P: Java host v2 foundation
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| P1 | Validate mixed v1/v2 envelopes in `CatalogFiles`/`HostCatalog` per the schema, with file/entry/field diagnostics. Share conformance fixtures with the TypeScript validator under `src/test/resources/daggerheart/automation-v2/`. | X2 | `CatalogFiles.java`, `HostCatalog.java`, new Java v2 package, shared fixtures | Opus | 1 | open |
+| P2 | Java evaluator for the host expression subset (conditions, passive modifiers, costs, bounds), with conformance tests that run the same fixtures as `evaluate.test.ts`. | P1 | new Java v2 package, shared fixtures, `evaluate.test.ts` (fixture loading only) | Opus | 2 | open |
+| P3 | Compute `CharacterSheetRules` host stat totals from v2 passive modifiers at parity with O1/O2. Browser/host parity tests for mixed sources. | P2, O2 | `CharacterSheetRules.java` | Opus | 3 | open |
+| P4 | One accessor through which host code reads a source's automation, whether v1 or v2. Route existing reads in `CharacterSheetRules` through it as the pattern, and document it for later ports. Closes P. | P3 | new accessor, `CharacterSheetRules.java` | Opus | 4 | open |
+
+### F: Brawler pilot and sheet commit integration
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| F1 | Connect D1's commit callback to G1 with one atomic multi-run path. Requested-roll option state joins the outer batch, and D1's block on such runs is removed. Add manual v2 resource adjustment, show G1 `automationRolls` on chat messages, and pass party members to `sheetContext` for `selectTargets`. | P4, D2-a | `v2-sheet.ts`, `batch.ts`, chat message rendering, `surfaces.ts` | Opus | 5 | open |
+| F2 | Brawler stance/Focus through v2 modes and a reusable `stance-focus` handler: `EffectDef.stance`, `ActionDef.shiftStance`, `refocus`, `Automation.stances`. Generic display and reports for v2 modes and item use. Reuse fixture with a differently named mode feature. Remove `brawler.ts`/`brawler-view.ts` paths that this replaces. | F1 | new handler module, `brawler*.ts`, mode display in `surfaces.ts`/`widgets.ts` | Opus | 6 | open |
+| F3 | `RollTrigger.advanceEffect` (Guardian), `ActionDef.check`, `Automation.unarmedWeapon`, `criticalMelee`, including their host reads through P4 (`WarriorAutomation`, `CharacterSheetRules`). Closes F. | F1 | `convert-v1.ts`, `inventory.ts`, `WarriorAutomation.java` | Sonnet | 6 | open |
+
+### R: cut-over
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| R1 | Browser: replace the live loaders (`compendium.ts`, `rules.ts`, `persist.ts`) with `loadCatalogSources`. Run converted sources through the v2 runtime, D1 surfaces and F1's commit path, and legacy sources through `engine.ts`. No source runs in both. End-to-end parity tests. | F2, F3, O2 | browser loaders, `dispatch.ts` | Opus | 7 | open |
+| R2 | Host: mixed loading through P. Port every host read of the converting (A2, including fields converted in D2) fields through the P4 accessor. Assess `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION`. | F3, P4 | `HostCatalog.java`, `OnlineSessionServer.java`, `CatalogSheets.java` and the X2 host files | Opus | 7 | open |
+| R3 | Rewrite every converting maintained-catalog source in `dmmap-daggerheart/*.json` as a v2 `rules` block, keeping the version-1 envelope. Prefer a checked-in conversion script that is rerun and reviewed over hand edits. Document v2 authoring in `docs/DAGGERHEART_DATA.md`. Closes R. | R1, R2 | `dmmap-daggerheart/*.json`, conversion script, `DAGGERHEART_DATA.md` | Sonnet | 8 | open |
+
+### G2: host-authoritative posted-roll automation
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| G2a | Host-applied posted-roll changes: modifier, outcome, difficulty, Duality dice, damage dice rules, event-roll dice edits and damage adjustment. Decide how edits treat kept/dropped dice that `RollDetail` does not transmit. `RollTrigger` rows: `reroll`, `rerollAnyDie`, `rerollDualityDie`, `swapDuality`, `dualityDieBonus`, `advantage`, `disadvantage`, `containsDie`, `damageDiceBelow`, `halfProficiencyDamage`, `weaponDamage`. | P4 | `OnlineSessionServer.java` (posted-roll path), new host roll-edit module, `batch.ts` | Opus | 5 | open |
+| G2b | Persist per-source/rule/roll claims for manual and automatic triggers on the host. Ally/any after-roll triggers with sheet-derived identity on the roll message. `RollTrigger` rows: `exclusiveRollGroup`, `repeatable`, `spendHopeAmount`, `choices`, `tokenGain`, `endEffect`, `keepItem`, and inherited `table`, `costConditions`, `selectAmount`, `confirm`, `actionRoll`. Reconnect and duplicate-delivery tests. | G2a | host claim store, `roll-event.ts` | Opus | 6 | open |
+| G2c | Host-generated chat follow-up actions: `ActionDef.followUpAction`, `hostRollAction`, `hostOwned`, `allowSourceOwner`, `deferSourceUse`; `Automation.spellcastSuccessSteps` (Thought Delver). Authorization and claims. | G2b | `ChatActionReports.java`, `ChatCards.java`, chat control | Opus | 7 | open |
+| G2d | `RollOption.expendOn`, `requiresRollOutcome`, `preserveEffect`, `matchingDice`, `effect`, `extraHopeDie`, `keepItem`. Transactional post-roll resource/item/Fear consequences through G1 batches. Closes G2. | G2b | `convert-v1.ts`, `inventory.ts`, host post-roll path | Sonnet | 7 | open |
+
+### G3: host effect, resource and chat-benefit lifecycle
+
+All G3 subtasks touch the host effect path, so run at most two at once and merge serially.
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| G3a | Effect lifecycle: `EffectDef.endOnAction`, `endOnAttack`, `endOnDamage`, `endOnDealtDamage`, `endOnMarkedHp`, `endOnMarkedHpCount`, `endAfterIncomingDamage`, `maintainOnAction`, `onlineCondition`, `unloadedWeapon`, `surgeResource`, `resources`, `tokenResource`, `requiresEffect`; `ResourceDef.whileEffect`; `Modifier.consume`; `Step.fallbackEffect`. Defines the host effect-lifecycle interface the rest of G3, K and L use. | G2d | host effect lifecycle module, `OnlineTokenConditions.java` | Opus | 8 | open |
+| G3b | Chat benefits: all `ChatBenefit.*`, `Automation.actionBenefits`, `ActionDef.chatBenefits`. | G3a, G2c | `ChatCards.java`, chat benefit UI | Sonnet | 9 | open |
+| G3c | Cross-actor transfers: `ActionDef.transferHope`, `distributeHope`; `ChatBenefit.transferStress` (coordinate with G3b: whichever merges second integrates). | G3a | host transfer path | Sonnet | 9 | open |
+| G3d | Consumables and tokens (all `ActionDef`): `portions`, `castTokens`, `selectedAmount`, `spentTokenDamage`, `layerRoll`. | G3a | consumable/token paths | Sonnet | 9 | open |
+| G3e | Fear, blood, toggles and targeting: `removeFear`, `giveFear`, `bloodAutomation`, `toggleEffect`, `ActionDef.endEffect`, `target`. | G3a | host effect toggle path | Sonnet | 10 | open |
+| G3f | Token light and movement: `Automation.tokenLight`, `tokenLightSettings`, `EffectDef.blocksMovement` (`ActorEquipmentLights`, `MoveValidator`). | G3a | `ActorEquipmentLights.java`, `MoveValidator.java` | Sonnet | 10 | open |
+| G3g | Equipment: `Automation.equipEffect`, `usesOverrides` (`PairedEquipment`). Closes G3 when no G-owned row remains. | G3a | `PairedEquipment.java`, equipment paths | Sonnet | 10 | open |
+
+### N: shared and cross-source resource pools
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| N1 | Schema, runtime and persisted state for resources declared by one source and used or reset by another (Warlock Favor, Summoner circles, Assassin poison). Ownerless character pools (`scars`, `permanentHp`) as core tracks or explicit owners. External `@value` bindings. Saved-value migration. Document the contract in the schema reference. | P4 | `schema.ts`, `runtime.ts`, `automation-state.ts`, `AUTOMATION_V2_SCHEMA.md` (pool section) | Opus | 5 | open |
+| N2 | Host validation of cross-source spends and resets. Source-tag roll selector identity (Signature Move). Rows `EffectDef.dicePool`, `ActionDef.rollDicePool`, `RollTrigger.banishDifficulty`, `Automation.banishDifficulty`, `dicePool`. Closes N. | N1 | `convert-v1.ts`, `inventory.ts`, host validation | Sonnet | 6 | open |
+
+### H: multi-target dice pilot
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| H1 | Reusable `multi-target-dice` handler for Deathrun/Bone-Valor: `EffectDef.deathrun`, `deathrunRoll`, `deathrunRemaining`; `RollOption.deathrun`; `RollTrigger.deathrunResult`. Remove the Deathrun-only paths (`BoneValorRules.java`, browser equivalents). Reuse fixture with altered parameters. | F2, R3 | new handler, `BoneValorRules.java`, `bone-valor` browser code | Opus | 9 | open |
+
+### I: straightforward JSON behaviors
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| I1 | Ancestry choices (`ActionDef.ancestryChoice`), Vitality (`EffectDef.vitality`, `vitalityTotalChanges`), effect `group`/`features`, `ResourceDef.sessionHope`. | R3 | `ancestry-choice.ts`, `vitality.ts`, `feature-groups.ts` | Sonnet | 9 | open |
+| I2 | Warlock: `ActionDef.patronDice`, `spendFavor`; `Automation.hopeReward`; level-based die progression. | R3, N2 | `warlock*.ts` | Sonnet | 9 | open |
+| I3 | Druid: `ActionDef.channel`, `aura`, `channelRawPower`, `menacingReach`; `EffectDef.earthAuraGrant`; `Automation.elementChoice`, `channelBenefit` (`DruidEffects.java`). | R3 | `druid*.ts`, `DruidEffects.java` | Sonnet | 10 | open |
+| I4 | Slayer and dice: `RollOption.rerollBelow`, `rerollBelowProficiency`, `diceResource`; `RollTrigger.damageDice`, `rerollResourceDice`. | R3, G2d | `convert-v1.ts`, `inventory.ts`, posted-roll edit path | Sonnet | 10 | open |
+| I5 | `ActionDef.specialAction` (Mass Disguise, Night Terror; `SpecialCardActions.java`). Closes I. | R3 | `special-card-view.ts`, `SpecialCardActions.java` | Sonnet | 10 | open |
+
+### J: transformation, companion and card workflows
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| J0 | Generic v2 entity display and entity-change reports, with mode display coordinated with F2. `Automation.entity`, `ActionDef.summon`. | H1, N2 | `surfaces.ts`, `widgets.ts` (entity sections) | Opus | 10 | open |
+| J1 | `wildshape-transformation` handler: `EffectDef.beastform`, `weapon`; `ActionDef.beastform`, `assumeBeastform`, `evolution`; `Automation.beastforms`, `beastformFree`; all `BeastformDef.*`. | J0 | new handler, `druid-view.ts` form parts | Opus | 11 | open |
+| J2 | `companion-lifecycle` handler: `EffectDef.requiresCompanion`, `ActionDef.requiresCompanion`, `ActionDef.companion`, `Automation.companion`, `companionTraining`; all `CompanionRules.*`, `CompanionOption.*`; `MitigationOption.companionIntercept`, `companionArmored` (with L1's mitigation interface if it has merged, otherwise define and hand over). | J0 | `companion.ts`, new handler | Opus | 11 | open |
+| J3 | `card-borrowing` handler (Copycat): `ActionDef.copycat` (`CopycatCards.java`). | J0 | `copycat*.ts`, `CopycatCards.java` | Sonnet | 12 | open |
+| J4 | `card-vaulting` handler: `ActionDef.vaultSource`, `codexSwap`, `chooseEffects`. | J0 | `sorcerer*.ts` | Sonnet | 12 | open |
+| J5 | `paired-mutagen` handler: `ActionDef.mutagens`, `EffectDef.lockedHp`. Closes J. | J0 | blood-hunter modules | Sonnet | 12 | open |
+
+### K: host-linked, reactive and custom-effect workflows
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| K1 | `host-roll-modifier` (Help Ally): `EffectDef.helpAlly`, `ActionDef.helpAlly`, `RollOption.helpAllyDie`, `Automation.helpAllyEvasion`, `helpAllyExperience`, `helpAllyDie`. | G3g, H1 | `help-ally.ts`, `HelpAllyRules.java` | Opus | 11 | open |
+| K2 | `linked-grant` (Witch, Invisibility, lunar phases): `EffectDef.exclusiveSource`, `witchGrant`, `witchLinked`, `activationId`, `requiresSourceEffect`, `linkedTokenResource`, `endOnSourceSevere`; `ActionDef.witchAction`; `Automation.lunarPhases`. | G3g, H1 | `witch*.ts`, `WitchEffects.java`, `InvisibilityEffects.java` | Opus | 11 | open |
+| K3 | `splendor-workflow`: `ActionDef.splendorAction`, `otherPlayerOnly`, `benefitsPerAmount`, `excludeSourceActor`. | K2 | `splendor*.ts`, `SplendorActions.java` | Sonnet | 12 | open |
+| K4 | `party-grant`: `EffectDef.partyDowntimeGrant`; `Automation.partyDowntime`, `grantsFeatures`, `groupGrantedFeatures`. | K2 | party grant paths | Sonnet | 12 | open |
+| K5 | `reactive-armor` and `resource-overflow`: `Automation.armorFullEffect`, `armorHalfEffect`, `armorFullHeldEffect`, `zeroHopeClearArmor`, `overflowHope` (`ArmorFeatureRules.java`, `ArcanaSageRules.java`). | G3g | `ArmorFeatureRules.java`, `ArcanaSageRules.java` | Sonnet | 12 | open |
+| K6 | `dm-custom-effect` typed lifecycle: `EffectDef.dmManaged`, `dmUsesRemaining`, `dmUsesMax`, `dmConsumeOnRoll` (`DmCustomEffects.java`, `DmEffectProtection.java`, `DmEffectsDialog.java`). Closes K. | G3g | DM effect Java and browser modules | Opus | 12 | open |
+
+### L: incoming damage and mitigation
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| L1 | Mitigation framework: `adjustDamage` on `damage.before`. `MitigationOption` core arithmetic and gating (`id`, `label`, `description`, `passive`, `defaultOn`, `when`, `cost`, `uses`, `reduce`, `negate`, `halve`, `double`, `thresholds`, `severity`, `hp`, `replaceHp`, `armorSlots`, `armorSeverity`, `armorCost`, `armorBlocked`, `saveArmor`, `insteadOfArmor`, `markedHpOnly`, `finalSevere`). All `MitigationWhen.*`. Ordering tests. Damage resolution stays code-owned. | G3a, H1, N2 | `damage.ts`, `damage-view.ts`, host damage path | Opus | 10 | open |
+| L2a | Stored rolls and effect-coupled options: `MitigationOption.roll`, all `MitigationRoll.*`, `storeRoll`, `storeDamage`, `storeHalvedDamage`, `effect`, `endEffect`, `endEffectIfNoHp`, `preserveEffect`, `preserveAfterIncomingDamage`, `requiresEffect`, `excludesEffect`, `followUp`. | L1 | same as L1 | Opus | 11 | open |
+| L2b | Remaining `MitigationOption` fields: `texts`, `report`, `reportRoll`, `hiddenRoll`, `protectionZone`, `destroyResourceOnMax`, `giveFear`, `clearStress`, `gainTokens`, `gainHope`, `markStress`, `loadoutDomain`, `patronDice`, `reflectHp`, `recoveryChoice`, `consumeItem`, `quantity`. | L1 | same as L1 | Sonnet | 11 | open |
+| L2c | Entry-level mitigation: `EffectDef.mitigation`, `Automation.mitigation`, `conditionalMitigation`, `conditionalDamageRewards`, `unarmoredBase`. Closes L. | L2a, L2b | `convert-v1.ts`, `inventory.ts` | Sonnet | 12 | open |
+
+(The IDs L2a–L2c belong to parent L. Rest/death subtasks below use the prefix RD to avoid confusion
+with parent L2.)
+
+### L2: rest, downtime, death, creation and import
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| RD1 | v2 rest/downtime actions in the rest dialog. `RestBenefit` core: `id`, `label`, `texts`, `rest`, `move`, `bonus`, `cost`, `costConditions`, `uses`, `steps`, `condition`, `defaultOn`, `extraMoves`, `reroll`, `table`, `selectAmount`, `confirm`, `report`, `timing`, `chatOnly`, `actionRoll`. `ActionDef.downtime`. | L2c | `rest.ts`, `rest-view.ts`, `rest-summary.ts` | Opus | 13 | open |
+| RD2 | `RestBenefit` gating and targets: `chooseAlly`, `castBeforeRest`, `minHope`, `minimumHope`, `requiresZeroHope`, `requiresResource`, `resourceEmpty`, `requiresFeature`, `excludesFeature`, `requiresEffect`, `excludesEffect`, `loadoutDomain`, `usesSource`, `weaponRange`, `weaponRanges`, `consumeItem`, `keepItem`. All `RestMoveModifier.*`. | RD1 | same as RD1 | Sonnet | 14 | open |
+| RD3 | Resets and rest-coupled state: `ResourceDef.session`, `sessionReset`, `resetValue`, `minimumReset`; `ActionDef.refreshUses`; `Automation.rest`, `restReroll`, `automaticRestUse`, `automaticRestUseOnAttempt`; `EffectDef.rest`, `consumeLongRestMove`. | RD1 | `rest.ts`, `automation-state.ts` resets | Sonnet | 14 | open |
+| RD4 | Death: `Automation.deathMove`, `ActionDef.deathMove`, `doomsday`; `EffectDef.unconsciousHp`, `spectralHp`, `phaseMovement`, `lifeWard` (`DeathMoves.java`). Doomsday scar/core-state mutation and healing floor, as described in the backlog. | L2c, N2 | `death.ts`, `death-view.ts`, `DeathMoves.java` | Opus | 13 | open |
+| RD5 | Creation, burden and import: `Automation.creation` (Mancer as a data-driven wizard), `ignoreWeaponBurden`, `Step.itemId`, configurable Demiplane aliases. Closes L2. | RD1 | `mancer.ts`, `creation`, `demiplane.ts` (aliases only) | Sonnet | 14 | open |
+
+### Q: embedded and persisted v1 automation
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| Q1 | Browser: convert v1 automation in custom sheet cards, Customize copy entries, Campaign effects, Copycat borrowed cards and Demiplane import output. Unconvertible sources stay on v1 with a visible diagnostic, and original data is never discarded. | R3 | `persist.ts`, `data.ts` migrations | Opus | 9 | open |
+| Q2 | Host: `CatalogSheets`, campaign storage and DM customized entries. Assess `RemoteCompatibility.VERSION` and `OnlineProtocol.VERSION`. | Q1 | `CatalogSheets.java`, campaign store | Sonnet | 10 | open |
+| Q3 | Rows `EffectDef.manualChanges`, `sourceActorId`, `sourceKey` (core effect-instance data). Closes Q. | Q1 | `convert-v1.ts`, `inventory.ts`, effect-instance code | Sonnet | 10 | open |
+
+### M: integration, cleanup and documentation
+
+Starts only when every other subtask is merged.
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| M1 | Per-source state map overflow: preserve prior state and report a problem, with boundary tests. Public runtime expression-evaluation API; replace D1's trial-run probe in `surfaces.ts`. | all except M | `automation-state.ts`, `evaluate.ts`, `surfaces.ts` | Sonnet | 15 | open |
+| M2 | Advance every maintained envelope to `version: 2`. Retire `engine.ts`, the browser legacy-source path, legacy state mirrors and bespoke views. Keep on-load conversion for external catalogs and saves; unconvertible sources fail visibly. | M1 | browser loaders, `engine.ts`, `*-view.ts` | Opus | 16 | open |
+| M3 | Remove Java v1 automation reads and the host legacy-source path. | M1 | host Java | Opus | 16 | open |
+| M4 | Update `DAGGERHEART_DATA.md`, user/Online Play docs and compatibility docs to the shipped format. | M2, M3 | docs | Sonnet | 17 | open |
+| M5 | Final verification of M's exit criteria: coverage 994/994, every inventory row converts, no live v1 path, full suites green, and a cold review of the whole branch. | M4 | none (report only) | Opus | 17 | open |
+
+## Contract changes
+
+A session that hits a gap in the contract stops and reports it. The orchestrator decides whether to:
+
+1. extend the contract (AUTOMATION_V2.md or the schema reference) in its own commit, then re-brief; or
+2. reassign the row, naming the concrete blocker and a receiving open subtask, per the ownership rules.
+
+Rows are never reassigned to a merged subtask, and the pinned `automationEntries` count never drops.
+
+## Stop conditions
+
+The orchestrator pauses and asks the user before continuing when:
+
+- a contract change would alter semantics already relied on by merged subtasks;
+- `OnlineProtocol.VERSION` or `RemoteCompatibility.VERSION` needs an incompatible bump;
+- a subtask fails review twice;
+- the full suites fail after a merge and the cause is not obvious;
+- a catalog content change is proposed under the `automationEntries` rule.
