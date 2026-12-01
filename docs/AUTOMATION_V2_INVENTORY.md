@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 142 convert today, 354 do not (owners: B, D, F, G, H, I, J, K, L).
+Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 151 convert today, 345 do not (owners: B, F, G, H, I, J, K, L).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -105,9 +105,9 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `endOnSourceSevere` | primitive | effect.ends | K | no | End condition with actor source: the caster takes Severe damage. |
 | `sourceActorId` | core | core:effect-instance | B | no | Runtime provenance (expr:source); never authored. |
 | `sourceKey` | core | core:effect-instance | B | no | Runtime provenance (expr:source); never authored. |
-| `unique` | primitive | effect.stacking | D | no | Unique effects alter which roll option is offered for a selected roll; D owns that roll-option UI behavior. |
+| `unique` | primitive | effect.stacking + trigger:roll | F | no | Filtering an effect to one eligible roll option needs a shared selection-group rule in the roll panel; F owns that UI contract. |
 | `lockedHp` | handler | handler:paired-mutagen | J | no | HP cost of extra mutagen benefits; also raises the core healing floor. |
-| `die` | primitive | step:rollModifier | D | no | Effect-provided dice require presenting and selecting the effect roll option; D owns that UI. |
+| `die` | primitive | step:rollModifier | F | no | An effect-provided die must be resolved and shown in the roll-option panel; F owns that sheet integration. |
 | `rollOptions` | primitive | effect.automation + trigger:roll + step:rollModifier | A2 | yes |  |
 | `rollTriggers` | primitive | effect.automation + trigger:roll | A2 | yes |  |
 | `actions` | primitive | effect.automation + trigger:action | A2 | yes |  |
@@ -133,7 +133,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 |---|---|---|---|---|---|
 | `itemId` | core | core:rest-lifecycle | L | no | Host adds an approved consumable to the inventory (rest-chat craft); no catalog uses it. |
 | `minimumAmount` | primitive | step:change + expr:max | A2 | yes |  |
-| `fallbackEffect` | primitive | step:branch + step:applyEffect | D | no | Fallback effect visibility depends on the action/resource interaction result; D owns that workflow UI. |
+| `fallbackEffect` | primitive | step:branch + step:applyEffect | G | no | Fallback depends on whether a host-visible resource declaration exists, then applies an effect in the same authoritative action commit; G owns that contract. |
 | `op` | primitive | step:change + step:applyEffect | A2 | yes | Converts clear, gain, mark and effect; the inventory op (see itemId) is not converted. |
 | `resource` | primitive | step:change | A2 | yes |  |
 | `amount` | primitive | step:change | A2 | yes |  |
@@ -148,21 +148,21 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `requiresResource` | primitive | rule.condition + expr:resource | A2 | yes |  |
 | `resourceEmpty` | primitive | rule.condition + expr:resource | A2 | yes |  |
 | `summon` | primitive | step:createEntity + step:requestAmount | J | no | Summoner Entity lifecycle is the named summon behavior family owned by J. |
-| `table` | primitive | step:table | D | no | Rolling a table and choosing its displayed outcome requires the D roll/choice UI. |
+| `table` | primitive | step:table | A2 | yes |  |
 | `minimumHope` | primitive | rule.condition + expr:actor | A2 | yes |  |
 | `refreshUses` | primitive | resource.reset + step:change | L | no | Refreshes rest-limited uses as if a rest had been taken. |
 | `portions` | primitive | step:resource + step:consumeItem | G | no | Refilling portions consumes inventory stock and changes persistent resource state in a host commit; G owns it. |
 | `keepItem` | primitive | none:keep-item | A2 | yes | When keepItem is true, the converter omits step:consumeItem. |
-| `doomsday` | primitive | step:forEach + step:roll + step:applyEffect | D | no | Doomsday needs repeated visible dice rolls and scar/effect outcomes in the action UI; D owns that interaction. |
+| `doomsday` | primitive | step:forEach + step:roll + step:applyEffect | K | no | The repeated visible rolls and scar/effect outcomes require the unfinished host-linked custom-effect workflow; K owns that behavior family. |
 | `splendorAction` | handler | handler:splendor-workflow | K | no |  |
 | `otherPlayerOnly` | handler | handler:splendor-workflow | K | no |  |
 | `benefitsPerAmount` | handler | handler:splendor-workflow | K | no |  |
 | `excludeSourceActor` | handler | handler:splendor-workflow | K | no |  |
-| `selectAmount` | primitive | step:requestAmount | D | no | Parity requires asking for an amount and binding the selected value; D owns the interaction. |
-| `castTokens` | primitive | step:requestAmount + step:spend + expr:results | D | no | Cast Tokens needs an amount prompt and passes that choice into the attack roll; D owns the UI. |
-| `selectedAmount` | primitive | expr:results | D | no | This value is produced by D-owned amount-selection UI, not authored by C conversion. |
-| `spentTokenDamage` | primitive | step:damageRoll + expr:results | D | no | Damage dice depend on the amount selected in Cast Tokens and its damage UI; D owns the interaction. |
-| `layerRoll` | primitive | step:forEach + step:chatRoll + step:branch | D | no | Layer rolls must be shown and resolved in the action UI; D owns the roll workflow. |
+| `selectAmount` | primitive | step:requestAmount + expr:results | A2 | yes |  |
+| `castTokens` | primitive | step:requestAmount + step:spend + expr:results | G | no | The selected amount changes a later posted attack and its damage; G2 must apply that host roll transaction. |
+| `selectedAmount` | primitive | expr:results | G | no | The amount is produced by the Cast Tokens posted-roll workflow; G2 owns the host-applied result. |
+| `spentTokenDamage` | primitive | step:damageRoll + expr:results | G | no | Damage depends on the amount spent against a posted attack; G2 owns the posted-roll damage change. |
+| `layerRoll` | primitive | step:forEach + step:chatRoll + step:branch | G | no | Layer rolls are sequential posted rolls with state/effect outcomes and require host-authoritative roll orchestration; G owns that contract. |
 | `hostOwned` | core | core:host-batch | G | no | Selects the host-transactional endpoint; v2 batches are atomic for every action. |
 | `removeFear` | primitive | step:changeFear | G | no | Removing Fear changes host-authoritative GM state; G owns the transaction. |
 | `bloodAutomation` | core | core:host-batch | G | no | Host capability flag for the Bloodbath workflow. |
@@ -172,26 +172,26 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `toggleEffect` | primitive | step:branch + step:applyEffect + step:removeEffect | G | no | Toggle adds/removes a persisted effect and must preserve DM-managed effects in the host commit; G owns it. |
 | `copycat` | handler | handler:card-borrowing | J | no |  |
 | `giveFear` | primitive | step:changeFear | G | no | Giving Fear changes host-authoritative GM state; G owns the transaction. |
-| `chatDamage` | primitive | step:damageRoll | D | no | Damage output requires the damage roll/chat UI; D owns that interaction. |
+| `chatDamage` | primitive | step:damageRoll | F | no | A standalone damage button needs the generic feature-damage roll surface and host posting integration; F owns the sheet flow. |
 | `excludesEffect` | primitive | rule.condition + expr:hasEffect | A2 | yes |  |
 | `vaultSource` | handler | handler:card-vaulting | J | no |  |
-| `resourceRoll` | primitive | step:requestAmount + step:spend + step:damageRoll | D | no | ResourceRoll asks for a spend amount and presents its damage roll; D owns that UI. |
+| `resourceRoll` | primitive | step:requestAmount + step:spend + step:damageRoll | F | no | A resource-funded damage roll needs the generic feature-damage dialog and its posted result flow; F owns the sheet integration. |
 | `codexSwap` | handler | handler:card-vaulting | J | no | Uncertain: swaps a vaulted/codex card; grouped with card vaulting. |
 | `requiresZeroHope` | primitive | rule.condition + expr:actor | A2 | yes |  |
 | `loadoutDomain` | primitive | rule.condition + expr:loadoutCount | A2 | yes |  |
-| `hopeDice` | primitive | step:requestAmount + step:spend + step:damageRoll | D | no | Hope Dice asks for a spend amount and presents its damage roll; D owns that UI. |
+| `hopeDice` | primitive | step:requestAmount + step:spend + step:damageRoll | F | no | Hope-funded damage requires the generic feature-damage dialog and its posted result flow; F owns the sheet integration. |
 | `witchAction` | handler | handler:linked-grant | K | no |  |
 | `patronDice` | primitive | step:resource + step:chatRoll + step:change | I | no | Warlock Patron Dice (heal, vengeance, ire). |
 | `spendFavor` | primitive | step:spend + step:resource | I | no | Warlock Favor. |
 | `menacingReach` | primitive | step:applyEffect | I | no | Warlock progression feature. |
 | `usesSource` | primitive | step:use | A2 | yes |  |
-| `magicOnly` | primitive | rule.condition + expr:event | D | no | Magic-only actions need the selected action/roll context from D UI, unavailable to the isolated action runtime. |
+| `magicOnly` | primitive | rule.condition + expr:event | F | no | The legacy action button is gated by the selected weapon/card damage context, which must be supplied by F sheet integration. |
 | `channelRawPower` | primitive | step:applyEffect | I | no | Druid Channel: Raw Power effect. |
-| `chooseEffects` | primitive | step:choose + step:applyEffect | D | no | Choosing among effect definitions and binding the selected effect is D-owned interaction UI. |
+| `chooseEffects` | primitive | step:choose + step:applyEffect | J | no | The selected effect definition participates in the Sorcerer/Mutagen effect workflow owned by J. |
 | `rollDicePool` | primitive | step:roll + step:setState | B | no | Rolls the persisted dice pool (Prayer Dice). |
 | `weaponRanges` | primitive | rule.condition + expr:event + expr:lower | A2 | yes | Only roll options (any selected weapon, not spell damage) and triggers (own active weapons only) read it, case-insensitively against event.roll.weaponRange; plain actions reject it as inert. |
 | `requiresCompanion` | handler | handler:companion-lifecycle | J | no |  |
-| `confirm` | primitive | rule.presentation.confirm | D | no |  |
+| `confirm` | primitive | rule.presentation.confirm | A2 | yes |  |
 | `companion` | handler | handler:companion-lifecycle | J | no | comfortHope / comfortStress companion actions. |
 | `beastform` | handler | handler:wildshape-transformation | J | no |  |
 | `assumeBeastform` | handler | handler:wildshape-transformation | J | no | Item transformation into a fixed Beastform category. |
@@ -209,19 +209,19 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `label` | primitive | rule.label | A2 | yes |  |
 | `timing` | primitive | trigger:action | A2 | yes |  |
 | `chatOnly` | primitive | trigger:action | A2 | yes |  |
-| `followUpAction` | primitive | step:call | D | no | Follow-up actions open a second roll interaction from chat; D owns that UI flow. |
+| `followUpAction` | primitive | step:call | J | no | The second action is part of the unfinished card/companion workflow lifecycle; J owns that interaction family. |
 | `downtime` | core | core:rest-lifecycle + trigger:event + event:rest.move + step:table | L | no | Downtime move metadata (rest kind, additional, consumeItem, host-added craft recipe, table). |
 | `cost` | primitive | step:spend | A2 | yes |  |
-| `costConditions` | primitive | step:branch + step:spend + expr:actor | D | no | Conditional cost replacement must be shown and collected by the action UI; D owns that interaction. |
+| `costConditions` | primitive | step:branch + step:spend + expr:actor | L | no | Conditional cost replacement belongs to the core action-cost/progression resolver; L owns that unfinished rule contract. |
 | `mutagens` | handler | handler:paired-mutagen | J | no | Paired mutagen choices; benefits[].effect is walked. |
 | `steps` | primitive | rule.steps | A2 | yes |  |
 | `uses` | primitive | step:use + resource.reset | A2 | yes |  |
-| `sendRoll` | primitive | step:chatRoll | D | no | Plain roll posting and Evasion prompt require the roll/chat UI; D owns it. |
-| `actionRoll` | primitive | step:requestRoll | D | no | Opens the Duality/attack/spellcast roll dialog; D owns roll UI. |
+| `sendRoll` | primitive | step:chatRoll | F | no | Plain roll posting, Evasion prompts and the outgoing chat message require F sheet/host integration. |
+| `actionRoll` | primitive | step:requestRoll | A2 | yes |  |
 | `ancestryChoice` | primitive | step:choose + step:setState | I | no | Character-creation ancestry or feature choice. |
 | `endEffect` | primitive | step:removeEffect | G | no | Parity requires the host to apply or remove effects/resources atomically; that transaction is G-owned. |
 | `requiresEffect` | primitive | rule.condition + expr:hasEffect | A2 | yes |  |
-| `damage` | primitive | step:damageRoll | D | no | Damage dice and damage-type selection require the damage UI; D owns that interaction. |
+| `damage` | primitive | step:damageRoll | F | no | Action damage requires the feature-damage dialog, weapon profile and posted damage flow; F owns that sheet integration. |
 | `target` | primitive | step:selectTargets | G | no | actor, anyActor, party or allActors targeting. |
 | `chatBenefits` | primitive | trigger:action + step:selectTargets | G | no | Chat-claimed benefits. |
 | `allowSourceOwner` | primitive | step:selectTargets | G | no |  |
@@ -257,41 +257,41 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | Field | Maps to | v2 target | Owner | Converts | Note |
 |---|---|---|---|---|---|
 | `helpAllyDie` | handler | handler:host-roll-modifier | K | no |  |
-| `dieSizes` | primitive | step:choose + step:rollModifier | D | no | Die-size dropdown and selected die binding require roll-option UI; D owns it. |
+| `dieSizes` | primitive | step:choose + step:rollModifier | F | no | A die-size dropdown and its selected binding require the outgoing roll-dialog integration owned by F. |
 | `expendOn` | primitive | trigger:roll + step:branch + step:resource | G | no | Emptying the resource after a host-resolved die face requires an atomic resource commit; G owns it. |
 | `deathrun` | handler | handler:multi-target-dice | H | no |  |
-| `traitChoices` | primitive | step:choose + step:rollModifier | D | no | Trait selection and selected-trait binding require roll-option UI; D owns it. |
-| `requiresRollOutcome` | primitive | rule.condition + expr:event | D | no | Option eligibility is decided after the roll outcome is displayed; D owns roll UI. |
-| `chooseTrait` | primitive | step:choose | D | no | Parity requires a player choice widget and its result binding; D owns the interaction. |
-| `maximizeDie` | primitive | step:editDice | D | no | Maximizing a die edits a displayed roll result; D owns post-roll dice UI. |
-| `linkedDamageTrait` | primitive | step:damageRoll + expr:actor | D | no | Damage trait selection and its linked attack result require damage UI; D owns it. |
-| `linkedDamageMultiplier` | primitive | step:damageRoll + expr:actor | D | no | Damage scaling is applied in the linked damage UI; D owns that roll interaction. |
-| `allResourceDice` | primitive | step:damageRoll + expr:resource | D | no | Selecting and rolling resource dice requires damage UI and a resource choice; D owns it. |
+| `traitChoices` | primitive | step:choose + step:rollModifier | F | no | Trait selection and its binding require the outgoing roll-dialog integration owned by F. |
+| `requiresRollOutcome` | primitive | rule.condition + expr:event | G | no | Eligibility depends on the just-posted attack outcome and requires the G2 posted-roll event contract. |
+| `chooseTrait` | primitive | step:choose | F | no | The value needs a shared roll-panel choice control and result binding, which F owns. |
+| `maximizeDie` | primitive | step:editDice | G | no | Maximizing a die edits an already-posted roll and requires G2 host-side dice editing. |
+| `linkedDamageTrait` | primitive | step:damageRoll + expr:actor | F | no | The selected attack trait must flow into the later feature-damage dialog; F owns that sheet integration. |
+| `linkedDamageMultiplier` | primitive | step:damageRoll + expr:actor | F | no | Damage scaling must flow from the selected attack into the later feature-damage dialog; F owns that sheet integration. |
+| `allResourceDice` | primitive | step:damageRoll + expr:resource | F | no | Selecting and rolling resource dice requires the feature-damage dialog and resource display; F owns that sheet integration. |
 | `advantageDie` | primitive | step:dualityDice | A2 | yes |  |
-| `magicDamage` | primitive | step:damageRoll | D | no | Changing the selected attack damage type is a damage-dialog interaction owned by D. |
+| `magicDamage` | primitive | step:damageRoll | F | no | Changing the selected attack damage type requires the feature-damage dialog owned by F. |
 | `rerollBelow` | primitive | step:editDice | I | no | Shares the Slayer damage-reroll mechanism with rerollBelowProficiency (step:editDice); view.ts and the host already support it, so I migrates both together. |
-| `resourceMultiplier` | primitive | step:rollModifier + expr:resource | D | no | Resource-derived roll scaling needs selected resource/count input in the roll UI; D owns that interaction. |
+| `resourceMultiplier` | primitive | step:rollModifier + expr:resource | A2 | yes |  |
 | `traitValue` | primitive | step:rollModifier + expr:actor | A2 | yes |  |
 | `derivedProficiency` | primitive | step:rollModifier + expr:actor | A2 | yes |  |
-| `experience` | primitive | step:spend + step:rollModifier | D | no | Experience choice and associated Stress payment are part of roll-option UI; D owns it. |
+| `experience` | primitive | step:spend + step:rollModifier | L | no | Experience substitution changes the core progression cost and Stress payment; L owns that unfinished rule contract. |
 | `preserveEffect` | primitive | step:spend + step:removeEffect | G | no | Preserving an effect changes the host effect lifecycle and spends a resource atomically; G owns it. |
 | `condition` | primitive | rule.condition + expr:actor | A2 | yes |  |
-| `secondaryWeaponDie` | primitive | step:damageRoll + expr:equipped | D | no | Choosing the secondary weapon die belongs to the attack/damage roll UI owned by D. |
+| `secondaryWeaponDie` | primitive | step:damageRoll + expr:equipped | F | no | Selecting a secondary weapon die requires the generic feature-damage dialog owned by F. |
 | `diceResource` | primitive | step:rollModifier + step:spend + expr:resource | I | no | Slayer Dice: dice come from the resource. |
-| `matchingDice` | primitive | step:damageRules | D | no | Sacred Resonance compares displayed damage dice; D owns the damage-roll UI behavior. |
-| `effectValue` | primitive | step:rollModifier + expr:state | D | no | Binding an option to a persisted effect counter needs D option-state UI; B owns storage, D owns this interaction. |
+| `matchingDice` | primitive | step:damageRules | G | no | Matching displayed damage dice requires G2 to expose and authoritatively edit the posted damage result. |
+| `effectValue` | primitive | step:rollModifier + expr:state | J | no | The option reads and displays a persisted effect-owned counter; J owns that unfinished effect workflow. |
 | `rerollBelowProficiency` | primitive | step:editDice | I | no | Slayer Dice reroll. |
-| `exclusive` | primitive | step:choose | D | no | Mutually exclusive option selection requires roll-option UI; D owns it. |
-| `combo` | primitive | step:rollModifier | D | no | Combo state depends on the selected attack sequence and roll UI; D owns that interaction. |
-| `proficiency` | primitive | step:rollModifier + step:damageRoll | D | no | Attack proficiency bonuses are carried into a later damage button; D owns that roll UI flow. |
+| `exclusive` | primitive | step:choose | F | no | Mutual exclusion needs a shared selection-group field and roll-panel validation; F owns that UI contract. |
+| `combo` | primitive | step:rollModifier | F | no | Combo behavior depends on the selected attack sequence and must be carried into the outgoing roll; F owns that sheet integration. |
+| `proficiency` | primitive | step:rollModifier + step:damageRoll | F | no | Attack proficiency must be carried into a later feature-damage action; F owns that sheet integration. |
 | `roll` | primitive | trigger:roll | A2 | yes |  |
 | `value` | primitive | step:rollModifier | A2 | yes |  |
 | `dice` | primitive | step:rollModifier | A2 | yes |  |
 | `diceByLevel` | primitive | step:rollModifier + expr:actor | A2 | yes |  |
-| `diceByFeature` | primitive | step:rollModifier + expr:hasFeature | D | no | Feature-dependent dice selection must be resolved and shown in roll-option UI; D owns it. |
-| `diceConditions` | primitive | step:rollModifier + rule.condition | D | no | Conditional dice/die-size variants require selecting and displaying the active choice; D owns UI. |
+| `diceByFeature` | primitive | step:rollModifier + expr:hasFeature | A2 | yes |  |
+| `diceConditions` | primitive | step:rollModifier + rule.condition | A2 | yes |  |
 | `excludeRolls` | primitive | rule.condition + expr:event | A2 | yes |  |
-| `multiplier` | primitive | step:rollModifier | D | no | Multiplying a completed attack roll is a roll-resolution UI behavior owned by D. |
+| `multiplier` | primitive | step:rollModifier | G | no | Multiplying a completed attack roll changes an already-posted result and requires G2 host-side roll modification. |
 | `description` | primitive | rule.description | A2 | yes |  |
 | `uses` | primitive | step:use + resource.reset | A2 | yes |  |
 | `consumeItem` | primitive | step:consumeItem | A2 | yes |  |
@@ -304,15 +304,19 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `hopeDie` | primitive | step:dualityDice | A2 | yes |  |
 | `extraHopeDie` | primitive | step:dualityDice + step:resource | G | no | Extra Hope die inclusion/dismissal depends on a host-owned resource and roll commit; G owns it. |
 | `fearDie` | primitive | step:dualityDice | A2 | yes |  |
-| `input` | primitive | step:requestAmount | D | no | The inline input prompt and selected amount need D-owned roll-option UI. |
-| `quantity` | primitive | step:requestAmount | D | no | The inline quantity prompt and selected resource amount need D-owned UI. |
+| `input` | primitive | step:requestAmount | G | no | attackFear reads the posted Fear die, and the general input form also needs a requestAmount default value; G owns the unfinished posted-roll/input contract. |
+| `quantity` | primitive | step:requestAmount + expr:results | A2 | yes |  |
 | `required` | primitive | trigger:roll | A2 | yes |  |
-| `damageDie` | primitive | step:damageRoll | D | no | Changing weapon damage dice is part of the damage-roll UI owned by D. |
+| `damageDie` | primitive | step:damageRoll | F | no | Changing weapon damage dice requires the generic feature-damage dialog owned by F. |
 | `weaponName` | primitive | rule.condition + expr:event | A2 | yes | Exact match on event.roll.weaponName when event.roll.ownWeapon is true. |
-| `timing` | primitive | trigger:action | D | no | (Inherited override.) Parity requires roll dialogs, post-roll dice editing, or option/trigger timing and visibility controls that the isolated runtime does not present; D owns the UI. |
-| `chatOnly` | primitive | trigger:action | D | no | (Inherited override.) Parity requires roll dialogs, post-roll dice editing, or option/trigger timing and visibility controls that the isolated runtime does not present; D owns the UI. |
+| `timing` | primitive | trigger:action | F | no | (Inherited override.) Roll-option timing and chat-only visibility need the shared roll-sheet posting surface owned by F. |
+| `chatOnly` | primitive | trigger:action | F | no | (Inherited override.) Roll-option timing and chat-only visibility need the shared roll-sheet posting surface owned by F. |
 | `keepItem` | primitive | none:keep-item | G | no | (Inherited override.) Preserving or consuming an inventory item is a host-applied inventory commit owned by G. |
 | `report` | primitive | step:report | A2 | yes | (Inherited override.) |
+| `table` | primitive | step:table | F | no | (Inherited override.) This action-only field is not part of the before-roll option contract; F owns any generic roll-panel action flow. |
+| `selectAmount` | primitive | step:requestAmount + expr:results | F | no | (Inherited override.) This action-only field is not part of the before-roll option contract; F owns any generic roll-panel action flow. |
+| `actionRoll` | primitive | step:requestRoll | F | no | (Inherited override.) This action-only field is not part of the before-roll option contract; F owns any generic roll-panel action flow. |
+| `confirm` | primitive | rule.presentation.confirm | F | no | (Inherited override.) This action-only field is not part of the before-roll option contract; F owns any generic roll-panel action flow. |
 
 ## RollTrigger
 
@@ -321,19 +325,19 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | Field | Maps to | v2 target | Owner | Converts | Note |
 |---|---|---|---|---|---|
 | `damageSource` | primitive | rule.condition + expr:event | A2 | yes | Exact match on event.roll.damageSource for damage rolls. |
-| `rerollAnyDie` | primitive | step:editDice | D | no | Rerolling an arbitrary displayed die requires post-roll dice editing UI owned by D. |
+| `rerollAnyDie` | primitive | step:editDice | G | no | Rerolling an arbitrary displayed die requires G2 host-side editing of the posted roll. |
 | `spellDomain` | primitive | rule.condition + expr:event | A2 | yes | Exact match on event.roll.spellDomain, the domain of the active card that made the roll. |
-| `weaponDamage` | primitive | rule.condition + expr:event | D | no | Weapon damage trigger buttons run against the displayed damage result; D owns that roll UI. |
-| `containsDie` | primitive | step:editDice | D | no | Testing/editing an individual displayed die requires post-roll dice UI owned by D. |
+| `weaponDamage` | primitive | rule.condition + expr:event | G | no | The trigger mutates a posted weapon damage result and requires the G2 host-side damage contract. |
+| `containsDie` | primitive | step:editDice | G | no | Testing/editing an individual displayed die requires G2 to expose and edit the posted roll dice. |
 | `deathrunResult` | handler | handler:multi-target-dice | H | no |  |
-| `damageDiceBelow` | primitive | step:editDice | D | no | Filtering and editing damage dice by face requires post-roll dice UI owned by D. |
-| `halfProficiencyDamage` | primitive | step:damageRoll + step:editDice | D | no | Glancing Blow changes the displayed damage pool; D owns that damage-roll UI. |
+| `damageDiceBelow` | primitive | step:editDice | G | no | Filtering and editing posted damage dice by face requires the G2 host-side damage contract. |
+| `halfProficiencyDamage` | primitive | step:damageRoll + step:editDice | G | no | Glancing Blow changes the already-posted damage pool and requires G2 host-side damage editing. |
 | `rerollDualityDie` | primitive | step:dualityDice | G | no | Changing a resolved Hope/Fear die requires a host-applied roll commit; G owns it. |
 | `criticalOnly` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `exclusiveRollGroup` | primitive | rule.condition + expr:event | G | no | Exclusivity is persisted per host roll through feature-use state; G owns that commit. |
 | `successIfKnown` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `banishDifficulty` | primitive | step:rollDifficulty + expr:state | B | no | Reads the difficulty stored on the loadout card. |
-| `spendHopeAmount` | primitive | step:requestAmount + step:spend | D | no | The trigger asks the player for a Hope spend amount; D owns the amount UI. |
+| `spendHopeAmount` | primitive | step:requestAmount + step:spend | G | no | The Hope amount is selected from a posted roll and must be applied with its host claim by G2. |
 | `automatic` | primitive | trigger:roll | A2 | yes |  |
 | `failedOnly` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `rerollResourceDice` | primitive | step:editDice | I | no | Slayer Dice reroll. |
@@ -341,8 +345,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `repeatable` | primitive | rule.condition + expr:event | G | no | Repeatable trigger usage is tracked in host feature-use state; G owns the commit. |
 | `magicAction` | primitive | rule.condition + expr:event + expr:contains | A2 | yes | A spellcast roll, or an attack roll whose event.roll.magic is true. |
 | `damageDice` | primitive | step:editDice | I | no | Reroll or double the damage dice (Slayer). |
-| `disadvantage` | primitive | step:dualityDice | D | no | Rebounding opens a new roll with modified Duality dice; D owns the roll UI. |
-| `choices` | primitive | step:choose + step:applyEffect | D | no | Post-roll choice buttons need D-owned selection and result binding. |
+| `disadvantage` | primitive | step:dualityDice | G | no | Rebounding changes the posted Duality roll and requires G2 host-side roll modification. |
+| `choices` | primitive | step:choose + step:applyEffect | G | no | Post-roll choices require a host-validated claim and atomic result commit; G2 owns that interaction contract. |
 | `dualityDieBonus` | primitive | step:dualityDice | G | no | Changing a resolved Duality die requires a host-applied roll commit; G owns it. |
 | `advanceEffect` | primitive | step:counter + step:removeEffect | F | no | Guardian advancement is the named Focus/stance behavior family piloted by F. |
 | `swapDuality` | primitive | step:dualityDice | G | no | Swapping resolved Duality dice requires a host-applied roll commit; G owns it. |
@@ -353,8 +357,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `difficulty` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `die` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `matchResource` | primitive | rule.condition + expr:resource | A2 | yes |  |
-| `reroll` | primitive | step:dualityDice | D | no | Trigger rerolls launch a new user-selected roll; D owns the roll UI. |
-| `advantage` | primitive | step:dualityDice | D | no | Trigger advantage rerolls launch a new user-selected roll; D owns the roll UI. |
+| `reroll` | primitive | step:dualityDice | G | no | A trigger reroll edits a posted roll and requires the G2 host-side roll contract. |
+| `advantage` | primitive | step:dualityDice | G | no | Trigger advantage changes the posted Duality dice and requires G2 host-side roll modification. |
 | `requiresEffect` | primitive | rule.condition + expr:hasEffect | A2 | yes |  |
 | `endEffect` | primitive | step:removeEffect | G | no | Parity requires the host to apply or remove effects/resources atomically; that transaction is G-owned. |
 | `description` | primitive | rule.description | A2 | yes |  |
@@ -363,12 +367,16 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `weapon` | primitive | rule.condition + expr:event | A2 | yes | Exact match on event.roll.weaponName. |
 | `weaponAttack` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `anyWeapon` | primitive | trigger:roll | A2 | yes |  |
-| `tokenGain` | primitive | step:requestAmount + step:resource | D | no | The trigger asks the player for a token amount before a later host commit; D owns the amount UI. |
+| `tokenGain` | primitive | step:requestAmount + step:resource | G | no | The token amount is selected from a posted roll and must be applied with the host trigger claim by G2. |
 | `rollSection` | primitive | trigger:roll | A2 | yes |  |
-| `timing` | primitive | trigger:action | D | no | (Inherited override.) Parity requires roll dialogs, post-roll dice editing, or option/trigger timing and visibility controls that the isolated runtime does not present; D owns the UI. |
-| `chatOnly` | primitive | trigger:action | D | no | (Inherited override.) Parity requires roll dialogs, post-roll dice editing, or option/trigger timing and visibility controls that the isolated runtime does not present; D owns the UI. |
+| `timing` | primitive | trigger:action | F | no | (Inherited override.) Roll-option timing and chat-only visibility need the shared roll-sheet posting surface owned by F. |
+| `chatOnly` | primitive | trigger:action | F | no | (Inherited override.) Roll-option timing and chat-only visibility need the shared roll-sheet posting surface owned by F. |
 | `keepItem` | primitive | none:keep-item | G | no | (Inherited override.) Preserving or consuming an inventory item is a host-applied inventory commit owned by G. |
 | `report` | primitive | step:report | A2 | yes | (Inherited override.) |
+| `table` | primitive | step:table | G | no | (Inherited override.) This action-only field cannot run from a posted-roll trigger; G owns the host-authoritative posted-roll contract. |
+| `selectAmount` | primitive | step:requestAmount + expr:results | G | no | (Inherited override.) This action-only field cannot run from a posted-roll trigger; G owns the host-authoritative posted-roll contract. |
+| `actionRoll` | primitive | step:requestRoll | G | no | (Inherited override.) This action-only field cannot run from a posted-roll trigger; G owns the host-authoritative posted-roll contract. |
+| `confirm` | primitive | rule.presentation.confirm | G | no | (Inherited override.) This action-only field cannot run from a posted-roll trigger; G owns the host-authoritative posted-roll contract. |
 
 ## Automation
 
@@ -381,12 +389,12 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `helpAllyDie` | handler | handler:host-roll-modifier | K | no |  |
 | `texts` | primitive | automation.texts | A2 | yes |  |
 | `attach` | primitive | step:attach | A2 | yes |  |
-| `hideSpellcast` | primitive | automation.presentation.hideProseControls | D | no |  |
-| `spellcastSuccessSteps` | primitive | trigger:roll + step:rollOutcome | D | no | Success steps execute from the spellcast result UI; D owns the post-roll interaction. |
+| `hideSpellcast` | primitive | automation.presentation.hideProseControls | A2 | yes |  |
+| `spellcastSuccessSteps` | primitive | trigger:roll + step:rollOutcome | G | no | Success steps depend on a posted spellcast result and require G2 host-authoritative trigger processing. |
 | `unarmoredBase` | core | core:unarmored-base | L | no | Inline {score,trait,thresholdsByTier}. |
 | `conditionalDamageRewards` | primitive | trigger:event + event:damage.after + step:change | L | no | Hope or Armor clear after damage under HP and Armor conditions. |
 | `banishDifficulty` | primitive | step:requestAmount + step:setState | B | no | Stores a difficulty on the loadout card. |
-| `spellcastDifficulty` | primitive | step:rollDifficulty | D | no | Changing the difficulty shown in the spellcast roll dialog belongs to D. |
+| `spellcastDifficulty` | primitive | step:rollDifficulty | G | no | Changing a posted spellcast difficulty is a host-side roll mutation owned by G2. |
 | `automaticRestUse` | primitive | trigger:event + event:rest.started + step:use | L | no |  |
 | `automaticRestUseOnAttempt` | primitive | trigger:event + event:rest.started + step:use | L | no |  |
 | `conditionalRollTriggers` | primitive | rule.condition | A2 | yes |  |
@@ -394,18 +402,18 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `conditionalRollOptions` | primitive | rule.condition | A2 | yes |  |
 | `conditionalActions` | primitive | rule.condition | A2 | yes |  |
 | `conditionalMitigation` | primitive | trigger:event + event:damage.before + step:adjustDamage + rule.condition | L | no |  |
-| `experienceRefund` | primitive | trigger:event + event:action.used + step:roll + step:branch + step:change | D | no | Refund is calculated from a visible roll and the selected Experience payment; D owns that UI. |
+| `experienceRefund` | primitive | trigger:event + event:action.used + step:roll + step:branch + step:change | L | no | The refund changes core progression after action use and requires the unfinished progression lifecycle owned by L. |
 | `lunarPhases` | handler | handler:linked-grant | K | no | Witch lunar roll faces to effects; may reduce to step:table + step:applyEffect. |
 | `ignoreWeaponBurden` | core | core:weapon-burden | L | no | Core equipment rule toggle. |
 | `partyDowntime` | handler | handler:party-grant | K | no |  |
-| `classResourceOnly` | primitive | rule.presentation.cardOnly | D | no | Shows only the class resource widget. |
+| `classResourceOnly` | primitive | rule.presentation.cardOnly | F | no | The class resource-only layout needs generic source-sheet presentation integration; F owns that UI contract. |
 | `entity` | primitive | step:createEntity | J | no | Entity circles and summon lifecycle are the named summon behavior family owned by J. |
 | `elementChoice` | primitive | step:choose + step:setState | I | no | Druid Channel element choice. |
 | `dicePool` | primitive | step:roll + step:setState | B | no | Persisted pool of rolled dice (Prayer Dice). |
 | `hopeReward` | primitive | trigger:roll + step:changeFear + step:change | I | no | Slayer: reward on a roll. |
 | `companion` | handler | handler:companion-lifecycle | J | no |  |
 | `companionTraining` | handler | handler:companion-lifecycle | J | no |  |
-| `effectCounters` | primitive | step:counter + rule.presentation.cardOnly | D | no | Counter widgets bound to effects. |
+| `effectCounters` | primitive | step:counter + rule.presentation.cardOnly | F | no | Displaying controls bound to persisted effect counters needs generic sheet-state integration; F owns that UI contract. |
 | `beastforms` | handler | handler:wildshape-transformation | J | no |  |
 | `beastformFree` | handler | handler:wildshape-transformation | J | no |  |
 | `channelBenefit` | primitive | step:applyEffect | I | no | Druid Channel element benefit. |
@@ -497,13 +505,16 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `texts` | primitive | rule.texts | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `requiresResource` | primitive | rule.condition + expr:resource | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `resourceEmpty` | primitive | rule.condition + expr:resource | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `table` | primitive | step:table | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `minimumHope` | primitive | rule.condition + expr:actor | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `keepItem` | primitive | none:keep-item | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `selectAmount` | primitive | step:requestAmount + expr:results | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `excludesEffect` | primitive | rule.condition + expr:hasEffect | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `requiresZeroHope` | primitive | rule.condition + expr:actor | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `loadoutDomain` | primitive | rule.condition + expr:loadoutCount | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `usesSource` | primitive | step:use | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `weaponRanges` | primitive | rule.condition + expr:event + expr:lower | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `confirm` | primitive | rule.presentation.confirm | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `report` | primitive | step:report | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `weaponRange` | primitive | rule.condition + expr:event + expr:lower | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `requiresFeature` | primitive | rule.condition + expr:hasFeature | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
@@ -515,6 +526,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `cost` | primitive | step:spend | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `steps` | primitive | rule.steps | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `uses` | primitive | step:use + resource.reset | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `actionRoll` | primitive | step:requestRoll | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `requiresEffect` | primitive | rule.condition + expr:hasEffect | L | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 
 ## RestMoveModifier

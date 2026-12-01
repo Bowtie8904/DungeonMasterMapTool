@@ -62,7 +62,7 @@ import type { V2Commit } from '../automation-v2/surfaces';
 import type { RollData } from '../automation-v2/evaluate';
 import type { RollRequest as V2RollRequest } from '../automation-v2/runtime';
 import { addRollParts, postedRoll, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
-  type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
+  requestedRollTrait, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
 export interface RollRequest {
@@ -575,9 +575,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
    * this sheet's roll with the sent ref. Closing the dialog without sending, or losing the connection, cancels.
    */
   const performRoll = (bus: SheetBus) => (request: V2RollRequest, title: string, requestedBy?: RollSource): Promise<RollData | undefined> => {
-    const trait = request.trait;
-    if (trait !== undefined && !(TRAIT_ORDER as readonly string[]).includes(trait)) return Promise.reject(new Error(`${trait} is not a trait`));
-    const targets = [...(trait ? [`trait:${trait}`] : []), ...(request.attack ? ['attack'] : []), ...(request.reaction ? ['reaction'] : []), 'action'];
+    let trait: TraitName | undefined;
+    try { trait = requestedRollTrait(c, request.trait); }
+    catch (error) { return Promise.reject(error); }
+    const targets = [...(request.reaction ? ['reaction'] : ['action']), ...(trait ? [`trait:${trait}`] : []),
+      ...(request.attack ? ['attack'] : []), ...(request.trait === 'spellcast' ? ['spellcast'] : [])];
     const bonus = rollBonus(c, targets, undefined, false);
     return new Promise(resolve => {
       let ref: string | undefined;

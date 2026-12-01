@@ -24,8 +24,9 @@ import { formatActionReport } from './action-summary';
 import { sourceInstances } from './automation-state';
 import { companionWeapon } from './companion';
 import { activeCards } from './copycat';
-import type { CharacterSheet, Weapon } from './data';
-import { activeWeapons, featureRollOrigin, weaponWithProfile, type ExtraDamagePool } from './engine';
+import type { CharacterSheet, TraitName, Weapon } from './data';
+import { TRAIT_ORDER } from './data';
+import { activeWeapons, featureRollOrigin, traitTotal, weaponWithProfile, type ExtraDamagePool } from './engine';
 import { rollSourceFor } from './roll-source';
 import type { RollRequest } from './view';
 
@@ -66,6 +67,26 @@ function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly Runt
 
 const interactionsFor = (opts: V2SheetOptions, title: string, rollTitle?: string, rollSource?: RollSource) =>
   opts.interactions?.(title, rollTitle, rollSource) ?? dialogInteractions({ title, rollTitle, rollSource, performRoll: opts.performRoll });
+
+/** Resolves the v1 action-roll trait aliases using the active sheet and Beastform weapon. */
+export function requestedRollTrait(c: CharacterSheet, requested?: string): TraitName | undefined {
+  if (requested === undefined) return undefined;
+  const explicit = TRAIT_ORDER.find(name => name === requested);
+  if (explicit) return explicit;
+  if (requested === 'spellcast') {
+    const trait = c.traits.find(item => item.spellcast)?.name;
+    if (!trait) throw new Error('No Spellcast trait is available');
+    return trait;
+  }
+  if (requested === 'highest')
+    return TRAIT_ORDER.reduce((best, name) => traitTotal(c, name) > traitTotal(c, best) ? name : best);
+  if (requested === 'beastform') {
+    const trait = activeWeapons(c)[0]?.trait;
+    if (!trait) throw new Error('No Beastform weapon is available');
+    return trait;
+  }
+  throw new Error(`${requested} is not a trait`);
+}
 
 /** Text variables of a source: the character name and, for class and heritage features, their origin. */
 export function sourceLabels(c: CharacterSheet, source: Pick<RuntimeSource, 'key'>): SurfaceLabels {

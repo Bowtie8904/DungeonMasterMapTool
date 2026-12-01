@@ -1,6 +1,6 @@
 import { CatalogValidationError, isObject, pointer, reject } from './diagnostics';
 import { CATEGORIES, TRAITS, type Automation, type Catalog, type Category, type Dice, type Effect,
-  type Expression, type NumberValue, type ResourceRef, type RollTarget, type Rule, type Stat, type Step,
+  ROLL_TRAITS, type Expression, type NumberValue, type ResourceRef, type RollTarget, type Rule, type Stat, type Step,
   type Texts, type Trigger, type ValidationOptions } from './schema';
 import { requireEnvelope, validateCatalog } from './validate';
 import { validateTexts } from '../daggerheart/texts';
@@ -81,9 +81,12 @@ class SourceConverter {
   convert(value: unknown, path: string): Automation {
     const input = object(value, path, ['modifiers', 'conditionalModifiers', 'resources', 'uses', 'actions',
       'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers',
-      'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach']);
+      'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
+      'hideSpellcast']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
+    if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
+      result.presentation = { hideProseControls: true };
     if (input.manual !== undefined)
       result.notes = array(input.manual, `${path}/manual`).map((note, i) => text(note, `${path}/manual/${i}`, true));
     if (input.resources !== undefined) {
@@ -217,17 +220,21 @@ class SourceConverter {
       array(input[key], `${path}/${key}`).forEach((action, i) =>
         result.rules.push(this.action(action, `${path}/${key}/${i}`, kind)));
     }
+    if (Array.isArray(input.actions) && input.actions.some(action => isObject(action)
+        && isObject(action.actionRoll) && action.actionRoll.trait === 'spellcast'))
+      result.presentation = { ...result.presentation, hideProseControls: true };
     if (this.counters.length) result.rules.unshift({ id: 'limits', trigger: { type: 'passive' }, steps: this.counters });
     return result;
   }
 
-  private amount(value: unknown, path: string, report = false): NumberValue {
+  private amount(value: unknown, path: string, report = false, selectedAmount = false): NumberValue {
     if (typeof value === 'number') return numeric(value, path);
     const input = text(value, path).trim();
     if (/^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(input)) return numeric(Number(input), path);
     const match = /^([+-]?)@([\w-]+)$/.exec(input);
     if (!match) reject(path, 'v1-expression', 'Expected a number or a supported single @value; v1 does not evaluate arithmetic expressions here');
     const key = match[2].toLowerCase();
+    if (key === 'amount' && selectedAmount) return formula('results.amount');
     const values: Record<string, string> = {
       level: 'actor.level', tier: 'actor.tier', fear: 'gm.fear', hope: 'actor.tracks.hope.current',
       proficiency: 'actor.base.proficiency', spellcast: 'actor.base.spellcast',
@@ -294,6 +301,96 @@ class SourceConverter {
         result[key] = formula(`actor.level >= ${entry.level} ? (${expression(next)}) : (${expression(before)})`);
     }
     return result;
+  }
+
+  private available(resource: string, path: string): NumberValue {
+    if (resource === 'hope') return formula('actor.tracks.hope.current');
+    if (resource === 'stress') return formula('actor.tracks.stress.max - actor.tracks.stress.marked');
+    if (resource === 'armor') return formula('actor.tracks.armor.available');
+    if (resource === 'hp') return formula('actor.tracks.hp.max - actor.tracks.hp.marked');
+    const id = this.customResource(resource, path);
+    return formula(`resources[${JSON.stringify(id)}]`);
+  }
+
+  private quantityAvailable(resource: string, path: string): NumberValue {
+    if (resource === 'hope') return formula('actor.tracks.hope.current');
+    if (resource === 'stress') return formula('actor.tracks.stress.max - actor.tracks.stress.marked');
+    const id = this.customResource(resource, path);
+    return formula(`resources[${JSON.stringify(id)}]`);
+  }
+
+  private quantityDice(dice: Dice, quantity: string): Dice {
+    return { ...dice, count: formula(`(${expression(dice.count)}) * results.${quantity}`) };
+  }
+
+  private conditionalDice(before: Dice, after: Dice, condition: string): Dice {
+    const result = { ...before };
+    for (const key of ['count', 'sides', 'bonus'] as const) {
+      const oldValue = before[key] ?? 0;
+      const newValue = after[key] ?? 0;
+      if (expression(oldValue) !== expression(newValue))
+        result[key] = formula(`${condition} ? (${expression(newValue)}) : (${expression(oldValue)})`);
+    }
+    return result;
+  }
+
+  private optionDice(input: LegacyObject, path: string): Dice | undefined {
+    let dice = this.scaledDice(input, path);
+    if (!dice) return undefined;
+    if (input.diceByFeature !== undefined) {
+      const features = object(input.diceByFeature, `${path}/diceByFeature`);
+      for (const [feature, value] of Object.entries(features)) {
+        const next = this.dice(value, pointer(`${path}/diceByFeature`, feature), true);
+        dice = this.conditionalDice(dice, next, `hasFeature(${JSON.stringify(feature)})`);
+      }
+    }
+    if (input.diceConditions !== undefined) array(input.diceConditions, `${path}/diceConditions`).forEach((value, i) => {
+      const at = `${path}/diceConditions/${i}`;
+      const condition = object(value, at, ['markedHp', 'feature', 'unmarkedHp', 'stressFull', 'dice', 'dieSize']);
+      const sheetFields = Object.fromEntries(['markedHp', 'feature', 'unmarkedHp', 'stressFull']
+        .filter(key => condition[key] !== undefined).map(key => [key, condition[key]]));
+      const conditions = this.sheetCondition(sheetFields, at);
+      const when = conditions.length ? conditions.map(item => `(${item})`).join(' && ') : 'true';
+      let next = dice!;
+      if (condition.dice !== undefined) next = this.dice(condition.dice, `${at}/dice`, true);
+      if (condition.dieSize !== undefined) {
+        const size = numeric(condition.dieSize, `${at}/dieSize`);
+        if (size < 2 || size > 1000) reject(`${at}/dieSize`, 'v1-bounds', 'dieSize must be from 2 to 1000');
+        next = { ...next, sides: size };
+      }
+      dice = this.conditionalDice(dice!, next, when);
+    });
+    return dice;
+  }
+
+  private table(value: unknown, path: string, actionSteps: Step[], selectedAmount: boolean): Extract<Step, { type: 'table' }> {
+    const input = object(value, path, ['dice', 'outcomes']);
+    const dice = this.dice(input.dice, `${path}/dice`);
+    if (typeof dice.count !== 'number' || typeof dice.sides !== 'number' || typeof dice.bonus === 'object')
+      reject(`${path}/dice`, 'v1-dice', 'Action tables require a fixed dice count, sides and bonus');
+    const minTotal = dice.count + (dice.bonus ?? 0);
+    const maxTotal = dice.count * dice.sides + (dice.bonus ?? 0);
+    const outcomes = array(input.outcomes, `${path}/outcomes`).map((value, i) => {
+      const at = `${path}/outcomes/${i}`;
+      const outcome = object(value, at, ['min', 'max', 'text', 'steps']);
+      const min = numeric(outcome.min, `${at}/min`);
+      const max = outcome.max === undefined ? min : numeric(outcome.max, `${at}/max`);
+      if (!Number.isInteger(min) || !Number.isInteger(max) || max < min)
+        reject(at, 'v1-bounds', 'Table outcomes need integer ranges with max at least min');
+      return { min, max, text: text(outcome.text, `${at}/text`),
+        steps: [...actionSteps, ...(outcome.steps === undefined ? [] : this.steps(outcome.steps, `${at}/steps`, selectedAmount))] };
+    }).sort((a, b) => a.min - b.min);
+    if (!outcomes.length) reject(`${path}/outcomes`, 'v1-shape', 'An action table needs at least one outcome');
+    let next = minTotal;
+    for (const outcome of outcomes) {
+      if (outcome.max < next) continue;
+      if (outcome.min > next) break;
+      next = outcome.max + 1;
+      if (next > maxTotal) break;
+    }
+    if (next <= maxTotal)
+      reject(`${path}/outcomes`, 'v1-table', `Outcomes must cover every possible total from ${minTotal} to ${maxTotal}`);
+    return { type: 'table', dice, outcomes };
   }
 
   private limit(value: unknown, path: string, id: string): void {
@@ -431,7 +528,7 @@ class SourceConverter {
     return effect;
   }
 
-  private steps(value: unknown, path: string): Step[] {
+  private steps(value: unknown, path: string, selectedAmount = false): Step[] {
     return array(value, path).flatMap((value, i): Step[] => {
       const at = pointer(path, i);
       const input = object(value, at, ['op', 'resource', 'amount', 'minimumAmount', 'effect']);
@@ -457,17 +554,19 @@ class SourceConverter {
         const as = `stepRoll${i}`;
         steps.push({ type: 'roll', dice: this.dice(input.amount, `${at}/amount`), as });
         amount = nonnegative(formula(`results.${as}.total`), minimum);
-      } else amount = nonnegative(input.amount === undefined ? 1 : this.amount(input.amount, `${at}/amount`), minimum);
+      } else amount = nonnegative(input.amount === undefined ? 1 : this.amount(input.amount, `${at}/amount`, false, selectedAmount), minimum);
       steps.push({ type: 'change', operation: op, resource, amount });
       return steps;
     });
   }
 
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger'): Rule {
-    const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges']
+    const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
+      'table', 'selectAmount', 'actionRoll', 'confirm']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
-        'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName']
+        'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
+        'quantity', 'resourceMultiplier']
         : ['on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain'];
@@ -517,16 +616,57 @@ class SourceConverter {
     const rule: Rule = { id, label: text(input.label, `${path}/label`), trigger, steps: [] };
     if (input.description !== undefined) rule.description = text(input.description, `${path}/description`, true);
     if (input.texts !== undefined) rule.texts = texts(input.texts, `${path}/texts`);
+    const selectedAmount = kind === 'action' && input.selectAmount !== undefined;
+    if (selectedAmount) {
+      const selection = object(input.selectAmount, `${path}/selectAmount`, ['resource', 'label', 'min']);
+      const resource = text(selection.resource, `${path}/selectAmount/resource`);
+      const min = selection.min === undefined ? 1 : numeric(selection.min, `${path}/selectAmount/min`);
+      if (!Number.isInteger(min) || min < 1 || min > 1000)
+        reject(`${path}/selectAmount/min`, 'v1-bounds', 'Amount minimum must be an integer from 1 to 1000');
+      rule.steps.push({ type: 'requestAmount', prompt: text(selection.label, `${path}/selectAmount/label`),
+        min, max: this.available(resource, `${path}/selectAmount/resource`), maxLimit: 1000, as: 'amount' });
+    }
+    if (kind === 'action' && input.confirm !== undefined)
+      rule.presentation = { ...rule.presentation, confirm: text(input.confirm, `${path}/confirm`, true) };
     if (kind === 'option') {
-      const dice = this.scaledDice(input, path);
-      if (input.value !== undefined || dice || input.traitValue !== undefined
+      let quantity: LegacyObject | undefined;
+      if (input.quantity !== undefined) {
+        quantity = object(input.quantity, `${path}/quantity`, ['resource', 'label', 'max']);
+        const resource = text(quantity.resource, `${path}/quantity/resource`);
+        const max = quantity.max === undefined ? undefined : numeric(quantity.max, `${path}/quantity/max`);
+        if (max !== undefined && (!Number.isInteger(max) || max < 1 || max > 1000))
+          reject(`${path}/quantity/max`, 'v1-bounds', 'Quantity maximum must be an integer from 1 to 1000');
+        let available = this.quantityAvailable(resource, `${path}/quantity/resource`);
+        if (max !== undefined) available = formula(`min(${expression(available)}, ${max})`);
+        rule.steps.push({ type: 'requestAmount', prompt: text(quantity.label, `${path}/quantity/label`),
+          min: 1, max: available, maxLimit: 1000, as: 'quantity' });
+      }
+      const dice = this.optionDice(input, path);
+      let resourceValue: NumberValue | undefined;
+      if (input.resourceMultiplier !== undefined) {
+        const multiplier = object(input.resourceMultiplier, `${path}/resourceMultiplier`, ['resource', 'value']);
+        const resource = this.customResource(multiplier.resource, `${path}/resourceMultiplier/resource`);
+        const value = numeric(multiplier.value, `${path}/resourceMultiplier/value`);
+        gates.push(`resources[${JSON.stringify(resource)}] > 0`);
+        resourceValue = formula(`resources[${JSON.stringify(resource)}] * ${value}`);
+      }
+      if (resourceValue !== undefined || input.value !== undefined || dice || input.traitValue !== undefined
           || input.derivedProficiency !== undefined && flag(input.derivedProficiency, `${path}/derivedProficiency`))
         rule.steps.push({ type: 'rollModifier',
-        ...(input.value !== undefined ? { value: this.amount(input.value, `${path}/value`) }
+        ...(resourceValue !== undefined ? { value: resourceValue }
           : input.traitValue !== undefined ? { value: formula(`actor.stats.traits.${oneOf(input.traitValue, TRAITS, `${path}/traitValue`)}`) }
-          : input.derivedProficiency !== undefined && flag(input.derivedProficiency, `${path}/derivedProficiency`)
-            ? { value: formula('actor.stats.proficiency') } : {}),
-        ...(dice ? { dice } : {}) });
+            : input.derivedProficiency !== undefined && flag(input.derivedProficiency, `${path}/derivedProficiency`)
+              ? { value: formula('actor.stats.proficiency') }
+              : input.value !== undefined ? { value: this.amount(input.value, `${path}/value`) } : {}),
+        ...(dice ? { dice } : {}),
+        ...(quantity ? {
+          ...(resourceValue !== undefined ? { value: formula(`(${expression(resourceValue)}) * results.quantity`) }
+            : input.traitValue !== undefined ? { value: formula(`actor.stats.traits.${oneOf(input.traitValue, TRAITS, `${path}/traitValue`)} * results.quantity`) }
+              : input.derivedProficiency !== undefined && flag(input.derivedProficiency, `${path}/derivedProficiency`)
+                ? { value: formula('actor.stats.proficiency * results.quantity') }
+                : input.value !== undefined ? { value: formula(`(${expression(this.amount(input.value, `${path}/value`))}) * results.quantity`) } : {}),
+          ...(dice ? { dice: this.quantityDice(dice, 'quantity') } : {}),
+        } : {}) });
       if (input.advantage !== undefined) {
         const advantage = oneOf(input.advantage, ['advantage', 'disadvantage'], `${path}/advantage`);
         rule.steps.push({ type: 'dualityDice', operation: advantage });
@@ -560,7 +700,9 @@ class SourceConverter {
       }
     }
     if (input.cost !== undefined) for (const [key, value] of Object.entries(object(input.cost, `${path}/cost`))) {
-      const amount = this.amount(value, pointer(`${path}/cost`, key));
+      let amount = this.amount(value, pointer(`${path}/cost`, key), false, selectedAmount);
+      if (kind === 'option' && isObject(input.quantity))
+        amount = formula(`(${expression(amount)}) * results.quantity`);
       if (typeof amount === 'number' && amount < 0) reject(pointer(`${path}/cost`, key), 'v1-cost', 'Costs cannot be negative');
       rule.steps.push({ type: 'spend', resource: this.resource(key, pointer(`${path}/cost`, key)), amount });
     }
@@ -582,11 +724,24 @@ class SourceConverter {
       else if (/^[+-]?\d+$/.test(addDice)) rule.steps.push({ type: 'rollModifier', value: Number(addDice) });
       else reject(`${path}/addDice`, 'v1-unsupported', 'Post-roll bonuses require literal dice or a literal integer in this conversion subset');
     }
+    if (kind === 'action' && input.actionRoll !== undefined) {
+      const at = `${path}/actionRoll`;
+      const spec = object(input.actionRoll, at, ['trait', 'attack', 'reaction', 'difficulty']);
+      rule.steps.push({ type: 'requestRoll',
+        ...(spec.trait !== undefined ? { trait: oneOf(spec.trait, ROLL_TRAITS, `${at}/trait`) } : {}),
+        ...(spec.attack !== undefined ? { attack: flag(spec.attack, `${at}/attack`) } : {}),
+        ...(spec.reaction !== undefined ? { reaction: flag(spec.reaction, `${at}/reaction`) } : {}),
+        ...(spec.difficulty !== undefined ? { difficulty: numeric(spec.difficulty, `${at}/difficulty`) } : {}),
+        as: 'actionRoll' });
+    }
     if (input.outcome !== undefined) {
       rule.steps.push({ type: 'rollOutcome', outcome: oneOf(input.outcome, ['hope', 'fear'], `${path}/outcome`) });
       gates.push('event.roll.hasDuality && !event.roll.critical');
     }
-    if (input.steps !== undefined) rule.steps.push(...this.steps(input.steps, `${path}/steps`));
+    const actionSteps = input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`, selectedAmount);
+    if (kind === 'action' && input.table !== undefined)
+      rule.steps.push(this.table(input.table, `${path}/table`, actionSteps, selectedAmount));
+    else rule.steps.push(...actionSteps);
     if (report) rule.steps.push({ type: 'report', text: text(report.text, `${path}/report/text`, true),
       values: { amount: formula('max(0, results.reportAmount)') } });
     if (kind === 'option' && input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`)

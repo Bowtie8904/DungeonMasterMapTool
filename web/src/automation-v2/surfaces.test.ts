@@ -276,6 +276,7 @@ describe('v2 surfaces: titles and report lines', () => {
     const ctx = context();
     const total = (value: number) => ({ id: 'r1', roll: { total: value } });
     const result = { status: 'completed', state: ctx.state, reports: [], results: {}, operations: [
+      op('table', { roll: { roll: { total: 9, dice: [{ face: 8, sides: 12, kept: true, source: 'd', pool: 'dice' }] } }, text: 'A trinket.' }),
       op('damageRoll', { damageType: 'magic', roll: total(9) }), op('damageRoll', { roll: total(4) }),
       op('requestRoll', { roll: total(15) }), op('editDice', { from: 'r1', roll: total(6) }),
       op('rollOutcome', { outcome: 'fear' }), op('rollOutcome', { outcome: 'hope' }),
@@ -283,6 +284,7 @@ describe('v2 surfaces: titles and report lines', () => {
       op('rollModifier', { dice: { count: 2, sides: 4 } }), op('rollModifier', {}),
     ] } as Completed;
     expect(actionReport(ctx, src, rule, result, labels).lines).toEqual([
+      'rolled 1d12+1 = 9: A trinket.',
       'rolled magic damage = 9', 'rolled damage = 4', 'rolled 15', 'changed the dice; new total 6',
       'changed the outcome to With Fear', 'changed the outcome to With Hope',
       'added +2+1d6 to the roll', 'added -1 to the roll', 'added +2d4 to the roll',

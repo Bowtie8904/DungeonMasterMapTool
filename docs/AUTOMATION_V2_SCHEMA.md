@@ -583,10 +583,12 @@ different names/parameters. TypeScript tests also exercise all nine categories a
 
 Supported automation fields are `resources` (`id`, `label`, `initial`, optional `max`, plus supported
 `resetOn`, `longRestLoss`, `group`, `groupMax` and `cardOnly`), `uses`, `damage` and
-`damageTypeChoice`,
-`modifiers`, `actions`, `rollOptions`, `rollTriggers`, their corresponding `conditional*` arrays,
-`manual`, and `texts`. Ordinary action resource steps and simple modifier effects, literal single-pool
-dice, explicit costs and common feature/effect/resource/loadout gates convert. Details:
+`damageTypeChoice`, `modifiers`, `actions`, `rollOptions`, `rollTriggers`, their corresponding
+`conditional*` arrays, `manual`, and `texts`. Ordinary action resource steps and simple modifier
+effects, literal single-pool dice, explicit costs and common feature/effect/resource/loadout gates
+convert. D2 additionally converts action `table`, `selectAmount`, `confirm` and `actionRoll`,
+`Automation.hideSpellcast`, and roll-option `diceByFeature`, `diceConditions`, `quantity` and
+`resourceMultiplier`. Details:
 
 - `@level`, `@tier`, base/derived trait/Spellcast/Proficiency values, Hope, GM Fear, Armor values,
   domain-card counts and unambiguous declared custom resources become explicit typed expressions.
@@ -626,11 +628,30 @@ dice, explicit costs and common feature/effect/resource/loadout gates convert. D
   steps. Effect keys retain v1's actor-wide replace-by-name semantics using `replaceKey`.
   Consumable actions consume one unit unless `keepItem`; options consume only when explicitly
   configured, never just because the source is a consumable.
+- `selectAmount` and roll-option `quantity` use the D1 amount surface and bind the selected value as
+  `results.amount` or `results.quantity`. Supported action amounts select Hope, Stress, Armor, HP or a
+  declared source resource; quantity supports Hope, Stress or a declared source resource, including
+  scaled costs, roll modifiers and dice counts. Selection cancellation cancels the rule. A range
+  failure is reported generically as “not enough available,” rather than v1's resource-specific
+  blocker. `selectAmount.store`, `base`, `addToRoll` and `heal` remain unsupported.
+- `actionRoll` uses the requested-roll surface; explicit traits plus the v1 `highest`, `spellcast` and
+  `beastform` aliases are resolved from the character sheet. `hideSpellcast` and a spellcast
+  `actionRoll` both suppress prose-derived casting controls. The v1 pre-click availability blockers
+  become v2 run-time failures; feature-action/source identity tags and the v1 “Attack +N (Trait)”
+  button wording are not reproduced, and an additional generic “rolled N” report line is shown.
+  `confirm` uses the generic rule confirmation, which currently runs before an amount prompt (v1
+  prompts for the amount first). Action-roll plus damage workflows remain unsupported.
+- Action `table` outcomes must cover every possible total. The converter keeps the v1 ordering by
+  applying action steps before the selected outcome's steps, and the report reconstructs the rolled
+  dice expression and outcome text.
+- `diceByFeature` and `diceConditions` preserve v1 replacement order: the last matching variant
+  replaces the base dice. Conditional counts and die sizes are expressed through generic sheet and
+  feature conditions rather than feature-specific runtime logic.
 
 Unsupported fields/combinations fail at their original field path, including unimplemented
 source-shared pools, cross-source/tag identity resolution, preparation/consumption workflows,
-creation/progression, attachments, specialized features/handlers and complex action-roll/rest/
-mitigation workflows. Numeric
+creation/progression, attachments, specialized features/handlers and complex action-roll-with-damage,
+rest or mitigation workflows. Numeric
 strings or old formulas are accepted only where their v1 meaning is known. Ambiguous mixed modifier
 targets, inert/conflicting fields and duplicate IDs are errors. Expanding the converter requires a
 lossless fixture; do not approximate behavior to make the maintained catalogs pass.
@@ -638,9 +659,10 @@ lossless fixture; do not approximate behavior to make the maintained catalogs pa
 The maintained-field-by-field mapping (including each remaining owner) is generated in
 [`AUTOMATION_V2_INVENTORY.md`](AUTOMATION_V2_INVENTORY.md). The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **511/994** converted entries (up from the initial
-379/994 baseline). A conversion counts only when the whole entry's automation converts; unsupported
-or ambiguous sources remain visible through `loadCatalogSources` and are never silently approximated.
+failure, and enforces a monotonic floor of **539/994** converted entries (up from the prior
+511/994 baseline and the initial 379/994 baseline). A conversion counts only when the whole entry's
+automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
+and are never silently approximated.
 
 Run the focused foundation checks with `npm test -- automation-v2` in `web`.
 Build/resource validation follows the browser contract in [`ARCHITECTURE.md`](ARCHITECTURE.md#browser-resources-and-validation).

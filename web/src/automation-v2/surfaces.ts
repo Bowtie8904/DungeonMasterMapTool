@@ -264,7 +264,10 @@ export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, ru
   const result = await runRule({ ...ctx, interactions: CANCEL_ALL, rollDie: () => 1 }, source, rule.id, event);
   if (result.status !== 'failed') return undefined;
   const diagnostic = result.diagnostics[0];
-  const step = stepAt(source.automation, diagnostic.path);
+  const step = stepAt(source.automation, diagnostic.path)
+    ?? (diagnostic.code === 'range' ? stepAt(source.automation, diagnostic.path.slice(0, diagnostic.path.lastIndexOf('/'))) : undefined);
+  if (diagnostic.code === 'range' && step?.type === 'requestAmount')
+    return `${step.prompt}: not enough available`;
   if (diagnostic.code === 'unpayable') {
     const pool = step?.type === 'spend' ? await resolvePool(ctx, source, step.resource, { trigger: rule.trigger, event }) : undefined;
     return pool ? unpayableText(ctx, pool) : diagnostic.message;
@@ -503,7 +506,21 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       const parts = [number(op.value) ? signed(number(op.value)!) : '', diceText(op.dice) ?? ''].join('');
       return parts ? `added ${parts} to the roll` : undefined;
     }
-    case 'table': return `rolled ${total(op.roll) ?? 0}: ${String(op.text)}`;
+    case 'table': {
+      const outer = op.roll && typeof op.roll === 'object' && !Array.isArray(op.roll) ? op.roll : undefined;
+      const roll = outer?.roll && typeof outer.roll === 'object' && !Array.isArray(outer.roll) ? outer.roll : outer;
+      const dice = roll && Array.isArray(roll.dice) ? roll.dice : [];
+      const sides = dice.length && typeof dice[0] === 'object' && dice[0] !== null && !Array.isArray(dice[0])
+        ? number(dice[0].sides) : undefined;
+      const faces = dice.reduce<number>((sum, die) => sum + (die && typeof die === 'object' && !Array.isArray(die)
+        ? number(die.face) ?? 0 : 0), 0);
+      const result = total(op.roll) ?? 0;
+      if (sides !== undefined) {
+        const bonus = result - faces;
+        return `rolled ${dice.length}d${sides}${bonus > 0 ? `+${bonus}` : bonus < 0 ? bonus : ''} = ${result}: ${String(op.text)}`;
+      }
+      return `rolled ${result}: ${String(op.text)}`;
+    }
     case 'report': return typeof op.text === 'string' ? op.text : undefined;
     default: return undefined;
   }

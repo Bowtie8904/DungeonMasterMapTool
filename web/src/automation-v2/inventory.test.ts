@@ -197,6 +197,10 @@ describe('v1 inventory vocabulary', () => {
     expect(everyMapping.filter(([, mapping]) => mapping.owner === 'C').map(([key]) => key)).toEqual([]);
   });
 
+  it('has no fields left owned by task D', () => {
+    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'D').map(([key]) => key)).toEqual([]);
+  });
+
   it('assigns finished task A2 exactly the fields that convert', () => {
     const mismatched = everyMapping.filter(([, mapping]) => (mapping.owner === 'A2') !== (mapping.converts === true))
       .map(([key, mapping]) => `${key}: owner ${mapping.owner}, converts ${mapping.converts}`);
@@ -269,12 +273,12 @@ describe('inspectAutomation', () => {
     const byPath = new Map(findings.map(finding => [finding.path, finding]));
     expect(byPath.get('automation.actions[].id')?.mapping?.converts).toBe(true);
     expect(byPath.get('automation.actions[].actionRoll')?.key).toBe('ActionDef.actionRoll');
-    expect(byPath.get('automation.actions[].actionRoll')?.mapping?.converts).toBe(false);
+    expect(byPath.get('automation.actions[].actionRoll')?.mapping?.converts).toBe(true);
     expect(byPath.get('automation.actions[].steps[].op')?.key).toBe('Step.op');
     expect(byPath.get('automation.resources[].resetOn')?.mapping?.converts).toBe(true);
     expect(byPath.get('automation.bogus')?.mapping).toBeUndefined();
     expect(unconverted(findings).map(finding => finding.path).sort())
-      .toEqual(['automation.actions[].actionRoll', 'automation.bogus']);
+      .toEqual(['automation.bogus']);
     expect(owningTasks(findings)).not.toContain('A2');
   });
 });
