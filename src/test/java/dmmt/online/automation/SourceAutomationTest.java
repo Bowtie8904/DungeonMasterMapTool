@@ -1,0 +1,174 @@
+package dmmt.online.automation;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.MissingNode;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** P4: the host automation accessor ({@link SourceAutomation}). */
+class SourceAutomationTest {
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private static JsonNode json(String text) {
+        try {
+            return JSON.readTree(text);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static final JsonNode V1 = json("""
+            {"modifiers":[{"stat":"proficiency","value":1}],"reloading":{"dice":"1d6","fail":1}}""");
+
+    private static final JsonNode V2 = json("""
+            {"rules":[
+              {"id":"limits","trigger":{"type":"passive"},"steps":[
+                {"type":"counter","id":"source","max":1,"per":"rest"},
+                {"type":"resource","id":"focus","label":"Focus","initial":2,"max":{"expr":"actor.level + 1"}},
+                {"type":"state","id":"element","valueType":{"enum":["fire","ice"]},"initial":"fire"},
+                {"type":"reloading","dice":{"count":1,"sides":6},"fail":1}]},
+              {"id":"bonus","trigger":{"type":"passive"},"condition":{"expr":"actor.level >= 3"},"steps":[
+                {"type":"modify","stat":"proficiency","value":1}]},
+              {"id":"stance","label":"Take a stance","trigger":{"type":"action"},"steps":[
+                {"type":"branch","condition":true,"then":[
+                  {"type":"setMode","group":"stance","mode":"guard","effect":
+                    {"key":"guard","name":"Guard","kind":"buff","duration":"manual","stacking":"stack"}}]}]}]}""");
+
+    @Test
+    void classifiesEachSourceWithoutConverting() {
+        assertEquals(SourceAutomation.Version.NONE, SourceAutomation.of(null).version());
+        assertEquals(SourceAutomation.Version.NONE, SourceAutomation.of(MissingNode.getInstance()).version());
+        assertEquals(SourceAutomation.Version.NONE, SourceAutomation.of(json("\"text\"")).version());
+        assertEquals(SourceAutomation.Version.V1, SourceAutomation.of(json("{}")).version());
+        assertEquals(SourceAutomation.Version.V1, SourceAutomation.of(V1).version());
+        assertEquals(SourceAutomation.Version.V2, SourceAutomation.of(V2).version());
+        assertSame(V1, SourceAutomation.of(V1).v1());
+        assertEquals(SourceAutomation.Origin.STORED, SourceAutomation.of(V1).origin());
+
+        // No v1 view of a v2 source, and no v2 view of a v1 source or of a source without automation.
+        assertThrows(IllegalStateException.class, () -> SourceAutomation.of(V2).v1());
+        assertThrows(IllegalStateException.class, () -> SourceAutomation.of(null).v1());
+        assertThrows(IllegalStateException.class, () -> SourceAutomation.of(V1).validate("classes", "Feature"));
+        assertThrows(IllegalStateException.class, () -> SourceAutomation.of(V1).v2("classes", "Feature"));
+    }
+
+    @Test
+    void catalogCopyWinsAndAMigratedSourceNeverRevivesTheStoredV1Copy() {
+        SourceAutomation migrated = SourceAutomation.resolve(V2, V1);
+        assertTrue(migrated.isV2());
+        assertEquals(SourceAutomation.Origin.CATALOG, migrated.origin());
+        assertThrows(IllegalStateException.class, migrated::v1);
+
+        SourceAutomation catalogV1 = SourceAutomation.resolve(V1, V2);
+        assertTrue(catalogV1.isV1());
+        assertEquals(SourceAutomation.Origin.CATALOG, catalogV1.origin());
+
+        SourceAutomation uncatalogued = SourceAutomation.resolve(null, V1);
+        assertSame(V1, uncatalogued.v1());
+        assertEquals(SourceAutomation.Origin.STORED, uncatalogued.origin());
+        assertEquals(SourceAutomation.Version.NONE, SourceAutomation.resolve(null, MissingNode.getInstance()).version());
+    }
+
+    @Test
+    void validatesV2BeforeExposingIt() {
+        SourceAutomation.Validation valid = SourceAutomation.of(V2).validate("classes", "Stance");
+        assertTrue(valid.valid(), valid.problem());
+        assertSame(V2, valid.automation().raw());
+
+        JsonNode invalid = json("""
+                {"rules":[{"id":"a","trigger":{"type":"passive"},"steps":[{"type":"modify","stat":"nope","value":1}]}],
+                 "modifiers":[]}""");
+        SourceAutomation.Validation checked = SourceAutomation.of(invalid).validate("classes", "Broken");
+        assertFalse(checked.valid());
+        assertNull(checked.automation());
+        assertTrue(checked.problem().contains("/rules/0/steps/0/stat"), checked.problem());
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> SourceAutomation.of(invalid).v2("classes", "Broken"));
+        assertTrue(error.getMessage().startsWith("The v2 automation of Broken is invalid: "), error.getMessage());
+    }
+
+    @Test
+    void readsRulesStepsAndDeclarations() {
+        SourceAutomation.V2 automation = SourceAutomation.of(V2).v2("classes", "Stance");
+        assertEquals(List.of("limits", "bonus", "stance"), automation.rules().stream().map(SourceAutomation.Rule::id).toList());
+        assertEquals(List.of("limits", "bonus"), automation.rules("passive").stream().map(SourceAutomation.Rule::id).toList());
+        assertEquals("/rules/2", automation.rules("action").get(0).path());
+        assertEquals(List.of(), automation.rules("roll"));
+
+        List<SourceAutomation.Step> reloading = automation.steps("passive", "reloading");
+        assertEquals(1, reloading.size());
+        assertEquals("/rules/0/steps/3", reloading.get(0).path());
+        assertEquals(6, reloading.get(0).node().path("dice").path("sides").asInt());
+
+        SourceAutomation.Declarations declarations = automation.declarations();
+        // Declarations sit in unconditional passive rules; mode groups come from any rule at any depth.
+        assertEquals(List.of("focus"), automation.resources().stream().map(SourceAutomation.Declaration::id).toList());
+        assertEquals("/rules/0/steps/1", automation.resources().get(0).step().path());
+        assertEquals(List.of("source"), declarations.counters().stream().map(SourceAutomation.Declaration::id).toList());
+        assertEquals(List.of("element"), declarations.states().stream().map(SourceAutomation.Declaration::id).toList());
+        assertEquals(Set.of("stance"), declarations.modeGroups());
+    }
+
+    @Test
+    void modeGroupsAreFoundInsideForEachAndTableSteps() {
+        String effect = "{\"key\":\"k\",\"name\":\"N\",\"kind\":\"buff\",\"duration\":\"manual\",\"stacking\":\"stack\"}";
+        JsonNode nested = json("""
+                {"rules":[{"id":"shift","label":"Shift","trigger":{"type":"action"},"steps":[
+                  {"type":"selectTargets","prompt":"Who","from":"allActors","includeSelf":true,"min":1,"max":1,"as":"targets"},
+                  {"type":"forEach","collection":{"expr":"results.targets"},"item":"n","maxIterations":1,"steps":[
+                    {"type":"setMode","group":"form","mode":"bear","effect":%1$s}]},
+                  {"type":"table","dice":{"count":1,"sides":6},"outcomes":[
+                    {"min":1,"max":3,"text":"Low"},
+                    {"min":4,"text":"High","steps":[
+                      {"type":"branch","condition":true,"then":[],"else":[
+                        {"type":"setMode","group":"stance","mode":"guard","effect":%1$s}]}]}]}]}]}""".formatted(effect));
+        SourceAutomation.Validation validation = SourceAutomation.of(nested).validate("classes", "Shift");
+        assertTrue(validation.valid(), validation.problem());
+        assertEquals(List.of("form", "stance"), List.copyOf(validation.automation().declarations().modeGroups()));
+        assertEquals(List.of(), validation.automation().resources());
+    }
+
+    private static JsonNode sheet(int level) {
+        return json("""
+                {"name":"Rook","level":%d,"traits":[],"proficiency":{"on":1},"hp":{"on":0,"slots":6},
+                 "stress":{"on":0,"slots":6},"armorTrack":{"on":0,"slots":3},"hope":{"on":2,"slots":6}}""".formatted(level));
+    }
+
+    @Test
+    void evaluatesThroughTheHostSubsetWithTheSessionsDisabledActors() {
+        JsonNode sheet = sheet(3);
+        HostActor.Stats stats = new HostActor.Stats() {
+            @Override public double proficiency() { return 1; }
+            @Override public double spellcast() { return 0; }
+            @Override public double trait(String name) { return 0; }
+            @Override public double evasion() { return 10; }
+            @Override public double armorScore() { return 0; }
+            @Override public double majorThreshold() { return 0; }
+            @Override public double severeThreshold() { return 0; }
+        };
+        HostEnv env = SourceAutomation.environment(sheet, "self", stats, Set.of(), Map.of("gm", Map.of("fear", 2)));
+        SourceAutomation.V2 automation = SourceAutomation.of(V2).v2("classes", "Stance");
+        assertEquals(4.0, SourceAutomation.evaluate(automation.resources().get(0).step().node().get("max"), env));
+        assertEquals(2.0, SourceAutomation.evaluate(json("{\"expr\":\"gm.fear\"}"), env));
+        assertTrue(SourceAutomation.applies(automation.rules("passive").get(0), env));
+        assertTrue(SourceAutomation.applies(automation.rules("passive").get(1), env));
+        assertFalse(SourceAutomation.applies(automation.rules("passive").get(1),
+                SourceAutomation.environment(sheet(1), "self", stats, Set.of(), Map.of())));
+
+        EvaluationException outside = assertThrows(EvaluationException.class,
+                () -> SourceAutomation.evaluate(json("{\"expr\":\"track(actor, \\\"hope\\\")\"}"), env));
+        assertEquals("unsupported", outside.code());
+        assertThrows(NullPointerException.class, () -> SourceAutomation.environment(sheet, "self", stats, null, Map.of()));
+    }
+}
