@@ -24,9 +24,9 @@ class CharacterSheetRulesTest {
                  "effects":[{"modifiers":[{"stat":"proficiency","value":1},
                     {"stat":"proficiency","value":100,"requiresEffect":"Expired"}]}]}
                 """);
-        assertEquals(6, CharacterSheetRules.proficiencyTotal(sheet, 0));
+        assertEquals(6, CharacterSheetRules.proficiencyTotal(sheet, 0, java.util.Set.of()));
         sheet.withArray("loadout").remove(1);
-        assertEquals(4, CharacterSheetRules.proficiencyTotal(sheet, 0));
+        assertEquals(4, CharacterSheetRules.proficiencyTotal(sheet, 0, java.util.Set.of()));
     }
 
     @Test
@@ -42,10 +42,10 @@ class CharacterSheetRulesTest {
                  "effects":[{"name":"Focus","modifiers":[{"stat":"trait.Presence","value":"@tier","requiresEffect":"Focus"}]}],
                  "level":5}
                 """);
-        assertEquals(10, CharacterSheetRules.spellcastTotal(sheet, 0));
+        assertEquals(10, CharacterSheetRules.spellcastTotal(sheet, 0, java.util.Set.of()));
         sheet.withArray("effects").addObject().putObject("weapon").putObject("automation")
                 .putArray("modifiers").addObject().put("stat", "trait.Presence").put("value", 3);
-        assertEquals(12, CharacterSheetRules.spellcastTotal(sheet, 0));
+        assertEquals(12, CharacterSheetRules.spellcastTotal(sheet, 0, java.util.Set.of()));
     }
 
     @Test
@@ -57,11 +57,11 @@ class CharacterSheetRulesTest {
                     {"domain":"bone"},{"domain":"Bone"}],
                  "vault":[{"domain":"Bone"}]}
                 """);
-        assertEquals(2, CharacterSheetRules.spellcastTotal(sheet, 0));
+        assertEquals(2, CharacterSheetRules.spellcastTotal(sheet, 0, java.util.Set.of()));
         sheet.withArray("loadout").addObject().put("domain", "BONE");
-        assertEquals(3, CharacterSheetRules.spellcastTotal(sheet, 0));
+        assertEquals(3, CharacterSheetRules.spellcastTotal(sheet, 0, java.util.Set.of()));
         sheet.withArray("loadout").remove(3);
-        assertEquals(2, CharacterSheetRules.spellcastTotal(sheet, 0));
+        assertEquals(2, CharacterSheetRules.spellcastTotal(sheet, 0, java.util.Set.of()));
     }
 
     @Test
@@ -69,10 +69,10 @@ class CharacterSheetRulesTest {
         JsonNode sheet = mapper.readTree("""
                 {"loadout":[{},{},{},{},{},{}]}
                 """);
-        assertNotNull(CharacterSheetRules.problem(sheet, mapper.createObjectNode(), false, 0));
+        assertNotNull(CharacterSheetRules.problem(sheet, mapper.createObjectNode(), false, 0, java.util.Set.of()));
         ((com.fasterxml.jackson.databind.node.ObjectNode) sheet).putObject("activeArmor")
                 .putObject("automation").putArray("modifiers").addObject().put("stat", "loadoutMax").put("value", 1);
-        assertNull(CharacterSheetRules.problem(sheet, mapper.createObjectNode(), false, 0));
+        assertNull(CharacterSheetRules.problem(sheet, mapper.createObjectNode(), false, 0, java.util.Set.of()));
     }
 
     @Test
@@ -82,22 +82,22 @@ class CharacterSheetRulesTest {
                 """);
         JsonNode next = previous.deepCopy();
         ((com.fasterxml.jackson.databind.node.ObjectNode) next).put("className", "Warrior");
-        assertNotNull(CharacterSheetRules.problem(next, previous, false, 0));
+        assertNotNull(CharacterSheetRules.problem(next, previous, false, 0, java.util.Set.of()));
         ((com.fasterxml.jackson.databind.node.ObjectNode) next).put("testingCharacter", true);
-        assertNull(CharacterSheetRules.problem(next, previous, true, 0));
+        assertNull(CharacterSheetRules.problem(next, previous, true, 0, java.util.Set.of()));
         JsonNode legitimate = mapper.readTree("""
                 {"levelUps":[{"level":5,"advancements":[{"type":"multiclass"}]}]}
                 """);
-        assertNull(CharacterSheetRules.problem(legitimate, mapper.createObjectNode(), false, 0));
+        assertNull(CharacterSheetRules.problem(legitimate, mapper.createObjectNode(), false, 0, java.util.Set.of()));
         JsonNode early = mapper.readTree("""
                 {"levelUps":[{"level":2,"advancements":[{"type":"multiclass"}]}]}
                 """);
-        assertNotNull(CharacterSheetRules.problem(early, mapper.createObjectNode(), false, 0));
+        assertNotNull(CharacterSheetRules.problem(early, mapper.createObjectNode(), false, 0, java.util.Set.of()));
         JsonNode repeated = mapper.readTree("""
                 {"levelUps":[{"level":5,"advancements":[{"type":"multiclass"},{"type":"multiclass"}]}]}
                 """);
-        assertNotNull(CharacterSheetRules.problem(repeated, mapper.createObjectNode(), false, 0));
-        assertNull(CharacterSheetRules.problem(previous, previous, false, 0));
+        assertNotNull(CharacterSheetRules.problem(repeated, mapper.createObjectNode(), false, 0, java.util.Set.of()));
+        assertNull(CharacterSheetRules.problem(previous, previous, false, 0, java.util.Set.of()));
     }
 
     @Test
@@ -107,6 +107,6 @@ class CharacterSheetRulesTest {
                  "inventory":[{"qty":0,"automation":{"modifiers":[{"stat":"loadoutMax","value":-20}]}}],
                  "effects":[{"modifiers":[{"stat":"loadoutMax","value":"@tier"}]}]}
                 """);
-        assertNull(CharacterSheetRules.problem(sheet, mapper.createObjectNode(), false, 0));
+        assertNull(CharacterSheetRules.problem(sheet, mapper.createObjectNode(), false, 0, java.util.Set.of()));
     }
 }

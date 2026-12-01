@@ -91,7 +91,7 @@ class CopycatCardsTest {
         saved.putArray("loadout").addObject().put("name", "Copycat");
         CopycatCards.preserveSave(saved, previous);
         assertEquals(previous.path("loadout"), saved.path("loadout"));
-        assertEquals(3, CharacterSheetRules.spellcastTotal(saved, 0));
+        assertEquals(3, CharacterSheetRules.spellcastTotal(saved, 0, java.util.Set.of()));
         assertEquals(1, saved.path("loadout").size());
     }
 

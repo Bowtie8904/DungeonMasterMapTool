@@ -723,7 +723,7 @@ class OnlineSessionServerTest {
         assertEquals(200, response.statusCode(), response.body());
         JsonNode horror = dmMessages.stream().filter(m -> m.path("source").asText().contains("featureAction:card:Summon Horror:use"))
                 .findFirst().orElseThrow();
-        int count = CharacterSheetRules.spellcastTotal(sheet, campaign.getFear());
+        int count = CharacterSheetRules.spellcastTotal(sheet, campaign);
         assertEquals(count + "d8+1", horror.path("expression").asText());
         assertEquals(count, horror.path("rolls").size());
         assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "dread")).path("stress").path("on").asInt());

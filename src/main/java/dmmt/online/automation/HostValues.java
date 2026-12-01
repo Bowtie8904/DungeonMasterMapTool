@@ -139,7 +139,10 @@ public final class HostValues {
         return Js.number(value);
     }
 
-    /** Plain JSON data as runtime values: numbers become doubles, objects become records. JSON null is rejected. */
+    /**
+     * Plain JSON data as runtime values: numbers become doubles, objects become records. JSON null (at any depth) is
+     * rejected with a {@code value} error, so a malformed saved value surfaces as an evaluation diagnostic.
+     */
     public static Object fromJson(JsonNode node) {
         if (node.isNumber()) return node.doubleValue();
         if (node.isTextual()) return node.textValue();
@@ -154,7 +157,7 @@ public final class HostValues {
             for (String key : Js.keys(node)) fields.put(key, fromJson(node.get(key)));
             return record(fields);
         }
-        throw new IllegalArgumentException("JSON " + Js.stringify(node) + " is not a runtime value");
+        throw new EvaluationException("value", "JSON " + Js.stringify(node) + " is not a runtime value");
     }
 
     /** {@code toJson()} from evaluate.ts for subset values: optionals become {@code {present, value?}}. */
