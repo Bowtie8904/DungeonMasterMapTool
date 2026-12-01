@@ -182,11 +182,11 @@ describe('D2-c1 sendRoll sheet parity', () => {
     expect(() => converted(action({ ...sendRoll }, { ...extra }))).toThrow(pattern);
   });
 
-  it('rejects a trigger or option sendRoll, which the host rolled in v1', () => {
+  it('rejects a trigger sendRoll, which the host rolled in v1 (a roll option sendRoll is a no-op, see d2a-disabled-rows)', () => {
     expect(() => converted({ rollTriggers: [{ id: 'a', label: 'A', on: 'action', sendRoll: { dice: '1d6', label: 'A' } }] } as unknown as Automation))
       .toThrow(/sendRoll/);
     expect(() => converted({ rollOptions: [{ id: 'a', label: 'A', roll: 'action', sendRoll: { dice: '1d6', label: 'A' } }] } as unknown as Automation))
-      .toThrow(/sendRoll/);
+      .not.toThrow();
   });
 });
 

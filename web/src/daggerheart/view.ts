@@ -2917,16 +2917,21 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       ...(s.option.traitChoices ? { traitValue: traitChoices.get(i) } : {}),
       ...(s.option.dieSizes?.length ? { dice: `1d${dieSizeChoices.get(i) ?? s.option.dieSizes[0]}`, diceByLevel: undefined, diceByFeature: undefined, diceConditions: undefined } : {}) },
   }] : []);
-  const currentTrait = () => {
+  /** The trait that replaces the roll's own: a v1 chooseTrait option's choice, else the first selected v2 option's `rollTrait`. */
+  const chosenRollTrait = (): TraitName | undefined => {
     const index = options.findIndex((s, i) => checked.has(i) && s.option.chooseTrait);
-    return index >= 0 ? traitContributions(c, traitChoices.get(index)!) : trait;
+    return index >= 0 ? traitChoices.get(index) : v2Panel?.rollTrait() as TraitName | undefined;
+  };
+  const currentTrait = () => {
+    const chosen = chosenRollTrait();
+    return chosen ? traitContributions(c, chosen) : trait;
   };
   const effectiveTargets = () => {
-    const index = options.findIndex((s, i) => checked.has(i) && s.option.chooseTrait);
-    return index < 0 ? currentTargets() : [...currentTargets().filter(t => !t.startsWith('trait:')), `trait:${traitChoices.get(index)}`];
+    const chosen = chosenRollTrait();
+    return !chosen ? currentTargets() : [...currentTargets().filter(t => !t.startsWith('trait:')), `trait:${chosen}`];
   };
   const currentMod = () => currentTrait().reduce((n, s) => n + Number(s.expression), 0);
-  const combined = () => selectedRollBonus(c, selected().some(s => s.option.chooseTrait)
+  const combined = () => selectedRollBonus(c, chosenRollTrait()
     ? rollBonus(c, effectiveTargets(), actionWeapon, false, v2?.rollInput?.(effectiveTargets())) : bonus, selected());
   const orderedBonus = (b: RollBonus, modern: readonly V2ModifierPart[] = []): RollBonus => {
     const instances = sourceInstances(c);

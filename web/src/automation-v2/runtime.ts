@@ -9,7 +9,7 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, Eff
   evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
   toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
-import { type Automation, type Dice, type Effect, type NumberValue, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
+import { TRAITS, type Automation, type Dice, type Effect, type NumberValue, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
 import { eventScope, MAX_EXPANDED_STEPS, MAX_WORKFLOW_DEPTH } from './validate';
 
@@ -269,6 +269,7 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   if (step.type === 'experienceCost' && roll !== 'before') return 'Experience cost replacement requires a before-roll trigger';
   if (step.type === 'rollOutcome' && roll !== 'after') return 'rollOutcome requires an after-roll trigger';
   if (step.type === 'rollDifficulty' && roll !== 'before') return 'rollDifficulty requires a before-roll trigger';
+  if (step.type === 'rollTrait' && roll !== 'before') return 'rollTrait requires a before-roll trigger';
   if (step.type === 'dualityDice' && (!roll || BEFORE_ROLL_DICE.has(step.operation) !== (roll === 'before')))
     return `${step.operation} is not available ${roll ? `${roll} a roll` : 'outside a roll trigger'}`;
   if (step.type === 'adjustDamage' && (trigger.type !== 'event' || trigger.event !== 'damage.before'))
@@ -622,6 +623,13 @@ class Execution {
         break;
       }
       case 'rollOutcome': this.emit({ type: 'rollOutcome', source, outcome: step.outcome }); break;
+      case 'rollTrait': {
+        const trait = this.value(frame, step.trait, `${path}/trait`);
+        if (typeof trait !== 'string' || !(TRAITS as readonly string[]).includes(trait))
+          this.fail(frame, `${path}/trait`, 'value', 'rollTrait must evaluate to a trait name');
+        this.emit({ type: 'rollTrait', source, trait });
+        break;
+      }
       case 'rollDifficulty': this.emit({ type: 'rollDifficulty', source, value: this.number(frame, step.value, `${path}/value`) }); break;
       case 'dualityDice': this.emit({ ...structuredClone(step) as unknown as Operation, source, ...number('value', step.value) }); break;
       case 'adjustDamage': this.emit({ type: 'adjustDamage', source, operation: step.operation, ...number('amount', step.amount) }); break;

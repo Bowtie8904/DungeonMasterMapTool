@@ -169,6 +169,7 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
     name: c.name,
     level: c.level,
     tier: tierOf(c.level),
+    hasSpellcast: spellcast !== undefined,
     base: { proficiency: c.proficiency.on, spellcast: spellcast ? base(spellcast) : 0, traits: traitValues(base) },
     stats,
     tracks: {

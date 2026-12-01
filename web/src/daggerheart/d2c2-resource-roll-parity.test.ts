@@ -290,9 +290,9 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
     expect(() => converted(action({ hopeDice: { sides: 6, type: 'magic' } }), category)).toThrow(/domain card or an inventory item/);
   });
 
-  it('rejects a roll option or trigger carrying resourceRoll at its original path', () => {
+  it('rejects a roll trigger carrying resourceRoll at its original path (a roll option only disables its row, see d2a-disabled-rows)', () => {
     expect(() => converted({ rollOptions: [{ id: 'o', label: 'O', roll: 'attack', resourceRoll: { resource: 'hope', sides: 6 } }] } as unknown as Automation, 'domain-cards'))
-      .toThrow(/Unsupported v1 field/);
+      .not.toThrow();
     expect(() => converted({ rollTriggers: [{ id: 't', label: 'T', on: 'attack', resourceRoll: { resource: 'hope', sides: 6 } }] } as unknown as Automation, 'domain-cards'))
       .toThrow(/Unsupported v1 field/);
   });

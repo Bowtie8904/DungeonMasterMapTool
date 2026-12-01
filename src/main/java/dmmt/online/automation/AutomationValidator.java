@@ -541,6 +541,8 @@ final class AutomationValidator {
             throw reject(path, "context", "rollOutcome requires an after-roll trigger");
         if ("rollDifficulty".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
             throw reject(path, "context", "rollDifficulty requires a before-roll trigger");
+        if ("rollTrait".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
+            throw reject(path, "context", "rollTrait requires a before-roll trigger");
         if ("dualityDice".equals(type)) {
             String operation = text(step, "operation");
             if (!"roll".equals(triggerType)) throw reject(path, "context", "dualityDice requires a roll trigger");
@@ -776,6 +778,7 @@ final class AutomationValidator {
                         throw reject(at + "/diceText", "value", "Experience refund dice and label must describe the same literal pool");
                 }
                 case "rollDifficulty" -> value(step.get("value"), at + "/value", context, NUMBER);
+                case "rollTrait" -> value(step.get("trait"), at + "/trait", context, STRING);
                 case "dualityDice" -> {
                     String operation = text(step, "operation");
                     needs(step, at, operation, "size", List.of("advantageDie", "disadvantageDie", "replaceDie", "extraDie").contains(operation));

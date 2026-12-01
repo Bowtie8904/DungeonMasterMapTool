@@ -79,60 +79,6 @@ function dualityRoll(total = 14) {
 
 describe('D2 conversion parity', () => {
   it.each([
-    ['Cruel Precision', automation(namedCatalogEntry('domain-cards.json', 'Cruel Precision')), 'traitChoices'],
-    ['Versatile Fighter', automation(namedCatalogEntry('domain-cards.json', 'Versatile Fighter')), 'chooseTrait'],
-    ['Another Trait Choice', { rollOptions: [{ id: 'choice', label: 'Choice', roll: 'damage',
-      traitChoices: ['Strength', 'Presence'] }] }, 'traitChoices'],
-    ['Another Weapon Trait', { rollOptions: [{ id: 'choice', label: 'Choice', roll: 'attack', chooseTrait: true }] }, 'chooseTrait'],
-  ])('rejects %s at the trait field until v2 passive traits reach the sheet', (name, raw, field) => {
-    try {
-      convertedSource('trait-choice', name, 'domain-cards', raw);
-      throw new Error('Expected trait selection to be rejected');
-    } catch (error) {
-      expect(error).toBeInstanceOf(CatalogValidationError);
-      expect((error as CatalogValidationError).diagnostics).toContainEqual(expect.objectContaining({
-        path: `/entries/0/automation/rollOptions/0/${field}`,
-        code: 'v1-unsupported', message: expect.stringMatching(/passive trait modifiers.*sheet totals/),
-      }));
-    }
-  });
-
-  it.each([
-    ['dieSizes', { dieSizes: [6, 8] }],
-    ['input', { input: { label: 'Amount', min: 0, max: 5, default: 1 } }],
-    ['experience', { experience: { resource: 'stress', multiplier: 2 } }],
-  ])('rejects %s alongside passive stat modifiers at the original option path', (field, selection) => {
-    for (const modifierField of ['modifiers', 'conditionalModifiers']) {
-      const auto = { [modifierField]: [{ stat: 'trait.Agility', value: 4 }],
-        rollOptions: [{ id: 'alternative', label: 'Alternative', roll: 'action', ...selection }] };
-      try {
-        convertedSource('passive-option', 'Another Passive Option', 'classes', auto);
-        throw new Error('Expected the composed option to be rejected');
-      } catch (error) {
-        expect(error).toBeInstanceOf(CatalogValidationError);
-        expect((error as CatalogValidationError).diagnostics).toContainEqual(expect.objectContaining({
-          path: `/entries/0/automation/rollOptions/0/${field}`, code: 'v1-unsupported',
-          message: expect.stringMatching(/passive stat modifiers.*sheet totals/),
-        }));
-      }
-    }
-  });
-
-  it('rejects an Experience refund alongside passive stat modifiers at its original path', () => {
-    const auto = { modifiers: [{ stat: 'trait.Agility', value: 4 }], experienceRefund: { dice: '1d6', min: 5 } };
-    try {
-      convertedSource('passive-refund', 'Another Passive Refund', 'classes', auto);
-      throw new Error('Expected the composed refund to be rejected');
-    } catch (error) {
-      expect(error).toBeInstanceOf(CatalogValidationError);
-      expect((error as CatalogValidationError).diagnostics).toContainEqual(expect.objectContaining({
-        path: '/entries/0/automation/experienceRefund', code: 'v1-unsupported',
-        message: expect.stringMatching(/passive stat modifiers.*sheet totals/),
-      }));
-    }
-  });
-
-  it.each([
     ['Adept', automation(namedCatalogEntry('classes.json', 'Adept'))],
     ['Another Specialist', { rollOptions: [{ id: 'alternative', label: 'Alternative', roll: 'duality',
       experience: { resource: 'stress', multiplier: 3 } }] }],
@@ -678,23 +624,6 @@ describe('D2 conversion parity', () => {
         .map(op => op.type)).toEqual(['rollModifier']);
     });
 
-    it.each([
-      ['an option', 'rollOptions', { id: 'late', label: 'Late', roll: 'action', value: 1, timing: 'rest' }],
-      ['an option', 'rollOptions', { id: 'late', label: 'Late', roll: 'action', value: 1, timing: 'downtime' }],
-      ['a trigger', 'rollTriggers', { id: 'late', label: 'Late', on: 'action', timing: 'rest' }],
-    ] as const)('rejects rest and downtime timing on %s because v1 blocks it', (_name, key, entry) => {
-      const c = emptyCharacter('Parity');
-      const auto = { [key]: [entry] } as unknown as V1Automation;
-      c.features.push({ source: 'Class', name: 'Late', text: '', automation: auto });
-      if (key === 'rollOptions')
-        expect(selectionBlocker(c, availableRollOptions(c, ['action']))).toBe('Choose this move in the rest dialog');
-      else expect(actionBlocker(c, 'k', auto, auto.rollTriggers![0] as never)).toBe('Choose this move in the rest dialog');
-      expect(() => convertedSource('late', 'Late', 'classes', { [key]: [entry] })).toThrow(CatalogValidationError);
-      try { convertedSource('late', 'Late', 'classes', { [key]: [entry] }); } catch (error) {
-        expect((error as CatalogValidationError).diagnostics[0].path).toMatch(/\/timing$/);
-      }
-    });
-
     it('converts the inert selectAmount (min 0), confirm and non-Spellcast actionRoll on options as proven v1 no-ops', async () => {
       const inert = { selectAmount: { resource: 'hope', label: 'Hope', min: 0 }, confirm: 'Really?',
         actionRoll: { trait: 'Instinct', attack: true } };
@@ -728,20 +657,6 @@ describe('D2 conversion parity', () => {
         } as never }, converted, 'option-inert', optionEvent));
         expect(events).toEqual([]);
         expect(result.operations.map(op => op.type)).toEqual(['rollModifier']);
-      }
-    });
-
-    it.each([
-      ['selectAmount above zero', { selectAmount: { resource: 'hope', label: 'Hope' } }, 'Not enough hope', /selectAmount\/min/],
-      ['a Spellcast actionRoll', { actionRoll: { trait: 'spellcast' } }, 'No Spellcast trait is available', /actionRoll\/trait/],
-    ])('rejects %s because v1 disables the option row', (_name, fields, blocker, message) => {
-      const c = emptyCharacter('Parity');
-      c.hope.on = 0;
-      const auto = { rollOptions: [{ id: 'blocked', label: 'Blocked', roll: 'action', value: 1, ...fields }] } as unknown as V1Automation;
-      c.features.push({ source: 'Class', name: 'Blocked', text: '', automation: auto });
-      expect(actionBlocker(c, 'k', auto, auto.rollOptions![0])).toBe(blocker);
-      try { convertedSource('blocked', 'Blocked', 'classes', auto as unknown as Record<string, unknown>); expect.unreachable(); } catch (error) {
-        expect((error as CatalogValidationError).diagnostics[0].path).toMatch(message);
       }
     });
 

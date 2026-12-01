@@ -208,7 +208,7 @@ public final class Expressions {
     }
 
     private static final Map<String, ValueType> SHAPES = Map.of(
-            "actor", object("id", STRING, "name", STRING, "level", NUMBER, "tier", NUMBER,
+            "actor", object("id", STRING, "name", STRING, "level", NUMBER, "tier", NUMBER, "hasSpellcast", BOOLEAN,
                     "base", object("proficiency", NUMBER, "spellcast", NUMBER, "traits", TRAITS),
                     "stats", object("proficiency", NUMBER, "spellcast", NUMBER, "evasion", NUMBER, "armorScore", NUMBER,
                             "majorThreshold", NUMBER, "severeThreshold", NUMBER, "traits", TRAITS),

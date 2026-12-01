@@ -526,80 +526,74 @@ describe('D2 real sheet and dialog parity', () => {
     expect(rows[0]).toContain('Uses up 1 Another Tonic (2 left); required');
   });
 
-  it('rejects inline trait conversion rather than losing passive trait modifiers', async () => {
-    const auto: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }], rollOptions: [
-      { id: 'choice', label: 'Choice', roll: 'action', traitChoices: ['Finesse', 'Agility'] },
-    ] };
+  /** Opens the roll dialog of the first trait, ticks every option row and Experience, and plays the roll: what the player sees and sends. */
+  async function playTrait(c: ReturnType<typeof emptyCharacter>, experience: boolean) {
     const { body } = installFakeDom();
-    const c = character(auto, 1);
+    expect(syncAutomationState(c)).toBeUndefined();
     const ui = render(c);
     await settle();
     await ui.root.querySelector('div.trait')!.click();
     await settle();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-    const row = dialog.querySelector('div.dh-roll-option-row')!;
-    expect(row.querySelector('select')!.value).toBe('Agility');
-    await row.querySelector('input[type="checkbox"]')!.toggle(true);
+    if (experience) { const select = dialog.querySelector('select')!; select.value = '0'; await select.dispatch('change'); }
+    for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) {
+      const box = row.querySelector('input[type="checkbox"]')!;
+      if (!box.checked && !box.disabled) await box.toggle(true);
+    }
     await settle();
-    expect(dialog.text()).toContain('Modifier +8');
-    expect(() => converted(auto)).toThrow(/passive trait modifiers.*sheet totals/);
+    const preview = dialog.querySelectorAll('div.muted').find(node => node.text().startsWith('Modifier'))?.text();
+    const send = dialog.buttons('Roll to chat')[0];
+    const blocked = send.disabled ? dialog.querySelector('div.error')?.text() : undefined;
+    if (!blocked) { await send.click(); await settle(); }
+    return { preview, blocked, rows: dialog.querySelectorAll('div.dh-roll-option-row').map(row => row.text()),
+      request: ui.rolls[0] && { expression: ui.rolls[0].expression, contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression, part.notes]) } };
+  }
+
+  it('matches the trait selector with the same-source and cross-source passive trait modifiers a v2 source adds', async () => {
+    const choice = { id: 'choice', label: 'Choice', roll: 'action' as const, traitChoices: ['Finesse', 'Agility'] as Array<'Finesse' | 'Agility'> };
+    const modifier: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }] };
+    for (const layout of ['same', 'other'] as const) {
+      const transcripts: unknown[] = [];
+      for (const version of [1, 2] as const) {
+        const auto: Automation = layout === 'same' ? { ...modifier, rollOptions: [choice] } : { rollOptions: [choice] };
+        const c = character(auto, version);
+        if (layout === 'other') c.features.push({ source: 'Class', name: 'Another Modifier', text: '',
+          automation: version === 1 ? modifier : converted(modifier) });
+        const played = await playTrait(c, false);
+        expect(played.blocked).toBeUndefined();
+        expect(played.preview).toContain('Modifier +8');
+        transcripts.push(played);
+      }
+      expect(transcripts[1]).toEqual(transcripts[0]);
+    }
   });
 
   it.each([
-    ['die sizes', { rollOptions: [{ id: 'choice', label: 'Choice', roll: 'action', dieSizes: [6, 8] }] }],
+    ['die sizes', { rollOptions: [{ id: 'choice', label: 'Choice', roll: 'action', dieSizes: [6, 8] }] }, false],
     ['numeric input', { rollOptions: [{ id: 'choice', label: 'Choice', roll: 'action',
-      input: { label: 'Amount', min: 0, max: 5, default: 1 } }] }],
-    ['Experience replacement', { rollOptions: [{ id: 'choice', label: 'Choice', roll: 'action',
-      experience: { resource: 'stress', multiplier: 2 } }] }],
-    ['Experience refund', { experienceRefund: { dice: '1d6', min: 5 } }],
-  ])('does not convert %s with same-source passive sheet stats', async (_label, fields) => {
-    const auto = { modifiers: [{ stat: 'trait.Agility', value: 4 }], ...fields } as Automation;
-    const { body } = installFakeDom();
-    const c = character(auto, 1);
-    const ui = render(c);
-    await settle();
-    await ui.root.querySelector('div.trait')!.click();
-    await settle();
-    expect(body.querySelector('div.dh-rolldlg-backdrop')!.text()).toContain('Modifier +4');
-    expect(() => converted(auto)).toThrow(/passive stat modifiers.*sheet totals/);
-  });
-
-  it.each([
-    ['die sizes', { rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, false],
-    ['numeric input', { rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action',
       input: { label: 'Amount', min: 0, max: 5, default: 1 } }] }, false],
-    ['Experience replacement', { rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action',
+    ['Experience replacement', { rollOptions: [{ id: 'choice', label: 'Choice', roll: 'action',
       experience: { resource: 'stress', multiplier: 2 } }] }, true],
     ['Experience refund', { experienceRefund: { dice: '1d6', min: 5 } }, true],
-  ])('blocks %s with another v2 source whose passive stats are not folded', async (_label, fields, experience) => {
+  ])('matches %s alongside same-source and cross-source passive sheet stats', async (_label, fields, experience) => {
     const modifier: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }] };
-    for (const version of [1, 2] as const) {
-      const { body } = installFakeDom();
-      const c = character(fields as Automation, version);
-      c.features.push({ source: 'Class', name: 'Another Modifier', text: '',
-        automation: version === 1 ? modifier : converted(modifier) });
-      c.experiences = [{ name: 'Trail', mod: 2 }];
-      expect(syncAutomationState(c)).toBeUndefined();
-      const ui = render(c);
-      await settle();
-      await ui.root.querySelector('div.trait')!.click();
-      await settle();
-      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-      if (experience) {
-        const select = dialog.querySelector('select')!;
-        select.value = '0'; await select.dispatch('change');
-      }
-      const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Ward'));
-      if (row) await row.querySelector('input[type="checkbox"]')!.toggle(true);
-      await settle();
-      if (version === 1) {
-        expect(dialog.text()).toContain('Modifier +');
-        expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
-      } else {
-        expect(dialog.text()).toContain('v2 passive stat modifiers until they are included in sheet totals');
-        expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
-        expect(ui.rolls).toEqual([]);
-        expect(ui.commit).not.toHaveBeenCalled();
+    for (const layout of ['same', 'other'] as const) {
+      for (const random of [0, 0.9]) {
+        const transcripts: unknown[] = [];
+        for (const version of [1, 2] as const) {
+          const auto = (layout === 'same' ? { ...modifier, ...fields } : fields) as Automation;
+          const c = character(auto, version);
+          if (layout === 'other') c.features.push({ source: 'Class', name: 'Another Modifier', text: '',
+            automation: version === 1 ? modifier : converted(modifier) });
+          c.experiences = [{ name: 'Trail', mod: 2 }];
+          vi.spyOn(Math, 'random').mockReturnValue(random);
+          const played = await playTrait(c, experience);
+          vi.restoreAllMocks();
+          expect(played.blocked).toBeUndefined();
+          expect(played.preview).toContain('Modifier +');
+          transcripts.push({ ...played, resources: [c.hope.on, c.stress.on] });
+        }
+        expect(transcripts[1]).toEqual(transcripts[0]);
       }
     }
   });
@@ -625,45 +619,55 @@ describe('D2 real sheet and dialog parity', () => {
     expect(transcripts).toEqual(['Modifier +4; extra dice 1d6', 'Modifier +4; extra dice 1d6']);
   });
 
-  it('rechecks newly added passive stats before staging a converted option', async () => {
-    const { body } = installFakeDom();
-    const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, 2);
-    const ui = render(c);
-    await settle();
-    await ui.root.querySelector('div.trait')!.click();
-    await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-    await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
-    await settle();
-    expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
-    c.features.push({ source: 'Class', name: 'Another Modifier', text: '',
-      automation: converted({ modifiers: [{ stat: 'trait.Agility', value: 4 }] }) });
-    expect(syncAutomationState(c)).toBeUndefined();
-    await dialog.buttons('Roll to chat')[0].click();
-    await settle();
-    expect(dialog.text()).toContain('v2 passive stat modifiers until they are included in sheet totals');
-    expect(ui.rolls).toEqual([]);
-    expect(ui.commit).not.toHaveBeenCalled();
+  it('folds a passive modifier added after the dialog opened into the staged roll, as v1 does', async () => {
+    const transcripts: unknown[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const modifier: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }] };
+      const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, version);
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
+      c.features.push({ source: 'Class', name: 'Another Modifier', text: '', automation: version === 1 ? modifier : converted(modifier) });
+      expect(syncAutomationState(c)).toBeUndefined();
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(ui.rolls).toHaveLength(1);
+      transcripts.push({ expression: ui.rolls[0].expression, contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression]) });
+    }
+    expect(transcripts[1]).toEqual(transcripts[0]);
   });
 
-  it.each([true, false])('checks nested passive modifiers according to their active condition (%s)', async active => {
-    const { body } = installFakeDom();
-    const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, 2);
-    const automation = converted({ modifiers: [{ stat: 'trait.Agility', value: 4 }] });
-    const rules = (automation as unknown as { rules: Rule[] }).rules;
-    const passive = rules.find(rule => rule.steps.some(step => step.type === 'modify'))!;
-    passive.steps = [{ type: 'branch', condition: active, then: passive.steps }];
-    c.features.push({ source: 'Class', name: 'Another Nested Modifier', text: '', automation });
-    expect(syncAutomationState(c)).toBeUndefined();
-    const ui = render(c);
-    await settle();
-    await ui.root.querySelector('div.trait')!.click();
-    await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-    await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
-    await settle();
-    expect(dialog.buttons('Roll to chat')[0].disabled).toBe(active);
-    if (active) expect(dialog.text()).toContain('v2 passive stat modifiers until they are included in sheet totals');
+  it.each([true, false])('applies nested passive modifiers only while their condition holds (%s)', async active => {
+    const modifier: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }] };
+    const previews: string[] = [];
+    for (const version of [1, 2] as const) {
+      const { body } = installFakeDom();
+      const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, version);
+      if (version === 1) { if (active) c.features.push({ source: 'Class', name: 'Another Nested Modifier', text: '', automation: modifier }); }
+      else {
+        const automation = converted(modifier);
+        const passive = (automation as unknown as { rules: Rule[] }).rules.find(rule => rule.steps.some(step => step.type === 'modify'))!;
+        passive.steps = [{ type: 'branch', condition: active, then: passive.steps }];
+        c.features.push({ source: 'Class', name: 'Another Nested Modifier', text: '', automation });
+      }
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
+      previews.push(dialog.querySelectorAll('div.muted').find(node => node.text().startsWith('Modifier'))!.text());
+    }
+    expect(previews).toEqual(previews.map(() => `Modifier ${active ? '+4' : '+0'}; extra dice 1d6`));
   });
 
   it('does not block a converted option for passive modifiers on vaulted cards or empty inventory', async () => {
@@ -690,8 +694,9 @@ describe('D2 real sheet and dialog parity', () => {
     expect(transcripts).toEqual(['Modifier +0; extra dice 1d6', 'Modifier +0; extra dice 1d6']);
   });
 
-  it('blocks converted options when an active effect contains a v2 passive modifier', async () => {
+  it('folds an active effect that carries a v2 passive modifier into a converted option, as v1 does', async () => {
     const modifier: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }] };
+    const previews: string[] = [];
     for (const version of [1, 2] as const) {
       const { body } = installFakeDom();
       const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, version);
@@ -706,10 +711,10 @@ describe('D2 real sheet and dialog parity', () => {
       const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
       await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
       await settle();
-      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(version === 2);
-      if (version === 1) expect(dialog.text()).toContain('Modifier +4; extra dice 1d6');
-      else expect(dialog.text()).toContain('v2 passive stat modifiers until they are included in sheet totals');
+      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
+      previews.push(dialog.querySelectorAll('div.muted').find(node => node.text().startsWith('Modifier'))!.text());
     }
+    expect(previews).toEqual(['Modifier +4; extra dice 1d6', 'Modifier +4; extra dice 1d6']);
   });
 
   it.each([undefined, 8, 21, 1.5])('matches attack-Fear input initialization for %s', async fear => {

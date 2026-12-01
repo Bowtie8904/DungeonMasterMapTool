@@ -148,7 +148,7 @@ export const ROLL_RESULT: ValueType = { object: {
 } };
 const SHAPES: Readonly<Record<string, ValueType>> = {
   actor: { object: {
-    id: 'string', name: 'string', level: 'number', tier: 'number',
+    id: 'string', name: 'string', level: 'number', tier: 'number', hasSpellcast: 'boolean',
     base: { object: { proficiency: 'number', spellcast: 'number', traits } },
     stats: { object: { proficiency: 'number', spellcast: 'number', evasion: 'number', armorScore: 'number',
       majorThreshold: 'number', severeThreshold: 'number', traits } },

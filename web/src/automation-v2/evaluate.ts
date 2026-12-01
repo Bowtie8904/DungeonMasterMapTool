@@ -62,6 +62,8 @@ export interface ActorSnapshot {
   name: string;
   level: number;
   tier: number;
+  /** The character has a Spellcast trait (its total may be 0). Absent reads as false. */
+  hasSpellcast?: boolean;
   base: { proficiency: number; spellcast: number; traits: Record<Trait, number> };
   stats: { proficiency: number; spellcast: number; evasion: number; armorScore: number; majorThreshold: number;
     severeThreshold: number; traits: Record<Trait, number> };
@@ -133,7 +135,7 @@ function lazyFields(fields: Record<string, () => RuntimeValue>): RuntimeRecord {
 export function actorRecord(actor: ActorSnapshot): RuntimeRecord {
   const stats = actor.stats;
   return record({
-    id: actor.id, name: actor.name, level: actor.level, tier: actor.tier,
+    id: actor.id, name: actor.name, level: actor.level, tier: actor.tier, hasSpellcast: actor.hasSpellcast ?? false,
     base: record({ proficiency: actor.base.proficiency, spellcast: actor.base.spellcast, traits: traitRecord(actor.base.traits) }),
     stats: lazyFields({ proficiency: () => stats.proficiency, spellcast: () => stats.spellcast, evasion: () => stats.evasion,
       armorScore: () => stats.armorScore, majorThreshold: () => stats.majorThreshold, severeThreshold: () => stats.severeThreshold,

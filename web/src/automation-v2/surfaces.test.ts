@@ -60,7 +60,7 @@ async function completed(ctx: RuntimeContext, src: RuntimeSource, rule: string, 
 
 describe('v2 surfaces: commit runs', () => {
   it('moves every folded roll operation out of the committed result and keeps the full report', async () => {
-    expect([...FOLDED_OPERATIONS].sort()).toEqual(['damageRules', 'dualityDice', 'experienceCost', 'outgoingDamage', 'requestChatRoll', 'requestDamage', 'rollDifficulty', 'rollModifier', 'rollOutcome']);
+    expect([...FOLDED_OPERATIONS].sort()).toEqual(['damageRules', 'dualityDice', 'experienceCost', 'outgoingDamage', 'requestChatRoll', 'requestDamage', 'rollDifficulty', 'rollModifier', 'rollOutcome', 'rollTrait']);
     const rule = before('boost', [spendHope, { type: 'rollModifier', value: 2 }, { type: 'rollDifficulty', value: 14 },
       { type: 'dualityDice', operation: 'advantage' }]);
     const src = source({ rules: [rule] });

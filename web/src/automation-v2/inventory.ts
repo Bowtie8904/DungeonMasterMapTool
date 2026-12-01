@@ -293,9 +293,9 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollOption.dieSizes': d2(p(true, 'step:choose + step:rollModifier', 'A2', 'Inline selection replaces the final dice after quantity and conditional dice, including the first-size row fallback. Same-source passive stat modifiers reject; active v2 passive stat modifiers on other sources block the roll until sheet totals include them.')),
   'RollOption.expendOn': p(false, 'trigger:roll + step:branch + step:resource', 'G2', 'Emptying the resource after a host-resolved die face requires an atomic resource commit; G owns it.'),
   'RollOption.deathrun': h(false, MULTI_DICE, 'H'),
-  'RollOption.traitChoices': p(false, 'step:choose + step:rollModifier', 'D', 'V2 passive trait modifiers are not folded into sheet totals; default selection and damage bonuses can differ from v1.'),
+  'RollOption.traitChoices': d2(p(true, 'step:choose + step:rollModifier', 'A2', 'An inline "Damage bonus trait" select lists the allowed traits with their totals ("Finesse (+2)"), defaults to the highest total (the first listed trait wins a tie) and adds the chosen total as the option value. Totals include v1 and v2 passive modifiers. Rejects beside chooseTrait, resourceMultiplier or effectValue, which v1 resolves differently.')),
   'RollOption.requiresRollOutcome': p(false, 'rule.condition + expr:event', 'G2', 'Eligibility depends on the just-posted attack outcome and requires the G2 posted-roll event contract.'),
-  'RollOption.chooseTrait': p(false, 'step:choose + step:rollModifier', 'D', 'V2 passive trait modifiers are not folded into sheet totals; default selection, weapon-trait previews and rolls can differ from v1.'),
+  'RollOption.chooseTrait': d2(p(true, 'step:choose + step:rollTrait', 'A2', `An inline "Weapon trait" select lists all six traits with their totals and defaults to the highest. The selected trait replaces the weapon attack roll's trait (rollTrait): the roll dialog swaps the trait contribution and recomputes the roll bonus for the chosen trait, as v1 does; the posted roll keeps its original trait tag. Offered on a weapon attack only.`)),
   'RollOption.maximizeDie': d2(p(true, 'step:outgoingDamage', 'D', 'The roll dialog lists the dice of the damage expression it is building in a Damage die control on the row; the chosen die is replaced by its maximum before sending. Offered on damage rolls with a weapon only, and blocked like v1 when no die remains or the host cannot keep zero dice.')),
   'RollOption.linkedDamageTrait': d2(p(true, 'step:outgoingDamage + expr:actor', 'D', 'An attack (or any other duality roll) carries the summed multiplier times the trait total as the linkedDamage:N source tag that its chat card hands to the damage dialog; v1 ignores it on a damage roll.')),
   'RollOption.linkedDamageMultiplier': d2(p(true, 'step:outgoingDamage + expr:actor', 'D', 'Scaled by the chosen quantity like v1 (the multiplier defaults to 2); v1 reads it only beside linkedDamageTrait, so it rejects alone.')),
@@ -623,12 +623,12 @@ const INHERITED_ACTION_NOTES: Record<string, Record<string, string>> = {
   RollOption: {
     table: 'v1 rolls the table once after a successful send; v2 must roll it inside the post-send commit path (F1) and reveal nothing before the send. The staged implementation and replay in v2-sheet.ts remain but are unreachable until F1.',
     costConditions: 'Delivered by D2: v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled; the converted spends snapshot the conditioned amounts and the roll row keeps previewing the base cost through spend.preview.',
-    selectAmount: 'Partly delivered by D2: only sheet action buttons open the amount dialog, but actionBlocker disables the option row while the resource is below min (default 1). min 0 or lower converts as a proven no-op; the default and every min above 0 reject, because v2 hides rows instead of disabling them. Converts fully once D2-a adds a disabled-row presentation with a blocker message.',
+    selectAmount: `Delivered by D2: only sheet action buttons open the amount dialog, but actionBlocker disables the option row while the resource is below min (default 1) with "Not enough <resource>". A min above 0 converts to a leading \`require\` step on the resource, so the row is shown disabled with that message; min 0 or lower is a no-op.`,
     confirm: 'Documented no-op delivered by D2: only sheet action buttons confirm, so v1 ignores it on a roll option and the conversion adds no confirmation.',
-    resourceRoll: 'v1 never rolls it from a roll option, but actionBlocker disables the option row ("Not enough <resource>") while that resource is empty; v2 would hide the row. Converts once D2-a adds a disabled-row presentation with a blocker message.',
+    resourceRoll: `Delivered by D2: v1 never rolls it from a roll option, but actionBlocker disables the option row ("Not enough <resource>") while that resource is empty. The option converts to a leading \`require\` step on the resource, so the row is shown disabled with that message. A beside selectAmount uses the selectAmount resource and minimum, as v1 does.`,
     hopeDice: 'Documented no-op delivered by D2: only the sheet action button reads hopeDice (no blocker or option path does), so v1 ignores it on a roll option.',
-    sendRoll: 'v1 runs the sendRoll of a roll option only through the host path (OnlineSessionServer), which posts the chat roll; the browser has no such path to convert until the host reads are ported (task R).',
-    actionRoll: 'Partly delivered by D2: only sheet action buttons request a roll, but actionBlocker disables a Spellcast actionRoll row while no Spellcast trait exists. Other traits convert as a proven no-op; Spellcast rejects, because v2 hides rows instead of disabling them. Converts fully once D2-a adds a disabled-row presentation with a blocker message.',
+    sendRoll: `Delivered by D2 as a documented no-op: neither the sheet nor the host reads a roll option's sendRoll (the host resolves sendRoll only from sheet actions and roll triggers). v1 only reads it in actionBlocker, which disables the row with "Requires a positive Spellcast trait to roll dice" while dice using @spellcast have no positive Spellcast value; that converts to a leading \`require\` step.`,
+    actionRoll: `Delivered by D2: only sheet action buttons request a roll, but actionBlocker disables a Spellcast actionRoll row while no Spellcast trait exists ("No Spellcast trait is available"). That converts to a leading \`require\` step on \`actor.hasSpellcast\`; other traits are a no-op.`,
   },
   RollTrigger: {
     table: 'v1 runs it when a chat roll trigger is used against a posted roll; needs G2 host-authoritative after-roll transactions and per-roll claims.',
@@ -656,31 +656,30 @@ export const OVERRIDES: Readonly<Record<string, FieldMapping>> = (() => {
       else if (key === 'keepItem') result[`${type}.${key}`] = { ...INVENTORY[`ActionDef.${key}`], converts: false, owner: 'G2', note: HOST_ITEM };
       else if (key === 'chatOnly') result[`${type}.${key}`] = d2({ ...INVENTORY[`ActionDef.${key}`], converts: true, owner: 'A2',
         note: 'Delivered by D2: v1 filters chat-only entries only from sheet action buttons, so the flag is a documented no-op on roll options and triggers.' });
-      else result[`${type}.${key}`] = { ...withoutAttribution(INVENTORY[`ActionDef.${key}`]), converts: false, owner: 'D',
-        note: 'Partly delivered by D2: timing "action" (the default) converts as a no-op. v1 blocks a roll option or trigger with downtime or rest timing ("Choose this move in the rest dialog") by disabling the row, and v2 would hide it, so those forms reject until D2-a adds a disabled-row presentation with a blocker message.' };
+      else result[`${type}.${key}`] = d2({ ...INVENTORY[`ActionDef.${key}`], converts: true, owner: 'A2',
+        note: 'Delivered by D2: timing "action" (the default) is a no-op. v1 disables a roll option or trigger with downtime or rest timing with "Choose this move in the rest dialog"; v2 converts it to a leading `require` step that is never satisfied, so the row is shown disabled with that message.' });
     }
   for (const type of ['RollOption', 'RollTrigger'])
     for (const key of ['table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions']) {
       const inherited = withoutAttribution(INVENTORY[`ActionDef.${key}`]);
-      const partial = ['selectAmount', 'actionRoll'].includes(key);
       result[`${type}.${key}`] = type === 'RollOption' && key === 'table'
         ? { ...inherited, converts: false, owner: 'F', note: INHERITED_ACTION_NOTES[type][key] }
-        : type === 'RollOption' && partial
-        ? { ...inherited, converts: false, owner: 'D', note: INHERITED_ACTION_NOTES[type][key] }
         : type === 'RollOption'
         ? d2({ ...inherited, converts: true, owner: 'A2', note: INHERITED_ACTION_NOTES[type][key] })
         : { ...inherited, converts: false, owner: 'G2', note: INHERITED_ACTION_NOTES[type][key] };
     }
   for (const type of ['RollOption', 'RollTrigger']) {
-    const host = type === 'RollTrigger' ? 'G2' : 'D';
-    result[`${type}.resourceRoll`] = { ...withoutAttribution(INVENTORY['ActionDef.resourceRoll']), converts: false, owner: host,
-      note: INHERITED_ACTION_NOTES[type].resourceRoll };
+    const host = 'G2';
+    result[`${type}.resourceRoll`] = type === 'RollOption'
+      ? d2({ ...INVENTORY['ActionDef.resourceRoll'], converts: true, owner: 'A2', note: INHERITED_ACTION_NOTES[type].resourceRoll })
+      : { ...withoutAttribution(INVENTORY['ActionDef.resourceRoll']), converts: false, owner: host, note: INHERITED_ACTION_NOTES[type].resourceRoll };
     result[`${type}.hopeDice`] = d2({ ...withoutAttribution(INVENTORY['ActionDef.hopeDice']), converts: true, owner: 'A2',
       note: INHERITED_ACTION_NOTES[type].hopeDice });
     result[`${type}.damage`] = { ...withoutAttribution(INVENTORY['ActionDef.damage']), converts: false, owner: 'G2',
       note: 'v1 opens a roll option or trigger damage dialog from the chat card of a posted roll; G2 converts it with the chat follow-up actions.' };
-    result[`${type}.sendRoll`] = { ...withoutAttribution(INVENTORY['ActionDef.sendRoll']), converts: false, owner: host,
-      note: INHERITED_ACTION_NOTES[type].sendRoll };
+    result[`${type}.sendRoll`] = type === 'RollOption'
+      ? d2({ ...INVENTORY['ActionDef.sendRoll'], converts: true, owner: 'A2', note: INHERITED_ACTION_NOTES[type].sendRoll })
+      : { ...withoutAttribution(INVENTORY['ActionDef.sendRoll']), converts: false, owner: host, note: INHERITED_ACTION_NOTES[type].sendRoll };
   }
   for (const [key, mapping] of Object.entries(INVENTORY))
     if (key.startsWith('ActionDef.') && mapping.converts)

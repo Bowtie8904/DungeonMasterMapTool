@@ -90,7 +90,7 @@ describe('v1 inventory completeness', () => {
     expect(resolveField('RollTrigger', 'steps')?.key).toBe('ActionDef.steps');
     expect(resolveField('RollOption', 'description')?.key).toBe('RollOption.description');
     expect(resolveField('RollOption', 'noSuchField')).toBeUndefined();
-    expect(resolveField('RollOption', 'timing')?.mapping.converts).toBe(false);
+    expect(resolveField('RollOption', 'timing')?.mapping.converts).toBe(true);
     expect(resolveField('RollTrigger', 'table')?.mapping.converts).toBe(false);
   });
 });
@@ -199,10 +199,8 @@ describe('v1 inventory vocabulary', () => {
       expect(everyMapping.filter(([, mapping]) => mapping.owner === finished).map(([key]) => key), finished).toEqual([]);
   });
 
-  it('keeps unfinished generic UI work with D and names each concrete blocker', () => {
-    const remaining = everyMapping.filter(([, mapping]) => mapping.owner === 'D');
-    expect(remaining.map(([key]) => key)).toContain('RollOption.traitChoices');
-    expect(remaining.every(([, mapping]) => !mapping.converts && !!mapping.note)).toBe(true);
+  it('leaves no field owned by D2 and keeps F with its nine rows', () => {
+    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'D').map(([key]) => key)).toEqual([]);
     expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F')).toHaveLength(9);
   });
 
