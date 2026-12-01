@@ -128,7 +128,7 @@ the staged commit callback.
 |---|---|---|---|---|---|---|
 | D2-b | Item 2, effect options and counters: `EffectDef.counter`, `unique`, `die`; `RollOption.effectValue`; `Automation.effectCounters`, `classResourceOnly`. | X3 | `convert-v1.ts`, `inventory.ts`, `d2-parity.test.ts`, `v2-sheet.ts`, `surfaces.ts` | Sonnet | 1 | merged |
 | D2-d | Items 4 and 5: `RollOption.table`, `costConditions`, `timing`, `chatOnly`; `RollTrigger.timing`, `chatOnly`. Inert `RollOption.selectAmount`, `confirm` and `actionRoll` become documented no-ops, with a test proving v1 ignored them. The G-owned `RollTrigger` inherited overrides stay with G2. | X3 | `convert-v1.ts`, `inventory.ts`, `d2-parity.test.ts`, `schema.ts` | Sonnet | 1 | merged |
-| D2-c1 | Item 3, damage side: `ActionDef.damage`, `chatDamage`, `magicOnly`, `sendRoll`; `RollOption.multiplier`, `maximizeDie`, `damageDie`, `proficiency`, `secondaryWeaponDie`, `magicDamage`. | D2-d | `convert-v1.ts`, `inventory.ts`, `roll-event.ts`, `v2-sheet.ts`, `damage-view.ts` (dialog side only) | Sonnet | 2 | open |
+| D2-c1 | Item 3, damage side: `ActionDef.damage`, `chatDamage`, `magicOnly`, `sendRoll`; `RollOption.multiplier`, `maximizeDie`, `damageDie`, `proficiency`, `secondaryWeaponDie`, `magicDamage`. | D2-d | `convert-v1.ts`, `inventory.ts`, `roll-event.ts`, `v2-sheet.ts`, `damage-view.ts` (dialog side only) | Sonnet | 2 | merged |
 | D2-c2 | Item 3, resource and composition side: `ActionDef.resourceRoll`, `hopeDice`; `RollOption.allResourceDice`, `linkedDamageTrait`, `linkedDamageMultiplier`, `combo`, including composition and boundary cases with D2-c1 fields. | D2-c1 | same as D2-c1 | Sonnet | 3 | open |
 | D2-c3 | `ActionDef.damage` (split from D2-c1): a generic damage-request step and interaction, the damage dialog's cancel hooks, and the action's cost and blocker passed into the dialog. v1 logs no report for damage actions, so v2 must not either. About 35 maintained entries depend on it. | D2-c1 | `convert-v1.ts`, `inventory.ts`, `damage-view.ts`, `v2-sheet.ts` (damage side), `interactions.ts` | Sonnet | 3 | open |
 | D2-a | Item 1: `RollOption.traitChoices`, `chooseTrait`. Remove D2's cross-source passive-modifier block for inline options and Experience refunds, and convert the same-source combinations. Also add a generic v2 presentation for option and trigger rows that are shown disabled with a blocker message (v1 `actionBlocker`), and use it to convert the forms D2-d left open: `RollOption.selectAmount` with `min` above 0, Spellcast `RollOption.actionRoll`, and rest/downtime `timing` on `RollOption`/`RollTrigger`. Closes D2: no D row open, no coverage entry names D. | O2, D2-c2, D2-c3 | `convert-v1.ts`, `inventory.ts`, `v2-sheet.ts`, `surfaces.ts` | Sonnet | 4 | open |
@@ -138,7 +138,7 @@ the staged commit callback.
 | ID | Scope | Depends | Owned files | Model | Wave | Status |
 |---|---|---|---|---|---|---|
 | O1 | Fold v2 passive operations into sheet totals and breakdowns: traits, Evasion, thresholds, HP/Stress maximums, Proficiency, armor score, loadout capacity. Keep v1 stacking, condition and effect-gating semantics. Make `dispatch.ts` fold passive operations. Mixed v1/v2 parity tests. | — | `dispatch.ts`, `data.ts`/`rules.ts` derived-value code, `view.ts` breakdowns | Opus | 1 | merged |
-| O2 | Roll bonuses: roll defaults, previews and the roll dialog, plus conditional and effect-gated roll modifiers. Closes O. | O1 | `rollbuttons.ts`, `roll-source.ts`, `v2-sheet.ts` (roll dialog), `dispatch.ts` | Sonnet | 2 | open |
+| O2 | Roll bonuses: roll defaults, previews and the roll dialog, plus conditional and effect-gated roll modifiers. Closes O. | O1 | `rollbuttons.ts`, `roll-source.ts`, `v2-sheet.ts` (roll dialog), `dispatch.ts` | Sonnet | 2 | merged |
 
 ### P: Java host v2 foundation
 
@@ -285,6 +285,12 @@ brief includes the items it owns.
 | O1 | v2 passive `modify`/`grant` values must be whole numbers (visible rejection), but v1 `modifierValue` passes a fractional `markedHpMultiplier` or `evalValue` through unrounded. No maintained data does this today. Confirm the end-to-end parity or decide the rounding explicitly. | R1 |
 | D2-b | Effect stacking is derived from the v1 action shape (`hostRun`: `target`, `check`, or `chatBenefits` without `actionRoll`). Host-run shapes are still rejected, so the host-path stacking is only unit-tested. Whichever subtask first converts one of those action shapes must add end-to-end tests for host-path stacking and an explicit rejection for an effect reachable by both paths. | F3 (`check`), G3b (`chatBenefits`), G3e (`target`) |
 | D2-d | The JSON Schema cannot express where `spend.preview` is allowed; `validate.ts` enforces it, and the Java validator must match (P1 conformance fixtures). | P1 |
+| O1, O2 | Feature-action duality rolls now give the first roll bonus the feature weapon, which the dialog's recompute already used. For a pure-v1 character this only changes the first bonus of a weapon-gated modifier when a weapon shares the feature's name. Accepted as a consistency fix. | (none, recorded) |
+| O2 | The v1 dice preview line shows a raw `d4` where converted v2 shows `1d4` (`view.ts` "extra dice" line). Cosmetic, before the send only. | R1 (document or align) |
+| O2 | Tests for invalid dice sides and non-numeric roll-modifier values are missing (the code reports both as problems). | D2-a |
+| D2-c1 | `SEND_ROLL_PREEMPTED_BY` lacks `helpAlly` and `splendorAction`, which v1 returns on before `sendRoll`. Both are rejected as unknown fields today. Add them to the list when converting those fields. | K1 (`helpAlly`), K3 (`splendorAction`) |
+| D2-c1 | On the half-Proficiency weapon-damage path the client sends `weaponDamage.maximizeDie` (and v2 Proficiency/multiplier) for v2 options, but the host only honours v1 options and would reject with "options changed". | R2 |
+| D2-c1 | `maximizedDie()` returns `NaN` if the dialog has a weapon but the v2 panel was built without `input.weapon`. Also confirm the `/kh0/` to `/kh0/` blocker change is intended. | D2-c3 |
 
 ## Contract changes
 
