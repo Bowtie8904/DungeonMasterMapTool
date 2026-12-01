@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 158 convert today, 338 do not (owners: B, D, F, G, H, I, J, K, L).
+Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 158 convert today, 338 do not (owners: D, F, G, H, I, J, K, L, N, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -64,7 +64,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `vitality` | primitive | step:grant | I | no | Vitality effect. |
 | `vitalityTotalChanges` | primitive | step:grant | I | no | Hit Point / Stress slot totals granted by Vitality. |
 | `onlineCondition` | core | core:token-condition | G | no | Host token status icon bound to the effect. |
-| `manualChanges` | core | core:manual-effect | B | no | Recorded sheet-edit deltas; never added as stat modifiers. |
+| `manualChanges` | core | core:manual-effect | Q | no | Recorded sheet-edit deltas; never added as stat modifiers. |
 | `rest` | primitive | step:restConfig + trigger:event + event:rest.started + event:rest.move | L | no | Rest benefits become rest.started rules; rest.move modifiers become rest.move rules. |
 | `exclusiveSource` | handler | handler:linked-grant | K | no |  |
 | `endOnMarkedHpCount` | primitive | effect.ends | G | no | Effect expiry is driven by the host hp.marked event and count; G owns the commit. |
@@ -78,9 +78,9 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `endOnMarkedHp` | primitive | effect.ends | G | no | Effect expiry is driven by the host hp.marked event; G owns the commit. |
 | `endOnDealtDamage` | primitive | effect.ends | G | no | Effect expiry is driven by the host damage.dealt event; G owns the commit. |
 | `partyDowntimeGrant` | handler | handler:party-grant | K | no |  |
-| `dicePool` | primitive | expr:state | B | no | References the pool of Automation.dicePool by id; faces persist as number-array state pool-&lt;id&gt; on the declaring source. |
+| `dicePool` | primitive | expr:state | N | no | References the pool of Automation.dicePool by id; faces persist as number-array state pool-&lt;id&gt; on the declaring source. |
 | `requiresCompanion` | handler | handler:companion-lifecycle | J | no |  |
-| `counter` | primitive | step:state + effect.automation | B | no | Persisted as effect-owned number state counter; max and maxByLevel are derived, not saved. |
+| `counter` | primitive | step:state + effect.automation | D | no | Persisted as effect-owned number state counter; max and maxByLevel are derived, not saved. |
 | `earthAuraGrant` | primitive | step:applyEffect + step:selectTargets | I | no | Druid Aura grant. |
 | `group` | primitive | effect.stacking | I | no | Druid Elemental Channel groups effects by element; that named behavior family is owned by I. |
 | `requiresEffect` | primitive | effect.ends + expr:hasEffect | G | no | Dependent effect removal follows host effect lifecycle changes; G owns the commit. |
@@ -103,8 +103,8 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `phaseMovement` | core | core:death-resolution | L | no | Spectral Form wall phasing is a host token rule. |
 | `lifeWard` | core | core:death-resolution | L | no |  |
 | `endOnSourceSevere` | primitive | effect.ends | K | no | End condition with actor source: the caster takes Severe damage. |
-| `sourceActorId` | core | core:effect-instance | B | no | Runtime provenance (expr:source); never authored. |
-| `sourceKey` | core | core:effect-instance | B | no | Runtime provenance (expr:source); never authored. |
+| `sourceActorId` | core | core:effect-instance | Q | no | Runtime provenance (expr:source); never authored. |
+| `sourceKey` | core | core:effect-instance | Q | no | Runtime provenance (expr:source); never authored. |
 | `unique` | primitive | effect.stacking + trigger:roll | D | no | D2 must expose effect-provided options and enforce one selected option per unique effect instance. |
 | `lockedHp` | handler | handler:paired-mutagen | J | no | HP cost of extra mutagen benefits; also raises the core healing floor. |
 | `die` | primitive | step:rollModifier | D | no | D2 must expose an effect-provided die as a roll-panel option, preserving consumption and source identity. |
@@ -188,7 +188,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `magicOnly` | primitive | rule.condition + expr:event | D | no | D2 must supply the selected weapon/card damage context to generic action availability. |
 | `channelRawPower` | primitive | step:applyEffect | I | no | Druid Channel: Raw Power effect. |
 | `chooseEffects` | primitive | step:choose + step:applyEffect | J | no | The selected effect definition participates in the Sorcerer/Mutagen effect workflow owned by J. |
-| `rollDicePool` | primitive | step:roll + step:setState | B | no | Rolls the persisted dice pool (Prayer Dice). |
+| `rollDicePool` | primitive | step:roll + step:setState | N | no | Rolls the persisted dice pool (Prayer Dice). |
 | `weaponRanges` | primitive | rule.condition + expr:event + expr:lower | A2 | yes | Only roll options (any selected weapon, not spell damage) and triggers (own active weapons only) read it, case-insensitively against event.roll.weaponRange; plain actions reject it as inert. |
 | `requiresCompanion` | handler | handler:companion-lifecycle | J | no |  |
 | `confirm` | primitive | rule.presentation.confirm | A2 (converted in D2) | yes |  |
@@ -314,9 +314,9 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `keepItem` | primitive | none:keep-item | G | no | (Inherited override.) Preserving or consuming an inventory item is a host-applied inventory commit owned by G. |
 | `report` | primitive | step:report | A2 | yes | (Inherited override.) |
 | `table` | primitive | step:table | D | no | (Inherited override.) v1 rolls the table when the option is applied to an outgoing roll; D2 must run it inside the requested-roll option workflow and report it in the roll panel. Not implemented; conversion rejects it. |
-| `selectAmount` | primitive | step:requestAmount + expr:results | D | no | (Inherited override.) Inert in v1 roll options (only sheet action buttons open the amount dialog); D2 keeps it an explicit rejection rather than silently dropping it. |
-| `actionRoll` | primitive | step:requestRoll | D | no | (Inherited override.) Inert in v1 roll options (only sheet action buttons request a roll); D2 keeps it an explicit rejection. |
-| `confirm` | primitive | rule.presentation.confirm | D | no | (Inherited override.) Inert in v1 roll options (only sheet action buttons confirm); D2 keeps it an explicit rejection rather than adding a confirmation v1 lacks. |
+| `selectAmount` | primitive | step:requestAmount + expr:results | D | no | (Inherited override.) Inert in v1 roll options (only sheet action buttons open the amount dialog); D2 converts it as a documented no-op (with a test proving v1 ignored it) or removes it from the maintained catalogs. |
+| `actionRoll` | primitive | step:requestRoll | D | no | (Inherited override.) Inert in v1 roll options (only sheet action buttons request a roll); D2 converts it as a documented no-op or removes it from the maintained catalogs. |
+| `confirm` | primitive | rule.presentation.confirm | D | no | (Inherited override.) Inert in v1 roll options (only sheet action buttons confirm); D2 converts it as a documented no-op without adding a confirmation v1 lacks, or removes it from the maintained catalogs. |
 | `costConditions` | primitive | step:let + step:spend + expr:actor | D | no | (Inherited override.) v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled, and the roll row still previews the base cost; D2 must model that split. Not implemented; conversion rejects it. |
 
 ## RollTrigger
@@ -337,7 +337,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `criticalOnly` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `exclusiveRollGroup` | primitive | rule.condition + expr:event | G | no | Exclusivity is persisted per host roll through feature-use state; G owns that commit. |
 | `successIfKnown` | primitive | rule.condition + expr:event | A2 | yes |  |
-| `banishDifficulty` | primitive | step:rollDifficulty + expr:state | B | no | Reads the difficulty stored on the loadout card. |
+| `banishDifficulty` | primitive | step:rollDifficulty + expr:state | N | no | Reads the difficulty stored on the loadout card. |
 | `spendHopeAmount` | primitive | step:requestAmount + step:spend | G | no | The Hope amount is selected from a posted roll and must be applied with its host claim by G2. |
 | `automatic` | primitive | trigger:roll | A2 | yes |  |
 | `failedOnly` | primitive | rule.condition + expr:event | A2 | yes |  |
@@ -395,7 +395,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `spellcastSuccessSteps` | primitive | trigger:roll + step:rollOutcome | G | no | Success steps depend on a posted spellcast result and require G2 host-authoritative trigger processing. |
 | `unarmoredBase` | core | core:unarmored-base | L | no | Inline {score,trait,thresholdsByTier}. |
 | `conditionalDamageRewards` | primitive | trigger:event + event:damage.after + step:change | L | no | Hope or Armor clear after damage under HP and Armor conditions. |
-| `banishDifficulty` | primitive | step:requestAmount + step:setState | B | no | Stores a difficulty on the loadout card. |
+| `banishDifficulty` | primitive | step:requestAmount + step:setState | N | no | Stores a difficulty on the loadout card. |
 | `spellcastDifficulty` | primitive | automation.presentation.spellcastDifficulty | A2 (converted in D2) | yes | Delivered generically by D2 (no longer deferred to G): supplies the outgoing prose Spellcast roll difficulty before sending, including nested spells; does not edit a posted roll. |
 | `automaticRestUse` | primitive | trigger:event + event:rest.started + step:use | L | no |  |
 | `automaticRestUseOnAttempt` | primitive | trigger:event + event:rest.started + step:use | L | no |  |
@@ -411,7 +411,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `classResourceOnly` | primitive | rule.presentation.cardOnly | D | no | D2 must preserve resource-only class layout without hiding eligible actions on source cards. |
 | `entity` | primitive | step:createEntity | J | no | Entity circles and summon lifecycle are the named summon behavior family owned by J. |
 | `elementChoice` | primitive | step:choose + step:setState | I | no | Druid Channel element choice. |
-| `dicePool` | primitive | step:roll + step:setState | B | no | Persisted pool of rolled dice (Prayer Dice). |
+| `dicePool` | primitive | step:roll + step:setState | N | no | Persisted pool of rolled dice (Prayer Dice). |
 | `hopeReward` | primitive | trigger:roll + step:changeFear + step:change | I | no | Slayer: reward on a roll. |
 | `companion` | handler | handler:companion-lifecycle | J | no |  |
 | `companionTraining` | handler | handler:companion-lifecycle | J | no |  |
@@ -594,7 +594,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `loadoutDomain` | primitive | rule.condition + expr:loadoutCount | L | no |  |
 | `preserveEffect` | primitive | step:spend + step:removeEffect | L | no |  |
 | `preserveAfterIncomingDamage` | primitive | step:spend + step:removeEffect | L | no |  |
-| `patronDice` | primitive | step:adjustDamage + step:resource | I | no | Warlock Patron Dice (vengeance). |
+| `patronDice` | primitive | step:adjustDamage + step:resource | L | no | Warlock Patron Dice (vengeance); a mitigation option, so L owns it with the other mitigation primitives. |
 | `companionIntercept` | handler | handler:companion-lifecycle | J | no |  |
 | `companionArmored` | handler | handler:companion-lifecycle | J | no |  |
 | `markedHpOnly` | primitive | rule.condition + expr:event | L | no |  |

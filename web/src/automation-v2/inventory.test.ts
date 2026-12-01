@@ -193,8 +193,9 @@ describe('v1 inventory vocabulary', () => {
     expect(failures).toEqual([]);
   });
 
-  it('has no fields left owned by task C', () => {
-    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'C').map(([key]) => key)).toEqual([]);
+  it('has no fields left owned by finished tasks', () => {
+    for (const finished of ['B', 'C', 'E'])
+      expect(everyMapping.filter(([, mapping]) => mapping.owner === finished).map(([key]) => key), finished).toEqual([]);
   });
 
   it('keeps unfinished generic UI work with D and names each concrete blocker', () => {

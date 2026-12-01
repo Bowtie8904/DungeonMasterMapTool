@@ -46,5 +46,7 @@ describe('maintained catalog conversion coverage', () => {
       .toBeGreaterThanOrEqual(baseline.converted);
     expect(result.unsupported.every(item => item.owners.length > 0),
       `Every unconverted entry must have a backlog owner:\n${report}`).toBe(true);
+    expect(result.unsupported.filter(item => item.owners.split(', ').includes('A2')).map(item => item.entryId),
+      `Rejections owned by the finished task A2 are converter gaps:\n${report}`).toEqual([]);
   });
 });

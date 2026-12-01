@@ -139,9 +139,12 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
         const findings = inspectAutomation(automation);
         const unsupported = findings.filter(finding => !finding.mapping || !finding.mapping.converts);
         const fields = unsupported.map(finding => finding.path);
-        const owners = owningTasks(unsupported);
+        const owners: string[] = owningTasks(unsupported);
+        // Cross-source/external resource bindings and source-tag selectors have no field of their own; task N owns them.
+        // Any other rejection without an owning field is a converter gap and is reported as A2.
+        if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-reference') && !owners.includes('N')) owners.push('N');
         legacy.push({ ...identity, status: 'legacy', automation: structuredClone(automation),
-          diagnostics: error.diagnostics, fields, owners: owners.length ? owners : ['A2'] });
+          diagnostics: error.diagnostics, fields, owners: owners.length ? owners.sort() : ['A2'] });
         sources.push({ ...identity, status: 'legacy' });
         delete source.automation;
       }

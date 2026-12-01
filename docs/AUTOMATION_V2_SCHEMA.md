@@ -711,19 +711,24 @@ The maintained-field-by-field mapping (including each remaining owner) is genera
 are listed as `A2 (converted in D2)`; this keeps the "only converting fields are A2" invariant without
 deferring work to the finished A2 task. D2 is still incomplete: every remaining `D` row (trait choices, effect options/counters, outgoing damage
 configuration such as `multiplier` and `maximizeDie`, and inherited roll-option `table`/`costConditions`)
-rejects at its original path. The coverage test loads every
+rejects at its original path. The roll-option `selectAmount`, `confirm` and `actionRoll` overrides,
+which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
+field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
 failure, and enforces a monotonic floor of **566/994** converted entries (up from the reviewed
-562/994 baseline). A conversion counts only when the whole entry's
+562/994 baseline). The 994 total (`automationEntries`) is pinned by the same test; removing or
+de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.
 
-Remaining D2 blockers include folding v2 passive trait modifiers into sheet totals for trait selection;
-effect-owned option/counter integration; outgoing feature/weapon damage requests, multiplier/maximize-die expression
-configuration and attack-to-damage selection propagation. They need generic UI/runtime contracts,
-not Brawler-specific ownership or edits to an already-posted attack. G2 retains actual posted-roll
-transactions, host claims and host-generated chat follow-ups; J retains Sorcerer/Mutagen effect-choice
-work; L owns Doomsday's scar/core-state integration. See the bounded backlog in
+Remaining D2 work: trait selection waits for task O to fold v2 passive modifiers into derived values; the other items are
+effect-owned option/counter integration (including `EffectDef.counter`), outgoing feature/weapon damage requests,
+multiplier/maximize-die expression configuration, attack-to-damage selection propagation, and inherited roll-option overrides and timing.
+They need generic UI/runtime contracts, not Brawler-specific ownership or edits to an already-posted attack. G2 retains
+posted-roll transactions, host claims and host-generated chat follow-ups; G3 the host effect/resource lifecycle;
+J Sorcerer/Mutagen effect-choice work; L2 Doomsday's scar/core-state integration. The converter's `v1-reference`
+rejections (cross-source or undeclared resource pools, external `@value` bindings and source-tag roll selectors)
+have no field of their own; the coverage test assigns them to task N. See the bounded backlog in
 [`AUTOMATION_V2.md`](AUTOMATION_V2.md).
 
 Run the focused foundation checks with `npm test -- automation-v2` in `web`.

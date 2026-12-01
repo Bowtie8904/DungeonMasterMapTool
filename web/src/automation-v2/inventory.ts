@@ -10,7 +10,7 @@
 // Inline anonymous object types (for example Automation.damage or ActionDef.selectAmount) are mapped by their parent
 // property only; their nested keys are not walked.
 
-export type Owner = 'A2' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M';
+export type Owner = 'A2' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M' | 'N' | 'Q';
 export type MapsTo = 'primitive' | 'handler' | 'core';
 export type Shape = 'object' | 'array' | 'map';
 
@@ -114,7 +114,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'EffectDef.vitality': p(false, 'step:grant', 'I', 'Vitality effect.'),
   'EffectDef.vitalityTotalChanges': p(false, 'step:grant', 'I', 'Hit Point / Stress slot totals granted by Vitality.'),
   'EffectDef.onlineCondition': c(false, 'core:token-condition', 'G', 'Host token status icon bound to the effect.'),
-  'EffectDef.manualChanges': c(false, 'core:manual-effect', 'B', 'Recorded sheet-edit deltas; never added as stat modifiers.'),
+  'EffectDef.manualChanges': c(false, 'core:manual-effect', 'Q', 'Recorded sheet-edit deltas; never added as stat modifiers.'),
   'EffectDef.rest': kid(kid(p(false, 'step:restConfig + trigger:event + event:rest.started + event:rest.move', 'L', REST_PASSIVE_NOTE), 'RestBenefit', 'array', 'passives'), 'RestMoveModifier', 'array', 'modifiers'),
   'EffectDef.exclusiveSource': h(false, LINKED, 'K'),
   'EffectDef.endOnMarkedHpCount': p(false, 'effect.ends', 'G', 'Effect expiry is driven by the host hp.marked event and count; G owns the commit.'),
@@ -128,9 +128,9 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'EffectDef.endOnMarkedHp': p(false, 'effect.ends', 'G', 'Effect expiry is driven by the host hp.marked event; G owns the commit.'),
   'EffectDef.endOnDealtDamage': p(false, 'effect.ends', 'G', 'Effect expiry is driven by the host damage.dealt event; G owns the commit.'),
   'EffectDef.partyDowntimeGrant': h(false, PARTY, 'K'),
-  'EffectDef.dicePool': p(false, 'expr:state', 'B', 'References the pool of Automation.dicePool by id; faces persist as number-array state pool-<id> on the declaring source.'),
+  'EffectDef.dicePool': p(false, 'expr:state', 'N', 'References the pool of Automation.dicePool by id; faces persist as number-array state pool-<id> on the declaring source.'),
   'EffectDef.requiresCompanion': h(false, COMPANION, 'J'),
-  'EffectDef.counter': p(false, 'step:state + effect.automation', 'B', 'Persisted as effect-owned number state counter; max and maxByLevel are derived, not saved.'),
+  'EffectDef.counter': p(false, 'step:state + effect.automation', 'D', 'Persisted as effect-owned number state counter; max and maxByLevel are derived, not saved.'),
   'EffectDef.earthAuraGrant': p(false, 'step:applyEffect + step:selectTargets', 'I', 'Druid Aura grant.'),
   'EffectDef.group': p(false, 'effect.stacking', 'I', 'Druid Elemental Channel groups effects by element; that named behavior family is owned by I.'),
   'EffectDef.requiresEffect': p(false, 'effect.ends + expr:hasEffect', 'G', 'Dependent effect removal follows host effect lifecycle changes; G owns the commit.'),
@@ -153,8 +153,8 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'EffectDef.phaseMovement': c(false, DEATH, 'L', 'Spectral Form wall phasing is a host token rule.'),
   'EffectDef.lifeWard': c(false, DEATH, 'L'),
   'EffectDef.endOnSourceSevere': p(false, 'effect.ends', 'K', 'End condition with actor source: the caster takes Severe damage.'),
-  'EffectDef.sourceActorId': c(false, 'core:effect-instance', 'B', 'Runtime provenance (expr:source); never authored.'),
-  'EffectDef.sourceKey': c(false, 'core:effect-instance', 'B', 'Runtime provenance (expr:source); never authored.'),
+  'EffectDef.sourceActorId': c(false, 'core:effect-instance', 'Q', 'Runtime provenance (expr:source); never authored.'),
+  'EffectDef.sourceKey': c(false, 'core:effect-instance', 'Q', 'Runtime provenance (expr:source); never authored.'),
   'EffectDef.unique': p(false, 'effect.stacking + trigger:roll', 'D', 'D2 must expose effect-provided options and enforce one selected option per unique effect instance.'),
   'EffectDef.lockedHp': h(false, MUTAGEN, 'J', 'HP cost of extra mutagen benefits; also raises the core healing floor.'),
   'EffectDef.die': kid(p(false, 'step:rollModifier', 'D', 'D2 must expose an effect-provided die as a roll-panel option, preserving consumption and source identity.'), 'RollOption'),
@@ -229,7 +229,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.magicOnly': p(false, 'rule.condition + expr:event', 'D', 'D2 must supply the selected weapon/card damage context to generic action availability.'),
   'ActionDef.channelRawPower': kid(p(false, 'step:applyEffect', 'I', 'Druid Channel: Raw Power effect.'), 'EffectDef'),
   'ActionDef.chooseEffects': kid(p(false, 'step:choose + step:applyEffect', 'J', 'The selected effect definition participates in the Sorcerer/Mutagen effect workflow owned by J.'), 'EffectDef', 'object', 'options[].effect'),
-  'ActionDef.rollDicePool': p(false, 'step:roll + step:setState', 'B', 'Rolls the persisted dice pool (Prayer Dice).'),
+  'ActionDef.rollDicePool': p(false, 'step:roll + step:setState', 'N', 'Rolls the persisted dice pool (Prayer Dice).'),
   'ActionDef.weaponRanges': p(true, 'rule.condition + expr:event + expr:lower', 'A2', 'Only roll options (any selected weapon, not spell damage) and triggers (own active weapons only) read it, case-insensitively against event.roll.weaponRange; plain actions reject it as inert.'),
   'ActionDef.requiresCompanion': h(false, COMPANION, 'J'),
   'ActionDef.confirm': d2(p(true, 'rule.presentation.confirm', 'A2')),
@@ -357,7 +357,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollTrigger.criticalOnly': p(true, 'rule.condition + expr:event', 'A2'),
   'RollTrigger.exclusiveRollGroup': p(false, 'rule.condition + expr:event', 'G', 'Exclusivity is persisted per host roll through feature-use state; G owns that commit.'),
   'RollTrigger.successIfKnown': p(true, 'rule.condition + expr:event', 'A2'),
-  'RollTrigger.banishDifficulty': p(false, 'step:rollDifficulty + expr:state', 'B', 'Reads the difficulty stored on the loadout card.'),
+  'RollTrigger.banishDifficulty': p(false, 'step:rollDifficulty + expr:state', 'N', 'Reads the difficulty stored on the loadout card.'),
   'RollTrigger.spendHopeAmount': p(false, 'step:requestAmount + step:spend', 'G', 'The Hope amount is selected from a posted roll and must be applied with its host claim by G2.'),
   'RollTrigger.automatic': p(true, 'trigger:roll', 'A2'),
   'RollTrigger.failedOnly': p(true, 'rule.condition + expr:event', 'A2'),
@@ -404,7 +404,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
     'Step', 'array'),
   'Automation.unarmoredBase': c(false, 'core:unarmored-base', 'L', 'Inline {score,trait,thresholdsByTier}.'),
   'Automation.conditionalDamageRewards': p(false, 'trigger:event + event:damage.after + step:change', 'L', 'Hope or Armor clear after damage under HP and Armor conditions.'),
-  'Automation.banishDifficulty': p(false, 'step:requestAmount + step:setState', 'B', 'Stores a difficulty on the loadout card.'),
+  'Automation.banishDifficulty': p(false, 'step:requestAmount + step:setState', 'N', 'Stores a difficulty on the loadout card.'),
   'Automation.spellcastDifficulty': d2(p(true, 'automation.presentation.spellcastDifficulty', 'A2', 'Delivered generically by D2 (no longer deferred to G): supplies the outgoing prose Spellcast roll difficulty before sending, including nested spells; does not edit a posted roll.')),
   'Automation.automaticRestUse': p(false, 'trigger:event + event:rest.started + step:use', 'L'),
   'Automation.automaticRestUseOnAttempt': p(false, 'trigger:event + event:rest.started + step:use', 'L'),
@@ -420,7 +420,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'Automation.classResourceOnly': p(false, 'rule.presentation.cardOnly', 'D', 'D2 must preserve resource-only class layout without hiding eligible actions on source cards.'),
   'Automation.entity': kid(p(false, 'step:createEntity', 'J', 'Entity circles and summon lifecycle are the named summon behavior family owned by J.'), 'Step', 'array', 'steps'),
   'Automation.elementChoice': p(false, 'step:choose + step:setState', 'I', 'Druid Channel element choice.'),
-  'Automation.dicePool': p(false, 'step:roll + step:setState', 'B', 'Persisted pool of rolled dice (Prayer Dice).'),
+  'Automation.dicePool': p(false, 'step:roll + step:setState', 'N', 'Persisted pool of rolled dice (Prayer Dice).'),
   'Automation.hopeReward': p(false, 'trigger:roll + step:changeFear + step:change', 'I', 'Slayer: reward on a roll.'),
   'Automation.companion': kid(h(false, COMPANION, 'J'), 'CompanionRules'),
   'Automation.companionTraining': h(false, COMPANION, 'J'),
@@ -546,7 +546,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'MitigationOption.loadoutDomain': p(false, 'rule.condition + expr:loadoutCount', 'L'),
   'MitigationOption.preserveEffect': p(false, 'step:spend + step:removeEffect', 'L'),
   'MitigationOption.preserveAfterIncomingDamage': p(false, 'step:spend + step:removeEffect', 'L'),
-  'MitigationOption.patronDice': p(false, 'step:adjustDamage + step:resource', 'I', 'Warlock Patron Dice (vengeance).'),
+  'MitigationOption.patronDice': p(false, 'step:adjustDamage + step:resource', 'L', 'Warlock Patron Dice (vengeance); a mitigation option, so L owns it with the other mitigation primitives.'),
   'MitigationOption.companionIntercept': h(false, COMPANION, 'J'),
   'MitigationOption.companionArmored': h(false, COMPANION, 'J'),
   'MitigationOption.markedHpOnly': p(false, 'rule.condition + expr:event', 'L'),
@@ -623,9 +623,9 @@ const INHERITED_ACTION_NOTES: Record<string, Record<string, string>> = {
   RollOption: {
     table: 'v1 rolls the table when the option is applied to an outgoing roll; D2 must run it inside the requested-roll option workflow and report it in the roll panel. Not implemented; conversion rejects it.',
     costConditions: 'v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled, and the roll row still previews the base cost; D2 must model that split. Not implemented; conversion rejects it.',
-    selectAmount: 'Inert in v1 roll options (only sheet action buttons open the amount dialog); D2 keeps it an explicit rejection rather than silently dropping it.',
-    confirm: 'Inert in v1 roll options (only sheet action buttons confirm); D2 keeps it an explicit rejection rather than adding a confirmation v1 lacks.',
-    actionRoll: 'Inert in v1 roll options (only sheet action buttons request a roll); D2 keeps it an explicit rejection.',
+    selectAmount: 'Inert in v1 roll options (only sheet action buttons open the amount dialog); D2 converts it as a documented no-op (with a test proving v1 ignored it) or removes it from the maintained catalogs.',
+    confirm: 'Inert in v1 roll options (only sheet action buttons confirm); D2 converts it as a documented no-op without adding a confirmation v1 lacks, or removes it from the maintained catalogs.',
+    actionRoll: 'Inert in v1 roll options (only sheet action buttons request a roll); D2 converts it as a documented no-op or removes it from the maintained catalogs.',
   },
   RollTrigger: {
     table: 'v1 runs it when a chat roll trigger is used against a posted roll; needs G2 host-authoritative after-roll transactions and per-roll claims.',
