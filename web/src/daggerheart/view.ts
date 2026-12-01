@@ -579,14 +579,16 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       // A resource roll: the dice the player paid for, a damage roll when it has a type (v1's resource-roll dialog).
       const key = sourceInstances(c).find(instance => instance.key === request.origin.source)?.legacyKey;
       const expression = `${request.count}d${request.sides}${request.bonus ? `+${request.bonus}` : ''}`;
-      const sent = await sendRoll(request.damage
+      const post = () => sendRoll(request.damage
         ? `damage,${request.damage === 'magic' ? `magicdamage${key?.startsWith('card:') ? ',spelldamage' : ''}` : 'physicaldamage'}`
         : key ?? '', undefined, rollSource)({
         label: request.damage ? damageRollLabel(request.label) : request.label, expression,
         contributions: [{ label: `${request.count} ${request.spent}`, expression }],
       });
-      if (!sent) opts.onLog?.('Not connected. The roll was not sent and nothing was spent.');
-      return sent;
+      // v1 keeps its amount dialog open with this message so the player can retry; the amount is already chosen here, so retry offers the same roll.
+      while (!await post())
+        if (!await confirmDialog('Not connected. Nothing was spent.', request.label, 'Try again')) return false;
+      return true;
     }
     const dice = request.count === 0 ? '0' : request.sides === undefined ? String(request.count)
       : `${request.count}d${request.sides}${request.keep === undefined ? '' : `kh${request.keep}`}`;

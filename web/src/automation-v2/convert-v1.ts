@@ -5,7 +5,10 @@ import { CATEGORIES, TRAITS, type Automation, type Catalog, type Category, type 
 import { requireEnvelope, validateCatalog } from './validate';
 import { validateTexts } from '../daggerheart/texts';
 
-/** Fields v1 never reads once its resource-roll dialog has taken over the button (view.ts actionButton): they are inert beside it. */
+/**
+ * Fields that cannot combine with a resource roll: v1 reads some of them before the roll's dialog (`selectAmount`, `confirm`, the `actionRoll` label and
+ * Spellcast blocker) and ignores the others, so no single v2 order reproduces them.
+ */
 const RESOURCE_ROLL_IGNORES = ['selectAmount', 'actionRoll', 'confirm', 'damage', 'sendRoll'] as const;
 
 type LegacyObject = Record<string, unknown>;
@@ -451,6 +454,13 @@ class SourceConverter {
     // that field (it is rejected as unsupported), so that exemption can never apply here and the combination stays rejected.
     if (input.timing !== undefined && oneOf(input.timing, ['action', 'downtime', 'rest'], `${path}/timing`) !== 'action')
       reject(`${path}/timing`, 'v1-unsupported', `v1 blocks a roll ${kind} with downtime or rest timing ("Choose this move in the rest dialog"); remove the field or the ${kind}`);
+    // v1 reads hopeDice only in the sheet action button, so it is a documented no-op on roll options and triggers.
+    if (input.hopeDice !== undefined) {
+      const spec = object(input.hopeDice, `${path}/hopeDice`, ['sides', 'type']);
+      const sides = numeric(spec.sides, `${path}/hopeDice/sides`);
+      if (!Number.isInteger(sides) || sides < 2 || sides > 1000) reject(`${path}/hopeDice/sides`, 'v1-dice', 'Dice require 2-1000 sides');
+      oneOf(spec.type, ['magic', 'physical'], `${path}/hopeDice/type`);
+    }
     if (kind !== 'option') return;
     if (input.confirm !== undefined) text(input.confirm, `${path}/confirm`, true);
     if (input.selectAmount !== undefined) {
@@ -748,9 +758,9 @@ class SourceConverter {
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
         'quantity', 'resourceMultiplier', 'exclusive', 'dieSizes', 'traitChoices', 'chooseTrait', 'input', 'experience', 'effectValue',
         'timing', 'chatOnly', 'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'magicOnly',
-        'proficiency', 'damageDie', 'multiplier', 'magicDamage', 'maximizeDie', 'secondaryWeaponDie',
+        'proficiency', 'damageDie', 'multiplier', 'magicDamage', 'maximizeDie', 'secondaryWeaponDie', 'hopeDice',
         'linkedDamageTrait', 'linkedDamageMultiplier', 'allResourceDice', 'combo']
-        : ['timing', 'chatOnly', 'magicOnly', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
+        : ['timing', 'chatOnly', 'magicOnly', 'hopeDice', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain'];
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
@@ -760,10 +770,10 @@ class SourceConverter {
     }
     if (kind === 'action' && isObject(value) && (value.resourceRoll !== undefined || value.hopeDice !== undefined)) {
       if (value.resourceRoll !== undefined && value.hopeDice !== undefined)
-        reject(`${path}/hopeDice`, 'v1-ambiguous', 'v1 opens the resourceRoll dialog and never reads hopeDice beside it; remove one of them');
+        reject(`${path}/hopeDice`, 'v1-ambiguous', 'v1 opens the resourceRoll dialog and ignores hopeDice beside it; remove one of them');
       const ignored = RESOURCE_ROLL_IGNORES.find(field => value[field] !== undefined);
       if (ignored)
-        reject(`${path}/${ignored}`, 'v1-ambiguous', `v1 opens the ${value.resourceRoll !== undefined ? 'resourceRoll' : 'hopeDice'} dialog instead and never reads ${ignored}; remove it`);
+        reject(`${path}/${ignored}`, 'v1-ambiguous', `v1 handles ${ignored} on its own path around the ${value.resourceRoll !== undefined ? 'resourceRoll' : 'hopeDice'} dialog (before it, or not at all), which v2 cannot reproduce in one rule; remove it`);
     }
     const input = object(value, path, [...COMMON, ...extra]);
     if (kind === 'option') for (const field of ['traitChoices', 'chooseTrait'] as const)
@@ -979,6 +989,8 @@ class SourceConverter {
             ? { value: formula(`(${expression(this.amount(input.value, `${path}/value`))}) * results.quantity`) } : {}),
           ...(selectedDice && input.dieSizes === undefined ? { dice: this.quantityDice(selectedDice, 'quantity') } : {}),
         } : {}) });
+      if (input.allResourceDice !== undefined && input.required !== undefined && flag(input.required, `${path}/required`))
+        reject(`${path}/required`, 'v1-unsupported', 'v1 keeps a required row ticked and blocks the whole roll while the pool is empty; v2 leaves a blocked row out of the roll. Remove required');
       if (input.linkedDamageMultiplier !== undefined && input.linkedDamageTrait === undefined)
         reject(`${path}/linkedDamageMultiplier`, 'v1-ambiguous', 'v1 reads linkedDamageMultiplier only beside linkedDamageTrait; remove it');
       if (input.proficiency !== undefined || input.damageDie !== undefined || input.multiplier !== undefined

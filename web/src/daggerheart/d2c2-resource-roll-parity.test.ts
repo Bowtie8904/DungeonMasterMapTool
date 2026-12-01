@@ -229,16 +229,38 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
     for (const run of [v1, v2]) expect(run.transcript).toMatchObject({ rolls: [], logs: [], net: [0, 0] });
   });
 
-  it('pays nothing when the roll cannot be sent, in either version', async () => {
-    const v1 = await play(action({ resourceRoll: { resource: 'hope', sides: 6, type: 'magic' } }), 1, { amount: '2', send: false });
-    const v2 = await play(action({ resourceRoll: { resource: 'hope', sides: 6, type: 'magic' } }), 2, { amount: '2', send: false });
-    for (const run of [v1, v2]) {
-      expect(run.transcript.net).toEqual([0, 0]);
-      expect((run.transcript.rolls as unknown[]).length).toBe(1);
-    }
-    // v1 reports inside its own dialog; v2 reports through the sheet log and keeps the sheet unchanged.
+  it('pays nothing when the roll cannot be sent, and offers the same roll again (documented difference from the open v1 dialog)', async () => {
+    const auto = action({ resourceRoll: { resource: 'hope', sides: 6, type: 'magic' } });
+    const v1 = await play(auto, 1, { amount: '2', send: false });
     expect(v1.transcript.error).toBe('Not connected. Nothing was spent.');
-    expect((v2.transcript.logs as string[][])[0][0]).toBe('Not connected. The roll was not sent and nothing was spent.');
+    expect(v1.transcript.closedAfterSend).toBe(false);
+    for (const retry of [false, true]) {
+      const { body } = installFakeDom();
+      const c = character(auto, 2);
+      let attempts = 0;
+      const rolls: RollRequest[] = [];
+      const commit = vi.fn(async (_request: V2CommitRequest) => true);
+      const logs: string[] = [];
+      const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { rolls.push(request); return retry && ++attempts > 1; },
+        onLog: text => logs.push(text), onV2Commit: commit }) as unknown as FakeElement;
+      await settle();
+      await root.buttons('Domain Cards')[0].click();
+      await settle();
+      void root.buttons().find(candidate => candidate.text().startsWith('Roar'))!.click();
+      await settle();
+      const dialog = openDialog(body)!;
+      dialog.querySelector('input')!.value = '2';
+      await dialog.querySelectorAll('button').find(candidate => candidate.className.includes('primary'))!.click();
+      await settle();
+      const notice = openDialog(body)!;
+      expect(notice.text()).toContain('Not connected. Nothing was spent.');
+      await notice.buttons(retry ? 'Try again' : 'Cancel')[0].click();
+      await settle();
+      expect(rolls.map(request => request.expression)).toEqual(retry ? ['2d6', '2d6'] : ['2d6']);
+      expect(logs).toEqual([]);
+      expect(commit.mock.calls.length).toBe(retry ? 1 : 0);
+      expect(openDialog(body)).toBeUndefined();
+    }
   });
 
   it('keeps the send guard: resourceRoll and hopeDice preempt sendRoll in v1, so the combination rejects', () => {
@@ -255,10 +277,10 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
     ['a negative bonus', { resourceRoll: { resource: 'hope', sides: 6, bonusPerDie: -1 } }, /bonus per die/],
     ['both forms', { resourceRoll: { resource: 'hope', sides: 6 }, hopeDice: { sides: 6, type: 'magic' } }, /remove one/],
     ['untyped Hope dice', { hopeDice: { sides: 6 } }, /magic/],
-    ['an amount selection beside it', { resourceRoll: { resource: 'hope', sides: 6 }, selectAmount: { resource: 'hope', label: 'Hope' } }, /never reads selectAmount/],
-    ['a confirmation beside it', { hopeDice: { sides: 6, type: 'magic' }, confirm: 'Sure?' }, /never reads confirm/],
-    ['an action roll beside it', { hopeDice: { sides: 6, type: 'magic' }, actionRoll: { trait: 'Agility' } }, /never reads actionRoll/],
-    ['a damage dialog beside it', { resourceRoll: { resource: 'hope', sides: 6 }, damage: { dice: '1d6' } }, /never reads damage/],
+    ['an amount selection beside it', { resourceRoll: { resource: 'hope', sides: 6 }, selectAmount: { resource: 'hope', label: 'Hope' } }, /handles selectAmount on its own path/],
+    ['a confirmation beside it', { hopeDice: { sides: 6, type: 'magic' }, confirm: 'Sure?' }, /handles confirm on its own path/],
+    ['an action roll beside it', { hopeDice: { sides: 6, type: 'magic' }, actionRoll: { trait: 'Agility' } }, /handles actionRoll on its own path/],
+    ['a damage dialog beside it', { resourceRoll: { resource: 'hope', sides: 6 }, damage: { dice: '1d6' } }, /handles damage on its own path/],
   ])('rejects %s instead of approximating it', (_name, extra, message) => {
     expect(() => converted(action({ ...extra }), 'domain-cards')).toThrow(message);
   });
@@ -268,10 +290,9 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
     expect(() => converted(action({ hopeDice: { sides: 6, type: 'magic' } }), category)).toThrow(/domain card or an inventory item/);
   });
 
-  it('rejects a roll option or trigger carrying the field at its original path', () => {
-    for (const rollOptions of [[{ id: 'o', label: 'O', roll: 'attack', resourceRoll: { resource: 'hope', sides: 6 } }],
-      [{ id: 'o', label: 'O', roll: 'attack', hopeDice: { sides: 6, type: 'magic' } }]])
-      expect(() => converted({ rollOptions } as unknown as Automation, 'domain-cards')).toThrow(/Unsupported v1 field/);
+  it('rejects a roll option or trigger carrying resourceRoll at its original path', () => {
+    expect(() => converted({ rollOptions: [{ id: 'o', label: 'O', roll: 'attack', resourceRoll: { resource: 'hope', sides: 6 } }] } as unknown as Automation, 'domain-cards'))
+      .toThrow(/Unsupported v1 field/);
     expect(() => converted({ rollTriggers: [{ id: 't', label: 'T', on: 'attack', resourceRoll: { resource: 'hope', sides: 6 } }] } as unknown as Automation, 'domain-cards'))
       .toThrow(/Unsupported v1 field/);
   });

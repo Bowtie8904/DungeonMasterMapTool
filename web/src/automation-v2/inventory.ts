@@ -216,7 +216,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.chatDamage': p(false, 'step:damageRoll', 'G2', 'The host builds the chat damage button (OnlineSessionServer); G2 converts it with the host-generated chat follow-up actions, posting the result with source identity.'),
   'ActionDef.excludesEffect': p(true, 'rule.condition + expr:hasEffect', 'A2'),
   'ActionDef.vaultSource': h(false, VAULT, 'J'),
-  'ActionDef.resourceRoll': d2(p(true, 'step:requestAmount + step:requestChatRoll + step:spend', 'D', 'The amount dialog ("<Resource> to spend/mark", button "Spend/Mark <Resource> and roll") is followed by a host-rolled chat roll of that many dice (a damage roll with its tags and label when the action has a type, plus the flat bonus per die), then the amount is paid in place of any cost of that resource. v1 logs no report for it, so the rule carries presentation.noReport. Gold is no v2 resource: a gold roll rejects as an undeclared global pool (task N). Roll option and trigger forms stay unconverted.')),
+  'ActionDef.resourceRoll': d2(p(true, 'step:requestAmount + step:requestChatRoll + step:spend', 'D', 'The amount dialog ("<Resource> to spend/mark", button "Spend/Mark <Resource> and roll") is followed by a host-rolled chat roll of that many dice (a damage roll with its tags and label when the action has a type, plus the flat bonus per die), then the amount is paid in place of any cost of that resource. v1 logs no report for it, so the rule carries presentation.noReport. When the roll cannot be sent v1 keeps its amount dialog open; v2 offers a Try again prompt for the same roll. Gold is no v2 resource: a gold roll rejects as an undeclared global pool (task N). Roll option and trigger forms stay unconverted.')),
   'ActionDef.codexSwap': h(false, VAULT, 'J', 'Uncertain: swaps a vaulted/codex card; grouped with card vaulting.'),
   'ActionDef.requiresZeroHope': p(true, 'rule.condition + expr:actor', 'A2'),
   'ActionDef.loadoutDomain': p(true, 'rule.condition + expr:loadoutCount', 'A2'),
@@ -625,8 +625,8 @@ const INHERITED_ACTION_NOTES: Record<string, Record<string, string>> = {
     costConditions: 'Delivered by D2: v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled; the converted spends snapshot the conditioned amounts and the roll row keeps previewing the base cost through spend.preview.',
     selectAmount: 'Partly delivered by D2: only sheet action buttons open the amount dialog, but actionBlocker disables the option row while the resource is below min (default 1). min 0 or lower converts as a proven no-op; the default and every min above 0 reject, because v2 hides rows instead of disabling them. Converts fully once D2-a adds a disabled-row presentation with a blocker message.',
     confirm: 'Documented no-op delivered by D2: only sheet action buttons confirm, so v1 ignores it on a roll option and the conversion adds no confirmation.',
-    resourceRoll: 'v1 reads resourceRoll from sheet actions and host-owned chat triggers only; a roll option has no resource-roll path to convert.',
-    hopeDice: 'v1 reads hopeDice from sheet actions only; a roll option has no Hope-dice path to convert.',
+    resourceRoll: 'v1 never rolls it from a roll option, but actionBlocker disables the option row ("Not enough <resource>") while that resource is empty; v2 would hide the row. Converts once D2-a adds a disabled-row presentation with a blocker message.',
+    hopeDice: 'Documented no-op delivered by D2: only the sheet action button reads hopeDice (no blocker or option path does), so v1 ignores it on a roll option.',
     sendRoll: 'v1 runs the sendRoll of a roll option only through the host path (OnlineSessionServer), which posts the chat roll; the browser has no such path to convert until the host reads are ported (task R).',
     actionRoll: 'Partly delivered by D2: only sheet action buttons request a roll, but actionBlocker disables a Spellcast actionRoll row while no Spellcast trait exists. Other traits convert as a proven no-op; Spellcast rejects, because v2 hides rows instead of disabling them. Converts fully once D2-a adds a disabled-row presentation with a blocker message.',
   },
@@ -637,7 +637,7 @@ const INHERITED_ACTION_NOTES: Record<string, Record<string, string>> = {
     confirm: 'Inert in v1 chat roll triggers (no confirmation path); conversion rejects it until G2 defines after-roll trigger presentation.',
     actionRoll: 'Inert in v1 chat roll triggers (no requested-roll path); conversion rejects it until G2 defines after-roll trigger workflows.',
     resourceRoll: 'v1 runs a roll trigger resourceRoll on the host (OnlineSessionServer, ArcanaSageRules) against the posted roll with its claim, or opens the dialog from the chat card; needs G2 host-authoritative after-roll transactions and claims.',
-    hopeDice: 'v1 reads hopeDice from sheet actions only; a roll trigger has no Hope-dice path to convert.',
+    hopeDice: 'Documented no-op delivered by D2: only the sheet action button reads hopeDice, so v1 ignores it on a roll trigger.',
     sendRoll: 'v1 runs the sendRoll of a roll trigger on the host (OnlineSessionServer), which rolls and posts it with the claim of the posted roll; needs G2 host-authoritative after-roll transactions and claims.',
   },
 };
@@ -671,13 +671,15 @@ export const OVERRIDES: Readonly<Record<string, FieldMapping>> = (() => {
         ? d2({ ...inherited, converts: true, owner: 'A2', note: INHERITED_ACTION_NOTES[type][key] })
         : { ...inherited, converts: false, owner: 'G2', note: INHERITED_ACTION_NOTES[type][key] };
     }
-  for (const type of ['RollOption', 'RollTrigger'])
-    for (const key of ['resourceRoll', 'hopeDice'])
-      result[`${type}.${key}`] = { ...withoutAttribution(INVENTORY[`ActionDef.${key}`]), converts: false, owner: 'D',
-        note: INHERITED_ACTION_NOTES[type][key] };
-  for (const type of ['RollOption', 'RollTrigger'])
-    result[`${type}.sendRoll`] = { ...withoutAttribution(INVENTORY['ActionDef.sendRoll']), converts: false, owner: 'D',
+  for (const type of ['RollOption', 'RollTrigger']) {
+    const host = type === 'RollTrigger' ? 'G2' : 'D';
+    result[`${type}.resourceRoll`] = { ...withoutAttribution(INVENTORY['ActionDef.resourceRoll']), converts: false, owner: host,
+      note: INHERITED_ACTION_NOTES[type].resourceRoll };
+    result[`${type}.hopeDice`] = d2({ ...withoutAttribution(INVENTORY['ActionDef.hopeDice']), converts: true, owner: 'A2',
+      note: INHERITED_ACTION_NOTES[type].hopeDice });
+    result[`${type}.sendRoll`] = { ...withoutAttribution(INVENTORY['ActionDef.sendRoll']), converts: false, owner: host,
       note: INHERITED_ACTION_NOTES[type].sendRoll };
+  }
   for (const [key, mapping] of Object.entries(INVENTORY))
     if (key.startsWith('ActionDef.') && mapping.converts)
       result[`RestBenefit.${key.slice('ActionDef.'.length)}`] = { ...withoutAttribution(mapping), converts: false, owner: 'L2', note: NOT_CONVERTED_REST };

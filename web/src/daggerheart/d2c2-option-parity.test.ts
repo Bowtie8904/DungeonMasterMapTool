@@ -292,3 +292,27 @@ describe('D2-c2 combo', () => {
     expect(() => converted({ rollOptions: [{ ...combo, combo: 'yes' }] } as unknown as Automation)).toThrow(/boolean/);
   });
 });
+
+describe('D2-c2 hopeDice on roll options and triggers is a no-op, as in v1', () => {
+  const option = { id: 'o', label: 'Bonus', roll: 'attack', value: 2, cost: { stress: 1 } };
+
+  it('plays an option with hopeDice exactly like one without it, in v1 and in v2', async () => {
+    const plain = await same([option], { roll: 'attack' });
+    const dice = await same([{ ...option, hopeDice: { sides: 6, type: 'magic' } }], { roll: 'attack' });
+    expect(dice).toEqual(plain);
+  });
+
+  it('converts an option or trigger with hopeDice to the same rule as without it, and rejects a malformed value', () => {
+    const withDice = converted({ rollOptions: [{ ...option, hopeDice: { sides: 6, type: 'magic' } }],
+      rollTriggers: [{ id: 't', label: 'T', on: 'attack', hopeDice: { sides: 6, type: 'physical' } }] } as unknown as Automation);
+    const without = converted({ rollOptions: [option], rollTriggers: [{ id: 't', label: 'T', on: 'attack' }] } as unknown as Automation);
+    expect(withDice).toEqual(without);
+    expect(() => converted({ rollOptions: [{ ...option, hopeDice: { sides: 1, type: 'magic' } }] } as unknown as Automation)).toThrow(/2-1000/);
+    expect(() => converted({ rollTriggers: [{ id: 't', label: 'T', on: 'attack', hopeDice: { sides: 6 } }] } as unknown as Automation)).toThrow(/hopeDice/);
+  });
+
+  it('rejects required beside allResourceDice, where v1 blocks the whole roll and v2 would leave the row out', () => {
+    expect(() => converted({ resources: [{ id: 'pool', label: 'Pool', initial: 0 }], rollOptions: [{ id: 'o', label: 'O', roll: 'damage', required: true,
+      allResourceDice: { resource: 'pool', sides: 8 } }] } as unknown as Automation)).toThrow(/Remove required/);
+  });
+});

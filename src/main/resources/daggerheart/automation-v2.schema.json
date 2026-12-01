@@ -157,7 +157,7 @@
         "confirm": { "$ref": "#/$defs/text" }, "selectionGroup": { "$ref": "#/$defs/label" },
         "optionValue": { "$ref": "#/$defs/number" }, "optionDice": { "$ref": "#/$defs/dice" },
         "mergeRollModifier": { "type": "boolean" }, "optionId": { "$ref": "#/$defs/id" },
-        "optionOwnUses": { "type": "boolean" }, "noReport": { "type": "boolean" }
+        "optionOwnUses": { "type": "boolean" }, "noReport": { "const": true }
       }
     },
     "rule": {

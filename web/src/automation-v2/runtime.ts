@@ -978,7 +978,7 @@ class Execution {
     const base = step.base && { label: step.base.label, value: this.number(frame, step.base.value, `${path}/base/value`) };
     if (base && !Number.isInteger(base.value)) this.fail(frame, `${path}/base/value`, 'value', 'The base must be a whole number');
     const bonus = step.bonus === undefined ? undefined : this.number(frame, step.bonus, `${path}/bonus`);
-    if (bonus !== undefined && !Number.isInteger(bonus)) this.fail(frame, `${path}/bonus`, 'value', 'The bonus must be a whole number');
+    if (bonus !== undefined && (!Number.isInteger(bonus) || bonus < 0)) this.fail(frame, `${path}/bonus`, 'value', 'The bonus must be a whole number of at least 0');
     const request: ChatRollRequest = { label: step.label, count, ...step.sides !== undefined && { sides: step.sides },
       ...step.keep !== undefined && { keep: step.keep }, ...base && { base },
       ...step.damage !== undefined && { damage: step.damage }, ...bonus !== undefined && { bonus },

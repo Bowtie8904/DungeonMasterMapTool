@@ -530,6 +530,14 @@ class Validator {
           if (step.bonus !== undefined) this.value(step.bonus, `${at}/bonus`, context, 'number');
           if (step.spent !== undefined && (typeof step.spent !== 'string' || !step.spent.trim()))
             reject(`${at}/spent`, 'value', 'spent must be a nonblank label');
+          if (step.spent !== undefined && step.sides === undefined)
+            reject(`${at}/sides`, 'value', 'A spent roll requires sides');
+          if (step.spent !== undefined && (step.keep !== undefined || step.base !== undefined))
+            reject(`${at}/${step.keep !== undefined ? 'keep' : 'base'}`, 'value', 'A spent roll cannot keep dice or add a base');
+          if (step.spent === undefined && (step.damage !== undefined || step.bonus !== undefined))
+            reject(`${at}/${step.damage !== undefined ? 'damage' : 'bonus'}`, 'value', 'damage and bonus require spent');
+          if (typeof step.bonus === 'number' && step.bonus < 0)
+            reject(`${at}/bonus`, 'bounds', 'bonus cannot be negative');
           break;
         case 'require':
           this.value(step.when, `${at}/when`, context, 'boolean');
