@@ -36,7 +36,9 @@ list each one in your final report.
 Not in scope: <non-goals, including other subtasks' rows>.
 Done when: <exit criteria> and every verify command below passes.
 Verify: <commands>.
-Rules: no feature-name branches in shared code; no lossy conversions; no row reassignment without a
+Rules: no feature-name branches in shared code; no lossy conversions; once P1 has merged, any change to
+`validate.ts`, `expression.ts` or the JSON Schema must update the Java validator and the shared conformance
+fixtures in the same change; no row reassignment without a
 named blocker (report it instead, do not reassign); do not lower automationEntries; do not commit
 build output under src/main/resources/web/assets; do not edit docs/AUTOMATION_V2.md or
 docs/AUTOMATION_V2_EXECUTION.md. If the agreed primitives or handlers cannot express a behavior, stop
@@ -126,7 +128,8 @@ the staged commit callback.
 | D2-d | Items 4 and 5: `RollOption.table`, `costConditions`, `timing`, `chatOnly`; `RollTrigger.timing`, `chatOnly`. Inert `RollOption.selectAmount`, `confirm` and `actionRoll` become documented no-ops, with a test proving v1 ignored them. The G-owned `RollTrigger` inherited overrides stay with G2. | X3 | `convert-v1.ts`, `inventory.ts`, `d2-parity.test.ts`, `schema.ts` | Sonnet | 1 | merged |
 | D2-c1 | Item 3, damage side: `ActionDef.damage`, `chatDamage`, `magicOnly`, `sendRoll`; `RollOption.multiplier`, `maximizeDie`, `damageDie`, `proficiency`, `secondaryWeaponDie`, `magicDamage`. | D2-d | `convert-v1.ts`, `inventory.ts`, `roll-event.ts`, `v2-sheet.ts`, `damage-view.ts` (dialog side only) | Sonnet | 2 | open |
 | D2-c2 | Item 3, resource and composition side: `ActionDef.resourceRoll`, `hopeDice`; `RollOption.allResourceDice`, `linkedDamageTrait`, `linkedDamageMultiplier`, `combo`, including composition and boundary cases with D2-c1 fields. | D2-c1 | same as D2-c1 | Sonnet | 3 | open |
-| D2-a | Item 1: `RollOption.traitChoices`, `chooseTrait`. Remove D2's cross-source passive-modifier block for inline options and Experience refunds, and convert the same-source combinations. Also add a generic v2 presentation for option and trigger rows that are shown disabled with a blocker message (v1 `actionBlocker`), and use it to convert the forms D2-d left open: `RollOption.selectAmount` with `min` above 0, Spellcast `RollOption.actionRoll`, and rest/downtime `timing` on `RollOption`/`RollTrigger`. Closes D2: no D row open, no coverage entry names D. | O2, D2-c2 | `convert-v1.ts`, `inventory.ts`, `v2-sheet.ts`, `surfaces.ts` | Sonnet | 4 | open |
+| D2-c3 | `ActionDef.damage` (split from D2-c1): a generic damage-request step and interaction, the damage dialog's cancel hooks, and the action's cost and blocker passed into the dialog. v1 logs no report for damage actions, so v2 must not either. About 35 maintained entries depend on it. | D2-c1 | `convert-v1.ts`, `inventory.ts`, `damage-view.ts`, `v2-sheet.ts` (damage side), `interactions.ts` | Sonnet | 3 | open |
+| D2-a | Item 1: `RollOption.traitChoices`, `chooseTrait`. Remove D2's cross-source passive-modifier block for inline options and Experience refunds, and convert the same-source combinations. Also add a generic v2 presentation for option and trigger rows that are shown disabled with a blocker message (v1 `actionBlocker`), and use it to convert the forms D2-d left open: `RollOption.selectAmount` with `min` above 0, Spellcast `RollOption.actionRoll`, and rest/downtime `timing` on `RollOption`/`RollTrigger`. Closes D2: no D row open, no coverage entry names D. | O2, D2-c2, D2-c3 | `convert-v1.ts`, `inventory.ts`, `v2-sheet.ts`, `surfaces.ts` | Sonnet | 4 | open |
 
 ### O: passive modifiers in browser derived values
 
@@ -140,7 +143,7 @@ the staged commit callback.
 | ID | Scope | Depends | Owned files | Model | Wave | Status |
 |---|---|---|---|---|---|---|
 | P1 | Validate mixed v1/v2 envelopes in `CatalogFiles`/`HostCatalog` per the schema, with file/entry/field diagnostics. Share conformance fixtures with the TypeScript validator under `src/test/resources/daggerheart/automation-v2/`. | X2 | `CatalogFiles.java`, `HostCatalog.java`, new Java v2 package, shared fixtures | Opus | 1 | open |
-| P2 | Java evaluator for the host expression subset (conditions, passive modifiers, costs, bounds), with conformance tests that run the same fixtures as `evaluate.test.ts`. | P1 | new Java v2 package, shared fixtures, `evaluate.test.ts` (fixture loading only) | Opus | 2 | open |
+| P2 | Java evaluator for the host expression subset (conditions, passive modifiers, costs, bounds), with conformance tests that run the same fixtures as `evaluate.test.ts`. Include the equipped-weapon damage-die accessor that D2-c1 adds for `secondaryWeaponDie`. | P1 | new Java v2 package, shared fixtures, `evaluate.test.ts` (fixture loading only) | Opus | 2 | open |
 | P3 | Compute `CharacterSheetRules` host stat totals from v2 passive modifiers at parity with O1/O2. Browser/host parity tests for mixed sources. | P2, O2 | `CharacterSheetRules.java` | Opus | 3 | open |
 | P4 | One accessor through which host code reads a source's automation, whether v1 or v2. Route existing reads in `CharacterSheetRules` through it as the pattern, and document it for later ports. Closes P. | P3 | new accessor, `CharacterSheetRules.java` | Opus | 4 | open |
 
@@ -166,7 +169,7 @@ the staged commit callback.
 |---|---|---|---|---|---|---|
 | G2a | Host-applied posted-roll changes: modifier, outcome, difficulty, Duality dice, damage dice rules, event-roll dice edits and damage adjustment. Decide how edits treat kept/dropped dice that `RollDetail` does not transmit. `RollTrigger` rows: `reroll`, `rerollAnyDie`, `rerollDualityDie`, `swapDuality`, `dualityDieBonus`, `advantage`, `disadvantage`, `containsDie`, `damageDiceBelow`, `halfProficiencyDamage`, `weaponDamage`. | P4 | `OnlineSessionServer.java` (posted-roll path), new host roll-edit module, `batch.ts` | Opus | 5 | open |
 | G2b | Persist per-source/rule/roll claims for manual and automatic triggers on the host. Ally/any after-roll triggers with sheet-derived identity on the roll message. `RollTrigger` rows: `exclusiveRollGroup`, `repeatable`, `spendHopeAmount`, `choices`, `tokenGain`, `endEffect`, `keepItem`, and inherited `table`, `costConditions`, `selectAmount`, `confirm`, `actionRoll`. Reconnect and duplicate-delivery tests. | G2a | host claim store, `roll-event.ts` | Opus | 6 | open |
-| G2c | Host-generated chat follow-up actions: `ActionDef.followUpAction`, `hostRollAction`, `hostOwned`, `allowSourceOwner`, `deferSourceUse`; `Automation.spellcastSuccessSteps` (Thought Delver). Authorization and claims. | G2b | `ChatActionReports.java`, `ChatCards.java`, chat control | Opus | 7 | open |
+| G2c | Host-generated chat follow-up actions: `ActionDef.chatDamage` (reassigned from D2-c1: the host builds the chat damage button in `OnlineSessionServer`), `ActionDef.followUpAction`, `hostRollAction`, `hostOwned`, `allowSourceOwner`, `deferSourceUse`; `Automation.spellcastSuccessSteps` (Thought Delver). Authorization and claims. | G2b | `ChatActionReports.java`, `ChatCards.java`, chat control | Opus | 7 | open |
 | G2d | `RollOption.expendOn`, `requiresRollOutcome`, `preserveEffect`, `matchingDice`, `effect`, `extraHopeDie`, `keepItem`. Transactional post-roll resource/item/Fear consequences through G1 batches. Closes G2. | G2b | `convert-v1.ts`, `inventory.ts`, host post-roll path | Sonnet | 7 | open |
 
 ### G3: host effect, resource and chat-benefit lifecycle
