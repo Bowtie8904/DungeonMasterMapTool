@@ -10,6 +10,9 @@ import com.fasterxml.jackson.core.util.DefaultPrettyPrinter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.CatalogSources;
+import dmmt.online.automation.CatalogValidationException;
+import dmmt.online.automation.Diagnostic;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,6 +25,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The maintained Daggerheart catalog files: reading, validation with file/entry context, learned-feature
@@ -36,6 +41,9 @@ final class CatalogFiles {
     static final int MAX_BYTES = 8 * 1024 * 1024;
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Logger LOG = Logger.getLogger(CatalogFiles.class.getName());
+    private static final Pattern ENTRY_PATH = Pattern.compile("^/entries/(\\d+)(?:/|$)");
+    /** Field paths of explicit automation sources: entries and their nested features[]/spells[]. */
+    private static final Pattern SOURCE_PATH = Pattern.compile("^(\\.(features|spells)\\[\\])*$");
 
     private CatalogFiles() { }
 
@@ -219,10 +227,24 @@ final class CatalogFiles {
 
     /** Validates one catalog file; errors name the file, entry index/ID/name and field path. */
     static void validate(ObjectNode file, String category) {
+        validate(file, category, null);
+    }
+
+    /**
+     * Validates one catalog file. The v1 checks run first and are unchanged for version-1 envelopes. Then automation
+     * v2 validation follows the TypeScript mixed loader: in a version-1 envelope only the explicit v2 sources
+     * ({@code automation.rules}) are validated, so v1 envelopes and v1 sources keep exactly the old host checks; a
+     * version-2 envelope is validated in full and may not contain v1 sources. With the file's {@code bytes}, duplicate
+     * JSON keys are rejected where that validation applies. The host still interprets only v1 automation.
+     */
+    static void validate(ObjectNode file, String category, byte[] bytes) {
         String name = category + ".json";
-        if (!"dmmap-daggerheart".equals(file.path("format").asText()) || file.path("version").asInt() != 1
+        JsonNode version = file.path("version");
+        boolean v2 = version.isNumber() && version.doubleValue() == 2;
+        // A version-1 envelope keeps the historical lenient check (asInt), so existing files keep loading.
+        if (!"dmmap-daggerheart".equals(file.path("format").asText()) || !v2 && version.asInt() != 1
                 || !category.equals(file.path("category").asText()))
-            throw new Rejected(400, name + ": expected \"format\": \"dmmap-daggerheart\", \"version\": 1 and \"category\": \""
+            throw new Rejected(400, name + ": expected \"format\": \"dmmap-daggerheart\", \"version\": 1 or 2 and \"category\": \""
                     + category + "\".");
         if (!file.path("entries").isArray()) throw new Rejected(400, name + ": \"entries\" must be a list.");
         Set<String> ids = new HashSet<>();
@@ -236,6 +258,40 @@ final class CatalogFiles {
             }
             index++;
         }
+        try {
+            String text = null;
+            if (bytes != null) {
+                text = new String(bytes, StandardCharsets.UTF_8);
+                if (!text.isEmpty() && text.charAt(0) == 0xFEFF) text = text.substring(1);
+            }
+            if (v2) {
+                if (text != null) CatalogSources.parse(text);
+                CatalogSources.validate(file, CatalogSources.Options.NONE);
+            } else {
+                List<String> sources = CatalogSources.v2SourcePaths(file);
+                if (text != null && !sources.isEmpty())
+                    CatalogSources.checkText(text, at -> sources.stream().anyMatch(source -> at.equals(source) || at.startsWith(source + "/")));
+                CatalogSources.validateV2Sources(file, category, CatalogSources.Options.NONE);
+            }
+        } catch (CatalogValidationException e) {
+            throw new Rejected(400, describe(name, file, e.diagnostics()));
+        }
+    }
+
+    /** One line per diagnostic: file, entry index/ID/name when the path is inside an entry, JSON Pointer and reason. */
+    static String describe(String name, JsonNode file, List<Diagnostic> diagnostics) {
+        if (diagnostics.isEmpty()) return name + ": the automation v2 schema rejected the catalog without a specific field.";
+        List<String> lines = new ArrayList<>();
+        for (Diagnostic diagnostic : diagnostics) {
+            Matcher entry = ENTRY_PATH.matcher(diagnostic.path());
+            String where = name;
+            if (entry.find()) {
+                int index = Integer.parseInt(entry.group(1));
+                where = describe(name, index, file.path("entries").path(index));
+            }
+            lines.add(where + ": " + (diagnostic.path().isEmpty() ? "/" : diagnostic.path()) + ": " + diagnostic.message());
+        }
+        return String.join("\n", lines);
     }
 
     private static String describe(String name, int index, JsonNode entry) {
@@ -319,6 +375,8 @@ final class CatalogFiles {
                     throw new Rejected(400, where + key + " uses a reserved field name.");
                 if (ruleFields && "automation".equals(key) && !value.isObject())
                     throw new Rejected(400, where + "automation must be a group.");
+                // v2 sources are checked by the automation v2 validator, not by the v1 field rules below.
+                if ("automation".equals(key) && SOURCE_PATH.matcher(path).matches() && CatalogSources.isV2(value)) continue;
                 if (ruleFields && "tokenLightSettings".equals(key)) {
                     try {
                         ActorEquipmentLights.validateSettings(value);
