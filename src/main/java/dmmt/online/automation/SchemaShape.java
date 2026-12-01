@@ -176,6 +176,9 @@ final class SchemaShape {
     static String javaRegex(String js) {
         StringBuilder out = new StringBuilder();
         boolean inClass = false;
+        // 0: the last token was an atom; 1: a quantifier; 2: a lazy quantifier ("*?"). JavaScript rejects anything that
+        // repeats a quantifier, while Java reads "*+" as possessive, so a second quantifier must fail here.
+        int quantified = 0;
         for (int i = 0; i < js.length(); i++) {
             char c = js.charAt(i);
             if (c == '\\') {
@@ -195,11 +198,28 @@ final class SchemaShape {
                         out.append('\\').append(e);
                     }
                 }
+                quantified = 0;
             } else if (inClass) {
                 if (c == ']') inClass = false;
                 // Java treats a nested "[" as a union and "&&" as an intersection; JavaScript treats both literally.
                 if (c == '[' || c == '&') out.append('\\');
                 out.append(c);
+            } else if (c == '*' || c == '+' || c == '?' || c == '{') {
+                if (quantified == 1 && c == '?') {
+                    quantified = 2;
+                    out.append(c);
+                    continue;
+                }
+                if (quantified != 0) throw unsupported(js, "a repeated or possessive quantifier");
+                if (c == '{') {
+                    java.util.regex.Matcher bound = Pattern.compile("\\{[0-9]+(,[0-9]*)?}").matcher(js).region(i, js.length());
+                    if (!bound.lookingAt()) throw unsupported(js, "a lone \"{\"");
+                    out.append(bound.group());
+                    i = bound.end() - 1;
+                } else {
+                    out.append(c);
+                }
+                quantified = 1;
             } else {
                 switch (c) {
                     case '[' -> {
@@ -208,11 +228,24 @@ final class SchemaShape {
                         if (i + 1 < js.length() && js.charAt(i + 1) == '^') out.append(js.charAt(++i));
                         if (i + 1 < js.length() && js.charAt(i + 1) == ']') throw unsupported(js, "an empty class");
                     }
+                    case '(' -> {
+                        // Only non-capturing groups and lookaheads; inline flags and other "(?" forms differ or are invalid.
+                        if (i + 1 < js.length() && js.charAt(i + 1) == '?') {
+                            char kind = i + 2 < js.length() ? js.charAt(i + 2) : ' ';
+                            if (kind != ':' && kind != '=' && kind != '!') throw unsupported(js, "the group \"(?" + kind + "\"");
+                            out.append("(?").append(kind);
+                            i += 2;
+                        } else {
+                            out.append(c);
+                        }
+                    }
+                    case '}' -> throw unsupported(js, "a lone \"}\"");
                     case '.' -> out.append(JS_DOT);
                     // Without the m flag, "$" is end of input only; Java's "$" also matches before a final line break.
                     case '$' -> out.append("\\z");
                     default -> out.append(c);
                 }
+                quantified = 0;
             }
         }
         if (inClass) throw unsupported(js, "an unterminated class");

@@ -345,6 +345,9 @@ class CatalogFilesTest {
 
     @Test
     void versionOneEnvelopesKeepTheirPreviousHostChecksOutsideV2Sources() throws Exception {
+        // Known, intended difference from TypeScript: the host does not reject "templates" in a version-1 envelope
+        // (TS v1-ambiguous), nor a string version, nameless features, long names, reserved keys in editor snapshots or
+        // duplicate keys outside v2 sources. Only the explicit v2 source ("two") gets the v2 checks.
         String text = """
                 {"format":"dmmap-daggerheart","version":"1","category":"items","templates":"opaque","entries":[
                  {"id":"one","name":"One","features":[{"text":"nameless"},{"name":"   "}],"meta":{"k":1,"k":2},

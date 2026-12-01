@@ -333,6 +333,13 @@ public final class Expressions {
                     check(node.args().get(0), STRING);
                     return STRING;
                 }
+                case "weaponDie" -> {
+                    arity(node, 1, 1);
+                    String slot = literal(node, 0);
+                    if (!slot.equals("primary") && !slot.equals("secondary"))
+                        throw error(node, "weaponDie requires \"primary\" or \"secondary\", not \"" + slot + "\"");
+                    return NUMBER;
+                }
                 case "hasFeature", "hasEffect", "loadoutCount", "cardCount" -> {
                     arity(node, 1, 1);
                     check(node.args().get(0), STRING);

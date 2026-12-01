@@ -53,13 +53,21 @@ class CatalogSourcesConformanceTest {
         return new CatalogSources.Options(handlers, templates, catalogs);
     }
 
+    /** {@code text}, or {@code textParts} as [text, count] pairs concatenated as repeated text. */
+    private static String text(JsonNode input) {
+        if (input.has("text")) return input.get("text").textValue();
+        StringBuilder text = new StringBuilder();
+        for (JsonNode part : input.get("textParts")) text.append(part.get(0).textValue().repeat(part.get(1).intValue()));
+        return text.toString();
+    }
+
     static JsonNode outcome(JsonNode item) throws IOException {
         JsonNode input = item.get("input");
         CatalogSources.Options options = options(item.get("options"));
         ObjectNode result = MAPPER.createObjectNode();
         try {
-            List<CatalogSources.Source> sources = input.has("text")
-                    ? CatalogSources.validate(input.get("text").textValue(), options)
+            List<CatalogSources.Source> sources = input.has("text") || input.has("textParts")
+                    ? CatalogSources.validate(text(input), options)
                     : CatalogSources.validate(input.has("file") ? resource(input.get("file").textValue()) : input.get("catalog"), options);
             ArrayNode list = result.putArray("sources");
             for (CatalogSources.Source source : sources) {

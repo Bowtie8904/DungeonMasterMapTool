@@ -10,7 +10,7 @@ const read = (name: string): unknown => JSON.parse(readFileSync(new URL(name, di
 
 interface Case {
   name: string;
-  input: { file?: string; catalog?: unknown; text?: string };
+  input: { file?: string; catalog?: unknown; text?: string; textParts?: Array<[string, number]> };
   options?: { handlers?: string | Record<string, unknown>; templates?: unknown[]; catalogs?: Record<string, string[]> };
   expect: { sources?: unknown[]; diagnostics?: unknown[] };
 }
@@ -23,7 +23,9 @@ function outcome(item: Case): Case['expect'] {
     options.handlers = (typeof item.options.handlers === 'string' ? read(item.options.handlers) : item.options.handlers) as ValidationOptions['handlers'];
   if (item.options?.templates) options.templates = item.options.templates as ValidationOptions['templates'];
   if (item.options?.catalogs) options.catalogs = item.options.catalogs;
-  const input = item.input.file ? read(item.input.file) : item.input.text ?? item.input.catalog;
+  const input = item.input.file ? read(item.input.file)
+    : item.input.textParts ? item.input.textParts.map(([part, count]) => part.repeat(count)).join('')
+      : item.input.text ?? item.input.catalog;
   try {
     const { sources } = loadCatalogSources(input, options);
     return { sources: sources.map(source => ({ path: source.path, kind: source.status === 'v2' ? 'v2' : 'v1',

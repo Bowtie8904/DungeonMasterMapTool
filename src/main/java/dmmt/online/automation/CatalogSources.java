@@ -209,7 +209,11 @@ public final class CatalogSources {
      * Host validation of a version-1 envelope that keeps the v1 parts on the existing host checks: only the explicit
      * v2 sources are validated, with the TypeScript paths, codes and messages (shape errors of all v2 sources first,
      * in document order and capped at 25, then semantic checks). Envelope metadata, v1 sources and the rest of each
-     * entry are not checked here. A version-1 envelope cannot declare templates, so v2 sources see none.
+     * entry are not checked here.
+     *
+     * <p>Known difference from TypeScript: {@code loadCatalogSources} rejects any {@code templates} field in a
+     * version-1 envelope ({@code v1-ambiguous}). The host keeps version-1 envelopes lenient and does not apply that
+     * check; such a field is opaque metadata here, and v2 sources in a version-1 envelope see no templates.</p>
      */
     public static void validateV2Sources(JsonNode catalog, String category, Options options) {
         try {

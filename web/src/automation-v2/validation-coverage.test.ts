@@ -1,24 +1,40 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// Drift guard for the Java host port (dmmt.online.automation): every diagnostic code and message that validate.ts and
-// expression.ts can emit must be exercised by a shared conformance case, so a new or changed check fails here until a
-// case covering it is added to validation-conformance.json (and so reaches the Java conformance test too).
+// Drift guard for the Java host port (dmmt.online.automation): every diagnostic code and message that the TypeScript
+// loader path can emit (validate.ts, expression.ts, the texts validator, catalog.ts and assertJson) must be exercised by
+// a shared conformance case, so a new or changed check fails here until a case covering it is added to
+// validation-conformance.json (and so reaches the Java conformance test too).
 const source = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
 const fixture = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/validation-conformance.json',
   import.meta.url), 'utf8')) as { cases: Array<{ expect: { diagnostics?: Array<{ code: string; message?: string }> } }> };
 const diagnostics = fixture.cases.flatMap(item => item.expect.diagnostics ?? []);
 
-/** Messages (fixed fragments joined by " … ") that the shared schema makes unreachable, with the reason. */
+/** Messages (fixed fragments joined by " … ") that no JSON catalog text can reach, with the reason. */
 const UNREACHABLE: Record<string, string> = {
   'Expected an expression string': 'the schema requires {expr: string} wherever an expression may appear',
   'Invalid  …  scope': 'bindings only target the results/locals objects that scopeFor always creates',
   'Use either options or optionsFrom, not both': 'the schema oneOf rejects a choice with both first',
   'A choice requires options or optionsFrom': 'the schema oneOf rejects a choice with neither first',
-  'Expression exceeds 4096 characters': 'the schema caps expr at 4096 characters first',
+  'The state maximum cannot be negative': 'the schema types state.max as nonnegative first',
+  'sides must be a whole number from 2 to 1000': 'the schema types requestChatRoll.sides as an integer from 2 to 1000 first',
+  'minimumCount must be a whole number from 0 to 1000': 'the schema types requestChatRoll.minimumCount as an integer from 0 to 1000 first',
+  ' …  must be a whole number from  …  to  … ': 'the schema types outgoingDamage proficiency/damageDie as bounded integers first',
+  'multiplier must be 2': 'the schema makes outgoingDamage.multiplier the constant 2 first',
+  'magic must be true when present': 'the schema makes outgoingDamage.magic the constant true first',
+  'maximizeDie must be true when present': 'the schema makes outgoingDamage.maximizeDie the constant true first',
+  'outgoingDamage requires at least one setting': 'the schema requires at least two properties on outgoingDamage first',
+  ' … : texts must be an object': 'the schema types every texts field as an object first',
+  ' … : unknown texts field " … "': 'the schema closes every texts object first',
+  ' … : texts. …  must be  … ': 'the schema types every texts field first',
+  'Invalid JSON:  … ': 'the message is the parser\'s own; fixtures compare only path and code for code "json"',
+  'Expected a JSON value': 'only programmatic (non-JSON) input; parsed JSON text cannot contain it',
+  'Cyclic JSON is not supported': 'only programmatic (non-JSON) input; parsed JSON text cannot contain it',
+  'Expected a plain JSON object': 'only programmatic (non-JSON) input; parsed JSON text cannot contain it',
+  'Sparse arrays are not JSON': 'only programmatic (non-JSON) input; parsed JSON text cannot contain it',
 };
 /** Codes used only by unreachable messages. */
-const UNREACHABLE_CODES = new Set(['scope']);
+const UNREACHABLE_CODES = new Set(['scope', 'cycle']);
 
 /** Splits a call's argument list, respecting strings, template literals and nested brackets. */
 function callArguments(text: string, open: number): string[] {
@@ -114,7 +130,15 @@ const covered = (fragments: string[]) => diagnostics.some(diagnostic => {
 describe('conformance fixtures cover every validator diagnostic', () => {
   // requireEnvelope belongs to convertV1Catalog, not to loadCatalogSources, which the shared cases exercise.
   const validate = source('./validate.ts').split('export function requireEnvelope')[0];
-  const rejects = calls(validate, /\breject\(/g);
+  // reject(path, code, message) in the validator, the mixed loader and assertJson.
+  const rejects = [validate, source('./catalog.ts'), source('./diagnostics.ts').split('export function assertJson')[1]]
+    .flatMap(text => calls(text, /(?<![.\w])reject\(/g))
+    .filter(args => args.length === 3);
+  // Messages passed through a parameter: bounds(step, path, context, limit, message).
+  const boundsMessages = calls(validate, /this\.bounds\(/g).map(args => args[4]);
+  // validateTexts reports its first problem as the 'text' diagnostic message.
+  const texts = source('../daggerheart/texts.ts').split('export function validateTexts')[1].split('\nexport function')[0];
+  const textMessages = [...calls(texts, /problems\.push\(/g), ...calls(texts, /return \[/g)].map(args => args[0]);
   const expressionSource = source('./expression.ts');
   const expressionMessages = [
     ...calls(expressionSource, /new ExpressionError\(/g),
@@ -122,7 +146,9 @@ describe('conformance fixtures cover every validator diagnostic', () => {
   ].map(args => args[0]);
 
   it('finds the validator calls it guards', () => {
-    expect(rejects.length).toBeGreaterThan(80);
+    expect(rejects.length).toBeGreaterThan(100);
+    expect(boundsMessages).toHaveLength(4);
+    expect(textMessages.length).toBeGreaterThanOrEqual(4);
     expect(expressionMessages.length).toBeGreaterThan(30);
     expect(literalFragments('`${a} expects ${b ? c : `${d}-${e}`} arguments`')).toEqual([['', ' expects ', ' arguments']]);
   });
@@ -135,7 +161,7 @@ describe('conformance fixtures cover every validator diagnostic', () => {
   });
 
   it('covers every message that validate.ts and expression.ts can emit', () => {
-    const missing = [...rejects.map(args => args[2]), ...expressionMessages]
+    const missing = [...rejects.map(args => args[2]), ...boundsMessages, ...textMessages, ...expressionMessages]
       .flatMap(literalFragments)
       .filter(fragments => fragments.join('').trim().length > 0)
       .filter(fragments => !Object.hasOwn(UNREACHABLE, fragments.join(' … ')))

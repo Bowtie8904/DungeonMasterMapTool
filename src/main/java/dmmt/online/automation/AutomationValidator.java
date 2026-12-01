@@ -606,6 +606,13 @@ final class AutomationValidator {
                         value(step.get("max"), at + "/max", context, NUMBER);
                     } else {
                         value(step.get("initial"), at + "/initial", context.with("state", new ObjectType()), ValueType.parse(step.get("valueType")));
+                        if (present(step, "max")) {
+                            if (!"number".equals(text(step, "valueType")))
+                                throw reject(at + "/max", "state", "Only a number state can have a maximum");
+                            value(step.get("max"), at + "/max", context, NUMBER);
+                            if (step.get("max").isNumber() && step.get("max").doubleValue() < 0)
+                                throw reject(at + "/max", "bounds", "The state maximum cannot be negative");
+                        }
                     }
                 }
                 case "setState" -> {
@@ -624,6 +631,12 @@ final class AutomationValidator {
                     if (change && resource.has("track") && ("gain".equals(operation) && !"hope".equals(text(resource, "track"))
                             || "mark".equals(operation) && "hope".equals(text(resource, "track"))))
                         throw reject(at + "/operation", "resource", "Gain Hope; mark HP, Stress or Armor. Use clear or set explicitly for other changes");
+                    if (!change && present(step, "preview")) {
+                        if (!topLevel || !"roll".equals(type(context.trigger())) || !"before".equals(text(context.trigger(), "phase")))
+                            throw reject(at + "/preview", "preview", "spend.preview is only honored on top-level spends of a before-roll option rule "
+                                    + "(it changes the roll row cost text)");
+                        value(step.get("preview"), at + "/preview", context, NUMBER);
+                    }
                     JsonNode amount = step.get("amount");
                     if (!(amount.isTextual() && amount.textValue().equals("all"))) value(amount, at + "/amount", context, NUMBER);
                     else if (change && !"clear".equals(operation) && !"mark".equals(operation))
@@ -642,6 +655,18 @@ final class AutomationValidator {
                 case "consumeItem" -> value(step.get("amount"), at + "/amount", context, NUMBER);
                 case "roll" -> { dice(step.get("dice"), at + "/dice", context); output = ROLL; }
                 case "chatRoll" -> { dice(step.get("dice"), at + "/dice", context); output = NUMBER; }
+                case "requestChatRoll" -> {
+                    if ("roll".equals(type(context.trigger())) && "before".equals(text(context.trigger(), "phase")))
+                        throw reject(at, "context", "requestChatRoll cannot run in a before-roll rule");
+                    value(step.get("count"), at + "/count", context, NUMBER);
+                    if (Js.truthy(step.get("base"))) value(step.get("base").get("value"), at + "/base/value", context, NUMBER);
+                    if (present(step, "sides") && !wholeIn(step.get("sides"), 2, 1000))
+                        throw reject(at + "/sides", "bounds", "sides must be a whole number from 2 to 1000");
+                    if (present(step, "keep") && (!present(step, "sides") || !wholeIn(step.get("keep"), 1, 1000)))
+                        throw reject(at + "/keep", "bounds", "keep requires sides and must be a whole number from 1 to 1000");
+                    if (present(step, "minimumCount") && !wholeIn(step.get("minimumCount"), 0, 1000))
+                        throw reject(at + "/minimumCount", "bounds", "minimumCount must be a whole number from 0 to 1000");
+                }
                 case "table" -> {
                     dice(step.get("dice"), at + "/dice", context);
                     List<double[]> ranges = new ArrayList<>();
@@ -678,6 +703,24 @@ final class AutomationValidator {
                     boolean misplaced = !topLevel || !"roll".equals(type(context.trigger())) || !"before".equals(text(context.trigger(), "phase"));
                     for (int j = 0; j < i; j++) misplaced |= "experienceCost".equals(type(steps.get(j)));
                     if (misplaced) throw reject(at, "context", "One Experience cost replacement is allowed directly in a before-roll rule");
+                }
+                case "outgoingDamage" -> {
+                    boolean misplaced = !topLevel || !"roll".equals(type(context.trigger())) || !"before".equals(text(context.trigger(), "phase"));
+                    for (int j = 0; j < i; j++) misplaced |= "outgoingDamage".equals(type(steps.get(j)));
+                    if (misplaced) throw reject(at, "context", "One outgoingDamage step is allowed directly in a before-roll rule");
+                    if (present(step, "proficiency") && !wholeIn(step.get("proficiency"), 1, 100))
+                        throw reject(at + "/proficiency", "bounds", "proficiency must be a whole number from 1 to 100");
+                    if (present(step, "damageDie") && !wholeIn(step.get("damageDie"), 2, 1000))
+                        throw reject(at + "/damageDie", "bounds", "damageDie must be a whole number from 2 to 1000");
+                    if (present(step, "multiplier") && !Js.numberEquals(step.get("multiplier"), 2))
+                        throw reject(at + "/multiplier", "value", "multiplier must be 2");
+                    if (present(step, "magic") && !step.get("magic").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
+                        throw reject(at + "/magic", "value", "magic must be true when present");
+                    if (present(step, "maximizeDie") && !step.get("maximizeDie").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
+                        throw reject(at + "/maximizeDie", "value", "maximizeDie must be true when present");
+                    boolean any = false;
+                    for (String field : List.of("proficiency", "damageDie", "multiplier", "magic", "maximizeDie")) any |= present(step, field);
+                    if (!any) throw reject(at, "value", "outgoingDamage requires at least one setting");
                 }
                 case "experienceRefund" -> {
                     if (!topLevel || !"passive".equals(type(context.trigger())))
@@ -840,6 +883,11 @@ final class AutomationValidator {
                 binding(text(step, "as"), output, at + "/as", context, "results");
             }
         }
+    }
+
+    /** {@code Number.isInteger(value) && min <= value <= max}. */
+    private static boolean wholeIn(JsonNode value, double min, double max) {
+        return Js.isInteger(value) && value.doubleValue() >= min && value.doubleValue() <= max;
     }
 
     private static void needs(JsonNode step, String at, String operation, String field, boolean required) {
