@@ -1180,7 +1180,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         const weapon = spec.attack && damage ? featureWeapon(label, damage) : undefined;
         const source = rollSourceFor(c, key);
         const v2 = v2Roll({ ...(weapon ? { weapon } : {}), ...(source ? { rollSource: source } : {}) });
-        const bonus = rollBonus(c, targets, undefined, false, v2.rollInput(targets));
+        const bonus = rollBonus(c, targets, weapon, false, v2.rollInput(targets));
         openRollDialog(root, c, action.label, trait ? traitContributions(c, trait) : [], bonus,
           (request) => sendRoll(targets.join(','), weapon?.name, source, undefined,
             { tags: targets, ...(weapon && { weapon }), ...(source && { rollSource: source }) })({ ...request, difficulty: request.difficulty ?? spec.difficulty }),

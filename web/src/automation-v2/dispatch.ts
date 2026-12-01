@@ -284,6 +284,11 @@ export interface PassiveRollValue { terms: PassiveRollTerm[]; problem?: string }
 const diceString = (dice: { count: number; sides: number; bonus?: number }): string =>
   `${dice.count}d${dice.sides}${dice.bonus ? `${dice.bonus > 0 ? '+' : ''}${dice.bonus}` : ''}`;
 
+/** Dice of a roll modifier must be a positive whole count of dice with at least one side, like every v1 dice term. */
+const validDice = (dice: { count: number; sides: number; bonus?: number }): boolean =>
+  Number.isSafeInteger(dice.count) && dice.count >= 1 && Number.isSafeInteger(dice.sides) && dice.sides >= 1
+  && (dice.bonus === undefined || Number.isSafeInteger(dice.bonus));
+
 export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
   const stack: FoldFrame[] = [];
   const memo = new Map<string, FoldResult>();
@@ -357,12 +362,14 @@ export function passiveFoldSession(c: CharacterSheet): PassiveFoldSession {
         const { modifiers, diagnostics } = collectPassiveRollModifiers(prepare().ctx, [source], roll, meta);
         const diagnostic = diagnostics[0];
         const fraction = modifiers.find(item => !Number.isSafeInteger(item.value));
+        const badDice = modifiers.find(item => item.dice && !validDice(item.dice));
         values.set(automation, diagnostic
           ? { terms: [], problem: `Passive roll modifier at ${diagnostic.path || '/'} could not be evaluated: ${diagnostic.message}`
             + (diagnostics.length > 1 ? ` (and ${diagnostics.length - 1} more)` : '') }
           // v1 modifier values are whole numbers; fractions need an explicit floor() or ceil(), as for stats.
           : fraction ? { terms: [], problem: `Passive roll modifier must be a whole number, got ${String(fraction.value)}; `
             + 'round it explicitly with floor() or ceil()' }
+          : badDice?.dice ? { terms: [], problem: `Passive roll modifier dice must be a whole number of dice with sides, got ${diceString(badDice.dice)}` }
           : { terms: modifiers.map(item => ({ value: item.value, ...item.dice && { dice: diceString(item.dice) } })) });
       }
       rollMemo.set(key, values);

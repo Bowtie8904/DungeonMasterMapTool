@@ -340,17 +340,92 @@ describe('O2 rendered roll dialogs', () => {
   });
 });
 
-describe('O2 known divergence: reaction buttons seed the roll bonus with an extra action target', () => {
-  // `rollDuality` seeds a reaction button's bonus with tags ['reaction', ..., 'action']. v1 modifiers match any target
-  // tag, so `roll: 'action'` modifiers apply to that first bonus (a v1 inconsistency: the dialog's own recomputation and
-  // the sent source tags have no 'action'). v2 roll triggers match the roll kind, which is reaction, so they do not.
-  it('applies action-scoped v1 modifiers, not v2 ones, to that first bonus, and agrees once the dialog recomputes', () => {
-    const seeded = ['reaction', 'trait:Strength', 'action'];
-    const recomputed = ['reaction', 'trait:Strength'];
+describe('O2 reaction buttons and feature-action rolls', () => {
+  // `rollDuality` seeds a reaction button's first bonus with tags ['reaction', ..., 'action'], and v1 modifiers match any
+  // target tag, so `roll: 'action'` modifiers apply to that first bonus. The v2 passive fold sees the same tags and
+  // matches action, reaction and damage targets by tag as well, so both agree before and after the dialog recomputes.
+  it('applies action-scoped modifiers to the first bonus of a reaction button alike in v1 and v2, and agrees after recompute', async () => {
+    const seeded = ['reaction', 'action'];
+    const recomputed = ['reaction'];
     const v1 = withV2(v1Sheet(SCENARIOS[1]), new Set());
-    const v2 = withV2(v1Sheet(SCENARIOS[1]), new Set(SOURCES.map(ref => ref.id)));
-    expect(rollBonus(v1, seeded, undefined, false).names).toContain('Ward +1');
-    expect(rollBonus(v2, seeded, undefined, false).names).not.toContain('Ward +1');
-    expect(rollBonus(v2, recomputed, undefined, false)).toEqual(rollBonus(v1, recomputed, undefined, false));
+    for (const subset of [SOURCES.map(ref => ref.id), SOURCES.filter((_, i) => i % 2 === 1).map(ref => ref.id)]) {
+      const v2 = withV2(v1Sheet(SCENARIOS[1]), new Set(subset));
+      expect(rollBonus(v1, seeded, undefined, false).names).toContain('Ward +1');
+      expect(rollBonus(v2, seeded, undefined, false, { tags: seeded })).toEqual(rollBonus(v1, seeded, undefined, false));
+      expect(rollBonus(v2, recomputed, undefined, false)).toEqual(rollBonus(v1, recomputed, undefined, false));
+    }
+    // The rendered reaction button sends the same roll immediately.
+    const sent = async (c: CharacterSheet) => {
+      const { body } = installFakeDom();
+      const rolls: RollRequest[] = [];
+      const bus = new SheetBus();
+      renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onLog: () => {} });
+      await settle();
+      bus.reactionRoll!('Reaction', 'Strength');
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      expect(dialog).toBeTruthy();
+      const heading = dialog.querySelector('h4')!.text();
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      const { ref: _ref, ...request } = rolls[0];
+      return { heading, text: dialog.text(), request };
+    };
+    const expected = await sent(withV2(v1Sheet(SCENARIOS[1]), new Set()));
+    expect(expected.heading).toContain('Reaction (+');
+    expect(expected.text).toContain('Ward +1');
+    expect(await sent(withV2(v1Sheet(SCENARIOS[1]), new Set(SOURCES.map(ref => ref.id))))).toEqual(expected);
+  });
+
+  it('gives a feature action roll the same weapon in its first bonus, the panel and recomputes', async () => {
+    const strike = async (damage: boolean) => {
+      const { body } = installFakeDom();
+      const c = emptyCharacter('Striker');
+      c.mancer = { done: true };
+      c.features = [{ source: 'Class', name: 'Strike', text: '', automation: {
+        actions: [{ id: 'strike', label: 'Strike', actionRoll: { trait: 'Agility', attack: true } },
+          ...damage ? [{ id: 'hit', label: 'Hit', damage: { dice: '1d6', type: 'physical' as const } }] : []],
+      } as Automation }];
+      v2Feature(c, 'Weapon Lore', [passiveRoll('lore', [{ type: 'rollModifier', value: 5 }], { expr: 'event.roll.weapon' })]);
+      expect(syncAutomationState(c)).toBeUndefined();
+      const rolls: RollRequest[] = [];
+      const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { rolls.push(request); return true; },
+        onLog: () => {} }) as unknown as FakeElement;
+      await settle();
+      await root.buttons('Strike')[0].click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      return { heading: dialog.querySelector('h4')!.text(), text: dialog.text() };
+    };
+    // With damage the action rolls as a feature weapon, so the first bonus, the panel and later recomputes all see it.
+    expect((await strike(true)).text).toContain('Applied: Weapon Lore +5.');
+    expect((await strike(false)).text).not.toContain('Weapon Lore');
+  });
+});
+
+describe('O2 invalid dice and single-use modifiers', () => {
+  const roll = (c: CharacterSheet) => rollBonus(c, ['action', 'trait:Agility'], undefined, false);
+
+  it('reports dice with no whole positive count, and a non-numeric value, instead of folding them', () => {
+    const c = emptyCharacter('Dice');
+    c.level = 2;
+    v2Feature(c, 'Zero', [passiveRoll('z', [{ type: 'rollModifier', dice: { count: { expr: 'actor.level - 2' }, sides: 4 } }])]);
+    v2Feature(c, 'Half', [passiveRoll('h', [{ type: 'rollModifier', dice: { count: { expr: 'actor.level / 4' }, sides: 4 } }])]);
+    v2Feature(c, 'Fine', [passiveRoll('f', [{ type: 'rollModifier', dice: { count: { expr: 'actor.level' }, sides: 4 } }])]);
+    expect(syncAutomationState(c)).toBeUndefined();
+    const bonus = roll(c);
+    expect(bonus.dice).toEqual(['2d4']);
+    expect(bonus.names).toEqual(['Fine +2d4']);
+    expect(bonus.problems?.map(item => item.label)).toEqual(['Zero', 'Half']);
+    expect(bonus.problems?.[0].problem).toMatch(/dice must be a whole number of dice.*0d4/);
+  });
+
+  it('rejects single-use (consume) roll modifiers in the converter and never folds them', () => {
+    expect(() => convertV1Automation({ modifiers: [{ roll: 'attack', value: 1, consume: true }] }, 'classes', '/f'))
+      .toThrow('Consumable/prepared modifiers');
+    const c = emptyCharacter('Prepared');
+    c.effects.push({ id: 'p', name: 'Potion', kind: 'buff', until: 'manual', modifiers: [{ roll: 'attack', value: 3, consume: true }] } as ActiveEffect);
+    expect(rollBonus(c, ['action', 'attack'], undefined, false)).toMatchObject({ value: 0, names: [], applied: [] });
+    expect(rollBonus(c, ['action', 'attack'], undefined, true)).toMatchObject({ value: 3 });
   });
 });
