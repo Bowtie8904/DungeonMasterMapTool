@@ -79,7 +79,9 @@ Resource and counter IDs are **source-local**, not new global sheet keys. Source
 its persistence are defined under [Persisted automation state](#persisted-automation-state), not inferred
 from a feature's display name.
 An explicit resource handle can be passed to a template/registered handler for cross-source work;
-there is no implicit fallback to another source's pool. Core tracks stay first-class.
+there is no implicit fallback to another source's pool. Core tracks stay first-class. A pool that one source
+declares and others use is shared and bound explicitly by pool ID (`resource.pool`, `bindPool`); see
+[Shared and cross-source pools](#shared-and-cross-source-pools).
 `resource`/`counter` declarations occur directly in unconditional passive rules. Resource initialization
 is once per source instance, not on re-equip/render; initial values cannot depend on other local resources.
 Omitting a maximum means uncapped, not a cap inferred from a description. A counter without an action
@@ -130,6 +132,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | Primitive | Contract |
 |---|---|
 | `resource {id, label, initial, max?}` | Declare a numeric local pool with minimum zero. |
+| `resource {pool?}` / `bindPool {id, pool, access}` | Share the resource as the character pool `pool`, or bind another source's shared pool under the local resource ID `id` with `access` `read` or `write`. See [Shared and cross-source pools](#shared-and-cross-source-pools). |
 | `resource {reset?, loss?, group?, groupMax?, cardOnly?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. |
 | `counter {id, max, per}` / `use {counter}` | Declare and consume a shared use limit. `per` is `rest`, `shortRest`, `longRest`, `scene` or `session`. A long rest satisfies short-rest/rest limits; scene limits also reset on rests/new sessions; session limits only on new sessions. Reconnects reset nothing. |
 | `state {id, valueType, initial, reset?, max?}` / `setState {state, value}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). |
@@ -166,7 +169,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `createEntity`, `selectEntities`, `updateEntity`, `removeEntity`, `setMode`, `clearMode` | Describe bounded source-owned entities and mutually exclusive named modes; entity stats are declared and validated per source. They persist in the source's `entities`/`modes` (see [Persisted automation state](#persisted-automation-state)); these shapes do not introduce UI. |
 | `report {text, values?}` | Format explicit scalar substitutions using the existing brace escaping. Missing substitutions fail; report text never executes mechanics. |
 
-`resource` references are `{track: "hp"|"stress"|"hope"|"armor"}`, `{resource: "<local ID>"}`,
+`resource` references are `{track: "hp"|"stress"|"hope"|"armor"|"scars"|"permanentHp"}`, `{resource: "<local ID>"}` (a declared resource or a pool binding),
 or an expression returning a typed resource handle. Actor targets are expressions returning actor handles.
 Primitive calculations use the staged local state in order, except the documented pre-payment roll
 snapshot. Cancellation or rejection must not leak staged costs, uses, inventory or effects. The task C
@@ -340,6 +343,7 @@ v2 owners declare the slot):
 | `vitalityBenefits`, `vitalityEffectRemoved` | `state.vitalityBenefits`, `state.vitalityEffectRemoved` | an action with `specialAction: "vitality"` |
 | card `banishDifficulty` | `state.banishDifficulty` | that owned or borrowed card |
 | `counter.value` of effects whose `dicePool` is the pool | `state["pool-<pool id>"]` (faces in effect order) | `automation.dicePool` |
+| `resources[<pool>]` (`resources["Copycat/<card>/<pool>"]` on a borrowed copy) | `resources.<local id>` of the v2 source that shares the pool (`resource {pool}`) | any v1 source declaring that resource ID (see [Shared and cross-source pools](#shared-and-cross-source-pools)) |
 | an effect's `counter.value` (no `dicePool`) | `state.counter` on that effect | the effect |
 
 These remain legacy-only until their owning task migrates them: `companion` (J), the borrowed-card
@@ -352,6 +356,83 @@ migration/compatibility tests cover the removal.
 The browser treats `automationState` as host-authoritative when merging save conflicts. Host partial
 feature-state messages do not carry it; the mirror catches up on the next browser normalize or save.
 The host stores it as part of the opaque sheet JSON; there is no Online Play or DM Link wire change.
+
+### Shared and cross-source pools
+
+Task N1 fixes how a resource that one source declares is read, spent or reset by another source (v1's global
+`resources` map, for example Warlock Favor, Summoner circles and Assassin poison tokens), what becomes of character
+pools that no source declares (`scars`, `permanentHp`), and how v1's external `@value` resource bindings are expressed.
+No v2 source uses these structures until task N2 converts the v1 rows and task R makes converted sources live.
+
+**Contract.** Pools are shared and bound by an explicit pool ID, never by a feature, card or source name:
+
+- The **sharing source** declares the pool's value, label, maximum, reset and group like any local resource and adds
+  `pool: "<pool ID>"` (a local ID) to its `resource` step: `{type: "resource", id: "favor", label: "Favor", initial: 3,
+  pool: "favor"}`. The value lives only in that source instance's record, `automationState.sources[<key>].resources[<id>]`.
+  A source shares a pool at most once.
+- A **binding source** declares `{type: "bindPool", id: "<local ID>", pool: "<pool ID>", access: "read" | "write"}` in an
+  unconditional passive rule, like the other declarations. The binding is a local resource ID of the binder: `{resource:
+  "<id>"}` references in `spend`/`change`, `resources.<id>` in expressions and `resource("<id>")` handles all reach the
+  sharing source's value. A `read` binding can only be read; `spend` or `change` through it is rejected by validation
+  (`{resource}` references) and by the runtime (handles, for example one passed to a template). A binding has no slot of
+  its own and creates no record. A source cannot bind a pool it shares, bind one pool twice, or reuse a resource ID.
+- Resolution happens at run time over the active, valid v2 sources (`ctx.sources`) of the binder's **pool namespace**:
+  the character's namespace for every source except a Copycat borrowed card and its spells, which have their own
+  namespace (`RuntimeSource.poolScope`, the legacy `Copycat/<card>/` prefix), as v1 kept their resources under that
+  prefix. Exactly one source must share the pool there. None fails the read or step with code `reference` and
+  `Resource unavailable: no active v2 source shares the pool "<pool>"`; several fail it too. A binding never falls back
+  to another pool, to its own initial value or to a v1 value.
+- `sheetSources` (and the host's `PassiveStatFold`) report every source that shares a pool another source of the same
+  namespace also shares, and run none of them: two owners would hold two values of what v1 kept as one.
+- Operations name the sharing source: a spend through a binding emits `{resource: {actor, source: <sharing key>,
+  resource: <sharing source's ID>}}`, so the G1 batch snapshots, checks for staleness and writes the sharing source's
+  record exactly as for its own spends (no wire change). Host validation of who may spend or reset whose pool is task N2.
+- v1 and v2 sources do not share pools across the boundary. A v2 binding cannot reach a v1 source's pool (it fails as
+  above), and a v1 source cannot see a v2 source's pool (v1 reports `Resource unavailable: <id>`). A pool's sharing
+  source and its v1 users are therefore converted together (N2, R).
+
+**External `@value` bindings.** A v1 value `@<resource>` that names another source's resource (Ghost's
+`@summoner-circle-3`) becomes a `read` binding plus an expression over it, for example `bindPool {id: "ghosts", pool:
+"summoner-circle-3", access: "read"}` and `modify {stat: "evasion", value: {expr: "min(resources.ghosts, 1)"}}`. Passive
+folds resolve it the same way, so a missing or conflicting sharing source becomes that source's problem row.
+
+**Ownerless pools: `scars` and `permanentHp` are core tracks.** Neither has a declaring source: core rules read them
+(the Hope slot count, the HP healing floor, death-move eligibility, the sheet vitals), unrelated sources write them
+(death moves, the Doomsday potion, scar healing), the host owns `permanentHp` (it rejects client changes) and the
+Online Play sheet-state messages carry both. Giving either an owning source would duplicate a field the core already
+owns. So both are core tracks, `{track: "scars"}` and `{track: "permanentHp"}`, kept as the existing first-class sheet
+fields `scars` and `permanentHp` (no migration; absent reads as 0, as everywhere in the sheet code):
+
+| Track | `marked` | `max` | Operations |
+|---|---|---|---|
+| `scars` | `scars` | the Hope total (`hope.total`) | `mark` adds scars, `clear` heals them, `set` assigns them. Each scar crosses out a Hope slot: the Hope maximum becomes `total - scars` and Hope above it is lost; healing a scar grants no Hope. |
+| `permanentHp` | `permanentHp` | the HP slots | Only `mark`. Marking also marks that many HP, never beyond the slots. Permanent HP is never cleared. |
+
+Neither pays a cost (`spend` is rejected), `gain` is rejected as for HP, and a cross-actor `target` is allowed as for
+the other tracks. The browser runtime and the G1 host batch apply the same coupled Hope-slot and HP changes; the
+`change` operation itself carries only the track's own before/after values. Doomsday's rolls, healing floor and terminal
+outcomes stay with RD4.
+
+**Saved-value migration.** The legacy map `resources` stays authoritative for v1 sources and is never rewritten. When a
+v2 source shares a pool, the B mirror seeds its record once from the legacy key of that pool: `resources[<pool>]`, with
+the borrowed-card prefix (`Copycat/<card>/<pool>`) for a borrowed copy, also when the local ID differs (`resource {id:
+"tokens", pool: "poison"}` takes `resources.poison`). As for every declared slot, a value the record already holds is
+never overwritten, a binding gets no slot, and the round trip is stable. A legacy value that is present but not a finite
+number cannot migrate (this applies to every declared v2 resource, shared or not; B skipped such values silently): it is kept unchanged, the slot stays unseeded, and `automationMigrationProblems` reports it
+(`The saved value of "<key>" (<value>) is not a number, so its resource "<id>" cannot take it over. ...`).
+`sheetSources` and the host fold show that problem and do not run the source, rather than run it from its initial
+value; repairing the saved value migrates it on the next sync. Once the record holds the slot, the legacy value no
+longer matters. `scars` and `permanentHp` need no migration.
+
+**Host.** The Java validator (`AutomationValidator`) and the shared JSON Schema check `resource.pool`, `bindPool` and the
+two tracks with the same paths and messages (shared conformance cases in `validation-conformance.json`). The host
+evaluator reads `actor.tracks.scars` and `actor.tracks.permanentHp` (`HostActor`, read only when an expression reads
+them; `evaluation-conformance.json`). `SourceAutomation.V2.declarations().bindings()` lists the bindings.
+`PassiveStatFold` mirrors the binding resolution, pool namespaces, shared-pool conflicts and the migration check
+(`host-stat-parity.json`). The saved `automationState` shape is unchanged, so `SavedAutomationState` needs no change.
+`AutomationBatch` accepts `change` operations on the two tracks with the coupled changes above and rejects `spend` on
+them and any operation but `mark` on `permanentHp`; it also marks HP, Stress and Armor upward on `change mark`, as the
+browser runtime does (before N1 it lowered them, so such batches were rejected as inconsistent).
 
 ### Expression grammar, values and bounds
 
@@ -388,7 +469,10 @@ Allowlisted context:
 - `actor`: `id`, `name`, `level`, `tier`, `hasSpellcast` (the character has a Spellcast trait, whatever its value);
   `base.{proficiency,spellcast,traits.<Trait>}` versus
   derived `stats.{proficiency,spellcast,evasion,armorScore,majorThreshold,severeThreshold,traits.<Trait>}`;
-  `tracks.{hp,stress,armor}.{marked,max,available}` and `tracks.hope.{current,max}`.
+  `tracks.{hp,stress,armor,scars,permanentHp}.{marked,max,available}` and `tracks.hope.{current,max}`.
+  `scars.max` is the Hope total before scars and `permanentHp.max` the HP slots (see
+  [Shared and cross-source pools](#shared-and-cross-source-pools)); a snapshot without these two tracks fails a read
+  of them with `reference` instead of reading 0.
 - `source.{id,name,category}`, `gm.fear`, declared `resources.<id>` (or `resources["hyphenated-id"]`),
   `params.<name>`, earlier `results.<name>`, and current `locals.<name>`.
 - Roll triggers provide `event.roll.{kind,tags,weapon,magic}` and the producer-supplied identity
@@ -466,6 +550,9 @@ the transaction boundary in `AUTOMATION_V2.md`), so it supports a subset of the 
 - The roots `actor` (field reads only), `source`, `gm`, `character`, `params`, `resources`, `state`, `modes`,
   `results` and `locals`. Values are numbers, booleans, strings, arrays, records and optionals; the caller supplies
   every root except `actor`, whose read model (`HostActor`) takes the derived `stats` from the caller.
+- `actor.tracks` includes the core pools `scars` and `permanentHp` (task N1). `PassiveStatFold`'s `resources` root
+  includes a source's pool bindings, resolved as in the browser; other host callers supply `resources` themselves (see
+  [Shared and cross-source pools](#shared-and-cross-source-pools)).
 - Outside the subset: `track`, `resource` and `entityStat` (handles and entities), a bare `actor` handle, and the
   roots `event`, `entities`, `candidate` and `die`. The check is static over the whole expression, including
   branches that would not run, and fails with code `unsupported` and the construct's column before evaluation
@@ -954,7 +1041,8 @@ They need generic UI/runtime contracts, not Brawler-specific ownership or edits 
 posted-roll transactions, host claims and host-generated chat follow-ups; G3 the host effect/resource lifecycle;
 J Sorcerer/Mutagen effect-choice work; L2 Doomsday's scar/core-state integration. The converter's `v1-reference`
 rejections (cross-source or undeclared resource pools, external `@value` bindings and source-tag roll selectors)
-have no field of their own; the coverage test assigns them to task N. See the bounded backlog in
+have no field of their own; the coverage test assigns them to task N. N1 defines the v2 targets for the pools and
+bindings ([Shared and cross-source pools](#shared-and-cross-source-pools)); N2 converts them. See the bounded backlog in
 [`AUTOMATION_V2.md`](AUTOMATION_V2.md).
 
 Run the focused foundation checks with `npm test -- automation-v2` in `web`.

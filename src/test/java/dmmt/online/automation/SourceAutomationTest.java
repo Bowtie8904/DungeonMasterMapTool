@@ -121,6 +121,22 @@ class SourceAutomationTest {
     }
 
     @Test
+    void listsSharedPoolsAndPoolBindings() {
+        JsonNode pools = json("""
+                {"rules":[{"id":"pools","trigger":{"type":"passive"},"steps":[
+                  {"type":"resource","id":"tokens","label":"Tokens","initial":0,"pool":"poison"},
+                  {"type":"bindPool","id":"favor","pool":"favor","access":"read"}]}]}""");
+        SourceAutomation.Validation validation = SourceAutomation.of(pools).validate("classes", "Pools");
+        assertTrue(validation.valid(), validation.problem());
+        SourceAutomation.Declarations declarations = validation.automation().declarations();
+        assertEquals(List.of("tokens"), declarations.resources().stream().map(SourceAutomation.Declaration::id).toList());
+        assertEquals("poison", declarations.resources().get(0).pool());
+        assertEquals(List.of("favor"), declarations.bindings().stream().map(SourceAutomation.Declaration::id).toList());
+        assertEquals("favor", declarations.bindings().get(0).pool());
+        assertEquals("/rules/0/steps/1", declarations.bindings().get(0).step().path());
+    }
+
+    @Test
     void modeGroupsAreFoundInsideForEachAndTableSteps() {
         String effect = "{\"key\":\"k\",\"name\":\"N\",\"kind\":\"buff\",\"duration\":\"manual\",\"stacking\":\"stack\"}";
         JsonNode nested = json("""

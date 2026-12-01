@@ -298,6 +298,32 @@ function problemCases(): Array<Omit<Case, 'expect'>> {
         else: [{ type: 'modify', stat: 'trait.Agility', value: -5 }] },
       { type: 'forEach', collection: { expr: 'results.list' }, item: 'n', maxIterations: 3, steps: [{ type: 'modify', stat: 'loadoutMax', value: { expr: 'locals.n' } }] },
     ] } as unknown as Rule] }) },
+    // Task N1: shared pools, pool bindings and the ownerless core tracks, read by passive modifiers.
+    { ...base, name: 'pools: a binding reads the shared pool and scars are a core track', sheet: problemSheet({
+      Patron: [{ id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'resource', id: 'favor', label: 'Favor', initial: 3, pool: 'favor' }] }] as unknown as Rule[],
+      Bane: [{ id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'bindPool', id: 'patron', pool: 'favor', access: 'read' }] },
+        modify('proficiency', 'resources.patron'),
+        modify('trait.Agility', 'actor.tracks.scars.marked * 10 + actor.tracks.permanentHp.available')] as unknown as Rule[],
+    }, c => { c.resources = { favor: 2 }; c.scars = 1; c.hope.total = 6; c.hp = { slots: 6, total: 12, on: 3 }; c.permanentHp = 2;
+      // A borrowed card binds within its own pool namespace, so it cannot reach the character's pool.
+      c.loadout = [{ ...card('Copycat', 'Midnight'), borrowedCard: { sourceActorId: 'ally', level: 1,
+        card: card('Mirror Image', 'Grace', { rules: [
+          { id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'bindPool', id: 'patron', pool: 'favor', access: 'read' }] },
+          modify('trait.Knowledge', 'resources.patron')] } as unknown as Automation) } } as unknown as DomainCard]; }) },
+    { ...base, name: 'pools: two sources share one pool', sheet: problemSheet({
+      First: [{ id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'resource', id: 'favor', label: 'Favor', initial: 3, pool: 'favor' }] },
+        modify('proficiency', 'resources.favor')] as unknown as Rule[],
+      Second: [{ id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'resource', id: 'tokens', label: 'Tokens', initial: 1, pool: 'favor' }] },
+        modify('proficiency', 'resources.tokens')] as unknown as Rule[],
+    }) },
+    { ...base, name: 'pools: a binding without a sharing source', sheet: problemSheet({
+      Bane: [{ id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'bindPool', id: 'patron', pool: 'favor', access: 'write' }] },
+        modify('proficiency', 'resources.patron')] as unknown as Rule[],
+    }) },
+    { ...base, name: 'pools: a legacy pool value that cannot migrate', sheet: problemSheet({
+      Patron: [{ id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'resource', id: 'favor', label: 'Favor', initial: 3, pool: 'favor' }] },
+        modify('loadoutMax', 'resources.favor')] as unknown as Rule[],
+    }, c => { c.resources = { favor: 'lots' as unknown as number }; }) },
     { ...base, name: 'disabled actor: v2 effect feature and borrowed card do not count', disabledActors: ['ally'], sheet: problemSheet({}, c => {
       c.effects.push({ id: 'gift-1', name: 'Gift', kind: 'buff', until: 'scene', sourceActorId: 'ally',
         features: [{ source: 'Effect', name: 'Gifted', text: '', automation: { rules: [modify('proficiency', '3')] } }] } as unknown as ActiveEffect);

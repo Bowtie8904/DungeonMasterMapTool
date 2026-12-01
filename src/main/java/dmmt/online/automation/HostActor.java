@@ -15,7 +15,7 @@ import java.util.function.Supplier;
  */
 public record HostActor(String id, String name, double level, double tier, boolean hasSpellcast, double baseProficiency, double baseSpellcast,
                         Map<String, Double> baseTraits, Stats stats, Track hp, Track stress, Track armor,
-                        double hopeCurrent, double hopeMax) {
+                        double hopeCurrent, double hopeMax, Supplier<Track> scars, Supplier<Track> permanentHp) {
     /** Trait names in schema order. */
     public static final List<String> TRAITS = List.of("Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge");
 
@@ -34,6 +34,7 @@ public record HostActor(String id, String name, double level, double tier, boole
         double trait(String name);
     }
 
+    /** A marked track. {@code scars} and {@code permanentHp} (task N1) are suppliers, read only when an expression reads them. */
     public record Track(double marked, double max) { }
 
     /** The actor's fields as a runtime record ({@code actorRecord}). */
@@ -54,14 +55,16 @@ public record HostActor(String id, String name, double level, double tier, boole
             for (String trait : TRAITS) traits.put(trait, () -> stats.trait(trait));
             return HostValues.lazy(traits);
         });
-        Map<String, Object> tracks = new LinkedHashMap<>();
-        tracks.put("hp", marked(hp));
-        tracks.put("stress", marked(stress));
-        tracks.put("armor", marked(armor));
+        Map<String, Supplier<Object>> tracks = new LinkedHashMap<>();
+        tracks.put("hp", () -> marked(hp));
+        tracks.put("stress", () -> marked(stress));
+        tracks.put("armor", () -> marked(armor));
         Map<String, Object> hope = new LinkedHashMap<>();
         hope.put("current", hopeCurrent);
         hope.put("max", hopeMax);
-        tracks.put("hope", HostValues.record(hope));
+        tracks.put("hope", () -> HostValues.record(hope));
+        tracks.put("scars", () -> marked(scars.get()));
+        tracks.put("permanentHp", () -> marked(permanentHp.get()));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", id);
         out.put("name", name);
@@ -70,7 +73,7 @@ public record HostActor(String id, String name, double level, double tier, boole
         out.put("hasSpellcast", hasSpellcast);
         out.put("base", HostValues.record(base));
         out.put("stats", HostValues.lazy(derived));
-        out.put("tracks", HostValues.record(tracks));
+        out.put("tracks", HostValues.lazy(tracks));
         return HostValues.record(out);
     }
 
@@ -107,7 +110,11 @@ public record HostActor(String id, String name, double level, double tier, boole
         return new HostActor(id, SheetQueries.text(sheet.get("name"), "name"), level, tierOf(level), spellcast != null,
                 number(sheet.path("proficiency"), "proficiency.on", "on"), spellcast == null ? 0 : baseTrait(sheet, spellcast),
                 traits, stats, track(sheet, "hp"), track(sheet, "stress"), track(sheet, "armorTrack"),
-                number(sheet.path("hope"), "hope.on", "on"), number(sheet.path("hope"), "hope.slots", "slots"));
+                number(sheet.path("hope"), "hope.on", "on"), number(sheet.path("hope"), "hope.slots", "slots"),
+                // As dispatch.ts: scars count against the Hope total, permanently marked HP against the HP slots;
+                // an absent saved count is 0 ("?? 0" in the sheet code).
+                () -> new Track(count(sheet, "scars"), number(sheet.path("hope"), "hope.total", "total")),
+                () -> new Track(count(sheet, "permanentHp"), number(sheet.path("hp"), "hp.slots", "slots")));
     }
 
     /** {@code tierOf} in data.ts. */
@@ -138,6 +145,14 @@ public record HostActor(String id, String name, double level, double tier, boole
 
     private static double number(JsonNode sheet, String field) {
         return number(sheet, field, field);
+    }
+
+    /** An optional sheet count: absent or null reads as 0, any other non-number fails with a {@code value} error. */
+    private static double count(JsonNode sheet, String field) {
+        JsonNode value = sheet.get(field);
+        if (value == null || value.isNull()) return 0;
+        if (!value.isNumber()) throw new EvaluationException("value", "Sheet field " + field + " must be a number");
+        return value.doubleValue();
     }
 
     private static double number(JsonNode object, String where, String field) {

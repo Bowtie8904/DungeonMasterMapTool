@@ -1,4 +1,4 @@
-import type { Category, CatalogIds, ValueType } from './schema';
+import { TRACKS, type Category, type CatalogIds, type ValueType } from './schema';
 
 export type ExpressionNode =
   | { kind: 'literal'; value: string | number | boolean; offset: number }
@@ -153,7 +153,7 @@ const SHAPES: Readonly<Record<string, ValueType>> = {
     stats: { object: { proficiency: 'number', spellcast: 'number', evasion: 'number', armorScore: 'number',
       majorThreshold: 'number', severeThreshold: 'number', traits } },
     tracks: { object: { hp: markedTrack, stress: markedTrack, armor: markedTrack,
-      hope: { object: { current: 'number', max: 'number' } } } },
+      hope: { object: { current: 'number', max: 'number' } }, scars: markedTrack, permanentHp: markedTrack } },
   } },
   roll: ROLL_RESULT,
   entity: { object: { id: 'string', kind: 'string', name: 'string' } },
@@ -311,7 +311,7 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         arity(1);
         const key = literal(0);
         if (node.name === 'track') {
-          if (!['hp', 'stress', 'hope', 'armor'].includes(key)) return error(`Unknown core track "${key}"`);
+          if (!(TRACKS as readonly string[]).includes(key)) return error(`Unknown core track "${key}"`);
         } else {
           const resources = scope.resources;
           if (!resources || typeof resources === 'string' || !('object' in resources) || !Object.hasOwn(resources.object, key))

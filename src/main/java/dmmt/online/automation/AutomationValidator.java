@@ -28,8 +28,9 @@ final class AutomationValidator {
     static final int MAX_EXPANDED_STEPS = 10000;
     static final int MAX_WORKFLOW_DEPTH = 32;
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final List<String> DECLARATIONS = List.of("resource", "counter", "state");
-    private static final Set<String> PASSIVE_ONLY = Set.of("resource", "counter", "state", "modify", "experienceRefund",
+    private static final List<String> DECLARATIONS = List.of("resource", "bindPool", "counter", "state");
+    private static final Set<String> UNSPENDABLE_TRACKS = Set.of("scars", "permanentHp");
+    private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove");
     private static final Set<String> PASSIVE_STEPS = union(PASSIVE_ONLY, Set.of("grant", "let", "branch", "forEach", "call"));
     private static final Set<String> BEFORE_ROLL_DICE = Set.of("advantage", "disadvantage", "ignoreDisadvantage",
@@ -45,8 +46,15 @@ final class AutomationValidator {
 
     private record Size(long count, int depth) { }
 
+    private record Binding(String pool, String access) { }
+
     private static final class Declarations {
+        /** Local resource IDs: declared resources and pool bindings. */
         final Set<String> resources = new java.util.LinkedHashSet<>();
+        /** Pool bindings by local ID. */
+        final Map<String, Binding> bindings = new LinkedHashMap<>();
+        /** Pools this source shares through its own resources. */
+        final Set<String> pools = new java.util.LinkedHashSet<>();
         final Set<String> counters = new java.util.LinkedHashSet<>();
         final Map<String, ValueType> states = new LinkedHashMap<>();
         final Map<String, Set<String>> entities = new LinkedHashMap<>();
@@ -293,14 +301,28 @@ final class AutomationValidator {
                 if (!"passive".equals(type(rule.get("trigger"))) || present(rule, "condition"))
                     throw reject(declarationPath, "declaration", "Resources, counters and state require an unconditional passive rule");
                 String declarationId = text(step, "id");
+                boolean local = kind.equals("resource") || kind.equals("bindPool");
                 boolean duplicate = switch (kind) {
-                    case "resource" -> declared.resources.contains(declarationId);
+                    case "resource", "bindPool" -> declared.resources.contains(declarationId);
                     case "counter" -> declared.counters.contains(declarationId);
                     default -> declared.states.containsKey(declarationId);
                 };
-                if (duplicate) throw reject(declarationPath + "/id", "duplicate", "Duplicate " + kind + " \"" + declarationId + "\"");
+                if (duplicate) throw reject(declarationPath + "/id", "duplicate", "Duplicate " + (local ? "resource" : kind) + " \"" + declarationId + "\"");
+                String pool = text(step, "pool");
+                boolean bound = pool != null && declared.bindings.values().stream().anyMatch(binding -> binding.pool().equals(pool));
+                if (kind.equals("resource") && pool != null) {
+                    if (declared.pools.contains(pool)) throw reject(declarationPath + "/pool", "duplicate", "Duplicate pool \"" + pool + "\"");
+                    if (bound) throw reject(declarationPath + "/pool", "reference", "This source shares pool \"" + pool + "\"; it cannot also bind it");
+                    declared.pools.add(pool);
+                }
+                if (kind.equals("bindPool")) {
+                    if (declared.pools.contains(pool))
+                        throw reject(declarationPath + "/pool", "reference", "This source shares pool \"" + pool + "\"; it cannot also bind it");
+                    if (bound) throw reject(declarationPath + "/pool", "duplicate", "Pool \"" + pool + "\" is already bound");
+                    declared.bindings.put(declarationId, new Binding(pool, text(step, "access")));
+                }
                 switch (kind) {
-                    case "resource" -> declared.resources.add(declarationId);
+                    case "resource", "bindPool" -> declared.resources.add(declarationId);
                     case "counter" -> declared.counters.add(declarationId);
                     default -> declared.states.put(declarationId, ValueType.parse(step.get("valueType")));
                 }
@@ -474,11 +496,16 @@ final class AutomationValidator {
         return actual;
     }
 
+    /** A resource reference of a step that writes it ({@code spend}/{@code change}). */
     private void resource(JsonNode ref, String path, Context context) {
         if (ref.has("expr")) value(ref, path, context, RESOURCE);
         else if (ref.has("resource") && !context.declared().resources.contains(text(ref, "resource")))
             throw reject(path + "/resource", "reference", "Undeclared source resource \"" + text(ref, "resource")
                     + "\"; cross-source resources require an explicit binding");
+        else if (ref.has("resource") && context.declared().bindings.containsKey(text(ref, "resource"))
+                && "read".equals(context.declared().bindings.get(text(ref, "resource")).access()))
+            throw reject(path + "/resource", "resource", "Pool binding \"" + text(ref, "resource")
+                    + "\" is read-only; bind it with access \"write\" to spend or change it");
     }
 
     private void dice(JsonNode dice, String path, Context context) {
@@ -592,7 +619,7 @@ final class AutomationValidator {
             ValueType output = null;
             String type = type(step);
             switch (type) {
-                case "resource", "counter", "state" -> {
+                case "resource", "bindPool", "counter", "state" -> {
                     if (!topLevel || context.trigger() == null)
                         throw reject(at, "declaration", "Declare resources, counters and state directly in an unconditional passive rule, not a workflow or template");
                     if (type.equals("resource")) {
@@ -609,7 +636,7 @@ final class AutomationValidator {
                         }
                     } else if (type.equals("counter")) {
                         value(step.get("max"), at + "/max", context, NUMBER);
-                    } else {
+                    } else if (type.equals("state")) {
                         value(step.get("initial"), at + "/initial", context.with("state", new ObjectType()), ValueType.parse(step.get("valueType")));
                         if (present(step, "max")) {
                             if (!"number".equals(text(step, "valueType")))
@@ -633,6 +660,10 @@ final class AutomationValidator {
                     resource(resource, at + "/resource", context);
                     String operation = text(step, "operation");
                     boolean change = type.equals("change");
+                    if (!change && resource.has("track") && UNSPENDABLE_TRACKS.contains(text(resource, "track")))
+                        throw reject(at + "/resource/track", "resource", "Scars and permanently marked HP cannot pay a cost");
+                    if (change && resource.has("track") && "permanentHp".equals(text(resource, "track")) && !"mark".equals(operation))
+                        throw reject(at + "/operation", "resource", "Permanently marked HP can only be marked");
                     if (change && resource.has("track") && ("gain".equals(operation) && !"hope".equals(text(resource, "track"))
                             || "mark".equals(operation) && "hope".equals(text(resource, "track"))))
                         throw reject(at + "/operation", "resource", "Gain Hope; mark HP, Stress or Armor. Use clear or set explicitly for other changes");

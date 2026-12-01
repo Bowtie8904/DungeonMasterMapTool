@@ -6,7 +6,15 @@ export const TRAITS = ['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence',
 
 export type Category = typeof CATEGORIES[number];
 export type Trait = typeof TRAITS[number];
-export type Track = 'hp' | 'stress' | 'hope' | 'armor';
+/**
+ * Core character tracks. `scars` (crossed-out Hope slots, at most the Hope total) and `permanentHp` (permanently marked
+ * HP, at most the HP slots) are ownerless character pools modelled as core tracks (task N1); they stay first-class sheet
+ * fields. See "Shared and cross-source pools" in docs/AUTOMATION_V2_SCHEMA.md.
+ */
+export type Track = 'hp' | 'stress' | 'hope' | 'armor' | 'scars' | 'permanentHp';
+export const TRACKS = ['hp', 'stress', 'hope', 'armor', 'scars', 'permanentHp'] as const;
+/** Tracks that can never pay a cost (`spend`). */
+export const UNSPENDABLE_TRACKS: readonly Track[] = ['scars', 'permanentHp'];
 export type Duration = 'manual' | 'rest' | 'shortRest' | 'longRest' | 'scene' | 'session';
 export type Reset = Exclude<Duration, 'manual'>;
 export type Expression = { expr: string };
@@ -125,7 +133,11 @@ export type TableOutcome = { min: number; max?: number; text: string; steps?: St
 export type Step =
   | { type: 'resource'; id: string; label: string; initial: NumberValue; max?: NumberValue;
       reset?: { per: Reset; to?: NumberValue }; loss?: NumberValue; group?: string; groupMax?: NumberValue;
-      cardOnly?: boolean }
+      cardOnly?: boolean;
+      /** Shares this resource as the character pool with this ID; other sources reach it only through `bindPool`. */
+      pool?: string }
+  /** Binds the character pool `pool` (shared by exactly one other active source) under the local resource ID `id`. */
+  | { type: 'bindPool'; id: string; pool: string; access: 'read' | 'write' }
   | { type: 'counter'; id: string; max: NumberValue; per: Reset }
   | { type: 'state'; id: string; valueType: StateType; initial: Value; reset?: Reset;
       /** Derived (never saved) upper bound of a number state, shown beside its value. */

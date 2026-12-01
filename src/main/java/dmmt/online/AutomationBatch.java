@@ -337,7 +337,7 @@ final class AutomationBatch {
         boolean track;
         if (ref.has("track")) {
             closed(ref, Set.of("actor", "track"), Set.of("actor", "track"));
-            target = oneOf(ref.path("track"), "track", Set.of("hp", "stress", "hope", "armor"), actorId);
+            target = oneOf(ref.path("track"), "track", Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp"), actorId);
             track = true;
         } else {
             closed(ref, Set.of("actor", "source", "resource"), Set.of("actor", "source", "resource"));
@@ -354,7 +354,17 @@ final class AutomationBatch {
                 + (track ? "" : ":" + ref.path("source").asText());
         double current;
         double maximum;
-        if (track) {
+        boolean corePool = track && (target.equals("scars") || target.equals("permanentHp"));
+        if (corePool) {
+            // Ownerless core pools (task N1): scars count against the Hope total, permanent HP against the HP slots.
+            JsonNode value = sheet.path(target);
+            current = value.isMissingNode() || value.isNull() ? 0 : finiteNumber(value, target + " value", actorId);
+            maximum = target.equals("scars") ? finiteNumber(sheet.path("hope").path("total"), "hope total", actorId)
+                    : finiteNumber(sheet.path("hp").path("slots"), "hp maximum", actorId);
+            if (type.equals("spend")) reject(400, "Scars and permanently marked HP cannot pay a cost.", actorId);
+            if (target.equals("permanentHp") && !"mark".equals(op.path("operation").asText()))
+                reject(400, "Permanently marked HP can only be marked.", actorId);
+        } else if (track) {
             String field = target.equals("armor") ? "armorTrack" : target;
             JsonNode value = sheet.path(field);
             current = finiteNumber(value.path("on"), field + " value", actorId);
@@ -384,7 +394,9 @@ final class AutomationBatch {
             if (operation.equals("gain") && track && !target.equals("hope")
                     || operation.equals("mark") && track && target.equals("hope"))
                 reject(400, "That operation is not valid for this resource.", actorId);
-            boolean lowers = operation.equals("clear") || operation.equals("mark") && (!track || !target.equals("hope"));
+            // As the browser runtime: marking a track (HP, Stress, Armor, scars, permanent HP) raises its marks; marking a
+            // source resource subtracts from it. (Hope cannot be marked, see above.)
+            boolean lowers = operation.equals("clear") || operation.equals("mark") && !track;
             if (operation.equals("set")) {
                 if (amount > maximum) reject(400, "The resource value exceeds its maximum.", actorId);
                 next = amount;
@@ -397,8 +409,23 @@ final class AutomationBatch {
             if (target.equals("hp") && next < DeathMoves.hpHealingFloor(sheet))
                 reject(400, "This action cannot clear HP below the character's locked HP.", actorId);
             checkAfter(op.path("after"), next, "resource", actorId);
-            ObjectNode trackNode = (ObjectNode) sheet.path(target.equals("armor") ? "armorTrack" : target);
-            trackNode.put("on", (int) next);
+            if (target.equals("scars")) {
+                // Each scar crosses out one Hope slot, as the browser's syncDeathState does.
+                sheet.put("scars", (int) next);
+                if (sheet.path("hope") instanceof ObjectNode hope) {
+                    int slots = (int) Math.max(0, maximum - next);
+                    hope.put("slots", slots);
+                    hope.put("on", Math.min(hope.path("on").asInt(), slots));
+                }
+            } else if (target.equals("permanentHp")) {
+                // Permanently marking HP also marks that many HP, never beyond the HP slots.
+                sheet.put("permanentHp", (int) next);
+                if (sheet.path("hp") instanceof ObjectNode hp)
+                    hp.put("on", (int) Math.min(hp.path("slots").asInt(), hp.path("on").asInt() + Math.max(0, next - current)));
+            } else {
+                ObjectNode trackNode = (ObjectNode) sheet.path(target.equals("armor") ? "armorTrack" : target);
+                trackNode.put("on", (int) next);
+            }
             changed.add(targetActor);
         } else {
             checkAfter(op.path("after"), next, "resource", actorId);

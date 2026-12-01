@@ -8,7 +8,7 @@ import { signed, TRAIT_ORDER, type AdvantageDie } from '../daggerheart/data';
 import { noUsesLeftText, signedDice, sourceActionLabel, type ExtraDamagePool } from '../daggerheart/engine';
 import { applyReportLines, formatText, type TextVars } from '../daggerheart/texts';
 import type { JsonValue, RollContextData, RollData } from './evaluate';
-import { CANCELLED, collectPassive, isPassiveRollModifier, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
+import { CANCELLED, collectPassive, isPassiveRollModifier, poolDeclarations, poolOwner, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
 
@@ -100,8 +100,10 @@ const PROBE_RULE = '__v2-ui-probe';
 const PROBE_RESULT = '__v2UiProbe';
 const STOPS = new Set<Step['type']>(['choose', 'requestAmount', 'selectTargets', 'selectEntities', 'requestRoll',
   'branch', 'forEach', 'call', 'handler']);
-const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP' };
-const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slots', hp: 'HP' };
+const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', scars: 'Scar',
+  permanentHp: 'permanent HP' };
+const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slots', hp: 'HP', scars: 'Scars',
+  permanentHp: 'permanent HP' };
 /**
  * Roll-pipeline operations the roll owner folds into the roll itself. A commit run lists them in `folded`
  * and never in `result.operations`, so a commit adapter does not send them as state changes.
@@ -202,7 +204,15 @@ const samePool = (a: PoolId, b: PoolId) => a.actor === b.actor && ('track' in a
 async function resolvePool(ctx: RuntimeContext, source: RuntimeSource, ref: ResourceRef,
   options: { trigger?: Trigger; lets?: readonly Step[]; event?: RuntimeEvent }): Promise<PoolId | undefined> {
   if ('track' in ref) return { actor: ctx.actor, track: ref.track };
-  if ('resource' in ref) return { actor: ctx.actor, source: source.key, resource: ref.resource };
+  if ('resource' in ref) {
+    // A pool binding (task N1) reaches the sharing source's resource; an unresolvable binding has no pool to show.
+    const binding = poolDeclarations(source.automation).bound.find(item => item.id === ref.resource);
+    if (!binding) return { actor: ctx.actor, source: source.key, resource: ref.resource };
+    try {
+      const owner = poolOwner(Object.values(ctx.sources ?? {}), binding.pool, source.poolScope ?? '');
+      return { actor: ctx.actor, source: owner.source.key, resource: owner.resource };
+    } catch { return undefined; }
+  }
   return poolOf(await probe(ctx, source, ref, options));
 }
 

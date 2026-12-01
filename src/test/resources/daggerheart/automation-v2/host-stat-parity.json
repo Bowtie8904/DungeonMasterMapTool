@@ -16331,6 +16331,1013 @@
     },
     {
       "fear": 2,
+      "disabledActors": [],
+      "name": "pools: a binding reads the shared pool and scars are a core track",
+      "sheet": {
+        "mancer": {
+          "done": false
+        },
+        "levelUps": [],
+        "name": "Problems",
+        "pronouns": "",
+        "className": "Wizard",
+        "subclass": "",
+        "domains": [],
+        "ancestry": "",
+        "community": "",
+        "player": "",
+        "level": 3,
+        "evasion": 0,
+        "effects": [],
+        "usage": {},
+        "armorTrack": {
+          "slots": 0,
+          "total": 12,
+          "on": 0
+        },
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 1
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 1,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Instinct",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 2,
+            "marked": false,
+            "spellcast": true
+          }
+        ],
+        "experiences": [],
+        "features": [
+          {
+            "source": "Class",
+            "name": "Plain",
+            "text": "",
+            "automation": {
+              "modifiers": [
+                {
+                  "stat": "trait.Agility",
+                  "value": 1
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          },
+          {
+            "source": "Class",
+            "name": "Patron",
+            "text": "",
+            "automation": {
+              "rules": [
+                {
+                  "id": "decl",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "resource",
+                      "id": "favor",
+                      "label": "Favor",
+                      "initial": 3,
+                      "pool": "favor"
+                    }
+                  ]
+                }
+              ]
+            },
+            "instanceId": "feat-2"
+          },
+          {
+            "source": "Class",
+            "name": "Bane",
+            "text": "",
+            "automation": {
+              "rules": [
+                {
+                  "id": "decl",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "patron",
+                      "pool": "favor",
+                      "access": "read"
+                    }
+                  ]
+                },
+                {
+                  "id": "m-proficiency",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "modify",
+                      "stat": "proficiency",
+                      "value": {
+                        "expr": "resources.patron"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "m-trait-Agility",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "modify",
+                      "stat": "trait.Agility",
+                      "value": {
+                        "expr": "actor.tracks.scars.marked * 10 + actor.tracks.permanentHp.available"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "instanceId": "feat-3"
+          }
+        ],
+        "heritage": [],
+        "activeWeapons": [],
+        "carriedWeapons": [],
+        "carriedArmor": [],
+        "gold": 0,
+        "inventory": [],
+        "loadout": [
+          {
+            "level": 1,
+            "domain": "Midnight",
+            "type": "Ability",
+            "name": "Copycat",
+            "text": "",
+            "recall": 0,
+            "borrowedCard": {
+              "sourceActorId": "ally",
+              "level": 1,
+              "card": {
+                "level": 1,
+                "domain": "Grace",
+                "type": "Ability",
+                "name": "Mirror Image",
+                "text": "",
+                "recall": 0,
+                "automation": {
+                  "rules": [
+                    {
+                      "id": "decl",
+                      "trigger": {
+                        "type": "passive"
+                      },
+                      "steps": [
+                        {
+                          "type": "bindPool",
+                          "id": "patron",
+                          "pool": "favor",
+                          "access": "read"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "m-trait-Knowledge",
+                      "trigger": {
+                        "type": "passive"
+                      },
+                      "steps": [
+                        {
+                          "type": "modify",
+                          "stat": "trait.Knowledge",
+                          "value": {
+                            "expr": "resources.patron"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "instanceId": "card-4"
+          }
+        ],
+        "vault": [],
+        "description": {
+          "Name": "Problems",
+          "Pronouns": "",
+          "Age": "",
+          "Height": "",
+          "Physique": "",
+          "Eyes": "",
+          "Hair": "",
+          "Skin / Fur": "",
+          "Attire": "",
+          "Attitude": ""
+        },
+        "otherDetails": "",
+        "notes": "",
+        "backgroundQuestions": [],
+        "connections": [],
+        "resources": {
+          "favor": 2
+        },
+        "scars": 1,
+        "permanentHp": 2,
+        "nextInstanceId": 5,
+        "automationState": {
+          "version": 1,
+          "sources": {
+            "feat-2": {
+              "source": {
+                "kind": "feature",
+                "name": "Patron"
+              },
+              "resources": {
+                "favor": 2
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "traits": {
+          "Agility": 16,
+          "Strength": 0,
+          "Finesse": 0,
+          "Instinct": 0,
+          "Presence": 0,
+          "Knowledge": 2
+        },
+        "spellcast": 2,
+        "proficiency": 3,
+        "loadoutMax": 5,
+        "problems": {
+          "trait.Knowledge,traits": [
+            {
+              "label": "Mirror Image",
+              "problem": "Passive modifier at /rules/1/steps/0/value could not be evaluated: Resource unavailable: no active v2 source shares the pool \"favor\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fear": 2,
+      "disabledActors": [],
+      "name": "pools: two sources share one pool",
+      "sheet": {
+        "mancer": {
+          "done": false
+        },
+        "levelUps": [],
+        "name": "Problems",
+        "pronouns": "",
+        "className": "Wizard",
+        "subclass": "",
+        "domains": [],
+        "ancestry": "",
+        "community": "",
+        "player": "",
+        "level": 3,
+        "evasion": 0,
+        "effects": [],
+        "usage": {},
+        "armorTrack": {
+          "slots": 0,
+          "total": 12,
+          "on": 0
+        },
+        "hp": {
+          "slots": 0,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 1
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 1,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Instinct",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 2,
+            "marked": false,
+            "spellcast": true
+          }
+        ],
+        "experiences": [],
+        "features": [
+          {
+            "source": "Class",
+            "name": "Plain",
+            "text": "",
+            "automation": {
+              "modifiers": [
+                {
+                  "stat": "trait.Agility",
+                  "value": 1
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          },
+          {
+            "source": "Class",
+            "name": "First",
+            "text": "",
+            "automation": {
+              "rules": [
+                {
+                  "id": "decl",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "resource",
+                      "id": "favor",
+                      "label": "Favor",
+                      "initial": 3,
+                      "pool": "favor"
+                    }
+                  ]
+                },
+                {
+                  "id": "m-proficiency",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "modify",
+                      "stat": "proficiency",
+                      "value": {
+                        "expr": "resources.favor"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "instanceId": "feat-2"
+          },
+          {
+            "source": "Class",
+            "name": "Second",
+            "text": "",
+            "automation": {
+              "rules": [
+                {
+                  "id": "decl",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "resource",
+                      "id": "tokens",
+                      "label": "Tokens",
+                      "initial": 1,
+                      "pool": "favor"
+                    }
+                  ]
+                },
+                {
+                  "id": "m-proficiency",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "modify",
+                      "stat": "proficiency",
+                      "value": {
+                        "expr": "resources.tokens"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "instanceId": "feat-3"
+          }
+        ],
+        "heritage": [],
+        "activeWeapons": [],
+        "carriedWeapons": [],
+        "carriedArmor": [],
+        "gold": 0,
+        "inventory": [],
+        "loadout": [],
+        "vault": [],
+        "description": {
+          "Name": "Problems",
+          "Pronouns": "",
+          "Age": "",
+          "Height": "",
+          "Physique": "",
+          "Eyes": "",
+          "Hair": "",
+          "Skin / Fur": "",
+          "Attire": "",
+          "Attitude": ""
+        },
+        "otherDetails": "",
+        "notes": "",
+        "backgroundQuestions": [],
+        "connections": [],
+        "nextInstanceId": 4
+      },
+      "expect": {
+        "traits": {
+          "Agility": 2,
+          "Strength": 0,
+          "Finesse": 0,
+          "Instinct": 0,
+          "Presence": 0,
+          "Knowledge": 2
+        },
+        "spellcast": 2,
+        "proficiency": 1,
+        "loadoutMax": 5,
+        "problems": {
+          "trait.Agility,traits": [
+            {
+              "label": "First",
+              "problem": "Shares the pool \"favor\", which \"Second\" also shares; only one active source may share a pool, so none of them can run"
+            },
+            {
+              "label": "Second",
+              "problem": "Shares the pool \"favor\", which \"First\" also shares; only one active source may share a pool, so none of them can run"
+            }
+          ],
+          "trait.Strength,traits": [
+            {
+              "label": "First",
+              "problem": "Shares the pool \"favor\", which \"Second\" also shares; only one active source may share a pool, so none of them can run"
+            },
+            {
+              "label": "Second",
+              "problem": "Shares the pool \"favor\", which \"First\" also shares; only one active source may share a pool, so none of them can run"
+            }
+          ],
+          "trait.Finesse,traits": [
+            {
+              "label": "First",
+              "problem": "Shares the pool \"favor\", which \"Second\" also shares; only one active source may share a pool, so none of them can run"
+            },
+            {
+              "label": "Second",
+              "problem": "Shares the pool \"favor\", which \"First\" also shares; only one active source may share a pool, so none of them can run"
+            }
+          ],
+          "trait.Instinct,traits": [
+            {
+              "label": "First",
+              "problem": "Shares the pool \"favor\", which \"Second\" also shares; only one active source may share a pool, so none of them can run"
+            },
+            {
+              "label": "Second",
+              "problem": "Shares the pool \"favor\", which \"First\" also shares; only one active source may share a pool, so none of them can run"
+            }
+          ],
+          "trait.Presence,traits": [
+            {
+              "label": "First",
+              "problem": "Shares the pool \"favor\", which \"Second\" also shares; only one active source may share a pool, so none of them can run"
+            },
+            {
+              "label": "Second",
+              "problem": "Shares the pool \"favor\", which \"First\" also shares; only one active source may share a pool, so none of them can run"
+            }
+          ],
+          "trait.Knowledge,traits": [
+            {
+              "label": "First",
+              "problem": "Shares the pool \"favor\", which \"Second\" also shares; only one active source may share a pool, so none of them can run"
+            },
+            {
+              "label": "Second",
+              "problem": "Shares the pool \"favor\", which \"First\" also shares; only one active source may share a pool, so none of them can run"
+            }
+          ],
+          "proficiency": [
+            {
+              "label": "First",
+              "problem": "Shares the pool \"favor\", which \"Second\" also shares; only one active source may share a pool, so none of them can run"
+            },
+            {
+              "label": "Second",
+              "problem": "Shares the pool \"favor\", which \"First\" also shares; only one active source may share a pool, so none of them can run"
+            }
+          ],
+          "loadoutMax": [
+            {
+              "label": "First",
+              "problem": "Shares the pool \"favor\", which \"Second\" also shares; only one active source may share a pool, so none of them can run"
+            },
+            {
+              "label": "Second",
+              "problem": "Shares the pool \"favor\", which \"First\" also shares; only one active source may share a pool, so none of them can run"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fear": 2,
+      "disabledActors": [],
+      "name": "pools: a binding without a sharing source",
+      "sheet": {
+        "mancer": {
+          "done": false
+        },
+        "levelUps": [],
+        "name": "Problems",
+        "pronouns": "",
+        "className": "Wizard",
+        "subclass": "",
+        "domains": [],
+        "ancestry": "",
+        "community": "",
+        "player": "",
+        "level": 3,
+        "evasion": 0,
+        "effects": [],
+        "usage": {},
+        "armorTrack": {
+          "slots": 0,
+          "total": 12,
+          "on": 0
+        },
+        "hp": {
+          "slots": 0,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 1
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 1,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Instinct",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 2,
+            "marked": false,
+            "spellcast": true
+          }
+        ],
+        "experiences": [],
+        "features": [
+          {
+            "source": "Class",
+            "name": "Plain",
+            "text": "",
+            "automation": {
+              "modifiers": [
+                {
+                  "stat": "trait.Agility",
+                  "value": 1
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          },
+          {
+            "source": "Class",
+            "name": "Bane",
+            "text": "",
+            "automation": {
+              "rules": [
+                {
+                  "id": "decl",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "patron",
+                      "pool": "favor",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "m-proficiency",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "modify",
+                      "stat": "proficiency",
+                      "value": {
+                        "expr": "resources.patron"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "instanceId": "feat-2"
+          }
+        ],
+        "heritage": [],
+        "activeWeapons": [],
+        "carriedWeapons": [],
+        "carriedArmor": [],
+        "gold": 0,
+        "inventory": [],
+        "loadout": [],
+        "vault": [],
+        "description": {
+          "Name": "Problems",
+          "Pronouns": "",
+          "Age": "",
+          "Height": "",
+          "Physique": "",
+          "Eyes": "",
+          "Hair": "",
+          "Skin / Fur": "",
+          "Attire": "",
+          "Attitude": ""
+        },
+        "otherDetails": "",
+        "notes": "",
+        "backgroundQuestions": [],
+        "connections": [],
+        "nextInstanceId": 3
+      },
+      "expect": {
+        "traits": {
+          "Agility": 2,
+          "Strength": 0,
+          "Finesse": 0,
+          "Instinct": 0,
+          "Presence": 0,
+          "Knowledge": 2
+        },
+        "spellcast": 2,
+        "proficiency": 1,
+        "loadoutMax": 5,
+        "problems": {
+          "proficiency": [
+            {
+              "label": "Bane",
+              "problem": "Passive modifier at /rules/1/steps/0/value could not be evaluated: Resource unavailable: no active v2 source shares the pool \"favor\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fear": 2,
+      "disabledActors": [],
+      "name": "pools: a legacy pool value that cannot migrate",
+      "sheet": {
+        "mancer": {
+          "done": false
+        },
+        "levelUps": [],
+        "name": "Problems",
+        "pronouns": "",
+        "className": "Wizard",
+        "subclass": "",
+        "domains": [],
+        "ancestry": "",
+        "community": "",
+        "player": "",
+        "level": 3,
+        "evasion": 0,
+        "effects": [],
+        "usage": {},
+        "armorTrack": {
+          "slots": 0,
+          "total": 12,
+          "on": 0
+        },
+        "hp": {
+          "slots": 0,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 1
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 1,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Instinct",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 2,
+            "marked": false,
+            "spellcast": true
+          }
+        ],
+        "experiences": [],
+        "features": [
+          {
+            "source": "Class",
+            "name": "Plain",
+            "text": "",
+            "automation": {
+              "modifiers": [
+                {
+                  "stat": "trait.Agility",
+                  "value": 1
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          },
+          {
+            "source": "Class",
+            "name": "Patron",
+            "text": "",
+            "automation": {
+              "rules": [
+                {
+                  "id": "decl",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "resource",
+                      "id": "favor",
+                      "label": "Favor",
+                      "initial": 3,
+                      "pool": "favor"
+                    }
+                  ]
+                },
+                {
+                  "id": "m-loadoutMax",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "modify",
+                      "stat": "loadoutMax",
+                      "value": {
+                        "expr": "resources.favor"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "instanceId": "feat-2"
+          }
+        ],
+        "heritage": [],
+        "activeWeapons": [],
+        "carriedWeapons": [],
+        "carriedArmor": [],
+        "gold": 0,
+        "inventory": [],
+        "loadout": [],
+        "vault": [],
+        "description": {
+          "Name": "Problems",
+          "Pronouns": "",
+          "Age": "",
+          "Height": "",
+          "Physique": "",
+          "Eyes": "",
+          "Hair": "",
+          "Skin / Fur": "",
+          "Attire": "",
+          "Attitude": ""
+        },
+        "otherDetails": "",
+        "notes": "",
+        "backgroundQuestions": [],
+        "connections": [],
+        "resources": {
+          "favor": "lots"
+        },
+        "nextInstanceId": 3
+      },
+      "expect": {
+        "traits": {
+          "Agility": 2,
+          "Strength": 0,
+          "Finesse": 0,
+          "Instinct": 0,
+          "Presence": 0,
+          "Knowledge": 2
+        },
+        "spellcast": 2,
+        "proficiency": 1,
+        "loadoutMax": 5,
+        "problems": {
+          "trait.Agility,traits": [
+            {
+              "label": "Patron",
+              "problem": "The saved value of \"favor\" (\"lots\") is not a number, so its resource \"favor\" cannot take it over. The saved value is kept unchanged; repair or remove it in the saved character, then reload the sheet."
+            }
+          ],
+          "trait.Strength,traits": [
+            {
+              "label": "Patron",
+              "problem": "The saved value of \"favor\" (\"lots\") is not a number, so its resource \"favor\" cannot take it over. The saved value is kept unchanged; repair or remove it in the saved character, then reload the sheet."
+            }
+          ],
+          "trait.Finesse,traits": [
+            {
+              "label": "Patron",
+              "problem": "The saved value of \"favor\" (\"lots\") is not a number, so its resource \"favor\" cannot take it over. The saved value is kept unchanged; repair or remove it in the saved character, then reload the sheet."
+            }
+          ],
+          "trait.Instinct,traits": [
+            {
+              "label": "Patron",
+              "problem": "The saved value of \"favor\" (\"lots\") is not a number, so its resource \"favor\" cannot take it over. The saved value is kept unchanged; repair or remove it in the saved character, then reload the sheet."
+            }
+          ],
+          "trait.Presence,traits": [
+            {
+              "label": "Patron",
+              "problem": "The saved value of \"favor\" (\"lots\") is not a number, so its resource \"favor\" cannot take it over. The saved value is kept unchanged; repair or remove it in the saved character, then reload the sheet."
+            }
+          ],
+          "trait.Knowledge,traits": [
+            {
+              "label": "Patron",
+              "problem": "The saved value of \"favor\" (\"lots\") is not a number, so its resource \"favor\" cannot take it over. The saved value is kept unchanged; repair or remove it in the saved character, then reload the sheet."
+            }
+          ],
+          "proficiency": [
+            {
+              "label": "Patron",
+              "problem": "The saved value of \"favor\" (\"lots\") is not a number, so its resource \"favor\" cannot take it over. The saved value is kept unchanged; repair or remove it in the saved character, then reload the sheet."
+            }
+          ],
+          "loadoutMax": [
+            {
+              "label": "Patron",
+              "problem": "The saved value of \"favor\" (\"lots\") is not a number, so its resource \"favor\" cannot take it over. The saved value is kept unchanged; repair or remove it in the saved character, then reload the sheet."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fear": 2,
       "disabledActors": [
         "ally"
       ],

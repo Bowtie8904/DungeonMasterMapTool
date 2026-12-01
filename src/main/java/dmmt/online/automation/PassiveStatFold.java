@@ -44,11 +44,16 @@ public final class PassiveStatFold {
 
     /** {@code RuntimeSource}; {@code v2} is the validated automation read through {@link SourceAutomation}. */
     private record Source(String key, String kind, String id, String name, String category, SourceAutomation.V2 v2,
-                          boolean inventory, Map<String, Object> params) {
+                          boolean inventory, Map<String, Object> params, String poolScope) {
         JsonNode automation() { return v2.raw(); }
     }
 
-    private record Instance(String key, String kind, String name, JsonNode automation, JsonNode effect) { }
+    /** {@code prefix} is the legacy resource ID prefix of a Copycat borrowed card and its spells (also its pool namespace). */
+    private record Instance(String key, String kind, String name, JsonNode automation, JsonNode effect, String prefix) {
+        Instance(String key, String kind, String name, JsonNode automation, JsonNode effect) {
+            this(key, kind, name, automation, effect, "");
+        }
+    }
 
     private static final Map<String, String> KIND_CATEGORY = Map.ofEntries(
             Map.entry("feature", "classes"), Map.entry("heritage", "ancestries"), Map.entry("card", "domain-cards"),
@@ -59,7 +64,7 @@ public final class PassiveStatFold {
             "communities", "weapons", "armor", "items", "consumables", "transformations", "adversaries", "environments");
     private static final List<String> ROW_FIELDS = List.of("features", "heritage", "loadout", "vault", "activeWeapons",
             "carriedWeapons", "activeArmor", "carriedArmor", "inventory");
-    private static final Set<String> PASSIVE_ONLY = Set.of("resource", "counter", "state", "modify", "experienceRefund",
+    private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove");
     private static final Set<String> PASSIVE_STEPS;
 
@@ -228,6 +233,8 @@ public final class PassiveStatFold {
 
     private static final class Setup {
         final Map<JsonNode, Source> byAutomation = new IdentityHashMap<>();
+        /** The runnable sources in sheet order ({@code sheetSources().sources}), which pool bindings resolve against. */
+        final List<Source> ordered = new ArrayList<>();
         final Map<String, String> problems = new LinkedHashMap<>();
         final Map<JsonNode, String> instances = new IdentityHashMap<>();
         JsonNode savedSources;
@@ -261,13 +268,70 @@ public final class PassiveStatFold {
                 out.problems.putIfAbsent(instance.key(), "Invalid v2 automation: " + checked.problem());
                 continue;
             }
+            String unmigrated = migrationProblem(instance, checked.automation(), out.savedSources);
+            if (unmigrated != null) {
+                out.problems.putIfAbsent(instance.key(), unmigrated);
+                continue;
+            }
             JsonNode catalogId = row == null ? null : row.path("catalog").get("id");
             String id = catalogId != null && catalogId.isTextual() && !catalogId.textValue().isEmpty() ? catalogId.textValue() : instance.name();
-            out.byAutomation.putIfAbsent(instance.automation(), new Source(instance.key(), instance.kind(), id, instance.name(), category,
-                    checked.automation(), category.equals("items") || category.equals("consumables"), effectParams(instance.effect())));
+            Source source = new Source(instance.key(), instance.kind(), id, instance.name(), category,
+                    checked.automation(), category.equals("items") || category.equals("consumables"), effectParams(instance.effect()),
+                    instance.prefix());
+            out.ordered.add(source);
+            out.byAutomation.putIfAbsent(instance.automation(), source);
         }
+        withoutSharedPoolConflicts(out);
         setup = out;
         return out;
+    }
+
+    /**
+     * {@code automationMigrationProblems} (automation-state.ts): the first declared resource whose legacy {@code resources}
+     * value (keyed by its shared pool, else its ID, after the borrowed-card prefix) is present but not a number while the
+     * source's own record does not hold the slot yet.
+     */
+    private String migrationProblem(Instance instance, SourceAutomation.V2 v2, JsonNode savedSources) {
+        JsonNode legacyResources = sheet.get("resources");
+        if (legacyResources == null || !legacyResources.isObject()) return null;
+        JsonNode record = savedSources.get(instance.key());
+        boolean generic = record != null && record.isObject() && !record.has("legacy") && record.path("resources").isObject();
+        for (SourceAutomation.Declaration resource : v2.declarations().resources()) {
+            if (generic && record.get("resources").has(resource.id())) continue;
+            String key = instance.prefix() + (resource.pool() != null ? resource.pool() : resource.id());
+            JsonNode value = legacyResources.get(key);
+            if (value == null || value.isNumber()) continue;
+            String text = Js.stringify(value);
+            if (text.length() > 40) text = text.substring(0, 40) + "...";
+            return "The saved value of \"" + key + "\" (" + text + ") is not a number, so its resource \"" + resource.id()
+                    + "\" cannot take it over. The saved value is kept unchanged; repair or remove it in the saved character, then reload the sheet.";
+        }
+        return null;
+    }
+
+    /** {@code withoutSharedPoolConflicts} (dispatch.ts): no source runs while another source of its namespace shares the same pool. */
+    private static void withoutSharedPoolConflicts(Setup setup) {
+        Map<List<String>, List<Source>> owners = new LinkedHashMap<>();
+        for (Source source : setup.ordered)
+            for (SourceAutomation.Declaration resource : source.v2().declarations().resources()) {
+                if (resource.pool() == null) continue;
+                List<Source> list = owners.computeIfAbsent(List.of(source.poolScope(), resource.pool()), ignored -> new ArrayList<>());
+                if (!list.contains(source)) list.add(source);
+            }
+        Map<Source, String> conflicted = new LinkedHashMap<>();
+        owners.forEach((key, list) -> {
+            if (list.size() < 2) return;
+            for (Source source : list) {
+                if (conflicted.containsKey(source)) continue;
+                List<String> others = new ArrayList<>();
+                for (Source other : list) if (other != source) others.add("\"" + other.name() + "\"");
+                conflicted.put(source, "Shares the pool \"" + key.get(1) + "\", which " + String.join(", ", others) + " also "
+                        + (list.size() > 2 ? "share" : "shares") + "; only one active source may share a pool, so none of them can run");
+            }
+        });
+        conflicted.forEach((source, message) -> setup.problems.putIfAbsent(source.key(), message));
+        setup.ordered.removeIf(conflicted::containsKey);
+        setup.byAutomation.values().removeIf(conflicted::containsKey);
     }
 
     private List<JsonNode> rowsOf(String field) {
@@ -323,12 +387,13 @@ public final class PassiveStatFold {
         for (JsonNode card : cards) {
             String key = card.get("instanceId").textValue();
             push.accept(new Instance(key, "card", nameOf(card), card.get("automation"), null));
-            spells(card, key, push);
+            spells(card, key, "", push);
             JsonNode borrowed = card.get("borrowedCard");
             JsonNode copied = borrowed != null && borrowed.isObject() ? borrowed.get("card") : null;
             if (copied != null && copied.isObject()) {
-                push.accept(new Instance(key + "/borrowed", "borrowed", nameOf(copied), copied.get("automation"), null));
-                spells(copied, key + "/borrowed", push);
+                String prefix = "Copycat/" + nameOf(copied) + "/";
+                push.accept(new Instance(key + "/borrowed", "borrowed", nameOf(copied), copied.get("automation"), null, prefix));
+                spells(copied, key + "/borrowed", prefix, push);
             }
         }
         for (Object[] group : new Object[][] {{List.of("activeWeapons", "carriedWeapons"), "weapon"},
@@ -377,11 +442,12 @@ public final class PassiveStatFold {
         return out;
     }
 
-    private static void spells(JsonNode owner, String key, java.util.function.Consumer<Instance> push) {
+    private static void spells(JsonNode owner, String key, String prefix, java.util.function.Consumer<Instance> push) {
         JsonNode spells = owner.get("spells");
         if (spells == null || !spells.isArray()) return;
         for (JsonNode spell : spells)
-            if (spell.isObject()) push.accept(new Instance(key + "/spell:" + nameOf(spell), "spell", nameOf(spell), spell.get("automation"), null));
+            if (spell.isObject())
+                push.accept(new Instance(key + "/spell:" + nameOf(spell), "spell", nameOf(spell), spell.get("automation"), null, prefix));
     }
 
     private static String nameOf(JsonNode row) {
@@ -554,7 +620,9 @@ public final class PassiveStatFold {
 
     private record Declaration(JsonNode step, String path) { }
 
-    private record Declared(Map<String, Declaration> resources, Map<String, Declaration> states, Set<String> modes) { }
+    /** {@code bindings} are the source's pool bindings by local resource ID (task N1). */
+    private record Declared(Map<String, Declaration> resources, Map<String, Declaration> bindings, Map<String, Declaration> states,
+                            Set<String> modes) { }
 
     private final Map<JsonNode, Declared> declared = new IdentityHashMap<>();
 
@@ -563,9 +631,11 @@ public final class PassiveStatFold {
         Declared cached = declared.get(source.automation());
         if (cached != null) return cached;
         SourceAutomation.Declarations declarations = source.v2().declarations();
-        Declared out = new Declared(new LinkedHashMap<>(), new LinkedHashMap<>(), declarations.modeGroups());
+        Declared out = new Declared(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>(), declarations.modeGroups());
         for (SourceAutomation.Declaration resource : declarations.resources())
             out.resources().put(resource.id(), new Declaration(resource.step().node(), resource.step().path()));
+        for (SourceAutomation.Declaration binding : declarations.bindings())
+            out.bindings().put(binding.id(), new Declaration(binding.step().node(), binding.step().path()));
         for (SourceAutomation.Declaration state : declarations.states())
             out.states().put(state.id(), new Declaration(state.step().node(), state.step().path()));
         declared.put(source.automation(), out);
@@ -595,10 +665,16 @@ public final class PassiveStatFold {
         final Source source;
         final List<Operation> operations = new ArrayList<>();
         private int executed;
-        private final Set<String> computing = new HashSet<>();
+        /** Resources being computed, shared with the Execs of pool owners this one reads (TypeScript's one {@code computing} set). */
+        private final Set<String> computing;
 
         Exec(Source source) {
+            this(source, new HashSet<>());
+        }
+
+        private Exec(Source source, Set<String> computing) {
             this.source = source;
+            this.computing = computing;
         }
 
         Frame frame() {
@@ -667,7 +743,7 @@ public final class PassiveStatFold {
         private Object step(Frame frame, JsonNode step, String path, Set<String> wanted) {
             String type = step.get("type").textValue();
             switch (type) {
-                case "resource", "counter", "state" -> {
+                case "resource", "bindPool", "counter", "state" -> {
                     if (frame.depth != 1) throw fail(path, "declaration", "Declarations belong directly in an unconditional passive rule");
                     return null;
                 }
@@ -762,6 +838,8 @@ public final class PassiveStatFold {
                 case "resources" -> {
                     Map<String, Supplier<Object>> getters = new LinkedHashMap<>();
                     for (String id : frame.declared.resources().keySet()) getters.put(id, () -> resourceValue(id));
+                    for (Map.Entry<String, Declaration> binding : frame.declared.bindings().entrySet())
+                        getters.put(binding.getKey(), () -> boundValue(binding.getValue().step().path("pool").asText()));
                     return HostValues.lazy(getters);
                 }
                 case "state" -> {
@@ -781,6 +859,27 @@ public final class PassiveStatFold {
                     return null;
                 }
             }
+        }
+
+        /** {@code poolOwner} (runtime.ts) over the runnable sources of this source's pool namespace, then the owner's value. */
+        private double boundValue(String pool) {
+            List<Source> owners = new ArrayList<>();
+            List<String> ids = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            for (Source candidate : prepare().ordered) {
+                if (!candidate.poolScope().equals(source.poolScope()) || !seen.add(candidate.key())) continue;
+                for (SourceAutomation.Declaration resource : candidate.v2().declarations().resources())
+                    if (pool.equals(resource.pool())) { owners.add(candidate); ids.add(resource.id()); }
+            }
+            if (owners.isEmpty())
+                throw new EvaluationException("reference", "Resource unavailable: no active v2 source shares the pool \"" + pool + "\"");
+            if (owners.size() > 1) {
+                List<String> names = new ArrayList<>();
+                for (Source owner : owners) names.add(owner.name());
+                throw new EvaluationException("reference", "The pool \"" + pool + "\" is shared by more than one active source ("
+                        + String.join(", ", names) + "); keep only one of them");
+            }
+            return new Exec(owners.get(0), computing).resourceValue(ids.get(0));
         }
 
         private <T> T guarded(String key, String path, Supplier<T> work) {
@@ -810,7 +909,7 @@ public final class PassiveStatFold {
             JsonNode stored = prepare().savedSources.path(source.key()).path("resources").get(id);
             if (stored != null) return stored.doubleValue();
             Declared all = declarationsOf(source);
-            Frame frame = new Frame(new Declared(Map.of(), all.states(), all.modes()), new LinkedHashMap<>(), new LinkedHashMap<>(), 1);
+            Frame frame = new Frame(new Declared(Map.of(), all.bindings(), all.states(), all.modes()), new LinkedHashMap<>(), new LinkedHashMap<>(), 1);
             String path = declaration.path() + "/initial";
             return guarded(source.key() + "/" + id, path, () -> {
                 double initial = Math.max(0, number(frame, declaration.step().get("initial"), path));
@@ -825,7 +924,7 @@ public final class PassiveStatFold {
             JsonNode type = declaration.step().get("valueType");
             if (stored != null) return adapt(HostValues.fromJson(stored), type, "Saved state \"" + id + "\"");
             Declared all = declarationsOf(source);
-            Frame frame = new Frame(new Declared(all.resources(), Map.of(), all.modes()), new LinkedHashMap<>(), new LinkedHashMap<>(), 1);
+            Frame frame = new Frame(new Declared(all.resources(), all.bindings(), Map.of(), all.modes()), new LinkedHashMap<>(), new LinkedHashMap<>(), 1);
             String path = declaration.path() + "/initial";
             return at(path, () -> adapt(HostEvaluator.evaluateValue(declaration.step().get("initial"), env(frame)), type, "Value"));
         }

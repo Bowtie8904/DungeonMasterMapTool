@@ -148,15 +148,19 @@ public final class SourceAutomation {
         public String type() { return node.path("type").asText(""); }
     }
 
-    /** A declaration step ({@code resource}, {@code counter}, {@code state}) by ID. */
-    public record Declaration(String id, Step step) { }
+    /** A declaration step ({@code resource}, {@code bindPool}, {@code counter}, {@code state}) by ID. */
+    public record Declaration(String id, Step step) {
+        /** The pool a {@code resource} step shares or a {@code bindPool} step binds, or null. */
+        public String pool() { return step.node().path("pool").isTextual() ? step.node().path("pool").textValue() : null; }
+    }
 
     /**
      * Declared slots: top-level {@code resource}/{@code counter}/{@code state} steps of unconditional passive rules,
-     * in rule and step order, and the mode groups any rule sets with {@code setMode} at any depth.
+     * in rule and step order, and the mode groups any rule sets with {@code setMode} at any depth. {@code bindings} are
+     * the pool bindings ({@code bindPool}, task N1), which are local resource IDs without a slot of their own.
      */
-    public record Declarations(List<Declaration> resources, List<Declaration> counters, List<Declaration> states,
-                               Set<String> modeGroups) { }
+    public record Declarations(List<Declaration> resources, List<Declaration> bindings, List<Declaration> counters,
+                               List<Declaration> states, Set<String> modeGroups) { }
 
     /** A validated v2 source. Obtain it through {@link SourceAutomation#v2} or {@link SourceAutomation#validate}. */
     public static final class V2 {
@@ -203,6 +207,7 @@ public final class SourceAutomation {
         public Declarations declarations() {
             if (declarations != null) return declarations;
             List<Declaration> resources = new ArrayList<>();
+            List<Declaration> bindings = new ArrayList<>();
             List<Declaration> counters = new ArrayList<>();
             List<Declaration> states = new ArrayList<>();
             Set<String> modes = new LinkedHashSet<>();
@@ -215,6 +220,7 @@ public final class SourceAutomation {
                                 new Step(rule.path() + "/steps/" + j, step));
                         switch (step.path("type").asText("")) {
                             case "resource" -> resources.add(declaration);
+                            case "bindPool" -> bindings.add(declaration);
                             case "counter" -> counters.add(declaration);
                             case "state" -> states.add(declaration);
                             default -> { }
@@ -223,7 +229,7 @@ public final class SourceAutomation {
                 }
                 modeGroups(rule.node().path("steps"), modes);
             }
-            declarations = new Declarations(List.copyOf(resources), List.copyOf(counters), List.copyOf(states),
+            declarations = new Declarations(List.copyOf(resources), List.copyOf(bindings), List.copyOf(counters), List.copyOf(states),
                     java.util.Collections.unmodifiableSet(modes));
             return declarations;
         }
