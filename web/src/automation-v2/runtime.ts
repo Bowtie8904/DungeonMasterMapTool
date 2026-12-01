@@ -1035,6 +1035,16 @@ class Execution {
     }
   }
 
+  /** Runs the steps of a passive roll modifier rule (see `isPassiveRollModifier`), synchronously. */
+  passiveRollSteps(frame: Frame, steps: readonly Step[], path: string): void {
+    for (const [i, step] of steps.entries()) {
+      const at = `${path}/${i}`;
+      this.charge(frame, at, 1);
+      if (step.type !== 'rollModifier') this.fail(frame, at, 'context', `${step.type} cannot run in a passive roll modifier`);
+      this.declarative(frame, step, at);
+    }
+  }
+
   private passiveStatStep(frame: Frame, step: Step, path: string, stats: ReadonlySet<string>): RuntimeValue | undefined {
     switch (step.type) {
       case 'resource': case 'counter': case 'state':
@@ -1488,6 +1498,71 @@ export function collectPassiveStats(ctx: RuntimeContext, sources: readonly Runti
       }
     });
   return { operations, diagnostics };
+}
+
+/**
+ * Whether a rule is a passive roll modifier: an automatic before-roll rule that only adds `rollModifier` steps and
+ * has nothing to show in the roll dialog (no label, description, texts or presentation). Such a rule is the v2
+ * form of a v1 roll-scoped `modifier`: the sheet folds it into the roll's bonus (`collectPassiveRollModifiers`)
+ * instead of listing it as an option row. Rules with any presentation stay option rows.
+ */
+export function isPassiveRollModifier(rule: Rule): boolean {
+  const trigger = rule.trigger;
+  return trigger.type === 'roll' && trigger.phase === 'before' && trigger.activation === 'automatic'
+    && rule.label === undefined && rule.description === undefined && rule.texts === undefined && rule.presentation === undefined
+    && rule.steps.length > 0 && rule.steps.every(step => step.type === 'rollModifier');
+}
+
+/**
+ * Whether a passive roll modifier applies to a roll. Like a v1 modifier's `roll` target, `action`, `reaction` and
+ * `damage` match any tag of the roll, not only its kind: a roll opened with both the reaction and action tags (a
+ * reaction button's first bonus) takes `action` modifiers in v1, so it does here. Other targets match as for options.
+ */
+function passiveRollMatches(trigger: Trigger, roll: RollContextData, meta: RollMeta, holder: string, sourceKey: string): boolean {
+  if (trigger.type !== 'roll') return false;
+  const byTag = trigger.on === 'action' || trigger.on === 'reaction' || trigger.on === 'damage';
+  return rollMatches(byTag ? { ...trigger, on: 'any' } : trigger, roll, meta, holder, sourceKey) && (!byTag || roll.tags.includes(trigger.on));
+}
+
+/** One passive roll modifier contribution of a source: its evaluated flat value and dice. */
+export interface PassiveRollModifier { source: string; rule: string; value: number; dice?: { count: number; sides: number; bonus?: number } }
+
+/**
+ * Synchronously collects the `rollModifier` contributions of the passive roll modifier rules of `sources` that
+ * apply to a roll, in source and rule order. The caller's state is read directly and never changed. A rule whose
+ * condition or values cannot be evaluated is returned as a diagnostic, never skipped.
+ */
+export function collectPassiveRollModifiers(ctx: RuntimeContext, sources: readonly RuntimeSource[], roll: RollContextData,
+  meta: RollMeta): { modifiers: PassiveRollModifier[]; diagnostics: RuntimeDiagnostic[] } {
+  const modifiers: PassiveRollModifier[] = [];
+  const diagnostics: RuntimeDiagnostic[] = [];
+  const passiveCtx = { ...ctx, interactions: undefined };
+  for (const source of sources)
+    source.automation.rules.forEach((rule, index) => {
+      if (!isPassiveRollModifier(rule) || !passiveRollMatches(rule.trigger, roll, meta, ctx.actor, source.key)) return;
+      const path = `/rules/${index}`;
+      try {
+        const exec = new Execution(passiveCtx, false);
+        const scope = exec.at(exec.frame(source, rule.trigger), `${path}/trigger`, () => eventValue(rule.trigger, { roll }));
+        const frame = exec.frame(source, rule.trigger, scope);
+        frame.rule = rule.id;
+        if (rule.condition !== undefined && !exec.boolean(frame, rule.condition, `${path}/condition`)) return;
+        exec.passiveRollSteps(frame, rule.steps, `${path}/steps`);
+        for (const operation of exec.operations)
+          if (operation.type === 'rollModifier') {
+            if (operation.value !== undefined && typeof operation.value !== 'number') {
+              diagnostics.push({ path: `${path}/steps`, code: 'value', source: source.key,
+                message: 'A roll modifier value must be a number' });
+              continue;
+            }
+            modifiers.push({ source: source.key, rule: rule.id, value: operation.value ?? 0,
+              ...operation.dice && { dice: operation.dice as unknown as PassiveRollModifier['dice'] } });
+          }
+      } catch (error) {
+        diagnostics.push(diagnosticOf(error, source));
+      }
+    });
+  return { modifiers, diagnostics };
 }
 
 /** Watch rules whose condition crossed their edge between two states (`enter`: false→true, `exit`: true→false). */

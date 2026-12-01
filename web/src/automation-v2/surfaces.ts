@@ -8,7 +8,7 @@ import { signed, TRAIT_ORDER, type AdvantageDie } from '../daggerheart/data';
 import { noUsesLeftText, signedDice, sourceActionLabel, type ExtraDamagePool } from '../daggerheart/engine';
 import { applyReportLines, formatText, type TextVars } from '../daggerheart/texts';
 import type { JsonValue, RollContextData, RollData } from './evaluate';
-import { CANCELLED, collectPassive, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
+import { CANCELLED, collectPassive, isPassiveRollModifier, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
 
@@ -543,6 +543,8 @@ async function rollViews(ctx: RuntimeContext, sources: readonly RuntimeSource[],
     for (const rule of source.automation.rules) {
       const trigger = rule.trigger;
       if (trigger.type !== 'roll' || trigger.phase !== phase) continue;
+      // Passive roll modifiers fold into the roll's bonus like v1 roll modifiers (task O2); they are not option rows.
+      if (phase === 'before' && isPassiveRollModifier(rule)) continue;
       const hidden = !!rule.presentation?.hidden;
       if (hidden && (phase === 'before' ? trigger.activation === 'optional' : trigger.activation !== 'automatic')) continue;
       if (!rollMatches(trigger, roll, meta, ctx.actor, source.key)) continue;

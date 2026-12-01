@@ -191,6 +191,13 @@ export interface SheetViewOptions {
   onV2Commit?: V2Commit;
 }
 
+/**
+ * A roll dialog's v2 panel factory. `rollInput` describes the roll (tags and roll source) so the dialog recomputes
+ * its roll bonus, including passive v2 roll modifiers, for the same roll the panel evaluates.
+ */
+type V2RollPanelFactory = ((tags: string[]) => V2RollPanel | undefined) & { rollInput?: (tags: string[]) => Pick<SheetRollInput, 'tags' | 'rollSource'> };
+type V2RollSetup = V2RollPanelFactory & { rollInput: (tags: string[]) => Pick<SheetRollInput, 'tags' | 'rollSource'> };
+
 type Page = 'char' | 'companion' | 'beastform' | 'equip' | 'loot' | 'cards' | 'effects' | 'bg';
 const PAGES: Array<[Page, string]> = [
   ['char', 'Character'], ['companion', 'Companion'], ['beastform', 'Beastform'], ['cards', 'Domain Cards'], ['equip', 'Equipment'], ['loot', 'Loot'], ['bg', 'Background'], ['effects', 'Effects'],
@@ -544,8 +551,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     ...opts.onV2Commit && { commit: opts.onV2Commit },
   };
   /** v2 roll options for a roll dialog; `tags` are the dialog's current roll tags. */
-  const v2Roll = (input: Omit<SheetRollInput, 'tags'>, extraTags: (tags: string[]) => string[] = tags => tags, requested = false) =>
-    (tags: string[]): V2RollPanel | undefined => v2RollPanel(c, v2Options, { ...input, tags: extraTags(tags) }, requested);
+  const v2Roll = (input: Omit<SheetRollInput, 'tags'>, extraTags: (tags: string[]) => string[] = tags => tags, requested = false): V2RollSetup =>
+    Object.assign((tags: string[]): V2RollPanel | undefined => v2RollPanel(c, v2Options, { ...input, tags: extraTags(tags) }, requested),
+      { rollInput: (tags: string[]) => ({ tags: extraTags(tags), ...input.rollSource && { rollSource: input.rollSource } }) });
 
   const sendRoll = (source: string, weapon?: string, rollSource?: RollSource, onRef?: (ref: string) => void,
     details?: SheetRollInput, submit: (request: RollRequest) => boolean | Promise<boolean> = opts.onRoll) => (r: RollRequest): boolean | Promise<boolean> => {
@@ -566,11 +574,12 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   };
   const rollDuality = (label: string, trait: TraitName | null, targets: string[], weapon?: Weapon, rollSource?: RollSource, difficulty?: number) => {
     const allTargets = [...targets, 'action', ...(weapon?.profile ? [`weaponProfile:${weapon.profile}`] : [])];
-    const bonus = rollBonus(c, allTargets, weapon, false);
     const source = rollSource ?? (targets.includes('companion') ? rollSourceFor(c, 'companion') : weapon ? rollSourceFor(c, `weapon:${weapon.name}`) : undefined);
+    const v2 = v2Roll({ ...(weapon ? { weapon } : {}), ...(source ? { rollSource: source } : {}) });
+    const bonus = rollBonus(c, allTargets, weapon, false, v2.rollInput(allTargets));
     const send = sendRoll(allTargets.join(','), weapon?.name, source, undefined, { tags: allTargets, ...(weapon && { weapon }), ...(source && { rollSource: source }) });
     openRollDialog(root, c, label, trait ? traitContributions(c, trait) : [], bonus, request => send(request.difficulty !== undefined || difficulty === undefined ? request : { ...request, difficulty }), () => { consumeBonus(c, bonus); render(); }, allTargets, undefined, undefined, weapon, false, undefined, undefined, undefined, undefined, 0, undefined, undefined, opts.supportsDomainCardAutomation, undefined, false, undefined, undefined, opts.supportsHelpAlly,
-      v2Roll({ ...(weapon ? { weapon } : {}), ...(source ? { rollSource: source } : {}) }));
+      v2);
   };
   if (opts.bus) opts.bus.reactionRoll = (label, trait) => {
     rollDuality(label, trait, ['reaction']);
@@ -585,7 +594,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     try { trait = requestedRollTrait(c, request.trait); }
     catch (error) { return Promise.reject(error); }
     const targets = requestedRollTags(c, request);
-    const bonus = rollBonus(c, targets, undefined, false);
+    const v2 = v2Roll({ ...(requestedBy && { rollSource: requestedBy }) }, tags => tags, true);
+    const bonus = rollBonus(c, targets, undefined, false, v2.rollInput(targets));
     return new Promise(resolve => {
       let ref: string | undefined;
       let sent = false;
@@ -626,7 +636,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         }
       };
       openRollDialog(root, c, title, trait ? traitContributions(c, trait as TraitName) : [], bonus, roll, () => { consumeBonus(c, bonus); render(); }, targets, undefined, undefined, undefined, false, undefined, undefined, undefined, undefined, 0, undefined, undefined, opts.supportsDomainCardAutomation, undefined, false, undefined, undefined, opts.supportsHelpAlly,
-        v2Roll({ ...(requestedBy && { rollSource: requestedBy }) }, tags => tags, true), () => { if (!sent) finish(undefined); }, true);
+        v2, () => { if (!sent) finish(undefined); }, true);
     });
   };
   if (opts.bus) {
@@ -653,20 +663,21 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         .catch((e: Error) => opts.onLog?.(`Could not end Deathrun: ${e.message}`));
       return;
     }
-    const bonus = rollBonus(c, targets, w, false);
+    const title = `${w.name}${w.profile ? ` (${w.profile})` : ''}`;
+    const tags = ['damage', ...(w.damageType === 'magic' ? ['magicdamage'] : []), ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(w.profile ? [`weaponProfile:${w.profile}`] : []), ...(w.dieOverride ? [`damageDie:${w.dieOverride}`] : [])];
+    const source = rollSource ?? rollSourceFor(c, `weapon:${w.name}`);
+    const v2 = v2Roll({ weapon: w, ...(source ? { rollSource: source } : {}), ...(attackFear !== undefined && { attackFear }) }, () => tags);
+    const bonus = rollBonus(c, targets, w, false, v2.rollInput(targets));
     if (linkedBonus) {
       bonus.value += linkedBonus;
       bonus.contributions.push({ label: 'Rage Up', expression: String(linkedBonus), rollSource: linkedSource });
       bonus.names.push('Rage Up');
     }
-    const title = `${w.name}${w.profile ? ` (${w.profile})` : ''}`;
-    const tags = ['damage', ...(w.damageType === 'magic' ? ['magicdamage'] : []), ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(w.profile ? [`weaponProfile:${w.profile}`] : []), ...(w.dieOverride ? [`damageDie:${w.dieOverride}`] : [])];
-    const source = rollSource ?? rollSourceFor(c, `weapon:${w.name}`);
     const sendDamage = sendRoll(tags.join(','), w.name, source, undefined, { tags, weapon: w, ...(source && { rollSource: source }) },
       action ? request => action.submit(request) : opts.onRoll);
     openRollDialog(root, c, w.generated === 'feature' ? damageRollLabel(title) : `${title} damage`, [], bonus, sendDamage,
-      () => { consumeBonus(c, action ? rollBonus(c, targets, w, false) : bonus); after?.(); render(); }, targets, w, opts.supportsKeptDice, undefined, critical, action?.pending ?? pendingAction, opts.supportsRollMultipliers, attackFear, opts.supportsBrawlerRolls, proficiencyBonus, opts.supportsDruidAutomation, opts.supportsSeraphAutomation, opts.supportsDomainCardAutomation, opts.supportsZeroKeptDice, !!action, outcome, opts.supportsWeaponAutomation, opts.supportsHelpAlly,
-      v2Roll({ weapon: w, ...(source ? { rollSource: source } : {}), ...(attackFear !== undefined && { attackFear }) }, () => tags));
+      () => { consumeBonus(c, action ? rollBonus(c, targets, w, false, v2.rollInput(targets)) : bonus); after?.(); render(); }, targets, w, opts.supportsKeptDice, undefined, critical, action?.pending ?? pendingAction, opts.supportsRollMultipliers, attackFear, opts.supportsBrawlerRolls, proficiencyBonus, opts.supportsDruidAutomation, opts.supportsSeraphAutomation, opts.supportsDomainCardAutomation, opts.supportsZeroKeptDice, !!action, outcome, opts.supportsWeaponAutomation, opts.supportsHelpAlly,
+      v2);
   };
   if (opts.bus) opts.bus.spellDamage = (label, spec, critical, onSent, rollSource, pendingAction) => {
     const spell = featureWeapon(label, { ...spec, type: spec.type ?? 'magic' });
@@ -1164,17 +1175,18 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
           ...(trait ? [`trait:${trait}`] : []), ...(spec.attack ? ['attack'] : []),
           ...(spec.trait === 'spellcast' ? ['spellcast'] : []),
           ...(key.startsWith('card:') || key.startsWith('feat:') ? [key] : [])];
-        const bonus = rollBonus(c, targets, undefined, false);
         const damage = a.actions?.find((candidate) => candidate.damage)?.damage
           ?? action.steps?.flatMap(step => step.effect?.actions ?? []).find(candidate => candidate.damage)?.damage;
         const weapon = spec.attack && damage ? featureWeapon(label, damage) : undefined;
         const source = rollSourceFor(c, key);
+        const v2 = v2Roll({ ...(weapon ? { weapon } : {}), ...(source ? { rollSource: source } : {}) });
+        const bonus = rollBonus(c, targets, weapon, false, v2.rollInput(targets));
         openRollDialog(root, c, action.label, trait ? traitContributions(c, trait) : [], bonus,
           (request) => sendRoll(targets.join(','), weapon?.name, source, undefined,
             { tags: targets, ...(weapon && { weapon }), ...(source && { rollSource: source }) })({ ...request, difficulty: request.difficulty ?? spec.difficulty }),
           () => { if (!action.hostRollAction) runActionDetailed(c, key, a, action, label); consumeBonus(c, bonus); hooks.after?.(action); render(); },
           targets, undefined, undefined, weapon, false, { key, automation: a, action }, undefined, undefined, undefined, 0, undefined, undefined, opts.supportsDomainCardAutomation, undefined, false, undefined, undefined, opts.supportsHelpAlly,
-          v2Roll({ ...(weapon ? { weapon } : {}), ...(source ? { rollSource: source } : {}) }));
+          v2);
         return;
       }
       if (action.sendRoll) {
@@ -2772,7 +2784,7 @@ function openHopeTransfer(host: HTMLElement, c: CharacterSheet, send: (amount: n
 
 /** Small modal: advantage and Experience spend; posts the duality roll to the chat. */
 export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: string, trait: RollContribution[], bonus: RollBonus, onRoll: (r: RollRequest) => boolean | Promise<boolean>, onSent: () => void, targets: string[], weapon?: Weapon, supportsKeptDice?: () => boolean, actionWeapon?: Weapon, critical = false, pendingAction?: PendingAction, supportsRollMultipliers?: () => boolean, attackFear?: number, supportsBrawlerRolls?: () => boolean, proficiencyBonus = 0, supportsDruidAutomation?: () => boolean, supportsSeraphAutomation?: () => boolean, supportsDomainCardAutomation?: () => boolean, supportsZeroKeptDice?: () => boolean, halfProficiency = false, outcome?: 'hope' | 'fear' | 'critical', supportsWeaponAutomation?: () => boolean, supportsHelpAlly?: () => boolean,
-  v2?: (tags: string[]) => V2RollPanel | undefined, onClose?: () => void, lockRequestedReaction = false): void {
+  v2?: V2RollPanelFactory, onClose?: () => void, lockRequestedReaction = false): void {
   const mod = trait.reduce((n, s) => n + Number(s.expression), 0);
   let reaction = targets.includes('reaction');
   const canChooseReaction = !lockRequestedReaction && !weapon && !pendingAction && !targets.includes('attack') && targets.some((target) => target.startsWith('trait:'));
@@ -2839,7 +2851,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   };
   const currentMod = () => currentTrait().reduce((n, s) => n + Number(s.expression), 0);
   const combined = () => selectedRollBonus(c, selected().some(s => s.option.chooseTrait)
-    ? rollBonus(c, effectiveTargets(), actionWeapon, false) : bonus, selected());
+    ? rollBonus(c, effectiveTargets(), actionWeapon, false, v2?.rollInput?.(effectiveTargets())) : bonus, selected());
   const orderedBonus = (b: RollBonus, modern: readonly V2ModifierPart[] = []): RollBonus => {
     const instances = sourceInstances(c);
     const legacy = selected().filter(selection => !selection.option.helpAllyDie);
@@ -3238,6 +3250,13 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   mountV2();
   const applied = el('div', { class: 'muted' }, `Applied: ${bonus.names.join(', ')}.`);
   applied.hidden = bonus.names.length === 0;
+  const bonusProblems = el('div', { class: 'dh-roll-problems' });
+  const showBonusProblems = () => {
+    bonusProblems.replaceChildren(...(bonus.problems ?? []).map(item =>
+      el('div', { class: 'problem' }, `${item.label}: ${item.problem} Its roll modifiers are not applied.`)));
+    bonusProblems.hidden = !bonus.problems?.length;
+  };
+  showBonusProblems();
   const heading = el('h4', {}, `${label} (${signed(mod + bonus.value)})`);
   const modeButtons = [[false, 'Normal roll'], [true, 'Reaction roll']].map(([value, text]) => {
     const isReaction = value === true;
@@ -3256,7 +3275,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       dieChoices.clear();
       dieSizeChoices.clear();
       checks.clear();
-      bonus = rollBonus(c, currentTargets(), actionWeapon, false);
+      bonus = rollBonus(c, currentTargets(), actionWeapon, false, v2?.rollInput?.(currentTargets()));
       options = currentOptions();
       optionFieldset.replaceChildren(el('legend', {}, 'Optional bonuses (select all that apply)'), ...choices());
       optionFieldset.hidden = options.length === 0;
@@ -3265,6 +3284,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       mountV2();
       applied.textContent = `Applied: ${bonus.names.join(', ')}.`;
       applied.hidden = bonus.names.length === 0;
+      showBonusProblems();
       heading.textContent = `${label} (${signed(mod + bonus.value)})`;
       suggest();
       update();
@@ -3277,6 +3297,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       'div', { class: 'dh-rolldlg dh-option-rolldlg' },
       heading,
       applied,
+      bonusProblems,
       ...(weapon ? [el('label', { class: 'dh-roll-option' }, crit, el('span', {}, 'Critical damage (adds the maximum of the damage dice)'))] : [
         el('div', { class: 'muted' }, 'Duality roll: Hope d12 + Fear d12 + modifier'),
         ownAdvantageRow,

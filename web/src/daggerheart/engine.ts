@@ -10,7 +10,8 @@ import { syncBrawler } from './brawler';
 import { clearCompanionStress, companionAvailable, companionFeatures, companionWeapon, returnCompanion, syncCompanion } from './companion';
 import type { CompanionRules } from './companion';
 import { activeCards, activeCardSources, actorAutomationAvailable, clearBorrowedCard } from './copycat';
-import { passiveFoldSession, type PassiveFoldSession } from '../automation-v2/dispatch';
+import { passiveFoldSession, passiveRollModifierValues, type PassiveFoldSession } from '../automation-v2/dispatch';
+import { sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
 import { applyReportLines, damageRollLabel, formatText } from './texts';
@@ -955,7 +956,7 @@ export interface StatSource {
 }
 
 /** Named sources of passive modifiers (equipped gear, features, loadout cards and active effects). */
-function namedSources(c: CharacterSheet): Array<{ key: string; name: string; auto?: Automation; mods?: Modifier[]; weapon?: CharacterSheet['activeWeapons'][number] }> {
+function namedSources(c: CharacterSheet): Array<{ key: string; name: string; auto?: Automation; mods?: Modifier[]; effect?: ActiveEffect; weapon?: CharacterSheet['activeWeapons'][number] }> {
   const effectAutomation = (e: ActiveEffect) => {
     const automation = (e as { automation?: unknown }).automation;
     return isV2Automation(automation) ? { auto: automation as Automation } : {};
@@ -967,7 +968,7 @@ function namedSources(c: CharacterSheet): Array<{ key: string; name: string; aut
     ...c.heritage.map((f) => ({ key: `feat:${f.name}`, name: f.name, auto: f.automation })),
     ...activeCards(c).map((d) => ({ key: c.loadout.some(card => card.borrowedCard?.card === d) ? `card:Copycat/${d.name}` : `card:${d.name}`, name: d.name, auto: d.automation })),
     ...c.inventory.filter((i) => i.qty > 0).map((i) => ({ key: `item:${i.name}`, name: i.name, auto: i.automation })),
-    ...c.effects.map((e) => ({ key: `effect:${e.id}`, name: e.name, mods: e.modifiers ?? [], ...effectAutomation(e) })),
+    ...c.effects.map((e) => ({ key: `effect:${e.id}`, name: e.name, effect: e, mods: e.modifiers ?? [], ...effectAutomation(e) })),
   ];
 }
 
@@ -1125,6 +1126,8 @@ export interface RollBonus {
   applied: Array<{ effect: ActiveEffect; modifier: Modifier }>;
   names: string[];
   contributions: RollContribution[];
+  /** v2 sources whose passive roll modifiers could not be evaluated; they contribute nothing and are shown to the roller. */
+  problems?: Array<{ label: string; problem: string }>;
 }
 
 export function rollTargets(targets: string[], reaction: boolean): string[] {
@@ -1132,21 +1135,37 @@ export function rollTargets(targets: string[], reaction: boolean): string[] {
 }
 
 /** Collects roll modifiers matching any of the targets (for example ['attack', 'trait:Finesse']). */
-export function rollBonus(c: CharacterSheet, targets: string[], weapon?: CharacterSheet['activeWeapons'][number], withConsumables = true): RollBonus {
+export function rollBonus(c: CharacterSheet, targets: string[], weapon?: CharacterSheet['activeWeapons'][number], withConsumables = true,
+  event?: Pick<SheetRollInput, 'tags' | 'rollSource'>): RollBonus {
   const out: RollBonus = { value: 0, dice: [], applied: [], names: [], contributions: [] };
+  const add = (name: string, v: number, dice: string | undefined, key: string) => {
+    out.value += v;
+    if (dice) out.dice.push(dice);
+    out.names.push(`${name} ${dice ? signedDice(dice) : v >= 0 ? `+${v}` : v}`);
+    out.contributions.push({ label: name.slice(0, 120), expression: `${v}${dice ? signedDice(dice) : ''}`,
+      rollSource: rollSourceFor(c, key) });
+  };
   const take = (m: Modifier, name: string, effect?: ActiveEffect, sourceKey?: string) => {
     if (!modifierActive(c, m)) return;
     if (!m.roll || !(targets.includes(m.roll) || m.roll === 'damage' && targets.includes('spelldamage'))) return;
     if (m.consume && !withConsumables) return;
     const v = m.traitValue ? traitTotal(c, m.traitValue) : modifierValue(m, c);
-    out.value += v;
     const level = Object.keys(m.diceByLevel ?? {}).map(Number).filter((n) => n <= c.level).sort((a, b) => b - a)[0];
     const dice = level === undefined ? m.dice : m.diceByLevel![String(level)];
-    if (dice) out.dice.push(dice);
-    out.names.push(`${name} ${dice ? signedDice(dice) : v >= 0 ? `+${v}` : v}`);
-    out.contributions.push({ label: name.slice(0, 120), expression: `${v}${dice ? signedDice(dice) : ''}`,
-      rollSource: rollSourceFor(c, effect ? `effect:${effect.id}` : sourceKey ?? `feat:${name}`) });
+    add(name, v, dice, effect ? `effect:${effect.id}` : sourceKey ?? `feat:${name}`);
     if (effect && m.consume) out.applied.push({ effect, modifier: m });
+  };
+  const sources = namedSources(c);
+  // v2 passive roll modifiers of every active source, evaluated for this roll with the same fold session as stats.
+  const v2 = sources.flatMap(s => isV2Automation(s.auto) ? [s.auto] : []);
+  const folded = v2.length ? withDerivedValues(c, () => {
+    const roll = sheetRollEvent(c, { tags: event?.tags ?? targets, ...weapon && { weapon }, ...event?.rollSource && { rollSource: event.rollSource } });
+    return passiveRollModifierValues(c, v2, roll.roll, roll.meta);
+  }) : undefined;
+  const takeV2 = (s: { name: string; key: string; auto?: Automation }) => {
+    const value = isV2Automation(s.auto) ? folded?.get(s.auto) : undefined;
+    if (value?.problem) (out.problems ??= []).push({ label: s.name, problem: value.problem });
+    for (const term of value?.terms ?? []) add(s.name, term.value, term.dice, s.key);
   };
   const damageModifiers = (modifiers: Modifier[]) => {
     const seen = new Map<string, string>();
@@ -1160,8 +1179,15 @@ export function rollBonus(c: CharacterSheet, targets: string[], weapon?: Charact
       return true;
     });
   };
-  for (const e of c.effects) for (const m of damageModifiers(e.modifiers ?? [])) take(m, e.name, e);
-  for (const s of namedSources(c)) {
+  // v1 order: active effects first, then equipped gear, features, heritage, cards and items; a v2 source folds in at its place.
+  for (const e of c.effects) {
+    for (const m of damageModifiers(e.modifiers ?? [])) take(m, e.name, e);
+    const own = sources.find(s => s.effect === e);
+    if (own) takeV2(own);
+  }
+  for (const s of sources) {
+    if (s.effect) continue;
+    takeV2(s);
     for (const m of damageModifiers([...(s.auto?.modifiers ?? []), ...(s.auto?.conditionalModifiers ?? [])])) {
       if (s.weapon && m.roll && !weaponModifierApplies(c, s.weapon, m, weapon)) continue;
       take(m, s.name, undefined, s.key);
