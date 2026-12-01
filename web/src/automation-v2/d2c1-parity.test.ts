@@ -94,3 +94,64 @@ describe('D2-c1 outgoingDamage validation and folding', () => {
     expect(rule(catalog.entries[0].automation as Automation, 'option-a').steps).toContainEqual({ type: 'outgoingDamage', multiplier: 2 });
   });
 });
+
+// ---- requestChatRoll (ActionDef.sendRoll) ----------------------------------------------------------------------------------------------
+
+import { runRule, type ChatRollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from './runtime';
+import type { ActorSnapshot } from './evaluate';
+
+const traits = { Agility: 2, Strength: 0, Finesse: 0, Instinct: 1, Presence: 0, Knowledge: 3 };
+const hero: ActorSnapshot = { id: 'hero', name: 'Hero', level: 5, tier: 3, base: { proficiency: 2, spellcast: 0, traits },
+  stats: { proficiency: 3, spellcast: 0, evasion: 11, armorScore: 3, majorThreshold: 8, severeThreshold: 15, traits },
+  tracks: { hp: { marked: 0, max: 6 }, stress: { marked: 0, max: 6 }, armor: { marked: 1, max: 3 }, hope: { current: 3, max: 6 } }, effects: [] };
+
+function chatContext(requests: ChatRollRequest[], answer: boolean | 'cancel' = true, interactions = true): RuntimeContext {
+  const state: WorkflowState = { actors: { hero: structuredClone(hero) }, fear: { value: 0, max: 12 }, sources: {}, quantities: {} };
+  return { actor: 'hero', character: { class: 'Wizard', subclass: '', ancestries: [], community: '' }, state,
+    queries: { hasFeature: () => false, hasCard: () => false, inLoadout: () => false, equipped: () => false, loadoutCount: () => 0, cardCount: () => 0 },
+    ...interactions && { interactions: { requestChatRoll: request => { requests.push(request); return answer === 'cancel' ? Symbol.for('x') as never : answer; } } } };
+}
+
+const chatSource = (step: Step): RuntimeSource => {
+  const automation: Automation = { rules: [{ id: 'act', label: 'Act', trigger: { type: 'action' }, steps: [step,
+    { type: 'spend', resource: { track: 'stress' }, amount: 1 }] }] };
+  validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'classes', entries: [{ id: 'src', name: 'Source', automation }] });
+  return { key: 'src-1', kind: 'feature', id: 'src', name: 'Source', category: 'classes', automation, inventory: false };
+};
+
+describe('D2-c1 requestChatRoll runtime', () => {
+  const step: Step = { type: 'requestChatRoll', label: 'Defend', count: { expr: 'actor.stats.proficiency' }, sides: 6, keep: 1,
+    base: { label: 'Evasion', value: { expr: 'actor.stats.evasion' } } };
+
+  it('asks the roll owner once, before later spends, and records an operation without a result', async () => {
+    const requests: ChatRollRequest[] = [];
+    const result = await runRule(chatContext(requests), chatSource(step), 'act');
+    expect(requests).toEqual([{ label: 'Defend', count: 3, sides: 6, keep: 1, base: { label: 'Evasion', value: 11 }, origin: { source: 'src-1', rule: 'act' } }]);
+    expect(result.status).toBe('completed');
+    if (result.status === 'completed') expect(result.operations.map(op => op.type)).toEqual(['requestChatRoll', 'spend']);
+  });
+
+  it('cancels the whole run when the roll owner cancels, and fails without a provider or a sent roll', async () => {
+    const requests: ChatRollRequest[] = [];
+    expect((await runRule(chatContext(requests, false), chatSource(step), 'act')).status).toBe('failed');
+    expect((await runRule(chatContext(requests, true, false), chatSource(step), 'act')).status).toBe('failed');
+  });
+
+  it('is unavailable below the minimum count with the configured message, before asking anything', async () => {
+    const requests: ChatRollRequest[] = [];
+    const result = await runRule(chatContext(requests), chatSource({ type: 'requestChatRoll', label: 'Commune', count: { expr: 'actor.base.spellcast' },
+      sides: 6, minimumCount: 1, unavailable: 'Requires a positive Spellcast trait to roll dice' }), 'act');
+    expect(requests).toEqual([]);
+    expect(result).toMatchObject({ status: 'failed', diagnostics: [{ code: 'unavailable', message: 'Requires a positive Spellcast trait to roll dice' }] });
+  });
+
+  it('rejects a count outside 0-1000 and an invalid roll in a before-roll rule', () => {
+    const catalog = (steps: Step[], trigger: Rule['trigger'] = { type: 'action' }) => ({ format: 'dmmap-daggerheart', version: 2, category: 'classes',
+      entries: [{ id: 'x', name: 'X', automation: { rules: [{ id: 'r', label: 'R', trigger, steps }] } }] });
+    expect(reason(() => validateCatalog(catalog([{ type: 'requestChatRoll', label: 'A', count: 2, sides: 1 }])))).toContain('steps/0');
+    expect(reason(() => validateCatalog(catalog([{ type: 'requestChatRoll', label: 'A', count: 2, keep: 1 }])))).toContain('keep');
+    expect(reason(() => validateCatalog(catalog([{ type: 'requestChatRoll', label: 'A', count: 2 }],
+      { type: 'roll', phase: 'before', on: 'attack', activation: 'optional' })))).toContain('before-roll');
+    expect(() => validateCatalog(catalog([{ type: 'requestChatRoll', label: 'A', count: 2, sides: 6, keep: 1, minimumCount: 1, unavailable: 'No' }]))).not.toThrow();
+  });
+});

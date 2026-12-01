@@ -51,6 +51,9 @@ export interface ChoiceRequest { prompt: string; options: { id: string; label: s
 export interface TargetRequest { prompt: string; candidates: { id: string; name: string }[]; min: number; max: number }
 export interface EntityRequest { prompt: string; candidates: { id: string; kind: string; name: string }[]; min: number; max: number }
 export interface AmountRequest { prompt: string; min: number; max: number; binding?: string }
+/** A plain roll the roll owner posts to the chat, rolled by the host: `count` dice of `sides` (kept highest `keep`) after an optional named base. */
+export interface ChatRollRequest { label: string; count: number; sides?: number; keep?: number;
+  base?: { label: string; value: number }; origin: { source: string; rule?: string } }
 export interface RollRequest { trait?: string; attack: boolean; reaction: boolean; difficulty?: number;
   origin?: { source: string; rule?: string; action?: string } }
 
@@ -62,6 +65,8 @@ export interface Interactions {
   requestAmount?(request: AmountRequest): Answer<number>;
   /** Returns the completed roll as documented roll data (validated before use). */
   requestRoll?(request: RollRequest): Answer<unknown>;
+  /** Posts a plain roll to the chat. Resolves true once it was sent; the host rolls it, so the run never learns the result. */
+  requestChatRoll?(request: ChatRollRequest): Answer<boolean>;
 }
 
 export interface HandlerApi {
@@ -244,6 +249,7 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   if (step.type === 'rollModifier' && !roll) return 'rollModifier requires a roll trigger';
   if ((step.type === 'choose' || step.type === 'requestAmount') && step.inline && roll !== 'before')
     return 'Inline controls require a before-roll trigger';
+  if (step.type === 'requestChatRoll' && roll === 'before') return 'requestChatRoll cannot run in a before-roll rule';
   if (step.type === 'outgoingDamage' && roll !== 'before') return 'outgoingDamage requires a before-roll trigger';
   if (step.type === 'experienceCost' && roll !== 'before') return 'Experience cost replacement requires a before-roll trigger';
   if (step.type === 'rollOutcome' && roll !== 'after') return 'rollOutcome requires an after-roll trigger';
@@ -524,6 +530,7 @@ class Execution {
       }
       case 'editDice': return this.editDice(frame, step, path);
       case 'requestRoll': return this.requestRoll(frame, step, path);
+      case 'requestChatRoll': return this.requestChatRoll(frame, step, path);
       case 'requestAmount': return this.requestAmount(frame, step, path);
       case 'choose': return this.choose(frame, step, path);
       case 'selectTargets': return this.selectTargets(frame, step, path);
@@ -949,6 +956,23 @@ class Execution {
     const ref = new RollRef(this.nextRoll(), roll);
     this.emit({ type: 'requestRoll', roll: toJson(ref) });
     return ref;
+  }
+
+  private async requestChatRoll(frame: Frame, step: Extract<Step, { type: 'requestChatRoll' }>, path: string): Promise<undefined> {
+    const count = this.number(frame, step.count, `${path}/count`);
+    if (!Number.isInteger(count) || count < 0 || count > 1000) this.fail(frame, `${path}/count`, 'value', 'The dice count must be a whole number from 0 to 1000');
+    if (step.minimumCount !== undefined && count < step.minimumCount)
+      this.fail(frame, `${path}/count`, 'unavailable', step.unavailable ?? 'Not enough dice to roll');
+    const base = step.base && { label: step.base.label, value: this.number(frame, step.base.value, `${path}/base/value`) };
+    if (base && !Number.isInteger(base.value)) this.fail(frame, `${path}/base/value`, 'value', 'The base must be a whole number');
+    const request: ChatRollRequest = { label: step.label, count, ...step.sides !== undefined && { sides: step.sides },
+      ...step.keep !== undefined && { keep: step.keep }, ...base && { base },
+      origin: { source: frame.source.key, ...frame.rule && { rule: frame.rule } } };
+    const answer = await this.answer(path, this.provider(frame, 'requestChatRoll', path)(request));
+    if (answer !== true) this.fail(frame, path, 'interaction', 'The roll was not sent');
+    this.emit({ type: 'requestChatRoll', label: step.label, count, ...step.sides !== undefined && { sides: step.sides },
+      ...step.keep !== undefined && { keep: step.keep }, ...base && { base } });
+    return undefined;
   }
 
   // ---- composition ----

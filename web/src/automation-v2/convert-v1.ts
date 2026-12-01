@@ -730,7 +730,7 @@ class SourceConverter {
 
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger'): Rule {
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
-      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly']
+      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -746,6 +746,8 @@ class SourceConverter {
         reject(`${path}/${field}`, 'v1-unsupported', 'Inline trait selection requires v2 passive trait modifiers to be folded into sheet totals before defaults, previews and rolls can match v1');
     if (kind === 'option') for (const field of ['dieSizes', 'input', 'experience'] as const)
       if (input[field] !== undefined) this.requireFoldedPassiveStats(`${path}/${field}`);
+    if (kind !== 'action' && input.sendRoll !== undefined)
+      reject(`${path}/sendRoll`, 'v1-unsupported', `v1 runs a roll ${kind}'s sendRoll on the host, which posts the chat roll; the browser cannot reproduce that until the host reads are ported (task R)`);
     if (kind === 'option') for (const field of ['maximizeDie', 'secondaryWeaponDie'] as const)
       if (input[field] !== undefined)
         reject(`${path}/${field}`, 'v1-unsupported', field === 'maximizeDie'
@@ -819,6 +821,12 @@ class SourceConverter {
       rule.steps.push({ type: 'requestAmount', prompt: text(selection.label, `${path}/selectAmount/label`),
         min, max: this.available(resource, `${path}/selectAmount/resource`), maxLimit: 1000, as: 'amount',
         unavailable: `Not enough ${resource}` });
+    }
+    // v1 sends the roll (reading the sheet as it is) before it pays anything, so the step precedes every spend and use.
+    if (kind === 'action' && input.sendRoll !== undefined) {
+      if (input.actionRoll !== undefined || input.damage !== undefined)
+        reject(`${path}/sendRoll`, 'v1-ambiguous', 'v1 opens the action-roll or damage dialog instead and never sends this roll; remove sendRoll');
+      rule.steps.push(this.sendRoll(input.sendRoll, `${path}/sendRoll`));
     }
     if (kind === 'action' && input.confirm !== undefined)
       rule.presentation = { ...rule.presentation, confirm: text(input.confirm, `${path}/confirm`, true) };
@@ -1057,6 +1065,46 @@ class SourceConverter {
     else if (input.keepItem !== undefined) flag(input.keepItem, `${path}/keepItem`);
     if (gates.length) rule.condition = formula(gates.map(gate => `(${gate})`).join(' && '));
     return rule;
+  }
+
+  /**
+   * v1 `sendRoll`: a plain roll `<count>[d<sides>[kh<keep>]]` whose count may be one of the @values v1 substituted before sending
+   * (each clamped as v1 clamped it), added to the Evasion when `base` is set. The host rolls it, so no result is revealed.
+   */
+  private sendRoll(value: unknown, path: string): Extract<Step, { type: 'requestChatRoll' }> {
+    const input = object(value, path, ['dice', 'base', 'label']);
+    const label = text(input.label, `${path}/label`);
+    const dice = text(input.dice, `${path}/dice`);
+    const match = /^(?:(\d+)|@([A-Za-z_]+?))(?:d(\d+)(?:kh(\d+))?)?$/.exec(dice);
+    if (!match) reject(`${path}/dice`, 'v1-dice', 'Supported sendRoll dice are <count>[d<sides>[kh<keep>]] where the count is a whole number or one of @tier, @spellcast, @total_proficiency, @armor_available, @armor_score or a trait name');
+    const [, literal, token, sides, keep] = match;
+    let count: NumberValue;
+    let spellcast = false;
+    if (literal !== undefined) count = Number(literal);
+    else {
+      const trait = TRAITS.find(name => name.toLowerCase() === token.toLowerCase());
+      const bare = ['tier', 'spellcast', 'total_proficiency', 'armor_available', 'armor_score'];
+      if (trait && sides !== undefined) count = formula(`max(0, actor.stats.traits.${trait})`);
+      else if (!bare.includes(token)) reject(`${path}/dice`, 'v1-dice', `v1 does not substitute "@${token}" in a sendRoll here; only ${bare.map(name => `@${name}`).join(', ')} and, before a die, a trait name`);
+      else if (token.startsWith('armor_') && sides !== undefined) reject(`${path}/dice`, 'v1-dice', `v1 does not substitute "@${token}" directly before a die`);
+      else {
+        spellcast = token === 'spellcast';
+        count = formula(token === 'tier' ? 'actor.tier' : token === 'spellcast' ? 'max(0, actor.base.spellcast)'
+          : token === 'total_proficiency' ? 'max(1, actor.stats.proficiency)' : token === 'armor_available' ? 'max(0, actor.tracks.armor.available)'
+          : 'max(0, actor.stats.armorScore)');
+      }
+    }
+    if (sides !== undefined && (Number(sides) < 2 || Number(sides) > 1000)) reject(`${path}/dice`, 'v1-dice', 'Dice require 2-1000 sides');
+    if (keep !== undefined && (Number(keep) < 1 || Number(keep) > 1000)) reject(`${path}/dice`, 'v1-dice', 'Kept dice must be from 1 to 1000');
+    if (typeof count === 'number' && count > 1000) reject(`${path}/dice`, 'v1-dice', 'Dice require 0-1000 dice');
+    const step: Extract<Step, { type: 'requestChatRoll' }> = { type: 'requestChatRoll', label, count,
+      ...sides !== undefined && { sides: Number(sides) }, ...keep !== undefined && { keep: Number(keep) } };
+    if (input.base !== undefined) {
+      oneOf(input.base, ['evasion'], `${path}/base`);
+      step.base = { label: 'Evasion', value: formula('actor.stats.evasion') };
+    }
+    if (spellcast) { step.minimumCount = 1; step.unavailable = 'Requires a positive Spellcast trait to roll dice'; }
+    return step;
   }
 
   private sheetCondition(value: unknown, path: string): string[] {

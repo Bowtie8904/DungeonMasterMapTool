@@ -258,7 +258,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.mutagens': kid(h(false, MUTAGEN, 'J', 'Paired mutagen choices; benefits[].effect is walked.'), 'EffectDef', 'object', 'benefits[].effect'),
   'ActionDef.steps': kid(p(true, 'rule.steps', 'A2'), 'Step', 'array'),
   'ActionDef.uses': p(true, 'step:use + resource.reset', 'A2'),
-  'ActionDef.sendRoll': p(false, 'step:chatRoll', 'D', 'D2 must connect plain-roll requests, Evasion base previews and source-tagged chat posting to the sheet dialog.'),
+  'ActionDef.sendRoll': d2(p(true, 'step:requestChatRoll', 'D', 'A plain roll the roll owner posts to the chat after any amount and confirmation, sourced like the action; the host rolls it so nothing is revealed before the send. The dice count may be a whole number or the @values v1 substituted (clamped as v1 clamped them), added to the Evasion when base is set. Only actions convert: v1 runs a trigger sendRoll on the host (task R ports that read).')),
   'ActionDef.actionRoll': d2(p(true, 'step:requestRoll', 'A2')),
   'ActionDef.ancestryChoice': p(false, 'step:choose + step:setState', 'I', 'Character-creation ancestry or feature choice.'),
   'ActionDef.endEffect': p(false, 'step:removeEffect', 'G3', HOST_COMMIT),
@@ -625,6 +625,7 @@ const INHERITED_ACTION_NOTES: Record<string, Record<string, string>> = {
     costConditions: 'Delivered by D2: v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled; the converted spends snapshot the conditioned amounts and the roll row keeps previewing the base cost through spend.preview.',
     selectAmount: 'Partly delivered by D2: only sheet action buttons open the amount dialog, but actionBlocker disables the option row while the resource is below min (default 1). min 0 or lower converts as a proven no-op; the default and every min above 0 reject, because v2 hides rows instead of disabling them. Converts fully once D2-a adds a disabled-row presentation with a blocker message.',
     confirm: 'Documented no-op delivered by D2: only sheet action buttons confirm, so v1 ignores it on a roll option and the conversion adds no confirmation.',
+    sendRoll: 'v1 runs the sendRoll of a roll option only through the host path (OnlineSessionServer), which posts the chat roll; the browser has no such path to convert until the host reads are ported (task R).',
     actionRoll: 'Partly delivered by D2: only sheet action buttons request a roll, but actionBlocker disables a Spellcast actionRoll row while no Spellcast trait exists. Other traits convert as a proven no-op; Spellcast rejects, because v2 hides rows instead of disabling them. Converts fully once D2-a adds a disabled-row presentation with a blocker message.',
   },
   RollTrigger: {
@@ -633,6 +634,7 @@ const INHERITED_ACTION_NOTES: Record<string, Record<string, string>> = {
     selectAmount: 'v1 opens the amount dialog from the chat roll trigger and sends it with the posted-roll claim; needs G2 host-authoritative after-roll transactions and per-roll claims.',
     confirm: 'Inert in v1 chat roll triggers (no confirmation path); conversion rejects it until G2 defines after-roll trigger presentation.',
     actionRoll: 'Inert in v1 chat roll triggers (no requested-roll path); conversion rejects it until G2 defines after-roll trigger workflows.',
+    sendRoll: 'v1 runs the sendRoll of a roll trigger on the host (OnlineSessionServer), which rolls and posts it with the claim of the posted roll; needs G2 host-authoritative after-roll transactions and claims.',
   },
 };
 
@@ -665,6 +667,9 @@ export const OVERRIDES: Readonly<Record<string, FieldMapping>> = (() => {
         ? d2({ ...inherited, converts: true, owner: 'A2', note: INHERITED_ACTION_NOTES[type][key] })
         : { ...inherited, converts: false, owner: 'G2', note: INHERITED_ACTION_NOTES[type][key] };
     }
+  for (const type of ['RollOption', 'RollTrigger'])
+    result[`${type}.sendRoll`] = { ...withoutAttribution(INVENTORY['ActionDef.sendRoll']), converts: false, owner: 'D',
+      note: INHERITED_ACTION_NOTES[type].sendRoll };
   for (const [key, mapping] of Object.entries(INVENTORY))
     if (key.startsWith('ActionDef.') && mapping.converts)
       result[`RestBenefit.${key.slice('ActionDef.'.length)}`] = { ...withoutAttribution(mapping), converts: false, owner: 'L2', note: NOT_CONVERTED_REST };

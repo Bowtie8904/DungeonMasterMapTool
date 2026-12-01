@@ -117,7 +117,7 @@ const DUALITY_KINDS = new Set(['action', 'reaction']);
 
 const CANCEL_ALL: Interactions = {
   choose: () => CANCELLED, selectTargets: () => CANCELLED, selectEntities: () => CANCELLED,
-  requestAmount: () => CANCELLED, requestRoll: () => CANCELLED,
+  requestAmount: () => CANCELLED, requestRoll: () => CANCELLED, requestChatRoll: () => CANCELLED,
 };
 
 const number = (value: JsonValue | undefined): number | undefined => typeof value === 'number' ? value : undefined;
@@ -584,9 +584,11 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
     const line = operationLine(ctx, op, effectNames, prefix);
     if (line) lines.push(line);
   }
+  // v1 reports a sheet action that changed nothing visible as "used"; an action roll posts its own roll card instead.
+  const reported = applyReportLines(rule.texts, lines, vars, costLine);
   return {
     title: title ? formatText(title, vars) : sourceActionLabel(labels.origin, source.name, rule.label ?? source.name),
-    lines: applyReportLines(rule.texts, lines, vars, costLine),
+    lines: reported.length || !operations.some(op => op.type === 'requestChatRoll') ? reported : ['used'],
   };
 }
 

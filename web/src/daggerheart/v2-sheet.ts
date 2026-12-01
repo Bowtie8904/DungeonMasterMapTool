@@ -13,7 +13,7 @@ import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { RollContextData, RollData, RollDie } from '../automation-v2/evaluate';
 import { dialogInteractions, unavailableCommit } from '../automation-v2/interactions';
 import { rollEventContext, rollEventData, rollKind, type SelectedWeapon } from '../automation-v2/roll-event';
-import { collectPassive, cryptoDie, runRule, type Interactions, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
+import { collectPassive, cryptoDie, runRule, type ChatRollRequest, type Interactions, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
   type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, rollModifierParts, rollModifierValues,
   outgoingDamageSettings, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleCost, ruleRollTitle, runAndCommit, sourceView,
@@ -46,6 +46,11 @@ export interface V2SheetOptions {
    * undefined when the player cancels. Without it, requested rolls show a notice and cancel the run.
    */
   performRoll?: (request: V2RollRequest, title: string, rollSource?: RollSource) => Promise<RollData | undefined>;
+  /**
+   * Posts a rule's plain chat roll for the roll owner and resolves whether it was sent; `sourceLabel` is the source's row
+   * label. Without it, such rolls show a notice and cancel the run.
+   */
+  performChatRoll?: (request: ChatRollRequest, rollSource?: RollSource, sourceLabel?: string) => Promise<boolean>;
   /** Read-only sheets render v2 controls disabled and never run them. */
   readOnly?: () => boolean;
 }
@@ -76,8 +81,9 @@ function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly Runt
     } };
 }
 
-const interactionsFor = (opts: V2SheetOptions, title: string, rollTitle?: string, rollSource?: RollSource) =>
-  opts.interactions?.(title, rollTitle, rollSource) ?? dialogInteractions({ title, rollTitle, rollSource, performRoll: opts.performRoll });
+const interactionsFor = (opts: V2SheetOptions, title: string, rollTitle?: string, rollSource?: RollSource, sourceLabel?: string) =>
+  opts.interactions?.(title, rollTitle, rollSource) ?? dialogInteractions({ title, rollTitle, rollSource, sourceLabel,
+    performRoll: opts.performRoll, performChatRoll: opts.performChatRoll });
 
 /** Resolves the v1 action-roll trait aliases using the active sheet and Beastform weapon. */
 export function requestedRollTrait(c: CharacterSheet, requested?: string): TraitName | undefined {
@@ -210,7 +216,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     if (!source || !latest) { show(`${rule.label ?? initial.name} changed. Try again.`); return; }
     const label = latest.label ?? source.name;
     const labels = sourceLabels(c, source);
-    const outcome = await runAndCommit(context(c, opts, all, interactionsFor(opts, label, ruleRollTitle(source, latest, labels), v2RollSource(c, source))), all, source, latest, labels,
+    const outcome = await runAndCommit(context(c, opts, all, interactionsFor(opts, label, ruleRollTitle(source, latest, labels), v2RollSource(c, source), input.label)), all, source, latest, labels,
       opts.commit ?? unavailableCommit, { confirm: text => confirmDialog(text, label) });
     if (outcome.status === 'applied')
       opts.onLog?.(formatActionReport({ ...outcome.request.runs[0].report, character: c.name }), input.rollSource ?? v2RollSource(c, source));

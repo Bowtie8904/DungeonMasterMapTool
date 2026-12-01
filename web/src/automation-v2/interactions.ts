@@ -3,7 +3,7 @@
 
 import { noticeDialog } from '../dialogs';
 import { el } from '../login';
-import { CANCELLED, type Interactions, type RollRequest } from './runtime';
+import { CANCELLED, type ChatRollRequest, type Interactions, type RollRequest } from './runtime';
 import type { V2Commit } from './surfaces';
 import { amountDialog, reportView, selectionDialog } from './widgets';
 
@@ -22,6 +22,13 @@ export interface DialogInteractionOptions {
   performRoll?: (request: RollRequest, title: string, rollSource?: import('../protocol').RollSource) => Promise<unknown>;
   /** Source of the rule requesting the roll. */
   rollSource?: import('../protocol').RollSource;
+  /** Display name of the source's sheet row (the feature, card, item or weapon), used in the chat roll's breakdown. */
+  sourceLabel?: string;
+  /**
+   * Posts a plain roll to the chat for the roll owner and resolves whether it was sent. Without it, such rolls show an
+   * in-app notice and cancel the run. The roller reports an unsent roll itself.
+   */
+  performChatRoll?: (request: ChatRollRequest, rollSource?: import('../protocol').RollSource, sourceLabel?: string) => Promise<boolean>;
 }
 
 /** Runtime interactions shown as themed in-app dialogs. */
@@ -41,6 +48,13 @@ export function dialogInteractions(options: DialogInteractionOptions): Interacti
         return CANCELLED;
       }
       return await options.performRoll(request, options.rollTitle ?? options.title, options.rollSource) ?? CANCELLED;
+    },
+    requestChatRoll: async request => {
+      if (!options.performChatRoll) {
+        await noticeDialog(ROLL_REQUEST_UNAVAILABLE, options.title);
+        return CANCELLED;
+      }
+      return await options.performChatRoll(request, options.rollSource, options.sourceLabel) || CANCELLED;
     },
   };
 }

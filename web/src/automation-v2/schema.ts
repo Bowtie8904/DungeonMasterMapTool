@@ -140,6 +140,8 @@ export type Step =
   | { type: 'consumeItem'; amount: NumberValue }
   | { type: 'roll'; dice: Dice; label?: string; as: string }
   | { type: 'chatRoll'; dice: Dice; label: string; as?: string }
+  | { type: 'requestChatRoll'; label: string; count: NumberValue; sides?: number; keep?: number;
+      base?: { label: string; value: NumberValue }; minimumCount?: number; unavailable?: string }
   | { type: 'table'; dice: Dice; outcomes: TableOutcome[]; as?: string }
   | { type: 'requestRoll'; trait?: string | Expression; attack?: boolean; reaction?: boolean;
       difficulty?: NumberValue; action?: string; as: string }

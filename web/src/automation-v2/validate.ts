@@ -512,6 +512,18 @@ class Validator {
           break;
         case 'roll': this.dice(step.dice, `${at}/dice`, context); output = 'roll'; break;
         case 'chatRoll': this.dice(step.dice, `${at}/dice`, context); output = 'number'; break;
+        case 'requestChatRoll':
+          if (context.trigger?.type === 'roll' && context.trigger.phase === 'before')
+            reject(at, 'context', 'requestChatRoll cannot run in a before-roll rule');
+          this.value(step.count, `${at}/count`, context, 'number');
+          if (step.base) this.value(step.base.value, `${at}/base/value`, context, 'number');
+          if (step.sides !== undefined && (!Number.isInteger(step.sides) || step.sides < 2 || step.sides > 1000))
+            reject(`${at}/sides`, 'bounds', 'sides must be a whole number from 2 to 1000');
+          if (step.keep !== undefined && (step.sides === undefined || !Number.isInteger(step.keep) || step.keep < 1 || step.keep > 1000))
+            reject(`${at}/keep`, 'bounds', 'keep requires sides and must be a whole number from 1 to 1000');
+          if (step.minimumCount !== undefined && (!Number.isInteger(step.minimumCount) || step.minimumCount < 0 || step.minimumCount > 1000))
+            reject(`${at}/minimumCount`, 'bounds', 'minimumCount must be a whole number from 0 to 1000');
+          break;
         case 'table': {
           this.dice(step.dice, `${at}/dice`, context);
           const ranges: { min: number; max: number }[] = [];

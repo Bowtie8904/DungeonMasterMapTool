@@ -564,6 +564,20 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     };
     return typeof sent === 'boolean' ? remember(sent) : sent.then(remember);
   };
+  /** A v2 rule's plain chat roll: the v1 `sendRoll` request, sent for this sheet with the source's own roll source. */
+  v2Options.performChatRoll = async (request, rollSource, sourceLabel) => {
+    if (c.pendingDeathRoll) { opts.onLog?.('Resolve pending Risk It All recovery in chat before rolling.'); return false; }
+    const dice = request.count === 0 ? '0' : request.sides === undefined ? String(request.count)
+      : `${request.count}d${request.sides}${request.keep === undefined ? '' : `kh${request.keep}`}`;
+    const base = request.base?.value ?? 0;
+    const sent = await sendRoll('', undefined, rollSource, undefined, { tags: [], ...(rollSource && { rollSource }) })({
+      label: request.label.slice(0, 80), expression: `${base}+${dice}`,
+      contributions: [...(request.base ? [{ label: request.base.label, expression: String(base) }] : []),
+        { label: `${sourceLabel ?? rollSource?.name ?? request.label} ${dice}`.slice(0, 120), expression: dice }],
+    });
+    if (!sent) opts.onLog?.('Not connected. The roll was not sent and nothing was spent.');
+    return sent;
+  };
   const rollDuality = (label: string, trait: TraitName | null, targets: string[], weapon?: Weapon, rollSource?: RollSource, difficulty?: number) => {
     const allTargets = [...targets, 'action', ...(weapon?.profile ? [`weaponProfile:${weapon.profile}`] : [])];
     const bonus = rollBonus(c, allTargets, weapon, false);
