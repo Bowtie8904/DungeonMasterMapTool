@@ -1,0 +1,211 @@
+package dmmt.online.automation;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Character queries of the acting actor, mirroring {@code CharacterQueries} in dispatch.ts/evaluate.ts. Domain counts
+ * are case-insensitive. {@link #fromSheet} answers them from a saved sheet the way {@code contextFor} in dispatch.ts
+ * does (with {@code hasEffect} from the sheet's effects, as the runtime answers it from the actor snapshot).
+ */
+public interface SheetQueries {
+    boolean hasFeature(String name);
+
+    boolean hasEffect(String key);
+
+    boolean hasCard(String id);
+
+    boolean inLoadout(String id);
+
+    /** {@code kind} is {@code weapons}, {@code armor} or {@code items}; {@code id} is a catalog ID or null for any. */
+    boolean equipped(String kind, String id);
+
+    /**
+     * Sides of the first damage die of the active weapon in the slot ({@code primary} or {@code secondary}), or 0 when
+     * the slot is empty or its damage has no die. Effect replacement weapons count as the active weapons.
+     */
+    double weaponDie(String slot);
+
+    double loadoutCount(String domain);
+
+    double cardCount(String domain);
+
+    Pattern DIE = Pattern.compile("\\d*d(\\d+)", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Queries over a saved (browser-normalized) sheet. {@code disabledActors} are the IDs of disabled actors, whose
+     * effect-granted features are unavailable ({@code actorAutomationAvailable} in copycat.ts); it must match the set
+     * the browser uses (see {@link HostEnv#forSheet}). Malformed rows that the
+     * browser code would crash on fail with a {@code value} error.
+     */
+    static SheetQueries fromSheet(JsonNode sheet, Set<String> disabledActors) {
+        Set<String> disabled = Set.copyOf(java.util.Objects.requireNonNull(disabledActors,
+                "disabledActors is required: pass the session's disabled actor IDs (empty only when none are disabled)"));
+        return new SheetQueries() {
+            @Override
+            public boolean hasFeature(String name) {
+                for (JsonNode feature : activeFeatures(sheet, disabled))
+                    if (feature.path("name").isTextual() && feature.path("name").textValue().equals(name)) return true;
+                return false;
+            }
+
+            @Override
+            public boolean hasEffect(String key) {
+                for (JsonNode effect : sheet.path("effects")) {
+                    JsonNode own = effect.get("key");
+                    JsonNode effectKey = own != null && own.isTextual() && !own.textValue().isEmpty() ? own : effect.get("name");
+                    if (effectKey != null && effectKey.isTextual() && effectKey.textValue().equals(key)) return true;
+                }
+                return false;
+            }
+
+            @Override
+            public boolean hasCard(String id) {
+                return catalogMatch(sheet.path("loadout"), id) || catalogMatch(sheet.path("vault"), id);
+            }
+
+            @Override
+            public boolean inLoadout(String id) {
+                return catalogMatch(sheet.path("loadout"), id);
+            }
+
+            @Override
+            public boolean equipped(String kind, String id) {
+                return switch (kind) {
+                    case "weapons" -> {
+                        for (JsonNode weapon : sheet.path("activeWeapons"))
+                            if (id == null || id.equals(catalogId(weapon))) yield true;
+                        yield false;
+                    }
+                    case "armor" -> {
+                        JsonNode armor = sheet.get("activeArmor");
+                        yield Js.truthy(armor) && (id == null || id.equals(catalogId(armor)));
+                    }
+                    case "items" -> {
+                        for (JsonNode item : sheet.path("inventory"))
+                            if (item.path("qty").isNumber() && item.path("qty").doubleValue() > 0
+                                    && (id == null || id.equals(catalogId(item)))) yield true;
+                        yield false;
+                    }
+                    default -> throw new IllegalArgumentException("Unknown equipment kind " + kind);
+                };
+            }
+
+            @Override
+            public double weaponDie(String slot) {
+                for (JsonNode weapon : activeWeapons(sheet)) {
+                    if (!text(weapon.get("slot"), "activeWeapons[].slot").toLowerCase(Locale.ROOT).equals(slot)) continue;
+                    JsonNode damage = weapon.get("damage");
+                    String text = damage == null || damage.isNull() ? "" : text(damage, "activeWeapons[].damage");
+                    Matcher match = DIE.matcher(text);
+                    return match.find() ? Double.parseDouble(match.group(1)) : 0;
+                }
+                return 0;
+            }
+
+            @Override
+            public double loadoutCount(String domain) {
+                return domainCount(sheet.path("loadout"), domain);
+            }
+
+            @Override
+            public double cardCount(String domain) {
+                return domainCount(sheet.path("loadout"), domain) + domainCount(sheet.path("vault"), domain);
+            }
+        };
+    }
+
+    /** {@code activeFeatures(c)} plus heritage, as {@code hasFeature} in engine.ts reads them. */
+    private static List<JsonNode> activeFeatures(JsonNode sheet, Set<String> disabled) {
+        List<JsonNode> features = new ArrayList<>();
+        sheet.path("features").forEach(features::add);
+        JsonNode rules = null;
+        for (JsonNode feature : sheet.path("features")) {
+            if (Js.truthy(feature.path("automation").get("companion"))) {
+                rules = feature.path("automation").get("companion");
+                break;
+            }
+        }
+        if (rules != null) {
+            JsonNode companion = sheet.get("companion");
+            for (JsonNode option : rules.path("options")) {
+                if (!Js.truthy(companion)) continue;
+                for (JsonNode training : companion.path("training")) {
+                    if (strictEquals(training.get("id"), option.get("id"))) {
+                        features.add(option);
+                        break;
+                    }
+                }
+            }
+        }
+        for (JsonNode effect : sheet.path("effects")) {
+            JsonNode source = effect.get("sourceActorId");
+            if (Js.truthy(source) && source.isTextual() && disabled.contains(source.textValue())) continue;
+            effect.path("features").forEach(features::add);
+        }
+        sheet.path("heritage").forEach(features::add);
+        return features;
+    }
+
+    /** JavaScript {@code ===} between two JSON fields; null stands for {@code undefined}. */
+    private static boolean strictEquals(JsonNode a, JsonNode b) {
+        if (a == null || b == null) return a == b;
+        if (a.isNumber() && b.isNumber()) return a.doubleValue() == b.doubleValue();
+        if (a.isContainerNode() || b.isContainerNode() || a.getNodeType() != b.getNodeType()) return false;
+        return a.equals(b);
+    }
+
+    /** {@code activeWeapons(c)}: the first effect replacement weapon, otherwise the active weapons. */
+    private static List<JsonNode> activeWeapons(JsonNode sheet) {
+        for (JsonNode effect : sheet.path("effects"))
+            if (Js.truthy(effect.get("weapon"))) return List.of(effect.get("weapon"));
+        List<JsonNode> weapons = new ArrayList<>();
+        sheet.path("activeWeapons").forEach(weapons::add);
+        return weapons;
+    }
+
+    private static String catalogId(JsonNode row) {
+        JsonNode id = row.path("catalog").get("id");
+        return id != null && id.isTextual() ? id.textValue() : null;
+    }
+
+    private static boolean catalogMatch(JsonNode rows, String id) {
+        for (JsonNode row : rows) if (id.equals(catalogId(row))) return true;
+        return false;
+    }
+
+    private static double domainCount(JsonNode cards, String domain) {
+        String wanted = domain.toLowerCase(Locale.ROOT);
+        int count = 0;
+        for (JsonNode card : cards)
+            if (text(card.get("domain"), "domain card domain").toLowerCase(Locale.ROOT).equals(wanted)) count++;
+        return count;
+    }
+
+    /** A required sheet string; anything else fails visibly. */
+    static String text(JsonNode node, String where) {
+        if (node == null || !node.isTextual()) throw new EvaluationException("value", "Sheet field " + where + " must be a string");
+        return node.textValue();
+    }
+
+    /** The {@code character} root of a saved sheet ({@code character} in dispatch.ts {@code contextFor}). */
+    static HostValues.Fields characterOf(JsonNode sheet) {
+        List<Object> ancestries = new ArrayList<>();
+        for (String part : text(sheet.get("ancestry"), "ancestry").split(Pattern.quote(" / "), -1))
+            if (!part.isEmpty()) ancestries.add(part);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("class", text(sheet.get("className"), "className"));
+        out.put("subclass", text(sheet.get("subclass"), "subclass"));
+        out.put("ancestries", List.copyOf(ancestries));
+        out.put("community", text(sheet.get("community"), "community"));
+        return HostValues.record(out);
+    }
+}

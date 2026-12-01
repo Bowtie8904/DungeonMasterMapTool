@@ -135,20 +135,51 @@ public final class Js {
         }
     }
 
-    /** JavaScript's default number-to-string conversion for finite doubles. */
+    /**
+     * JavaScript's {@code Number.prototype.toString()} for finite doubles (ECMA-262 Number::toString), with
+     * {@code "null"} for nonfinite values as {@code JSON.stringify} writes them. The shortest round-trip digits come from
+     * {@link Double#toString} (shortest since JDK 19) and are laid out by the ECMAScript rules: plain notation for
+     * decimal exponents from -6 to 20, exponent form ({@code 1e+21}, {@code 1e-7}) outside it.
+     */
     public static String number(double value) {
         if (!Double.isFinite(value)) return "null";
         if (value == 0) return "0";
-        if (value % 1 == 0 && Math.abs(value) < 1e21) return Long.toString((long) value);
-        String text = Double.toString(value);
-        int exponent = text.indexOf('E');
-        if (exponent < 0) return text;
-        String mantissa = text.substring(0, exponent);
-        if (mantissa.endsWith(".0")) mantissa = mantissa.substring(0, mantissa.length() - 2);
-        String power = text.substring(exponent + 1);
-        int magnitude = Integer.parseInt(power);
-        if (magnitude >= -6 && magnitude < 21) return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
-        return mantissa + "e" + (magnitude > 0 ? "+" : "") + magnitude;
+        double magnitude = Math.abs(value);
+        java.math.BigDecimal decimal = new java.math.BigDecimal(Double.toString(magnitude)).stripTrailingZeros();
+        if (decimal.precision() == 2) decimal = oneDigit(magnitude, decimal);
+        String digits = decimal.unscaledValue().toString();
+        int k = digits.length();
+        int n = k - decimal.scale();
+        StringBuilder out = new StringBuilder(value < 0 ? "-" : "");
+        if (k <= n && n <= 21) {
+            out.append(digits).append("0".repeat(n - k));
+        } else if (0 < n && n <= 21) {
+            out.append(digits, 0, n).append('.').append(digits, n, k);
+        } else if (-6 < n && n <= 0) {
+            out.append("0.").append("0".repeat(-n)).append(digits);
+        } else {
+            out.append(digits.charAt(0));
+            if (k > 1) out.append('.').append(digits, 1, k);
+            out.append('e').append(n - 1 >= 0 ? "+" : "-").append(Math.abs(n - 1));
+        }
+        return out.toString();
+    }
+
+    /**
+     * {@link Double#toString} renders at least two significant digits ({@code 4.9E-324}), where ECMAScript takes the
+     * shortest round-tripping digits ({@code 5e-324}). Returns the closest one-digit decimal that still round-trips,
+     * or {@code twoDigits} when none does.
+     */
+    private static java.math.BigDecimal oneDigit(double magnitude, java.math.BigDecimal twoDigits) {
+        java.math.BigDecimal exact = new java.math.BigDecimal(magnitude);
+        java.math.BigDecimal low = twoDigits.setScale(twoDigits.scale() - 1, java.math.RoundingMode.FLOOR);
+        java.math.BigDecimal high = low.add(java.math.BigDecimal.ONE.scaleByPowerOfTen(-low.scale()));
+        java.math.BigDecimal best = null;
+        for (java.math.BigDecimal candidate : List.of(low, high)) {
+            if (candidate.signum() == 0 || Double.parseDouble(candidate.toString()) != magnitude) continue;
+            if (best == null || candidate.subtract(exact).abs().compareTo(best.subtract(exact).abs()) < 0) best = candidate;
+        }
+        return best == null ? twoDigits : best.stripTrailingZeros();
     }
 
     /** {@code JSON.stringify(string)}, including escapes for control characters and lone surrogates. */

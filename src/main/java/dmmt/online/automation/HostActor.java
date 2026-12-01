@@ -1,0 +1,147 @@
+package dmmt.online.automation;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+/**
+ * Read model of the acting actor, mirroring {@code ActorSnapshot} and {@code actorRecord} in evaluate.ts (without
+ * effects, which the host answers through {@link SheetQueries#hasEffect}). {@code stats} are derived totals supplied
+ * by the caller and read lazily one value at a time, so a passive modifier can read another derived stat without
+ * computing every stat (task P3 computes them).
+ */
+public record HostActor(String id, String name, double level, double tier, double baseProficiency, double baseSpellcast,
+                        Map<String, Double> baseTraits, Stats stats, Track hp, Track stress, Track armor,
+                        double hopeCurrent, double hopeMax) {
+    /** Trait names in schema order. */
+    public static final List<String> TRAITS = List.of("Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge");
+
+    public HostActor {
+        baseTraits = Map.copyOf(baseTraits);
+    }
+
+    /** Derived totals; each method is called only when an expression reads that value. */
+    public interface Stats {
+        double proficiency();
+        double spellcast();
+        double evasion();
+        double armorScore();
+        double majorThreshold();
+        double severeThreshold();
+        double trait(String name);
+    }
+
+    public record Track(double marked, double max) { }
+
+    /** The actor's fields as a runtime record ({@code actorRecord}). */
+    public HostValues.Fields fields() {
+        Map<String, Object> base = new LinkedHashMap<>();
+        base.put("proficiency", baseProficiency);
+        base.put("spellcast", baseSpellcast);
+        base.put("traits", traitRecord(baseTraits));
+        Map<String, Supplier<Object>> derived = new LinkedHashMap<>();
+        derived.put("proficiency", stats::proficiency);
+        derived.put("spellcast", stats::spellcast);
+        derived.put("evasion", stats::evasion);
+        derived.put("armorScore", stats::armorScore);
+        derived.put("majorThreshold", stats::majorThreshold);
+        derived.put("severeThreshold", stats::severeThreshold);
+        derived.put("traits", () -> {
+            Map<String, Supplier<Object>> traits = new LinkedHashMap<>();
+            for (String trait : TRAITS) traits.put(trait, () -> stats.trait(trait));
+            return HostValues.lazy(traits);
+        });
+        Map<String, Object> tracks = new LinkedHashMap<>();
+        tracks.put("hp", marked(hp));
+        tracks.put("stress", marked(stress));
+        tracks.put("armor", marked(armor));
+        Map<String, Object> hope = new LinkedHashMap<>();
+        hope.put("current", hopeCurrent);
+        hope.put("max", hopeMax);
+        tracks.put("hope", HostValues.record(hope));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", id);
+        out.put("name", name);
+        out.put("level", level);
+        out.put("tier", tier);
+        out.put("base", HostValues.record(base));
+        out.put("stats", HostValues.lazy(derived));
+        out.put("tracks", HostValues.record(tracks));
+        return HostValues.record(out);
+    }
+
+    private static HostValues.Fields traitRecord(Map<String, Double> traits) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (String trait : TRAITS) out.put(trait, traits.get(trait));
+        return HostValues.record(out);
+    }
+
+    private static HostValues.Fields marked(Track track) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("marked", track.marked());
+        out.put("max", track.max());
+        out.put("available", Math.max(0, track.max() - track.marked()));
+        return HostValues.record(out);
+    }
+
+    /**
+     * The read model of a saved sheet, as {@code sheetActor} in dispatch.ts builds it from a browser-normalized sheet.
+     * A required field that is missing or not a number fails with a {@code value} error instead of defaulting.
+     */
+    public static HostActor fromSheet(JsonNode sheet, String id, Stats stats) {
+        String spellcast = null;
+        for (JsonNode trait : sheet.path("traits")) {
+            if (Js.truthy(trait.get("spellcast"))) {
+                // As dispatch.ts: a missing or empty spellcast trait name is falsy, so the base spellcast is 0.
+                if (Js.truthy(trait.get("name"))) spellcast = SheetQueries.text(trait.get("name"), "traits[].name");
+                break;
+            }
+        }
+        Map<String, Double> traits = new LinkedHashMap<>();
+        for (String trait : TRAITS) traits.put(trait, baseTrait(sheet, trait));
+        double level = number(sheet, "level");
+        return new HostActor(id, SheetQueries.text(sheet.get("name"), "name"), level, tierOf(level),
+                number(sheet.path("proficiency"), "proficiency.on", "on"), spellcast == null ? 0 : baseTrait(sheet, spellcast),
+                traits, stats, track(sheet, "hp"), track(sheet, "stress"), track(sheet, "armorTrack"),
+                number(sheet.path("hope"), "hope.on", "on"), number(sheet.path("hope"), "hope.slots", "slots"));
+    }
+
+    /** {@code tierOf} in data.ts. */
+    public static double tierOf(double level) {
+        if (level <= 1) return 1;
+        if (level <= 4) return 2;
+        if (level <= 7) return 3;
+        return 4;
+    }
+
+    /** The first trait row with this name's {@code mod}, or 0 when there is none ({@code ?? 0}). */
+    private static double baseTrait(JsonNode sheet, String name) {
+        for (JsonNode trait : sheet.path("traits")) {
+            if (trait.path("name").isTextual() && trait.path("name").textValue().equals(name)) {
+                JsonNode mod = trait.get("mod");
+                if (mod == null || mod.isNull()) return 0;
+                if (!mod.isNumber()) throw new EvaluationException("value", "Sheet field traits[" + name + "].mod must be a number");
+                return mod.doubleValue();
+            }
+        }
+        return 0;
+    }
+
+    private static Track track(JsonNode sheet, String field) {
+        JsonNode track = sheet.path(field);
+        return new Track(number(track, field + ".on", "on"), number(track, field + ".slots", "slots"));
+    }
+
+    private static double number(JsonNode sheet, String field) {
+        return number(sheet, field, field);
+    }
+
+    private static double number(JsonNode object, String where, String field) {
+        JsonNode value = object.get(field);
+        if (value == null || !value.isNumber()) throw new EvaluationException("value", "Sheet field " + where + " must be a number");
+        return value.doubleValue();
+    }
+}
