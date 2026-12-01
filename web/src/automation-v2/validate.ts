@@ -512,6 +512,18 @@ class Validator {
           break;
         case 'roll': this.dice(step.dice, `${at}/dice`, context); output = 'roll'; break;
         case 'chatRoll': this.dice(step.dice, `${at}/dice`, context); output = 'number'; break;
+        case 'requestChatRoll':
+          if (context.trigger?.type === 'roll' && context.trigger.phase === 'before')
+            reject(at, 'context', 'requestChatRoll cannot run in a before-roll rule');
+          this.value(step.count, `${at}/count`, context, 'number');
+          if (step.base) this.value(step.base.value, `${at}/base/value`, context, 'number');
+          if (step.sides !== undefined && (!Number.isInteger(step.sides) || step.sides < 2 || step.sides > 1000))
+            reject(`${at}/sides`, 'bounds', 'sides must be a whole number from 2 to 1000');
+          if (step.keep !== undefined && (step.sides === undefined || !Number.isInteger(step.keep) || step.keep < 1 || step.keep > 1000))
+            reject(`${at}/keep`, 'bounds', 'keep requires sides and must be a whole number from 1 to 1000');
+          if (step.minimumCount !== undefined && (!Number.isInteger(step.minimumCount) || step.minimumCount < 0 || step.minimumCount > 1000))
+            reject(`${at}/minimumCount`, 'bounds', 'minimumCount must be a whole number from 0 to 1000');
+          break;
         case 'table': {
           this.dice(step.dice, `${at}/dice`, context);
           const ranges: { min: number; max: number }[] = [];
@@ -546,6 +558,25 @@ class Validator {
               || steps.slice(0, i).some(previous => previous.type === 'experienceCost'))
             reject(at, 'context', 'One Experience cost replacement is allowed directly in a before-roll rule');
           break;
+        case 'outgoingDamage': {
+          if (!topLevel || context.trigger?.type !== 'roll' || context.trigger.phase !== 'before'
+              || steps.slice(0, i).some(previous => previous.type === 'outgoingDamage'))
+            reject(at, 'context', 'One outgoingDamage step is allowed directly in a before-roll rule');
+          const whole = (key: 'proficiency' | 'damageDie', min: number, max: number) => {
+            const value = step[key];
+            if (value !== undefined && (!Number.isInteger(value) || value < min || value > max))
+              reject(`${at}/${key}`, 'bounds', `${key} must be a whole number from ${min} to ${max}`);
+          };
+          whole('proficiency', 1, 100);
+          whole('damageDie', 2, 1000);
+          if (step.multiplier !== undefined && step.multiplier !== 2) reject(`${at}/multiplier`, 'value', 'multiplier must be 2');
+          if (step.magic !== undefined && step.magic !== true) reject(`${at}/magic`, 'value', 'magic must be true when present');
+          if (step.maximizeDie !== undefined && step.maximizeDie !== true) reject(`${at}/maximizeDie`, 'value', 'maximizeDie must be true when present');
+          if (step.proficiency === undefined && step.damageDie === undefined && step.multiplier === undefined && step.magic === undefined
+              && step.maximizeDie === undefined)
+            reject(at, 'value', 'outgoingDamage requires at least one setting');
+          break;
+        }
         case 'experienceRefund':
           if (!topLevel || context.trigger?.type !== 'passive')
             reject(at, 'context', 'An Experience refund must be directly in a passive rule');

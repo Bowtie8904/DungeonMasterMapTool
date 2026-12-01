@@ -107,7 +107,7 @@ const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armo
  * and never in `result.operations`, so a commit adapter does not send them as state changes.
  */
 export const FOLDED_OPERATIONS: ReadonlySet<string> = new Set(['rollModifier', 'rollDifficulty', 'rollOutcome',
-  'dualityDice', 'damageRules', 'experienceCost']);
+  'dualityDice', 'damageRules', 'experienceCost', 'outgoingDamage', 'requestChatRoll']);
 /** Advantage and disadvantage die sizes the roll dialog can roll. */
 const ADVANTAGE_DICE = new Set([4, 6, 8, 10, 12, 20, 100]);
 const isAdvantageDie = (size: number | undefined): size is AdvantageDie => size !== undefined && ADVANTAGE_DICE.has(size);
@@ -117,7 +117,7 @@ const DUALITY_KINDS = new Set(['action', 'reaction']);
 
 const CANCEL_ALL: Interactions = {
   choose: () => CANCELLED, selectTargets: () => CANCELLED, selectEntities: () => CANCELLED,
-  requestAmount: () => CANCELLED, requestRoll: () => CANCELLED,
+  requestAmount: () => CANCELLED, requestRoll: () => CANCELLED, requestChatRoll: () => CANCELLED,
 };
 
 const number = (value: JsonValue | undefined): number | undefined => typeof value === 'number' ? value : undefined;
@@ -571,7 +571,7 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
   let index = 0;
   for (; index < operations.length; index++) {
     const op = operations[index];
-    if (op.type === 'use') continue;
+    if (op.type === 'use' || op.type === 'requestChatRoll') continue;
     if (op.type !== 'spend') break;
     const pool = poolOf(op.resource);
     if (!pool) break;
@@ -586,9 +586,11 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
     const line = operationLine(ctx, op, effectNames, prefix);
     if (line) lines.push(line);
   }
+  // v1 reports a sheet action that changed nothing visible as "used"; an action roll posts its own roll card instead.
+  const reported = applyReportLines(rule.texts, lines, vars, costLine);
   return {
     title: title ? formatText(title, vars) : sourceActionLabel(labels.origin, source.name, rule.label ?? source.name),
-    lines: applyReportLines(rule.texts, lines, vars, costLine),
+    lines: reported.length || !operations.some(op => op.type === 'requestChatRoll') ? reported : ['used'],
   };
 }
 
@@ -755,15 +757,19 @@ export function needsCommit(request: V2CommitRequest): boolean {
 /** Roll contributions of before-roll operations: one per `rollModifier`, labelled like v1 applied options. */
 export function rollModifierParts(view: Pick<RollRuleView, 'source' | 'rule'>, operations: readonly Operation[], labels: SurfaceLabels):
   { label: string; expression: string }[] {
-  const vars = textVars(view.source, view.rule, labels);
-  const label = view.rule.texts?.applied ? formatText(view.rule.texts.applied, vars)
-    : sourceActionLabel(labels.origin, view.source.name, view.rule.label ?? view.source.name);
+  const label = ruleAppliedLabel(view, labels);
   return operations.flatMap(op => {
     if (op.type !== 'rollModifier') return [];
     const value = number(op.value);
     const dice = diceText(op.dice);
     return [{ label, expression: `${value ?? 0}${dice ?? ''}` }];
   });
+}
+
+/** Label of a selected roll rule's contributions: `texts.applied`, otherwise the generated source label. */
+export function ruleAppliedLabel(view: Pick<RollRuleView, 'source' | 'rule'>, labels: SurfaceLabels): string {
+  return view.rule.texts?.applied ? formatText(view.rule.texts.applied, textVars(view.source, view.rule, labels))
+    : sourceActionLabel(labels.origin, view.source.name, view.rule.label ?? view.source.name);
 }
 
 /** Concrete modifier values from a completed run, for the roll owner's combined expression. */
@@ -792,7 +798,28 @@ export interface BeforeRollFold {
   fearD20: boolean;
 }
 
+/** One option's `outgoingDamage` step: what the roll owner applies to its damage roll, or carries from an attack to its damage. */
+export interface OutgoingDamageSetting {
+  label: string;
+  proficiency?: number;
+  damageDie?: number;
+  multiplier?: 2;
+  magic?: boolean;
+  /** The option lets the player maximize one damage die. */
+  maximizeDie?: boolean;
+  /** Index of the damage die the roll dialog's control selected (set by the roll owner, not by the rule). */
+  maximize?: number;
+}
+
 export const emptyBeforeRollFold = (): BeforeRollFold => ({ ignoreDisadvantage: [], hopeD20: false, fearD20: false });
+
+/** The `outgoingDamage` settings of a rule's steps (they are constants, so previews and staged runs agree). */
+export function outgoingDamageSettings(rule: Rule, label: string): OutgoingDamageSetting | undefined {
+  const step = rule.steps.find((item): item is Extract<Step, { type: 'outgoingDamage' }> => item.type === 'outgoingDamage');
+  return step && { label, ...step.proficiency !== undefined && { proficiency: step.proficiency },
+    ...step.damageDie !== undefined && { damageDie: step.damageDie }, ...step.multiplier !== undefined && { multiplier: step.multiplier },
+    ...step.magic !== undefined && { magic: step.magic }, ...step.maximizeDie !== undefined && { maximizeDie: step.maximizeDie } };
+}
 
 const cannotApply = (label: string, what: string) =>
   `${label} changes this roll in a way the roll dialog cannot apply yet (${what}). The roll was not sent.`;
@@ -833,6 +860,8 @@ export function foldBeforeRoll(fold: BeforeRollFold, operations: readonly Operat
     switch (op.type) {
       case 'rollDifficulty': if (duality && typeof op.value === 'number') fold.difficulty = op.value; break;
       case 'dualityDice': if (duality) problem = foldDuality(fold, op, label); break;
+      // The roll owner reads these from the selected rows (`V2RollPanel.outgoing`); the staged run only has to accept them.
+      case 'outgoingDamage': break;
       case 'adjustDamage': problem = adjustDamageBlocker(label); break;
       case 'rollOutcome': problem = cannotApply(label, 'outcome before the roll'); break;
       case 'damageRules': problem = cannotApply(label, 'damage dice rules outside a passive rule'); break;

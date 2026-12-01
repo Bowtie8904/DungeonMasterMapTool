@@ -121,7 +121,7 @@ function schemaSets() {
   };
 }
 
-const EXPRESSIONS = new Set([
+const EXPRESSIONS = new Set(['weaponDie', 
   'actor', 'source', 'gm', 'resources', 'params', 'results', 'locals', 'event', 'state', 'entities', 'modes', 'character', 'equipped', 'hasCard',
   'inLoadout', 'hasFeature', 'hasEffect', 'loadoutCount', 'cardCount', 'track', 'resource', 'sum', 'minOf', 'maxOf', 'anyOf', 'allOf', 'present',
   'coalesce', 'first', 'at', 'entityStat', 'min', 'max', 'floor', 'ceil', 'abs', 'clamp', 'count', 'contains', 'lower',
@@ -201,7 +201,7 @@ describe('v1 inventory vocabulary', () => {
 
   it('keeps unfinished generic UI work with D and names each concrete blocker', () => {
     const remaining = everyMapping.filter(([, mapping]) => mapping.owner === 'D');
-    expect(remaining.map(([key]) => key)).toContain('RollOption.maximizeDie');
+    expect(remaining.map(([key]) => key)).toContain('RollOption.linkedDamageTrait');
     expect(remaining.every(([, mapping]) => !mapping.converts && !!mapping.note)).toBe(true);
     expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F')).toHaveLength(9);
   });

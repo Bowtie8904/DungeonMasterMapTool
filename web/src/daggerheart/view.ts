@@ -572,6 +572,20 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     };
     return typeof sent === 'boolean' ? remember(sent) : sent.then(remember);
   };
+  /** A v2 rule's plain chat roll: the v1 `sendRoll` request, sent for this sheet with the source's own roll source. */
+  v2Options.performChatRoll = async (request, rollSource, sourceLabel) => {
+    if (c.pendingDeathRoll) { opts.onLog?.('Resolve pending Risk It All recovery in chat before rolling.'); return false; }
+    const dice = request.count === 0 ? '0' : request.sides === undefined ? String(request.count)
+      : `${request.count}d${request.sides}${request.keep === undefined ? '' : `kh${request.keep}`}`;
+    const base = request.base?.value ?? 0;
+    const sent = await sendRoll('', undefined, rollSource, undefined, { tags: [], ...(rollSource && { rollSource }) })({
+      label: request.label.slice(0, 80), expression: `${base}+${dice}`,
+      contributions: [...(request.base ? [{ label: request.base.label, expression: String(base) }] : []),
+        { label: `${sourceLabel ?? rollSource?.name ?? request.label} ${dice}`.slice(0, 120), expression: dice }],
+    });
+    if (!sent) opts.onLog?.('Not connected. The roll was not sent and nothing was spent.');
+    return sent;
+  };
   const rollDuality = (label: string, trait: TraitName | null, targets: string[], weapon?: Weapon, rollSource?: RollSource, difficulty?: number) => {
     const allTargets = [...targets, 'action', ...(weapon?.profile ? [`weaponProfile:${weapon.profile}`] : [])];
     const source = rollSource ?? (targets.includes('companion') ? rollSourceFor(c, 'companion') : weapon ? rollSourceFor(c, `weapon:${weapon.name}`) : undefined);
@@ -1890,6 +1904,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
           if (actions) node.append(actions);
           return node;
         }),
+        // A v2 effect carries its actions in its own automation (a v1 effect lists them in `actions`, below).
+        ...(automationKind((e as { automation?: Automation }).automation) === 'v2' && actorAutomationAvailable(e.sourceActorId)
+          ? [actionRow(`effect:${e.id}`, (e as { automation?: Automation }).automation, e.name)].flatMap(row => row ? [row] : []) : []),
         ...((e.actions?.length ?? 0) && actorAutomationAvailable(e.sourceActorId) ? [el('div', { class: 'acts' },
           ...e.actions!.map(action => actionButton(`effect:${e.id}`, {}, action, e.name, {
             extraBlock: () => c.effects.includes(e) ? null : 'This effect is no longer active',
@@ -2807,6 +2824,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   let sending = false;
   let v2Panel: V2RollPanel | undefined;
   const v2Pools = () => v2Panel?.damagePools() ?? [];
+  /** Damage settings of the selected v2 options (`outgoingDamage`): applied to a damage roll, carried by an attack roll. */
+  const v2Outgoing = () => v2Panel?.outgoing() ?? [];
   const close = () => { if (!sending) { backdrop.remove(); document.removeEventListener('keydown', onKey); onClose?.(); } };
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
   const go = el('button', { class: 'primary', type: 'button' }, 'Roll to chat');
@@ -2909,12 +2928,12 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     if (selected().some(s => s.option.matchingDice) && !supportsSeraphAutomation?.()) return 'Update the host to use Sacred Resonance.';
     if (weapon && (damagePool(c, weapon, v2Pools())?.maximumOnes || selected().some(s => s.option.combo)) && !supportsBrawlerRolls?.()) return 'Update the host to roll Combo Strike or Exacting damage.';
     if (weapon && weaponDamageRules(c, weapon, v2Pools()) && !supportsWeaponAutomation?.()) return `Update the host to roll ${weaponDamageRules(c, weapon, v2Pools())!.label} damage.`;
-    if (selected().some((s) => s.option.multiplier) && !supportsRollMultipliers?.()) return 'This host does not support damage multipliers. Update the host to use this option.';
+    if ((selected().some((s) => s.option.multiplier) || v2Outgoing().some(s => s.multiplier)) && !supportsRollMultipliers?.()) return 'This host does not support damage multipliers. Update the host to use this option.';
     if (selected().some(s => !hostSupportsOption(s.key))) return 'Update the host to spend Invisibility tokens.';
-    if (weapon && selected().some(s => s.option.maximizeDie) && !maximizableDamageDice(damageText(combined()).text).length)
+    if (weapon && maximizing() && !maximizableDamageDice(damageText(combined()).text).length)
       return 'No available damage dice can be maximized.';
-    if (weapon && selected().some(s => s.option.maximizeDie)
-        && /kh0\b/i.test(maximizeDamageDie(damageText(combined()).text, Number(dieChoices.get(options.findIndex((s, i) => checked.has(i) && s.option.maximizeDie))?.value)))
+    if (weapon && maximizing()
+        && /kh0/i.test(maximizeDamageDie(damageText(combined()).text, maximizedDie()))
         && !supportsZeroKeptDice?.()) return 'Update the host to maximize a die in this damage pool.';
     const active = availableRollOptions(c, currentTargets(), weapon ?? actionWeapon, outcome);
     if (selected().some((s) => !active.some((a) => a.key === s.key && a.option.id === s.option.id && a.active === s.active))) return 'A selected bonus changed. Reopen this roll dialog.';
@@ -2940,11 +2959,19 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     }] : [])], !weapon && exp.value !== '', v2Panel?.experiences());
   };
   const preview = el('div', { class: 'muted' });
+  /** A selected option maximizes a damage die: a v1 option has its own die control, a v2 one reports the die its row chose. */
+  const maximizing = () => selected().some(s => s.option.maximizeDie) || v2Outgoing().some(s => s.maximizeDie);
+  const maximizedDie = () => {
+    const v1 = options.findIndex((s, i) => checked.has(i) && s.option.maximizeDie);
+    return v1 >= 0 ? Number(dieChoices.get(v1)?.value) : Number(v2Outgoing().find(s => s.maximizeDie)?.maximize);
+  };
   const crit = el('input', { type: 'checkbox' });
   crit.checked = critical;
   const baseProficiency = () => halfProficiency ? Math.ceil(derivedStats(c).proficiency / 2) : derivedStats(c).proficiency;
   const proficiencyExtra = () => (halfProficiency ? baseProficiency() - derivedStats(c).proficiency : proficiencyBonus) + criticalMeleeBonus(c, weapon?.name, crit.checked, weapon?.profile).proficiency
-    + selected().reduce((n, s) => n + (s.option.deathrun ? deathrunProficiency(c, c.effects.find(e => s.key === `effect:${e.id}`)?.counter?.value ?? 0) - derivedStats(c).proficiency : s.option.proficiency ?? 0), 0);
+    + selected().reduce((n, s) => n + (s.option.deathrun ? deathrunProficiency(c, c.effects.find(e => s.key === `effect:${e.id}`)?.counter?.value ?? 0) - derivedStats(c).proficiency : s.option.proficiency ?? 0), 0)
+    + v2Outgoing().reduce((n, s) => n + (s.proficiency ?? 0), 0);
+  const magicDamage = () => selected().some(s => s.option.magicDamage) || v2Outgoing().some(s => s.magic);
   const damageType = el('select', { ariaLabel: 'Otherworldly damage type' },
     el('option', { value: 'physical' }, 'Physical damage'), el('option', { value: 'magic' }, 'Magic damage'));
   damageType.value = weapon?.damageType === 'magic' ? 'magic' : 'physical';
@@ -2959,9 +2986,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const damageParts = (b: RollBonus) => {
     const contributions = [...damageContributions(c, weapon!, b, proficiencyExtra(), v2Pools()), ...(damageText(b).extra ? [{ label: 'Critical hit (maximum dice)', expression: String(damageText(b).extra) }] : [])];
     let expression = damageText(b).text;
-    const choiceIndex = options.findIndex((s, i) => checked.has(i) && s.option.maximizeDie);
-    if (choiceIndex >= 0) {
-      const index = Number(dieChoices.get(choiceIndex)?.value);
+    if (maximizing()) {
+      const index = maximizedDie();
       expression = maximizeDamageDie(expression, index);
       let offset = 0;
       for (const part of contributions) {
@@ -2974,7 +3000,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         offset += count;
       }
     }
-    return damageRollFormula(expression, contributions, selected());
+    return damageRollFormula(expression, contributions, selected(), v2Outgoing().filter(s => s.multiplier === 2).map(s => s.label));
   };
   const update = () => {
     experienceLabel.textContent = `${targets.includes('companion') ? 'Companion Experience' : 'Experience'} (${options.some(s => s.option.experience) || v2Panel?.offersExperience() ? '1 Hope, or 1 Stress with Adept' : 'spend 1 Hope'})`;
@@ -2990,6 +3016,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       check.checked = false; checked.delete(i); check.disabled = true;
     } else check.disabled = !!actionBlocker(c, options[i].key, options[i].automation, options[i].option) || !!options[i].option.required;
     runControls.hidden = !continuing;
+    if (weapon) v2Panel?.refreshMaximizable(maximizableDamageDice(damageText(combined()).text));
     if (weapon) for (const select of dieChoices.values()) {
       const previous = select.value;
       const dice = maximizableDamageDice(damageText(combined()).text);
@@ -3143,8 +3170,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       const ruleSource = weaponRules ? v2RuleSource ?? rollSourceFor(c, `feat:${weaponRules.label}`)
         ?? rollSourceFor(c, ruleEffect ? `effect:${ruleEffect.id}` : `weapon:${weapon!.name}`) : undefined;
       const request: RollRequest = weapon ? {
-        label: selected().some(s => s.option.magicDamage) ? `${label} (magic)`.slice(0, 80) : otherworldly ? `${label} (${damageType.value})`.slice(0, 80) : label,
-        ...(selected().some(s => s.option.magicDamage) ? { source: ['damage', 'magicdamage', ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(weapon.profile ? [`weaponProfile:${weapon.profile}`] : []), ...(weapon.dieOverride ? [`damageDie:${weapon.dieOverride}`] : [])].join(',') } : {}),
+        label: magicDamage() ? `${label} (magic)`.slice(0, 80) : otherworldly ? `${label} (${damageType.value})`.slice(0, 80) : label,
+        ...(magicDamage() ? { source: ['damage', 'magicdamage', ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(weapon.profile ? [`weaponProfile:${weapon.profile}`] : []), ...(weapon.dieOverride ? [`damageDie:${weapon.dieOverride}`] : [])].join(',') } : {}),
         ...(selected().some(s => s.option.combo || s.option.rerollBelowProficiency || s.option.rerollBelow || s.option.matchingDice) || damagePool(c, weapon, pools)?.maximumOnes || weaponRules ? { damageRules: {
           ...(selected().some(s => s.option.matchingDice) ? { matchingDice: true } : {}),
           ...(selected().some(s => s.option.combo) ? { comboDie: comboDie(c) } : {}),
@@ -3157,16 +3184,18 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         ...(halfProficiency ? { weaponDamage: {
           proficiency: baseProficiency(),
           proficiencyBonus: proficiencyExtra() + derivedStats(c).proficiency - baseProficiency(),
-          ...(selected().some(s => s.option.maximizeDie) ? { maximizeDie: Number(dieChoices.get(options.findIndex((s, i) => checked.has(i) && s.option.maximizeDie))?.value) } : {}),
-          multiplier: selected().some(s => s.option.multiplier === 2) ? 2 : 1,
+          ...(maximizing() ? { maximizeDie: maximizedDie() } : {}),
+          multiplier: selected().some(s => s.option.multiplier === 2) || v2Outgoing().some(s => s.multiplier === 2) ? 2 : 1,
           options: selected().map(s => ({ key: s.key, id: s.option.id })),
         } } : {}),
       } : {
         label,
         source: [...effectiveTargets(),
           ...selectedOptionTags(staged),
-          ...(selected().some(s => s.option.proficiency) ? [`proficiency:${selected().reduce((n, s) => n + (s.option.proficiency ?? 0), 0)}`] : []),
-          ...(selected().some(s => s.option.damageDie) ? [`damageDie:${Math.max(...selected().map(s => s.option.damageDie ?? 0))}`] : []),
+          ...(selected().some(s => s.option.proficiency) || v2Outgoing().some(s => s.proficiency)
+            ? [`proficiency:${selected().reduce((n, s) => n + (s.option.proficiency ?? 0), 0) + v2Outgoing().reduce((n, s) => n + (s.proficiency ?? 0), 0)}`] : []),
+          ...(selected().some(s => s.option.damageDie) || v2Outgoing().some(s => s.damageDie)
+            ? [`damageDie:${Math.max(...selected().map(s => s.option.damageDie ?? 0), ...v2Outgoing().map(s => s.damageDie ?? 0))}`] : []),
           ...(selected().some(s => s.option.linkedDamageTrait) ? [`linkedDamage:${selected().reduce((n, s) => n + (s.option.linkedDamageTrait ? (s.option.linkedDamageMultiplier ?? 2) * traitTotal(c, s.option.linkedDamageTrait) : 0), 0)}`] : [])].join(','),
         ...(helpers.length ? { helpAdvantage: actualAdvantage === 1 } : {}),
         expression: dualityExpression(total, rolledAdvantage, hopeDie, fearDie, advantageDie, disadvantageDie)

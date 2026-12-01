@@ -21,6 +21,15 @@ function object(value: unknown, path: string, keys?: readonly string[]): LegacyO
   return value;
 }
 
+/**
+ * Action fields after which the v1 sheet button returns before it reaches `sendRoll` (view.ts actionButton), so v1 never sends the
+ * roll. A converted action must not send it either, whatever other field a later task converts.
+ */
+export const SEND_ROLL_PREEMPTED_BY = ['hostOwned', 'specialAction', 'copycat', 'target', 'giveFear', 'chatDamage', 'witchAction',
+  'bloodAutomation', 'summon', 'deathMove', 'codexSwap', 'hopeDice', 'resourceRoll', 'patronDice', 'spendFavor', 'menacingReach',
+  'channelRawPower', 'chooseEffects', 'assumeBeastform', 'beastform', 'evolution', 'channel', 'aura', 'shiftStance', 'refocus',
+  'ancestryChoice', 'distributeHope', 'check', 'chatBenefits', 'transferHope', 'damage', 'actionRoll'] as const;
+
 function array(value: unknown, path: string): unknown[] {
   if (!Array.isArray(value)) reject(path, 'v1-shape', 'Expected an array');
   return value;
@@ -730,22 +739,30 @@ class SourceConverter {
 
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger'): Rule {
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
-      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions']
+      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
         'quantity', 'resourceMultiplier', 'exclusive', 'dieSizes', 'traitChoices', 'chooseTrait', 'input', 'experience', 'effectValue',
-        'timing', 'chatOnly', 'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll']
-        : ['timing', 'chatOnly', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
+        'timing', 'chatOnly', 'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'magicOnly',
+        'proficiency', 'damageDie', 'multiplier', 'magicDamage', 'maximizeDie', 'secondaryWeaponDie']
+        : ['timing', 'chatOnly', 'magicOnly', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain'];
+    if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
+      const preempting = SEND_ROLL_PREEMPTED_BY.find(field => value[field] !== undefined);
+      if (preempting)
+        reject(`${path}/sendRoll`, 'v1-ambiguous', `v1 handles ${preempting} instead and never sends this roll; remove sendRoll or ${preempting}`);
+    }
     const input = object(value, path, [...COMMON, ...extra]);
     if (kind === 'option') for (const field of ['traitChoices', 'chooseTrait'] as const)
       if (input[field] !== undefined)
         reject(`${path}/${field}`, 'v1-unsupported', 'Inline trait selection requires v2 passive trait modifiers to be folded into sheet totals before defaults, previews and rolls can match v1');
     if (kind === 'option') for (const field of ['dieSizes', 'input', 'experience'] as const)
       if (input[field] !== undefined) this.requireFoldedPassiveStats(`${path}/${field}`);
-    if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges'])
+    if (kind !== 'action' && input.sendRoll !== undefined)
+      reject(`${path}/sendRoll`, 'v1-unsupported', `v1 runs a roll ${kind}'s sendRoll on the host, which posts the chat roll; the browser cannot reproduce that until the host reads are ported (task R)`);
+    if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges', 'magicOnly'])
       if (input[key] !== undefined)
         reject(pointer(path, key), 'v1-ambiguous', `${key} is only read by roll options and triggers; v1 actions ignore it, so remove it`);
     if (kind === 'option' && input.table !== undefined && !optionTables)
@@ -792,6 +809,13 @@ class SourceConverter {
       if (kind === 'trigger' && input.magicAction !== undefined && flag(input.magicAction, `${path}/magicAction`))
         gates.push('contains(event.roll.tags, "spellcast") || (contains(event.roll.tags, "attack") && event.roll.magic)');
       this.weaponGates(input, path, kind, gates);
+      if (input.magicOnly !== undefined && flag(input.magicOnly, `${path}/magicOnly`)) {
+        // v1 options read the selected weapon's own damage type; event.roll.magic covers it only for own weapons. Every
+        // damage roll tags a magic weapon `magicdamage` (companion included), so a damage option matches exactly.
+        if (kind === 'option' && input.roll !== 'damage')
+          reject(`${path}/magicOnly`, 'v1-ambiguous', 'An option reads the damage type of the selected weapon, which event.roll.magic does not report for a companion weapon on an attack; only damage options convert');
+        gates.push('event.roll.magic');
+      }
     }
     const rule: Rule = { id, label: text(input.label, `${path}/label`), trigger, steps: [] };
     if (input.description !== undefined) rule.description = text(input.description, `${path}/description`, true);
@@ -806,6 +830,10 @@ class SourceConverter {
       rule.steps.push({ type: 'requestAmount', prompt: text(selection.label, `${path}/selectAmount/label`),
         min, max: this.available(resource, `${path}/selectAmount/resource`), maxLimit: 1000, as: 'amount',
         unavailable: `Not enough ${resource}` });
+    }
+    // v1 sends the roll (reading the sheet as it is) before it pays anything, so the step precedes every spend and use.
+    if (kind === 'action' && input.sendRoll !== undefined) {
+      rule.steps.push(this.sendRoll(input.sendRoll, `${path}/sendRoll`));
     }
     if (kind === 'action' && input.confirm !== undefined)
       rule.presentation = { ...rule.presentation, confirm: text(input.confirm, `${path}/confirm`, true) };
@@ -856,7 +884,16 @@ class SourceConverter {
         if (!sizes.length || sizes.length > 256 || new Set(sizes).size !== sizes.length)
           reject(`${path}/dieSizes`, 'v1-choice', 'Die sizes must contain 1-256 distinct sizes');
       }
-      const dice = this.optionDice(sizes && input.dice === undefined ? { ...input, dice: `1d${sizes[0]}` } : input, path);
+      // v1 offers the option only while the Secondary weapon has a damage die, and that die replaces every other dice field.
+      const secondaryDie = input.secondaryWeaponDie !== undefined && flag(input.secondaryWeaponDie, `${path}/secondaryWeaponDie`);
+      if (secondaryDie) {
+        for (const field of ['dice', 'diceByLevel', 'diceByFeature', 'diceConditions', 'dieSizes', 'quantity', 'input', 'resourceMultiplier', 'traitValue', 'derivedProficiency'])
+          if (input[field] !== undefined)
+            reject(pointer(path, field), 'v1-ambiguous', `v1 ignores ${field} beside secondaryWeaponDie; remove one of them`);
+        gates.push('weaponDie("secondary") > 0');
+      }
+      const dice = secondaryDie ? { count: 1, sides: formula('weaponDie("secondary")') } as Dice
+        : this.optionDice(sizes && input.dice === undefined ? { ...input, dice: `1d${sizes[0]}` } : input, path);
       let selectedDice = dice;
       if (sizes) {
         rule.steps.push({ type: 'choose', prompt: 'Die size', as: 'dieSize', min: 1, max: 1,
@@ -903,6 +940,30 @@ class SourceConverter {
             ? { value: formula(`(${expression(this.amount(input.value, `${path}/value`))}) * results.quantity`) } : {}),
           ...(selectedDice && input.dieSizes === undefined ? { dice: this.quantityDice(selectedDice, 'quantity') } : {}),
         } : {}) });
+      if (input.proficiency !== undefined || input.damageDie !== undefined || input.multiplier !== undefined
+          || input.magicDamage !== undefined || input.maximizeDie !== undefined) {
+        const step: Extract<Step, { type: 'outgoingDamage' }> = { type: 'outgoingDamage' };
+        if (input.proficiency !== undefined) {
+          const value = numeric(input.proficiency, `${path}/proficiency`);
+          if (!Number.isInteger(value) || value < 1 || value > 100)
+            reject(`${path}/proficiency`, 'v1-bounds', 'Proficiency bonuses must be whole numbers from 1 to 100');
+          step.proficiency = value;
+        }
+        if (input.damageDie !== undefined) {
+          const value = numeric(input.damageDie, `${path}/damageDie`);
+          if (!Number.isInteger(value) || value < 2 || value > 1000)
+            reject(`${path}/damageDie`, 'v1-bounds', 'The damage die must be a whole number from 2 to 1000');
+          step.damageDie = value;
+        }
+        if (input.multiplier !== undefined) {
+          if (numeric(input.multiplier, `${path}/multiplier`) !== 2)
+            reject(`${path}/multiplier`, 'v1-bounds', 'v1 only doubles damage; the multiplier must be 2');
+          step.multiplier = 2;
+        }
+        if (input.magicDamage !== undefined && flag(input.magicDamage, `${path}/magicDamage`)) step.magic = true;
+        if (input.maximizeDie !== undefined && flag(input.maximizeDie, `${path}/maximizeDie`)) step.maximizeDie = true;
+        if (Object.keys(step).length > 1) rule.steps.push(step);
+      }
       if (input.experience !== undefined) {
         const at = `${path}/experience`;
         const experience = object(input.experience, at, ['resource', 'multiplier']);
@@ -1021,6 +1082,46 @@ class SourceConverter {
     else if (input.keepItem !== undefined) flag(input.keepItem, `${path}/keepItem`);
     if (gates.length) rule.condition = formula(gates.map(gate => `(${gate})`).join(' && '));
     return rule;
+  }
+
+  /**
+   * v1 `sendRoll`: a plain roll `<count>[d<sides>[kh<keep>]]` whose count may be one of the @values v1 substituted before sending
+   * (each clamped as v1 clamped it), added to the Evasion when `base` is set. The host rolls it, so no result is revealed.
+   */
+  private sendRoll(value: unknown, path: string): Extract<Step, { type: 'requestChatRoll' }> {
+    const input = object(value, path, ['dice', 'base', 'label']);
+    const label = text(input.label, `${path}/label`);
+    const dice = text(input.dice, `${path}/dice`);
+    const match = /^(?:(\d+)|@([A-Za-z_]+?))(?:d(\d+)(?:kh(\d+))?)?$/.exec(dice);
+    if (!match) reject(`${path}/dice`, 'v1-dice', 'Supported sendRoll dice are <count>[d<sides>[kh<keep>]] where the count is a whole number or one of @tier, @spellcast, @total_proficiency, @armor_available, @armor_score or a trait name');
+    const [, literal, token, sides, keep] = match;
+    let count: NumberValue;
+    let spellcast = false;
+    if (literal !== undefined) count = Number(literal);
+    else {
+      const trait = TRAITS.find(name => name.toLowerCase() === token.toLowerCase());
+      const bare = ['tier', 'spellcast', 'total_proficiency', 'armor_available', 'armor_score'];
+      if (trait && sides !== undefined) count = formula(`max(0, actor.stats.traits.${trait})`);
+      else if (!bare.includes(token)) reject(`${path}/dice`, 'v1-dice', `v1 does not substitute "@${token}" in a sendRoll here; only ${bare.map(name => `@${name}`).join(', ')} and, before a die, a trait name`);
+      else if (token.startsWith('armor_') && sides !== undefined) reject(`${path}/dice`, 'v1-dice', `v1 does not substitute "@${token}" directly before a die`);
+      else {
+        spellcast = token === 'spellcast';
+        count = formula(token === 'tier' ? 'actor.tier' : token === 'spellcast' ? 'max(0, actor.base.spellcast)'
+          : token === 'total_proficiency' ? 'max(1, actor.stats.proficiency)' : token === 'armor_available' ? 'max(0, actor.tracks.armor.available)'
+          : 'max(0, actor.stats.armorScore)');
+      }
+    }
+    if (sides !== undefined && (Number(sides) < 2 || Number(sides) > 1000)) reject(`${path}/dice`, 'v1-dice', 'Dice require 2-1000 sides');
+    if (keep !== undefined && (Number(keep) < 1 || Number(keep) > 1000)) reject(`${path}/dice`, 'v1-dice', 'Kept dice must be from 1 to 1000');
+    if (typeof count === 'number' && count > 1000) reject(`${path}/dice`, 'v1-dice', 'Dice require 0-1000 dice');
+    const step: Extract<Step, { type: 'requestChatRoll' }> = { type: 'requestChatRoll', label, count,
+      ...sides !== undefined && { sides: Number(sides) }, ...keep !== undefined && { keep: Number(keep) } };
+    if (input.base !== undefined) {
+      oneOf(input.base, ['evasion'], `${path}/base`);
+      step.base = { label: 'Evasion', value: formula('actor.stats.evasion') };
+    }
+    if (spellcast) { step.minimumCount = 1; step.unavailable = 'Requires a positive Spellcast trait to roll dice'; }
+    return step;
   }
 
   private sheetCondition(value: unknown, path: string): string[] {

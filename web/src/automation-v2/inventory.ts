@@ -213,7 +213,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.toggleEffect': kid(p(false, 'step:branch + step:applyEffect + step:removeEffect', 'G3', 'Toggle adds/removes a persisted effect and must preserve DM-managed effects in the host commit; G owns it.'), 'EffectDef'),
   'ActionDef.copycat': h(false, 'handler:card-borrowing', 'J'),
   'ActionDef.giveFear': p(false, 'step:changeFear', 'G3', 'Giving Fear changes host-authoritative GM state; G owns the transaction.'),
-  'ActionDef.chatDamage': p(false, 'step:damageRoll', 'D', 'D2 must open the generic standalone feature-damage dialog and post its result with source identity.'),
+  'ActionDef.chatDamage': p(false, 'step:damageRoll', 'G2', 'The host builds the chat damage button (OnlineSessionServer); G2 converts it with the host-generated chat follow-up actions, posting the result with source identity.'),
   'ActionDef.excludesEffect': p(true, 'rule.condition + expr:hasEffect', 'A2'),
   'ActionDef.vaultSource': h(false, VAULT, 'J'),
   'ActionDef.resourceRoll': p(false, 'step:requestAmount + step:spend + step:damageRoll', 'D', 'D2 must select an amount before opening a resource-funded damage dialog, preserve cancellation and bind its outgoing dice.'),
@@ -226,7 +226,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.spendFavor': p(false, 'step:spend + step:resource', 'I', 'Warlock Favor.'),
   'ActionDef.menacingReach': p(false, 'step:applyEffect', 'I', 'Warlock progression feature.'),
   'ActionDef.usesSource': p(true, 'step:use', 'A2'),
-  'ActionDef.magicOnly': p(false, 'rule.condition + expr:event', 'D', 'D2 must supply the selected weapon/card damage context to generic action availability.'),
+  'ActionDef.magicOnly': d2(p(true, 'rule.condition + expr:event', 'D', 'Roll options and triggers gate on event.roll.magic (magic damage or spell damage tags, or an own magic weapon). An option converts only on a damage roll, where every weapon (companion included) carries the magicdamage tag; plain actions reject it as inert.')),
   'ActionDef.channelRawPower': kid(p(false, 'step:applyEffect', 'I', 'Druid Channel: Raw Power effect.'), 'EffectDef'),
   'ActionDef.chooseEffects': kid(p(false, 'step:choose + step:applyEffect', 'J', 'The selected effect definition participates in the Sorcerer/Mutagen effect workflow owned by J.'), 'EffectDef', 'object', 'options[].effect'),
   'ActionDef.rollDicePool': p(false, 'step:roll + step:setState', 'N', 'Rolls the persisted dice pool (Prayer Dice).'),
@@ -258,7 +258,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.mutagens': kid(h(false, MUTAGEN, 'J', 'Paired mutagen choices; benefits[].effect is walked.'), 'EffectDef', 'object', 'benefits[].effect'),
   'ActionDef.steps': kid(p(true, 'rule.steps', 'A2'), 'Step', 'array'),
   'ActionDef.uses': p(true, 'step:use + resource.reset', 'A2'),
-  'ActionDef.sendRoll': p(false, 'step:chatRoll', 'D', 'D2 must connect plain-roll requests, Evasion base previews and source-tagged chat posting to the sheet dialog.'),
+  'ActionDef.sendRoll': d2(p(true, 'step:requestChatRoll', 'D', 'A plain roll the roll owner posts to the chat after any amount and confirmation, sourced like the action; the host rolls it so nothing is revealed before the send. The dice count may be a whole number or the @values v1 substituted (clamped as v1 clamped them), added to the Evasion when base is set. Only actions convert: v1 runs a trigger sendRoll on the host (task R ports that read).')),
   'ActionDef.actionRoll': d2(p(true, 'step:requestRoll', 'A2')),
   'ActionDef.ancestryChoice': p(false, 'step:choose + step:setState', 'I', 'Character-creation ancestry or feature choice.'),
   'ActionDef.endEffect': p(false, 'step:removeEffect', 'G3', HOST_COMMIT),
@@ -296,12 +296,12 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollOption.traitChoices': p(false, 'step:choose + step:rollModifier', 'D', 'V2 passive trait modifiers are not folded into sheet totals; default selection and damage bonuses can differ from v1.'),
   'RollOption.requiresRollOutcome': p(false, 'rule.condition + expr:event', 'G2', 'Eligibility depends on the just-posted attack outcome and requires the G2 posted-roll event contract.'),
   'RollOption.chooseTrait': p(false, 'step:choose + step:rollModifier', 'D', 'V2 passive trait modifiers are not folded into sheet totals; default selection, weapon-trait previews and rolls can differ from v1.'),
-  'RollOption.maximizeDie': p(false, 'step:damageRoll', 'D', 'D2 must select one positive outgoing damage die and rewrite its expression before sending, preserving kept-die and host-capability checks; this is not a posted-roll edit.'),
+  'RollOption.maximizeDie': d2(p(true, 'step:outgoingDamage', 'D', 'The roll dialog lists the dice of the damage expression it is building in a Damage die control on the row; the chosen die is replaced by its maximum before sending. Offered on damage rolls with a weapon only, and blocked like v1 when no die remains or the host cannot keep zero dice.')),
   'RollOption.linkedDamageTrait': p(false, 'step:damageRoll + expr:actor', 'D', 'D2 must carry the selected attack trait into the linked outgoing damage dialog.'),
   'RollOption.linkedDamageMultiplier': p(false, 'step:damageRoll + expr:actor', 'D', 'D2 must carry quantity-scaled linked damage into the outgoing damage dialog.'),
   'RollOption.allResourceDice': p(false, 'step:damageRoll + expr:resource', 'D', 'D2 must bind an entire resource dice pool to the outgoing damage preview and payment.'),
   'RollOption.advantageDie': p(true, 'step:dualityDice', 'A2'),
-  'RollOption.magicDamage': p(false, 'step:damageRoll', 'D', 'D2 must bind the outgoing damage type and magic tags to the generic damage dialog.'),
+  'RollOption.magicDamage': d2(p(true, 'step:outgoingDamage', 'D', 'A damage roll is labelled (magic) and tagged magicdamage; v1 ignores it on other rolls.')),
   'RollOption.rerollBelow': p(false, 'step:editDice', 'I', 'Shares the Slayer damage-reroll mechanism with rerollBelowProficiency (step:editDice); view.ts and the host already support it, so I migrates both together.'),
   'RollOption.resourceMultiplier': d2(p(true, 'step:rollModifier + expr:resource', 'A2')),
   'RollOption.traitValue': p(true, 'step:rollModifier + expr:actor', 'A2'),
@@ -309,14 +309,14 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollOption.experience': d2(p(true, 'step:experienceCost', 'A2', 'The roll panel substitutes the Experience cost and multiplier, checks combined costs and reports the result. Same-source passive stat modifiers reject; active v2 passive stat modifiers on other sources block the roll until sheet totals include them.')),
   'RollOption.preserveEffect': p(false, 'step:spend + step:removeEffect', 'G2', 'Preserving an effect changes the host effect lifecycle and spends a resource atomically; G owns it.'),
   'RollOption.condition': kid(p(true, 'rule.condition + expr:actor', 'A2'), 'SheetCondition'),
-  'RollOption.secondaryWeaponDie': p(false, 'step:damageRoll + expr:equipped', 'D', 'D2 must read the equipped secondary weapon die and show it in the outgoing damage preview.'),
+  'RollOption.secondaryWeaponDie': d2(p(true, 'step:rollModifier + expr:weaponDie', 'D', 'Adds one die of the active Secondary weapon (first damage die, via weaponDie("secondary")) and is offered only while that weapon has a die; it replaces every other dice field in v1, so those reject beside it.')),
   'RollOption.diceResource': p(false, 'step:rollModifier + step:spend + expr:resource', 'I', 'Slayer Dice: dice come from the resource.'),
   'RollOption.matchingDice': p(false, 'step:damageRules', 'G2', 'Matching displayed damage dice requires G2 to expose and authoritatively edit the posted damage result.'),
   'RollOption.effectValue': d2(p(true, 'step:rollModifier + expr:state', 'D', 'Reads the effect-owned counter state as the option value (0 without a counter); inert and rejected outside effect-provided options.')),
   'RollOption.rerollBelowProficiency': p(false, 'step:editDice', 'I', 'Slayer Dice reroll.'),
   'RollOption.exclusive': d2(p(true, 'rule.presentation.selectionGroup', 'A2')),
   'RollOption.combo': p(false, 'step:rollModifier', 'D', 'D2 must carry the selected outgoing attack sequence and Combo dice configuration into the generic damage dialog; F retains the Brawler handler itself.'),
-  'RollOption.proficiency': p(false, 'step:rollModifier + step:damageRoll', 'D', 'D2 must propagate an outgoing attack proficiency bonus into its later damage dialog.'),
+  'RollOption.proficiency': d2(p(true, 'step:outgoingDamage', 'D', 'A damage roll adds the Proficiency dice; any other roll (an attack) carries the sum as the proficiency:N tag that the attack chat card hands to the damage dialog.')),
   'RollOption.roll': p(true, 'trigger:roll', 'A2'),
   'RollOption.value': p(true, 'step:rollModifier', 'A2'),
   'RollOption.dice': p(true, 'step:rollModifier', 'A2'),
@@ -325,7 +325,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollOption.diceConditions': d2(kid(p(true, 'step:rollModifier + rule.condition', 'A2'),
     'SheetCondition', 'array', undefined, ['dice', 'dieSize'])),
   'RollOption.excludeRolls': p(true, 'rule.condition + expr:event', 'A2'),
-  'RollOption.multiplier': p(false, 'step:damageRoll', 'D', 'D2 must wrap the outgoing damage expression and contributions once, preserving host multiplier capability checks; no posted-roll mutation is involved.'),
+  'RollOption.multiplier': d2(p(true, 'step:outgoingDamage', 'D', 'A damage roll doubles its total and every contribution, and a host without roll multipliers blocks the roll; v1 ignores it on other rolls but still blocks them.')),
   'RollOption.description': p(true, 'rule.description', 'A2'),
   'RollOption.uses': p(true, 'step:use + resource.reset', 'A2'),
   'RollOption.consumeItem': p(true, 'step:consumeItem', 'A2'),
@@ -341,7 +341,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollOption.input': d2(p(true, 'step:requestAmount', 'A2', 'Inline numeric input uses its configured default or the valid preceding attack Fear face without editing that posted attack. Same-source passive stat modifiers reject; active v2 passive stat modifiers on other sources block the roll until sheet totals include them.')),
   'RollOption.quantity': d2(p(true, 'step:requestAmount + expr:results', 'A2')),
   'RollOption.required': p(true, 'trigger:roll', 'A2'),
-  'RollOption.damageDie': p(false, 'step:damageRoll', 'D', 'D2 must propagate the selected outgoing weapon die override into the linked damage dialog.'),
+  'RollOption.damageDie': d2(p(true, 'step:outgoingDamage', 'D', 'An attack carries the largest die as the damageDie:N tag that the attack chat card hands to the damage dialog; v1 ignores it on a damage roll.')),
   'RollOption.weaponName': p(true, 'rule.condition + expr:event', 'A2', 'Exact match on event.roll.weaponName when event.roll.ownWeapon is true.'),
 
   // ---- RollTrigger (extends ActionDef) --------------------------------------------------------------------------
@@ -625,6 +625,7 @@ const INHERITED_ACTION_NOTES: Record<string, Record<string, string>> = {
     costConditions: 'Delivered by D2: v1 scales only the base cost by quantity while a matched condition cost replaces it unscaled; the converted spends snapshot the conditioned amounts and the roll row keeps previewing the base cost through spend.preview.',
     selectAmount: 'Partly delivered by D2: only sheet action buttons open the amount dialog, but actionBlocker disables the option row while the resource is below min (default 1). min 0 or lower converts as a proven no-op; the default and every min above 0 reject, because v2 hides rows instead of disabling them. Converts fully once D2-a adds a disabled-row presentation with a blocker message.',
     confirm: 'Documented no-op delivered by D2: only sheet action buttons confirm, so v1 ignores it on a roll option and the conversion adds no confirmation.',
+    sendRoll: 'v1 runs the sendRoll of a roll option only through the host path (OnlineSessionServer), which posts the chat roll; the browser has no such path to convert until the host reads are ported (task R).',
     actionRoll: 'Partly delivered by D2: only sheet action buttons request a roll, but actionBlocker disables a Spellcast actionRoll row while no Spellcast trait exists. Other traits convert as a proven no-op; Spellcast rejects, because v2 hides rows instead of disabling them. Converts fully once D2-a adds a disabled-row presentation with a blocker message.',
   },
   RollTrigger: {
@@ -633,6 +634,7 @@ const INHERITED_ACTION_NOTES: Record<string, Record<string, string>> = {
     selectAmount: 'v1 opens the amount dialog from the chat roll trigger and sends it with the posted-roll claim; needs G2 host-authoritative after-roll transactions and per-roll claims.',
     confirm: 'Inert in v1 chat roll triggers (no confirmation path); conversion rejects it until G2 defines after-roll trigger presentation.',
     actionRoll: 'Inert in v1 chat roll triggers (no requested-roll path); conversion rejects it until G2 defines after-roll trigger workflows.',
+    sendRoll: 'v1 runs the sendRoll of a roll trigger on the host (OnlineSessionServer), which rolls and posts it with the claim of the posted roll; needs G2 host-authoritative after-roll transactions and claims.',
   },
 };
 
@@ -665,6 +667,9 @@ export const OVERRIDES: Readonly<Record<string, FieldMapping>> = (() => {
         ? d2({ ...inherited, converts: true, owner: 'A2', note: INHERITED_ACTION_NOTES[type][key] })
         : { ...inherited, converts: false, owner: 'G2', note: INHERITED_ACTION_NOTES[type][key] };
     }
+  for (const type of ['RollOption', 'RollTrigger'])
+    result[`${type}.sendRoll`] = { ...withoutAttribution(INVENTORY['ActionDef.sendRoll']), converts: false, owner: 'D',
+      note: INHERITED_ACTION_NOTES[type].sendRoll };
   for (const [key, mapping] of Object.entries(INVENTORY))
     if (key.startsWith('ActionDef.') && mapping.converts)
       result[`RestBenefit.${key.slice('ActionDef.'.length)}`] = { ...withoutAttribution(mapping), converts: false, owner: 'L2', note: NOT_CONVERTED_REST };

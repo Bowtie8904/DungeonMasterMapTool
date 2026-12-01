@@ -79,6 +79,8 @@ export interface CharacterQueries {
   hasCard(id: string): boolean;
   inLoadout(id: string): boolean;
   equipped(kind: 'weapons' | 'armor' | 'items', id?: string): boolean;
+  /** Sides of the first damage die of the active weapon in the slot, or 0 when the slot is empty or its damage has no die. */
+  weaponDie(slot: 'primary' | 'secondary'): number;
   loadoutCount(domain: string): number;
   cardCount(domain: string): number;
 }
@@ -318,6 +320,12 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
         case 'hasCard': arity(1); return env.queries.hasCard(string(args[0]));
         case 'inLoadout': arity(1); return env.queries.inLoadout(string(args[0]));
         case 'loadoutCount': arity(1); return env.queries.loadoutCount(string(args[0]));
+        case 'weaponDie': {
+          arity(1);
+          const slot = string(args[0]);
+          return slot === 'primary' || slot === 'secondary' ? env.queries.weaponDie(slot)
+            : fail('value', `weaponDie requires "primary" or "secondary", not "${slot}"`, args[0]);
+        }
         case 'cardCount': arity(1); return env.queries.cardCount(string(args[0]));
         case 'equipped': {
           arity(1, 2);

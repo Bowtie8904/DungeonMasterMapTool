@@ -1428,10 +1428,12 @@ export function rollOptionDice(c: CharacterSheet, option: RollOption): string | 
   return dice?.replace(/@tier/g, String(tierOf(c.level))).replace(/@fear/g, String(Math.max(0, evalValue('@fear', c))));
 }
 
-export function damageRollFormula(expression: string, contributions: RollContribution[], selected: AvailableRollOption[]): { expression: string; contributions: RollContribution[] } {
+export function damageRollFormula(expression: string, contributions: RollContribution[], selected: AvailableRollOption[],
+  /** Applied labels of doubling options from another automation format (v2 `outgoingDamage`). */
+  otherDoubling: readonly string[] = []): { expression: string; contributions: RollContribution[] } {
   const doubling = selected.filter((s) => s.option.multiplier === 2);
-  if (!doubling.length) return { expression, contributions };
-  const notes = doubling.map((s) => ({ label: rollOptionAppliedLabel(s), impact: 'Double the rolled damage total' }));
+  if (!doubling.length && !otherDoubling.length) return { expression, contributions };
+  const notes = [...doubling.map(rollOptionAppliedLabel), ...otherDoubling].map(label => ({ label, impact: 'Double the rolled damage total' }));
   return {
     expression: `(${expression})*2`,
     contributions: contributions.map((part) => ({ ...part, expression: `(${part.expression})*2`, notes: [...(part.notes ?? []), ...notes] })),

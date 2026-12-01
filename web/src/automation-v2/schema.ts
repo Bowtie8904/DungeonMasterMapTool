@@ -140,6 +140,8 @@ export type Step =
   | { type: 'consumeItem'; amount: NumberValue }
   | { type: 'roll'; dice: Dice; label?: string; as: string }
   | { type: 'chatRoll'; dice: Dice; label: string; as?: string }
+  | { type: 'requestChatRoll'; label: string; count: NumberValue; sides?: number; keep?: number;
+      base?: { label: string; value: NumberValue }; minimumCount?: number; unavailable?: string }
   | { type: 'table'; dice: Dice; outcomes: TableOutcome[]; as?: string }
   | { type: 'requestRoll'; trait?: string | Expression; attack?: boolean; reaction?: boolean;
       difficulty?: NumberValue; action?: string; as: string }
@@ -150,6 +152,7 @@ export type Step =
   | { type: 'experienceRefund'; dice: Dice; diceText: string; min: number }
   | { type: 'rollDifficulty'; value: NumberValue }
   | { type: 'rollModifier'; value?: NumberValue; dice?: Dice }
+  | { type: 'outgoingDamage'; proficiency?: number; damageDie?: number; multiplier?: 2; magic?: boolean; maximizeDie?: boolean }
   | { type: 'rollOutcome'; outcome: 'hope' | 'fear' }
   | { type: 'dualityDice'; operation: typeof DUALITY_OPERATIONS[number]; die?: 'hope' | 'fear' | 'duality';
       size?: number; value?: NumberValue; withDisadvantage?: boolean }

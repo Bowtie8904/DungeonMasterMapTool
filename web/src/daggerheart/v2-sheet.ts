@@ -13,11 +13,11 @@ import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { RollData, RollDie } from '../automation-v2/evaluate';
 import { dialogInteractions, unavailableCommit } from '../automation-v2/interactions';
 import { rollEventData } from '../automation-v2/roll-event';
-import { collectPassive, cryptoDie, runRule, type Interactions, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
+import { collectPassive, cryptoDie, runRule, type ChatRollRequest, type Interactions, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
   type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, rollModifierParts, rollModifierValues,
-  resourceViews, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleCost, ruleRollTitle, runAndCommit, sourceView,
-  type BeforeRollFold, type CostPart, type RollRuleView,
+  outgoingDamageSettings, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleCost, ruleRollTitle, runAndCommit, sourceView,
+  type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun } from '../automation-v2/surfaces';
 import type { Rule, Step } from '../automation-v2/schema';
 import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
@@ -46,6 +46,11 @@ export interface V2SheetOptions {
    * undefined when the player cancels. Without it, requested rolls show a notice and cancel the run.
    */
   performRoll?: (request: V2RollRequest, title: string, rollSource?: RollSource) => Promise<RollData | undefined>;
+  /**
+   * Posts a rule's plain chat roll for the roll owner and resolves whether it was sent; `sourceLabel` is the source's row
+   * label. Without it, such rolls show a notice and cancel the run.
+   */
+  performChatRoll?: (request: ChatRollRequest, rollSource?: RollSource, sourceLabel?: string) => Promise<boolean>;
   /** Read-only sheets render v2 controls disabled and never run them. */
   readOnly?: () => boolean;
 }
@@ -61,8 +66,9 @@ function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly Runt
     } };
 }
 
-const interactionsFor = (opts: V2SheetOptions, title: string, rollTitle?: string, rollSource?: RollSource) =>
-  opts.interactions?.(title, rollTitle, rollSource) ?? dialogInteractions({ title, rollTitle, rollSource, performRoll: opts.performRoll });
+const interactionsFor = (opts: V2SheetOptions, title: string, rollTitle?: string, rollSource?: RollSource, sourceLabel?: string) =>
+  opts.interactions?.(title, rollTitle, rollSource) ?? dialogInteractions({ title, rollTitle, rollSource, sourceLabel,
+    performRoll: opts.performRoll, performChatRoll: opts.performChatRoll });
 
 /** Resolves the v1 action-roll trait aliases using the active sheet and Beastform weapon. */
 export { selectedWeapon, sheetRollEvent, type SheetRollInput };
@@ -166,7 +172,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     if (!source || !latest) { show(`${rule.label ?? initial.name} changed. Try again.`); return; }
     const label = latest.label ?? source.name;
     const labels = sourceLabels(c, source);
-    const outcome = await runAndCommit(context(c, opts, all, interactionsFor(opts, label, ruleRollTitle(source, latest, labels), v2RollSource(c, source))), all, source, latest, labels,
+    const outcome = await runAndCommit(context(c, opts, all, interactionsFor(opts, label, ruleRollTitle(source, latest, labels), v2RollSource(c, source), input.label)), all, source, latest, labels,
       opts.commit ?? unavailableCommit, { confirm: text => confirmDialog(text, label) });
     if (outcome.status === 'applied')
       opts.onLog?.(formatActionReport({ ...outcome.request.runs[0].report, character: c.name }), input.rollSource ?? v2RollSource(c, source));
@@ -192,6 +198,10 @@ export interface V2RollPanel {
   offersExperience(): boolean;
   experiences(): V2ExperienceReplacement[];
   refunds(): V2ExperienceRefund[];
+  /** `outgoingDamage` settings of the selected options: applied to a damage roll, or carried from an attack to its damage. */
+  outgoing(): OutgoingDamageSetting[];
+  /** Refills the Damage die controls of options that maximize a die with the dice of the damage expression being built. */
+  refreshMaximizable(dice: ReadonlyArray<{ index: number; sides: number }>): void;
   /** Extra damage pools of passive v2 `damageRules` for a damage roll; empty for other rolls. */
   damagePools(): ExtraDamagePool[];
   /** Calls `listener` after the player toggles an option; `advantage` is true when the option votes on advantage. */
@@ -250,7 +260,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
   const duality = event.roll.kind === 'action' || event.roll.kind === 'reaction';
   const element = el('div', { class: 'v2-roll-options' });
   const rows: { view: RollRuleView; input?: HTMLInputElement; amount?: HTMLInputElement;
-    choices?: Map<string, HTMLSelectElement>; cost?: CostPart[];
+    choices?: Map<string, HTMLSelectElement>; cost?: CostPart[]; maximize?: HTMLSelectElement;
     preview?: { value: number; dice: string[] } }[] = [];
   const listeners: ((advantage: boolean) => void)[] = [];
   let pools: ExtraDamagePool[] = [];
@@ -326,7 +336,13 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
           }
           listeners.forEach(listener => listener(advantage));
         });
-        rows.push({ view, input: option.input, amount: option.amount, choices: option.choices });
+        const maximize = event.roll.kind === 'damage' && input.weapon && outgoingDamageSettings(view.rule, '')?.maximizeDie
+          ? el('select', { ariaLabel: 'Damage die to maximize' }) : undefined;
+        if (maximize) {
+          maximize.addEventListener('change', () => listeners.forEach(listener => listener(false)));
+          option.row.append(el('label', { class: 'dh-roll-option-control' }, 'Damage die', maximize));
+        }
+        rows.push({ view, input: option.input, amount: option.amount, choices: option.choices, ...maximize && { maximize } });
         element.append(option.row);
       }
       await updatePreview(false);
@@ -457,6 +473,19 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     experiences: () => selected().flatMap(({ view }) => view.rule.steps.flatMap(step => step.type === 'experienceCost'
       ? [{ source: view.source.key, rule: view.rule.id, resource: step.resource, multiplier: step.multiplier }] : [])),
     refunds: () => refunds,
+    outgoing: () => selected().flatMap(row => {
+      const setting = outgoingDamageSettings(row.view.rule, ruleAppliedLabel(row.view, sourceLabels(c, row.view.source)));
+      return setting ? [{ ...setting, ...row.maximize && { maximize: Number(row.maximize.value) } }] : [];
+    }),
+    refreshMaximizable: dice => {
+      for (const { maximize: select } of rows) {
+        if (!select) continue;
+        const previous = select.value;
+        select.replaceChildren(...dice.map(die => el('option', { value: String(die.index) }, `Die ${die.index + 1} (d${die.sides})`)));
+        if (dice.some(die => String(die.index) === previous)) select.value = previous;
+        else if (dice.length) select.value = String(dice[0].index);
+      }
+    },
     damagePools: () => pools,
     onToggle: listener => { listeners.push(listener); },
     committed: () => !!committed,
