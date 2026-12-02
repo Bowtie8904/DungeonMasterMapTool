@@ -691,8 +691,11 @@ instance (`DmCustomEffects.v2Blocker`), and `convertV1DmEffect` rejects it.
 
 **Differences from v1.** A v1 DM option was rolled by the host (`hostOptions`), which checked the option's contribution; a v2 one
 is part of the player's ordinary roll and its use and costs commit after the send (no host round trip before the roll). Roll
-expiry runs in the holder's browser after the roll is visible (v1's host spent it while posting the roll), so a roll posted while
-the sheet is closed spends nothing. The roll that spends the last use no longer removes the effect in the same message: the
+expiry runs in the holder's browser after the roll is visible (v1's host spent it while posting the roll), like every automatic
+after-roll rule: it runs only while the rolling sheet's view is open (`SheetBus.v2RollPosted`), so a roll whose sheet view was
+closed before the host broadcast it spends nothing. A transactional roll (one with v1 host-owned options) is broadcast before the
+host answers, so the sheet records the roll before sending it (`sendRoll`) and its automatic triggers still run. Moving roll
+expiry to the host would need host-run after-roll rules, which no v2 primitive provides. The roll that spends the last use no longer removes the effect in the same message: the
 lifecycle removes it when the spend commits.
 
 ### Chat follow-ups, extra Duality dice and option dice (G2e)

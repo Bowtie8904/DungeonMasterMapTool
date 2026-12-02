@@ -1,5 +1,23 @@
 {
-  "description": "Task K6: DM dialog definitions, the v1 instance DmCustomEffects.createV1 builds (id \"dm-fixture\"), and the v2 instance DmCustomEffects.create and convertV1DmEffect build from it (null with v2Blocker when a preset stays v1).",
+  "description": "Task K6: DM dialog definitions, the v1 instance DmCustomEffects.createV1 builds (id \"dm-fixture\"), and the v2 instance DmCustomEffects.create and convertV1DmEffect build from it (null with v2Blocker when a preset stays v1). rollMatching: whether a posted roll (its source tags, Duality or not) spends a use of an effect expiring on consumeOn, as the host's v1 DmCustomEffects.matchingRolls decides and the v2 dm-use-on-roll rule must.",
+  "rollMatching": [
+    {"consumeOn": "action", "tags": ["action"], "duality": true, "spends": true},
+    {"consumeOn": "action", "tags": ["reaction"], "duality": true, "spends": false},
+    {"consumeOn": "action", "tags": ["action"], "duality": false, "spends": false},
+    {"consumeOn": "reaction", "tags": ["reaction"], "duality": true, "spends": true},
+    {"consumeOn": "attack", "tags": ["action", "attack"], "duality": true, "spends": true},
+    {"consumeOn": "attack", "tags": ["action"], "duality": true, "spends": false},
+    {"consumeOn": "spellcast", "tags": ["action", "spellcast", "trait:Knowledge"], "duality": true, "spends": true},
+    {"consumeOn": "trait:Presence", "tags": ["action", "trait:Presence"], "duality": true, "spends": true},
+    {"consumeOn": "trait:Presence", "tags": ["action", "trait:Agility"], "duality": true, "spends": false},
+    {"consumeOn": "damage", "tags": ["damage", "physicaldamage"], "duality": false, "spends": true},
+    {"consumeOn": "damage", "tags": ["action", "damage"], "duality": true, "spends": false},
+    {"consumeOn": "magicdamage", "tags": ["damage", "magicdamage"], "duality": false, "spends": true},
+    {"consumeOn": "magicdamage", "tags": ["damage", "physicaldamage"], "duality": false, "spends": false},
+    {"consumeOn": "magicdamage", "tags": ["magicdamage"], "duality": false, "spends": false},
+    {"consumeOn": "spelldamage", "tags": ["damage", "magicdamage", "spelldamage"], "duality": false, "spends": true},
+    {"consumeOn": "spelldamage", "tags": ["damage", "magicdamage"], "duality": false, "spends": false}
+  ],
   "cases": [
     {
       "name": "uses spent by the selected option or action",
@@ -952,6 +970,45 @@
         ]
       },
       "v2Blocker": "penalty dice stay on the v1 path: a v2 roll modifier has no subtracted dice",
+      "v2": null
+    },
+    {
+      "name": "damage modifiers differing only in their damage tag stay v1",
+      "definition": {
+        "name": "Searing",
+        "kind": "buff",
+        "parts": [
+          {
+            "type": "roll",
+            "target": "damage",
+            "value": 1
+          },
+          {
+            "type": "roll",
+            "target": "magicdamage",
+            "value": 1
+          }
+        ]
+      },
+      "v1": {
+        "id": "dm-fixture",
+        "name": "Searing",
+        "kind": "buff",
+        "until": "manual",
+        "dmManaged": true,
+        "text": "",
+        "modifiers": [
+          {
+            "roll": "damage",
+            "value": 1
+          },
+          {
+            "roll": "magicdamage",
+            "value": 1
+          }
+        ]
+      },
+      "v2Blocker": "damage modifiers that differ only in their damage tag stay on the v1 path: v1 applies only the first of them",
       "v2": null
     }
   ]

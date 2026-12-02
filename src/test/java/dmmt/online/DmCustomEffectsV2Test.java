@@ -72,6 +72,22 @@ class DmCustomEffectsV2Test {
         }
     }
 
+    /** The shared roll-matching table is v1's host rule (the browser test runs the v2 dm-use-on-roll rule on the same table). */
+    @Test
+    void theRollMatchingTableIsTheHostsV1Rule() throws Exception {
+        JsonNode table = fixture().path("rollMatching");
+        assertTrue(table.size() > 10);
+        for (JsonNode row : table) {
+            ObjectNode sheet = MAPPER.createObjectNode();
+            sheet.putArray("effects").addObject().put("id", FIXTURE_ID).put("dmManaged", true).put("dmUsesRemaining", 1)
+                    .put("dmConsumeOnRoll", row.path("consumeOn").asText());
+            List<String> tags = new java.util.ArrayList<>();
+            row.path("tags").forEach(tag -> tags.add(tag.asText()));
+            assertEquals(row.path("spends").asBoolean(),
+                    DmCustomEffects.matchingRolls(sheet, tags, row.path("duality").asBoolean()).contains(FIXTURE_ID), row.toString());
+        }
+    }
+
     @Test
     void usesAreReadFromV1FieldsOrTheV2UseState() throws Exception {
         ObjectNode sheet = sheet();

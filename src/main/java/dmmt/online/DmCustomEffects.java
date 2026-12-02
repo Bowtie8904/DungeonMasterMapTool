@@ -74,6 +74,18 @@ public final class DmCustomEffects {
             for (JsonNode part : effect.path(field))
                 if (part.path("dice").asText("").startsWith("-"))
                     return "penalty dice stay on the v1 path: a v2 roll modifier has no subtracted dice";
+        // v1 applies only the first of two damage modifiers that differ only in their damage tag (engine.ts damageModifiers);
+        // v2 would apply both, so convert-v1.ts rejects the pair (damageDuplicates) and the effect stays v1.
+        java.util.Map<JsonNode, String> seen = new java.util.HashMap<>();
+        for (JsonNode modifier : effect.path("modifiers")) {
+            String roll = modifier.path("roll").asText("");
+            if (!DAMAGE_TAGS.contains(roll)) continue;
+            ObjectNode rest = modifier.deepCopy();
+            rest.remove("roll");
+            String other = seen.putIfAbsent(rest, roll);
+            if (other != null && !other.equals(roll))
+                return "damage modifiers that differ only in their damage tag stay on the v1 path: v1 applies only the first of them";
+        }
         return null;
     }
 

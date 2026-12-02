@@ -16,7 +16,9 @@ import { rollEventData } from './roll-event';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 
 interface FixtureCase { name: string; definition: unknown; v1: Record<string, unknown>; v2: DmEffectInstance | null; v2Blocker?: string }
-const FIXTURE = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/dm-custom-effects.json', import.meta.url), 'utf8')) as { cases: FixtureCase[] };
+interface MatchingRow { consumeOn: string; tags: string[]; duality: boolean; spends: boolean }
+const FIXTURE = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/dm-custom-effects.json', import.meta.url), 'utf8')) as
+  { cases: FixtureCase[]; rollMatching: MatchingRow[] };
 const fixture = (name: string): FixtureCase => structuredClone(FIXTURE.cases.find(entry => entry.v1.name === name)!);
 
 function sheet(): CharacterSheet {
@@ -131,16 +133,13 @@ describe('K6 browser parity of DM effects (v1 instance against v2 instance)', ()
     }
   });
 
-  it('shows the same use and modifier badges', () => {
-    const v1Tags = (e: ActiveEffect) => (e.modifiers ?? []).map(m => {
-      const v = m.dice ? `${m.value ? (m.value as number) > 0 ? `+${m.value}` : m.value : ''}+${m.dice}` : (m.value as number) >= 0 ? `+${m.value}` : String(m.value);
-      return m.stat ? `${m.stat.replace('trait.', '')} ${v}` : `next ${(m.roll ?? '').replace('trait:', '')} roll ${v}`;
-    });
+  // The rendered effects page is compared in daggerheart/k6-dm-effect-view.test.ts.
+  it('reads the same uses from both instances', () => {
     for (const name of ['Blessing', 'Fleeting Blessing', 'Hex', 'Shaken', 'Fortified']) {
       const c1 = holding('v1', name);
       const c2 = holding('v2', name);
       expect(dmEffectUses(c2, c2.effects[0]), name).toEqual(dmEffectUses(c1, c1.effects[0]));
-      expect(dmEffectModifierTags(c2.effects[0]), name).toEqual(v1Tags(c1.effects[0]));
+      expect(dmEffectModifierTags(c1.effects[0]), name).toEqual([]);
     }
     expect(dmEffectUses(holding('v2', 'Hex'), holding('v2', 'Hex').effects[0])).toEqual({ remaining: 1, max: 1, expires: 'Expires after magicdamage rolls' });
     const c = holding('v2', 'Blessing');
@@ -175,19 +174,14 @@ describe('K6 browser parity of DM effects (v1 instance against v2 instance)', ()
     const option = await run(c, 'option-part-0', before(c, ['action']));
     expect(option.status).toBe('completed');
     expect(spent(option.operations)).toEqual([]);
-    // v1 DmCustomEffects.matchingRolls: a Duality roll with the tag; damage tags only on non-Duality damage rolls.
-    const cases: [string, string[], boolean, boolean][] = [
-      ['Fleeting Blessing', ['action'], true, true], ['Fleeting Blessing', ['reaction'], true, false],
-      ['Fleeting Blessing', ['action'], false, false], ['Hex', ['damage', 'magicdamage'], false, true],
-      ['Hex', ['damage', 'physicaldamage'], false, false], ['Hex', ['damage', 'magicdamage'], true, false],
-      ['Shaken', ['action', 'trait:Presence'], true, true], ['Shaken', ['action', 'trait:Agility'], true, false],
-    ];
-    for (const [name, tags, duality, expected] of cases) {
-      const holder = holding('v2', name);
-      const result = await run(holder, DM_USE_ON_ROLL_RULE, after(holder, tags, duality));
-      const uses = dmEffectUses(holder, holder.effects[0])!.remaining;
-      expect(result.status === 'completed' ? spent(result.operations) : [], `${name} ${tags.join(',')} duality=${duality}`)
-        .toEqual(expected ? [uses - 1] : []);
+    // The shared table that DmCustomEffectsV2Test checks against v1's host rule (DmCustomEffects.matchingRolls).
+    expect(FIXTURE.rollMatching.length).toBeGreaterThan(10);
+    for (const row of FIXTURE.rollMatching) {
+      const holder = sheet();
+      holder.effects.push(convertV1DmEffect({ ...fixture('Shaken').v1, dmConsumeOnRoll: row.consumeOn }) as unknown as ActiveEffect);
+      expect(syncAutomationState(holder)).toBeUndefined();
+      const result = await run(holder, DM_USE_ON_ROLL_RULE, after(holder, row.tags, row.duality));
+      expect(result.status === 'completed' ? spent(result.operations) : [], JSON.stringify(row)).toEqual(row.spends ? [2] : []);
     }
     const rule = fixture('Fleeting Blessing').v2!.automation!.rules.find(item => item.id === DM_USE_ON_ROLL_RULE)!;
     expect(rule.presentation).toEqual({ noReport: true });
