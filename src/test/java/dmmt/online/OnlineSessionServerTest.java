@@ -5301,6 +5301,341 @@ class OnlineSessionServerTest {
         assertTrue(store.historyTail(campaign.getId(), Integer.MAX_VALUE).stream().anyMatch(m -> m.equals(message)));
     }
 
+    // ---- G3b2: v2 chat claims over the real host path, against v1's claim path ----
+
+    private JsonNode g3b2Fixture() throws Exception {
+        return MAPPER.readTree(getClass().getResourceAsStream("/daggerheart/automation-v2/g3b2-claims.json"));
+    }
+
+    private JsonNode g3b2Converted(String id) throws Exception {
+        for (JsonNode entry : g3b2Fixture().path("converted")) if (id.equals(entry.path("id").asText())) return entry.path("automation");
+        throw new AssertionError(id);
+    }
+
+    private JsonNode catalogEntry(String file, String id) throws Exception {
+        for (JsonNode entry : MAPPER.readTree(Path.of("dmmap-daggerheart").resolve(file).toFile()).path("entries"))
+            if (id.equals(entry.path("id").asText())) return entry;
+        throw new AssertionError(id);
+    }
+
+    private static ObjectNode claimSheet(int hope, int stress) {
+        ObjectNode sheet = MAPPER.createObjectNode().put("level", 1);
+        sheet.putObject("hope").put("on", hope).put("slots", 6);
+        sheet.putObject("hp").put("on", 3).put("slots", 6);
+        sheet.putObject("stress").put("on", stress).put("slots", 6);
+        sheet.putObject("armorTrack").put("on", 0).put("slots", 6);
+        sheet.putObject("usage");
+        sheet.putObject("resources");
+        for (String field : List.of("effects", "features", "heritage", "loadout", "vault", "inventory")) sheet.putArray(field);
+        return sheet;
+    }
+
+    /** A v2 batch of the source {@code key} (no saved state) with its operations and reports to fill. */
+    private static ObjectNode v2ClaimBatch(String actorId, String key, String name, String kind, String rule) {
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actorId).put("rule", rule).put("label", name);
+        request.putObject("source").put("key", key).put("name", name);
+        request.putObject("sources").putObject(key).putNull("expected").put("kind", kind).put("name", name);
+        request.putArray("operations");
+        request.putArray("reports");
+        return request;
+    }
+
+    private static void trackChange(ObjectNode request, String actor, String track, String operation, int amount, int before, int after) {
+        ObjectNode change = request.withArray("operations").addObject().put("type", "change");
+        change.putObject("resource").putObject("resource").put("actor", actor).put("track", track);
+        change.put("operation", operation).put("requested", amount).put("amount", amount).put("before", before).put("after", after);
+    }
+
+    /** The inviting run's report (task G3b2): the host attaches the rule's claims to it. */
+    private static ObjectNode inviting(ObjectNode request, String title, String key, String rule) {
+        ObjectNode report = request.withArray("reports").addObject().put("title", title);
+        report.putArray("lines");
+        report.putObject("invite").put("rule", rule).put("source", key);
+        return request;
+    }
+
+    /** A claim batch of the claim rule {@code option} of the report {@code message}, for {@code actorId}. */
+    private static ObjectNode claiming(String actorId, JsonNode message, String option, String key, String name, String kind) {
+        ObjectNode request = v2ClaimBatch(actorId, key, name, kind, option);
+        request.withArray("reports").addObject().put("title", option).putArray("lines").add("claimed");
+        ObjectNode claim = request.putObject("claim").put("benefit", option);
+        claim.putObject("message").put("id", message.path("id").asLong()).put("ts", message.path("ts").asLong());
+        return request;
+    }
+
+    private JsonNode lastInvitation() {
+        return dmMessages.stream().filter(m -> m.path("actionBenefits").isObject()).toList().getLast();
+    }
+
+    private JsonNode savedSheet(String id) throws Exception {
+        return MAPPER.readTree(store.loadSheet(campaign.getId(), id));
+    }
+
+    @Test
+    void v2ChatClaimMatchesV1BattleCryAndAllowsOneClaimPerPlayer() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        String thirdCookie = allyCookie("third-player");
+        String cookie = cookie();
+        campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        campaign.getActors().add(Campaign.Actor.builder().id("second").name("Second").ownerId("ally-player").build());
+        campaign.getActors().add(Campaign.Actor.builder().id("third").name("Third").ownerId("third-player").build());
+        ObjectNode caster = claimSheet(2, 3);
+        caster.withArray("loadout").add(catalogEntry("domain-cards.json", "battle-cry").deepCopy());
+        caster.withArray("loadout").addObject().put("instanceId", "cry-v2").put("name", "Battle Cry (v2)")
+                .set("automation", g3b2Converted("battle-cry").deepCopy());
+        compendiumDir = null;
+        store.saveSheet(campaign.getId(), "caster", caster.toString());
+        String ally = claimSheet(2, 3).toString();
+        store.saveSheet(campaign.getId(), "ally", ally);
+        store.saveSheet(campaign.getId(), "second", claimSheet(2, 3).toString());
+        store.saveSheet(campaign.getId(), "third", claimSheet(6, 0).toString());
+
+        // v1: the host runs Battle Cry, then applies the claimed benefit to the claimant.
+        var used = featureHttp(cookie, MAPPER.createObjectNode().put("actorId", "caster").put("key", "card:Battle Cry").put("actionId", "use"));
+        assertEquals(200, used.statusCode(), used.body());
+        JsonNode v1Report = lastInvitation();
+        assertEquals(200, featureHttp(allyCookie, benefitRequest("ally", v1Report, "battle-cry")).statusCode());
+        JsonNode v1Ally = savedSheet("ally");
+        store.saveSheet(campaign.getId(), "ally", ally);
+
+        // v2: the sheet's batch names the inviting rule; the host attaches its claim rules in v1's wire shape.
+        ObjectNode invite = inviting(v2ClaimBatch("caster", "cry-v2", "Battle Cry (v2)", "card", "action-use"), "Battle Cry", "cry-v2", "action-use");
+        invite.withArray("operations").addObject().put("type", "use").put("source", "cry-v2").put("counter", "source")
+                .put("used", 1).put("max", 1).put("per", "longRest");
+        var invited = automationBatchHttp(cookie, invite);
+        assertEquals(200, invited.statusCode(), invited.body());
+        JsonNode report = lastInvitation();
+        JsonNode claims = report.path("actionBenefits");
+        assertEquals(v1Report.path("actionBenefits").path("actorIds"), claims.path("actorIds"));
+        JsonNode option = claims.path("options").path(0);
+        assertEquals("action-use-claim-battle-cry", option.path("id").asText());
+        assertEquals(v1Report.path("actionBenefits").path("options").path(0).path("label"), option.path("label"));
+        assertEquals("cry-v2", option.path("source").asText());
+        assertEquals("action-use-claim-battle-cry", option.path("rule").asText());
+        assertFalse(option.has("$source"));
+        assertEquals("card", claims.path("sources").path("cry-v2").path("kind").asText());
+        assertEquals("action-use-claim-battle-cry", claims.path("sources").path("cry-v2").path("automation").path("rules").path(0).path("id").asText());
+
+        // The claimant's sheet runs the claim rule for itself; the host checks the claim and records it with the commit.
+        ObjectNode claim = claiming("ally", report, "action-use-claim-battle-cry", "cry-v2", "Battle Cry (v2)", "card");
+        trackChange(claim, "ally", "stress", "clear", 1, 3, 2);
+        trackChange(claim, "ally", "hope", "gain", 1, 2, 3);
+        var claimed = automationBatchHttp(allyCookie, claim);
+        assertEquals(200, claimed.statusCode(), claimed.body());
+        JsonNode v2Ally = savedSheet("ally");
+        assertEquals(v1Ally.path("hope"), v2Ally.path("hope"));
+        assertEquals(v1Ally.path("stress"), v2Ally.path("stress"));
+        long id = report.path("id").asLong();
+        assertTrue(store.historyTail(campaign.getId(), Integer.MAX_VALUE).stream().anyMatch(entry -> entry.path("id").asLong() == id
+                && "ally-player".equals(entry.path("actionBenefits").path("claimedBy").path(0).asText())));
+
+        // One claim per player, as v1: the player's other character cannot claim again.
+        ObjectNode again = claiming("second", report, "action-use-claim-battle-cry", "cry-v2", "Battle Cry (v2)", "card");
+        trackChange(again, "second", "stress", "clear", 1, 3, 2);
+        var repeated = automationBatchHttp(allyCookie, again);
+        assertEquals(409, repeated.statusCode());
+        assertTrue(repeated.body().contains("You already claimed a benefit from this performance."), repeated.body());
+        assertEquals(3, savedSheet("second").path("stress").path("on").asInt());
+        // v1's claim request cannot take a v2 benefit.
+        assertEquals(400, featureHttp(thirdCookie, benefitRequest("third", report, "action-use-claim-battle-cry")).statusCode());
+        // A claim changes only the claimant.
+        ObjectNode foreign = claiming("third", report, "action-use-claim-battle-cry", "cry-v2", "Battle Cry (v2)", "card");
+        trackChange(foreign, "ally", "hope", "gain", 1, 3, 4);
+        assertEquals(403, automationBatchHttp(thirdCookie, foreign).statusCode());
+        // As v1, a claim that changes nothing is refused and not recorded.
+        ObjectNode nothing = claiming("third", report, "action-use-claim-battle-cry", "cry-v2", "Battle Cry (v2)", "card");
+        trackChange(nothing, "third", "stress", "clear", 1, 0, 0);
+        trackChange(nothing, "third", "hope", "gain", 1, 6, 6);
+        var unchanged = automationBatchHttp(thirdCookie, nothing);
+        assertEquals(409, unchanged.statusCode());
+        assertTrue(unchanged.body().contains("No benefit available"), unchanged.body());
+        store.saveSheet(campaign.getId(), "third", claimSheet(2, 3).toString());
+        ObjectNode third = claiming("third", report, "action-use-claim-battle-cry", "cry-v2", "Battle Cry (v2)", "card");
+        trackChange(third, "third", "stress", "clear", 1, 3, 2);
+        trackChange(third, "third", "hope", "gain", 1, 2, 3);
+        assertEquals(200, automationBatchHttp(thirdCookie, third).statusCode());
+        // The inviting character's player is not eligible without allowSourceOwner.
+        ObjectNode own = claiming("caster", report, "action-use-claim-battle-cry", "cry-v2", "Battle Cry (v2)", "card");
+        trackChange(own, "caster", "stress", "clear", 1, 3, 2);
+        var refused = automationBatchHttp(cookie, own);
+        assertEquals(409, refused.statusCode());
+        assertTrue(refused.body().contains("Choose an eligible ally"), refused.body());
+    }
+
+    @Test
+    void v2ChatClaimsKeepV1sExclusiveMaxClaimsSourceOnlyAndSourceOwnerRules() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        String thirdCookie = allyCookie("third-player");
+        String cookie = cookie();
+        campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("alt").name("Alt").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        campaign.getActors().add(Campaign.Actor.builder().id("third").name("Third").ownerId("third-player").build());
+        JsonNode authored = g3b2Fixture().path("authored");
+        ObjectNode caster = claimSheet(2, 3);
+        caster.withArray("loadout").add(catalogEntry("domain-cards.json", "lean-on-me").deepCopy());
+        caster.withArray("loadout").addObject().put("instanceId", "lean-v2").put("name", "Lean on Me (v2)")
+                .set("automation", g3b2Converted("lean-on-me").deepCopy());
+        caster.withArray("loadout").addObject().put("instanceId", "limited").put("name", "Limited Gift").set("automation", authored.path("limited").deepCopy());
+        caster.withArray("loadout").addObject().put("instanceId", "refund").put("name", "Feast").set("automation", authored.path("refund").deepCopy());
+        compendiumDir = null;
+        store.saveSheet(campaign.getId(), "caster", caster.toString());
+        for (String actor : List.of("alt", "ally", "third")) store.saveSheet(campaign.getId(), actor, claimSheet(2, 3).toString());
+
+        // Exclusive with allowSourceOwner: v1 and v2 offer it to the same characters, and the first claim closes it.
+        assertEquals(200, featureHttp(cookie, MAPPER.createObjectNode().put("actorId", "caster").put("key", "card:Lean on Me").put("actionId", "use")).statusCode());
+        JsonNode v1Report = lastInvitation();
+        assertEquals(200, featureHttp(cookie, benefitRequest("alt", v1Report, "stress")).statusCode());
+        var v1Second = featureHttp(allyCookie, benefitRequest("ally", v1Report, "stress"));
+        assertEquals(400, v1Second.statusCode());
+        store.saveSheet(campaign.getId(), "alt", claimSheet(2, 3).toString());
+        ObjectNode lean = inviting(v2ClaimBatch("caster", "lean-v2", "Lean on Me (v2)", "card", "action-use"), "Lean on Me", "lean-v2", "action-use");
+        trackChange(lean, "caster", "stress", "clear", 2, 1, 0);
+        assertEquals(200, automationBatchHttp(cookie, lean).statusCode());
+        JsonNode report = lastInvitation();
+        assertEquals(v1Report.path("actionBenefits").path("actorIds"), report.path("actionBenefits").path("actorIds"));
+        assertTrue(report.path("actionBenefits").path("allowSourceOwner").asBoolean());
+        assertTrue(report.path("actionBenefits").path("options").path(0).path("exclusiveClaim").asBoolean());
+        ObjectNode alt = claiming("alt", report, "action-use-claim-stress", "lean-v2", "Lean on Me (v2)", "card");
+        trackChange(alt, "alt", "stress", "clear", 2, 3, 1);
+        assertEquals(200, automationBatchHttp(cookie, alt).statusCode());
+        ObjectNode late = claiming("ally", report, "action-use-claim-stress", "lean-v2", "Lean on Me (v2)", "card");
+        trackChange(late, "ally", "stress", "clear", 2, 3, 1);
+        var closed = automationBatchHttp(allyCookie, late);
+        assertEquals(409, closed.statusCode());
+        assertTrue(closed.body().contains(MAPPER.readTree(v1Second.body()).path("error").asText()), closed.body());
+        assertEquals(1, savedSheet("alt").path("stress").path("on").asInt());
+
+        // maxClaims: the host refuses claims past the limit with v1's message.
+        assertEquals(200, automationBatchHttp(cookie, inviting(v2ClaimBatch("caster", "limited", "Limited Gift", "card", "use"), "Share", "limited", "use")).statusCode());
+        JsonNode limited = lastInvitation();
+        assertEquals(1, limited.path("actionBenefits").path("maxClaims").asInt());
+        ObjectNode first = claiming("ally", limited, "gift", "limited", "Limited Gift", "card");
+        trackChange(first, "ally", "hope", "gain", 1, 2, 3);
+        assertEquals(200, automationBatchHttp(allyCookie, first).statusCode());
+        ObjectNode over = claiming("third", limited, "gift", "limited", "Limited Gift", "card");
+        trackChange(over, "third", "hope", "gain", 1, 2, 3);
+        var full = automationBatchHttp(thirdCookie, over);
+        assertEquals(409, full.statusCode());
+        assertTrue(full.body().contains("already claimed"), full.body());
+
+        // sourceOnly: only the inviting character claims it (v1 adds them to the eligible characters).
+        ObjectNode feast = inviting(v2ClaimBatch("caster", "refund", "Feast", "card", "use"), "Feast", "refund", "use");
+        assertEquals(200, automationBatchHttp(cookie, feast).statusCode());
+        JsonNode refund = lastInvitation();
+        assertTrue(refund.path("actionBenefits").path("allowSourceOwner").asBoolean());
+        assertTrue(containsText(refund.path("actionBenefits").path("actorIds"), "caster"));
+        ObjectNode stranger = claiming("ally", refund, "refund", "refund", "Feast", "card");
+        trackChange(stranger, "ally", "hp", "clear", 1, 3, 2);
+        var notCaster = automationBatchHttp(allyCookie, stranger);
+        assertEquals(409, notCaster.statusCode());
+        assertTrue(notCaster.body().contains("Only the original caster can recover this payment."), notCaster.body());
+        ObjectNode own = claiming("caster", refund, "refund", "refund", "Feast", "card");
+        trackChange(own, "caster", "hp", "clear", 1, 3, 2);
+        assertEquals(200, automationBatchHttp(cookie, own).statusCode());
+        assertEquals(2, savedSheet("caster").path("hp").path("on").asInt());
+    }
+
+    private static boolean containsText(JsonNode values, String text) {
+        for (JsonNode value : values) if (text.equals(value.asText())) return true;
+        return false;
+    }
+
+    /** Carried item D2-b: the effect a chat benefit applies stacks on the host path as v1's claim stacks it. */
+    @Test
+    void anEffectAClaimAppliesReplacesTheSameCastersEffectAndKeepsAnotherCastersOne() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        String thirdCookie = allyCookie("third-player");
+        String cookie = cookie();
+        campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("other").name("Other").ownerId("third-player").build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        JsonNode prism = g3b2Fixture().path("authored").path("prism");
+        JsonNode definition = prism.path("rules").path(1).path("steps").path(0).path("effect");
+        ObjectNode caster = claimSheet(2, 3);
+        caster.withArray("inventory").add(((ObjectNode) catalogEntry("items.json", "arcane-prism").deepCopy()).put("qty", 1));
+        caster.withArray("inventory").addObject().put("instanceId", "prism-1").put("name", "Prism Charm").put("qty", 1).set("automation", prism.deepCopy());
+        ObjectNode other = claimSheet(2, 3);
+        other.withArray("inventory").addObject().put("instanceId", "prism-2").put("name", "Prism Charm").put("qty", 1).set("automation", prism.deepCopy());
+        compendiumDir = null;
+        store.saveSheet(campaign.getId(), "caster", caster.toString());
+        store.saveSheet(campaign.getId(), "other", other.toString());
+        store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3).toString());
+
+        // v1: a second claim from the same caster replaces the effect.
+        for (int use = 0; use < 2; use++) {
+            store.saveSheet(campaign.getId(), "caster", caster.toString());
+            assertEquals(200, featureHttp(cookie, MAPPER.createObjectNode().put("actorId", "caster").put("key", "item:Arcane Prism").put("actionId", "activate")).statusCode());
+            assertEquals(200, featureHttp(allyCookie, benefitRequest("ally", lastInvitation(), "prism")).statusCode());
+        }
+        assertEquals(1, savedSheet("ally").path("effects").size());
+        store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3).toString());
+
+        java.util.function.BiFunction<JsonNode, String, ObjectNode> apply = (message, effectId) -> {
+            ObjectNode claim = claiming("ally", message, "prism", message.path("actionBenefits").path("options").path(0).path("source").asText(), "Prism Charm", "item");
+            ObjectNode op = claim.withArray("operations").addObject().put("type", "applyEffect").put("holder", "ally").put("id", effectId)
+                    .put("source", message.path("actionBenefits").path("options").path(0).path("source").asText());
+            op.set("effect", definition.deepCopy());
+            op.putObject("params");
+            return claim;
+        };
+        assertEquals(200, automationBatchHttp(cookie, inviting(v2ClaimBatch("caster", "prism-1", "Prism Charm", "item", "activate"), "Activate prism", "prism-1", "activate")).statusCode());
+        assertEquals(200, automationBatchHttp(allyCookie, apply.apply(lastInvitation(), "e1")).statusCode());
+        JsonNode effect = savedSheet("ally").path("effects").path(0);
+        assertEquals("caster", effect.path("sourceActorId").asText());
+        assertEquals("prism-1", effect.path("sourceKey").asText());
+        assertEquals("Prism Charm", effect.path("source").asText());
+        // The same caster's source again: replaceSource stacking requires the runtime's replacement of the first effect.
+        assertEquals(200, automationBatchHttp(cookie, inviting(v2ClaimBatch("caster", "prism-1", "Prism Charm", "item", "activate"), "Activate prism", "prism-1", "activate")).statusCode());
+        JsonNode second = lastInvitation();
+        assertEquals(409, automationBatchHttp(allyCookie, apply.apply(second, "e2")).statusCode());
+        ObjectNode replacing = apply.apply(second, "e2");
+        ArrayNode operations = (ArrayNode) replacing.path("operations");
+        operations.insertObject(0).put("type", "removeEffect").put("holder", "ally").put("id", "e1").put("key", "Arcane Prism").put("reason", "replaced");
+        assertEquals(200, automationBatchHttp(allyCookie, replacing).statusCode());
+        assertEquals(List.of("e2"), java.util.stream.StreamSupport.stream(savedSheet("ally").path("effects").spliterator(), false)
+                .map(item -> item.path("id").asText()).toList());
+        // Another caster's prism is another source: both effects stay, as v1 keeps effects of different casters.
+        assertEquals(200, automationBatchHttp(thirdCookie, inviting(v2ClaimBatch("other", "prism-2", "Prism Charm", "item", "activate"), "Activate prism", "prism-2", "activate")).statusCode());
+        assertEquals(200, automationBatchHttp(allyCookie, apply.apply(lastInvitation(), "e3")).statusCode());
+        assertEquals(2, savedSheet("ally").path("effects").size());
+    }
+
+    @Test
+    void maestrosV2ClaimsAreOfferedOnV1RallyAndClaimedThroughTheClaimBatch() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        campaign.getActors().add(Campaign.Actor.builder().id("bard").name("Bard").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        ObjectNode bard = bardSheet("Troubadour");
+        JsonNode v1Maestro = null;
+        for (JsonNode feature : bard.path("features"))
+            if ("Maestro".equals(feature.path("name").asText())) {
+                v1Maestro = feature.path("automation").deepCopy();
+                ((ObjectNode) feature).put("instanceId", "maestro-1").set("automation", g3b2Converted("bard-troubadour-specialization").deepCopy());
+            }
+        assertNotNull(v1Maestro);
+        // The stored copies are read (no catalog), so Maestro is v2 and Rally stays v1.
+        compendiumDir = null;
+        store.saveSheet(campaign.getId(), "bard", bard.toString());
+        store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3).toString());
+        String cookie = cookie();
+        assertEquals(200, featureHttp(cookie, MAPPER.createObjectNode().put("actorId", "bard").put("key", "feat:Rally").put("actionId", "use")).statusCode());
+        JsonNode rally = lastInvitation();
+        JsonNode options = rally.path("actionBenefits").path("options");
+        assertEquals(2, options.size());
+        for (int i = 0; i < 2; i++) {
+            assertEquals(v1Maestro.path("actionBenefits").path("feat:Rally").path(i).path("label"), options.path(i).path("label"));
+            assertEquals("maestro-1", options.path(i).path("source").asText());
+        }
+        assertEquals("feature", rally.path("actionBenefits").path("sources").path("maestro-1").path("kind").asText());
+        ObjectNode claim = claiming("ally", rally, "claim-feat-Rally-stress", "maestro-1", "Maestro", "feature");
+        trackChange(claim, "ally", "stress", "clear", 1, 3, 2);
+        var claimed = automationBatchHttp(allyCookie, claim);
+        assertEquals(200, claimed.statusCode(), claimed.body());
+        assertEquals(2, savedSheet("ally").path("stress").path("on").asInt());
+    }
+
     @Test
     void heartOfAPoetAddsAHostRolledD4ToTheOriginalActionOnce() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("bard").name("Bard").ownerId(playerId()).build());

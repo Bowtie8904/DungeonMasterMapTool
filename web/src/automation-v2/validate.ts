@@ -96,6 +96,12 @@ const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state'
 /** Host-read marker steps (task G3f): the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
 const HOST_MARKERS = ['tokenLight', 'tokenMovement'] as const;
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
+/**
+ * Steps a claim rule (task G3b2) may run: the claimant's sheet runs a rule of another character's source, so it changes only the
+ * claimant's own tracks and effects, never the source's state, pools or the posted roll.
+ */
+export const CLAIM_STEPS = new Set<string>(['spend', 'change', 'applyEffect', 'removeEffect', 'report', 'roll', 'let', 'branch',
+  'forEach', 'call', 'require', 'requestAmount', 'choose']);
 /** `extraDie` is in neither set: before a roll it adds a die of `size`, after a roll (task G2e) the host rolls an extra Hope or Fear die. */
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
   'disadvantageDie', 'replaceDie']);
@@ -201,7 +207,7 @@ export function isRollRewardRule(rule: Rule): boolean {
     && rule.steps.length > 0 && rule.steps.every(step => step.type === 'rollReward');
 }
 
-const userInvoked = (trigger: Trigger): boolean => trigger.type === 'action'
+const userInvoked = (trigger: Trigger): boolean => trigger.type === 'action' || trigger.type === 'claim'
   || trigger.type === 'roll' && trigger.activation !== 'automatic'
   || trigger.type === 'event' && trigger.activation !== undefined && trigger.activation !== 'automatic';
 
@@ -382,6 +388,7 @@ class Validator {
       this.dice(rule.presentation.optionDice, `${path}/presentation/optionDice`, context);
     this.texts(rule.texts, `${path}/texts`);
     if (rule.followUp !== undefined) this.followUp(rule, path, context);
+    if (rule.invite !== undefined) this.invite(rule, path, context);
     if (rule.condition !== undefined) this.value(rule.condition, `${path}/condition`, context, 'boolean');
     // Task F4: roll reward bonuses fold into the roll's one reward claim, so their rule is never run as a trigger.
     const reward = rule.steps.findIndex(step => step.type === 'rollReward');
@@ -406,6 +413,22 @@ class Validator {
     if (target.id === rule.id) reject(at, 'reference', 'A rule cannot be its own follow-up');
     if (target.trigger.type !== 'action' || (target.trigger.visibility ?? 'sheet') === 'sheet')
       reject(at, 'reference', `Rule "${rule.followUp}" must be an action rule offered in the chat (visibility "chat" or "both")`);
+  }
+
+  /**
+   * Chat claims (task G3b2): a rule that posts a chat report (an action or an after-roll rule, with a report) invites claim rules
+   * of the same source, which other characters claim from that report.
+   */
+  private invite(rule: Rule, path: string, context: Context): void {
+    const at = `${path}/invite`;
+    if (rule.trigger.type !== 'action' && !(rule.trigger.type === 'roll' && rule.trigger.phase === 'after'))
+      reject(at, 'context', 'An invitation belongs to the chat report of an action or an after-roll rule');
+    if (rule.presentation?.noReport) reject(at, 'context', 'A rule without a report has no chat report to carry its invitation');
+    rule.invite!.rules.forEach((id, i) => {
+      const target = (context.rules ?? []).find(item => item.id === id);
+      if (!target) reject(`${at}/rules/${i}`, 'reference', `Unknown rule "${id}"`);
+      if (target.trigger.type !== 'claim') reject(`${at}/rules/${i}`, 'reference', `Rule "${id}" must be a claim rule`);
+    });
   }
 
   private texts(texts: Automation['texts'], path: string): void {
@@ -546,6 +569,14 @@ class Validator {
     if (step.type === 'consumeItem' && inventory === false)
       reject(path, 'context', 'consumeItem requires an inventory source, not a feature or effect');
     if (!trigger) return;
+    if (trigger.type === 'claim') {
+      // Task G3b2: the claimant runs the rule, so it may change only the claimant's own tracks and effects.
+      if (!CLAIM_STEPS.has(step.type)) reject(path, 'context', `${step.type} cannot run in a claim rule`);
+      if ((step.type === 'spend' || step.type === 'change') && !(typeof step.resource === 'object' && 'track' in step.resource))
+        reject(`${path}/resource`, 'context', 'A claim rule changes only the claimant\'s core tracks');
+      if ((step.type === 'change' || step.type === 'applyEffect' || step.type === 'removeEffect') && step.target !== undefined)
+        reject(`${path}/target`, 'context', 'A claim rule changes only the claimant');
+    }
     const passive = trigger.type === 'passive';
     if (PASSIVE_ONLY.has(step.type) && !passive)
       reject(path, 'context', `${step.type} requires a passive rule`);

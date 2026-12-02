@@ -77,6 +77,16 @@ function identifier(value: unknown, path: string): string {
   return id;
 }
 
+/** Visits converted v2 steps, including the steps of branches, loops and table outcomes. */
+function walkV2(steps: readonly Step[], visit: (step: Step) => void): void {
+  for (const step of steps) {
+    visit(step);
+    if (step.type === 'branch') { walkV2(step.then, visit); walkV2(step.else ?? [], visit); }
+    else if (step.type === 'forEach') walkV2(step.steps, visit);
+    else if (step.type === 'table') step.outcomes.forEach(outcome => walkV2(outcome.steps ?? [], visit));
+  }
+}
+
 function expression(value: NumberValue): string { return typeof value === 'number' ? String(value) : value.expr; }
 function formula(expr: string): Expression { return { expr }; }
 function nonnegative(value: NumberValue, minimum = 0): NumberValue {
@@ -211,7 +221,7 @@ class SourceConverter {
       'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers',
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
-      'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee']);
+      'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'actionBenefits']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -474,7 +484,9 @@ class SourceConverter {
         }
       });
     }
+    if (input.actionBenefits !== undefined) this.actionBenefits(input.actionBenefits, `${path}/actionBenefits`);
     result.rules.push(...this.extraRules);
+    this.claimStacking(result.rules, path);
     for (const [name, list] of this.advancing) for (const entry of list) if (!entry.consumed)
       reject(`${entry.path}/advanceEffect`, 'v1-reference', `Effect "${name}" with a counter is not defined by an action of this automation; v1 advances the counter of an effect of any source, which needs an explicit binding`);
     if (Array.isArray(input.actions) && input.actions.some(action => isObject(action)
@@ -1229,7 +1241,9 @@ class SourceConverter {
       'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage', 'check',
       'shiftStance', 'refocus', 'hostOwned', 'hostRollAction', 'deferSourceUse', 'followUpAction', 'chatDamage', 'portions', 'layerRoll', 'selectedAmount',
       // Task G3e: the sheet action's own effect end, effect toggle and the Blood host-capability flag.
-      'endEffect', 'toggleEffect', 'bloodAutomation']
+      'endEffect', 'toggleEffect', 'bloodAutomation',
+      // Task G3b2: chat benefits and their invitation fields.
+      'chatBenefits', 'allowSourceOwner', 'chatBenefitLimit', 'excludeSourceActor']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -1248,7 +1262,9 @@ class SourceConverter {
           'exclusiveRollGroup', 'repeatable', 'spendHopeAmount', 'choices', 'tokenGain', 'endEffect', 'keepItem',
           'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'check', 'advanceEffect', 'followUpAction', 'chatDamage',
           // Task G3e: Fear a trigger gives or removes and the Blood host-capability flag.
-          'giveFear', 'removeFear', 'bloodAutomation'];
+          'giveFear', 'removeFear', 'bloodAutomation',
+          // Task G3b2: chat benefits and their invitation fields.
+          'chatBenefits', 'allowSourceOwner', 'chatBenefitLimit', 'excludeSourceActor'];
     // A host-owned action's sendRoll is rolled by v1's host instead of the sheet (task G2c, `hostSendRoll`).
     const hostSent = kind === 'action' && isObject(value) && value.hostOwned === true && value.actionRoll === undefined;
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
@@ -1738,8 +1754,134 @@ class SourceConverter {
       rule.steps.push({ type: 'consumeItem', amount: 1 });
     if (gates.length) rule.condition = formula(gates.map(gate => `(${gate})`).join(' && '));
     if (kind !== 'option' && (input.followUpAction !== undefined || input.chatDamage !== undefined)) this.chatFollowUp(input, path, kind, rule);
+    if (kind !== 'option') this.chatInvite(input, path, rule);
     if (kind === 'option' && !active) this.optionConsequences(input, path, rule, legacyId);
     return rule;
+  }
+
+  /**
+   * v1 `chatBenefits` (task G3b2): v1's host attaches the benefits to the report of an action it runs or of a roll trigger
+   * (`actionBenefits` on the chat message), and other characters claim one from the chat. Each benefit becomes a claim rule of
+   * the source, which the rule's `invite` names; `allowSourceOwner`, `chatBenefitLimit` and `excludeSourceActor` become the
+   * invitation's fields.
+   */
+  private chatInvite(input: LegacyObject, path: string, rule: Rule): void {
+    if (input.chatBenefits === undefined) {
+      for (const field of ['allowSourceOwner', 'chatBenefitLimit'])
+        if (input[field] !== undefined) reject(pointer(path, field), 'v1-ambiguous', `v1 reads ${field} only beside chatBenefits; remove it`);
+      // v1's Splendor workflow also reads excludeSourceActor of a target action (task K3).
+      if (input.excludeSourceActor !== undefined)
+        reject(`${path}/excludeSourceActor`, 'v1-unsupported', 'excludeSourceActor of an action without chatBenefits belongs to the Splendor workflow; no lossless conversion is defined');
+      return;
+    }
+    const at = `${path}/chatBenefits`;
+    // v1's host attaches the benefits of an action roll to the roll's own chat card; v2 invites from the run's report, which the
+    // run posts once the roll is in chat (a documented difference of placement).
+    if (rule.presentation?.noReport)
+      reject(at, 'v1-ambiguous', 'v1 offers the benefits on the chat card of the roll its host makes for this rule, which has no report to carry an invitation');
+    const benefits = array(input.chatBenefits, at);
+    const claims = benefits.map((benefit, i) => this.chatBenefit(benefit, `${at}/${i}`, `${rule.id}-claim`));
+    this.extraRules.push(...claims);
+    const invite: NonNullable<Rule['invite']> = { rules: claims.map(claim => claim.id) };
+    if (input.allowSourceOwner !== undefined && flag(input.allowSourceOwner, `${path}/allowSourceOwner`)) invite.allowSourceOwner = true;
+    if (input.chatBenefitLimit !== undefined) {
+      const limit = numeric(input.chatBenefitLimit, `${path}/chatBenefitLimit`);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100)
+        reject(`${path}/chatBenefitLimit`, 'v1-bounds', 'chatBenefitLimit must be a whole number from 1 to 100');
+      invite.maxClaims = limit;
+    }
+    if (input.excludeSourceActor !== undefined && flag(input.excludeSourceActor, `${path}/excludeSourceActor`)) invite.excludeSourceActor = true;
+    if (invite.rules.length > 20) reject(at, 'v1-bounds', 'A report offers at most 20 benefits');
+    rule.invite = invite;
+  }
+
+  /**
+   * v1 `Automation.actionBenefits` (task G3b2): benefits a class feature adds to the report of another source's action, keyed by that
+   * source's tag (`feat:Rally`). v1's host reads them from the character's features only. Each becomes a claim rule invited by that
+   * tag (`trigger.invitedBy`).
+   */
+  private actionBenefits(value: unknown, path: string): void {
+    if (this.category !== 'classes' || this.effectContext)
+      reject(path, 'v1-ambiguous', "v1's host reads actionBenefits only from the character's class features; remove it");
+    for (const [key, list] of Object.entries(object(value, path))) {
+      const at = pointer(path, key);
+      if (!/^(feat|card|weapon|armor|item):.+$/.test(key) || key.length > 300)
+        reject(at, 'v1-reference', 'actionBenefits must be keyed by a source tag such as feat:<name>');
+      const prefix = `claim-${key.replace(/[^A-Za-z0-9_-]/g, '-')}`.slice(0, 100);
+      array(list, at).forEach((benefit, i) => {
+        const claim = this.chatBenefit(benefit, `${at}/${i}`, prefix);
+        if (claim.trigger.type === 'claim') claim.trigger.invitedBy = key;
+        this.extraRules.push(claim);
+      });
+    }
+  }
+
+  /**
+   * One v1 `ChatBenefit` as a claim rule: the claimant pays its `cost` and the host applies its `steps` (host effect stacking) and
+   * reports its `report` line, titled by the benefit's label. `transferStress` (task G3c) and `featureAction` stay unconverted.
+   */
+  private chatBenefit(value: unknown, path: string, prefix: string): Rule {
+    const input = object(value, path, ['id', 'label', 'texts', 'cost', 'steps', 'report', 'exclusiveClaim', 'sourceOnly']);
+    const id = `${prefix}-${identifier(input.id, `${path}/id`)}`;
+    if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its claim namespace in v2');
+    if (this.ids.has(id)) reject(`${path}/id`, 'v1-ambiguous', `The claim rule "${id}" collides with another rule`);
+    this.ids.add(id);
+    const trigger: Extract<Trigger, { type: 'claim' }> = { type: 'claim' };
+    if (input.exclusiveClaim !== undefined && flag(input.exclusiveClaim, `${path}/exclusiveClaim`)) trigger.exclusive = true;
+    if (input.sourceOnly !== undefined && flag(input.sourceOnly, `${path}/sourceOnly`)) trigger.sourceOnly = true;
+    const rule: Rule = { id, label: text(input.label, `${path}/label`), trigger, steps: [] };
+    if (input.texts !== undefined) rule.texts = texts(input.texts, `${path}/texts`);
+    const costs = input.cost === undefined ? [] : Object.entries(object(input.cost, `${path}/cost`));
+    for (const [key, value] of costs) {
+      const resource = this.resource(key, pointer(`${path}/cost`, key), true);
+      if (!('track' in resource)) reject(pointer(`${path}/cost`, key), 'v1-unsupported', 'A claim pays only from the claimant\x27s core tracks');
+      const amount = this.amount(value, pointer(`${path}/cost`, key));
+      if (typeof amount === 'number' && amount < 0) reject(pointer(`${path}/cost`, key), 'v1-cost', 'Costs cannot be negative');
+      rule.steps.push({ type: 'spend', resource, amount });
+    }
+    const hostRun = this.hostRun;
+    // v1's host applies a claimed benefit's steps (applyFeatureSteps): host effect stacking.
+    this.hostRun = true;
+    const steps = input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`);
+    this.hostRun = hostRun;
+    walkV2(steps, step => {
+      if ((step.type === 'change' || step.type === 'spend') && !('track' in step.resource))
+        reject(`${path}/steps`, 'v1-unsupported', 'A claim changes only the claimant\x27s core tracks');
+    });
+    // v1 refuses a paid claim that would clear HP when no HP can be recovered, before it pays ("There is no recoverable HP to clear.
+    // No Stress was marked."). The first step clears the HP first, so a run that cleared nothing fails before the spends; the
+    // order of two different tracks changes nothing else.
+    const clearsHp = (step: Step) => step.type === 'change' && step.operation === 'clear' && 'track' in step.resource && step.resource.track === 'hp';
+    let walked = false;
+    walkV2(steps, step => { walked ||= clearsHp(step); });
+    if (rule.steps.length && walked) {
+      const first = steps[0];
+      if (!first || !clearsHp(first) || first.type !== 'change' || typeof first.amount !== 'number' || first.amount < 1
+          || rule.steps.some(step => step.type === 'spend' && 'track' in step.resource && step.resource.track === 'hp'))
+        reject(`${path}/cost`, 'v1-ambiguous', 'v1 refuses a paid claim that clears HP when no HP can be recovered, before it pays; v2 checks it only when the benefit first clears a fixed amount of HP and pays no HP');
+      rule.steps.unshift({ ...first, as: 'claimedHp' },
+        { type: 'require', when: formula('results.claimedHp > 0'), unavailable: 'There is no recoverable HP to clear. No Stress was marked.' });
+      steps.shift();
+    }
+    rule.steps.push(...steps);
+    if (input.report !== undefined) {
+      const report = object(input.report, `${path}/report`, ['text']);
+      rule.steps.push({ type: 'report', text: text(report.text, `${path}/report/text`, true) });
+    }
+    return rule;
+  }
+
+  /**
+   * v1 keeps an effect a claim applies (source key "" on the claimant) apart from the same effect the source's own actions apply
+   * (their source key), while v2 stacks both by the source instance: an effect reachable by both paths is not converted (D2-b).
+   */
+  private claimStacking(rules: readonly Rule[], path: string): void {
+    const keys = (claim: boolean) => new Set(rules.filter(rule => (rule.trigger.type === 'claim') === claim)
+      .flatMap(rule => { const found: string[] = []; walkV2(rule.steps, step => { if (step.type === 'applyEffect') found.push(step.effect.key); }); return found; }));
+    const claimed = keys(true);
+    const own = [...keys(false)].find(key => claimed.has(key));
+    if (own !== undefined)
+      reject(path, 'v1-host-stacking', `v1 keeps the effect "${own}" a benefit applies apart from the one the source's own actions apply, which v2 stacks together; it is not converted`);
   }
 
   /**

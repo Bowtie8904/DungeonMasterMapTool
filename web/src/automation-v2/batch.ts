@@ -34,11 +34,18 @@ export interface AutomationBatch {
    * authorizes each run's posted-roll changes by that run's own source and rule. Absent: the batch is one run of `source`/`rule`.
    */
   runs?: { source: string; rule: string; operations: number; label?: string }[];
+  /**
+   * Task G3b2: the batch claims the benefit `benefit` (an option ID) of the chat report `message` for the acting character. Its
+   * source and rule are that option's claim rule, of the inviting character's source; the host checks the claim and records it.
+   */
+  claim?: { message: { id: string | number; ts: number }; benefit: string };
 }
 
 export interface BatchReport { title: string; lines: string[]; rollSource?: RollSource;
   /** A chat follow-up rule (task G2e): the host resolves it against the batch's runs and attaches it as `actionFollowUp`. */
-  followUp?: { rule: string; source: string } }
+  followUp?: { rule: string; source: string };
+  /** The inviting rule of this report's run (task G3b2): the host attaches its claims as `actionBenefits`. */
+  invite?: { rule: string; source: string } }
 
 /** Limits of a batch report, matching the host. */
 export const MAX_BATCH_REPORTS = 20;
@@ -195,7 +202,8 @@ function batchReports(reports: NonNullable<V2CommitRequest['reports']>, fallback
   return reports.map(report => {
     const lines = report.lines.length > MAX_REPORT_LINES ? [...report.lines.slice(0, MAX_REPORT_LINES - 1), '...'] : report.lines;
     return { title: clip(report.title.trim() || fallback, 240), lines: lines.map(line => clip(line, 1000)),
-      ...report.rollSource && { rollSource: report.rollSource }, ...report.followUp && { followUp: { rule: report.followUp.rule, source: report.followUp.source } } };
+      ...report.rollSource && { rollSource: report.rollSource }, ...report.followUp && { followUp: { rule: report.followUp.rule, source: report.followUp.source } },
+      ...report.invite && { invite: { rule: report.invite.rule, source: report.invite.source } } };
   });
 }
 
@@ -231,6 +239,7 @@ export function buildRequestBatch(request: V2CommitRequest, actors: Readonly<Rec
       ...run.label.trim() && { label: clip(run.label.trim(), 240) } }));
   }
   if (request.reports) batch.reports = batchReports(request.reports, label);
+  if (request.claim) batch.claim = { message: { id: request.claim.message.id, ts: request.claim.message.ts }, benefit: request.claim.benefit };
   batch.requestId = requestId();
   return batch;
 }
@@ -320,7 +329,8 @@ async function responseError(response: Response): Promise<AutomationBatchError> 
  * host must record (G2b).
  */
 export async function commitBatch(batch: AutomationBatch, transport: Transport = hostFetch): Promise<BatchCommitResponse | undefined> {
-  if (batch.operations.length === 0 && !batch.roll) return undefined;
+  // A claim, and a report whose invitation the host attaches (task G3b2), go to the host even without operations.
+  if (batch.operations.length === 0 && !batch.roll && !batch.claim && !batch.reports?.some(report => report.invite)) return undefined;
   const response = await transport('/api/automation/batch', {
     method: 'POST',
     credentials: 'same-origin',

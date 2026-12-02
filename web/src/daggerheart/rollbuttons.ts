@@ -281,12 +281,16 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
         if (!sheet) continue;
         for (const benefit of claims.options) {
           if (benefit.sourceOnly && actorId !== m.actorId) continue;
-          if ((benefit.sourceOnly || benefit.cost || benefit.steps.some(step => step.effect?.requiresSourceEffect))
+          // Task G3b2: a v2 option is a claim rule of the inviting character's source, which this sheet runs for its character.
+          const v2 = benefit.source !== undefined && benefit.rule !== undefined;
+          const claim = v2 ? await sheet.bus.v2Claim?.({ id: m.id, ts: m.ts, claims }, benefit.id) : undefined;
+          if (v2 && !claim) continue;
+          if (!v2 && (benefit.sourceOnly || benefit.cost || benefit.steps.some(step => step.effect?.requiresSourceEffect))
               && !host.supportsBloodAutomation?.()) continue;
-          if ((benefit.transferStress || benefit.steps.some(step => step.effect?.rest)) && !host.supportsDomainCardAutomation?.()) continue;
+          if (!v2 && (benefit.transferStress || benefit.steps.some(step => step.effect?.rest)) && !host.supportsDomainCardAutomation?.()) continue;
           const button = el('button', { type: 'button', class: 'small' },
             actionButtonText(benefit.texts?.chatButton, benefit.label, { source: sheet.character.name, label: benefit.label, actor: sheet.character.name }, ''));
-          const blocker = actionBlocker(sheet.character, '', {}, { id: benefit.id, label: benefit.label, cost: benefit.cost });
+          const blocker = claim ? claim.blocker : actionBlocker(sheet.character, '', {}, { id: benefit.id, label: benefit.label, cost: benefit.cost });
           button.disabled = pending || !!blocker;
           if (blocker) button.title = blocker;
           button.addEventListener('click', async () => {
@@ -294,6 +298,14 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
             pending = true;
             buttons.forEach(b => { b.disabled = true; });
             try {
+              if (claim) {
+                await sheet.save.flush?.();
+                const outcome = await claim.run();
+                if (outcome.message) host.toast(outcome.message);
+                if (!outcome.claimed) return;
+                if (!claims.claimedBy.includes(host.playerId!)) claims.claimedBy.push(host.playerId!);
+                return;
+              }
               let amount: number | undefined;
               if (benefit.transferStress) {
                 amount = await chooseStressTransfer(Math.min(sheet.character.stress.on, claims.stressCapacity ?? 0));

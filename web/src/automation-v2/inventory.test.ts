@@ -230,8 +230,8 @@ describe('v1 inventory vocabulary', () => {
     expect(INVENTORY['ActionDef.costConditions'].note).toMatch(/D2/);
     expect(everyMapping.filter(([key, mapping]) => mapping.convertedBy && !key.startsWith('ActionDef.')
       && !key.startsWith('RollOption.') && !key.startsWith('RollTrigger.') && !key.startsWith('Automation.') && !key.startsWith('EffectDef.')
-      // Task G3a converted the prepared-bonus modifier and the effect-bound resource.
-      && key !== 'Modifier.consume' && key !== 'ResourceDef.whileEffect')).toEqual([]);
+      // Task G3a converted the prepared-bonus modifier and the effect-bound resource; G3b2 the chat benefits.
+      && key !== 'Modifier.consume' && key !== 'ResourceDef.whileEffect' && !key.startsWith('ChatBenefit.'))).toEqual([]);
     expect(['RollOption.costConditions', 'RollOption.chatOnly', 'RollTrigger.chatOnly']
       .filter(key => OVERRIDES[key].convertedBy !== 'D')).toEqual([]);
     for (const key of ['RestBenefit.costConditions'])

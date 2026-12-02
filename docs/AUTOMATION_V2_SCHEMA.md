@@ -683,6 +683,59 @@ pending-effect attack damage converts to it (the first damage action of the firs
   cast is `requestAmount` + `requestRoll {record: {tokens: results.amount}}` + `spend` and the damage trigger a `requestChatRoll` of
   `event.roll.recorded.tokens` d10. Unleash Chaos is also held by `session` resources (L2).
 
+### Chat claims (G3b2)
+
+**Data.** A rule's `invite: {rules, allowSourceOwner?, maxClaims?, excludeSourceActor?}` names claim rules of the same source
+(`rules`: up to 20 IDs, may be empty) that other characters claim from the rule's chat report. Only an action or after-roll rule
+with a report may invite (validation code `context`; `reference` for an unknown rule or one that is not a claim). A claim rule has
+`trigger: {type: "claim", exclusive?, sourceOnly?, invitedBy?}` and a label. `exclusive`: the first claim of the report closes every
+other one (v1 `exclusiveClaim`); `sourceOnly`: only the character whose rule posted the report may claim it, and the report then
+offers it to that character (v1 `sourceOnly`); `invitedBy` (an exact source tag such as `feat:Rally`) offers the rule on the
+reports of that source of the same character (v1 `Automation.actionBenefits`). A claim rule runs for the claimant: it may use only
+`spend`, `change`, `applyEffect`, `removeEffect`, `report`, `roll`, `let`, `branch`, `forEach`, `call`, `require`,
+`requestAmount` and `choose`, its `spend`/`change` steps change core tracks only, and no step names a `target` (code `context`,
+checked again by the runtime). So a claim never writes the source's counters, state, pools or the posted roll.
+
+**Invitation.** The sheet adds `invite: {rule, source}` to the inviting run's report (`V2Report`, the batch's `reports[]`): the rule
+that invites and the run's source instance key. The host resolves it against that run through the source's v2 automation (P4) and
+rejects a report whose run rule declares no invitation (400). It attaches v1's `actionBenefits` wire shape to that report's chat
+message with v1's eligibility (`attachActionBenefits`): `options: [{id, label, texts?, exclusiveClaim?, sourceOnly?, steps: [],
+source, rule}]` (the option ID is the claim rule ID), `allowSourceOwner`, `maxClaims`, `excludeSourceActor`, `actorIds`,
+`claimedBy: []`, `sessionId`, plus `sources: {<source key>: {name, kind, category, automation: {rules}}}` with the offered claim
+rules, which the claimant's sheet runs. It then offers the claim rules other class features of the character invite by the
+inviting source's tag. v1's host path offers a v2 feature's `invitedBy` claim rules on v1 action reports too (`actionBenefits`,
+read through `SourceAutomation`), so a v2 Maestro works with a v1 Rally. A report with an invitation is committed even without
+operations (`needsCommit`, `commitBatch`).
+
+**Claim.** A v2 option's button runs `bus.v2Claim(message, option)` on the claimant's sheet (`v2Claim` in `v2-sheet.ts`): it
+validates the report's source automation, runs the claim rule with the claimant as actor (the foreign source is an inactive source
+of the run; its blocker disables the button like v1's `actionBlocker`), titles the report with the rule's label (or
+`texts.reportTitle`) and commits with `claim: {message: {id, ts}, benefit}`. The batch's `source` and `rule` are the option's, its
+one declared source is the inviting character's with `expected: null`, and it has no `runs` or `roll`. The host checks, in v1's
+order and with v1's messages (409): the report is from this session and offers benefits, the claimant is eligible, its player has
+not claimed one, `maxClaims`, `excludeSourceActor`, the option, `sourceOnly`, an exclusive claim; then that the option is a v2
+claim rule the batch runs, of a source still on the inviting character's sheet (P4). The claim's operations may change only the
+claimant's own tracks and effects (403 otherwise); an applied effect names the inviting character as `sourceActorId` and the
+source's key and name. A claim that leaves the claimant's sheet unchanged is refused as v1 refuses it ("No benefit available").
+`claimedBy` is written to the report in the same store transaction as the sheets and broadcast as a chat (or roll) update. v1's
+claim request refuses a v2 option.
+
+**Conversion.** Each v1 `ChatBenefit` becomes a claim rule `<inviting rule>-claim-<id>` (`claim-<source tag>-<id>` for
+`actionBenefits`): `cost` becomes `spend` steps of core tracks, `steps` convert with host effect stacking (`replaceSource` unless
+`unique`), `report.text` a final `report` step, `texts` the rule's texts. The action or roll trigger with `chatBenefits` gets
+`invite`, with `allowSourceOwner`, `chatBenefitLimit` (`maxClaims`) and `excludeSourceActor`. Rejected: benefits of an action roll
+(v1 offers them on the roll's card), of a rule without a report, a paid claim that clears HP (v1 refuses it before paying when no
+HP can be recovered), custom resources, `actionBenefits` outside class features, and an effect that both a claim rule and another
+rule of the source apply (v1 keeps them apart: carried item D2-b). `transferStress` (G3c) and `featureAction` stay unconverted.
+
+**Differences from v1.** The claim's chat report and its lines follow the v2 runtime's wording; a claimed effect's `source` is the
+source's name, not the benefit's label; the host refuses a claim with 409 where v1 answered 400. As v1, an inviting report without
+other lines says "Used <label>." The sheet and the host check the same limits; the host is authoritative.
+
+**Wire and compatibility.** Additive: `invite` is a new optional report field and `claim` a new optional batch field (an older host
+rejects both with its error), `sources`, `source` and `rule` are new optional fields of `actionBenefits` (an older client shows a
+v2 option's button, whose v1 claim the host refuses). `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
+
 ### Persisted automation state
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,

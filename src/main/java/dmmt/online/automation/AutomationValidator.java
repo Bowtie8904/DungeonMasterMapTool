@@ -41,6 +41,9 @@ final class AutomationValidator {
             + "no claims, section or presentation) whose steps are all rollReward";
     private static final Set<String> TRAITS = Set.of("Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge");
     private static final Set<String> PASSIVE_STEPS = union(PASSIVE_ONLY, Set.of("grant", "let", "branch", "forEach", "call"));
+    /** Steps a claim rule may run (task G3b2): only the claimant's own tracks and effects change. */
+    public static final Set<String> CLAIM_STEPS = Set.of("spend", "change", "applyEffect", "removeEffect", "report", "roll", "let",
+            "branch", "forEach", "call", "require", "requestAmount", "choose");
     private static final Set<String> BEFORE_ROLL_DICE = Set.of("advantage", "disadvantage", "ignoreDisadvantage",
             "advantageDie", "disadvantageDie", "replaceDie");
     private static final Set<String> AFTER_ROLL_DICE = Set.of("bonus", "swap", "reroll", "repeat");
@@ -245,7 +248,7 @@ final class AutomationValidator {
     private static boolean userInvoked(JsonNode trigger) {
         String type = type(trigger);
         String activation = text(trigger, "activation");
-        return "action".equals(type)
+        return "action".equals(type) || "claim".equals(type)
                 || "roll".equals(type) && !"automatic".equals(activation)
                 || "event".equals(type) && present(trigger, "activation") && !"automatic".equals(activation);
     }
@@ -478,6 +481,7 @@ final class AutomationValidator {
         if (present(presentation, "optionDice")) dice(presentation.get("optionDice"), path + "/presentation/optionDice", context);
         texts(rule.get("texts"), path + "/texts");
         if (present(rule, "followUp")) followUp(rule, path, context);
+        if (present(rule, "invite")) invite(rule, path, context);
         if (present(rule, "condition")) value(rule.get("condition"), path + "/condition", context, BOOLEAN);
         // Task F4: roll reward bonuses fold into the roll's one reward claim, so their rule is never run as a trigger.
         List<JsonNode> ruleSteps = list(rule, "steps");
@@ -509,6 +513,28 @@ final class AutomationValidator {
         String visibility = present(targetTrigger, "visibility") ? text(targetTrigger, "visibility") : "sheet";
         if (!"action".equals(type(targetTrigger)) || "sheet".equals(visibility))
             throw reject(at, "reference", "Rule \"" + id + "\" must be an action rule offered in the chat (visibility \"chat\" or \"both\")");
+    }
+
+    /**
+     * Chat claims (task G3b2): a rule that posts a chat report (an action or an after-roll rule, with a report) invites claim rules
+     * of the same source, which other characters claim from that report.
+     */
+    private static void invite(JsonNode rule, String path, Context context) {
+        String at = path + "/invite";
+        JsonNode trigger = rule.get("trigger");
+        if (!"action".equals(type(trigger)) && !("roll".equals(type(trigger)) && "after".equals(text(trigger, "phase"))))
+            throw reject(at, "context", "An invitation belongs to the chat report of an action or an after-roll rule");
+        if (Js.truthy(rule.path("presentation").get("noReport")))
+            throw reject(at, "context", "A rule without a report has no chat report to carry its invitation");
+        List<JsonNode> ids = list(rule.get("invite"), "rules");
+        for (int i = 0; i < ids.size(); i++) {
+            String id = ids.get(i).textValue();
+            JsonNode target = (context.rules() == null ? List.<JsonNode>of() : context.rules()).stream()
+                    .filter(candidate -> id.equals(text(candidate, "id"))).findFirst().orElse(null);
+            if (target == null) throw reject(at + "/rules/" + i, "reference", "Unknown rule \"" + id + "\"");
+            if (!"claim".equals(type(target.get("trigger"))))
+                throw reject(at + "/rules/" + i, "reference", "Rule \"" + id + "\" must be a claim rule");
+        }
     }
 
     /** Mirrors {@code validateTexts} in web/src/daggerheart/texts.ts; the first problem is reported. */
@@ -697,6 +723,14 @@ final class AutomationValidator {
         if (trigger == null) return;
         String triggerType = type(trigger);
         String phase = text(trigger, "phase");
+        if ("claim".equals(triggerType)) {
+            // Task G3b2: the claimant runs the rule, so it may change only the claimant's own tracks and effects.
+            if (!CLAIM_STEPS.contains(type)) throw reject(path, "context", type + " cannot run in a claim rule");
+            if (("spend".equals(type) || "change".equals(type)) && !step.path("resource").has("track"))
+                throw reject(path + "/resource", "context", "A claim rule changes only the claimant's core tracks");
+            if (("change".equals(type) || "applyEffect".equals(type) || "removeEffect".equals(type)) && present(step, "target"))
+                throw reject(path + "/target", "context", "A claim rule changes only the claimant");
+        }
         boolean passive = "passive".equals(triggerType);
         if (PASSIVE_ONLY.contains(type) && !passive) throw reject(path, "context", type + " requires a passive rule");
         if ("grant".equals(type) && "source".equals(text(step, "lifetime")) != passive)

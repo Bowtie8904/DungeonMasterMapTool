@@ -76,7 +76,27 @@ export type Trigger =
        */
       repeatable?: true; group?: string; groupScope?: 'source' | 'actor' }
   | { type: 'event'; event: TriggerEvent; activation?: Activation; defaultOn?: boolean }
-  | { type: 'watch'; condition: Expression; edge: 'enter' | 'exit' };
+  | { type: 'watch'; condition: Expression; edge: 'enter' | 'exit' }
+  /**
+   * A chat claim (task G3b2, v1 `ChatBenefit`): another character claims it from the chat report of a rule that invites it
+   * (`Rule.invite`), and the claimant's sheet runs it for the claimant. `exclusive`: the first claim of the report closes every
+   * other one (v1 `exclusiveClaim`); `sourceOnly`: only the character whose rule posted the report may claim it (v1 `sourceOnly`).
+   * `invitedBy` (an exact source tag such as `feat:Rally`, v1 `Automation.actionBenefits`) also offers the rule on the reports of
+   * that other source of the same character.
+   */
+  | { type: 'claim'; exclusive?: true; sourceOnly?: true; invitedBy?: string };
+
+/**
+ * The claims a rule's chat report offers (task G3b2, v1 `chatBenefits`): `rules` names claim rules of the same source, in order.
+ * `allowSourceOwner` lets the player of the character who used the rule claim with their other characters (and that character
+ * itself), `maxClaims` caps the number of claims, and `excludeSourceActor` keeps that character from claiming.
+ */
+export interface Invite {
+  rules: string[];
+  allowSourceOwner?: true;
+  maxClaims?: number;
+  excludeSourceActor?: true;
+}
 
 export interface RulePresentation {
   hidden?: boolean;
@@ -111,6 +131,8 @@ export interface Rule {
    * `followUpAction` and `chatDamage`): the host attaches it to the report as `actionFollowUp`, and the button runs that rule.
    */
   followUp?: string;
+  /** Claims the rule's chat report offers to other characters (task G3b2): the host attaches them as v1's `actionBenefits`. */
+  invite?: Invite;
   steps: Step[];
 }
 

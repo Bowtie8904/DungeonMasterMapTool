@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 497 fields in 20 interfaces; 401 primitive, 83 handler, 13 core; 244 convert today, 253 do not (owners: G3, H, I, J, K, L, L2, Q).
+Totals: 497 fields in 20 interfaces; 401 primitive, 83 handler, 13 core; 255 convert today, 242 do not (owners: G3, H, I, J, K, L, L2, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -117,16 +117,16 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 
 | Field | Maps to | v2 target | Owner | Converts | Note |
 |---|---|---|---|---|---|
-| `texts` | primitive | rule.texts | G3 | no |  |
-| `cost` | primitive | step:spend | G3 | no |  |
-| `sourceOnly` | primitive | rule.condition + expr:source | G3 | no | Restricts the claim to the source actor. |
-| `report` | primitive | step:report | G3 | no |  |
-| `transferStress` | primitive | step:selectTargets + step:change | G3 | no | Host-validated exclusive paired-sheet Stress transaction. |
-| `id` | primitive | rule.id | G3 | no |  |
-| `label` | primitive | rule.label | G3 | no |  |
-| `steps` | primitive | rule.steps | G3 | no |  |
-| `featureAction` | primitive | rule.id + expr:source | G3 | no | Source tag featureAction:&lt;key&gt;:&lt;id&gt;; becomes the originating rule reference. |
-| `exclusiveClaim` | primitive | step:selectTargets + step:change | G3 | no | Only one claimant per invitation; host validates the claim. |
+| `texts` | primitive | rule.texts | A2 (converted in G3) | yes | The claim rule's texts: chatButton words the claim button, reportTitle the claim report. |
+| `cost` | primitive | trigger:claim + step:spend | A2 (converted in G3) | yes | The claimant pays it from their core tracks before the steps. A paid claim that clears HP rejects (v1 refuses it before paying when no HP can be recovered). |
+| `sourceOnly` | primitive | trigger:claim | A2 (converted in G3) | yes | trigger.sourceOnly: only the character whose rule posted the report may claim it (the host checks it, as v1). |
+| `report` | primitive | step:report | A2 (converted in G3) | yes | Its text is a report step after the benefit's steps. |
+| `transferStress` | primitive | step:selectTargets + step:change | G3 | no | Host-validated exclusive paired-sheet Stress transaction. Blocked on G3c (cross-actor transfers): a claim rule changes only the claimant (G3b2), and the transfer also marks the source character's Stress and gains its Hope. |
+| `id` | primitive | rule.id | A2 (converted in G3) | yes | The claim rule ID &lt;inviting rule&gt;-claim-&lt;id&gt; (actionBenefits: claim-&lt;source tag&gt;-&lt;id&gt;), which is also the chat option ID. |
+| `label` | primitive | rule.label | A2 (converted in G3) | yes | The claim button and report title. |
+| `steps` | primitive | trigger:claim + rule.steps | A2 (converted in G3) | yes | Run by the claimant's sheet for the claimant (host effect stacking: replaceSource unless unique). An effect the source's own rules also apply rejects (v1 keeps the two apart). |
+| `featureAction` | primitive | rule.id + expr:source | G3 | no | Source tag featureAction:&lt;key&gt;:&lt;id&gt;; becomes the originating rule reference. Its only catalog user (Cannonball) opens the action of an effect-granted feature (EffectDef.features, I) inside a druid Beastform (J1), so G3b2 left it unconverted. |
+| `exclusiveClaim` | primitive | trigger:claim | A2 (converted in G3) | yes | trigger.exclusive: the first claim of the report closes the others; the host checks it with the claims (G3b2). |
 
 ## Step
 
@@ -224,8 +224,8 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `requiresEffect` | primitive | rule.condition + expr:hasEffect | A2 (converted in D2) | yes | Sheet action: disabled with "Required effect is not active". Roll option and trigger: v1 filters the row out, so it stays a condition. Where v1 only checks this in actionBlocker the row is shown disabled with its message, so the converter emits a leading `require` step (in actionBlocker order, before uses and costs); where v1 filters the row out it stays a rule condition and the row is hidden. Delivered by D2-a. |
 | `damage` | primitive | step:requestDamage | A2 (converted in D2) | yes | A sheet action opens the damage dialog of a feature weapon built from {dice, fixed, extraDice, type, count: "spellcast"} (literal dice only), titled and sourced like the action, with the cost and blocker of the action enforced inside it. The dialog rolls and posts the damage, so nothing is revealed before the send; the action is charged after the send and v1 logs no report. Only sheet actions convert: v1 opens the damage of a trigger, option or effect action from the chat card, and reads the damage of a source with an attack action roll as the weapon of that attack. |
 | `target` | primitive | step:selectTargets | G3 | no | actor, anyActor, party or allActors targeting. Blocked (G3e): the browser has no snapshots of other characters, so `selectTargets` offers nobody (SCHEMA "Remaining gaps"); v1 resolves the targets on the host, and party/allActors apply to everyone without a prompt, which `selectTargets` cannot (it always asks). Proposed extension: host-resolved target sets for an action (a `targets` source of party, allActors or a chosen ally id list that needs no browser snapshot) plus a `selectTargets` mode that offers identities only; K's host-linked actor data covers the snapshot half. |
-| `chatBenefits` | primitive | trigger:action + step:selectTargets | G3 | no | Chat-claimed benefits. |
-| `allowSourceOwner` | primitive | step:selectTargets | G3 | no | Reassigned from G2 by G2e: it only parameterizes who may claim chatBenefits (G3b, chat benefits). |
+| `chatBenefits` | primitive | rule.invite + trigger:claim | A2 (converted in G3) | yes | Delivered by G3b2: each benefit becomes a claim rule of the source that the action's or roll trigger's rule invites (rule.invite). The host attaches v1's actionBenefits to the run's report, and another character's claim is a batch the host checks (eligibility, one claim per player, exclusive and maxClaims) and records in the same transaction. Not on an action roll (v1 offers those on the roll card) or a rule without a report. |
+| `allowSourceOwner` | primitive | rule.invite | A2 (converted in G3) | yes | Delivered by G3b2: invite.allowSourceOwner (read only beside chatBenefits, as v1). |
 | `transferHope` | primitive | step:selectTargets + step:requestAmount + step:change | G3 | no | Ask for an ally and a positive amount. |
 | `distributeHope` | primitive | step:selectTargets + step:requestAmount + step:change | G3 | no | Host-validated allocation of 1 to N Hope among PCs. |
 | `check` | primitive | step:roll + step:branch + step:change | A2 | yes | Delivered by F3: a host-rolled single die, then the steps (success), a gain, or a marked track (unless). Effect-applying steps, and a roll option's check (v1 never reads it), are documented below. |
@@ -323,6 +323,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `hopeDice` | primitive | step:requestAmount + step:requestChatRoll + step:spend | A2 (converted in D2) | yes | (Inherited override.) Documented no-op delivered by D2: only the sheet action button reads hopeDice (no blocker or option path does), so v1 ignores it on a roll option. |
 | `damage` | primitive | step:requestDamage | A2 (converted in G2) | yes | (Inherited override.) Documented no-op delivered by G2e: neither v1's sheet (availableRollOptions, actionBlocker, commitRollOptions, the chat card) nor its host (hostOptions, damage option checks) reads a roll option's damage, so the conversion only checks its shape and adds no step. |
 | `sendRoll` | primitive | step:requestChatRoll | A2 (converted in D2) | yes | (Inherited override.) Delivered by D2 as a documented no-op: neither the sheet nor the host reads a roll option's sendRoll (the host resolves sendRoll only from sheet actions and roll triggers). v1 only reads it in actionBlocker, which disables the row with "Requires a positive Spellcast trait to roll dice" while dice using @spellcast have no positive Spellcast value; that converts to a leading `require` step. |
+| `chatBenefits` | primitive | rule.invite + trigger:claim | G3 | no | (Inherited override.) v1 offers chat benefits only from an action report or a roll trigger and never reads them on a roll option; the converter rejects them there (no maintained catalog uses them). |
+| `allowSourceOwner` | primitive | rule.invite | G3 | no | (Inherited override.) v1 offers chat benefits only from an action report or a roll trigger and never reads them on a roll option; the converter rejects them there (no maintained catalog uses them). |
 
 ## RollTrigger
 
@@ -434,7 +436,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `grantsFeatures` | handler | handler:party-grant | K | no |  |
 | `groupGrantedFeatures` | handler | handler:party-grant | K | no |  |
 | `usesOverrides` | primitive | resource.max + expr:state | G3 | no | Cross-source use maxima modify host-persisted source state and must commit atomically; G owns it. |
-| `actionBenefits` | primitive | trigger:action + step:selectTargets | G3 | no | Map from action key to chat benefits (map keys are walked as *). |
+| `actionBenefits` | primitive | trigger:claim | A2 (converted in G3) | yes | Map from action key to chat benefits (map keys are walked as *). Delivered by G3b2: each benefit becomes a claim rule with trigger.invitedBy set to the key (a source tag such as feat:Rally); the host offers it on the reports of that source of the same character, read from the character's class features as v1 does. Only on class features. |
 | `deathMove` | primitive | step:deathMove | L2 | no | Death-state resolution stays code-owned (core:death-resolution). |
 | `restReroll` | primitive | trigger:event + event:rest.move + step:rollOutcome | L2 | no | Reroll a downtime die and keep the higher result. |
 | `rest` | primitive | step:restConfig + trigger:event + event:rest.started + event:rest.move + event:rest.completed | L2 | no | Rest benefits become rest.started rules; rest.move modifiers become rest.move rules. |
@@ -560,6 +562,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `endEffect` | primitive | step:removeEffect | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `requiresEffect` | primitive | rule.condition + expr:hasEffect | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `damage` | primitive | step:requestDamage | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `chatBenefits` | primitive | rule.invite + trigger:claim | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `allowSourceOwner` | primitive | rule.invite | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `check` | primitive | step:roll + step:branch + step:change | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 
 ## RestMoveModifier

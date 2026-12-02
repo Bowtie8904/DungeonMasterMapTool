@@ -858,8 +858,10 @@ describe('D2 effect stacking follows the v1 path that applies the effect', () =>
       return (step as { effect: { stacking: string } }).effect.stacking;
     };
     expect(stacking(effect('self', {}))).toBe('replaceKey');
-    for (const shape of [{ target: 'allActors' }, { chatBenefits: [] }, { check: {} }])
+    for (const shape of [{ target: 'allActors' }, { check: {} }])
       expect(() => stacking(effect('host', shape))).toThrow(CatalogValidationError);
+    // Task G3b2 converts chatBenefits: v1's host applies the action's own effect, with the host rules.
+    expect(stacking(effect('host', { chatBenefits: [] }))).toBe('replaceSource');
   });
 
   it('replaces a same-named effect from another source for a browser self action, as addEffect does', async () => {

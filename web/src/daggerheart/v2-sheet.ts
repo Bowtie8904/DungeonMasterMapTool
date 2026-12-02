@@ -8,7 +8,8 @@
 import { keptRolls } from '../chat';
 import { confirmDialog, noticeDialog } from '../dialogs';
 import { el } from '../login';
-import type { RollContribution, RollMessage, RollSource } from '../protocol';
+import type { ChatMessage, RollContribution, RollMessage, RollSource } from '../protocol';
+import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { JsonValue, RollContextData, RollData, RollDie } from '../automation-v2/evaluate';
 import { dialogInteractions, unavailableCommit, type DamagePending, type RollGate } from '../automation-v2/interactions';
@@ -19,8 +20,8 @@ import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, isPo
   outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, ruleChatButtonText, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, STATE_FIELD_RULE, stateFieldEdit, type StateFieldView, sourceView,
   rollRewardBonus, type RollRewardBonus, walkSteps, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun, type V2Report } from '../automation-v2/surfaces';
-import type { Automation, Rule, Step } from '../automation-v2/schema';
-import { NESTED_OPTION_TABLE } from '../automation-v2/validate';
+import { CATEGORIES, type Automation, type Category, type Rule, type Step } from '../automation-v2/schema';
+import { NESTED_OPTION_TABLE, validateCatalog } from '../automation-v2/validate';
 import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
 import { formatActionReport, parseActionReport } from './action-summary';
 import { sourceInstances } from './automation-state';
@@ -192,11 +193,16 @@ export function v2RollSource(c: CharacterSheet, source: Pick<RuntimeSource, 'key
 
 /** A run's chat report for this character, with the "ACTION USED" length limit applied as the chat shows it. */
 function chatReport(c: CharacterSheet, report: { title: string; lines: string[] }, rollSource?: RollSource,
-  run?: { source: Pick<RuntimeSource, 'key'>; rule?: Pick<Rule, 'followUp'> }): V2Report {
+  run?: { source: Pick<RuntimeSource, 'key'>; rule?: Pick<Rule, 'followUp' | 'invite' | 'id' | 'label'> }): V2Report {
   const parsed = parseActionReport(formatActionReport({ ...report, character: c.name }));
-  return { title: parsed?.title ?? report.title, lines: parsed?.lines ?? report.lines, ...rollSource && { rollSource },
+  const lines = parsed?.lines ?? report.lines;
+  // v1's host reports an action that offers benefits without other lines as "Used <label>." (task G3b2).
+  const used = run?.rule?.invite && !lines.length && run.rule.label ? [`Used ${run.rule.label}.`] : lines;
+  return { title: parsed?.title ?? report.title, lines: used, ...rollSource && { rollSource },
     // The rule's chat follow-up (task G2e), named with the run's source: the host resolves it against that run.
-    ...run?.rule?.followUp && { followUp: { rule: run.rule.followUp, source: run.source.key } } };
+    ...run?.rule?.followUp && { followUp: { rule: run.rule.followUp, source: run.source.key } },
+    // The claims the rule invites (task G3b2): the host attaches them to the report as `actionBenefits`.
+    ...run?.rule?.invite && run.rule.id && { invite: { rule: run.rule.id, source: run.source.key } } };
 }
 
 /** Logs a run's report, unless the commit callback already posted it with the commit (`commitReports`). */
@@ -376,6 +382,59 @@ export async function v2FollowUp(c: CharacterSheet, opts: V2SheetOptions, source
   const rollSource = v2RollSource(c, source);
   return { text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
     run: () => v2RunAction(c, opts, { sourceKey, ruleId, changed: rule.label ?? source.name, rowLabel: source.name }) };
+}
+
+/** A chat report that offers benefits (task G3b2): its message identity and its `actionBenefits`. */
+export interface V2ClaimMessage { id: string | number; ts: number; claims: NonNullable<ChatMessage['actionBenefits']> }
+
+/** A v2 claim button of a chat report (task G3b2): why it is disabled, and the claim its click runs. */
+export interface V2Claim { blocker?: string;
+  /** Runs and commits the claim; `claimed` once the host recorded it, else a message to show (none when the player cancelled). */
+  run(): Promise<{ claimed: boolean; message?: string }> }
+
+/**
+ * The v2 benefit `optionId` of a chat report, claimed by this sheet's character (task G3b2): the claim rule of the inviting
+ * character's source that the report carries (`actionBenefits.sources`), run for this character. The claimant pays and receives
+ * it; the commit carries the claim, which the host checks (eligibility, one claim per player, exclusive and `maxClaims`) and records
+ * in the same transaction. Undefined when the option is not a v2 claim the report can run.
+ */
+export async function v2Claim(c: CharacterSheet, opts: V2SheetOptions, message: V2ClaimMessage, optionId: string): Promise<V2Claim | undefined> {
+  const option = message.claims.options.find(item => item.id === optionId);
+  const meta = option?.source !== undefined ? message.claims.sources?.[option.source] : undefined;
+  if (!option?.source || !option.rule || !meta) return undefined;
+  const category = (CATEGORIES as readonly string[]).includes(meta.category) ? meta.category as Category : 'classes';
+  try {
+    validateCatalog({ format: 'dmmap-daggerheart', version: 2, category, entries: [{ id: 'source', name: meta.name || 'source', automation: meta.automation as Automation }] });
+  } catch (error) {
+    const reason = error instanceof CatalogValidationError ? error.diagnostics[0]?.message ?? 'invalid automation' : (error as Error).message;
+    return { blocker: `This benefit cannot be claimed: ${reason}`, run: async () => ({ claimed: false, message: `This benefit cannot be claimed: ${reason}` }) };
+  }
+  // The inviting character's source, which this sheet does not hold: it runs only the claim rule, for this character.
+  const source: RuntimeSource = { key: option.source, kind: meta.kind as RuntimeSource['kind'], id: meta.name, name: meta.name, category,
+    automation: meta.automation as Automation, inactive: true };
+  const rule = source.automation.rules.find(item => item.id === option.rule && item.trigger.type === 'claim');
+  if (!rule) return undefined;
+  const label = rule.label ?? meta.name;
+  const withSource = () => [...sheetSources(c).sources.filter(item => item.key !== source.key), source];
+  const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, withSource()), source, rule);
+  return { ...blocker && { blocker }, run: async () => {
+    if (opts.readOnly?.()) return { claimed: false, message: 'This sheet is read-only.' };
+    const sources = withSource();
+    const ctx = context(c, opts, sources);
+    const commit = opts.commit ?? unavailableCommit;
+    const claim = { message: { id: message.id, ts: message.ts }, benefit: option.id };
+    // v1 titles the claim report with the benefit's label (or its reportTitle) and sources it by that label.
+    const rollSource: RollSource = { name: label, text: '', source: '' };
+    const outcome = await runAndCommit({ ...ctx, interactions: interactionsFor(opts, label) }, sources, source, rule, { actor: c.name },
+      request => commit({ ...request, claim }), { confirm: text => confirmDialog(text, label),
+        reports: run => [{ ...chatReport(c, run.report, rollSource), title: rule.texts?.reportTitle ? run.report.title : label }] });
+    if (outcome.status === 'applied') {
+      logReport(c, opts, outcome.request.runs[0].report, rollSource, outcome.request);
+      return { claimed: true };
+    }
+    if (outcome.status === 'notApplied' || outcome.status === 'cancelled') return { claimed: false };
+    return { claimed: false, message: outcome.message };
+  } };
 }
 
 /** A sheet action of a v2 source to run (`v2RunAction`). */

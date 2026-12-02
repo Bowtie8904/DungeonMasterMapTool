@@ -925,6 +925,11 @@ export interface V2CommitRequest {
    * says the roll was sent but its automation costs could not be applied.
    */
   rollSent?: boolean;
+  /**
+   * The request claims a benefit of a chat report for its actor (task G3b2): the report's message and the claimed option (a claim
+   * rule of another character's source). The host checks the claim and records it with the commit.
+   */
+  claim?: { message: { id: string | number; ts: number }; benefit: string };
 }
 
 /** One "ACTION USED" chat report: title and lines, posted for the acting character with an optional chat roll source. */
@@ -933,7 +938,12 @@ export interface V2Report { title: string; lines: string[]; rollSource?: RollSou
    * The rule's chat follow-up (`Rule.followUp`, task G2e) and the source instance of the run that produced this report, which the
    * host resolves against that run and attaches to the posted report as `actionFollowUp`.
    */
-  followUp?: { rule: string; source: string } }
+  followUp?: { rule: string; source: string };
+  /**
+   * The rule that invites claims (`Rule.invite`, task G3b2) and the source instance of the run that produced this report: the host
+   * resolves it against that run and attaches the claims to the posted report as v1's `actionBenefits`.
+   */
+  invite?: { rule: string; source: string } }
 
 /** Applies staged results. Resolves true once applied; false when nothing was applied (the callback informs the user). */
 export type V2Commit = (request: V2CommitRequest) => Promise<boolean>;
@@ -1008,7 +1018,9 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
  * runs that only fold into a roll need no commit.
  */
 export function needsCommit(request: V2CommitRequest): boolean {
-  return request.runs.some(run => run.result.operations.length > 0 || run.roll !== undefined);
+  // A claim is recorded by the host, and an invitation attached by it (task G3b2), even when the run changed nothing.
+  return request.runs.some(run => run.result.operations.length > 0 || run.roll !== undefined) || request.claim !== undefined
+    || !!request.reports?.some(report => report.invite !== undefined);
 }
 
 /** Roll contributions of before-roll operations: one per `rollModifier`, labelled like v1 applied options. */
