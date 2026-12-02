@@ -395,7 +395,11 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
     { format: 'dmmap-daggerheart', version: 1, category: 'weapons', label: 'Weapons', entries: d.weapons },
   ]);
   // v2 sources (the catalog entries R3 rewrote) fold into derived values only once their rows have instance IDs and state.
-  syncAutomationState(c);
+  // A rebuild of an existing sheet (`prev`) leaves the rows without IDs: its caller first carries the IDs of retained rows
+  // (applyTestingBuild's carryInstanceIds) or replaces the sheet (the Mancer), then syncs against the previous sheet's
+  // state and ID sequence. Assigning fresh IDs here would make carried state skip retained rows and let a new row take
+  // an ID whose state belongs to an old one.
+  if (!prev) syncAutomationState(c);
   syncDerived(c);
   return c;
 }

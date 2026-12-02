@@ -57,7 +57,7 @@ export function holdBackReason(file: string, id: string, v1Entry: unknown): stri
 }
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
-/** Archived v1 automation per file, entry ID and source pointer inside the entry (`/automation`, `/features/0/automation`). */
+/** Archived v1 automation per file, entry ID and source key inside the entry (`/automation`, `/features/name=Kick/automation`). */
 export type ArchiveFile = Record<string, Record<string, Json>>;
 export type Archive = Record<string, ArchiveFile>;
 
@@ -125,12 +125,65 @@ function holderAt(entry: Record<string, unknown>, pointer: string): Record<strin
 const hasRules = (automation: unknown) => isObject(automation) && Object.hasOwn(automation, 'rules');
 const canonical = (value: unknown): string => JSON.stringify(value);
 
+const escape = (text: string) => text.replace(/~/g, '~0').replace(/\//g, '~1');
+const unescape = (text: string) => text.replace(/~1/g, '/').replace(/~0/g, '~');
+/** A nested source's stable identity among its siblings: its `_catalogFeatureId`, else its name. */
+const identityOf = (source: unknown): string | undefined => !isObject(source) ? undefined
+  : typeof source._catalogFeatureId === 'string' ? `id=${source._catalogFeatureId}`
+    : typeof source.name === 'string' ? `name=${source.name}` : undefined;
+const matchesIdentity = (source: unknown, identity: string) => identityOf(source) === identity
+  || identity.startsWith('name=') && isObject(source) && source.name === identity.slice(5);
+
+/**
+ * The archive key of a source: its positional pointer inside the entry with each feature/spell index replaced by that
+ * source's stable identity (`/features/name=Strange Patterns/automation`), so reordering or inserting features never
+ * moves a record to another source. Throws when siblings share the identity.
+ */
+function archiveKey(entry: Record<string, unknown>, pointer: string, where: string): string {
+  const parts = pointer.split('/').slice(1);
+  let node: unknown = entry;
+  const out: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if ((parts[i - 1] === 'features' || parts[i - 1] === 'spells') && Array.isArray(node)) {
+      const child = node[Number(part)];
+      const identity = identityOf(child);
+      if (!identity || node.filter(sibling => matchesIdentity(sibling, identity)).length !== 1)
+        throw new Error(`${where}: the source at ${pointer} has no unique name or _catalogFeatureId among its siblings, so the v1 archive cannot key it`);
+      out.push(escape(identity));
+      node = child;
+    } else {
+      out.push(part);
+      node = isObject(node) ? node[part] : undefined;
+    }
+  }
+  return `/${out.join('/')}`;
+}
+
+/** The holder an archive key names, or an error naming the record when no single source matches it. */
+function holderByKey(entry: Record<string, unknown>, key: string, where: string): Record<string, unknown> {
+  const parts = key.split('/').slice(1, -1);
+  let node: unknown = entry;
+  for (let i = 0; i < parts.length; i++) {
+    const part = unescape(parts[i]);
+    if ((parts[i - 1] === 'features' || parts[i - 1] === 'spells') && Array.isArray(node)) {
+      const found = node.filter(child => matchesIdentity(child, part));
+      if (found.length !== 1)
+        throw new Error(`${where}: the v1 archive record ${key} matches ${found.length ? 'several sources' : 'no source'} of the entry; `
+          + 'rename it back, or update or delete the record in catalog-v1-sources.json');
+      node = found[0];
+    } else node = isObject(node) ? node[part] : undefined;
+  }
+  if (!isObject(node)) throw new Error(`${where}: the v1 archive record ${key} matches no source of the entry`);
+  return node;
+}
+
 /** The entry with every archived v1 original put back where the file now holds the script's v2 block. */
-function restoredEntry(entry: Record<string, unknown>, archived: Record<string, Json> | undefined): Record<string, unknown> {
+function restoredEntry(entry: Record<string, unknown>, archived: Record<string, Json> | undefined, where: string): Record<string, unknown> {
   const restored = structuredClone(entry);
-  for (const [pointer, automation] of Object.entries(archived ?? {})) {
-    const holder = holderAt(restored, pointer);
-    if (holder && hasRules(holder.automation)) holder.automation = structuredClone(automation);
+  for (const [key, automation] of Object.entries(archived ?? {})) {
+    const holder = holderByKey(restored, key, where);
+    if (hasRules(holder.automation)) holder.automation = structuredClone(automation);
   }
   return restored;
 }
@@ -140,7 +193,7 @@ export function restoreV1Catalog<T extends { entries?: unknown[] }>(catalog: T, 
   const result = structuredClone(catalog);
   if (!archive || !Array.isArray(result.entries)) return result;
   result.entries = result.entries.map(entry => isObject(entry) && typeof entry.id === 'string' && archive[entry.id]
-    ? restoredEntry(entry, archive[entry.id]) : entry);
+    ? restoredEntry(entry, archive[entry.id], `entry "${entry.id}"`) : entry);
   return result;
 }
 
@@ -165,7 +218,7 @@ export function rewriteCatalogText(file: string, text: string, previous: Archive
     if (id !== undefined && ids.has(id)) throw new Error(`${file}: duplicate entry ID "${id}"; the archive keys entries by ID`);
     if (id !== undefined) ids.add(id);
     const archived = id !== undefined ? previous[id] : undefined;
-    const original = restoredEntry(entry, archived);
+    const original = restoredEntry(entry, archived, `${file} entry "${id}"`);
     const target = structuredClone(original);
     const sources = entrySources(original);
     const v1 = sources.filter(pointer => !hasRules(holderAt(original, pointer)!.automation));
@@ -183,7 +236,8 @@ export function rewriteCatalogText(file: string, text: string, previous: Archive
     }
     if (converts) {
       rewritten.push(id!);
-      archive[id!] = Object.fromEntries(v1.map(pointer => [pointer, holderAt(original, pointer)!.automation as Json]));
+      archive[id!] = Object.fromEntries(v1.map(pointer =>
+        [archiveKey(original, pointer, `${file} entry "${id}"`), holderAt(original, pointer)!.automation as Json]));
     }
     for (const pointer of sources) {
       const next = holderAt(target, pointer)!.automation;
@@ -222,7 +276,7 @@ export function renderArchive(archive: Archive): string {
     .map(file => [file, sorted(archive[file] as unknown as Json)]));
   return `${JSON.stringify({
     format: 'dmmap-daggerheart-v1-sources',
-    note: 'Generated by `npm run automation:rewrite-catalogs` in `web` (web/src/automation-v2/rewrite-catalogs.ts). The v1 original of every maintained-catalog automation source the script rewrote as v2, per file, entry ID and source pointer. The script regenerates each rewritten source from its record: to change a rewritten entry\'s mechanics, edit its record here and rerun the script, or delete the record (the v2 block in the catalog is then maintained by hand). See docs/DAGGERHEART_DATA.md.',
+    note: 'Generated by `npm run automation:rewrite-catalogs` in `web` (web/src/automation-v2/rewrite-catalogs.ts). The v1 original of every maintained-catalog automation source the script rewrote as v2, per file, entry ID and source (nested sources by _catalogFeatureId or name, never by position). The script regenerates each rewritten source from its record: to change a rewritten entry\'s mechanics, edit its record here and rerun the script, or delete the record (the v2 block in the catalog is then maintained by hand). See docs/DAGGERHEART_DATA.md.',
     files,
   }, null, 1)}\n`;
 }

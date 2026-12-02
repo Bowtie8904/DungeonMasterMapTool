@@ -76,9 +76,16 @@ public final class SavedAutomationState {
     public static boolean hasUnassignedV2Row(com.fasterxml.jackson.databind.node.ObjectNode sheet) {
         for (var row : rows(sheet)) {
             if (isInstanceId(row.get("instanceId"))) continue;
-            if (isV2(row.get("automation"))) return true;
-            for (JsonNode spell : row.path("spells")) if (isV2(spell.get("automation"))) return true;
+            if (holdsV2(row)) return true;
+            // A Copycat card's borrowed card is a source of its own, keyed by the Copycat row's ID.
+            if (holdsV2(row.path("borrowedCard").path("card"))) return true;
         }
+        return false;
+    }
+
+    private static boolean holdsV2(JsonNode card) {
+        if (isV2(card.get("automation"))) return true;
+        for (JsonNode spell : card.path("spells")) if (isV2(spell.get("automation"))) return true;
         return false;
     }
 

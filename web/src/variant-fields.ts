@@ -1,4 +1,5 @@
 import { isCatalogObject, type CatalogObject, type CatalogValue } from './catalog-fields';
+import { loadCompendiumFile } from './daggerheart/catalog-loader';
 
 export type VariantFieldKind = 'text' | 'long' | 'number' | 'dice' | 'select';
 type Path = Array<string | number>;
@@ -133,6 +134,8 @@ export function variantFields(entry: CatalogObject): VariantField[] {
           : typeof child === 'string' && (key === 'text' || key === 'description') ? 'long'
             : typeof child === 'string' && key !== 'name' && DICE.test(child) ? 'dice' : '';
         if (!kind || key === 'version') continue;
+        // A v2 step's `diceText` restates its `dice` object (Experience refund); it follows the dice field, never on its own.
+        if (key === 'diceText' && isCatalogObject(value.dice) && v2DiceFormula(value.dice) !== undefined) continue;
         const section = sectionOf(here);
         const who = describe(value);
         const base = key === 'text' ? (inEffect ? 'Effect description' : 'Rules text')
@@ -170,12 +173,18 @@ export function writeField(entry: CatalogObject, field: VariantField, raw: strin
     value = raw.trim();
     const current = readPath(entry, field.path);
     if (isCatalogObject(current)) {
-      // A v2 dice object: write the formula back as its parts.
+      // A v2 dice object: write the formula back as its parts, within the v2 bounds (1-1000 dice of 2-1000 sides).
       const [, count, sides, sign, bonus] = /^\s*(\d*)d(\d+)\s*(?:([+-])\s*(\d+))?\s*$/i.exec(value)!;
+      const parts = { count: count ? Number(count) : 1, sides: Number(sides), bonus: bonus ? (sign === '-' ? -1 : 1) * Number(bonus) : 0 };
+      if (parts.count < 1 || parts.count > 1000 || parts.sides < 2 || parts.sides > 1000 || Math.abs(parts.bonus) > 1000) return false;
       for (const key of Object.keys(current)) delete current[key];
-      current.count = count ? Number(count) : 1;
-      current.sides = Number(sides);
-      if (bonus && Number(bonus)) current.bonus = sign === '-' ? -Number(bonus) : Number(bonus);
+      current.count = parts.count;
+      current.sides = parts.sides;
+      if (parts.bonus) current.bonus = parts.bonus;
+      // A step that restates the pool as text (Experience refund `diceText`) must keep describing the same dice.
+      const parent = readPath(entry, field.path.slice(0, -1));
+      if (isCatalogObject(parent) && typeof parent.diceText === 'string')
+        parent.diceText = `${parts.count}d${parts.sides}${parts.bonus > 0 ? `+${parts.bonus}` : parts.bonus < 0 ? `${parts.bonus}` : ''}`;
       return true;
     }
   }
@@ -183,6 +192,19 @@ export function writeField(entry: CatalogObject, field: VariantField, raw: strin
   for (const key of field.path.slice(0, -1)) target = target[key] as unknown as Record<string | number, CatalogValue>;
   target[field.path[field.path.length - 1]] = value;
   return true;
+}
+
+/**
+ * Why a customized copy cannot be saved: a v2 automation block of it (the entry's, or a feature's or spell's) that no
+ * longer validates, with the field path and reason; '' when it is valid. v1 automation is not checked here (the host's
+ * catalog validation reads it, and an unconvertible v1 source keeps running on v1).
+ */
+export function variantAutomationProblem(category: string, variant: CatalogObject): string {
+  // The live loader's per-source check: only explicit v2 blocks are validated (no on-load conversion).
+  const { problems } = loadCompendiumFile({ format: 'dmmap-daggerheart', version: 1, category, entries: [variant] }, category);
+  const diagnostics = problems.flatMap(problem => problem.diagnostics);
+  return diagnostics.length ? `This change makes the copy's automation invalid, so it cannot be saved: ${diagnostics
+    .map(diagnostic => `${diagnostic.path.replace(/^\/entries\/0/, '')}: ${diagnostic.message}`).join('; ')}` : '';
 }
 
 /** Replaces a changed dice formula inside descriptive text so "Clear 1d4 HP." follows its formula. */

@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class OnlineSessionServerTest {
     @Test
     void torchInventoryMigratesAndVersionedDeletesSynchronizeBothSurfaces() throws Exception {
-        compendiumDir = V1Catalogs.directory();
+        compendiumDir = catalogs;
         campaign.getActors().add(Campaign.Actor.builder().id("torch-hero").name("Hero").ownerId(playerId()).build());
         ObjectNode initial = performanceSheet();
         initial.putArray("inventory").addObject().put("name", "Torch").put("type", "gear").put("qty", 3);
@@ -320,7 +320,7 @@ class OnlineSessionServerTest {
 
     @Test
     void servesBundledItemArtworkToPlayerBrowsersWithoutExternalRequests() throws Exception {
-        JsonNode entry = MAPPER.readTree(V1Catalogs.directory().resolve("items.json").toFile()).path("entries").get(0);
+        JsonNode entry = MAPPER.readTree(catalogs.resolve("items.json").toFile()).path("entries").get(0);
         String image = entry.path("image").asText();
         assertTrue(ItemArtwork.validPath(image));
         var response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + image))
@@ -962,7 +962,7 @@ class OnlineSessionServerTest {
     }
 
     private ObjectNode splendorActor(String id, String... cards) throws Exception {
-        compendiumDir = V1Catalogs.directory();
+        compendiumDir = catalogs;
         campaign.getActors().add(Campaign.Actor.builder().id(id).name(id).ownerId(playerId()).build());
         ObjectNode sheet = sageArcanaSheet(cards);
         sheet.withObject("/hp").put("on", 3);
@@ -1644,7 +1644,7 @@ class OnlineSessionServerTest {
     }
 
     private ObjectNode bloodSheet(String... ids) throws Exception {
-        compendiumDir = V1Catalogs.directory();
+        compendiumDir = catalogs;
         ObjectNode sheet = witchHostSheet();
         sheet.putArray("features");
         var cards = sheet.putArray("loadout");
@@ -1841,7 +1841,7 @@ class OnlineSessionServerTest {
 
     @Test
     void specialCardsCommitPermanentChoicesCountdownAndLiveFearWithRestLimit() throws Exception {
-        compendiumDir = V1Catalogs.directory();
+        compendiumDir = catalogs;
         var actor = Campaign.Actor.builder().id("special-hero").name("Hero").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         ObjectNode sheet = witchHostSheet();
@@ -1914,6 +1914,76 @@ class OnlineSessionServerTest {
     private volatile OnlineSessionServer.MoveResult portalResult = OnlineSessionServer.MoveResult.accepted();
     private final List<Double> rotations = new java.util.concurrent.CopyOnWriteArrayList<>();
     private volatile Path compendiumDir;
+    /** The maintained catalogs as served (R3: converting entries are v2). */
+    private static final Path LIVE = Path.of("dmmap-daggerheart");
+    /**
+     * Tests of the v1 host feature-action, claim and chat-benefit paths for entries R3 rewrote as v2. Against the live catalogs
+     * the host refuses those paths ("... uses automation v2. Use its controls on the character sheet or the roll's chat
+     * card."), and the live entries run through v2 batches instead (the AutomationBatch*, G2/G3/K and v2... tests, and the
+     * converted-v1 halves of the v2-vs-v1 tests below). These tests keep exercising the v1 interpreter, which still runs
+     * external and unconverted v1 sources, so they read the pre-R3 v1 catalogs ({@link V1Catalogs}). Every other test reads
+     * the live catalogs.
+     */
+    private static final java.util.Set<String> V1_ENGINE_TESTS = java.util.Set.of(
+            "anEffectAClaimAppliesReplacesTheSameCastersEffectAndKeepsAnotherCastersOne",
+            "arcanaTouchedSwapRequiresFourActiveCardsAndSharesRestLimit",
+            "assassinReactionsValidateRollKindsPayCostsAndPersistTheMark",
+            "banishHostRollMatchesTheSharedParityFixture",
+            "banishRollStoresHighestDieAndRejectsInactiveCardAndNonpositiveTrait",
+            "blinkOutValidatesSuccessActiveCardAndHopeBeforeSpending",
+            "bloodbathRollPaysHopeAndRestUseAtomicallyAndAlliesPayStressForOneRecovery",
+            "boneValorSupportTankRerollsAllyAndChargesOnlyFeatureOwnerAtomically",
+            "boneValorUtilityActionsRollActualDiceAndPersistTheirPaymentAndChat",
+            "chargeReactionsRollFixedDamageOnceForBothAncestries",
+            "contactsDieBonusConsumesOneEffectUpdatesTheRollAndAwardsAdjustedCriticals",
+            "copycatListsUniqueOtherActorLoadoutsChargesRoundedHopeAndExpiresOnSourceVaulting",
+            "counterspellVaultsOnlyAfterSuccessfulReactionAndBlightingChoicesAreExclusive",
+            "courageRejectsReactionsAndClaimsEachFailedFearRollOnce",
+            "dreadDarkArmyRequiresASuccessAndDireStrikeRemovesFearOnlyFromWeaponDamage",
+            "dreadHideousRetributionPaysStressOnlyAfterItsReactionAndDamnationRollsSelectedStress",
+            "dreadImmediateDamageUsesSpellcastAndDarkfireChargesTheSelectedPositiveHope",
+            "dreadSiphonHealingIsBoundToDamageAndRemainsAvailableAfterItsLongRestUse",
+            "dreadTouchedPreventsFearOnlyForEligibleRollsWithoutUsingRestBonus",
+            "dreadVeilAndMistEndWithSceneAndMistAlsoEndsOnAnAction",
+            "feedValidatesFangsAndAmountPaysStressCapsTokensAndRejectsDuplicateClaims",
+            "flightActivatesOnlyAfterSuccessAndItsLastTransactionalActionRemovesTheBuff",
+            "foragerSixOffersOneInventoryChoiceAndThePartyCarryLimitRejectsFurtherForaging",
+            "glancingBlowAcceptsNormalDamageOptionsButRejectsStaleOrForgedWeaponPoolsWithoutCost",
+            "glancingBlowAcceptsV2DamageOptionsReadThroughTheAccessor",
+            "glancingBlowAtomicallyPaysOnceAndRollsOnlyTheFailedAttacksWeaponPrivately",
+            "graceCastFollowUpsSpendRestUsesOnlyWhenActivatedFromChat",
+            "heartOfAPoetAddsAHostRolledD4ToTheOriginalActionOnce",
+            "layerRollOfV1RollsADieForEachLayerAndDestroysOneLayerOrAll",
+            "maestroAndRousingSpeechClaimsValidateChoicesCapacityAndSession",
+            "maestrosV2ClaimsAreOfferedOnV1RallyAndClaimedThroughTheClaimBatch",
+            "nemesisSwapsActualAttackDiceAndBreakdownOnceWithAnActiveBuff",
+            "nestedDomainReactionsUseCanonicalBooksAndRejectVaultedSources",
+            "octarineWallSuccessCommitsFearUseAndDamageReportTogether",
+            "recipeDowntimeMovesCraftTheirCatalogConsumableWithinTheCarryCap",
+            "sanguineFeastChoicesShareOnePaymentAndRefundOnlyTheirCasterOnce",
+            "shadowedGritRejectsReactionsButAllowsFearActionRolls",
+            "shareTheBurdenTransfersStressAndHopeAtomicallyToOnlyOneClaimant",
+            "stealthExpertiseRejectsOwnAndAllyAttacksButAcceptsNonAttackFearActions",
+            "thoughtDelverPublishesSpellcastFollowUpOnlyAfterHopePayment",
+            "thriveInChaosRequiresDamagePaysStressAndPostsOneFeatureReport",
+            "troublemakerKeepsHighestD4AndEndlessCharismaRevisesOnlyChosenDie",
+            "v2ChatClaimMatchesV1BattleCryAndAllowsOneClaimPerPlayer",
+            "v2ChatClaimsKeepV1sExclusiveMaxClaimsSourceOnlyAndSourceOwnerRules",
+            "v2ClaimsOfRousingStrikeHealingFieldAndBottledSongMatchV1sClaims",
+            "v2NemesisSwapsAPostedAttackThroughTheAutomationBatchLikeV1",
+            "v2ShareTheBurdenMatchesV1sStressTransferAndOnlyOneClaimantGetsIt",
+            "v2TriggerEntriesApplyTheSameStateAsV1",
+            "viciousEntangleChatActionsRollDamageAndPayHopeWithoutBypassingTriggerValidation",
+            "weaponTriggersApplyOnlyToTheirOwnWeaponAndRunSuccessCheckSteps",
+            "wildSurgeRejectsStaleBonusesAndItsSeventhTokenEndsTheFormWithStressAndChat");
+    /** The catalog folder this test reads: the live one, or the pre-R3 v1 one for {@link #V1_ENGINE_TESTS}. */
+    private Path catalogs = LIVE;
+
+    @BeforeEach
+    void chooseCatalogs(org.junit.jupiter.api.TestInfo info) {
+        catalogs = info.getTestMethod().map(method -> V1_ENGINE_TESTS.contains(method.getName())).orElse(false)
+                ? V1Catalogs.directory() : LIVE;
+    }
 
     @Test
     void versionedStressSavesReturnAutomaticVulnerabilityAndPreserveOutsideSources() throws Exception {
@@ -2071,7 +2141,7 @@ class OnlineSessionServerTest {
 
     @Test
     void copycatListsUniqueOtherActorLoadoutsChargesRoundedHopeAndExpiresOnSourceVaulting() throws Exception {
-        compendiumDir = V1Catalogs.directory();
+        compendiumDir = catalogs;
         JsonNode catalog = MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile()).path("entries");
         JsonNode definition = java.util.stream.StreamSupport.stream(catalog.spliterator(), false)
                 .filter(entry -> "Copycat".equals(entry.path("name").asText())).findFirst().orElseThrow();
@@ -2138,7 +2208,7 @@ class OnlineSessionServerTest {
     }
 
     private ObjectNode communitySheet(String name) throws Exception {
-        compendiumDir = V1Catalogs.directory();
+        compendiumDir = catalogs;
         JsonNode entry = java.util.stream.StreamSupport.stream(
                 MAPPER.readTree(compendiumDir.resolve("communities.json").toFile()).path("entries").spliterator(), false)
                 .filter(item -> name.equals(item.path("name").asText())).findFirst().orElseThrow();
@@ -2792,7 +2862,7 @@ class OnlineSessionServerTest {
 
     @Test
     void boneValorSupportTankRerollsAllyAndChargesOnlyFeatureOwnerAtomically() throws Exception {
-        compendiumDir = V1Catalogs.directory();
+        compendiumDir = catalogs;
         campaign.getActors().add(Campaign.Actor.builder().id("tank").name("Tank").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId(playerId()).build());
         store.saveSheet(campaign.getId(), "tank", bloodSheet("support-tank").toString());
@@ -2820,7 +2890,7 @@ class OnlineSessionServerTest {
 
     @Test
     void boneValorUtilityActionsRollActualDiceAndPersistTheirPaymentAndChat() throws Exception {
-        compendiumDir = V1Catalogs.directory();
+        compendiumDir = catalogs;
         campaign.getActors().add(Campaign.Actor.builder().id("bone").name("Bone").ownerId(playerId()).build());
         ObjectNode sheet = bloodSheet("i-see-it-coming", "redirect", "hold-the-line");
         sheet.putObject("proficiency").put("on", 3);
@@ -3100,7 +3170,7 @@ class OnlineSessionServerTest {
 
     @Test
     void invisibilityCastsOnOfflineSheetsReplacesRecipientAndSpendsCasterTokensOnlyOnCommittedActions() throws Exception {
-        compendiumDir = V1Catalogs.directory();
+        compendiumDir = catalogs;
         campaign.getActors().add(Campaign.Actor.builder().id("invisible-caster").name("Caster").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("invisible-recipient").name("Recipient").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("invisible-offline").name("Offline sheet").build());
@@ -4427,7 +4497,7 @@ class OnlineSessionServerTest {
             reference.set("total", roll.path("total").deepCopy());
 
             // The maintained catalog still indexes Nemesis as v1, and the catalog copy wins over the stored v2 copy: no v2 change.
-            compendiumDir = V1Catalogs.directory();
+            compendiumDir = catalogs;
             var catalogV1 = automationBatchHttp(cookie, request);
             assertEquals(403, catalogV1.statusCode(), catalogV1.body());
             compendiumDir = null;
@@ -4774,7 +4844,7 @@ class OnlineSessionServerTest {
                 assertEquals(v1Changed, v2Changed, id + " changed roll entries");
                 assertEquals(v1Saved.path("featureUses").size(), v2Saved.path("featureUses").size(), id + " claims");
                 assertTrue(v2Saved.path("featureUses").get(0).asText().startsWith("v2:v2:" + test.path("instance").asText() + ":"), id);
-                compendiumDir = V1Catalogs.directory();
+                compendiumDir = catalogs;
             }
         } finally { ws.abort(); }
     }
@@ -5383,7 +5453,7 @@ class OnlineSessionServerTest {
     }
 
     private JsonNode catalogEntry(String file, String id) throws Exception {
-        for (JsonNode entry : MAPPER.readTree(V1Catalogs.directory().resolve(file).toFile()).path("entries"))
+        for (JsonNode entry : MAPPER.readTree(catalogs.resolve(file).toFile()).path("entries"))
             if (id.equals(entry.path("id").asText())) return entry;
         throw new AssertionError(id);
     }
@@ -6710,7 +6780,7 @@ class OnlineSessionServerTest {
         store.saveSheet(campaign.getId(), "source", source.toString());
         store.saveSheet(campaign.getId(), "target", target.toString());
         if (texts != null) {
-            ObjectNode catalog = (ObjectNode) MAPPER.readTree(V1Catalogs.directory().resolve("communities.json").toFile());
+            ObjectNode catalog = (ObjectNode) MAPPER.readTree(catalogs.resolve("communities.json").toFile());
             for (JsonNode community : catalog.path("entries"))
                 for (JsonNode feature : community.path("features"))
                     if ("Close-Knit".equals(feature.path("name").asText()))
@@ -7367,7 +7437,7 @@ class OnlineSessionServerTest {
     void pummeljoyCriticalMeleeRewardsAreAtomicCappedAndClaimedOnlyOnce() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Brawler").ownerId(playerId()).build());
         rewardSheet(2, 3);
-        compendiumDir = V1Catalogs.directory();
+        compendiumDir = catalogs;
         ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
         sheet.putArray("features").addObject().put("name", "Pummeljoy");
         sheet.putArray("activeWeapons").addObject().put("name", "Brawler's Strike").put("range", "Melee");
@@ -7438,7 +7508,7 @@ class OnlineSessionServerTest {
     }
 
     private ObjectNode companionRewardSheet() throws Exception {
-        compendiumDir = V1Catalogs.directory();
+        compendiumDir = catalogs;
         rewardSheet(1, 3);
         ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
         var features = sheet.putArray("features");
@@ -8209,7 +8279,7 @@ class OnlineSessionServerTest {
      */
     @Test
     void banishHostRollMatchesTheSharedParityFixture() throws Exception {
-        compendiumDir = V1Catalogs.directory();
+        compendiumDir = catalogs;
         JsonNode fixture = MAPPER.readTree(getClass().getResource("/daggerheart/automation-v2/banish-parity.json"));
         JsonNode card = java.util.stream.StreamSupport.stream(
                 MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile()).path("entries").spliterator(), false)
@@ -9262,7 +9332,7 @@ class OnlineSessionServerTest {
 
     @Test
     void chargeReactionsRollFixedDamageOnceForBothAncestries() throws Exception {
-        JsonNode ancestries = MAPPER.readTree(V1Catalogs.directory().resolve("ancestries.json").toFile()).path("entries");
+        JsonNode ancestries = MAPPER.readTree(catalogs.resolve("ancestries.json").toFile()).path("entries");
         String cookie = cookie();
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
@@ -9351,7 +9421,7 @@ class OnlineSessionServerTest {
     private static final Path G3D_FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/g3d-conversions.json");
 
     private JsonNode catalogAutomation(String file, String id) throws Exception {
-        for (JsonNode entry : MAPPER.readTree(V1Catalogs.directory().resolve(file).toFile()).path("entries"))
+        for (JsonNode entry : MAPPER.readTree(catalogs.resolve(file).toFile()).path("entries"))
             if (id.equals(entry.path("id").asText())) return entry.path("automation");
         throw new AssertionError(id);
     }

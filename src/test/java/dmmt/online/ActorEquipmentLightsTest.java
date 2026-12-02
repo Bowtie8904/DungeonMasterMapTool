@@ -17,6 +17,31 @@ class ActorEquipmentLightsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Test
+    void theLiveV2TorchGrantsTheSameCatalogLight() throws Exception {
+        // Since R3 the maintained Torch weapon is a v2 tokenLight rule; a new torch row takes it and lights the token as before.
+        var items = (ObjectNode) MAPPER.readTree(Path.of("dmmap-daggerheart", "items.json").toFile());
+        var weapons = (ObjectNode) MAPPER.readTree(Path.of("dmmap-daggerheart", "weapons.json").toFile());
+        var sheet = (ObjectNode) MAPPER.readTree("""
+                {"inventory":[{"name":"Torch","type":"gear","qty":1}],"activeWeapons":[],"carriedWeapons":[]}
+                """);
+        CatalogSheets.refresh(sheet, List.of(items, weapons));
+        var weapon = (ObjectNode) sheet.path("carriedWeapons").get(0);
+        assertTrue(weapon.path("automation").has("rules"));
+        sheet.withArray("activeWeapons").add(weapon.deepCopy());
+        sheet.withArray("carriedWeapons").removeAll();
+        var token = DmProject.TokenInstance.builder().id("hero").x(10).y(20).build();
+        assertTrue(ActorEquipmentLights.synchronize(token, sheet, 50));
+        var light = token.getEquipmentLight();
+        assertEquals(300, light.getRange());
+        assertEquals("#FFB35C", light.getColor());
+        assertEquals(1, light.getIntensity());
+        assertTrue(light.isCastsShadows());
+        assertEquals(DmProject.RevealMode.WHILE_LIT, light.getRevealMode());
+        assertEquals(0.22, light.getFlicker().getStrength());
+        assertEquals(1.4, light.getFlicker().getSpeed());
+    }
+
+    @Test
     void equippedTorchesGrantPresetLightFollowMovementAndPreserveManualLight() throws Exception {
         var sheet = MAPPER.readTree("""
                 {"activeWeapons":[{"automation":{"tokenLight":"torch"}}]}

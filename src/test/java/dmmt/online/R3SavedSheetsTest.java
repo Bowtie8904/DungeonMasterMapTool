@@ -83,6 +83,24 @@ class R3SavedSheetsTest {
     }
 
     @Test
+    void aCopycatCardBorrowingAV2CardGetsItsInstanceId() throws Exception {
+        HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(Path.of("dmmap-daggerheart"));
+        JsonNode fullSurge = snapshot.automation("card:Full Surge", "Full Surge", null);
+        assertTrue(SourceAutomation.of(fullSurge).isV2());
+        ObjectNode sheet = (ObjectNode) JSON.readTree("""
+                {"loadout":[{"name":"Copycat","automation":{"uses":{"max":1,"per":"rest"}},
+                  "borrowedCard":{"card":{"name":"Full Surge","automation":%s}}}]}""".formatted(fullSurge));
+        assertTrue(dmmt.online.automation.SavedAutomationState.hasUnassignedV2Row(sheet));
+        OnlineSessionServer.assignMissingInstanceIds(sheet);
+        assertEquals("card-1", sheet.path("loadout").get(0).path("instanceId").asText());
+        assertFalse(dmmt.online.automation.SavedAutomationState.hasUnassignedV2Row(sheet));
+        // A v1 Copycat borrowing a v1 card needs nothing.
+        ObjectNode v1 = (ObjectNode) JSON.readTree("""
+                {"loadout":[{"name":"Copycat","automation":{},"borrowedCard":{"card":{"name":"Old","automation":{"uses":{"max":1,"per":"rest"}}}}}]}""");
+        assertFalse(dmmt.online.automation.SavedAutomationState.hasUnassignedV2Row(v1));
+    }
+
+    @Test
     void neverLinkedRowsFollowTheCatalogForSharedContentButKeepEquipmentOverrides() throws Exception {
         ObjectNode sheet = (ObjectNode) fixture().get("sheet").deepCopy();
         new HostCatalog().snapshot(Path.of("dmmap-daggerheart")).refresh(sheet);

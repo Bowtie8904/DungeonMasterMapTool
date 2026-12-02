@@ -74,6 +74,29 @@ describe('maintained catalog rewrite (R3)', () => {
     expect(reverted.rewritten).not.toContain(id);
   });
 
+  it('keys archived feature sources by identity, so reordering features keeps each one\'s mechanics', () => {
+    const file = 'classes.json';
+    const archive = readArchive()[file];
+    const live = JSON.parse(readFileSync(`${CATALOG_DIRECTORY}${file}`, 'utf8')) as { entries: Array<Record<string, any>> };
+    const index = live.entries.findIndex(entry => Object.keys(archive[entry.id] ?? {}).filter(key => key.startsWith('/features/')).length > 1);
+    expect(index).toBeGreaterThanOrEqual(0);
+    const v1 = restoreV1Catalog(live, archive);
+    const byName = (entry: Record<string, any>) => Object.fromEntries((entry.features as Array<Record<string, any>>).map(f => [f.name, f.automation]));
+    const reordered = structuredClone(live);
+    reordered.entries[index].features.reverse();
+    reordered.entries[index].features.splice(1, 0, { name: 'Inserted', text: '' });
+    // Restoring and rewriting the reordered file pairs every record with the feature of the same name.
+    expect(byName(restoreV1Catalog(reordered, archive).entries[index])).toEqual({ ...byName(v1.entries[index]), Inserted: undefined });
+    const rewritten = JSON.parse(rewriteCatalogText(file, JSON.stringify(reordered, null, 1), archive).text) as typeof live;
+    expect(byName(rewritten.entries[index])).toEqual({ ...byName(live.entries[index]), Inserted: undefined });
+    // A record that no longer matches a source fails loudly instead of landing on another one by position.
+    const renamed = structuredClone(live);
+    const archivedName = Object.keys(archive[live.entries[index].id]).find(key => key.startsWith('/features/'))!.split('/')[2].slice(5);
+    renamed.entries[index].features.find((f: Record<string, unknown>) => f.name === archivedName).name = 'Renamed';
+    expect(() => restoreV1Catalog(renamed, archive)).toThrow(/archive record \/features\/name=.* matches no source/);
+    expect(() => rewriteCatalogText(file, JSON.stringify(renamed, null, 1), archive)).toThrow(/matches no source/);
+  });
+
   it('keeps each file\'s line endings and one-space indentation', () => {
     for (const item of plan.files) {
       expect(item.after.includes('\r\n')).toBe(item.before.includes('\r\n'));

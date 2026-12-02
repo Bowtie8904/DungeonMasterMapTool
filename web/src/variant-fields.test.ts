@@ -1,12 +1,44 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createVariant, type CatalogObject } from './catalog-fields';
-import { readPath, replaceFormula, variantFields, writeField } from './variant-fields';
+import { readPath, replaceFormula, variantAutomationProblem, variantFields, writeField } from './variant-fields';
 
 const load = (category: string, id: string): CatalogObject => {
   const file = JSON.parse(readFileSync(new URL(`../../dmmap-daggerheart/${category}.json`, import.meta.url), 'utf8')) as { entries: CatalogObject[] };
   return file.entries.find(entry => entry.id === id)!;
 };
+
+describe('flat variant fields of v2 automation (R3 review)', () => {
+  const honed = () => {
+    const subclass = load('classes', 'wizard-school-of-knowledge-mastery') as unknown as { features: Array<{ name: string; automation: CatalogObject }> };
+    const feature = subclass.features.find(item => item.name === 'Honed Expertise')!;
+    return { id: 'honed', name: 'Honed Expertise', text: 'Roll a d6; on 5+ refund.', automation: structuredClone(feature.automation) } as CatalogObject;
+  };
+
+  it('edits a paired dice object and its diceText together, and hides the derived text', () => {
+    const entry = honed();
+    expect(variantAutomationProblem('classes', entry)).toBe('');
+    const fields = variantFields(entry);
+    expect(fields.some(field => field.path[field.path.length - 1] === 'diceText')).toBe(false);
+    const dice = fields.find(field => field.kind === 'dice')!;
+    expect(dice.value).toBe('1d6');
+    expect(writeField(entry, dice, '2d8+1')).toBe(true);
+    const step = readPath(entry, dice.path.slice(0, -1)) as CatalogObject;
+    expect(step).toMatchObject({ dice: { count: 2, sides: 8, bonus: 1 }, diceText: '2d8+1' });
+    expect(variantAutomationProblem('classes', entry)).toBe('');
+  });
+
+  it('refuses dice outside the v2 bounds and reports an invalid copy instead of saving it', () => {
+    const entry = honed();
+    const dice = variantFields(entry).find(field => field.kind === 'dice')!;
+    expect(writeField(entry, dice, '1d1')).toBe(false);
+    expect(writeField(entry, dice, '1d1001')).toBe(false);
+    expect(readPath(entry, dice.path)).toEqual({ count: 1, sides: 6 });
+    // A copy whose v2 block no longer validates (here a hand-broken label) is refused with the field and reason.
+    (readPath(entry, dice.path.slice(0, -1)) as CatalogObject).diceText = '1d4';
+    expect(variantAutomationProblem('classes', entry)).toMatch(/cannot be saved: .*diceText: Experience refund dice and label/);
+  });
+});
 
 describe('flat variant fields', () => {
   it('exposes a healing potion dice formula and description, but no plumbing', () => {

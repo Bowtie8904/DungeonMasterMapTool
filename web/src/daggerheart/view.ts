@@ -2684,7 +2684,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       sp.addEventListener('click', () => rollDuality(`Spellcast (${d.spellcast}) - ${d.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey], undefined, rollSourceFor(c, cardKey), spellcastDifficulty(d.automation)));
       acts.append(sp);
     }
-    if (loadout && !spells) {
+    // A v2 grimoire's own rules (task R3: Tempest's three casts, converted from the card's v1 actions, with the prose Spellcast
+    // buttons of its spells hidden) render on the card; a v1 grimoire keeps only its spells' controls, as before.
+    if (loadout && (!spells || automationKind(d.automation) === 'v2')) {
       const actions = actionRow(cardKey, d.automation, d.name, {
         extraBlock: () => d.type === 'Ability' || canCastDomain(c) ? null : 'Cannot cast domain spells in Beastform',
       });

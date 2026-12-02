@@ -231,9 +231,12 @@ function stateInstanceIds(value: unknown): string[] {
  */
 export function hasUnassignedV2Row(c: CharacterSheet): boolean {
   const sheet = c as unknown as Record<RowField, unknown>;
+  const holdsV2 = (card: unknown): boolean => isRecord(card)
+    && (isV2(card.automation) || list(card.spells).some(spell => isRecord(spell) && isV2(spell.automation)));
+  // A Copycat card's borrowed card is a source of its own, keyed by the Copycat row's ID.
   return ROW_FIELDS.some(([field]) => (field === 'activeArmor' ? [sheet.activeArmor] : list(sheet[field])).some(row =>
     isRecord(row) && !isInstanceId(row.instanceId)
-      && (isV2(row.automation) || list(row.spells).some(spell => isRecord(spell) && isV2(spell.automation)))));
+      && (holdsV2(row) || isRecord(row.borrowedCard) && holdsV2(row.borrowedCard.card))));
 }
 
 /**

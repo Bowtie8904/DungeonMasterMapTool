@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.AfterEach;
@@ -200,6 +201,29 @@ class HostCatalogTest {
         ((ObjectNode) snapshot.automation("Nested")).put("marker", "Changed");
         assertEquals("Book", snapshot.card("Book").path("name").asText());
         assertEquals("nested", snapshot.automation("Nested").path("marker").asText());
+    }
+
+    @Test
+    void theLiveV2TempestResolvesItsCastsAndDamageRulesFromTheCard() throws Exception {
+        // Since R3 the maintained Tempest is v2: the card holds the three casts and their damage rules, and each spell its own.
+        Files.copy(Path.of("dmmap-daggerheart", "domain-cards.json"), directory.resolve("domain-cards.json"));
+        HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
+        var card = snapshot.automation("card:Tempest", "Tempest", MAPPER.nullNode());
+        assertTrue(card.has("rules"));
+        String[] names = {"blizzard", "hurricane", "sandstorm"};
+        int[][] dice = {{2, 20, 8}, {3, 10, 10}, {5, 6, 9}};
+        for (int i = 0; i < names.length; i++) {
+            String on = "source:featureAction:card:Tempest:" + names[i];
+            JsonNode trigger = null;
+            for (JsonNode rule : card.path("rules")) if (on.equals(rule.path("trigger").path("on").asText())) trigger = rule;
+            assertNotNull(trigger, names[i]);
+            JsonNode roll = trigger.path("steps").get(0);
+            assertEquals(dice[i][0], roll.path("count").asInt());
+            assertEquals(dice[i][1], roll.path("sides").asInt());
+            assertEquals(dice[i][2], roll.path("bonus").asInt());
+        }
+        String spell = Character.toUpperCase(names[0].charAt(0)) + names[0].substring(1);
+        assertTrue(snapshot.automation("card:Tempest/" + spell, spell, MAPPER.nullNode()).has("rules"));
     }
 
     @Test

@@ -55,10 +55,25 @@ final class V1Catalogs {
                 JsonNode records = archive.path(entry.path("id").asText());
                 for (Iterator<Map.Entry<String, JsonNode>> it = records.fields(); it.hasNext(); ) {
                     Map.Entry<String, JsonNode> record = it.next();
+                    // Keys name nested sources by identity (rewrite-catalogs.ts archiveKey): /features/name=X/automation.
                     String[] parts = record.getKey().substring(1).split("/");
                     JsonNode holder = entry;
-                    for (int i = 0; i < parts.length - 1; i++)
-                        holder = holder.isArray() ? holder.path(Integer.parseInt(parts[i])) : holder.path(parts[i]);
+                    for (int i = 0; i < parts.length - 1; i++) {
+                        String part = parts[i].replace("~1", "/").replace("~0", "~");
+                        if (holder.isArray()) {
+                            JsonNode match = null;
+                            int count = 0;
+                            for (JsonNode child : holder)
+                                if (part.equals("id=" + child.path("_catalogFeatureId").asText("\0"))
+                                        || part.startsWith("name=") && part.substring(5).equals(child.path("name").asText())) {
+                                    match = child;
+                                    count++;
+                                }
+                            if (count != 1) throw new IllegalStateException(fileName + " entry " + entry.path("id").asText()
+                                    + ": archive record " + record.getKey() + " matches " + count + " sources");
+                            holder = match;
+                        } else holder = holder.path(part);
+                    }
                     if (holder instanceof ObjectNode object && object.path("automation").has("rules"))
                         object.set("automation", record.getValue().deepCopy());
                 }

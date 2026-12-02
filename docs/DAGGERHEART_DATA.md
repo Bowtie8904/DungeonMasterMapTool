@@ -210,7 +210,9 @@ Run the script from `web`:
 CI until the script is rerun and its output committed. Rerun it after every conversion change.
 
 The script keeps the v1 original of every source it wrote in
-`src/test/resources/daggerheart/automation-v2/catalog-v1-sources.json` (file, entry ID, source pointer) and regenerates
+`src/test/resources/daggerheart/automation-v2/catalog-v1-sources.json` (file, entry ID, and the source within the entry by
+its `_catalogFeatureId` or name, as in `/features/name=Kick/automation`, so reordering or inserting features is safe;
+renaming a rewritten feature makes the script stop with an error until its record is renamed too) and regenerates
 each rewritten source from it on every run, so the converter stays the single source of the v2 output. To change the
 mechanics of a rewritten entry, either edit its v1 record in that archive and rerun the script, or delete the record and
 then edit the entry's v2 block by hand (the script never touches a v2 block it has no record of). Text, artwork and other
