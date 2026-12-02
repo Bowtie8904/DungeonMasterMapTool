@@ -217,6 +217,8 @@ final class AutomationBatch {
 
         Set<String> changed = new java.util.LinkedHashSet<>();
         Set<String> stockChanged = new java.util.LinkedHashSet<>();
+        // Inventory rows a consumeItem emptied: like v1's useConsumableUnit they leave the sheet once the whole batch applied.
+        List<Object[]> emptied = new ArrayList<>();
         List<String> reports = new ArrayList<>();
         List<List<String>> postedReports = new ArrayList<>();
         for (int r = 0; r < runs.size(); r++) postedReports.add(new ArrayList<>());
@@ -292,6 +294,7 @@ final class AutomationBatch {
                     if (actual != before) reject(409, "The item quantity changed. Reopen the action and try again.", actorId);
                     if (after != before - amount) reject(400, "Item consumption result is invalid.", actorId);
                     row.put("qty", after);
+                    if (after == 0) emptied.add(new Object[] {sheet, row});
                     sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong(0) + 1);
                     changed.add(ownerActor(sheets, sheet));
                     stockChanged.add(ownerActor(sheets, sheet));
@@ -412,6 +415,10 @@ final class AutomationBatch {
                 }
                 default -> reject(400, "Automation operation \"" + type + "\" is not supported by this host.", actorId);
             }
+        }
+        for (Object[] used : emptied) {
+            if (((ObjectNode) used[0]).path("inventory") instanceof com.fasterxml.jackson.databind.node.ArrayNode rows)
+                for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i) == used[1] && rows.get(i).path("qty").asInt() == 0) rows.remove(i);
         }
         for (String id : changed) {
             ObjectNode sheet = sheets.get(id);
