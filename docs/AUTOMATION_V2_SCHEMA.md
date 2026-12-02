@@ -501,8 +501,8 @@ posted, and the damage events where damage is applied.
 | Event | Data | Produced by |
 |---|---|---|
 | `damage.after` | `{damage: {amount, severity, markedHp, type}}`; `amount` and `severity` are 0 for a negated hit | the browser's damage application (`applyDamage` in `damage.ts`), after HP and costs are marked |
-| `hp.marked` | `{marked: {count}}`, the HP marked by the change | the same, when it marked HP; and the host whenever a normalized sheet change marked more HP than before (`HostEffectLifecycle.afterChange`) |
-| `damage.dealt` | `{damage: {amount, type}}`: the posted damage total, `magic` for `magicdamage`/`spelldamage` | the host after the holder's damage roll is posted (`HostEffectLifecycle.afterRoll`, beside v1's `finishForms`, and the host's transactional card-option roll) |
+| `hp.marked` | `{marked: {count, damage, stress}}` | two kinds, each produced once per HP rise: `damage: true` from the browser's damage application, when the damage marked HP, with `count` the HP the damage itself marked (not HP an option's cost marked, as v1) and `stress` the Stress its costs marked; `damage: false` from the host for any normalized saved sheet change that marked more HP (`HostEffectLifecycle.afterChange`; a manual mark, an action's HP cost, the save that follows a damage application), with `count` the HP rise and `stress` the Stress rise of that change |
+| `damage.dealt` | `{damage: {amount, type}}`: the posted damage total, `magic` for `magicdamage`/`spelldamage` | the host when the holder's roll tagged `damage` is posted (`HostEffectLifecycle.afterRoll` from the roll handler, every damage roll the holder's owner sends, as v1's `commitRollOptions` ended them once the dialog sent the roll; or from the host's transactional card-option roll, which does not pass through the roll handler). The roll is in chat before it runs: nothing waits on it |
 | `attack.made` | `{roll}`; the host supplies `kind`, `tags` and `total` | the host after the holder's roll tagged `attack` is posted |
 | `action.used` | `{action: {source}}`; `source` is the roll's label | the host after the holder's roll tagged `action` is posted |
 
@@ -538,8 +538,12 @@ there, after the state change it reports and never before a visible roll. A miti
 the selected options' tags as `rollTags`.
 
 **v1 conversion.** `endOnDamage: n` becomes `damage.after` when `event.damage.amount > 0 && event.damage.severity >= n`;
-`endAfterIncomingDamage` `damage.after` when `event.damage.amount > 0`; `endOnMarkedHp` `hp.marked`; `endOnMarkedHpCount: n`
-`hp.marked` when `event.marked.count >= n`; `endOnDealtDamage` `damage.dealt`, with the `unlessOption` of the effect's own
+`endAfterIncomingDamage` `damage.after` when `event.damage.amount > 0`; `endOnMarkedHp` `hp.marked` when
+`event.marked.damage || event.marked.stress == 0` (v1 ends it when damage marks HP, and its host when another saved change marks
+HP without marking Stress; v1's `hpMaintenance` receipt comes from a preserving mitigation option, which is L's
+`unlessOption`); `endOnMarkedHpCount: n` `hp.marked` when `event.marked.damage && event.marked.count >= n` (v1's host never
+ended it); a Brawler stance (F2) `hp.marked` when `event.marked.damage && actor.tracks.hp.marked >= actor.tracks.hp.max`
+(v1 drops a stance only where damage is applied); `endOnDealtDamage` `damage.dealt`, with the `unlessOption` of the effect's own
 option whose `preserveEffect` names the effect (one at most; one naming another effect, or on an effect without
 `endOnDealtDamage`, is rejected); `endOnAttack` `attack.made`; `endOnAction` `action.used`; `maintainOnAction: id`
 `action.used` with `unlessOption: id`. `tokenResource: id` becomes `while: resources["id"] > 0` (the effect's automation
@@ -555,11 +559,9 @@ its last modifier. It converts to an optional before-roll rule of the effect, on
 the roll's other options after the send (F1b). An effect with several modifiers, a gated prepared modifier or a stat
 modifier is rejected (v1 removes only the used modifier and offers prepared rows without their gates).
 
-**Differences from v1.** `damage.dealt`, `attack.made` and `action.used` run on the host for every posted roll of the holder;
-v1's browser also ended `endOnDealtDamage` effects when the dialog sent a damage roll, which the host now covers. The host's
-`hp.marked` follows any normalized change that marks more HP; v1's host did so only for `endOnMarkedHp` and only when Stress
-did not rise in the same change (its Glamour maintenance check), so a manual HP mark now also ends a converted Brawler stance
-at the last HP. `hp.marked` is not produced for a hit that marks no HP (v1's stance rule also checked full HP then). A
+**Differences from v1.** `damage.dealt` is produced by the host for a damage roll the holder's owner posts; v1's browser ended
+`endOnDealtDamage` effects in whichever client sent the roll (a DM rolling for a player's character too). `hp.marked` is not
+produced for a hit that marks no HP (v1's stance rule also checked full HP then). A
 prepared option's roll tag is `option:effect:<id>:prepared-<i>`, not v1's `option:effect:<id>:<i>:prepared:<id>:<i>`; no
 selector reads either.
 
@@ -967,7 +969,7 @@ Allowlisted context:
   `event.damage.{amount,severity,markedHp,type}`. `candidate` exists only in target filters,
   and `die` only in dice-edit predicates/value expressions. Additional event scopes include
   `rest.move` (`event.rest.move`), `damage.dealt` (`event.damage.amount/type`), `hp.marked`
-  (`event.marked.count`), `action.used`, `attack.made` and effect lifecycle events. Unavailable
+  (`event.marked.{count,damage,stress}`, see [Effect lifecycle](#effect-lifecycle-g3a)), `action.used`, `attack.made` and effect lifecycle events. Unavailable
   contexts are validation errors.
 
 Functions are `min`/`max` (2-16 numbers), `floor`/`ceil`/`abs` (one number), `clamp` (three numbers),
@@ -1594,7 +1596,7 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
   `setMode` of group `stance` (mode ID = the stance name, which must be a local ID and equal its effect's name) whose
   effect is the stance effect until the end of the scene, plus the chosen trait's `roll: "damage"` `traitValue` modifier.
   The mode effect ends on `damage.after` with `event.damage.amount > 0 && event.damage.severity >= 3` and on `hp.marked`
-  with all HP marked, the two v1 drop rules (v1: `!negated && final >= 3`; the event scope has no negation flag, so the
+  from damage (`event.marked.damage`) with all HP marked, the two v1 drop rules (v1: `!negated && final >= 3`; the event scope has no negation flag, so the
   damage.after producer reports a negated hit with `amount` 0, as v1's damage result does). The
   [effect lifecycle](#effect-lifecycle-g3a) (G3a) runs these end conditions. The report is `Shifted into
   <stance>[ (<trait>)]` under the source's name (`texts.reportTitle: "{source}"`; v1 always wrote "Stance Fighter",

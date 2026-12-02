@@ -7609,6 +7609,12 @@ public final class OnlineSessionServer {
             changed = true;
         }
         if (!duality) {
+            // Task G3a: the v2 effect lifecycle's events of a damage or plain roll (damage.dealt ends an effect as v1's
+            // commitRollOptions did once the dialog sent the damage roll). The roll is already in chat: nothing waits on this.
+            HostEffectLifecycle.Outcome lifecycle = HostEffectLifecycle.afterRoll(sheet, actor.getId(), roll, campaign);
+            changed |= lifecycle.changed();
+            if (!lifecycle.lines().isEmpty()) roll.putObject("featureRoll").put("name", "Card automation")
+                    .put("result", roll.path("total").asInt()).put("consequence", String.join(" ", lifecycle.lines()));
             if (!changed) return false;
             commitFeatureSheets(changedSheets, roll, true);
             sendFeatureState(actor, sheet);

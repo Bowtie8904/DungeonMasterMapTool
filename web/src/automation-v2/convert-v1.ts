@@ -911,13 +911,15 @@ class SourceConverter {
     }
     if (input.endAfterIncomingDamage !== undefined && flag(input.endAfterIncomingDamage, `${path}/endAfterIncomingDamage`))
       ends.push({ event: 'damage.after', when: formula('event.damage.amount > 0') });
+    // v1 ends these when damage marks HP (damage.ts); its host also ends endOnMarkedHp when another saved change marks HP
+    // without marking Stress (WitchEffects.normalize), but never endOnMarkedHpCount.
     if (input.endOnMarkedHp !== undefined && flag(input.endOnMarkedHp, `${path}/endOnMarkedHp`))
-      ends.push({ event: 'hp.marked' });
+      ends.push({ event: 'hp.marked', when: formula('event.marked.damage || event.marked.stress == 0') });
     if (input.endOnMarkedHpCount !== undefined) {
       const count = numeric(input.endOnMarkedHpCount, `${path}/endOnMarkedHpCount`);
       if (!Number.isInteger(count) || count < 1 || count > 1000)
         reject(`${path}/endOnMarkedHpCount`, 'v1-bounds', 'endOnMarkedHpCount must be a whole number from 1 to 1000');
-      ends.push({ event: 'hp.marked', when: formula(`event.marked.count >= ${count}`) });
+      ends.push({ event: 'hp.marked', when: formula(`event.marked.damage && event.marked.count >= ${count}`) });
     }
     if (input.endOnDealtDamage !== undefined && flag(input.endOnDealtDamage, `${path}/endOnDealtDamage`))
       ends.push({ event: 'damage.dealt', ...preserving.length && { unlessOption: preserving[0].id } });
@@ -1659,7 +1661,8 @@ class SourceConverter {
           // v1 drops a stance on `!negated && final >= 3`. The damage.after scope has no negation flag; a negated hit deals
           // no damage (v1's damage result is 0 when negated), so `amount > 0` carries the negation for the G3 producer.
           { event: 'damage.after', when: formula('event.damage.amount > 0 && event.damage.severity >= 3') },
-          { event: 'hp.marked', when: formula('actor.tracks.hp.marked >= actor.tracks.hp.max') },
+          // v1 drops the stance only when damage is applied (damage.ts), never on another HP mark (task G3a).
+          { event: 'hp.marked', when: formula('event.marked.damage && actor.tracks.hp.marked >= actor.tracks.hp.max') },
         ];
         return [{ type: 'setMode', group: 'stance', mode: stance.name, effect },
           { type: 'report', text: `Shifted into ${stance.name}${trait ? ` (${trait})` : ''}` }];

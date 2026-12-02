@@ -132,14 +132,14 @@ class HostEffectLifecycleTest {
         WitchEffects.normalize(v1, previous);
         ObjectNode v2 = sheet();
         v2.withObject("/hp").put("on", 2);
-        v2.withArray("effects").add(v2Effect("p", "Potion of Vigilance", "'ends':[{'event':'hp.marked'}]"));
-        v2.withArray("effects").add(v2Effect("w", "Vital Ward", "'ends':[{'event':'hp.marked','when':{'expr':'event.marked.count >= 2'}}]"));
-        v2.withArray("effects").add(v2Effect("s", "Reliable", "'ends':[{'event':'hp.marked','when':{'expr':'actor.tracks.hp.marked >= actor.tracks.hp.max'}}]"));
+        v2.withArray("effects").add(v2Effect("p", "Potion of Vigilance", VIGILANCE));
+        v2.withArray("effects").add(v2Effect("w", "Vital Ward", WARD));
+        v2.withArray("effects").add(v2Effect("s", "Reliable", STANCE));
         v2.withArray("effects").add(v2Effect("x", "Broken", "'ends':[{'event':'hp.marked','when':{'expr':'event.marked.missing'}}]"));
         EffectLifecycle.Result result = EffectLifecycle.end(v2, "a1",
-                new EffectLifecycle.Event("hp.marked", Map.of("marked", Map.of("count", 2.0)), List.of()), FOLDS);
+                new EffectLifecycle.Event("hp.marked", Map.of("marked", Map.of("count", 2.0, "damage", false, "stress", 0.0)), List.of()), FOLDS);
         assertEquals(List.of(), names(v1));
-        assertEquals(List.of("Reliable", "Broken"), names(v2));
+        assertEquals(List.of("Vital Ward", "Reliable", "Broken"), names(v2));
         assertEquals(1, result.problems().size());
         assertTrue(result.problems().getFirst().startsWith("Broken: end condition 1"), result.problems().toString());
     }
@@ -218,6 +218,62 @@ class HostEffectLifecycleTest {
                 AutomationBatch.apply(batch("{'key':'Veil','name':'Veil','kind':'buff','duration':'manual','stacking':'replaceKey',"
                         + "'onlineCondition':{'id':'hidden'}}"), "hero", heroes(), 0));
         assertTrue(rejection.getMessage().contains("built-in condition name"), rejection.getMessage());
+    }
+
+    /** The converted end conditions of endOnMarkedHp, endOnMarkedHpCount 2 and a Brawler stance (convert-v1.ts). */
+    private static final String VIGILANCE = "'ends':[{'event':'hp.marked','when':{'expr':'event.marked.damage || event.marked.stress == 0'}}]";
+    private static final String WARD = "'ends':[{'event':'hp.marked','when':{'expr':'event.marked.damage && event.marked.count >= 2'}}]";
+    private static final String STANCE = "'ends':[{'event':'hp.marked','when':{'expr':'event.marked.damage && actor.tracks.hp.marked >= actor.tracks.hp.max'}}]";
+
+    /**
+     * A saved sheet change that marks HP, through {@link HostEffectLifecycle#afterChange}, beside v1's host rule
+     * ({@code WitchEffects.normalize}: an endOnMarkedHp effect ends unless Stress also rose; nothing else ends): a manual
+     * mark with and without Stress, the Vital Ward case (the browser already reported the hit's 1 HP; its 1-HP cost is part of
+     * the saved +2), a mark of several HP, and the last HP of a stance.
+     */
+    @Test
+    void savedHpMarksMatchV1HostRulesAndNeverEndCountedOrStanceEffects() {
+        Campaign campaign = Campaign.builder().id("campaign").build();
+        record Change(String name, int hp, int stress) { }
+        for (Change change : List.of(new Change("manual mark, Stress also rose", 1, 1), new Change("manual mark", 1, 0),
+                new Change("Vital Ward hit and HP cost", 2, 0), new Change("three HP", 3, 0), new Change("last HP", 6, 0))) {
+            ObjectNode previous = sheet();
+            ObjectNode v1 = sheet();
+            v1.withObject("/hp").put("on", change.hp());
+            v1.withObject("/stress").put("on", change.stress());
+            v1.withArray("effects").add(json("{'id':'p','name':'Potion of Vigilance','kind':'buff','endOnMarkedHp':true}"));
+            v1.withArray("effects").add(json("{'id':'w','name':'Vital Ward','kind':'buff','endOnMarkedHpCount':2}"));
+            v1.withArray("effects").add(json("{'id':'s','name':'Reliable','kind':'buff','stance':true}"));
+            WitchEffects.normalize(v1, previous);
+            ObjectNode v2 = sheet();
+            v2.withObject("/hp").put("on", change.hp());
+            v2.withObject("/stress").put("on", change.stress());
+            v2.withArray("effects").add(v2Effect("p", "Potion of Vigilance", VIGILANCE));
+            v2.withArray("effects").add(v2Effect("w", "Vital Ward", WARD));
+            v2.withArray("effects").add(v2Effect("s", "Reliable", STANCE));
+            assertEquals(List.of(), HostEffectLifecycle.afterChange(v2, previous, "a1", campaign), change.name());
+            assertEquals(names(v1), names(v2), change.name());
+            assertEquals(change.stress() > 0, names(v2).contains("Potion of Vigilance"), change.name());
+            assertTrue(names(v2).containsAll(List.of("Vital Ward", "Reliable")), change.name());
+        }
+    }
+
+    /** Mirrors g3a-lifecycle.test.ts "zeroes only the active sources' shared pools whose while is false". */
+    @Test
+    void resourceWhileSettlesOnlyActiveSharedPools() {
+        ObjectNode sheet = sheet();
+        java.util.function.BiFunction<String, String, ObjectNode> card = (pool, condition) -> json("{'name':'" + pool + "','domain':'Sage',"
+                + "'level':1,'recall':0,'type':'Spell','text':'','instanceId':'card-" + pool + "','automation':{'rules':[{'id':'pools',"
+                + "'trigger':{'type':'passive'},'steps':[{'type':'resource','id':'" + pool + "','label':'Tokens','initial':0,'pool':'" + pool
+                + "','while':{'expr':'" + condition + "'}}]}]}}");
+        sheet.withArray("loadout").add(card.apply("walk", "hasEffect(\\\"Walk\\\")"));
+        sheet.withArray("loadout").add(card.apply("kept", "true"));
+        sheet.withArray("vault").add(card.apply("vaulted", "false"));
+        sheet.withObject("/resources").put("walk", 2).put("kept", 3).put("vaulted", 4);
+        EffectLifecycle.Result result = EffectLifecycle.settle(sheet, "a1", FOLDS);
+        assertEquals(List.of(), result.problems());
+        assertEquals(List.of("walk"), result.zeroed());
+        assertEquals(json("{'walk':0,'kept':3,'vaulted':4}"), sheet.get("resources"));
     }
 
     @Test

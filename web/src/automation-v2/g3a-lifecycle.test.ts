@@ -97,8 +97,8 @@ describe('G3a conversion of v1 effect lifecycle fields', () => {
   it('maps the damage, HP, roll and action end fields to end conditions', () => {
     expect(convert({ endOnDamage: 2 }).ends).toEqual([{ event: 'damage.after', when: { expr: 'event.damage.amount > 0 && event.damage.severity >= 2' } }]);
     expect(convert({ endAfterIncomingDamage: true }).ends).toEqual([{ event: 'damage.after', when: { expr: 'event.damage.amount > 0' } }]);
-    expect(convert({ endOnMarkedHp: true }).ends).toEqual([{ event: 'hp.marked' }]);
-    expect(convert({ endOnMarkedHpCount: 2 }).ends).toEqual([{ event: 'hp.marked', when: { expr: 'event.marked.count >= 2' } }]);
+    expect(convert({ endOnMarkedHp: true }).ends).toEqual([{ event: 'hp.marked', when: { expr: 'event.marked.damage || event.marked.stress == 0' } }]);
+    expect(convert({ endOnMarkedHpCount: 2 }).ends).toEqual([{ event: 'hp.marked', when: { expr: 'event.marked.damage && event.marked.count >= 2' } }]);
     expect(convert({ endOnDealtDamage: true }).ends).toEqual([{ event: 'damage.dealt' }]);
     expect(convert({ endOnAttack: true }).ends).toEqual([{ event: 'attack.made' }]);
     expect(convert({ endOnAction: true }).ends).toEqual([{ event: 'action.used' }]);
@@ -234,7 +234,7 @@ describe('G3a damage.after and hp.marked parity (browser damage application)', (
       const c = sheet();
       c.hp = { slots: 6, total: 12, on: 0 };
       const ends = [{ event: 'damage.after', when: { expr: 'event.damage.amount > 0 && event.damage.severity >= 3' } },
-        { event: 'hp.marked', when: { expr: 'actor.tracks.hp.marked >= actor.tracks.hp.max' } }];
+        { event: 'hp.marked', when: { expr: 'event.marked.damage && actor.tracks.hp.marked >= actor.tracks.hp.max' } }];
       c.effects.push((version === 1 ? { id: 's', name: 'Reliable', kind: 'buff', until: 'scene', stance: true }
         : { id: 's', key: 'Reliable', name: 'Reliable', kind: 'buff', until: 'scene', stacking: 'replaceKey', ends }) as unknown as ActiveEffect);
       return c;
@@ -362,6 +362,31 @@ describe('G3a state settling parity (tokenResource, requiresEffect, whileEffect)
     syncEffectDependencies(c1);
     syncEffectDependencies(c2);
     expect([names(c1), names(c2)]).toEqual([[], []]);
+  });
+});
+
+/**
+ * Mirrored by HostEffectLifecycleTest.resourceWhileSettlesOnlyActiveSharedPools: the same sheet settles the same pools in
+ * the browser and on the host (active sources' declared shared pools only; a vault card is inactive).
+ */
+const RESOURCE_WHILE_CASE = {
+  card: (name: string, pool: string, condition: string) => ({ name, domain: 'Sage', level: 1, recall: 0, type: 'Spell', text: '',
+    instanceId: `card-${pool}`, automation: { rules: [{ id: 'pools', trigger: { type: 'passive' }, steps: [
+      { type: 'resource', id: pool, label: 'Tokens', initial: 0, pool, while: { expr: condition } }] }] } }),
+  resources: { walk: 2, kept: 3, vaulted: 4 },
+  expected: { walk: 0, kept: 3, vaulted: 4 },
+};
+
+describe('G3a resource while conditions (mirrored on the host)', () => {
+  it('zeroes only the active sources\' shared pools whose while is false', () => {
+    const c = sheet();
+    c.loadout = [RESOURCE_WHILE_CASE.card('Walk', 'walk', 'hasEffect("Walk")'), RESOURCE_WHILE_CASE.card('Kept', 'kept', 'true')] as never;
+    c.vault = [RESOURCE_WHILE_CASE.card('Vaulted', 'vaulted', 'false')] as never;
+    c.resources = { ...RESOURCE_WHILE_CASE.resources };
+    expect(syncAutomationState(c)).toBeUndefined();
+    const result = settleEffects(c);
+    expect(result).toMatchObject({ zeroed: ['walk'], problems: [] });
+    expect(c.resources).toEqual(RESOURCE_WHILE_CASE.expected);
   });
 });
 

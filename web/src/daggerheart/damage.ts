@@ -456,7 +456,8 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
   const lifecycle = [
     endEffects(c, { event: 'damage.after', data: { damage: { amount: r.negated ? 0 : r.damage, severity: r.negated ? 0 : r.final,
       markedHp: hpMarked, type } } }),
-    ...hpMarked > 0 ? [endEffects(c, { event: 'hp.marked', data: { marked: { count: hpMarked } } })] : [],
+    // v1's count: the HP the damage itself marked, not HP an option's cost marked.
+    ...hpMarked > 0 ? [endEffects(c, { event: 'hp.marked', data: { marked: { count: hpMarked, damage: true, stress: r.costs.stress ?? 0 } } })] : [],
   ];
   syncEffectDependencies(c);
   for (const [res, n] of Object.entries(r.costs)) {

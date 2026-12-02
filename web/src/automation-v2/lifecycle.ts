@@ -53,9 +53,14 @@ function settles(c: CharacterSheet, sources: readonly RuntimeSource[]): boolean 
   return v2Effects(c).some(effect => effect.while !== undefined) || sources.some(source => whileResources(source).length > 0);
 }
 
+/**
+ * The source's declared shared-pool resources with a `while` condition: top-level `resource` steps of its unconditional
+ * passive rules (the declarations, as the host's `SourceAutomation.V2.declarations()` reads them) that share a pool.
+ */
 function whileResources(source: RuntimeSource): Extract<Step, { type: 'resource' }>[] {
   return source.automation.rules.filter(rule => rule.trigger.type === 'passive' && rule.condition === undefined)
-    .flatMap(rule => rule.steps.filter((step): step is Extract<Step, { type: 'resource' }> => step.type === 'resource' && step.while !== undefined));
+    .flatMap(rule => rule.steps.filter((step): step is Extract<Step, { type: 'resource' }> =>
+      step.type === 'resource' && step.while !== undefined && step.pool !== undefined));
 }
 
 /** The runtime source an effect's conditions are evaluated in: its own v2 automation, or an empty one with its params. */
@@ -188,8 +193,8 @@ function settle(c: CharacterSheet, result: LifecycleResult): LifecycleResult {
         result.problems.push({ source: source.key, name: source.name, message: `Resource "${resource.id}" while condition: ${holds.message}` });
         continue;
       }
-      if (holds.value || resource.pool === undefined) continue;
-      const { key } = resolvePool(sources, source, resource.pool);
+      if (holds.value) continue;
+      const { key } = resolvePool(sources, source, resource.pool!);
       c.resources ??= {};
       if (c.resources[key] !== 0) {
         c.resources[key] = 0;

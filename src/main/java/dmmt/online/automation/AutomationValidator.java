@@ -132,7 +132,8 @@ final class AutomationValidator {
             case "rest.move" -> object("rest", object("kind", STRING, "move", STRING));
             case "damage.before", "damage.after" -> object("damage", damageScope());
             case "damage.dealt" -> object("damage", object("amount", NUMBER, "type", STRING));
-            case "hp.marked" -> object("marked", object("count", NUMBER));
+            // Task G3a: damage application versus any other saved sheet change, with the Stress that change marked.
+            case "hp.marked" -> object("marked", object("count", NUMBER, "damage", BOOLEAN, "stress", NUMBER));
             case "action.used" -> object("action", object("source", STRING));
             case "attack.made" -> object("roll", ROLL);
             case "effect.applied", "effect.expired", "effect.removed" -> object("effect", object("key", STRING, "kind", STRING));
@@ -546,7 +547,7 @@ final class AutomationValidator {
                 ? automation(effect.get("automation"), path + "/automation", false, bindings, null) : new Declarations();
         if (present(effect, "while"))
             value(effect.get("while"), path + "/while", new Context(scopeFor(declared, bindings, null), declared, null,
-                    context.inventory(), context.stats()), BOOLEAN);
+                    context.inventory(), context.stats(), context.rules()), BOOLEAN);
     }
 
     private ValueType value(JsonNode value, String path, Context context, ValueType expected) {

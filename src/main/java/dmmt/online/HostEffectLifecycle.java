@@ -65,11 +65,14 @@ final class HostEffectLifecycle {
 
     private static void change(ObjectNode sheet, JsonNode previous, String actorId, Campaign campaign, List<String> lines) {
         Function<ObjectNode, PassiveStatFold> folds = folds(campaign);
-        int marked = sheet.path("hp").path("on").asInt() - (previous == null ? sheet.path("hp").path("on").asInt() : previous.path("hp").path("on").asInt());
+        int marked = previous == null ? 0 : sheet.path("hp").path("on").asInt() - previous.path("hp").path("on").asInt();
+        int stress = previous == null ? 0 : Math.max(0, sheet.path("stress").path("on").asInt() - previous.path("stress").path("on").asInt());
         String name = sheet.path("name").asText("");
+        // A saved sheet change, not damage application (the browser reports that one with damage true), so a converted
+        // stance or endOnMarkedHpCount ignores it and endOnMarkedHp keeps v1's host rule (ends unless Stress also rose).
         if (marked > 0)
             problems(name, EffectLifecycle.end(sheet, actorId, new EffectLifecycle.Event("hp.marked",
-                    Map.of("marked", Map.of("count", (double) marked)), List.of()), folds), lines);
+                    Map.of("marked", Map.of("count", (double) marked, "damage", false, "stress", (double) stress)), List.of()), folds), lines);
         problems(name, EffectLifecycle.settle(sheet, actorId, folds), lines);
     }
 

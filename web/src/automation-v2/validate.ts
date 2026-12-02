@@ -106,7 +106,9 @@ export function eventScope(event: string): ValueType | undefined {
     case 'rest.move': return { object: { rest: { object: { kind: 'string', move: 'string' } } } };
     case 'damage.before': case 'damage.after': return { object: { damage: DAMAGE_SCOPE } };
     case 'damage.dealt': return { object: { damage: { object: { amount: 'number', type: 'string' } } } };
-    case 'hp.marked': return { object: { marked: { object: { count: 'number' } } } };
+    // Task G3a: `damage` tells HP marked by damage application from HP marked by any other saved sheet change, which also
+    // reports the Stress that change marked.
+    case 'hp.marked': return { object: { marked: { object: { count: 'number', damage: 'boolean', stress: 'number' } } } };
     case 'action.used': return { object: { action: { object: { source: 'string' } } } };
     case 'attack.made': return { object: { roll: 'roll' } };
     case 'effect.applied': case 'effect.expired': case 'effect.removed':

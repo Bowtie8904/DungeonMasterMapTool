@@ -90,7 +90,7 @@ function v1EffectAsV2(c: CharacterSheet): Effect {
 /** The end conditions of a converted stance's mode effect: v1's two drop rules. */
 const STANCE_ENDS: NonNullable<Effect['ends']> = [
   { event: 'damage.after', when: { expr: 'event.damage.amount > 0 && event.damage.severity >= 3' } },
-  { event: 'hp.marked', when: { expr: 'actor.tracks.hp.marked >= actor.tracks.hp.max' } },
+  { event: 'hp.marked', when: { expr: 'event.marked.damage && actor.tracks.hp.marked >= actor.tracks.hp.max' } },
 ];
 
 const withoutEnds =(effect: Effect) => { const { ends: _ends, ...rest } = effect; return rest; };
@@ -140,8 +140,10 @@ describe('F2 stance shift parity', () => {
     expect(await probe(0, damage(8, 2))).toBe(false);
     // A negated hit reports no damage (v1's result damage is 0 when negated), so it keeps the stance even at Severe.
     expect(await probe(0, damage(0, 3))).toBe(false);
-    expect(await probe(1, { marked: { count: 1 } }, 6)).toBe(true);
-    expect(await probe(1, { marked: { count: 1 } }, 5)).toBe(false);
+    expect(await probe(1, { marked: { count: 1, damage: true, stress: 0 } }, 6)).toBe(true);
+    expect(await probe(1, { marked: { count: 1, damage: true, stress: 0 } }, 5)).toBe(false);
+    // A manual HP mark (any other saved sheet change, task G3a) never drops the stance, as in v1.
+    expect(await probe(1, { marked: { count: 1, damage: false, stress: 0 } }, 6)).toBe(false);
   });
 
   it('keeps the Otherworldly damage type choice as data rather than by the stance name', async () => {
