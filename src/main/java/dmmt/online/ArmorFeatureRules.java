@@ -35,15 +35,18 @@ public final class ArmorFeatureRules {
         int on = next.path("armorTrack").path("on").asInt();
         boolean hasArmor = stored.isObject() && slots > 0;
 
+        // Task K5: a v2 armor's half/full-held effects are host-applied watch rules too. v1 only adds its own; an effect it added
+        // before the entry became v2 is kept while the armor's state still holds it, and dropped once it would end (the
+        // watch rule's exit removes only the effects the rule applied).
         JsonNode half = automation.path("armorHalfEffect");
-        boolean halfActive = hasArmor && half.isObject() && on >= (slots + 1) / 2;
+        boolean halfActive = hasArmor && (half.isObject() || view.isV2()) && on >= (slots + 1) / 2;
         removeMarked(next, HALF, halfActive ? armorName : null);
-        if (halfActive && !hasMarked(next, HALF)) addEffect(next, half, armorName, HALF, "armor-half-effect");
+        if (halfActive && half.isObject() && !hasMarked(next, HALF)) addEffect(next, half, armorName, HALF, "armor-half-effect");
 
         JsonNode held = automation.path("armorFullHeldEffect");
-        boolean heldActive = hasArmor && held.isObject() && on >= slots;
+        boolean heldActive = hasArmor && (held.isObject() || view.isV2()) && on >= slots;
         removeMarked(next, HELD, heldActive ? armorName : null);
-        if (heldActive && !hasMarked(next, HELD)) addEffect(next, held, armorName, HELD, "armor-full-held-effect");
+        if (heldActive && held.isObject() && !hasMarked(next, HELD)) addEffect(next, held, armorName, HELD, "armor-full-held-effect");
 
         JsonNode full = automation.path("armorFullEffect");
         boolean nowFull = hasArmor && on >= slots;

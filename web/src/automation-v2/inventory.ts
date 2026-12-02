@@ -48,6 +48,8 @@ const n2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'N' });
 const f2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'F' });
 /** Marks a converting field delivered by backlog task G3 (effect lifecycle, subtask G3a). */
 const g3 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'G3' });
+/** Marks a converting field delivered by backlog task K (reactive armor, subtask K5). */
+const k5 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'K' });
 const kid = (m: FieldMapping, type: string, shape: Shape = 'object', path?: string, ignore?: readonly string[]): FieldMapping => {
   const ref: ChildRef = { type, shape, ...(path ? { path } : {}), ...(ignore ? { ignore } : {}) };
   return m.child ? { ...m, more: [...(m.more ?? []), ref] } : { ...m, child: ref };
@@ -457,12 +459,12 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'Automation.damageTypeChoice': p(true, 'step:damageRules', 'A2', 'damageRules typeChoice.'),
   'Automation.requirement': p(true, 'step:weaponRestriction', 'A2'),
   'Automation.reloading': p(true, 'step:reloading', 'A2'),
-  'Automation.overflowHope': h(false, 'handler:resource-overflow', 'K', 'Armor clear that exceeds the marked slots gains Hope.'),
+  'Automation.overflowHope': h(false, 'handler:resource-overflow', 'K', 'Armor clear that exceeds the marked slots gains Hope. K5 blocker: needs an armor-clear event carrying the requested and cleared counts, emitted by every armor clear path (see AUTOMATION_V2_SCHEMA.md K5).'),
   'Automation.equipEffect': kid(g3(p(true, 'trigger:watch + step:applyEffect + step:removeEffect + expr:equipped', 'G3', 'Task G3h: two host-applied watch rules on equipped("armor", source.id): enter applies the effect unless hasEffect(<name>), exit removes the effect of that key the armor applied (removeEffect fromSource). The host runs them from HostEffectLifecycle.afterChange on every normalized sheet change, as v1 ArmorFeatureRules.normalize.')), 'EffectDef'),
-  'Automation.armorFullEffect': kid(h(false, REACTIVE, 'K', 'Declarative surface is trigger:watch + step:applyEffect; host enforces it.'), 'EffectDef'),
-  'Automation.armorHalfEffect': kid(h(false, REACTIVE, 'K'), 'EffectDef'),
-  'Automation.armorFullHeldEffect': kid(h(false, REACTIVE, 'K'), 'EffectDef'),
-  'Automation.zeroHopeClearArmor': h(false, REACTIVE, 'K', 'Armor Slots cleared when Hope drops to 0.'),
+  'Automation.armorFullEffect': kid(k5(p(true, 'trigger:watch + step:applyEffect + step:removeEffect + expr:equipped + expr:actor', 'K', 'Task K5: host-applied watch rules (G3h producer) on equipped("armor", source.id) and the Armor track: enter (the track becomes full) applies the effect unless hasEffect(<name>); exit (the armor stops being equipped) removes the one the armor applied.')), 'EffectDef'),
+  'Automation.armorHalfEffect': kid(k5(p(true, 'trigger:watch + step:applyEffect + step:removeEffect + expr:equipped + expr:actor', 'K', 'Task K5: host-applied watch rules (G3h producer) on equipped("armor", source.id) and the Armor track: enter (at least half the Armor Slots marked) applies the effect, exit removes the one the armor applied.')), 'EffectDef'),
+  'Automation.armorFullHeldEffect': kid(k5(p(true, 'trigger:watch + step:applyEffect + step:removeEffect + expr:equipped + expr:actor', 'K', 'Task K5: host-applied watch rules (G3h producer) on equipped("armor", source.id) and the Armor track: enter (every Armor Slot marked) applies the effect, exit (a slot is cleared or the armor is unequipped) removes the one the armor applied.')), 'EffectDef'),
+  'Automation.zeroHopeClearArmor': h(false, REACTIVE, 'K', 'Armor Slots cleared when Hope drops to 0. K5 blocker: the clear must run on the host for every Hope drop (v1 normalizes each stored sheet), but a host-applied watch rule admits only applyEffect/removeEffect; a browser-run rule would miss host-made Hope changes. Needs the host-literal change step extension (see AUTOMATION_V2_SCHEMA.md K5).'),
 
   // ---- AttachmentDef --------------------------------------------------------------------------------------------
   'AttachmentDef.to': p(true, 'step:attach', 'A2'),

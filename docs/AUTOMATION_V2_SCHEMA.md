@@ -785,6 +785,33 @@ while another armor or none is equipped. It converts (armor only, else `v1-ambig
 are). `ArmorFeatureRules` reads only a v1 armor's fields (through `SourceAutomation`); a v2 armor still counts as equipped armor
 automation there, so an Oathbound effect v1 added before the entry became v2 stays until the armor is unequipped.
 
+**Reactive armor (task K5).** v1 `ArmorFeatureRules.normalize` keeps three effects in step with the Armor track on every saved
+sheet; each converts (armor only, else `v1-ambiguous`) to host-applied watch rules on the equipped armor's track, applying with
+stacking `stack` and removing with `fromSource`:
+
+- `armorHalfEffect` (Beacon of Despair): `armor-half-enter`/`armor-half-exit` on `equipped("armor", source.id) &&
+  actor.tracks.armor.max > 0 && actor.tracks.armor.marked * 2 >= actor.tracks.armor.max` (v1 `on >= (slots + 1) / 2`).
+- `armorFullHeldEffect` (Reinforced): `armor-full-held-enter`/`-exit` on the same with `marked >= max`.
+- `armorFullEffect` (Last Bastion): `armor-full-enter` (the same `enter`, rule condition `!hasEffect(<name>)`, so ending the
+  effect while the track stays full does not recreate it) and `armor-full-exit` on `equipped("armor", source.id)` (the effect goes
+  with its armor).
+
+Differences from v1: the rules react to the transition, v1 re-added a half/held effect on the next save while its state held
+(a player's manual removal now sticks until the state is left and entered again); the Last Bastion effect also ends when another
+armor with automation is equipped (v1 ended it only when no armor with automation was equipped). `ArmorFeatureRules` keeps an
+effect it added before the entry became v2 while its state holds and drops it when it ends. The Last Bastion entry itself stays
+held by `EffectDef.mitigation` (task L): its `armorFullEffect` carries a v1 `mitigation`, which does not convert yet.
+
+Blockers (v1 stays): `zeroHopeClearArmor` needs the clear to run on the host for every Hope drop (v1 normalizes every stored
+sheet), but a host-applied watch rule admits only literal `applyEffect`/`removeEffect`, and a browser-run one would miss host-made
+Hope changes. Proposed extension: admit a literal `change` step (a core track, no `target`, literal `clear`/`gain` amount, clamped
+as the G1 batch does) in a host-applied watch rule, applied by `EffectLifecycle.watch`; then Last Light Engine is a watch rule
+on `actor.tracks.hope.current == 0` (`enter`, gated on `equipped("armor", source.id)`). `overflowHope` is a hook on every Armor
+clear (a `change clear` of the Armor track, rest repair, damage rewards on the browser and the host) that needs the *requested*
+amount, which no sheet state or event carries. Proposed extension: an `armor.cleared` event (`event.armor.requested`,
+`event.armor.cleared`) emitted by each of those paths for the actor, with the equipped armor's rule `condition:
+event.armor.requested > event.armor.cleared` running `change gain hope` for the armor's Hope amount.
+
 **`counterMax {source, counter, max}` (v1 `usesOverrides`).** While its source is active, the counter `counter` of the source whose
 legacy usage key is `source` allows at least `max` uses. Readers: the runtime's `use` step and `counterView`
 (`counterOverride(ctx, source, counter)`, over the context's active v2 sources; `RuntimeSource.legacyKey` names a source), v1
