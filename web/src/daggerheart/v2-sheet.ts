@@ -15,7 +15,7 @@ import { dialogInteractions, unavailableCommit, type DamagePending, type RollGat
 import { rollEventContext, rollEventData, rollKind } from '../automation-v2/roll-event';
 import { CANCELLED, collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type Operation,
   type PartyMember, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
-import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
+import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, passiveDamageTypeChoice, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
   outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, stateFieldEdit, type StateFieldView, sourceView,
   walkSteps, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun, type V2Report } from '../automation-v2/surfaces';
@@ -401,6 +401,8 @@ export interface V2RollPanel {
   refreshMaximizable(dice: ReadonlyArray<{ index: number; sides: number }>): void;
   /** Extra damage pools of passive v2 `damageRules` for a damage roll; empty for other rolls. */
   damagePools(): ExtraDamagePool[];
+  /** True when an active passive v2 `damageRules typeChoice` offers the physical/magic damage type choice (task F2). */
+  damageTypeChoice(): boolean;
   /** Calls `listener` after the player toggles an option; `advantage` is true when the option votes on advantage. */
   onToggle(listener: (advantage: boolean) => void): void;
   /** True once a stage was committed (or joined); its rows are locked and later stages reuse it. */
@@ -514,6 +516,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     preview?: { value: number; dice: string[] }; trait?: string; rank?: number }[] = [];
   const listeners: ((advantage: boolean) => void)[] = [];
   let pools: ExtraDamagePool[] = [];
+  let typeChoice = false;
   let refunds: V2ExperienceRefund[] = [];
   let resourceValues = new Map<string, number>();
   let committed: V2RollStage | undefined;
@@ -610,12 +613,14 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     })
     .catch((error: Error) => showUnavailable(`Automation v2 options are unavailable: ${error.message}`));
   const damage = event.roll.kind !== 'damage' ? Promise.resolve()
-    : passiveDamagePools(context(c, opts, all), all, input.weapon?.instanceId)
-      .then(found => {
+    : Promise.all([passiveDamagePools(context(c, opts, all), all, input.weapon?.instanceId),
+      passiveDamageTypeChoice(context(c, opts, all), all, input.weapon?.instanceId)])
+      .then(([found, choice]) => {
         pools = found.map(({ source, pool }) => {
           const rollSource = v2RollSource(c, source);
           return { ...pool, ...rollSource && { rollSource } };
         });
+        typeChoice = choice;
       })
       .catch((error: Error) => showUnavailable(`Automation v2 damage rules are unavailable: ${error.message}`));
   const refundSources = all.filter(source => source.automation.rules.some(rule =>
@@ -779,6 +784,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       }
     },
     damagePools: () => pools,
+    damageTypeChoice: () => typeChoice,
     onToggle: listener => { listeners.push(listener); },
     committed: () => !!committed,
     joined: () => !!committed && joined,

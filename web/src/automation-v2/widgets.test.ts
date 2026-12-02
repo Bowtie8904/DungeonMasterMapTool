@@ -5,7 +5,8 @@ import type { Automation as V1Automation } from '../daggerheart/engine';
 import { sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import type { Automation, Reset } from './schema';
-import { rollOptionViews, rollTriggerViews, sourceView } from './surfaces';
+import { actionReport, rollOptionViews, rollTriggerViews, sourceView } from './surfaces';
+import { runRule } from './runtime';
 import { FakeElement, installFakeDom, openDialog } from './test-dom';
 import { amountDialog, inlineMessage, optionRowText, reportView, RESOURCE_READ_ONLY, rollOptionRow, rollTriggerButton,
   selectionDialog, sourceRow } from './widgets';
@@ -251,5 +252,65 @@ describe('v2 dialogs and messages', () => {
     const cancelled = amountDialog({ title: 'Spend', prompt: 'How many?', min: 0, max: 0 });
     await openDialog(body)!.buttons('Cancel')[0].click();
     expect(await cancelled).toBeUndefined();
+  });
+});
+
+describe('v2 mode display and mode reports (task F2)', () => {
+  /** A native mode feature with other names, a different mode group and costs: no feature-specific code reads any of it. */
+  const attunement: Automation = { rules: [
+    { id: 'attune', label: 'Attune', trigger: { type: 'action' }, steps: [
+      { type: 'spend', resource: { track: 'hope' }, amount: 1 },
+      { type: 'choose', prompt: 'Element', options: [{ id: 'Fire', label: 'Fire' }, { id: 'Frost', label: 'Frost' }], min: 1, max: 1, as: 'element' },
+      { type: 'branch', condition: { expr: 'contains(results.element, "Fire")' }, then: [{ type: 'setMode', group: 'elemental_form', mode: 'Fire',
+        effect: { key: 'blaze', name: 'Blazing Form', kind: 'buff', duration: 'scene', stacking: 'replaceKey' } }] },
+      { type: 'branch', condition: { expr: 'contains(results.element, "Frost")' }, then: [{ type: 'setMode', group: 'elemental_form', mode: 'Frost',
+        effect: { key: 'rime', name: 'Rime Form', kind: 'buff', duration: 'scene', stacking: 'replaceKey' } }] },
+    ] },
+    { id: 'release', label: 'Release', trigger: { type: 'action' }, steps: [{ type: 'clearMode', group: 'elemental_form' }] },
+  ] };
+
+  it('shows no mode until one is entered, then the mode effect name under the group name', async () => {
+    installFakeDom();
+    const { c, source, ctx } = setup(attunement);
+    expect((await sourceView(ctx, source, { actor: c.name })).modes).toEqual([]);
+    const result = await runRule({ ...ctx, createId: () => 'fx-1', interactions: { choose: () => ['Fire'] } }, source, 'attune');
+    if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+    expect(result.state.sources[source.key].modes).toEqual({ elemental_form: { mode: 'Fire', effect: 'fx-1' } });
+    const after = { ...ctx, state: result.state };
+    const view = await sourceView(after, source, { actor: c.name });
+    expect(view.modes).toEqual([{ group: 'elemental_form', mode: 'Fire', label: 'Blazing Form' }]);
+    const row = sourceRow(view, 'Attunement', async () => {}) as unknown as FakeElement;
+    const field = row.querySelectorAll('.mode-field')[0];
+    expect(field.text()).toBe('Elemental formBlazing Form');
+    expect(field.querySelectorAll('output')[0].ariaLabel).toBe('Elemental form');
+    expect(actionReport(ctx, source, attunement.rules[0], result, { actor: c.name }).lines)
+      .toEqual(['spent 1 Hope', 'entered Blazing Form']);
+  });
+
+  it('reports leaving the previous mode when switching and when cleared', async () => {
+    const { c, source, ctx } = setup(attunement);
+    let n = 0;
+    const run = async (state: typeof ctx.state, rule: string, element?: string) => {
+      const result = await runRule({ ...ctx, state, createId: () => `fx-${++n}`, interactions: { choose: () => [element!] } }, source, rule);
+      if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+      return result;
+    };
+    const fire = await run(ctx.state, 'attune', 'Fire');
+    const frost = await run(fire.state, 'attune', 'Frost');
+    expect(actionReport({ ...ctx, state: fire.state }, source, attunement.rules[0], frost, { actor: c.name }).lines)
+      .toEqual(['spent 1 Hope', 'left Blazing Form', 'entered Rime Form']);
+    const released = await run(frost.state, 'release');
+    expect(actionReport({ ...ctx, state: frost.state }, source, attunement.rules[1], released, { actor: c.name }).lines).toEqual(['left Rime Form']);
+    expect(released.state.sources[source.key].modes).toEqual({});
+    expect(await sourceView({ ...ctx, state: released.state }, source, { actor: c.name })).toMatchObject({ modes: [] });
+  });
+
+  it('reports only the cost and the explicit report steps of an explicitReport action', async () => {
+    const explicit: Automation = { rules: [{ ...attunement.rules[0], presentation: { explicitReport: true },
+      steps: [...attunement.rules[0].steps, { type: 'report', text: 'Attuned to {element}', values: { element: { expr: 'results.element' } } }] }] };
+    const { c, source, ctx } = setup(explicit);
+    const result = await runRule({ ...ctx, createId: () => 'fx', interactions: { choose: () => ['Frost'] } }, source, 'attune');
+    if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+    expect(actionReport(ctx, source, explicit.rules[0], result, { actor: c.name }).lines).toEqual(['spent 1 Hope', 'Attuned to Frost']);
   });
 });

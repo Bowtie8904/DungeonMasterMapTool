@@ -1718,8 +1718,11 @@ class Execution {
     const values: Record<string, string> = {};
     for (const [key, value] of Object.entries(step.values ?? {})) {
       const result = this.value(frame, value, `${path}/values/${key}`);
-      if (typeof result !== 'number' && typeof result !== 'string' && typeof result !== 'boolean')
-        this.fail(frame, `${path}/values/${key}`, 'type', `Report values must be numbers, strings or booleans, got ${describe(result)}`);
+      const scalar = (item: RuntimeValue) => typeof item === 'number' || typeof item === 'string' || typeof item === 'boolean';
+      // An array of scalars is listed as its items joined by ", " (for example the faces of a roll).
+      if (Array.isArray(result) && result.every(scalar)) { values[key] = result.map(String).join(', '); continue; }
+      if (!scalar(result))
+        this.fail(frame, `${path}/values/${key}`, 'type', `Report values must be numbers, strings, booleans or arrays of them, got ${describe(result)}`);
       values[key] = String(result);
     }
     const missing = templatePlaceholders(step.text).find(name => !Object.hasOwn(values, name));

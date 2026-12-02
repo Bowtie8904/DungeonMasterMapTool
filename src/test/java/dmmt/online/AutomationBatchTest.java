@@ -245,4 +245,47 @@ class AutomationBatchTest {
             assertEquals(5, sheets.get("hero").path("hope").path("on").asInt());
         }
     }
+
+    /**
+     * Task F2: a v2 stance shift from a stance a v1 shift applied. The v1 effect has no key; the browser runtime reads it by
+     * its name, and task B seeded the source's stance mode with its ID, so the host removes it by that name too.
+     */
+    @Test
+    void aModeChangeEndsTheActiveV1StanceEffectByItsName() {
+        Map<String, ObjectNode> sheets = sheets();
+        ObjectNode hero = sheets.get("hero");
+        ((ArrayNode) hero.path("effects")).addObject().put("id", "old").put("name", "Reliable").put("kind", "buff")
+                .put("until", "scene").put("stance", true).put("source", "Stance Fighter");
+        ObjectNode record = MAPPER.createObjectNode();
+        record.putObject("source").put("kind", "feature").put("name", "Rally");
+        record.putObject("modes").putObject("stance").put("mode", "Reliable").put("effect", "old");
+        ObjectNode state = hero.putObject("automationState").put("version", 1);
+        state.putObject("sources").set("f-1", record);
+
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "hero").put("rule", "action-shift");
+        request.putObject("source").put("key", "f-1").put("name", "Rally");
+        request.putObject("sources").putObject("f-1").put("kind", "feature").put("name", "Rally").set("expected", record.deepCopy());
+        ArrayNode operations = request.putArray("operations");
+        operations.addObject().put("type", "removeEffect").put("holder", "hero").put("id", "old").put("key", "Reliable")
+                .put("reason", "mode changed");
+        ObjectNode apply = operations.addObject().put("type", "applyEffect").put("holder", "hero").put("id", "e-1").put("source", "f-1");
+        apply.putObject("effect").put("key", "Aggressive").put("name", "Aggressive").put("kind", "buff").put("duration", "scene")
+                .put("stacking", "replaceKey");
+        apply.putObject("params");
+        operations.addObject().put("type", "setMode").put("source", "f-1").put("group", "stance").put("mode", "Aggressive").put("effect", "e-1");
+
+        AutomationBatch.apply(request, "hero", sheets, 0);
+        assertEquals(1, hero.path("effects").size());
+        assertEquals("e-1", hero.path("effects").get(0).path("id").asText());
+        assertEquals("Aggressive", hero.path("automationState").path("sources").path("f-1").path("modes").path("stance").path("mode").asText());
+
+        // A v1 effect of the same name still conflicts with a replaceKey effect the runtime did not remove.
+        Map<String, ObjectNode> stale = sheets();
+        ((ArrayNode) stale.get("hero").path("effects")).addObject().put("id", "v1").put("name", "Aggressive").put("kind", "buff");
+        ObjectNode applyOnly = request.deepCopy();
+        ((ObjectNode) applyOnly.path("sources").path("f-1")).putNull("expected");
+        ArrayNode only = applyOnly.putArray("operations");
+        only.add(apply.deepCopy());
+        assertEquals(409, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(applyOnly, "hero", stale, 0)).status());
+    }
 }

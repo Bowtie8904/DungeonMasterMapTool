@@ -2329,7 +2329,8 @@
          "name": "Otherworldly",
          "kind": "buff",
          "until": "scene",
-         "text": "On a successful attack, you can deal physical or magic damage."
+         "text": "On a successful attack, you can deal physical or magic damage.",
+         "damageTypeChoice": true
         }
        },
        {

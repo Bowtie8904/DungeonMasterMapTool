@@ -329,6 +329,8 @@ class Validator {
       reject(`${path}/presentation/confirm`, 'presentation', 'Confirmation text only applies to user-invoked rules');
     if (rule.presentation?.noReport !== undefined && (rule.presentation.noReport !== true || rule.trigger.type !== 'action'))
       reject(`${path}/presentation/noReport`, 'presentation', 'noReport must be true and only applies to action rules');
+    if (rule.presentation?.explicitReport !== undefined && (rule.presentation.explicitReport !== true || rule.trigger.type !== 'action'))
+      reject(`${path}/presentation/explicitReport`, 'presentation', 'explicitReport must be true and only applies to action rules');
     if ((rule.presentation?.selectionGroup !== undefined || rule.presentation?.optionValue !== undefined
         || rule.presentation?.optionDice !== undefined || rule.presentation?.mergeRollModifier !== undefined
         || rule.presentation?.optionId !== undefined || rule.presentation?.optionOwnUses !== undefined)
@@ -912,8 +914,10 @@ class Validator {
           const values = step.values ?? {};
           for (const [key, value] of Object.entries(values)) {
             const type = this.value(value, pointer(`${at}/values`, key), context);
-            if (!['number', 'string', 'boolean'].some(scalar => scalar === type))
-              reject(pointer(`${at}/values`, key), 'type', 'Report substitutions must be scalar values');
+            const scalar = (item: unknown) => ['number', 'string', 'boolean'].some(name => name === item);
+            // A bounded array of scalars is listed as its items joined by ", " (task F2: the faces of a roll).
+            if (!scalar(type) && !(typeof type === 'object' && 'array' in type && scalar(type.array)))
+              reject(pointer(`${at}/values`, key), 'type', 'Report substitutions must be scalar values or arrays of scalar values');
           }
           for (const name of templatePlaceholders(step.text))
             if (!Object.hasOwn(values, name)) reject(`${at}/text`, 'text', `Missing report value "{${name}}"`);

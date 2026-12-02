@@ -56,9 +56,14 @@ export interface ActionView {
 /** A read-only display of an active effect's counter ("3 / d6", or "Inactive"). */
 export interface EffectCounterView { label: string; text: string; cardOnly?: boolean }
 
+/** The active mode of one of a source's mode groups (task F2): the group and the name of the mode's effect. */
+export interface ModeView { group: string; mode: string; label: string }
+
 export interface SourceView {
   source: RuntimeSource;
   resources: ResourceView[];
+  /** Active modes of the source's `setMode` groups, in group order; a group without an active mode is omitted. */
+  modes: ModeView[];
   effectCounters: EffectCounterView[];
   /** Editable number fields of the source's `presentation.stateFields` (task N2). */
   stateFields: StateFieldView[];
@@ -343,6 +348,27 @@ export async function effectCounterViews(ctx: RuntimeContext, source: RuntimeSou
   return views;
 }
 
+/** Display name of a mode: the name of the effect a `setMode` step of the group applies for it, else the mode ID. */
+function modeLabel(automation: Automation, group: string, mode: string): string {
+  for (const rule of automation.rules)
+    for (const step of walkSteps(rule.steps))
+      if (step.type === 'setMode' && step.group === group && step.mode === mode) return step.effect.name;
+  return mode;
+}
+
+/** Active modes of the source's declared mode groups (task F2), read from its saved state. */
+export function modeViews(ctx: RuntimeContext, source: RuntimeSource): ModeView[] {
+  const groups: string[] = [];
+  for (const rule of source.automation.rules)
+    for (const step of walkSteps(rule.steps))
+      if (step.type === 'setMode' && !groups.includes(step.group)) groups.push(step.group);
+  const saved = ctx.state.sources[source.key]?.modes ?? {};
+  return groups.flatMap(group => {
+    const mode = Object.hasOwn(saved, group) ? saved[group].mode : undefined;
+    return mode ? [{ group, mode, label: modeLabel(source.automation, group, mode) }] : [];
+  });
+}
+
 /** Remaining uses of a declared counter. */
 export async function counterView(ctx: RuntimeContext, source: RuntimeSource, step: CounterStep): Promise<CounterView | undefined> {
   const max = number(await probe(ctx, source, step.max));
@@ -519,7 +545,7 @@ export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, lab
     members.forEach(action => grouped.add(action));
     groups.push({ counter, actions: members });
   }
-  return { source, resources, effectCounters: await effectCounterViews(ctx, source), stateFields: await stateFieldViews(ctx, source),
+  return { source, resources, modes: modeViews(ctx, source), effectCounters: await effectCounterViews(ctx, source), stateFields: await stateFieldViews(ctx, source),
     counters, actions,
     ...source.automation.presentation?.resourceLayout && { resourceLayout: source.automation.presentation.resourceLayout },
     layout: { loose: actions.filter(action => !grouped.has(action)), groups, trailing } };
@@ -698,8 +724,15 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
   const costLine = costText(leading) ? `spent ${costText(leading)}` : undefined;
   const lines: string[] = costLine ? [costLine] : [];
   const effectNames = new Map<string, string>();
+  // A mode effect applied by an earlier run is named by the source's own mode definitions (task F2).
+  for (const item of source.automation.rules)
+    for (const step of walkSteps(item.steps)) if (step.type === 'setMode') effectNames.set(step.effect.key, step.effect.name);
+  // A mode change (task F2) reports the mode it entered and left, not the effect it applied and removed for it.
+  const modeEffects = new Set(operations.flatMap(op => op.type === 'setMode' && typeof op.effect === 'string' ? [op.effect] : []));
   for (const op of operations.slice(index)) {
-    const line = operationLine(ctx, op, effectNames, prefix);
+    // `presentation.explicitReport`: only the cost line and the rule's own report steps.
+    if (rule.presentation?.explicitReport && op.type !== 'report') continue;
+    const line = operationLine(ctx, op, effectNames, prefix, modeEffects);
     if (line) lines.push(line);
   }
   // v1 reports a sheet action that changed nothing visible as "used"; an action roll posts its own roll card instead.
@@ -711,7 +744,7 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
 }
 
 function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<string, string>,
-  prefix: (actor: string) => string): string | undefined {
+  prefix: (actor: string) => string, modeEffects: ReadonlySet<string>): string | undefined {
   const amount = number(op.amount) ?? 0;
   const total = (roll: JsonValue | undefined) => roll && typeof roll === 'object' && !Array.isArray(roll)
     && roll.roll && typeof roll.roll === 'object' && !Array.isArray(roll.roll) ? number(roll.roll.total) : undefined;
@@ -739,11 +772,15 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       const effect = op.effect && typeof op.effect === 'object' && !Array.isArray(op.effect) ? op.effect : {};
       const name = typeof effect.name === 'string' ? effect.name : String(effect.key ?? '');
       if (typeof effect.key === 'string') effectNames.set(effect.key, name);
+      if (typeof op.id === 'string') effectNames.set(`id:${op.id}`, name);
+      if (typeof op.id === 'string' && modeEffects.has(op.id)) return undefined;
       return `${prefix(String(op.holder))}${effect.kind === 'debuff' ? 'afflicted by' : 'gained'} ${name}`;
     }
     case 'removeEffect':
       if (op.reason === 'replaced') return undefined;
+      if (op.reason === 'mode changed') return `${prefix(String(op.holder))}left ${effectNames.get(String(op.key)) ?? String(op.key)}`;
       return `${prefix(String(op.holder))}ended ${effectNames.get(String(op.key)) ?? String(op.key)}`;
+    case 'setMode': return `entered ${effectNames.get(`id:${String(op.effect)}`) ?? String(op.mode)}`;
     case 'roll': return typeof op.label === 'string' ? `rolled ${op.label} = ${total(op.roll) ?? 0}` : undefined;
     case 'chatRoll': return `${String(op.label)}: ${total(op.roll) ?? 0}`;
     case 'damageRoll': return `rolled ${typeof op.damageType === 'string' ? `${op.damageType} ` : ''}damage = ${total(op.roll) ?? 0}`;
@@ -1070,12 +1107,26 @@ export function rollVotes(rules: readonly Rule[]): RollVotes {
  * with the step `label` or else the source name. Rules of a weapon source apply only to rolls with that weapon
  * (`weapon` is the rolled weapon's source key). Other `damageRules` operations are blocked by `foldBeforeRoll`.
  */
+const DAMAGE_POOL_FIELDS = ['extraDice', 'dropLowest', 'maximumOnes', 'proficiencyOnly', 'onesAs', 'onesBonus', 'explode'] as const;
+
+/**
+ * True when an active passive `damageRules` step offers the physical/magic damage type choice (`typeChoice`, task F2): a
+ * weapon's own rules only for that weapon's damage (`weapon` is its source key), any other source's for every weapon, like
+ * v1 `damageTypeChoice` on a weapon or an active effect.
+ */
+export async function passiveDamageTypeChoice(ctx: RuntimeContext, sources: readonly RuntimeSource[], weapon?: string): Promise<boolean> {
+  const { operations } = await collectPassive(ctx, sources.filter(source => source.kind !== 'weapon' || source.key === weapon));
+  return operations.some(op => op.type === 'damageRules' && op.typeChoice === true);
+}
+
 export async function passiveDamagePools(ctx: RuntimeContext, sources: readonly RuntimeSource[], weapon?: string):
   Promise<{ source: RuntimeSource; pool: ExtraDamagePool }[]> {
   const { operations } = await collectPassive(ctx, sources.filter(source => source.kind !== 'weapon' || source.key === weapon));
   return operations.flatMap(op => {
     const source = op.type === 'damageRules' ? sources.find(item => item.key === op.source) : undefined;
     if (!source) return [];
+    // Damage rules that only offer the damage type choice (`typeChoice`, see passiveDamageTypeChoice) add no pool.
+    if (DAMAGE_POOL_FIELDS.every(field => op[field] === undefined)) return [];
     const onesAs = number(op.onesAs), onesBonus = number(op.onesBonus);
     return [{ source, pool: {
       extraDice: number(op.extraDice) ?? 0, dropLowest: number(op.dropLowest) ?? 0,

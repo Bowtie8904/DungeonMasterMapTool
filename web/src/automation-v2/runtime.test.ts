@@ -503,11 +503,15 @@ describe('v2 runtime: dice, tables and reports', () => {
       message: 'No table outcome covers the result 4' });
   });
 
-  it('requires every report placeholder and scalar values', async () => {
+  it('requires every report placeholder and scalar values or arrays of them', async () => {
     const missing = source({ rules: [action([{ type: 'report', text: 'Gain {n}' }])] }, { raw: true });
     expect(failed(await runRule(context(), missing, 'act'))).toMatchObject({ code: 'text', message: 'Missing report value "{n}"' });
-    const nonScalar = source({ rules: [action([{ type: 'report', text: '{n}', values: { n: [1] } }])] }, { raw: true });
+    const nonScalar = source({ rules: [action([{ type: 'report', text: '{n}', values: { n: [[1]] } }])] }, { raw: true });
     expect(failed(await runRule(context(), nonScalar, 'act'))).toMatchObject({ code: 'type' });
+    // Task F2: an array of scalars is listed as its items joined by ", ".
+    const list = source({ rules: [action([{ type: 'report', text: '[{n}]', values: { n: [3, 5] } }])] }, { raw: true });
+    const result = await runRule(context(), list, 'act');
+    expect(result).toMatchObject({ status: 'completed', reports: ['[3, 5]'] });
   });
 });
 

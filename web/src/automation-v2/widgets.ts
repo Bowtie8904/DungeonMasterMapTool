@@ -2,7 +2,7 @@
 // same structure, classes and wording as the v1 sheet controls, and never look at feature names or IDs.
 
 import { el } from '../login';
-import type { ActionView, CounterView, EffectCounterView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
+import type { ActionView, CounterView, EffectCounterView, ModeView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
 import { signed } from '../daggerheart/data';
 
 export const RESOURCE_READ_ONLY = 'Adjusting automation v2 resources is not available here';
@@ -37,6 +37,14 @@ export function resourceField(view: ResourceView, adjust?: ResourceAdjust): HTML
 export function effectCounterField(view: EffectCounterView): HTMLElement {
   return el('span', { class: 'muted', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, view.label,
     el('output', { ariaLabel: view.label }, view.text));
+}
+
+/** Read-only active mode of a source's mode group (task F2): the group name and the active mode's name. */
+export function modeField(view: ModeView): HTMLElement {
+  const group = view.group.replace(/[-_]+/g, ' ');
+  const label = group[0].toUpperCase() + group.slice(1);
+  return el('span', { class: 'muted mode-field', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, label,
+    el('output', { ariaLabel: label }, view.label));
 }
 
 /**
@@ -95,9 +103,9 @@ export function sourceRow(view: SourceView, label: string, run: (view: ActionVie
     return row;
   }
   const fields = editState ? view.stateFields : [];
-  if (!resources.length && !view.effectCounters.length && !layout.loose.length && !layout.groups.length && !layout.trailing.length
-    && !fields.length) return null;
-  row.replaceChildren(...resources.map(field), ...view.effectCounters.map(effectCounterField),
+  if (!resources.length && !view.modes.length && !view.effectCounters.length && !layout.loose.length && !layout.groups.length
+    && !layout.trailing.length && !fields.length) return null;
+  row.replaceChildren(...resources.map(field), ...view.modes.map(modeField), ...view.effectCounters.map(effectCounterField),
     ...layout.loose.map(action => actionButton(action, run)));
   for (const group of layout.groups)
     row.append(el('span', { class: 'row actions', ariaLabel: `${label} limited actions` },

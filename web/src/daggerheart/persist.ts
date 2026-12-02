@@ -152,7 +152,11 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   }
   for (const effect of c.effects.filter(e => e.stance)) {
     const stance = stances.find(s => s.name === effect.name);
-    if (stance) effect.text = stance.effect.text;
+    if (!stance) continue;
+    effect.text = stance.effect.text;
+    // Stance effects saved before the catalog declared the damage type choice (Otherworldly) gain it from the catalog.
+    if (stance.effect.damageTypeChoice) effect.damageTypeChoice = true;
+    else delete effect.damageTypeChoice;
   }
   const effectDefinitions = [...c.features, ...c.heritage].flatMap(f => f.automation?.actions ?? [])
     .flatMap(a => a.steps ?? []).flatMap(step => step.effect ? [step.effect] : []);

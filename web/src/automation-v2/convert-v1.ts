@@ -92,6 +92,9 @@ function declaresEffectCounter(value: unknown, name: string): boolean {
   return value.name === name && isObject(value.counter) || Object.values(value).some(item => declaresEffectCounter(item, name));
 }
 
+/** A v1 martial stance (`Automation.stances`, task F2); `at` is its JSON Pointer. */
+interface Stance { name: string; tier: number; effect: LegacyObject; chooseTrait: boolean; at: string }
+
 /** A row blocker: a leading `require` step ordered by where v1's `actionBlocker` checks it. */
 interface Gate { rank: number; step: Step }
 
@@ -109,6 +112,8 @@ class SourceConverter {
   private banishState = false;
   /** True while converting a source that has an attack action roll, which v1 pairs with the source's damage action. */
   private attackRoll = false;
+  /** The stances this source declares (v1 `Automation.stances`, task F2), which its `shiftStance` actions offer. */
+  private stances?: Stance[];
 
   /** `counter`: the converted effect declares number state `counter`; `die`: its `@die` placeholders read the application-time bindings. */
   constructor(private readonly category?: Category, private readonly effectContext?: { counter: boolean; die: boolean;
@@ -122,7 +127,7 @@ class SourceConverter {
     const input = object(value, path, ['modifiers', 'conditionalModifiers', 'resources', 'uses', 'actions',
       'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers',
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
-      'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty']);
+      'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -292,6 +297,13 @@ class SourceConverter {
       if (input[key] === undefined) continue;
       array(input[key], `${path}/${key}`).forEach((modifier, i) =>
         result.rules.push(this.modifier(modifier, `${path}/${key}/${i}`, `${key}-${i}`)));
+    }
+    if (input.stances !== undefined) {
+      this.stances = this.stanceList(input.stances, `${path}/stances`);
+      // v1 keeps the character's known stances in the sheet's knownStances list (task B: state.knownStances of the source that
+      // declares the stances), which character creation and level-ups fill.
+      result.rules.push({ id: 'stances', trigger: { type: 'passive' }, steps: [{ type: 'state', id: 'knownStances',
+        valueType: { array: 'string', maxItems: 1000 }, initial: [] }] });
     }
     this.attackRoll = ['actions', 'conditionalActions'].some(key => Array.isArray(input[key]) && (input[key] as unknown[]).some(action =>
       isObject(action) && isObject(action.actionRoll) && action.actionRoll.attack === true));
@@ -778,7 +790,7 @@ class SourceConverter {
 
   private effect(value: unknown, path: string): Effect {
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
-      'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die']);
+      'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice']);
     if (input.resources !== undefined)
       reject(`${path}/resources`, 'v1-unsupported', 'Effect-owned resource pools need host-managed initialization, '
         + 'persistence and removal with the effect (task G); declare the pool on the source instead or wait for G');
@@ -788,7 +800,7 @@ class SourceConverter {
       stacking: this.stacking(input, path) };
     if (input.text !== undefined) effect.text = text(input.text, `${path}/text`, true);
     const automation: LegacyObject = {};
-    for (const key of ['modifiers', 'rollOptions', 'rollTriggers', 'actions', 'damage'] as const)
+    for (const key of ['modifiers', 'rollOptions', 'rollTriggers', 'actions', 'damage', 'damageTypeChoice'] as const)
       if (input[key] !== undefined) automation[key] = input[key];
     const counter = input.counter === undefined ? undefined : this.effectCounter(input.counter, `${path}/counter`);
     // The source's `advanceEffect` triggers for this effect become roll triggers of the effect itself (task F3).
@@ -925,7 +937,8 @@ class SourceConverter {
 
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger'): Rule {
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
-      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage', 'check']
+      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage', 'check',
+      'shiftStance', 'refocus']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -952,6 +965,7 @@ class SourceConverter {
         reject(`${path}/${ignored}`, 'v1-ambiguous', `v1 handles ${ignored} on its own path around the ${value.resourceRoll !== undefined ? 'resourceRoll' : 'hopeDice'} dialog (before it, or not at all), which v2 cannot reproduce in one rule; remove it`);
     }
     const input = object(value, path, [...COMMON, ...extra]);
+    const modeAction = kind === 'action' ? this.modeAction(input, path) : undefined;
     if (kind === 'trigger' && input.sendRoll !== undefined)
       reject(`${path}/sendRoll`, 'v1-unsupported', "v1 runs a roll trigger's sendRoll on the host, which posts the chat roll; the browser cannot reproduce that until the host reads are ported (task R)");
     if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges', 'magicOnly'])
@@ -1351,6 +1365,8 @@ class SourceConverter {
       values: { amount: formula('max(0, results.reportAmount)') } });
     // v1 sends the reroll from the chat card once the host has paid for the trigger.
     if (posted?.repeat) rule.steps.push(posted.repeat);
+    if (modeAction === 'shiftStance') this.shiftStance(rule, path);
+    if (modeAction === 'refocus') this.refocus(rule, path);
     if (kind === 'option' && input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`)
         && this.category !== 'items' && this.category !== 'consumables')
       reject(`${path}/consumeItem`, 'v1-ambiguous', 'Only an inventory source can consume its own stock');
@@ -1361,6 +1377,104 @@ class SourceConverter {
     else if (input.keepItem !== undefined) flag(input.keepItem, `${path}/keepItem`);
     if (gates.length) rule.condition = formula(gates.map(gate => `(${gate})`).join(' && '));
     return rule;
+  }
+
+  /** v1 `Automation.stances`: named stances with a tier, an effect and an optional damage-trait choice (task F2). */
+  private stanceList(value: unknown, path: string): Stance[] {
+    const stances = array(value, path).map((item, i): Stance => {
+      const at = `${path}/${i}`;
+      const input = object(item, at, ['name', 'tier', 'effect', 'chooseTrait']);
+      // The stance name is the mode ID (task B seeds modes.stance with the active stance effect's name).
+      const name = identifier(input.name, `${at}/name`);
+      const tier = numeric(input.tier, `${at}/tier`);
+      if (!Number.isInteger(tier) || tier < 1 || tier > 4) reject(`${at}/tier`, 'v1-bounds', 'A stance tier is a whole number from 1 to 4');
+      const effect = object(input.effect, `${at}/effect`);
+      if (effect.name !== name)
+        reject(`${at}/effect/name`, 'v1-ambiguous', 'v1 finds a stance by its effect name; the effect must be named like the stance');
+      if (effect.stance !== undefined)
+        reject(`${at}/effect/stance`, 'v1-ambiguous', 'v1 marks every stance effect itself; remove stance');
+      return { name, tier, effect, at, chooseTrait: input.chooseTrait !== undefined && flag(input.chooseTrait, `${at}/chooseTrait`) };
+    });
+    if (new Set(stances.map(stance => stance.name)).size !== stances.length)
+      reject(path, 'v1-ambiguous', 'Stance names must be unique');
+    if (!stances.length) reject(path, 'v1-shape', 'Expected at least one stance');
+    return stances;
+  }
+
+  /**
+   * `shiftStance` and `refocus` actions (task F2) run v1's own path (brawler.ts): only the action's gates, uses and costs
+   * apply around it, so every other action field is rejected.
+   */
+  private modeAction(input: LegacyObject, path: string): 'shiftStance' | 'refocus' | undefined {
+    const flags = (['shiftStance', 'refocus'] as const).filter(key => input[key] !== undefined && flag(input[key], `${path}/${key}`));
+    if (flags.length > 1) reject(`${path}/refocus`, 'v1-ambiguous', 'v1 runs shiftStance and ignores refocus beside it; remove one');
+    const special = flags[0];
+    if (!special) return undefined;
+    for (const field of ['steps', 'report', 'timing', 'chatOnly', 'keepItem', 'table', 'selectAmount', 'actionRoll', 'confirm',
+      'sendRoll', 'resourceRoll', 'hopeDice', 'damage'])
+      if (input[field] !== undefined)
+        reject(pointer(path, field), 'v1-unsupported', `v1 runs ${special} on its own path, which does not support ${field} beside it; remove ${field}`);
+    return special;
+  }
+
+  /**
+   * v1 `shiftStance` (brawler.ts): pick a known stance of the character's tier or below (and, for a trait stance, the damage
+   * trait), pay the action, end the active stance and apply the stance's effect until the end of the scene. The stance is
+   * the `stance` mode of this source: setMode ends the previous stance's effect. v1 also drops a stance on Severe damage
+   * and when the last Hit Point is marked; the mode effect carries those as end conditions. The report reads
+   * "Shifted into <stance>[ (<trait>)]" under the source's name, as v1 titles it.
+   */
+  private shiftStance(rule: Rule, path: string): void {
+    const stances = this.stances;
+    if (!stances)
+      return reject(`${path}/shiftStance`, 'v1-reference', 'v1 offers the stances any source of the character declares; declare them on this source (stances) so the action can shift into them');
+    const available = (stance: Stance) => `contains(state.knownStances, ${JSON.stringify(stance.name)}) && actor.tier >= ${stance.tier}`;
+    rule.steps.push(
+      { type: 'require', when: formula(stances.map(stance => `(${available(stance)})`).join(' || ')),
+        unavailable: 'Choose a known stance from your tier or below.' },
+      { type: 'choose', prompt: 'Shift into a known stance', options: stances.map(stance => ({ id: stance.name, label: stance.name,
+        condition: formula(available(stance)) })), min: 1, max: 1, as: 'stance' });
+    for (const stance of stances) {
+      const chosen = formula(`contains(results.stance, ${JSON.stringify(stance.name)})`);
+      const shift = (trait?: string): Step[] => {
+        const modifiers = [...Array.isArray(stance.effect.modifiers) ? stance.effect.modifiers : [],
+          ...trait ? [{ roll: 'damage', traitValue: trait }] : []];
+        const effect = this.effect({ ...stance.effect, until: 'scene', ...modifiers.length && { modifiers } }, `${stance.at}/effect`);
+        effect.ends = [
+          // v1 drops a stance on `!negated && final >= 3`. The damage.after scope has no negation flag; a negated hit deals
+          // no damage (v1's damage result is 0 when negated), so `amount > 0` carries the negation for the G3 producer.
+          { event: 'damage.after', when: formula('event.damage.amount > 0 && event.damage.severity >= 3') },
+          { event: 'hp.marked', when: formula('actor.tracks.hp.marked >= actor.tracks.hp.max') },
+        ];
+        return [{ type: 'setMode', group: 'stance', mode: stance.name, effect },
+          { type: 'report', text: `Shifted into ${stance.name}${trait ? ` (${trait})` : ''}` }];
+      };
+      rule.steps.push({ type: 'branch', condition: chosen, then: stance.chooseTrait ? [
+        { type: 'choose', prompt: 'Damage bonus trait', options: TRAITS.map(trait => ({ id: trait, label: trait })), min: 1, max: 1, as: 'trait' },
+        ...TRAITS.map((trait): Step => ({ type: 'branch', condition: formula(`contains(results.trait, ${JSON.stringify(trait)})`), then: shift(trait) })),
+      ] : shift() });
+    }
+    rule.texts = { ...rule.texts, reportTitle: rule.texts?.reportTitle ?? '{source}' };
+    rule.presentation = { ...rule.presentation, explicitReport: true };
+  }
+
+  /**
+   * v1 `refocus` (brawler.ts): pay the action, roll a d6 per point of Instinct (none at 0 or lower) and set Focus to the
+   * highest face (0 without dice). The report is v1's line under the title "Refocus".
+   */
+  private refocus(rule: Rule, path: string): void {
+    const focus = this.resource('focus', `${path}/refocus`, true);
+    rule.steps.push(
+      { type: 'roll', dice: { count: formula('max(0, actor.stats.traits.Instinct)'), sides: 6 }, as: 'refocusRoll' },
+      { type: 'forEach', collection: formula('results.refocusRoll.dice'), item: 'refocusDie', maxIterations: 1000, steps: [],
+        collect: formula('locals.refocusDie.face'), as: 'refocusFaces' },
+      { type: 'change', resource: focus, operation: 'set', amount: formula('maxOf(results.refocusFaces, 0)') },
+      { type: 'branch', condition: formula('count(results.refocusFaces) > 0'),
+        then: [{ type: 'report', text: 'Refocused: [{faces}]; {amount} Focus',
+          values: { faces: formula('results.refocusFaces'), amount: formula('maxOf(results.refocusFaces, 0)') } }],
+        else: [{ type: 'report', text: 'Focus cleared to 0 (Instinct is 0 or lower; no dice rolled)' }] });
+    rule.texts = { ...rule.texts, reportTitle: rule.texts?.reportTitle ?? 'Refocus' };
+    rule.presentation = { ...rule.presentation, explicitReport: true };
   }
 
   /**

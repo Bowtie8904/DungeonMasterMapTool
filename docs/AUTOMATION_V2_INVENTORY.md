@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 199 convert today, 297 do not (owners: F, G2, G3, H, I, J, K, L, L2, Q).
+Totals: 497 fields in 20 interfaces; 394 primitive, 83 handler, 20 core; 204 convert today, 293 do not (owners: F, G2, G3, H, I, J, K, L, L2, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -89,7 +89,8 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `beastform` | handler | handler:wildshape-transformation | J | no |  |
 | `features` | primitive | effect.automation | I | no | Druid Channel grants features through an effect; that migration family is owned by I. |
 | `weapon` | handler | handler:wildshape-transformation | J | no | Replacement weapon (beastform attack). |
-| `stance` | handler | step:setMode + handler:stance-focus | F | no | Marks a Brawler stance effect; setMode owns the mode, the handler owns Focus. |
+| `stance` | primitive | step:setMode + effect.ends | A2 (converted in F) | yes | v1 marks the effect of every stance it shifts into (never authored; an authored stance flag rejects). A stance is the source's stance mode: setMode ends the previous stance's effect, and the effect ends on Severe damage that was not negated (damage.after, amount &gt; 0 and severity &gt;= 3) and when the last Hit Point is marked (hp.marked), as v1 drops it; those end conditions run with the effect lifecycle of G3. v1 also drops a stance the character no longer knows or whose tier is above theirs (syncDerived); v2 keeps such a mode until it ends. |
+| `damageTypeChoice` | primitive | effect.automation + step:damageRules | A2 (converted in F) | yes | While the effect is active, successful attacks may deal physical or magic damage (the Otherworldly stance; v1 used to find that stance by name). Becomes damageRules typeChoice. |
 | `mitigation` | primitive | trigger:event + event:damage.before + step:adjustDamage | L | no |  |
 | `damage` | primitive | effect.automation + step:damageRules | A2 | yes |  |
 | `name` | primitive | effect.name | A2 | yes |  |
@@ -200,8 +201,8 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `aura` | primitive | step:applyEffect + step:selectTargets | I | no | Druid Aura. |
 | `report` | primitive | step:report | A2 | yes |  |
 | `weaponRange` | primitive | rule.condition + expr:event + expr:lower | A2 | yes | Only roll options and triggers read it, case-insensitively against event.roll.weaponRange (companion weapons count); plain actions reject it as inert. |
-| `shiftStance` | handler | step:setMode + handler:stance-focus | F | no |  |
-| `refocus` | handler | step:setMode + handler:stance-focus | F | no |  |
+| `shiftStance` | primitive | step:choose + step:branch + step:setMode + step:report | A2 (converted in F) | yes | After the gates, costs and uses: a require ("Choose a known stance from your tier or below."), a choice of the known stances of the character's tier or below (state.knownStances, actor.tier), a Damage bonus trait choice for a chooseTrait stance, and setMode stance with the stance's effect until the end of the scene. The report is v1's "Shifted into &lt;stance&gt;[ (&lt;trait&gt;)]" under the source's name (presentation.explicitReport). v1 picks stance and trait in one dialog that shows the stance text; v2 asks in two choices with the stance names. v1 titles every shift "Stance Fighter"; v2 titles it with the source name, which is the same for the shipped feature. The dialog's section that saves missing stance choices of an existing character is not converted (character creation and level-ups fill state.knownStances). |
+| `refocus` | primitive | step:roll + step:forEach + step:change + step:report | A2 (converted in F) | yes | After the gates, costs and uses: roll a d6 per point of Instinct (none at 0 or lower), set the focus pool to the highest face (0 without dice) and report v1's "Refocused: [faces]; N Focus" or "Focus cleared to 0 (Instinct is 0 or lower; no dice rolled)" under "Refocus" (presentation.explicitReport; report values list a roll's faces). |
 | `requiresFeature` | primitive | rule.condition + expr:hasFeature | A2 (converted in D2) | yes | v1 hides a sheet action (when the sheet's own feature list lacks it: `hasSheetFeature`) and a roll option (`hasFeature`) without the feature; on a roll trigger only actionBlocker checks it, so it is disabled with "Required feature is not available". Where v1 only checks this in actionBlocker the row is shown disabled with its message, so the converter emits a leading `require` step (in actionBlocker order, before uses and costs); where v1 filters the row out it stays a rule condition and the row is hidden. Delivered by D2-a. |
 | `excludesFeature` | primitive | rule.condition + expr:hasFeature | A2 (converted in D2) | yes | Sheet action and roll trigger: disabled with "This option has been replaced by another feature". Roll option: v1 filters the row out, so it stays a condition. Where v1 only checks this in actionBlocker the row is shown disabled with its message, so the converter emits a leading `require` step (in actionBlocker order, before uses and costs); where v1 filters the row out it stays a rule condition and the row is hidden. Delivered by D2-a. |
 | `deathMove` | core | core:death-resolution | L2 | no | Chooses a death move (risk or avoid); resolution stays code-owned. |
@@ -428,7 +429,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `beastformFree` | handler | handler:wildshape-transformation | J | no |  |
 | `channelBenefit` | primitive | step:applyEffect | I | no | Druid Channel element benefit. |
 | `unarmedWeapon` | primitive | step:weaponProfile | F | no | Brawler unarmed weapon row. |
-| `stances` | handler | step:setMode + handler:stance-focus | F | no |  |
+| `stances` | primitive | step:state + step:setMode | A2 (converted in F) | yes | Declares the known stances as state.knownStances (string array, seeded from the legacy knownStances list); the stances themselves are the choices and setMode effects of the source's shiftStance actions. A shiftStance action of a source without stances rejects (v1-reference). |
 | `criticalMelee` | primitive | trigger:roll + step:change + step:modify | F | no | Brawler critical melee Hope, Stress and Proficiency. |
 | `grantsFeatures` | handler | handler:party-grant | K | no |  |
 | `groupGrantedFeatures` | handler | handler:party-grant | K | no |  |
@@ -530,6 +531,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `confirm` | primitive | rule.presentation.confirm | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `report` | primitive | step:report | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `weaponRange` | primitive | rule.condition + expr:event + expr:lower | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `shiftStance` | primitive | step:choose + step:branch + step:setMode + step:report | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `refocus` | primitive | step:roll + step:forEach + step:change + step:report | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `requiresFeature` | primitive | rule.condition + expr:hasFeature | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `excludesFeature` | primitive | rule.condition + expr:hasFeature | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `id` | primitive | rule.id | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |

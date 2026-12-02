@@ -200,11 +200,12 @@ describe('v1 inventory vocabulary', () => {
       expect(everyMapping.filter(([, mapping]) => mapping.owner === finished).map(([key]) => key), finished).toEqual([]);
   });
 
-  it('leaves no field owned by D2, and F keeps its six rows once F3 converted check and advanceEffect', () => {
+  it('leaves no field owned by D2, and F keeps its F3 rows once F2 and F3 converted theirs', () => {
     expect(everyMapping.filter(([, mapping]) => mapping.owner === 'D').map(([key]) => key)).toEqual([]);
     expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F').map(([key]) => key).sort()).toEqual([
-      'ActionDef.refocus', 'ActionDef.shiftStance', 'Automation.criticalMelee', 'Automation.stances',
-      'Automation.unarmedWeapon', 'EffectDef.stance']);
+      'Automation.criticalMelee', 'Automation.unarmedWeapon']);
+    expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'F').map(([key]) => key).sort()).toEqual([
+      'ActionDef.refocus', 'ActionDef.shiftStance', 'Automation.stances', 'EffectDef.damageTypeChoice', 'EffectDef.stance']);
     expect(everyMapping.find(([key]) => key === 'RollOption.table')?.[1]).toMatchObject({ converts: true, owner: 'A2' });
   });
 
@@ -218,7 +219,7 @@ describe('v1 inventory vocabulary', () => {
     const attributed = everyMapping.filter(([, mapping]) => mapping.convertedBy === 'D');
     // D2, G2 and N2 (Banish difficulty) attribute the conversions they delivered.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy)
-      .every(([, mapping]) => mapping.converts && ['D', 'G2', 'N'].includes(mapping.convertedBy!))).toBe(true);
+      .every(([, mapping]) => mapping.converts && ['D', 'G2', 'N', 'F'].includes(mapping.convertedBy!))).toBe(true);
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'N').map(([key]) => key).sort())
       .toEqual(['Automation.banishDifficulty', 'RollTrigger.banishDifficulty']);
     expect(attributed.map(([key]) => key)).toEqual(expect.arrayContaining([

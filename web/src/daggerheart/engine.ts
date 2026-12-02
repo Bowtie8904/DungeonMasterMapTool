@@ -103,6 +103,8 @@ export interface EffectDef {
   features?: Feature[];
   weapon?: Weapon;
   stance?: boolean;
+  /** While active, successful attacks may deal physical or magic damage (the Otherworldly stance). */
+  damageTypeChoice?: boolean;
   mitigation?: MitigationOption[];
   damage?: Automation['damage'];
   name: string;
@@ -489,7 +491,7 @@ export interface Automation {
   mitigation?: MitigationOption[];
   /** Alternate weapon statistics offered as a separate attack row (Versatile, Stockpiled). */
   alternateProfiles?: WeaponProfile[];
-  /** Successful attacks may deal physical or magic damage (Otherworldly). */
+  /** Successful attacks may deal physical or magic damage. */
   damageTypeChoice?: boolean;
   /** Attacks with this weapon require the trait to stay within these bounds (Pompous). */
   requirement?: { trait: TraitName; min?: number; max?: number };

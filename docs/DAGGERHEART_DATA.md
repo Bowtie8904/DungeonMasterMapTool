@@ -589,7 +589,9 @@ Rules reference: [official SRD](https://www.daggerheart.com/srd/), Ranger/compan
   to each base weapon pool (including both Brawler's Strike pools). `maximumOnes` becomes the optional
   `damageRules.maximumOnes` request, resolved before keeping dice on the host, never on Combo Dice.
   `hello.brawlerRolls` gates these optional damage rules; older clients retain ordinary rolls.
-  Loading a sheet refreshes its active stance descriptions without replacing chosen-trait modifiers.
+  A stance effect's `damageTypeChoice: true` shows the physical/magic selector in every weapon damage dialog while the
+  stance is active (Otherworldly). Loading a sheet refreshes its active stance descriptions and that flag without
+  replacing chosen-trait modifiers.
   Generated weapon roll sources include the granting feature's rules when the weapon has no feature text.
 - Stance Fighter's `rollTriggers` use `requiresEffect` and optional `weaponRange`. Invigorating uses
   `check: {dice: "1d4", success: 4, gain: "focus"}` for a capped, once-per-attack host check; successful-hit
@@ -615,7 +617,7 @@ the weapon's own attack.
 - `alternateProfiles: [{label, trait, range, damage, damageType?}]` adds a second attack row with its own Attack and
   Damage buttons (Versatile, Stockpiled). Rolls keep the weapon name and add a `weaponProfile:<label>` source tag;
   chat Damage buttons, range-gated triggers and the host's range checks use the profile's statistics.
-- `damageTypeChoice: true` shows the physical/magic selector in that weapon's damage dialog (Otherworldly).
+- `damageTypeChoice: true` shows the physical/magic selector in that weapon's damage dialog.
 - `requirement: {trait, min?, max?}` blocks attacks while the current trait total is outside the bounds (Pompous).
 - `reloading: {dice, fail}`: after every attack with the weapon that is not tagged `reroll`, the Online Play host rolls
   the die and reports it on the attack card. On `fail` it adds a manual `"<Weapon>: Unloaded"` debuff
