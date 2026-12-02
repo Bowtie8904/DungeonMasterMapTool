@@ -4608,8 +4608,17 @@ public final class OnlineSessionServer {
         for (JsonNode feature : sheet.path("features")) {
             JsonNode automation = v1Automation("feat:" + feature.path("name").asText(),
                     feature.path("name").asText(), feature.path("automation"));
-            max = Math.max(max, automation.path("usesOverrides").path(key).asInt());
+            SourceAutomation view = SourceAutomation.of(automation);
+            if (view.isV2()) {
+                // Task G3h: a feature's v2 counterMax of this source's uses (its `source` counter), from the copy read here.
+                SourceAutomation.Validation checked = view.validate("classes", feature.path("name").asText());
+                if (checked.valid()) max = Math.max(max, checked.automation().counterMaximum(key, "source"));
+            } else max = Math.max(max, automation.path("usesOverrides").path(key).asInt());
         }
+        // Task G3h: any other active v2 source's counterMax (its stored copy, as the stat fold reads it) raises them too.
+        if (campaign != null)
+            max = Math.max(max, CharacterSheetRules.lifecycleFold(sheet, campaign.getFear(), CharacterSheetRules.disabledActors(campaign))
+                    .counterOverride(key, "source"));
         result.put("max", max);
         return result;
     }
@@ -6080,8 +6089,13 @@ public final class OnlineSessionServer {
         for (String id : party.keySet()) previousParty.put(id, normalizationOriginal(originals, id));
         WitchEffects.synchronize(party, previousParty);
         // Task G3a: the v2 effect lifecycle's hp.marked event and while conditions of each party sheet (problems are logged).
+        List<String> effectReports = new ArrayList<>();
         for (var entry : party.entrySet())
-            HostEffectLifecycle.afterChange(entry.getValue(), previousParty.get(entry.getKey()), entry.getKey(), campaign);
+            HostEffectLifecycle.afterChange(entry.getValue(), previousParty.get(entry.getKey()), entry.getKey(), campaign, effectReports);
+        // Task G3h: consequence lines of ended effects (Wild Surge's "exceeded 6") are posted with the change, as v1 posted them.
+        reports.addAll(effectReports);
+        if (effectReportLines.size() > 1000) effectReportLines.clear();
+        effectReportLines.addAll(effectReports);
         for (ObjectNode sheet : party.values()) {
             if (!(sheet.path("effects") instanceof ArrayNode effects)) continue;
             for (int i = effects.size() - 1; i >= 0; i--) {
@@ -6173,9 +6187,14 @@ public final class OnlineSessionServer {
     }
 
     private ObjectNode deathStateMessage(String fromId, String fromName, String actorName, List<String> reports) {
-        return chatMessage(fromId, fromName, null, "ACTION USED\nDeath move - Life Ward / Spectral Form\n" + actorName
+        // Task G3h: a message of effect consequence lines only (no death move) is titled for them.
+        String title = !reports.isEmpty() && effectReportLines.containsAll(reports) ? "Effect ended" : "Death move - Life Ward / Spectral Form";
+        return chatMessage(fromId, fromName, null, "ACTION USED\n" + title + "\n" + actorName
                 + reports.stream().map(line -> "\n• " + line).reduce("", String::concat));
     }
+
+    /** Task G3h: the effect consequence lines normalizeDeathChanges added to its reports (bounded by clearing when large). */
+    private final java.util.Set<String> effectReportLines = new java.util.HashSet<>();
 
     private void persistFeatureSheets(Map<String, ObjectNode> changedSheets, ObjectNode message, boolean newMessage) throws IOException {
         persistFeatureSheets(changedSheets, message, newMessage, null);

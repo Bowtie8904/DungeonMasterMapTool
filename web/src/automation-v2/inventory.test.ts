@@ -124,7 +124,7 @@ function schemaSets() {
 
 const EXPRESSIONS = new Set(['weaponDie', 
   'actor', 'source', 'gm', 'resources', 'params', 'results', 'locals', 'event', 'state', 'entities', 'modes', 'character', 'equipped', 'hasCard',
-  'inLoadout', 'hasFeature', 'hasEffect', 'loadoutCount', 'cardCount', 'track', 'resource', 'sum', 'minOf', 'maxOf', 'anyOf', 'allOf', 'present',
+  'inLoadout', 'hasFeature', 'hasEffect', 'hasPool', 'loadoutCount', 'cardCount', 'track', 'resource', 'sum', 'minOf', 'maxOf', 'anyOf', 'allOf', 'present',
   'coalesce', 'first', 'at', 'entityStat', 'min', 'max', 'floor', 'ceil', 'abs', 'clamp', 'count', 'contains', 'lower',
 ]);
 const TYPES = new Set(['enum', 'optional', 'definition', 'catalog']);
@@ -230,8 +230,9 @@ describe('v1 inventory vocabulary', () => {
     expect(INVENTORY['ActionDef.costConditions'].note).toMatch(/D2/);
     expect(everyMapping.filter(([key, mapping]) => mapping.convertedBy && !key.startsWith('ActionDef.')
       && !key.startsWith('RollOption.') && !key.startsWith('RollTrigger.') && !key.startsWith('Automation.') && !key.startsWith('EffectDef.')
-      // Task G3a converted the prepared-bonus modifier and the effect-bound resource; G3b2 the chat benefits.
-      && key !== 'Modifier.consume' && key !== 'ResourceDef.whileEffect' && !key.startsWith('ChatBenefit.'))).toEqual([]);
+      // Task G3a converted the prepared-bonus modifier and the effect-bound resource; G3b2 the chat benefits; G3h the step fallback effect.
+      && key !== 'Modifier.consume' && key !== 'ResourceDef.whileEffect' && !key.startsWith('ChatBenefit.')
+      && key !== 'Step.fallbackEffect')).toEqual([]);
     expect(['RollOption.costConditions', 'RollOption.chatOnly', 'RollTrigger.chatOnly']
       .filter(key => OVERRIDES[key].convertedBy !== 'D')).toEqual([]);
     for (const key of ['RestBenefit.costConditions'])

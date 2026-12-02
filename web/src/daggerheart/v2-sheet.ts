@@ -13,6 +13,7 @@ import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { JsonValue, RollContextData, RollData, RollDie } from '../automation-v2/evaluate';
 import { dialogInteractions, unavailableCommit, type DamagePending, type RollGate } from '../automation-v2/interactions';
+import { watchRuns } from '../automation-v2/lifecycle';
 import { rollEventContext, rollEventData, rollKind } from '../automation-v2/roll-event';
 import { CANCELLED, collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type Operation,
   type PartyMember, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
@@ -250,6 +251,27 @@ export async function v2SetState(c: CharacterSheet, opts: V2SheetOptions, automa
     opts.commit ?? unavailableCommit, { reports: () => [] });
   // A commit that applied nothing (notApplied) was already explained by the commit callback.
   return outcome.status === 'failed' || outcome.status === 'blocked' || outcome.status === 'skipped' ? outcome.message : undefined;
+}
+
+/**
+ * Task G3h: runs the browser-run watch rules (`watchRuns`) whose edge the sheet's change from `before` (the sheet as it was last
+ * saved) to its current state crossed, one at a time on the current sheet without interactions, each committed through the G1
+ * batch (`opts.commit`) as its own request with its report. A read-only sheet or one without a commit path runs nothing. Problems
+ * and runs that fail are logged to the console, as the lifecycle's settling reports its problems.
+ */
+export async function v2WatchRules(c: CharacterSheet, opts: V2SheetOptions, before: CharacterSheet): Promise<void> {
+  if (opts.readOnly?.() || !opts.commit) return;
+  const { runs, problems } = watchRuns(before, c);
+  for (const problem of problems) console.warn(`${problem.name}: ${problem.message}`);
+  for (const { source, rule } of runs) {
+    const sources = sheetSources(c).sources;
+    const current = sources.find(item => item.key === source.key) ?? source;
+    const all = sources.some(item => item.key === current.key) ? sources : [...sources, current];
+    const labels = sourceLabels(c, current);
+    const outcome = await runAndCommit(context(c, opts, all, {}), all, current, rule, labels, opts.commit,
+      { reports: run => [chatReport(c, run.report, v2RollSource(c, current), { source: current, rule })] });
+    if (outcome.status === 'failed' || outcome.status === 'blocked') console.warn(`${current.name}: ${outcome.message}`);
+  }
 }
 
 export interface V2Row {

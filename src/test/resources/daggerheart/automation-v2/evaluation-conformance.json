@@ -32,7 +32,8 @@
    "track",
    "resource",
    "entityStat",
-   "optionTag"
+   "optionTag",
+   "hasPool"
   ],
   "excludedFunctions": [],
   "operators": [
@@ -1421,6 +1422,147 @@
      "name": "Loose Card",
      "text": "",
      "recall": 0
+    }
+   ]
+  },
+  "pools": {
+   "name": "Pooler",
+   "level": 1,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 0,
+     "marked": false
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Club",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "5"
+    }
+   ],
+   "features": [
+    {
+     "name": "Charge",
+     "text": "",
+     "automation": {
+      "resources": [
+       {
+        "id": "charge",
+        "label": "Charge",
+        "initial": 0
+       }
+      ]
+     }
+    },
+    {
+     "name": "Surge",
+     "text": "",
+     "instanceId": "feat-2",
+     "automation": {
+      "rules": [
+       {
+        "id": "resources",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "resource",
+          "id": "surge",
+          "label": "Surge",
+          "initial": 0,
+          "pool": "surge"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "vault": [
+    {
+     "name": "Stored",
+     "domain": "Arcana",
+     "level": 1,
+     "instanceId": "card-1",
+     "automation": {
+      "rules": [
+       {
+        "id": "resources",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "resource",
+          "id": "stored",
+          "label": "Stored",
+          "initial": 0,
+          "pool": "stored"
+         }
+        ]
+       }
+      ]
+     }
     }
    ]
   }
@@ -5664,6 +5806,51 @@
      "code": "type",
      "message": "Expected a string, got number 1 (column 17)"
     }
+   }
+  },
+  {
+   "name": "hasPool of a v1 resource definition",
+   "expr": "hasPool(\"charge\")",
+   "sheet": "pools",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasPool of an active v2 shared pool",
+   "expr": "hasPool(\"surge\")",
+   "sheet": "pools",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasPool of an inactive v2 source (vault card)",
+   "expr": "hasPool(\"stored\")",
+   "sheet": "pools",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasPool of an undefined pool",
+   "expr": "hasPool(\"nope\")",
+   "sheet": "pools",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasPool of a core track",
+   "expr": "hasPool(\"hope\")",
+   "sheet": "pools",
+   "verified": "spec",
+   "expect": {
+    "value": false
    }
   }
  ]

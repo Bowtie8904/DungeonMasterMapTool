@@ -16,12 +16,14 @@ import type { SheetViewOptions } from './view';
  * player character; `connected` tells whether its player is online.
  */
 export function v2HostSheetOptions(actorId: string, save: () => SheetSave | undefined, actors: () => readonly Actor[],
-  connected: (playerId: string) => boolean): Pick<SheetViewOptions, 'onV2Commit' | 'v2CommitReports' | 'v2Party'> {
+  connected: (playerId: string) => boolean): Pick<SheetViewOptions, 'onV2Commit' | 'v2CommitReports' | 'v2Party' | 'v2WatchSaves'> {
   const party = (): PartyMember[] => actors().filter(actor => !actor.disabled && actor.id !== actorId && !!actor.ownerId)
     .map(actor => ({ id: actor.id, name: actor.name, connected: connected(actor.ownerId) }));
   return {
     v2Party: party,
     v2CommitReports: true,
+    // Task G3h: the sheet's browser-run watch rules run after each saved local change (the host runs its own, `isHostWatch`).
+    v2WatchSaves: listener => save()?.onSaved?.(listener),
     onV2Commit: hostCommit({
       actors: () => ({ self: actorId, ...Object.fromEntries(party().map(member => [member.id, member.id])) }),
       prepare: async () => { await save()?.flush(); },

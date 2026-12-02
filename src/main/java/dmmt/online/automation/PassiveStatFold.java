@@ -68,7 +68,8 @@ public final class PassiveStatFold {
     private static final List<String> ROW_FIELDS = List.of("features", "heritage", "loadout", "vault", "activeWeapons",
             "carriedWeapons", "activeArmor", "carriedArmor", "inventory");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
-            "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement");
+            "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement",
+            "counterMax");
     private static final Set<String> PASSIVE_STEPS;
 
     static {
@@ -328,6 +329,58 @@ public final class PassiveStatFold {
     }
 
     /**
+     * Task G3h ({@code hasPool} in dispatch.ts, {@code groupMembers} in runtime.ts): every key of the character's resources map that
+     * an active source defines, a v1 resource definition ({@code resourceDefinitions} in engine.ts) or an active runnable v2
+     * source's shared pool.
+     */
+    public Set<String> poolKeys() {
+        Set<String> out = new LinkedHashSet<>(legacyResourceGroups().keySet());
+        out.addAll(definedKeys());
+        return out;
+    }
+
+    /** Task G3h: throws {@link IllegalArgumentException} with the reason unless {@code sourceKey} is a runnable v2 source here. */
+    public void requireRunnable(String sourceKey) {
+        for (Source candidate : prepare().ordered) if (candidate.key().equals(sourceKey)) return;
+        String problem = prepare().problems.get(sourceKey);
+        throw new IllegalArgumentException(problem != null ? problem : "The source " + sourceKey + " is not a runnable v2 source.");
+    }
+
+    /**
+     * Task G3h: the sheet key ({@code resources} map) of the shared pool that the runnable v2 source {@code sourceKey} declares
+     * ({@code resource {pool}}) or binds ({@code bindPool}) under the local resource ID {@code id} ({@code resolvePool} in
+     * runtime.ts). Throws {@link IllegalArgumentException} when it is neither.
+     */
+    public String consequencePool(String sourceKey, String id) {
+        requireRunnable(sourceKey);
+        for (Source source : prepare().ordered) {
+            if (!source.key().equals(sourceKey)) continue;
+            for (SourceAutomation.Declaration resource : source.v2().declarations().resources())
+                if (resource.id().equals(id) && resource.pool() != null) return poolKey(source, resource.pool());
+            for (SourceAutomation.Declaration binding : source.v2().declarations().bindings())
+                if (binding.id().equals(id)) return poolKey(source, binding.pool());
+        }
+        throw new IllegalArgumentException("\"" + id + "\" is not a shared pool of the effect");
+    }
+
+    /**
+     * Task G3h: a host-applied watch rule ({@link SourceAutomation#isHostWatch}) of a runnable v2 source of this sheet. {@link #id}
+     * identifies the rule across two states of the sheet (the source's instance key and the rule ID).
+     */
+    public record Watch(String sourceKey, String sourceName, SourceAutomation.Rule rule) {
+        public String id() { return sourceKey + "#" + rule.id(); }
+    }
+
+    /** Task G3h: the host-applied watch rules of every runnable v2 source (active or not), in sheet and rule order. */
+    public List<Watch> hostWatches() {
+        List<Watch> out = new ArrayList<>();
+        for (Source source : prepare().ordered)
+            for (SourceAutomation.Rule rule : source.v2().rules("watch"))
+                if (SourceAutomation.isHostWatch(rule.node())) out.add(new Watch(source.key(), source.name(), rule));
+        return out;
+    }
+
+    /**
      * Task R2: throws {@link IllegalArgumentException} with the browser's problem text when the v2 automation object
      * {@code automation} (from this fold's sheet) is not a runnable source: no instance ID yet, invalid automation or saved
      * state, or a replacement weapon carried on an effect.
@@ -341,6 +394,37 @@ public final class PassiveStatFold {
     public String sourceKey(JsonNode automation) {
         Source source = prepare().byAutomation.get(automation);
         return source == null ? null : source.key();
+    }
+
+    /**
+     * Task G3h ({@code ruleCondition} in runtime.ts): a watch rule's trigger condition ({@code trigger} true) or its rule condition
+     * (true when it has none), evaluated in its source's scope without event data. Throws {@link EvaluationException} (or
+     * {@link IllegalArgumentException} when the source cannot run here) instead of returning a value.
+     */
+    public boolean watchCondition(Watch watch, boolean trigger) {
+        JsonNode condition = trigger ? watch.rule().node().path("trigger").get("condition") : watch.rule().condition();
+        if (condition == null) return true;
+        Source source = null;
+        for (Source candidate : prepare().ordered) if (candidate.key().equals(watch.sourceKey())) source = candidate;
+        if (source == null) throw new IllegalArgumentException("The source " + watch.sourceName() + " cannot run on this sheet.");
+        Exec exec = new Exec(source);
+        try {
+            return exec.lifecycle(exec.frame(), condition, watch.rule().path() + (trigger ? "/trigger/condition" : "/condition"));
+        } catch (Failure failure) {
+            throw new EvaluationException(failure.code, failure.detail);
+        }
+    }
+
+    /**
+     * Task G3h ({@code counterOverride} in runtime.ts, its v2 part): the highest {@code counterMax} the sheet's active runnable v2
+     * sources set for the counter {@code counter} of the source whose usage key is {@code legacyKey}, or 0. The host's v1
+     * {@code effectiveFeatureUses} reads it for a v1 source's uses ({@code counter} {@code source}).
+     */
+    public int counterOverride(String legacyKey, String counter) {
+        int max = 0;
+        for (Source source : prepare().ordered)
+            if (source.active()) max = Math.max(max, source.v2().counterMaximum(legacyKey, counter));
+        return max;
     }
 
     private record Definition(Source source, String id) { }

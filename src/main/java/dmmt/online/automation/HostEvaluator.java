@@ -381,6 +381,10 @@ public final class HostEvaluator {
                     arity(node, 1, 1);
                     return queries.loadoutCount(string(args.get(0)));
                 }
+                case "hasPool" -> {
+                    arity(node, 1, 1);
+                    return queries.hasPool(string(args.get(0)));
+                }
                 case "weaponDie" -> {
                     arity(node, 1, 1);
                     String slot = string(args.get(0));

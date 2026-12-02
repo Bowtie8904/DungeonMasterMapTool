@@ -182,6 +182,35 @@ describe('chat inventory synchronization', () => {
     expect(c.inventoryRevision).toBe(1);
     expect(onError).not.toHaveBeenCalled();
   });
+  it('runs the watch listener after the flush resolved, from the merged base after a conflict (task G3h)', async () => {
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('document', { addEventListener: vi.fn(), dispatchEvent: vi.fn() });
+    vi.stubGlobal('CustomEvent', class { constructor(public type: string, public options: unknown) {} });
+    const c = mockCharacter();
+    c.inventory = [];
+    const save = autosave('watch', c, vi.fn());
+    const seen: string[] = [];
+    save.onSaved!(previous => { seen.push(previous.notes); });
+    c.notes = 'Local edit';
+    const latest = structuredClone(c);
+    latest.notes = 'Host edit';
+    latest.gold = 99;
+    const saved = structuredClone(latest);
+    saved.notes = 'Local edit';
+    vi.mocked(saveSheet).mockRejectedValueOnce(new InventoryConflict(latest, '"latest"'))
+      .mockResolvedValueOnce({ version: '"saved"', sheet: saved });
+    await save.flush();
+    // Nothing waiting on the flush (a roll) waits for the watch rules: the listener runs in a later task.
+    expect(seen).toEqual([]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    // The transition starts from the host's sheet the edit was merged onto, not the pre-conflict base.
+    expect(seen).toEqual(['Host edit']);
+    // A flush with nothing to save calls nothing.
+    await save.flush();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(seen).toHaveLength(1);
+  });
+
   it('merges partial death feature inventory without clearing equipment and honors independent card revisions', () => {
     const c = mockCharacter();
     const armor = c.activeArmor;

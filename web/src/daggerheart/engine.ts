@@ -11,7 +11,9 @@ import { clearCompanionStress, companionAvailable, companionFeatures, companionW
 import type { CompanionRules } from './companion';
 import { activeCards, activeCardSources, actorAutomationAvailable, clearBorrowedCard } from './copycat';
 import { materializeSharedPools, passiveFoldSession, passiveRollModifierValues, type PassiveFoldSession } from '../automation-v2/dispatch';
-import { settleEffects } from '../automation-v2/lifecycle';
+import { expireForRest, queueLifecycleReports, settleEffects } from '../automation-v2/lifecycle';
+import { counterMaxima } from '../automation-v2/runtime';
+import type { Automation as V2Automation } from '../automation-v2/schema';
 import { sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
@@ -564,6 +566,8 @@ export function syncEffectDependencies(c: CharacterSheet): void {
   // Task G3a: v2 effects' `while` conditions and resources' `while` conditions settle here too (the v2 effect lifecycle).
   const settled = settleEffects(c);
   for (const problem of settled.problems) console.warn(`${problem.name}: ${problem.message}`);
+  // Task G3h: consequence lines (Wild Surge's "exceeded 6") are posted by the sheet view (takeLifecycleReports).
+  queueLifecycleReports(c, settled.reports);
 }
 
 export interface RestBenefit extends ActionDef {
@@ -1706,7 +1710,8 @@ export function addEffect(c: CharacterSheet, def: EffectDef, source?: string): A
 export type RestKind = 'short' | 'long';
 
 /** Expires effects and refreshes limited-use abilities for a rest. */
-export function applyRest(c: CharacterSheet, kind: RestKind): void {
+/** Returns the report lines of the effect.expired consequences of the v2 effects the rest ended (task G3h). */
+export function applyRest(c: CharacterSheet, kind: RestKind): string[] {
   for (const card of [...c.loadout, ...c.vault]) clearBorrowedCard(c, card);
   if (kind === 'long') returnCompanion(c);
   syncResources(c);
@@ -1722,6 +1727,8 @@ export function applyRest(c: CharacterSheet, kind: RestKind): void {
     c.stress.on = Math.min(c.stress.slots, c.stress.on + 1);
     c.resources![effect.surgeResource!] = 0;
   }
+  // Task G3h: the v2 effects this rest ends by their duration run their effect.expired consequences first, as v1 Wild Surge did.
+  const reports = expireForRest(c, expiring);
   c.effects = c.effects.filter((e) => !expiring.includes(e.until ?? 'manual'));
   reconcileCapacity(c);
   for (const r of restResources) {
@@ -1735,6 +1742,7 @@ export function applyRest(c: CharacterSheet, kind: RestKind): void {
       delete c.usage[key];
     }
   }
+  return reports;
 }
 
 export function usesLeft(c: CharacterSheet, key: string, a: Automation): number | null {
@@ -1748,7 +1756,13 @@ export function noUsesLeftText(per: NonNullable<Automation['uses']>['per'] | und
 }
 
 export function usesMax(c: CharacterSheet, key: string, a: Automation): number {
-  return automationSources(c).reduce((max, source) => Math.max(max, source.usesOverrides?.[key] ?? 0), a.uses?.max ?? 0);
+  return automationSources(c).reduce((max, source) => Math.max(max, source.usesOverrides?.[key] ?? 0,
+    // Task G3h: a v2 source's `counterMax` of this source's uses (its `source` counter) raises them too.
+    Object.hasOwn(source, 'rules') ? v2UsesOverride(source as unknown as V2Automation, key) : 0), a.uses?.max ?? 0);
+}
+
+function v2UsesOverride(automation: V2Automation, key: string): number {
+  return counterMaxima(automation).reduce((max, step) => step.source === key && step.counter === 'source' ? Math.max(max, step.max) : max, 0);
 }
 
 export function costText(cost?: ActionDef['cost'], c?: CharacterSheet): string {

@@ -382,6 +382,11 @@ export type SheetSave = (() => void) & {
   refresh: (version?: string) => Promise<void>;
   accept: (state: CommittedSheetState) => boolean;
   action: (request: FeatureRequest, rebase?: (sheet: CharacterSheet) => FeatureRequest) => Promise<void>;
+  /**
+   * Task G3h: sets the one listener called after each successful save of a local change with the sheet as it was last saved or
+   * accepted from the host (the browser's watch rule producer compares it with the current sheet). Undefined clears it.
+   */
+  onSaved?: (listener: ((previous: CharacterSheet) => void) | undefined) => void;
 };
 
 /** Replaces only an uncreated sheet and never rolls a conflict's newer representation back. */
@@ -434,6 +439,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
   let actionTail: Promise<void> = Promise.resolve();
   let currentVersion = sheetVersion(actorId);
   let requestedVersion: string | undefined;
+  let savedListener: ((previous: CharacterSheet) => void) | undefined;
   const syncState = () => {
     const problem = syncAutomationState(c);
     if (problem === reportedStateProblems.get(c)) return;
@@ -516,6 +522,9 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
     syncState();
     const initial = JSON.stringify(c);
     if (initial === last) return;
+    // Task G3h: the state the saved change starts from, for the browser's watch rules; a merged conflict moves it to the host's
+    // sheet the change was merged onto, so an edge the host already saw is not crossed twice.
+    let previous = last || baseline;
     const operation = async () => {
       let json = initial;
       let retries = 0;
@@ -533,6 +542,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
         } catch (e) {
           if (e instanceof InventoryConflict && e.version && options.mergeConflicts !== false && retries < 3) {
             mergeConflict(e);
+            previous = last;
             json = JSON.stringify(c);
             retries++;
             if (json === last) break;
@@ -556,6 +566,16 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
     };
     saving = operation();
     try { await saving; } finally { saving = undefined; }
+    // Task G3h: the browser's watch rules see the saved change (the listener runs them and commits through the host). They run
+    // in a later task, after this flush resolved, so nothing awaiting the flush (a roll) waits for them.
+    const listener = savedListener;
+    const saved = last;
+    if (listener && previous !== saved) {
+      const from = previous;
+      window.setTimeout(() => {
+        try { listener(JSON.parse(from) as CharacterSheet); } catch (error) { console.warn('Watch rules:', error); }
+      }, 0);
+    }
     if (refreshPending) {
       if (requestedVersion && requestedVersion === currentVersion) refreshPending = false;
       else await refreshFull(requestedVersion);
@@ -573,6 +593,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
     flush,
     refresh: refreshFull,
     accept,
+    onSaved: (listener: ((previous: CharacterSheet) => void) | undefined) => { savedListener = listener; },
     action: (request: FeatureRequest, rebase?: (sheet: CharacterSheet) => FeatureRequest) => {
       const operation = actionTail.then(async () => {
         await flush();

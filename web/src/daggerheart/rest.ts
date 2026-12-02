@@ -356,7 +356,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   if (kind === 'long') c.longRestRevision = (c.longRestRevision ?? 0) + 1;
   const gainedEffects = c.effects.filter((e) => !previousEffects.has(e.id));
   if (c.effects.some(e => e.surgeResource)) lines.push('Wild Surge ends at rest: mark an additional Stress.');
-  applyRest(c, kind);
+  lines.push(...applyRest(c, kind));
   // Effects created by a downtime move last until the next rest, not this one.
   c.effects.push(...gainedEffects.filter((e) => !c.effects.some((current) => current.id === e.id)));
   const noRecovery = c.hp.on === hpBefore && c.stress.on === stressBefore;

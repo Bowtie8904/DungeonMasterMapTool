@@ -36,9 +36,74 @@ public final class EffectLifecycle {
         }
     }
 
-    /** The removed effects (as they were), the pool keys set to 0, and conditions that could not be evaluated. */
-    public record Result(List<JsonNode> ended, List<String> zeroed, List<String> problems) {
+    /**
+     * The removed effects (as they were), the pool keys set to 0, conditions that could not be evaluated, and (task G3h) the report
+     * lines of the ended effects' {@code effect.expired} consequences.
+     */
+    public record Result(List<JsonNode> ended, List<String> zeroed, List<String> problems, List<String> reports) {
+        public Result(List<JsonNode> ended, List<String> zeroed, List<String> problems) {
+            this(ended, zeroed, problems, List.of());
+        }
+
         public boolean changed() { return !ended.isEmpty() || !zeroed.isEmpty(); }
+    }
+
+    private static final Map<String, String> TRACK_FIELDS = Map.of("hp", "hp", "stress", "stress", "armor", "armorTrack", "hope", "hope");
+
+    /**
+     * Task G3h ({@code expire} in lifecycle.ts): the consequences of an expiring v2 effect. Each {@code effect.expired} rule of its
+     * own automation whose condition holds (in the effect's scope, with {@code event.effect {key, kind, cause}}) applies its steps
+     * to the sheet: a {@code change} of hp, stress or armor marks ({@code mark}, {@code clear}, {@code set}, capped by the slots),
+     * of Hope ({@code gain}, {@code clear}, {@code set}), or of a shared pool the effect declares or binds ({@code set},
+     * {@code gain}, {@code clear}, {@code mark}; never below 0), and a {@code report} adds its text to {@code reports}.
+     */
+    private static void expire(ObjectNode sheet, JsonNode effect, String cause, PassiveStatFold fold, List<String> problems, List<String> reports) {
+        JsonNode rules = effect.path("automation").path("rules");
+        if (!rules.isArray()) return;
+        String sourceKey = "effect:" + effect.path("id").asText();
+        String name = effect.path("name").asText();
+        for (JsonNode rule : rules) {
+            if (!"event".equals(rule.path("trigger").path("type").asText()) || !"effect.expired".equals(rule.path("trigger").path("event").asText()))
+                continue;
+            Map<String, Object> data = Map.of("effect", Map.of("key", effectKey(effect), "kind", effect.path("kind").asText(""), "cause", cause));
+            try {
+                fold.requireRunnable(sourceKey);
+                if (rule.has("condition") && !fold.lifecycleCondition(sourceKey, effect, rule.get("condition"), data)) continue;
+                // Pools resolve first, so a rule that cannot apply changes nothing.
+                Map<JsonNode, String> pools = new java.util.IdentityHashMap<>();
+                for (JsonNode step : rule.path("steps"))
+                    if (step.path("resource").path("resource").isTextual())
+                        pools.put(step, fold.consequencePool(sourceKey, step.path("resource").path("resource").asText()));
+                for (JsonNode step : rule.path("steps")) {
+                    if ("report".equals(step.path("type").asText())) {
+                        reports.add(step.path("text").asText().replace("{{", "{").replace("}}", "}"));
+                        continue;
+                    }
+                    JsonNode amountNode = step.path("amount");
+                    String operation = step.path("operation").asText();
+                    String track = step.path("resource").path("track").asText(null);
+                    if (track != null && TRACK_FIELDS.containsKey(track)) {
+                        ObjectNode values = sheet.withObject("/" + TRACK_FIELDS.get(track));
+                        int slots = values.path("slots").asInt(), on = values.path("on").asInt();
+                        int amount = amountNode.isNumber() ? amountNode.asInt() : slots;
+                        boolean raise = "hope".equals(track) ? "gain".equals(operation) : "mark".equals(operation);
+                        values.put("on", "set".equals(operation) ? Math.max(0, Math.min(slots, amount))
+                                : raise ? Math.min(slots, on + amount) : Math.max(0, on - amount));
+                        continue;
+                    }
+                    String key = pools.get(step);
+                    if (key == null) continue;
+                    JsonNode stored = sheet.path("resources").get(key);
+                    double current = stored != null && stored.isNumber() ? stored.doubleValue() : 0;
+                    double amount = amountNode.isNumber() ? amountNode.doubleValue() : current;
+                    double next = "set".equals(operation) ? Math.max(0, amount) : "gain".equals(operation) ? current + amount : Math.max(0, current - amount);
+                    if (next == Math.rint(next) && Math.abs(next) < Integer.MAX_VALUE) sheet.withObject("/resources").put(key, (int) next);
+                    else sheet.withObject("/resources").put(key, next);
+                }
+            } catch (EvaluationException | IllegalArgumentException e) {
+                problems.add(name + ": expiry rule \"" + rule.path("id").asText() + "\": " + e.getMessage());
+            }
+        }
     }
 
     /** A v2 effect instance (it has a {@code key}; v1 instances do not) that is not DM-managed. */
@@ -61,6 +126,7 @@ public final class EffectLifecycle {
     public static Result end(ObjectNode sheet, String actorId, Event event, Function<ObjectNode, PassiveStatFold> folds) {
         List<JsonNode> ended = new ArrayList<>();
         List<String> problems = new ArrayList<>();
+        List<String> reports = new ArrayList<>();
         if (!(sheet.get("effects") instanceof ArrayNode effects)) return new Result(ended, List.of(), problems);
         PassiveStatFold fold = null;
         for (int i = 0; i < effects.size(); i++) {
@@ -95,11 +161,13 @@ public final class EffectLifecycle {
                 }
             }
             if (ends) {
+                if (fold == null) fold = folds.apply(sheet);
+                expire(sheet, effect, "lifecycle", fold, problems, reports);
                 ended.add(effect);
                 effects.remove(i--);
             } else if (counted) ((ObjectNode) effect).set("endProgress", progress);
         }
-        return new Result(ended, List.of(), problems);
+        return new Result(ended, List.of(), problems, reports);
     }
 
     /**
@@ -111,6 +179,7 @@ public final class EffectLifecycle {
         List<JsonNode> ended = new ArrayList<>();
         List<String> zeroed = new ArrayList<>();
         List<String> problems = new ArrayList<>();
+        List<String> reports = new ArrayList<>();
         boolean candidates = false;
         if (sheet.get("effects") instanceof ArrayNode effects)
             for (JsonNode effect : effects) if (lifecycleEffect(effect) && effect.has("while")) candidates = true;
@@ -130,6 +199,7 @@ public final class EffectLifecycle {
                     }
                 }
                 if (ending.isEmpty()) break;
+                for (int index : ending) expire(sheet, effects.get(index), "lifecycle", fold, problems, reports);
                 List<JsonNode> removed = new ArrayList<>();
                 for (int j = ending.size() - 1; j >= 0; j--) removed.add(0, effects.remove((int) ending.get(j)));
                 ended.addAll(removed);
@@ -141,7 +211,144 @@ public final class EffectLifecycle {
             sheet.withObject("/resources").put(key, 0);
             zeroed.add(key);
         }
-        return new Result(ended, zeroed, problems);
+        return new Result(ended, zeroed, problems, reports);
+    }
+
+    /**
+     * Task G3h, the host's watch rule producer ({@code watchTransitions} in runtime.ts): every host-applied watch rule
+     * ({@link SourceAutomation#isHostWatch}) whose trigger condition crossed its edge between {@code previous} (the stored sheet
+     * before the change; null for a new sheet) and {@code sheet} runs, in sheet and rule order (sources of the changed sheet, then
+     * sources only {@code previous} held): when its rule condition holds, its literal steps change {@code sheet} in place. A
+     * source absent from a state reads its watch condition as false there; a rule condition is read on the current sheet, or on
+     * {@code previous} for a source that left the sheet. {@code applyEffect} stores the effect as a G1 batch stores it
+     * ({@code AutomationBatch.apply}: the definition without {@code duration}, plus {@code id}, {@code until}, {@code source},
+     * {@code sourceActorId}, {@code sourceKey} and empty {@code params}), after removing what its {@code stacking} replaces;
+     * {@code removeEffect} removes every effect of the holder with that key (a v1 effect by its name) that is not DM-managed, as
+     * the runtime does ({@code fromSource}: only those this source applied). {@code previous} is read with the current
+     * definitions of the sources both states hold ({@link #withCurrentDefinitions}). Returns the removed effects as {@code ended}; conditions that could not be evaluated keep their rule from
+     * running and are returned as problems.
+     *
+     * @param folds builds the stat fold of a sheet state (the conditions read its actor, sources and effects)
+     */
+    public static Result watch(ObjectNode sheet, JsonNode previous, String actorId, Function<ObjectNode, PassiveStatFold> folds) {
+        List<JsonNode> removed = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        PassiveStatFold now = folds.apply(sheet);
+        // Only the watched state crosses an edge: the previous sheet is read with the current definitions of the sources both
+        // states hold, so a catalog refresh that switches a source between v1 and v2 (or changes its rules) is no edge.
+        PassiveStatFold before = previous instanceof ObjectNode old ? folds.apply(withCurrentDefinitions(old, sheet)) : null;
+        Map<String, PassiveStatFold.Watch> current = new LinkedHashMap<>();
+        for (PassiveStatFold.Watch watch : now.hostWatches()) current.putIfAbsent(watch.id(), watch);
+        Map<String, PassiveStatFold.Watch> earlier = new LinkedHashMap<>();
+        if (before != null) for (PassiveStatFold.Watch watch : before.hostWatches()) earlier.putIfAbsent(watch.id(), watch);
+        List<String> ids = new ArrayList<>(current.keySet());
+        for (String id : earlier.keySet()) if (!ids.contains(id)) ids.add(id);
+        List<PassiveStatFold.Watch> fired = new ArrayList<>();
+        for (String id : ids) {
+            PassiveStatFold.Watch watch = current.containsKey(id) ? current.get(id) : earlier.get(id);
+            boolean was;
+            boolean is;
+            try {
+                was = earlier.containsKey(id) && before.watchCondition(earlier.get(id), true);
+                is = current.containsKey(id) && now.watchCondition(current.get(id), true);
+            } catch (EvaluationException | IllegalArgumentException e) {
+                problems.add(watch.sourceName() + ": watch rule \"" + watch.rule().id() + "\": " + e.getMessage());
+                continue;
+            }
+            boolean enter = "enter".equals(watch.rule().node().path("trigger").path("edge").asText());
+            if (enter ? !was && is : was && !is) fired.add(watch);
+        }
+        for (PassiveStatFold.Watch watch : fired) {
+            boolean present = current.containsKey(watch.id());
+            PassiveStatFold scope = present ? folds.apply(sheet) : before;
+            try {
+                if (!scope.watchCondition(present ? watch : earlier.get(watch.id()), false)) continue;
+            } catch (EvaluationException | IllegalArgumentException e) {
+                problems.add(watch.sourceName() + ": watch rule \"" + watch.rule().id() + "\": " + e.getMessage());
+                continue;
+            }
+            for (JsonNode step : watch.rule().steps()) {
+                if ("applyEffect".equals(step.path("type").asText())) applyEffect(sheet, step.get("effect"), watch, actorId, removed);
+                else removeEffects(sheet, step.path("key").asText(), step.path("fromSource").asBoolean(false) ? watch.sourceKey() : null, removed);
+            }
+        }
+        return new Result(removed, List.of(), problems);
+    }
+
+    private static final List<String> ROW_FIELDS = List.of("features", "heritage", "loadout", "vault", "activeWeapons",
+            "carriedWeapons", "activeArmor", "carriedArmor", "inventory");
+
+    /**
+     * Task G3h ({@code withCurrentDefinitions} in lifecycle.ts): a copy of {@code previous} whose rows (by {@code instanceId}) and
+     * effects (by {@code id}) that {@code current} also holds carry the current automation, so a watch condition compares the
+     * two sheet states under one definition. Rows and effects only {@code previous} holds keep their own automation.
+     */
+    public static ObjectNode withCurrentDefinitions(ObjectNode previous, ObjectNode current) {
+        Map<String, JsonNode> rows = new java.util.HashMap<>();
+        for (String field : ROW_FIELDS)
+            for (JsonNode row : rowsOf(current, field))
+                if (row.path("instanceId").isTextual()) rows.put(row.get("instanceId").textValue(), row.get("automation"));
+        Map<String, JsonNode> effects = new java.util.HashMap<>();
+        for (JsonNode effect : current.path("effects"))
+            if (effect.path("id").isTextual()) effects.put(effect.get("id").textValue(), effect.get("automation"));
+        ObjectNode copy = previous.deepCopy();
+        for (String field : ROW_FIELDS)
+            for (JsonNode row : rowsOf(copy, field))
+                if (row instanceof ObjectNode object && row.path("instanceId").isTextual() && rows.containsKey(row.get("instanceId").textValue()))
+                    replaceAutomation(object, rows.get(row.get("instanceId").textValue()));
+        for (JsonNode effect : copy.path("effects"))
+            if (effect instanceof ObjectNode object && effect.path("id").isTextual() && effects.containsKey(effect.get("id").textValue()))
+                replaceAutomation(object, effects.get(effect.get("id").textValue()));
+        return copy;
+    }
+
+    private static List<JsonNode> rowsOf(JsonNode sheet, String field) {
+        JsonNode value = sheet.get(field);
+        List<JsonNode> out = new ArrayList<>();
+        if (value == null) return out;
+        if ("activeArmor".equals(field)) { if (value.isObject()) out.add(value); }
+        else for (JsonNode row : value) if (row.isObject()) out.add(row);
+        return out;
+    }
+
+    private static void replaceAutomation(ObjectNode row, JsonNode automation) {
+        if (automation == null) row.remove("automation");
+        else row.set("automation", automation);
+    }
+
+    /** The key a runtime reads an effect by: its {@code key}, or the name of a v1 effect, which has none. */
+    private static String effectKey(JsonNode effect) {
+        String key = effect.path("key").asText("");
+        return key.isEmpty() ? effect.path("name").asText("") : key;
+    }
+
+    /** Removes the holder's effects of {@code key} that are not DM-managed (and of {@code sourceKey}, when given). */
+    private static void removeEffects(ObjectNode sheet, String key, String sourceKey, List<JsonNode> removed) {
+        if (!(sheet.get("effects") instanceof ArrayNode effects)) return;
+        for (int i = effects.size() - 1; i >= 0; i--) {
+            JsonNode effect = effects.get(i);
+            if (!effect.isObject() || effect.path("dmManaged").asBoolean(false) || !key.equals(effectKey(effect))) continue;
+            if (sourceKey != null && !sourceKey.equals(effect.path("sourceKey").asText(null))) continue;
+            removed.add(0, effects.remove(i));
+        }
+    }
+
+    private static void applyEffect(ObjectNode sheet, JsonNode definition, PassiveStatFold.Watch watch, String actorId, List<JsonNode> removed) {
+        String key = definition.path("key").asText();
+        switch (definition.path("stacking").asText()) {
+            case "replaceKey" -> removeEffects(sheet, key, null, removed);
+            case "replaceSource" -> removeEffects(sheet, key, watch.sourceKey(), removed);
+            default -> { }
+        }
+        ObjectNode effect = definition.deepCopy();
+        effect.put("id", "watch-" + java.util.UUID.randomUUID());
+        effect.put("until", definition.path("duration").asText());
+        effect.remove("duration");
+        effect.put("source", watch.sourceName());
+        effect.put("sourceActorId", actorId);
+        effect.put("sourceKey", watch.sourceKey());
+        effect.putObject("params");
+        sheet.withArray("effects").add(effect);
     }
 
     /** The {@code attack.made} / {@code action.used} / {@code damage.dealt} events of a posted roll of the holder. */

@@ -59,6 +59,7 @@ import type { DomainCardView } from '../api';
 import { favoriteKey, isFavorite, quickAccessEntries, type FavoriteCategory } from './quick-access';
 import { automationKind } from '../automation-v2/catalog';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { takeLifecycleReports } from '../automation-v2/lifecycle';
 import { effectCounterViews, resourceViews } from '../automation-v2/surfaces';
 import { inlineMessage, resourceField } from '../automation-v2/widgets';
 import type { RollRewardBonus, V2Commit } from '../automation-v2/surfaces';
@@ -66,7 +67,7 @@ import type { RollData } from '../automation-v2/evaluate';
 import type { NestedRuns, PartyMember, RollRequest as V2RollRequest } from '../automation-v2/runtime';
 import type { RollGate } from '../automation-v2/interactions';
 import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
-  requestedRollTrait, requestedRollTags, v2DamageRule, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2SetState, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
+  requestedRollTrait, requestedRollTags, v2DamageRule, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2SetState, v2WatchRules, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 import { generatedWeaponTraitChoice } from './generated-weapon';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
@@ -223,6 +224,11 @@ export interface SheetViewOptions {
   v2CommitReports?: boolean;
   /** The party v2 `selectTargets` steps offer beside this character. */
   v2Party?: () => readonly PartyMember[];
+  /**
+   * Task G3h: registers the listener the sheet's synchronizer calls after each saved local change with the sheet as it was before
+   * (the sheet runs its browser-run watch rules from it, `v2WatchRules`). Without it no browser watch rule runs.
+   */
+  v2WatchSaves?: (listener: (previous: CharacterSheet) => void) => void;
 }
 
 /**
@@ -588,6 +594,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     rollBlocker: () => c.pendingDeathRoll ? 'Resolve pending Risk It All recovery in chat before rolling.' : undefined,
     ...opts.actorId && { actorId: opts.actorId },
   };
+  opts.v2WatchSaves?.(previous => { void v2WatchRules(c, v2Options, previous).catch(error => console.warn('Watch rules:', error)); });
   /** v2 roll options for a roll dialog; `tags` are the dialog's current roll tags. */
   const v2Roll = (input: Omit<SheetRollInput, 'tags'>, extraTags: (tags: string[]) => string[] = tags => tags, nested?: NestedRuns): V2RollSetup =>
     Object.assign((tags: string[]): V2RollPanel | undefined => v2RollPanel(c, v2Options, { ...input, tags: extraTags(tags) }, nested),
@@ -1463,6 +1470,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
 
   let previousEquipment = structuredClone({ inventory: c.inventory, activeWeapons: c.activeWeapons, carriedWeapons: c.carriedWeapons });
   const render = (save = true) => {
+    // Task G3h: consequence lines of the sheet's own effect settling, posted once this render (which settles too) is done.
+    queueMicrotask(() => {
+      const lines = takeLifecycleReports(c);
+      if (lines.length && !opts.readOnly?.()) opts.onLog?.(formatActionReport({ title: 'Effect ended', character: c.name, lines }));
+    });
     hideSourceTooltip();
     cardLayoutObserver.disconnect();
     const scroll = root.querySelector('.pages')?.scrollTop ?? 0;

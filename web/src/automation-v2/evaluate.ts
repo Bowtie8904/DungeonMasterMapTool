@@ -103,6 +103,12 @@ export interface CharacterQueries {
   weaponDie(slot: 'primary' | 'secondary'): number;
   loadoutCount(domain: string): number;
   cardCount(domain: string): number;
+  /**
+   * Task G3h: whether an active source defines the character pool `id` (a key of the sheet's resources map): a v1 resource
+   * definition (v1 `resourceDefinitions`) or a v2 shared pool. Hope, Stress, HP and armor are tracks, never pools. Optional for
+   * callers that build queries by hand; `hasPool` then fails with `reference`.
+   */
+  hasPool?(id: string): boolean;
 }
 
 export interface EvalEnv {
@@ -366,6 +372,11 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
         case 'hasCard': arity(1); return env.queries.hasCard(string(args[0]));
         case 'inLoadout': arity(1); return env.queries.inLoadout(string(args[0]));
         case 'loadoutCount': arity(1); return env.queries.loadoutCount(string(args[0]));
+        case 'hasPool': {
+          arity(1);
+          const id = string(args[0]);
+          return env.queries.hasPool ? env.queries.hasPool(id) : fail('reference', 'hasPool is not available here');
+        }
         case 'weaponDie': {
           arity(1);
           const slot = string(args[0]);

@@ -42,6 +42,12 @@ public interface SheetQueries {
 
     double cardCount(String domain);
 
+    /**
+     * Task G3h ({@code hasPool} in dispatch.ts): whether an active source defines the character pool {@code id}, a v1 resource
+     * definition or a v2 shared pool ({@link PassiveStatFold#poolKeys}).
+     */
+    boolean hasPool(String id);
+
     Pattern DIE = Pattern.compile("\\d*d(\\d+)", Pattern.CASE_INSENSITIVE);
 
     /**
@@ -131,6 +137,14 @@ public interface SheetQueries {
             @Override
             public double cardCount(String domain) {
                 return domainCount(sheet.path("loadout"), domain) + domainCount(sheet.path("vault"), domain);
+            }
+
+            private Set<String> pools;
+
+            @Override
+            public boolean hasPool(String id) {
+                if (pools == null) pools = new PassiveStatFold(sheet, 0, disabled, null).poolKeys();
+                return pools.contains(id);
             }
         };
     }

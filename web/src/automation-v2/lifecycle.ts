@@ -5,7 +5,7 @@
 import type { CharacterSheet } from '../daggerheart/data';
 import { isObject } from './diagnostics';
 import { sheetContext, sheetSources, type SourceProblem } from './dispatch';
-import { resolvePool, ruleCondition, type RuntimeContext, type RuntimeEvent, type RuntimeSource } from './runtime';
+import { poolDeclarations, resolvePool, ruleCondition, type RuntimeContext, type RuntimeEvent, type RuntimeSource } from './runtime';
 import type { BooleanValue, EffectEnd, EndEvent, Rule, Step } from './schema';
 
 /** One lifecycle event of the holder, with the data of its documented event scope (`eventScope` in validate.ts). */
@@ -28,6 +28,8 @@ export interface LifecycleResult {
   zeroed: string[];
   /** Conditions that could not be evaluated. Their effect stays and their resource keeps its value. */
   problems: SourceProblem[];
+  /** Task G3h: the report lines of the `effect.expired` consequences of the ended effects, in order. */
+  reports: string[];
 }
 
 /** A stored effect instance with v2 lifecycle data (v1 instances carry no `key`). */
@@ -35,6 +37,7 @@ interface StoredEffect {
   id: string;
   key?: unknown;
   name: string;
+  kind?: unknown;
   ends?: unknown;
   while?: unknown;
   params?: unknown;
@@ -89,11 +92,81 @@ function preserved(effect: StoredEffect, option: string, tags: readonly string[]
   return tags.includes(`${prefix}${option}`) || tags.includes(`${prefix}roll:${option}:${option}`);
 }
 
-function remove(c: CharacterSheet, effect: StoredEffect, ended: EndedEffect[]): void {
+/** Ends an effect the lifecycle ended (`cause` "lifecycle"): its `effect.expired` consequences, then its removal. */
+function remove(c: CharacterSheet, effect: StoredEffect, result: LifecycleResult, ctx: RuntimeContext, sources: readonly RuntimeSource[]): void {
   const index = (c.effects as unknown[]).indexOf(effect);
   if (index < 0) return;
-  c.effects.splice(index, 1);
-  ended.push({ id: effect.id, key: effect.key as string, name: effect.name });
+  expire(c, effect, 'lifecycle', ctx, sources, result);
+  c.effects.splice((c.effects as unknown[]).indexOf(effect), 1);
+  result.ended.push({ id: effect.id, key: effect.key as string, name: effect.name });
+}
+
+const TRACK_FIELDS = { hp: 'hp', stress: 'stress', armor: 'armorTrack', hope: 'hope' } as const;
+
+/**
+ * Task G3h: the consequences of an expiring v2 effect: each `effect.expired` rule of its own automation whose condition holds (read
+ * in the effect's scope, with `event.effect {key, kind, cause}`) applies its steps to the sheet in place, as the host's
+ * `EffectLifecycle` does: a `change` of hp, stress or armor marks (`mark`, `clear`, `set`, capped by the slots), of Hope (`gain`,
+ * `clear`, `set`, capped by the slots), or of a shared pool the effect declares or binds (`set`, `gain`, `clear`, `mark`; never
+ * below 0), and a `report` adds its text to `result.reports`. The validator admits only these steps (`isExpiryConsequence`).
+ */
+function expire(c: CharacterSheet, effect: StoredEffect, cause: 'duration' | 'lifecycle', ctx: RuntimeContext,
+  sources: readonly RuntimeSource[], result: LifecycleResult): void {
+  const source = effectSource(effect, sources);
+  for (const rule of source.automation.rules) {
+    if (rule.trigger.type !== 'event' || rule.trigger.event !== 'effect.expired') continue;
+    const data = { effect: { key: String(effect.key ?? effect.name), kind: String(effect.kind ?? ''), cause } };
+    const holds = rule.condition === undefined ? { ok: true as const, value: true } : condition(ctx, source, rule.trigger, rule.condition, data);
+    if (!holds.ok) {
+      result.problems.push({ source: source.key, name: effect.name, message: `Expiry rule "${rule.id}": ${holds.message}` });
+      continue;
+    }
+    if (!holds.value) continue;
+    // Pools resolve first, so a rule that cannot apply changes nothing (as on the host).
+    const declared = poolDeclarations(source.automation);
+    const missing = rule.steps.find(step => step.type === 'change' && typeof (step.resource as { resource?: unknown }).resource === 'string'
+      && ![...declared.shared, ...declared.bound].some(item => item.id === (step.resource as { resource: string }).resource));
+    if (missing?.type === 'change') {
+      result.problems.push({ source: source.key, name: effect.name,
+        message: `Expiry rule "${rule.id}": "${(missing.resource as { resource: string }).resource}" is not a shared pool of the effect` });
+      continue;
+    }
+    for (const step of rule.steps) {
+      if (step.type === 'report') { result.reports.push(step.text.replace(/\{\{/g, '{').replace(/\}\}/g, '}')); continue; }
+      if (step.type !== 'change' || (typeof step.amount !== 'number' && step.amount !== 'all')) continue;
+      const ref = step.resource as { track?: keyof typeof TRACK_FIELDS; resource?: string };
+      if (ref.track && ref.track in TRACK_FIELDS) {
+        const track = c[TRACK_FIELDS[ref.track]] as { on: number; slots: number };
+        const amount = step.amount === 'all' ? track.slots : step.amount;
+        const raise = ref.track === 'hope' ? step.operation === 'gain' : step.operation === 'mark';
+        track.on = step.operation === 'set' ? Math.max(0, Math.min(track.slots, amount))
+          : raise ? Math.min(track.slots, track.on + amount) : Math.max(0, track.on - amount);
+        continue;
+      }
+      const pool = [...declared.shared, ...declared.bound].find(item => item.id === ref.resource)!.pool;
+      const { key } = resolvePool(sources, source, pool);
+      const pools = (c.resources ??= {});
+      const current = typeof pools[key] === 'number' ? pools[key] : 0;
+      const amount = step.amount === 'all' ? current : step.amount;
+      pools[key] = step.operation === 'set' ? Math.max(0, amount) : step.operation === 'gain' ? current + amount : Math.max(0, current - amount);
+    }
+  }
+}
+
+/**
+ * Task G3h: the effects a rest ends by their duration (`until` among `expiring`): every v2 effect's `effect.expired` consequences
+ * with cause "duration", before the rest removes it (v1's `applyRest` marked Wild Surge's Stress there). Changes the sheet in
+ * place; the caller removes the effects. Returns the consequences' report lines.
+ */
+export function expireForRest(c: CharacterSheet, expiring: readonly string[]): string[] {
+  const result: LifecycleResult = { ended: [], zeroed: [], problems: [], reports: [] };
+  const effects = v2Effects(c).filter(effect => !effect.dmManaged && expiring.includes(String((effect as { until?: unknown }).until ?? 'manual')));
+  if (!effects.length || !effects.some(effect => JSON.stringify((effect as { automation?: unknown }).automation ?? {}).includes('effect.expired')))
+    return [];
+  const { sources } = sheetSources(c);
+  for (const effect of effects) expire(c, effect, 'duration', sheetContext(c, { sources }), sources, result);
+  for (const problem of result.problems) console.warn(`${problem.name}: ${problem.message}`);
+  return result.reports;
 }
 
 /**
@@ -105,7 +178,7 @@ function remove(c: CharacterSheet, effect: StoredEffect, ended: EndedEffect[]): 
  * reported.
  */
 export function endEffects(c: CharacterSheet, input: LifecycleEvent): LifecycleResult {
-  const result: LifecycleResult = { ended: [], zeroed: [], problems: [] };
+  const result: LifecycleResult = { ended: [], zeroed: [], problems: [], reports: [] };
   const candidates = v2Effects(c).filter(effect => !effect.dmManaged && Array.isArray(effect.ends)
     && (effect.ends as EffectEnd[]).some(end => isObject(end) && end.event === input.event && (end.actor ?? 'holder') === 'holder'));
   if (!candidates.length) return result;
@@ -131,7 +204,7 @@ export function endEffects(c: CharacterSheet, input: LifecycleEvent): LifecycleR
       if (count >= (end.count ?? 1)) ends = true;
       else progress[index] = count;
     });
-    if (ends) remove(c, effect, result.ended);
+    if (ends) remove(c, effect, result, ctx, sources);
     else if (Object.keys(progress).length) (effect as { endProgress?: unknown }).endProgress = progress;
   }
   return result;
@@ -143,7 +216,7 @@ export function endEffects(c: CharacterSheet, input: LifecycleEvent): LifecycleR
  * resource declares a false `while` is set to 0. Changes the sheet in place.
  */
 export function settleEffects(c: CharacterSheet): LifecycleResult {
-  const result: LifecycleResult = { ended: [], zeroed: [], problems: [] };
+  const result: LifecycleResult = { ended: [], zeroed: [], problems: [], reports: [] };
   // Evaluating conditions derives the sheet's stats, which settles effects again (syncDerived); the outer call settles.
   if (settling.has(c)) return result;
   settling.add(c);
@@ -167,6 +240,119 @@ function mightSettle(c: CharacterSheet): boolean {
   return rows.some(row => visit(row, 0));
 }
 
+/**
+ * Task G3h: a watch rule the host applies itself (`HostEffectLifecycle.afterChange`, `SourceAutomation.isHostWatch`): every step
+ * is an `applyEffect` without `target` or effect `bindings`, or a `removeEffect` without `target`. The browser runs every other
+ * watch rule (`watchRuns`), so no watch rule runs on both.
+ */
+export function isHostWatch(rule: Rule): boolean {
+  return rule.trigger.type === 'watch' && rule.steps.length > 0 && rule.steps.every(step => step?.type === 'applyEffect'
+    ? step.target === undefined && isObject(step.effect) && step.effect.bindings === undefined
+    : step?.type === 'removeEffect' && step.target === undefined);
+}
+
+const pendingReports = new WeakMap<CharacterSheet, string[]>();
+
+/**
+ * Task G3h: the report lines of consequences the browser's own settling applied (`syncEffectDependencies`), which have no
+ * damage, rest or roll report to join: the sheet view takes them and posts them to the chat, as v1 posted Wild Surge's line.
+ */
+export function queueLifecycleReports(c: CharacterSheet, lines: readonly string[]): void {
+  if (lines.length) pendingReports.set(c, [...pendingReports.get(c) ?? [], ...lines]);
+}
+
+/** Task G3h: takes (and clears) the queued settling report lines of the sheet. */
+export function takeLifecycleReports(c: CharacterSheet): string[] {
+  const lines = pendingReports.get(c) ?? [];
+  pendingReports.delete(c);
+  return lines;
+}
+
+const ROW_FIELDS = ['features', 'heritage', 'loadout', 'vault', 'activeWeapons', 'carriedWeapons', 'activeArmor', 'carriedArmor', 'inventory'] as const;
+
+function rowsOf(c: CharacterSheet, field: typeof ROW_FIELDS[number]): Record<string, unknown>[] {
+  const value = (c as unknown as Record<string, unknown>)[field];
+  return (field === 'activeArmor' ? [value] : Array.isArray(value) ? value : []).filter(isObject) as Record<string, unknown>[];
+}
+
+/**
+ * Task G3h: a cheap scan, before any source is built or validated: whether a row or effect of the sheet holds a watch rule the
+ * browser runs (`isHostWatch` false).
+ */
+export function holdsBrowserWatch(c: CharacterSheet): boolean {
+  const automations = [...ROW_FIELDS.flatMap(field => rowsOf(c, field)), ...(Array.isArray(c.effects) ? c.effects : [])]
+    .map(row => (row as { automation?: unknown }).automation);
+  return automations.some(automation => isObject(automation) && Array.isArray(automation.rules) && (automation.rules as unknown[])
+    .some(rule => isObject(rule) && isObject(rule.trigger) && rule.trigger.type === 'watch' && Array.isArray(rule.steps) && !isHostWatch(rule as unknown as Rule)));
+}
+
+/**
+ * Task G3h (`EffectLifecycle.withCurrentDefinitions`): a copy of `previous` whose rows (by `instanceId`) and effects (by `id`) that
+ * `current` also holds carry the current automation object, so a watch condition compares both states under one definition.
+ */
+export function withCurrentDefinitions(previous: CharacterSheet, current: CharacterSheet): CharacterSheet {
+  const rows = new Map<string, unknown>();
+  for (const field of ROW_FIELDS)
+    for (const row of rowsOf(current, field)) if (typeof row.instanceId === 'string') rows.set(row.instanceId, row.automation);
+  const effects = new Map<string, unknown>((current.effects ?? []).map(effect => [effect.id, (effect as { automation?: unknown }).automation]));
+  const copy = structuredClone(previous);
+  const replace = (row: Record<string, unknown>, automation: unknown) => {
+    if (automation === undefined) delete row.automation;
+    else row.automation = automation;
+  };
+  for (const field of ROW_FIELDS)
+    for (const row of rowsOf(copy, field)) if (typeof row.instanceId === 'string' && rows.has(row.instanceId)) replace(row, rows.get(row.instanceId));
+  for (const effect of copy.effects ?? []) if (effects.has(effect.id)) replace(effect as unknown as Record<string, unknown>, effects.get(effect.id));
+  return copy;
+}
+
+/** A browser-run watch rule whose edge a sheet change crossed: the source as it is now (or was, when it left the sheet). */
+export interface WatchRun { source: RuntimeSource; rule: Rule }
+
+/**
+ * Task G3h, the browser's watch rule producer: the watch rules that are not host-applied (`isHostWatch`) whose condition crossed
+ * their edge between the sheet as it was (`before`) and as it is (`after`), in sheet and rule order (sources of `after`, then
+ * sources only `before` held), with the same edge rule as the host (`watchTransitions`; a source absent from a state reads its
+ * condition as false there). Conditions that cannot be evaluated keep their rule from running and are reported. The caller runs
+ * each rule on the current sheet and commits it through the G1 batch (`v2WatchRules` in v2-sheet.ts).
+ */
+export function watchRuns(before: CharacterSheet, after: CharacterSheet): { runs: WatchRun[]; problems: SourceProblem[] } {
+  if (!holdsBrowserWatch(before) && !holdsBrowserWatch(after)) return { runs: [], problems: [] };
+  // Only the watched state crosses an edge: `before` is read with the current definitions of the sources both states hold, so
+  // a catalog refresh that switches a source between v1 and v2 is no edge (and unchanged sources reuse their validation).
+  before = withCurrentDefinitions(before, after);
+  const browserWatches = (c: CharacterSheet) => {
+    const { sources } = sheetSources(c);
+    return { ctx: sheetContext(c, { sources }), sources: sources.filter(source => source.automation.rules.some(rule =>
+      rule.trigger.type === 'watch' && !isHostWatch(rule))) };
+  };
+  const was = browserWatches(before);
+  const now = browserWatches(after);
+  const runs: WatchRun[] = [];
+  const problems: SourceProblem[] = [];
+  const keys = [...new Set([...now.sources, ...was.sources].map(source => source.key))];
+  for (const key of keys) {
+    const current = now.sources.find(source => source.key === key);
+    const previous = was.sources.find(source => source.key === key);
+    const source = (current ?? previous)!;
+    for (const rule of source.automation.rules) {
+      if (rule.trigger.type !== 'watch' || isHostWatch(rule)) continue;
+      const state = (side: { ctx: RuntimeContext } , holder: RuntimeSource | undefined) => {
+        const owned = holder?.automation.rules.find(item => item.id === rule.id && item.trigger.type === 'watch');
+        return holder && owned ? ruleCondition(side.ctx, holder, owned) : { ok: true as const, value: false };
+      };
+      const a = state(was, previous);
+      const b = state(now, current);
+      if (!a.ok || !b.ok) {
+        for (const result of [a, b]) if (!result.ok) problems.push({ source: key, name: source.name, message: `Watch rule "${rule.id}": ${result.diagnostic.message}` });
+        continue;
+      }
+      if (rule.trigger.edge === 'enter' ? !a.value && b.value : a.value && !b.value) runs.push({ source, rule });
+    }
+  }
+  return { runs, problems };
+}
+
 function settle(c: CharacterSheet, result: LifecycleResult): LifecycleResult {
   if (!mightSettle(c)) return result;
   let { sources } = sheetSources(c);
@@ -181,7 +367,7 @@ function settle(c: CharacterSheet, result: LifecycleResult): LifecycleResult {
       return false;
     });
     if (!ending.length) break;
-    for (const effect of ending) remove(c, effect, result.ended);
+    for (const effect of ending) remove(c, effect, result, ctx, sources);
     sources = sheetSources(c).sources;
   }
   const ctx = sheetContext(c, { sources });
