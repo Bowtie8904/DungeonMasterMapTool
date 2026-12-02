@@ -111,7 +111,12 @@ class SourceConverter {
   private attackRoll = false;
 
   /** `counter`: the converted effect declares number state `counter`; `die`: its `@die` placeholders read the application-time bindings. */
-  constructor(private readonly category?: Category, private readonly effectContext?: { counter: boolean; die: boolean }) {}
+  constructor(private readonly category?: Category, private readonly effectContext?: { counter: boolean; die: boolean;
+    /** The effect being converted: its name and, when it declares a counter, the counter's maximum (task F3, `advanceEffect`). */
+    name?: string; counterMax?: NumberValue }) {}
+
+  /** Source roll triggers that advance an effect of this source (v1 `advanceEffect`); each moves into that effect's automation (task F3). */
+  private readonly advancing = new Map<string, { trigger: unknown; path: string; consumed: boolean }[]>();
 
   convert(value: unknown, path: string): Automation {
     const input = object(value, path, ['modifiers', 'conditionalModifiers', 'resources', 'uses', 'actions',
@@ -290,13 +295,38 @@ class SourceConverter {
     }
     this.attackRoll = ['actions', 'conditionalActions'].some(key => Array.isArray(input[key]) && (input[key] as unknown[]).some(action =>
       isObject(action) && isObject(action.actionRoll) && action.actionRoll.attack === true));
+    // v1 `advanceEffect` raises the number counter of a named effect. The counter is state owned by that effect, which only the
+    // effect's own rules can write, so the trigger is converted inside the effect it names (task F3). An effect this source does
+    // not define leaves the trigger unconverted.
+    for (const key of ['rollTriggers', 'conditionalRollTriggers'] as const) {
+      if (input[key] === undefined) continue;
+      array(input[key], `${path}/${key}`).forEach((trigger, i) => {
+        if (!isObject(trigger) || trigger.advanceEffect === undefined || trigger.advanceEffect === this.effectContext?.name) return;
+        const at = `${path}/${key}/${i}`;
+        const name = text(trigger.advanceEffect, `${at}/advanceEffect`);
+        // v1 resolves the check first and returns before it advances anything.
+        if (trigger.check !== undefined)
+          reject(`${at}/check`, 'v1-ambiguous', 'v1 returns after a check before it advances the effect; remove check or advanceEffect');
+        // The moved trigger runs in the effect, which cannot charge this source's use counter, and a counter of its own would
+        // reset with every application of the effect, so a use limit is not converted.
+        if (trigger.uses !== undefined)
+          reject(`${at}/uses`, 'v1-effect-uses', 'v1 charges this source\x27s uses when a trigger advances an effect, which the effect cannot do; remove uses');
+        if (trigger.usesSource !== false && input.uses !== undefined)
+          reject(`${at}/usesSource`, 'v1-effect-uses', 'v1 charges the source\x27s uses when this trigger advances an effect, which the effect cannot do; set usesSource to false');
+        this.advancing.set(name, [...this.advancing.get(name) ?? [], { trigger, path: at, consumed: false }]);
+      });
+    }
     for (const key of ['actions', 'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers'] as const) {
       if (input[key] === undefined) continue;
       const kind = key.endsWith('Actions') || key === 'actions' ? 'action'
         : key.endsWith('Options') ? 'option' : 'trigger';
-      array(input[key], `${path}/${key}`).forEach((action, i) =>
-        result.rules.push(this.action(action, `${path}/${key}/${i}`, kind)));
+      array(input[key], `${path}/${key}`).forEach((action, i) => {
+        if (kind === 'trigger' && isObject(action) && action.advanceEffect !== undefined && action.advanceEffect !== this.effectContext?.name) return;
+        result.rules.push(this.action(action, `${path}/${key}/${i}`, kind));
+      });
     }
+    for (const [name, list] of this.advancing) for (const entry of list) if (!entry.consumed)
+      reject(`${entry.path}/advanceEffect`, 'v1-reference', `Effect "${name}" with a counter is not defined by an action of this automation; v1 advances the counter of an effect of any source, which needs an explicit binding`);
     if (Array.isArray(input.actions) && input.actions.some(action => isObject(action)
         && isObject(action.actionRoll) && action.actionRoll.trait === 'spellcast'))
       result.presentation = { ...result.presentation, hideProseControls: true };
@@ -759,17 +789,27 @@ class SourceConverter {
     for (const key of ['modifiers', 'rollOptions', 'rollTriggers', 'actions', 'damage'] as const)
       if (input[key] !== undefined) automation[key] = input[key];
     const counter = input.counter === undefined ? undefined : this.effectCounter(input.counter, `${path}/counter`);
-    if (input.die !== undefined) effect.bindings = this.effectDie(input.die, `${path}/die`);
+    // The source's `advanceEffect` triggers for this effect become roll triggers of the effect itself (task F3).
+    const advancing = this.advancing.get(name);
+    if (advancing?.length && counter) {
+      if (advancing.some(entry => entry.consumed))
+        reject(path, 'v1-ambiguous', `Effect "${name}" is defined more than once; v1 advances only the last effect of that name and removes every one on overflow`);
+      automation.rollTriggers = [...Array.isArray(automation.rollTriggers) ? automation.rollTriggers : [], ...advancing.map(entry => {
+        entry.consumed = true;
+        return entry.trigger;
+      })];
+    }
+    if (input.die !== undefined) effect.bindings =this.effectDie(input.die, `${path}/die`);
     let converted: Automation | undefined;
     if (input.disadvantageDie !== undefined) {
       const size = numeric(input.disadvantageDie, `${path}/disadvantageDie`);
       if (![4, 6, 8, 10, 12, 20, 100].includes(size))
         reject(`${path}/disadvantageDie`, 'v1-bounds', 'disadvantageDie must be one of 4, 6, 8, 10, 12, 20 or 100');
-      converted = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined }).convert(automation, path);
+      converted = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined, name, counterMax: counter?.max }).convert(automation, path);
       converted.rules.push({ id: 'effect-disadvantage-die', trigger: { type: 'roll', phase: 'before', on: 'any',
         activation: 'automatic' }, steps: [{ type: 'dualityDice', operation: 'disadvantageDie', size }] });
     } else if (Object.keys(automation).length || counter) {
-      converted = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined }).convert(automation, path);
+      converted = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined, name, counterMax: counter?.max }).convert(automation, path);
     }
     if (converted && counter) converted.rules.unshift({ id: 'effect-counter', trigger: { type: 'passive' }, steps: [counter] });
     if (converted && input.unique !== undefined && flag(input.unique, `${path}/unique`)) this.uniqueOptions(converted, input, path);
@@ -883,18 +923,18 @@ class SourceConverter {
 
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger'): Rule {
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
-      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage']
+      'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage', 'check']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
         'quantity', 'resourceMultiplier', 'exclusive', 'dieSizes', 'traitChoices', 'chooseTrait', 'input', 'experience', 'effectValue',
         'timing', 'chatOnly', 'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'magicOnly',
         'proficiency', 'damageDie', 'multiplier', 'magicDamage', 'maximizeDie', 'secondaryWeaponDie', 'hopeDice',
-        'linkedDamageTrait', 'linkedDamageMultiplier', 'allResourceDice', 'combo', 'resourceRoll', 'sendRoll']
+        'linkedDamageTrait', 'linkedDamageMultiplier', 'allResourceDice', 'combo', 'resourceRoll', 'sendRoll', 'check']
         : ['timing', 'chatOnly', 'magicOnly', 'hopeDice', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain',
-          'reroll', 'advantage', 'disadvantage', 'swapDuality', 'rerollDualityDie', 'dualityDieBonus', 'containsDie', 'weaponDamage', 'banishDifficulty'];
+          'reroll', 'advantage', 'disadvantage', 'swapDuality', 'rerollDualityDie', 'dualityDieBonus', 'containsDie', 'weaponDamage', 'banishDifficulty', 'check', 'advanceEffect'];
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
       const preempting = SEND_ROLL_PREEMPTED_BY.find(field => value[field] !== undefined);
       if (preempting)
@@ -1284,7 +1324,12 @@ class SourceConverter {
         { type: 'setState', state: 'banishDifficulty', value: formula('maxOf(results.banishFaces, 0)') },
         { type: 'report', text: 'Banish difficulty: {amount}.', values: { amount: formula('maxOf(results.banishFaces, 0)') } });
     }
-    const actionSteps = input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`, selectedAmount);
+    let actionSteps = input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`, selectedAmount);
+    if (kind === 'trigger' && input.advanceEffect !== undefined) rule.steps.push(...this.advanceEffect(input, path));
+    if (input.check !== undefined) {
+      if (kind === 'option') this.checkSpec(input.check, `${path}/check`);
+      else actionSteps = this.check(input, path, kind, actionSteps, legacyId);
+    }
     if (kind !== 'trigger' && input.table !== undefined)
       rule.steps.push(this.table(input.table, `${path}/table`, actionSteps, selectedAmount));
     else rule.steps.push(...actionSteps);
@@ -1302,6 +1347,85 @@ class SourceConverter {
     else if (input.keepItem !== undefined) flag(input.keepItem, `${path}/keepItem`);
     if (gates.length) rule.condition = formula(gates.map(gate => `(${gate})`).join(' && '));
     return rule;
+  }
+
+  /**
+   * v1 `advanceEffect` (task F3): after a damage roll that dealt HP, the host raises the counter of the named effect by one and,
+   * when it would pass its maximum (the level-scaled `maxByLevel`), removes the effect. The trigger runs inside that effect, whose
+   * number state `counter` it owns, and reports like v1.
+   */
+  private advanceEffect(input: LegacyObject, path: string): Step[] {
+    const at = `${path}/advanceEffect`;
+    const name = text(input.advanceEffect, at);
+    const context = this.effectContext;
+    if (!context?.counter || context.name !== name || context.counterMax === undefined)
+      reject(at, 'v1-reference', `Effect "${name}" with a counter is not defined in this automation`);
+    if (/[{}]/.test(name)) reject(at, 'v1-text', 'An effect name used in a report cannot contain braces');
+    const max = formula(expression(context.counterMax));
+    return [
+      { type: 'let', as: 'advanced', value: formula('state.counter + 1') },
+      { type: 'branch', condition: formula(`results.advanced > (${expression(context.counterMax)})`),
+        then: [{ type: 'removeEffect', key: name },
+          { type: 'report', text: `Ended ${name} (die exceeded d{max}).`, values: { max } }],
+        else: [{ type: 'setState', state: 'counter', value: formula('results.advanced') },
+          { type: 'report', text: `${name} die increased to {value} (d{max}).`, values: { value: formula('results.advanced'), max } }] },
+    ];
+  }
+
+  private checkSpec(value: unknown, path: string) {
+    const input = object(value, path, ['dice', 'unless', 'mark', 'success', 'gain']);
+    const dice = this.dice(input.dice, `${path}/dice`);
+    // v1 reads the first die of the roll only, so anything but one plain die would use a different number than it shows.
+    if (dice.count !== 1 || dice.bonus !== undefined || typeof dice.sides !== 'number')
+      reject(`${path}/dice`, 'v1-dice', 'v1 compares only the first die of a check; use exactly one die without a bonus');
+    return { input, dice: dice as { count: 1; sides: number } };
+  }
+
+  /**
+   * v1 `check` (task F3), run by the host: roll one die, then either (`success`) apply the action's steps, or a one-Focus-style
+   * `gain`, when the die shows the number, or (`unless`) mark a track unless it shows `unless`. The host returns before it reads
+   * anything else of the definition, so fields it would ignore are rejected rather than converted to something that runs.
+   */
+  private check(input: LegacyObject, path: string, kind: 'action' | 'trigger', actionSteps: Step[], legacyId: string): Step[] {
+    const at = `${path}/check`;
+    const { input: spec, dice } = this.checkSpec(input.check, at);
+    for (const field of ['report', 'table', 'selectAmount', 'actionRoll', 'resourceRoll', 'hopeDice', 'addDice', 'swapDuality',
+      'rerollDualityDie', 'dualityDieBonus', 'reroll', 'outcome', 'banishDifficulty', 'damage', 'advanceEffect'])
+      if (input[field] !== undefined)
+        reject(pointer(path, field), 'v1-ambiguous', `v1 resolves the check and returns before it reads ${field}; remove it`);
+    if (actionSteps.some(step => step.type === 'applyEffect'))
+      reject(`${path}/steps`, 'v1-host-stacking', "v1 applies the steps of a check on the host, whose effect stacking differs from the browser's runtime; a check whose steps apply an effect is not converted");
+    const as = `check_${legacyId.replace(/-/g, '_')}`;
+    const roll: Step = { type: 'roll', dice, as };
+    const total = `results.${as}.total`;
+    if (spec.success !== undefined || spec.gain !== undefined) {
+      if (spec.unless !== undefined || spec.mark !== undefined)
+        reject(`${at}/unless`, 'v1-ambiguous', 'v1 reads unless and mark only without success and gain; remove one of them');
+      if (spec.success === undefined)
+        reject(`${at}/gain`, 'v1-ambiguous', 'v1 compares the die with 0 when gain has no success, so the check never succeeds; add success');
+      const success = numeric(spec.success, `${at}/success`);
+      if (!Number.isInteger(success) || success < 1 || success > dice.sides)
+        reject(`${at}/success`, 'v1-bounds', 'success must be a face of the die');
+      let steps = actionSteps;
+      if (spec.gain !== undefined) {
+        if (actionSteps.length) reject(`${path}/steps`, 'v1-ambiguous', 'v1 applies gain instead of the steps beside it; remove the steps');
+        steps = this.steps([{ op: 'gain', resource: text(spec.gain, `${at}/gain`), amount: 1 }], `${at}/gain`);
+      }
+      return [roll, { type: 'branch', condition: formula(`${total} == ${success}`), then: steps,
+        else: [{ type: 'report', text: spec.gain !== undefined ? 'No resource gained.' : `No effect (needed ${success}).`, values: {} }] }];
+    }
+    if (kind === 'trigger')
+      reject(`${at}/unless`, 'v1-ambiguous', 'v1 does not record the use of a roll trigger whose check marks a track, so it could be used again; use success');
+    if (actionSteps.length)
+      reject(`${path}/steps`, 'v1-ambiguous', 'v1 ignores the steps of a check without success; remove them');
+    const mark = spec.mark === undefined ? 'stress' : oneOf(spec.mark, ['hp', 'stress', 'armor'], `${at}/mark`);
+    const label = { hp: 'HP', stress: 'Stress', armor: 'Armor' }[mark];
+    const marking: Step = { type: 'change', operation: 'mark', resource: { track: mark }, amount: 1 };
+    if (spec.unless === undefined) return [roll, marking, { type: 'report', text: `Marked 1 ${label}.`, values: {} }];
+    const unless = numeric(spec.unless, `${at}/unless`);
+    return [roll, { type: 'branch', condition: formula(`${total} != ${unless}`),
+      then: [marking, { type: 'report', text: `Marked 1 ${label}.`, values: {} }],
+      else: [{ type: 'report', text: `No ${label} marked.`, values: {} }] }];
   }
 
   /**
