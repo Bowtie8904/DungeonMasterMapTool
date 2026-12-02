@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { v1Catalog } from '../catalog-fixtures';
 import { expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, type DomainCard } from './data';
 import { availableRollTriggers, type Automation } from './engine';
 
-const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
+// The v1 originals: Stunning Sunlight (task K3) is v2 in the maintained catalog, and this file tests v1's browser engine.
+const catalog = v1Catalog<CompendiumFile>('domain-cards');
 function load(id: string) {
   const entry = catalog.entries.find(card => card.id === id)!;
   const character = emptyCharacter('Caster');

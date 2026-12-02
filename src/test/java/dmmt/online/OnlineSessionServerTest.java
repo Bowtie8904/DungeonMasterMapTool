@@ -1139,20 +1139,16 @@ class OnlineSessionServerTest {
     }
 
     @Test
-    void splendorSunlightRollsBothDamageCasesAndResurrectionVaultsPermanently() throws Exception {
-        splendorActor("sun", "Stunning Sunlight", "Resurrection");
+    void splendorResurrectionVaultsPermanently() throws Exception {
+        splendorActor("sun", "Resurrection");
         String cookie = cookie();
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
         try {
-            JsonNode roll = splendorRoll(ws, inbox, "sun", "Stunning Sunlight", "2d12+30");
-            var response = featureHttp(cookie, splendorRequest("sun", "Stunning Sunlight", "damage", roll).put("amount", 2));
-            assertEquals(200, response.statusCode(), response.body());
-            assertTrue(dmMessages.stream().anyMatch(m -> m.path("text").asText().contains("3d20+3")
-                    && m.path("text").asText().contains("4d20+5") && m.path("text").asText().contains("magic damage")));
-            roll = splendorRoll(ws, inbox, "sun", "Resurrection", "2d12+30");
+            // Stunning Sunlight (task K3) is v2: see splendorSunlightV1HostRollsBothDamageCasesAndMatchesTheK3Fixture and AutomationBatchK3Test.
+            JsonNode roll = splendorRoll(ws, inbox, "sun", "Resurrection", "2d12+30");
             diceSeed(0);
-            response = featureHttp(cookie, splendorRequest("sun", "Resurrection", "resurrect", roll));
+            var response = featureHttp(cookie, splendorRequest("sun", "Resurrection", "resurrect", roll));
             assertEquals(200, response.statusCode(), response.body());
             ObjectNode saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "sun"));
             assertTrue(saved.path("resurrectionVaulted").asBoolean());
@@ -1161,8 +1157,46 @@ class OnlineSessionServerTest {
             attempted.withArray("loadout").add(attempted.withArray("vault").remove(0));
             attempted.remove("resurrectionVaulted");
             SplendorActions.preserveSave(attempted, saved);
-            assertEquals(1, attempted.path("loadout").size());
+            assertEquals(0, attempted.path("loadout").size());
             assertTrue(attempted.path("vault").path(0).path("permanentlyVaulted").asBoolean());
+        } finally { ws.abort(); }
+    }
+
+    /**
+     * Task K3: v1's real host path ({@code resolveSplendorAction}, kind sunlight) on the Hope amounts of
+     * {@code k3-sunlight-batches.json}, whose browser test runs the converted v2 trigger: the same Hope is paid, and the damage the host
+     * reports is 3d20+3 and 4d20+5 of the faces it lists. v1's dice are the host's own, so the faces are checked for shape, not value.
+     */
+    @Test
+    void splendorSunlightV1HostRollsBothDamageCasesAndMatchesTheK3Fixture() throws Exception {
+        JsonNode scenarios = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/k3-sunlight-batches.json").toFile());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            int n = 0;
+            for (JsonNode scenario : scenarios) {
+                String name = scenario.path("name").asText();
+                String id = "sun-" + n++;
+                ObjectNode sheet = splendorActor(id, "Stunning Sunlight");
+                sheet.withObject("/hope").put("on", scenario.path("v1").path("hope").asInt());
+                store.saveSheet(campaign.getId(), id, sheet.toString());
+                dmMessages.clear();
+                JsonNode roll = splendorRoll(ws, inbox, id, "Stunning Sunlight", "2d12+30");
+                var response = featureHttp(cookie, splendorRequest(id, "Stunning Sunlight", "damage", roll)
+                        .put("amount", scenario.path("v1").path("amount").asInt()));
+                assertEquals(200, response.statusCode(), name + ": " + response.body());
+                assertEquals(scenario.path("expected").path("hopeOn").asInt(),
+                        MAPPER.readTree(store.loadSheet(campaign.getId(), id)).path("hope").path("on").asInt(), name + ": Hope");
+                String text = dmMessages.stream().map(m -> m.path("text").asText()).filter(t -> t.contains("3d20+3")).findFirst().orElseThrow();
+                var success = java.util.regex.Pattern.compile("3d20\\+3 \\[(.*?)\\] \\+ 3 = (\\d+) magic damage").matcher(text);
+                var failure = java.util.regex.Pattern.compile("4d20\\+5 \\[(.*?)\\] \\+ 5 = (\\d+) magic damage; temporarily Stunned").matcher(text);
+                assertTrue(success.find() && failure.find(), name + ": " + text);
+                assertEquals(3, success.group(1).split(", ").length);
+                assertEquals(4, failure.group(1).split(", ").length);
+                assertEquals(java.util.Arrays.stream(success.group(1).split(", ")).mapToInt(Integer::parseInt).sum() + 3, Integer.parseInt(success.group(2)));
+                assertEquals(java.util.Arrays.stream(failure.group(1).split(", ")).mapToInt(Integer::parseInt).sum() + 5, Integer.parseInt(failure.group(2)));
+            }
         } finally { ws.abort(); }
     }
 
@@ -2136,7 +2170,9 @@ class OnlineSessionServerTest {
             "wildSurgeRejectsStaleBonusesAndItsSeventhTokenEndsTheFormWithStressAndChat",
             // Task I7 rewrote the Pact of the Wrathful specialization (Menacing Reach, Diminish My Foes) as v2; the other Warlock
             // tests are listed above (I4b).
-            "menacingReachV1HostMatchesTheI7Fixture");
+            "menacingReachV1HostMatchesTheI7Fixture",
+            // Task K3 rewrote Stunning Sunlight as v2; v1's host path stays for v1 sources.
+            "splendorSunlightV1HostRollsBothDamageCasesAndMatchesTheK3Fixture");
     /** The catalog folder this test reads: the live one, or the pre-R3 v1 one for {@link #V1_ENGINE_TESTS}. */
     private Path catalogs = LIVE;
 

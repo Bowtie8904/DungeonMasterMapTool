@@ -55,7 +55,17 @@ function object(value: unknown, path: string, keys?: readonly string[]): LegacyO
 export const SEND_ROLL_PREEMPTED_BY = ['hostOwned', 'specialAction', 'copycat', 'target', 'giveFear', 'chatDamage', 'witchAction',
   'bloodAutomation', 'summon', 'deathMove', 'codexSwap', 'hopeDice', 'resourceRoll', 'patronDice', 'spendFavor', 'menacingReach',
   'channelRawPower', 'chooseEffects', 'assumeBeastform', 'beastform', 'evolution', 'channel', 'aura', 'shiftStance', 'refocus',
-  'ancestryChoice', 'distributeHope', 'check', 'chatBenefits', 'transferHope', 'damage', 'actionRoll'] as const;
+  'ancestryChoice', 'distributeHope', 'check', 'chatBenefits', 'transferHope', 'damage', 'actionRoll', 'splendorAction'] as const;
+
+/** Task K3: why a `splendorAction` other than `sunlight` does not convert (code `v1-splendor`, owner K). */
+const SPLENDOR_BLOCKERS: Record<string, string> = {
+  healingHands: 'Healing Hands heals another character chosen by the caster and marks that character with a once-per-long-rest effect; the browser half of host-linked actor data (ActionDef.target) is not built',
+  secondWind: 'Second Wind heals an ally chosen by the caster on a success with Hope; that needs host-linked actor data (ActionDef.target)',
+  salvation: 'Salvation Beam heals several allies chosen by the caster; that needs host-linked actor data (ActionDef.target)',
+  invigoration: 'Invigoration restores a spent use of a feature of any character, listed by the host from their saved counters; that needs host-linked actor data (ActionDef.target) and a cross-actor use restore',
+  zone: 'Zone of Protection pairs an effect of the allies with the caster\'s source effect and protection mitigation; that needs hasSourceEffect (requiresSourceEffect) and task L',
+  resurrection: 'Resurrection vaults its card permanently on a d6 of 5 or lower; J4 moveCard exists now, but v1 also sets the resurrectionVaulted flag that preserveSave uses against stale saves (see the K3 schema section)',
+};
 
 function array(value: unknown, path: string): unknown[] {
   if (!Array.isArray(value)) reject(path, 'v1-shape', 'Expected an array');
@@ -1817,7 +1827,9 @@ class SourceConverter {
       // Task J3: Copycat's card borrowing.
       'copycat',
       // Task J4: card vaulting (the Codex swap, Channel Raw Power) and chosen effects (Transcendence).
-      'codexSwap', 'channelRawPower', 'chooseEffects']
+      'codexSwap', 'channelRawPower', 'chooseEffects',
+      // Task K3: Splendor's host workflow (every kind but one is rejected with its named blocker).
+      'splendorAction']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -1843,11 +1855,16 @@ class SourceConverter {
           'chatBenefits', 'allowSourceOwner', 'chatBenefitLimit', 'excludeSourceActor',
           // Task I2: the Warlock's Favor spending after a roll.
           'spendFavor',
+          // Task K3: Splendor's host workflow after a roll.
+          'splendorAction',
           // Task I4b: picked dice of the posted roll (selectDice + editDice) and a pool's dice showing 1 (RollDie.resource).
           'damageDice', 'damageDiceBelow', 'rerollAnyDie', 'rerollResourceDice',
           // Task J4: the source's card goes to the vault after a roll (Counterspell).
           'vaultSource'];
     // A host-owned action's sendRoll is rolled by v1's host instead of the sheet (task G2c, `hostSendRoll`).
+    // Task K3: a Splendor kind with a named blocker is reported as such before any other field is.
+    if (isObject(value) && typeof value.splendorAction === 'string' && value.splendorAction in SPLENDOR_BLOCKERS)
+      reject(`${path}/splendorAction`, 'v1-splendor', SPLENDOR_BLOCKERS[value.splendorAction]!);
     const hostSent = kind === 'action' && isObject(value) && value.hostOwned === true && value.actionRoll === undefined;
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
       const preempting = SEND_ROLL_PREEMPTED_BY.find(field => value[field] !== undefined && !(hostSent && field === 'hostOwned'));
@@ -1999,7 +2016,7 @@ class SourceConverter {
       rule.steps.push(resourceRoll.amount, resourceRoll.roll);
       rule.presentation = { ...rule.presentation, noReport: true };
     }
-    const favor = kind === 'option' ? undefined : this.warlockFavor(input, path, kind);
+    const favor = kind === 'option' ? undefined : this.warlockFavor(input, path, kind) ?? this.splendorAction(input, path, kind);
     if (favor) rule.steps.push(...favor.ask);
     if (favor?.gate) gates.push(favor.gate);
     // The report keeps the cost line ("spent N Favor") and the rule's own lines; without it the roll and the change would repeat them.
@@ -2252,7 +2269,10 @@ class SourceConverter {
     if (hostAmount !== undefined) costs.set(hostAmount, costs.has(hostAmount)
       ? formula(`(${expression(costs.get(hostAmount)!)}) + results.amount`) : formula('results.amount'));
     // v1's host pays the chosen Favor on top of the declared cost (a Vengeance die count is paid by the declared cost alone).
-    if (favor?.pays) costs.set('favor', costs.has('favor') ? formula(`(${expression(costs.get('favor')!)}) + results.amount`) : formula('results.amount'));
+    if (favor?.pays) {
+      const paid = (favor as { resource?: string }).resource ?? 'favor';
+      costs.set(paid, costs.has(paid) ? formula(`(${expression(costs.get(paid)!)}) + results.amount`) : formula('results.amount'));
+    }
     const scaled = kind === 'option' && isObject(input.quantity);
     const base = new Map(costs);
     if (scaled) for (const [key, value] of costs) costs.set(key, formula(`(${expression(value)}) * results.quantity`));
@@ -2925,6 +2945,44 @@ class SourceConverter {
         values: { amount: formula('results.amount'), hits: formula('results.hits') } });
     }
     return { pays: !vengeance, ask, resolve };
+  }
+
+  /**
+   * Task K3: v1 `splendorAction` (the Splendor domain; v1's host, `OnlineSessionServer.resolveSplendorAction`). Only `sunlight`
+   * converts: after the Spellcast roll of its own card (not a reaction) the sheet asks for a whole number of Hope (1 to the
+   * Hope held), the host pays it and rolls both damage results (`3d20+3` for the targets that succeed on the Reaction Roll,
+   * `4d20+5` and Stunned for those that fail) and reports them. Every other kind writes another character's sheet (healing,
+   * restoring a use, a zone the allies join), vaults its card or pairs an effect with its source's effect; each has a named
+   * blocker (code `v1-splendor`, owner K) in the message.
+   */
+  private splendorAction(input: LegacyObject, path: string, kind: 'action' | 'trigger'): { ask: Step[]; resolve: Step[]; pays: boolean; gate: string; resource: string } | undefined {
+    if (input.splendorAction === undefined) return undefined;
+    const at = `${path}/splendorAction`;
+    const action = oneOf(input.splendorAction,
+      ['healingHands', 'secondWind', 'zone', 'sunlight', 'salvation', 'invigoration', 'resurrection'] as const, at);
+    if (action !== 'sunlight') reject(at, 'v1-splendor', SPLENDOR_BLOCKERS[action]!);
+    if (kind !== 'trigger') reject(at, 'v1-ambiguous', 'v1 resolves Stunning Sunlight only after a Spellcast roll (a roll trigger)');
+    const allowed = ['id', 'label', 'description', 'texts', 'on', 'when', 'difficulty', 'successIfKnown', 'hostOwned', 'rollSection', 'splendorAction'];
+    const ignored = Object.keys(input).find(key => !allowed.includes(key));
+    if (ignored !== undefined)
+      reject(pointer(path, ignored), 'v1-ambiguous', `v1's host resolves Stunning Sunlight by its kind and ignores ${ignored}; remove it`);
+    if (input.hostOwned === undefined || !flag(input.hostOwned, `${path}/hostOwned`))
+      reject(`${path}/hostOwned`, 'v1-ambiguous', 'v1 sends a roll trigger to its host only with hostOwned; Stunning Sunlight needs it');
+    const faces = (as: string, from: string): Step => ({ type: 'forEach', collection: formula(`results.${from}.dice`), item: 'sunDie',
+      maxIterations: 20, steps: [], collect: formula('locals.sunDie.face'), as });
+    return { pays: true, resource: 'hope', gate: 'contains(event.roll.tags, "spellcast") && !contains(event.roll.tags, "reaction")',
+      ask: [{ type: 'requestAmount', prompt: 'Hope to spend (one per target)', min: 1, max: this.available('hope', at), maxLimit: 1000,
+        as: 'amount', unavailable: 'Not enough Hope', submit: 'Spend Hope and roll' }],
+      resolve: [
+        { type: 'report', text: 'That many targets make a Reaction Roll (14).' },
+        { type: 'roll', dice: { count: 3, sides: 20, bonus: 3 }, as: 'sunSuccess' },
+        { type: 'roll', dice: { count: 4, sides: 20, bonus: 5 }, as: 'sunFailure' },
+        faces('sunSuccessFaces', 'sunSuccess'), faces('sunFailureFaces', 'sunFailure'),
+        { type: 'report', text: 'Successful reaction: 3d20+3 [{faces}] + 3 = {total} magic damage.',
+          values: { faces: formula('results.sunSuccessFaces'), total: formula('results.sunSuccess.total') } },
+        { type: 'report', text: 'Failed reaction: 4d20+5 [{faces}] + 5 = {total} magic damage; temporarily Stunned.',
+          values: { faces: formula('results.sunFailureFaces'), total: formula('results.sunFailure.total') } },
+      ] };
   }
 
   /**

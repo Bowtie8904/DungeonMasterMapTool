@@ -1854,6 +1854,43 @@ transaction of the change) is what `LinkedGrants` reads. The browser half is spe
   channel effects (I7) by name and would grant twice; it converts with that catalog change when the host's v1 reads are retired
   (M).
 
+### Splendor workflow (K3)
+
+Task K3 owns `ActionDef.splendorAction`, `otherPlayerOnly`, `benefitsPerAmount` and `excludeSourceActor`. Like J3 it uses
+**primitives, not a registered handler**, and converts the one kind that touches only the acting character (floor 819, 818 before K3).
+
+**Converted: `splendorAction: "sunlight"` (Stunning Sunlight).** On a roll trigger (v1 resolves it only after a roll) the rule is
+an after-roll rule of its card (`on: source:card:Stunning Sunlight`, v1's `successIfKnown` gate and `rollSection`) that also requires
+the Spellcast tag and no reaction tag, as v1's host does. Its steps: `requestAmount` of Hope (1 to the Hope held, "Not enough Hope"
+otherwise, the dialog's bounds), `spend` of that Hope, a report line, `roll` 3d20+3 and 4d20+5 (the damage of the targets that
+succeed and fail the Reaction Roll), and one report line per result with the faces and total. The converter rejects every other field
+of the trigger (v1's host ignores them) and `hostOwned` missing (`v1-ambiguous`). `splendorAction` joins `SEND_ROLL_PREEMPTED_BY`
+(carried item D2-c1). Differences from v1: the report reads "spent N Hope" and "That many targets make a Reaction Roll (14)."
+instead of v1's one line "Spent N Hope: that many targets make a Reaction Roll (14).", and the dice are rolled by the sheet, like
+every v2 roll, not by the host. Parity: `k3-splendor.test.ts` (availability against `availableRollTriggers` plus the host's Spellcast
+check, the amount bounds, and a restatement of `resolveSplendorAction`); the pinned batches `k3-sunlight-batches.json` are replayed
+by `AutomationBatchK3Test` and `OnlineSessionServerTest.splendorSunlightV1HostRollsBothDamageCasesAndMatchesTheK3Fixture` runs v1's real host
+on the same Hope. A Copycat-borrowed Stunning Sunlight (roll tag `card:Copycat/Stunning Sunlight`, which v1's host accepted) still offers and runs the rule (`k3-splendor.test.ts`). No v1 on-load migration reads the entry.
+
+**Not converted.** Of the nine entries that use the K3 fields, Stunning Sunlight converts and eight stay v1: six carry a `splendorAction` (Healing Hands, Second Wind, Salvation Beam, Invigoration, Zone of Protection, Resurrection; code `v1-splendor`, owner K, checked before any other field of the source), and two are held by another K3 field (Conjured Steeds, `benefitsPerAmount`; Reassurance, `otherPlayerOnly`). Blockers:
+- `healingHands`, `secondWind`, `salvation`, `invigoration` (and so `excludeSourceActor` of a target action): each writes the
+  sheet of another character the caster chooses (heals HP or Stress, marks a once-per-long-rest effect on the patient, restores a
+  spent use of any feature). They need the host-linked actor data specified in the K2 section (`ActionDef.target`: `linkedActors`,
+  `selectTargets.from: anyActor`, cross-actor `change`/`applyEffect` in the batch) and, for Invigoration, a cross-actor use restore
+  that also lists v2 use counters (the carried R2 note: `splendorLimitedFeature` reads only v1 `usage`). Proposed with that data: Healing
+  Hands is `selectTargets {from: anyActor, includeSelf: false, max: 1}` + `change clear` on the target + `applyEffect` of the lock
+  effect (until long rest) with a `require` on `hasEffect` of the target.
+- `zone` (Zone of Protection) and `benefitsPerAmount` (Conjured Steeds): an effect of the allies lasts while the caster holds a source
+  effect (`requiresSourceEffect`, needs `hasSourceEffect`, see K2) and Zone's effect carries protection mitigation (task L2b
+  `protectionZone`); Conjured Steeds' benefit count per Hope spent is the same invitation with a count (`invite.maxClaims` from an
+  amount) once `hasSourceEffect` exists.
+- `resurrection`: vaults its card permanently on a d6 of 5 or lower. J4's `moveCard {operation: "vault", permanent: true}` now exists, but v1 also sets the sheet flag `resurrectionVaulted`, which `SplendorActions.preserveSave` uses to restore the card against a stale save; a v2 move sets only `permanentlyVaulted`. Follow-up (not done here): convert with a `roll` d6, a `branch` on 5 or lower and `moveCard`, and let `preserveSave` guard a card marked `permanentlyVaulted` without the flag.
+- `otherPlayerOnly` (Reassurance): the card converts otherwise (an after-roll `audience: "ally"` rule with a Duality reroll), but v1 also
+  refuses a roll posted by any character of the same player, not only the acting one. Proposed reusable extension: `audience: "otherPlayer"`
+  (a roll whose poster is another player), decided by the sheet from the message's `fromId` and its own player and by the host from the
+  roll's `fromId` and the actor's owner, in `validate.ts`, the JSON Schema, the Java validator, the conformance fixtures, `rollbuttons.ts` and
+  `AutomationBatch` (the audience check).
+
 ### Incoming damage and mitigation (L1)
 
 **Pilot (task L1), the interface L2a–L2c build on.** Damage resolution stays code-owned: the incoming-damage dialog
@@ -3163,8 +3200,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **833/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **834/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 834 after K3). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

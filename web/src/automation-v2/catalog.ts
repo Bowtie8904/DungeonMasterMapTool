@@ -152,6 +152,9 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
         if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-trigger-heal') && !owners.includes('G2')) owners.push('G2');
         // Task I5: `specialAction: "vitality"` converts but for its permanent card vaulting, which J (J4, handler:card-vaulting) owns.
         if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-card-vault') && !owners.includes('J')) owners.push('J');
+        // Task K3: an entry with a Splendor kind other than Stunning Sunlight (`splendorAction`) has a named blocker; task K owns it, even when
+        // another of its fields (Invigoration's host-rolled resource dice) is what the converter reports first.
+        if ((error.diagnostics.some(diagnostic => diagnostic.code === 'v1-splendor') || JSON.stringify(automation).includes('"splendorAction":')) && !owners.includes('K')) owners.push('K');
         // Task I7: an aura channel benefit needs its element named in the catalog data (`channelBenefit.auraElement`), a catalog
         // change awaiting approval; task I owns it.
         if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-aura-element') && !owners.includes('I')) owners.push('I');

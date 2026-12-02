@@ -72,6 +72,8 @@ const j4 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'J' });
 const MOVE_CARD = 'step:moveCard';
 /** Marks a converting field delivered by backlog task K (linked grants and source ends, subtask K2). */
 const k2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'K' });
+/** Marks a converting field delivered by backlog task K (the Splendor workflow, subtask K3). */
+const k3 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'K' });
 /** Marks a converting field delivered by backlog task L (the mitigation framework, subtask L1). */
 const l1 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'L' });
 /** Marks a converting field delivered by backlog task L (stored rolls and effect-coupled mitigation, subtask L2a). */
@@ -229,7 +231,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.portions': g3(p(true, 'step:change + step:consumeItem + step:branch', 'G3', 'Delivered by G3d. Only a consumable reads it (v1 useConsumableUnit). A portions action keeps the unit while its pool is above 0 after the action was paid, and an emptied pool uses the unit up; using up a unit (by any action without keepItem) first sets every portion pool of the item\'s `actions` back to its initial value, then consumes the unit, so the inventory write and the refill commit together in one batch. A pool the item does not declare is rejected (v1 refills only declared pools).')),
   'ActionDef.keepItem': p(true, 'none:keep-item', 'A2', 'When keepItem is true, the converter omits step:consumeItem.'),
   'ActionDef.doomsday': kid(p(false, 'step:forEach + step:roll + step:applyEffect', 'L2', 'L must support bounded repeated local rolls, scar changes, healing floors and the terminal core-state/effect outcomes; the runtime has no scar mutation primitive.'), 'EffectDef', 'object', 'effect'),
-  'ActionDef.splendorAction': h(false, SPLENDOR, 'K'),
+  'ActionDef.splendorAction': k3(p(true, 'step:requestAmount + step:spend + step:roll + step:forEach + step:report', 'K', 'Delivered by K3 for `sunlight` (Stunning Sunlight) on a roll trigger, with primitives (no handler): the sheet asks for a whole number of Hope (1 to the Hope held), spends it, rolls the two damage results (3d20+3 and 4d20+5) and reports them, after the Spellcast roll of its own card (not a reaction). The other kinds are rejected with code `v1-splendor` (owner K) and their entries stay v1: healingHands, secondWind, salvation and invigoration write another character\'s sheet (blocker: the host-linked actor data of ActionDef.target, specified in the K2 schema section and not built); zone needs hasSourceEffect and task L mitigation; resurrection needs the v1 resurrectionVaulted stale-save guard beside the J4 moveCard step (see the K3 schema section).')),
   'ActionDef.otherPlayerOnly': h(false, SPLENDOR, 'K'),
   'ActionDef.benefitsPerAmount': h(false, SPLENDOR, 'K'),
   'ActionDef.excludeSourceActor': h(false, SPLENDOR, 'K'),

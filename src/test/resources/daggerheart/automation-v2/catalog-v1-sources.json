@@ -14986,6 +14986,21 @@
      ]
     }
    },
+   "stunning-sunlight": {
+    "/automation": {
+     "conditionalRollTriggers": [
+      {
+       "id": "damage",
+       "label": "Stunning Sunlight: spend Hope and roll damage",
+       "on": "card:Stunning Sunlight",
+       "successIfKnown": true,
+       "splendorAction": "sunlight",
+       "hostOwned": true,
+       "rollSection": "result"
+      }
+     ]
+    }
+   },
    "summon-horror": {
     "/automation": {
      "uses": {
