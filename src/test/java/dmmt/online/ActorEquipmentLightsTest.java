@@ -208,15 +208,25 @@ class ActorEquipmentLightsTest {
     }
 
     @Test
-    void anInvalidV2WeaponLightIsReportedLikeInvalidV1Settings() throws Exception {
-        var invalid = MAPPER.readTree("""
+    void anInvalidV2WeaponNeverStopsPublishingAndGrantsNoLight() throws Exception {
+        var withLight = MAPPER.readTree("""
                 {"rules":[{"id":"light","trigger":{"type":"passive"},"steps":[{"type":"tokenLight","preset":"torch","rangeTiles":2000}]}]}
                 """);
-        var error = assertThrows(IllegalArgumentException.class, () -> light(invalid));
-        assertTrue(error.getMessage().contains("Torch") && error.getMessage().contains("rangeTiles"), error.getMessage());
         var conditional = MAPPER.readTree("""
                 {"rules":[{"id":"light","trigger":{"type":"passive"},"condition":{"expr":"true"},"steps":[{"type":"tokenLight","preset":"torch"}]}]}
                 """);
-        assertThrows(IllegalArgumentException.class, () -> light(conditional));
+        var withoutLight = MAPPER.readTree("""
+                {"rules":[{"id":"x","trigger":{"type":"passive"},"steps":[{"type":"modify","stat":"bogus","value":1}]}]}
+                """);
+        for (var invalid : List.of(withLight, conditional, withoutLight)) assertNull(light(invalid));
+        // A later valid weapon still lights the token past invalid ones.
+        var sheet = MAPPER.createObjectNode();
+        var weapons = sheet.putArray("activeWeapons");
+        weapons.addObject().put("name", "Bad").set("automation", withoutLight);
+        weapons.addObject().put("name", "BadLight").set("automation", withLight);
+        weapons.addObject().put("name", "Torch").set("automation", g3fFixture().path("lights").get(0).path("v1"));
+        var token = DmProject.TokenInstance.builder().id("hero").x(1).y(2).build();
+        assertTrue(ActorEquipmentLights.synchronize(token, sheet, 50));
+        assertNotNull(token.getEquipmentLight());
     }
 }

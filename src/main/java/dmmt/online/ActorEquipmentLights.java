@@ -15,6 +15,8 @@ final class ActorEquipmentLights {
     private static final Set<String> SETTINGS = Set.of("rangeTiles", "color", "brightness", "flicker",
             "flickerSpeed", "castsShadows", "revealMode");
 
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(ActorEquipmentLights.class.getName());
+
     private ActorEquipmentLights() { }
 
     static boolean synchronize(DmProject.TokenInstance token, JsonNode sheet, double pixelsPerCell) {
@@ -35,7 +37,20 @@ final class ActorEquipmentLights {
             }
             if (!automation.isV2()) continue;
             // A v2 weapon marks its light with a passive tokenLight step; its settings are fields of the step.
-            var steps = automation.v2("weapons", weapon.path("name").asText("weapon")).steps("passive", "tokenLight");
+            // Validate only a weapon that has the marker at the top level of a rule (the only place the validator allows it),
+            // and never let an invalid weapon stop publishing: it is logged and grants no light.
+            boolean marked = false;
+            for (JsonNode rule : automation.raw().path("rules"))
+                for (JsonNode candidate : rule.path("steps"))
+                    marked |= "tokenLight".equals(candidate.path("type").asText());
+            if (!marked) continue;
+            var validation = automation.validate("weapons", weapon.path("name").asText("weapon"));
+            if (!validation.valid()) {
+                LOG.warning("Ignoring the token light of an invalid v2 weapon " + weapon.path("name").asText("weapon")
+                        + ": " + validation.problem());
+                continue;
+            }
+            var steps = validation.automation().steps("passive", "tokenLight");
             if (steps.isEmpty()) continue;
             ObjectNode step = steps.get(0).node().deepCopy();
             step.remove(List.of("type", "preset"));
