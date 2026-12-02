@@ -209,6 +209,14 @@ export type ActionBenefitOption = import('./daggerheart/engine').ChatBenefit & {
 /** The source of v2 claim rules a chat report offers (task G3b2): its name, kind, category and the offered claim rules. */
 export interface ActionBenefitSource { name: string; kind: string; category: string; automation: { rules: unknown[] } }
 
+/**
+ * The inviting character of a v2 report (task G3c): its Online Play character ID, name and core tracks when the report was posted.
+ * A claim rule reads them as `event.claim.source`; the host applies a claim's change of the character to its live sheet.
+ */
+export interface ActionBenefitSourceActor { id: string; name: string;
+  tracks: { hp: { marked: number; max: number }; stress: { marked: number; max: number }; armor: { marked: number; max: number };
+    hope: { current: number; max: number } } }
+
 export interface ChatMessage {
   helpAlly?: { helper: string; ally: string; die: number; feature?: string; spellcastOnly?: boolean; hopeSpent: number; evasion?: number };
   incomingDamage?: boolean;
@@ -227,7 +235,9 @@ export interface ChatMessage {
   restDice?: import('./daggerheart/rest').RestDie[];
   actionBenefits?: { options: ActionBenefitOption[]; actorIds: string[]; claimedBy: string[]; sessionId: string; allowSourceOwner?: boolean; stressCapacity?: number; maxClaims?: number; excludeSourceActor?: boolean;
     /** Task G3b2: the v2 claim rules the v2 options name, by source instance key (the inviting character's source). */
-    sources?: Record<string, ActionBenefitSource> };
+    sources?: Record<string, ActionBenefitSource>;
+    /** Task G3c: the inviting character of a v2 report, which a claim rule reads as `event.claim.source`. */
+    sourceActor?: ActionBenefitSourceActor };
   actionDamage?: { label: string; damage: NonNullable<import('./daggerheart/engine').ActionDef['damage']> };
   /** `source` and `rule` (task G2e): a v2 follow-up, the source instance key and chat action rule its button runs. */
   actionFollowUp?: { name: string; id: string; label: string; source?: string; rule?: string };

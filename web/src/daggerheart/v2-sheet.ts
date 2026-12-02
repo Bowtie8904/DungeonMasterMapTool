@@ -8,10 +8,10 @@
 import { keptRolls } from '../chat';
 import { confirmDialog, noticeDialog } from '../dialogs';
 import { el } from '../login';
-import type { ChatMessage, RollContribution, RollMessage, RollSource } from '../protocol';
+import type { ActionBenefitSourceActor, ChatMessage, RollContribution, RollMessage, RollSource } from '../protocol';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import type { JsonValue, RollContextData, RollData, RollDie } from '../automation-v2/evaluate';
+import type { ActorSnapshot, JsonValue, RollContextData, RollData, RollDie } from '../automation-v2/evaluate';
 import { dialogInteractions, unavailableCommit, type DamagePending, type RollGate } from '../automation-v2/interactions';
 import { watchRuns } from '../automation-v2/lifecycle';
 import { rollEventContext, rollEventData, rollKind } from '../automation-v2/roll-event';
@@ -129,8 +129,9 @@ function contributionOptionTag(c: CharacterSheet, source: Pick<RuntimeSource, 'k
   return optionId && readsOptionTag(source.automation, optionId) ? v2OptionTag(c, source, optionId) : undefined;
 }
 
-function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions): RuntimeContext {
-  return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions, party: opts.party?.() }),
+function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions,
+  actors?: Record<string, ActorSnapshot>): RuntimeContext {
+  return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions, party: opts.party?.(), ...actors && { actors } }),
     optionTag: (source, optionId) => v2OptionTag(c, source, optionId),
     rollAvailability: request => {
       const instance = sourceInstances(c).find(source => source.key === request.origin?.source);
@@ -406,6 +407,17 @@ export async function v2FollowUp(c: CharacterSheet, opts: V2SheetOptions, source
     run: () => v2RunAction(c, opts, { sourceKey, ruleId, changed: rule.label ?? source.name, rowLabel: source.name }) };
 }
 
+/**
+ * The inviting character of a claim as the report posted it (task G3c): what a claim rule reads as `event.claim.source`. Only its
+ * identity and core tracks are known; every other stat reads as 0, and the host applies the claim's change to its live sheet.
+ */
+function claimSourceSnapshot(source: ActionBenefitSourceActor): ActorSnapshot {
+  const traits = { Agility: 0, Strength: 0, Finesse: 0, Instinct: 0, Presence: 0, Knowledge: 0 };
+  return { id: source.id, name: source.name, level: 1, tier: 1, base: { proficiency: 0, spellcast: 0, traits },
+    stats: { proficiency: 0, spellcast: 0, evasion: 0, armorScore: 0, majorThreshold: 0, severeThreshold: 0, traits },
+    tracks: structuredClone(source.tracks), effects: [] };
+}
+
 /** A chat report that offers benefits (task G3b2): its message identity and its `actionBenefits`. */
 export interface V2ClaimMessage { id: string | number; ts: number; claims: NonNullable<ChatMessage['actionBenefits']> }
 
@@ -440,17 +452,21 @@ export async function v2Claim(c: CharacterSheet, opts: V2SheetOptions, message: 
   // The host keys the report's sources by the inviting character and its instance key (`claim:<actor>:<key>`), so the claimed
   // source never shares a key with this sheet's own sources, and its effects stack per inviting character, as v1's.
   const withSource = () => [...sheetSources(c).sources, source];
-  const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, withSource()), source, rule);
+  // Task G3c: the inviting character's tracks as the report posted them, read by a rule as `event.claim.source`.
+  const inviter = message.claims.sourceActor;
+  const actors = inviter ? { [inviter.id]: claimSourceSnapshot(inviter) } : undefined;
+  const event = inviter ? { source: inviter.id } : undefined;
+  const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, withSource(), undefined, actors), source, rule, event);
   return { ...blocker && { blocker }, run: async () => {
     if (opts.readOnly?.()) return { claimed: false, message: 'This sheet is read-only.' };
     const sources = withSource();
-    const ctx = context(c, opts, sources);
+    const ctx = context(c, opts, sources, undefined, actors);
     const commit = opts.commit ?? unavailableCommit;
     const claim = { message: { id: message.id, ts: message.ts }, benefit: option.id };
     // v1 titles the claim report with the benefit's label (or its reportTitle) and sources it by that label.
     const rollSource: RollSource = { name: label, text: '', source: '' };
     const outcome = await runAndCommit({ ...ctx, interactions: interactionsFor(opts, label) }, sources, source, rule, { actor: c.name },
-      request => commit({ ...request, claim }), { confirm: text => confirmDialog(text, label),
+      request => commit({ ...request, claim }), { event, confirm: text => confirmDialog(text, label),
         reports: run => [{ ...chatReport(c, run.report, rollSource), title: rule.texts?.reportTitle ? run.report.title : label }] });
     if (outcome.status === 'applied') {
       logReport(c, opts, outcome.request.runs[0].report, rollSource, outcome.request);

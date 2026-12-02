@@ -2599,6 +2599,9 @@ public final class OnlineSessionServer {
                 return;
             }
 
+            // Task G3b2: a claim of another character's chat benefit, checked as v1 checks a claim and recorded on the report. It is
+            // checked first, so a disabled or sheetless inviting character is refused with v1's message, not as a missing target.
+            ClaimContext claim = request.has("claim") ? claimContext(request, sourceActor) : null;
             Map<String, ObjectNode> changedSheets = new java.util.LinkedHashMap<>();
             changedSheets.put(actorId, storedSheet(actorId));
             for (String targetId : automationBatchTargetIds(request)) {
@@ -2629,8 +2632,6 @@ public final class OnlineSessionServer {
                 posted = new AutomationBatch.PostedRoll(roll.deepCopy(), rules, config.maxDice(), diceRandom, others,
                         roll.path("actorId").asText(""), rollIdentity(roll));
             }
-            // Task G3b2: a claim of another character's chat benefit, checked as v1 checks a claim and recorded on the report.
-            ClaimContext claim = request.has("claim") ? claimContext(request, sourceActor) : null;
             // The sheet before the batch: a claim that leaves it unchanged is refused, and an invitation names its source as the
             // batch found it (a consumable's last use removes its row, G3d).
             ObjectNode actingBefore = acting.deepCopy();
@@ -2673,6 +2674,13 @@ public final class OnlineSessionServer {
                 for (int i = 0; i < reports.size(); i++) {
                     AutomationBatch.Message report = reports.get(i);
                     List<String> lines = new ArrayList<>(report.lines());
+                    // Task G3c: the Hope the inviting character's live sheet really gained, where its report snapshot differed.
+                    if (claim != null && !batch.inviterGains().isEmpty()) {
+                        Campaign.Actor inviter = c.actor(claim.claim().sourceActorId());
+                        for (int[] gain : batch.inviterGains())
+                            lines.replaceAll(line -> inviter != null && line.contains(inviter.getName())
+                                    ? line.replace("gained " + gain[0] + " Hope", "gained " + gain[1] + " Hope") : line);
+                    }
                     if (i < postedLines.size()) lines.addAll(postedLines.get(i));
                     if (i == reports.size() - 1) for (int j = reports.size(); j < postedLines.size(); j++) lines.addAll(postedLines.get(j));
                     ObjectNode message = actionMessage(playerId, sender, actorId, report.title(), sourceActor.getName(), lines,
@@ -2682,7 +2690,7 @@ public final class OnlineSessionServer {
                     if (report.followUp() != null) message.set("actionFollowUp", report.followUp().deepCopy());
                     // Task G3b2: the claims the run's rule invites, resolved by the batch through the source's v2 automation,
                     // attached as v1's actionBenefits with the v2 source and rule each option runs.
-                    if (report.invite() != null) attachInvite(message, sourceActor, actingBefore, report.invite());
+                    if (report.invite() != null) attachInvite(message, sourceActor, actingBefore, report.invite(), acting);
                     messages.add(message);
                 }
                 // Without a client report (an empty list), the host's posted-roll lines and death results still get the default message.
@@ -4702,7 +4710,8 @@ public final class OnlineSessionServer {
      * then the claim rules other features of the character offer on reports of that source (v1 actionBenefits), with the
      * invitation's allowSourceOwner, maxClaims and excludeSourceActor, and the eligibility of v1's attachActionBenefits.
      */
-    private void attachInvite(ObjectNode message, Campaign.Actor actor, ObjectNode sheet, AutomationBatch.Invite invite) throws IOException {
+    private void attachInvite(ObjectNode message, Campaign.Actor actor, ObjectNode sheet, AutomationBatch.Invite invite,
+                              ObjectNode current) throws IOException {
         JsonNode spec = invite.invite();
         ArrayNode options = claimOptions(invite.source(), invite.name(), AutomationBatch.sourceKind(sheet, invite.source()),
                 sourceCategory(sheet, invite.source()), invite.claims());
@@ -4714,6 +4723,18 @@ public final class OnlineSessionServer {
         if (spec.has("maxClaims")) action.put("chatBenefitLimit", spec.path("maxClaims").asInt());
         if (spec.path("excludeSourceActor").asBoolean()) action.put("excludeSourceActor", true);
         attachActionBenefits(message, actor, sheet, action, options);
+        // Task G3c: a claim rule reads the inviting character's tracks as the report's posted them (event.claim.source); the host
+        // applies a claim's change of the character to its live sheet.
+        if (message.path("actionBenefits") instanceof ObjectNode claims) {
+            ObjectNode tracks = MAPPER.createObjectNode();
+            for (String track : List.of("hp", "stress", "armorTrack", "hope")) {
+                JsonNode value = current.path(track);
+                String name = "armorTrack".equals(track) ? "armor" : track;
+                if ("hope".equals(track)) tracks.putObject(name).put("current", value.path("on").asInt()).put("max", value.path("slots").asInt());
+                else tracks.putObject(name).put("marked", value.path("on").asInt()).put("max", value.path("slots").asInt());
+            }
+            claims.putObject("sourceActor").put("id", actor.getId()).put("name", actor.getName()).set("tracks", tracks);
+        }
         sessionRolls.add(rollKey(message.path("id").asLong(), message.path("ts").asLong()));
     }
 
@@ -4802,8 +4823,13 @@ public final class OnlineSessionServer {
             if (!source.equals(request.path("source").path("key").asText()) || !benefit.path("rule").asText().equals(request.path("rule").asText()))
                 throw new IllegalArgumentException("The claim does not run the claimed benefit.");
             Campaign.Actor caster = campaign.actor(message.path("actorId").asText());
-            if (caster == null || caster.isDisabled())
+            if (caster == null || caster.isDisabled() || store.loadSheet(campaign.getId(), caster.getId()) == null)
                 throw new IllegalArgumentException("The source actor is disabled or no longer available.");
+            // A rule that changes the inviting character cannot be claimed by that character (v1: Share the Burden).
+            if (caster.getId().equals(actor.getId()) && java.util.stream.StreamSupport.stream(
+                    claims.path("sources").path(source).path("automation").path("rules").spliterator(), false)
+                    .anyMatch(rule -> rule.path("id").asText().equals(request.path("rule").asText()) && changesInvitingCharacter(rule)))
+                throw new IllegalArgumentException("Choose another willing creature to transfer Stress.");
             // As v1 carries a benefit's steps in the report, the claim is authorized against the claim rules the host stored with
             // the report (not the caster's sheet, whose source may be used up or gone by now).
             JsonNode stored = claims.path("sources").path(source);
@@ -4817,6 +4843,13 @@ public final class OnlineSessionServer {
         } catch (IllegalArgumentException e) {
             throw new AutomationBatch.Rejection(409, e.getMessage(), actor.getId());
         }
+    }
+
+    /** Whether any step in the automation names the inviting character as its target (task G3c). */
+    private static boolean changesInvitingCharacter(JsonNode node) {
+        if ("event.claim.source".equals(node.path("target").path("expr").asText())) return true;
+        for (JsonNode child : node) if (changesInvitingCharacter(child)) return true;
+        return false;
     }
 
     private void attachActionBenefits(ObjectNode message, Campaign.Actor source, ObjectNode sheet,

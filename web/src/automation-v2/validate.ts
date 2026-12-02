@@ -117,6 +117,16 @@ const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch'
  * Steps a claim rule (task G3b2) may run: the claimant's sheet runs a rule of another character's source, so it changes only the
  * claimant's own tracks and effects, never the source's state, pools or the posted roll.
  */
+export const CLAIM_SOURCE_TRACKS: readonly string[] = ['hp', 'stress', 'armor', 'hope'];
+const isClaimSourceExpression = (value: unknown): boolean => typeof value === 'object' && value !== null
+  && (value as { expr?: unknown }).expr === 'event.claim.source';
+/**
+ * A claim-rule `change` of the inviting character (task G3c): it marks hp, stress or armor or gains hope (a cost or a reward, never
+ * a clear or a set) of the inviting character, not a sheet or source resource.
+ */
+export const isClaimSourceTarget = (step: { target?: unknown; resource?: unknown; operation?: unknown }): boolean =>
+  isClaimSourceExpression(step.target) && typeof step.resource === 'object' && step.resource !== null && 'track' in step.resource
+  && CLAIM_SOURCE_TRACKS.includes((step.resource as { track: string }).track) && (step.operation === 'mark' || step.operation === 'gain');
 export const CLAIM_STEPS = new Set<string>(['spend', 'change', 'applyEffect', 'removeEffect', 'report', 'roll', 'let', 'branch',
   'forEach', 'call', 'require', 'requestAmount', 'choose']);
 /** `extraDie` is in neither set: before a roll it adds a die of `size`, after a roll (task G2e) the host rolls an extra Hope or Fear die. */
@@ -157,6 +167,8 @@ function scopeFor(declared: Declarations, parameters: Record<string, ValueType>,
     params: { object: parameters }, results: { object: {} }, locals: { object: {} },
   };
   if (trigger?.type === 'roll') scope.event = { object: { roll: trigger.phase === 'before' ? ROLL_CONTEXT : 'roll' } };
+  // Task G3c: a claim rule reads the inviting character as `event.claim.source`.
+  if (trigger?.type === 'claim') scope.event = { object: { claim: { object: { source: 'actor' } } } };
   if (trigger?.type === 'event') {
     const event = eventScope(trigger.event);
     if (event) scope.event = event;
@@ -598,7 +610,12 @@ class Validator {
       if (!CLAIM_STEPS.has(step.type)) reject(path, 'context', `${step.type} cannot run in a claim rule`);
       if ((step.type === 'spend' || step.type === 'change') && !(typeof step.resource === 'object' && 'track' in step.resource))
         reject(`${path}/resource`, 'context', 'A claim rule changes only the claimant\'s core tracks');
-      if ((step.type === 'change' || step.type === 'applyEffect' || step.type === 'removeEffect') && step.target !== undefined)
+      // Task G3c: a `change` of a core track may name the inviting character (`event.claim.source`) as its target.
+      if (step.type === 'change' && step.target !== undefined && !isClaimSourceTarget(step)) {
+        if (!isClaimSourceExpression(step.target)) reject(`${path}/target`, 'context', 'A claim rule changes only the claimant or the inviting character');
+        reject(`${path}/resource`, 'context', 'A claim rule marks hp, stress or armor and gains hope of the inviting character only');
+      }
+      if ((step.type === 'applyEffect' || step.type === 'removeEffect') && step.target !== undefined)
         reject(`${path}/target`, 'context', 'A claim rule changes only the claimant');
     }
     const passive = trigger.type === 'passive';

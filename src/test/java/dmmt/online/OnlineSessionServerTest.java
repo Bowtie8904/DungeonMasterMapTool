@@ -5513,6 +5513,217 @@ class OnlineSessionServerTest {
         } finally { ws.abort(); }
     }
 
+    // ---- G3c: Share the Burden. v1's claimActionBenefit moves the claimant's Stress to the caster and gains the caster's Hope; the
+    // v2 claim rule does the same through a claim batch that also changes the inviting character (g3c-transfer.json, produced and
+    // checked by web/src/daggerheart/g3c-transfer.test.ts).
+
+    private JsonNode g3cFixture() throws Exception {
+        return MAPPER.readTree(getClass().getResourceAsStream("/daggerheart/automation-v2/g3c-transfer.json"));
+    }
+
+    /** A caster sheet holding Share the Burden (v1's catalog card, or the converted v2 automation) with the case's tracks. */
+    private ObjectNode burdenCaster(JsonNode item, boolean v2) throws Exception {
+        ObjectNode caster = claimSheet(item.path("caster").path("hope").path("current").asInt(), item.path("caster").path("stress").path("marked").asInt(), 0);
+        if (v2) caster.withArray("loadout").addObject().put("instanceId", "burden-v2").put("name", "Share the Burden")
+                .set("automation", g3cFixture().path("converted").path("automation").deepCopy());
+        else caster.withArray("loadout").add(catalogEntry("domain-cards.json", "share-the-burden").deepCopy());
+        return caster;
+    }
+
+    private ObjectNode burdenClaim(JsonNode item, JsonNode report, String claimant) {
+        ObjectNode batch = (ObjectNode) item.path("batch").deepCopy();
+        batch.remove("requestId");
+        ((ObjectNode) batch.path("claim").path("message")).put("id", report.path("id").asLong()).put("ts", report.path("ts").asLong());
+        return "ally".equals(claimant) ? batch : (ObjectNode) uncheckedTree(batch.toString().replace("\"ally\"", "\"" + claimant + "\""));
+    }
+
+    private static JsonNode uncheckedTree(String text) {
+        try { return MAPPER.readTree(text); }
+        catch (Exception e) { throw new IllegalStateException(e); }
+    }
+
+    private ObjectNode burdenInvitation() {
+        ObjectNode batch = inviting(v2ClaimBatch("caster", "burden-v2", "Share the Burden", "card", "action-use"), "Share the Burden", "burden-v2", "action-use");
+        sourceUse(batch, "burden-v2", "rest");
+        return batch;
+    }
+
+    @Test
+    void v2ShareTheBurdenMatchesV1sStressTransferAndOnlyOneClaimantGetsIt() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        String thirdCookie = allyCookie("third-player");
+        String cookie = cookie();
+        campaign.getActors().add(Campaign.Actor.builder().id("v1caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        campaign.getActors().add(Campaign.Actor.builder().id("third").name("Third").ownerId("third-player").build());
+        compendiumDir = null;
+        for (JsonNode item : g3cFixture().path("cases")) {
+            String name = item.path("name").asText();
+            int amount = item.path("amount").asInt();
+            ObjectNode claimant = claimSheet(item.path("claimant").path("hope").asInt(), item.path("claimant").path("stress").asInt(), 0);
+            store.saveSheet(campaign.getId(), "v1caster", burdenCaster(item, false).toString());
+            store.saveSheet(campaign.getId(), "ally", claimant.toString());
+            store.saveSheet(campaign.getId(), "third", claimant.toString());
+            // v1: the host runs the action, then applies the claimed transfer to both sheets.
+            assertEquals(200, featureHttp(cookie, MAPPER.createObjectNode().put("actorId", "v1caster").put("key", "card:Share the Burden").put("actionId", "use")).statusCode(), name);
+            JsonNode v1Report = lastInvitation();
+            var v1Claimed = featureHttp(allyCookie, benefitRequest("ally", v1Report, "transfer").put("amount", amount));
+            assertEquals(200, v1Claimed.statusCode(), name + ": " + v1Claimed.body());
+            JsonNode v1Ally = savedSheet("ally"), v1Caster = savedSheet("v1caster");
+            String v1Line = dmMessages.stream().map(m -> m.path("text").asText()).filter(text -> text.contains("Transferred ")).reduce((a, b) -> b).orElseThrow();
+
+            // v2: the sheet's batch invites with the rule; the host attaches the claim and the caster's tracks as the report posted them.
+            store.saveSheet(campaign.getId(), "caster", burdenCaster(item, true).toString());
+            store.saveSheet(campaign.getId(), "ally", claimant.toString());
+            assertEquals(200, automationBatchHttp(cookie, burdenInvitation()).statusCode(), name);
+            JsonNode report = lastInvitation();
+            JsonNode claims = report.path("actionBenefits");
+            assertEquals(v1Report.path("actionBenefits").path("actorIds"), claims.path("actorIds"), name);
+            assertEquals(v1Report.path("actionBenefits").path("options").path(0).path("label"), claims.path("options").path(0).path("label"), name);
+            assertTrue(claims.path("options").path(0).path("exclusiveClaim").asBoolean(), name);
+            assertEquals("caster", claims.path("sourceActor").path("id").asText());
+            assertEquals(item.path("caster").path("stress"), claims.path("sourceActor").path("tracks").path("stress"), name);
+            assertEquals(item.path("caster").path("hope"), claims.path("sourceActor").path("tracks").path("hope"), name);
+            var claimed = automationBatchHttp(allyCookie, burdenClaim(item, report, "ally"));
+            assertEquals(200, claimed.statusCode(), name + ": " + claimed.body());
+            JsonNode v2Ally = savedSheet("ally"), v2Caster = savedSheet("caster");
+            for (String track : List.of("hope", "stress", "hp")) {
+                assertEquals(v1Ally.path(track).path("on"), v2Ally.path(track).path("on"), name + " claimant " + track);
+                assertEquals(v1Caster.path(track).path("on"), v2Caster.path(track).path("on"), name + " caster " + track);
+            }
+            // The report says what v1's does: the Stress moved and the Hope the caster actually gained.
+            assertTrue(dmMessages.stream().anyMatch(m -> m.path("text").asText().contains(v1Line.substring(v1Line.indexOf("Transferred ")).lines().findFirst().orElseThrow())), name);
+            long id = report.path("id").asLong();
+            assertTrue(store.historyTail(campaign.getId(), Integer.MAX_VALUE).stream().anyMatch(entry -> entry.path("id").asLong() == id
+                    && "ally-player".equals(entry.path("actionBenefits").path("claimedBy").path(0).asText())), name);
+            // Exclusive, as v1: the first claim closes it, with v1's message, and nothing of the second claimant's changes.
+            var closed = automationBatchHttp(thirdCookie, burdenClaim(item, report, "third"));
+            assertEquals(409, closed.statusCode(), name);
+            assertTrue(closed.body().contains("Another ally has already accepted this action."), closed.body());
+            assertEquals(item.path("claimant").path("stress").asInt(), savedSheet("third").path("stress").path("on").asInt(), name);
+            assertEquals(v2Caster, savedSheet("caster"), name);
+        }
+    }
+
+    @Test
+    void v2ShareTheBurdenAppliesToTheCastersLiveSheetAndRefusesWhatNoLongerFits() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        String cookie = cookie();
+        campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        compendiumDir = null;
+        JsonNode item = g3cFixture().path("cases").path(0);
+        store.saveSheet(campaign.getId(), "caster", burdenCaster(item, true).toString());
+        store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3, 0).toString());
+        assertEquals(200, automationBatchHttp(cookie, burdenInvitation()).statusCode());
+        JsonNode report = lastInvitation();
+
+        // The caster marked more Stress since the report (4 -> 5 of 6): 2 no longer fit, so the claim is refused before it changes
+        // anything, as v1's host refuses an amount above the caster's free slots, and the claim stays open.
+        ObjectNode caster = (ObjectNode) savedSheet("caster");
+        caster.withObject("/stress").put("on", 5);
+        store.saveSheet(campaign.getId(), "caster", caster.toString());
+        var tooMuch = automationBatchHttp(allyCookie, burdenClaim(item, report, "ally"));
+        assertEquals(409, tooMuch.statusCode(), tooMuch.body());
+        assertEquals(3, savedSheet("ally").path("stress").path("on").asInt());
+        assertEquals(5, savedSheet("caster").path("stress").path("on").asInt());
+        assertEquals(0, store.historyTail(campaign.getId(), Integer.MAX_VALUE).stream().filter(entry -> entry.path("id").asLong() == report.path("id").asLong())
+                .findFirst().orElseThrow().path("actionBenefits").path("claimedBy").size());
+
+        // The caster spent its Hope and cleared 2 Stress: the claim, staged from the report's tracks, applies to the live ones.
+        caster.withObject("/stress").put("on", 2);
+        caster.withObject("/hope").put("on", 0);
+        store.saveSheet(campaign.getId(), "caster", caster.toString());
+        var applied = automationBatchHttp(allyCookie, burdenClaim(item, report, "ally"));
+        assertEquals(200, applied.statusCode(), applied.body());
+        assertEquals(1, savedSheet("ally").path("stress").path("on").asInt());
+        assertEquals(4, savedSheet("caster").path("stress").path("on").asInt());
+        assertEquals(2, savedSheet("caster").path("hope").path("on").asInt());
+    }
+
+    @Test
+    void v2ShareTheBurdenReportsTheHopeTheCasterReallyGainedAndRefusesWhatV1Refuses() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        String cookie = cookie();
+        campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        compendiumDir = null;
+        // The report is posted at Hope 5/6 (the claim is staged to gain 1); the caster then spends it all, so 2 are gained.
+        JsonNode item = g3cFixture().path("cases").path(1);
+        store.saveSheet(campaign.getId(), "caster", burdenCaster(item, true).toString());
+        store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3, 0).toString());
+        assertEquals(200, automationBatchHttp(cookie, burdenInvitation()).statusCode());
+        JsonNode report = lastInvitation();
+        ObjectNode caster = (ObjectNode) savedSheet("caster");
+        caster.withObject("/hope").put("on", 0);
+        store.saveSheet(campaign.getId(), "caster", caster.toString());
+        var applied = automationBatchHttp(allyCookie, burdenClaim(item, report, "ally"));
+        assertEquals(200, applied.statusCode(), applied.body());
+        assertEquals(2, savedSheet("caster").path("hope").path("on").asInt());
+        JsonNode said = dmMessages.stream().filter(m -> m.path("text").asText().contains("Transferred 2 Stress")).reduce((a, b) -> b).orElseThrow();
+        assertTrue(said.path("text").asText().contains("Caster gained 2 Hope."), said.path("text").asText());
+        assertTrue(said.path("text").asText().contains("Caster: gained 2 Hope"), said.path("text").asText());
+        assertFalse(said.path("text").asText().contains("gained 1 Hope"), said.path("text").asText());
+    }
+
+    @Test
+    void v2ShareTheBurdenCannotBeClaimedByTheCasterItselfOrOfADisabledCaster() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        String cookie = cookie();
+        campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        compendiumDir = null;
+        JsonNode item = g3cFixture().path("cases").path(0);
+        ObjectNode casterSheet = burdenCaster(item, true);
+        // The caster's own player may claim (allowSourceOwner), so v1's refusal of a transfer to oneself is what stops it.
+        ((ObjectNode) casterSheet.path("loadout").path(0).path("automation").path("rules").path(1).path("invite")).put("allowSourceOwner", true);
+        casterSheet.withObject("/stress").put("on", 4);
+        store.saveSheet(campaign.getId(), "caster", casterSheet.toString());
+        store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3, 0).toString());
+        assertEquals(200, automationBatchHttp(cookie, burdenInvitation()).statusCode());
+        JsonNode report = lastInvitation();
+        var self = automationBatchHttp(cookie, burdenClaim(item, report, "caster"));
+        assertEquals(409, self.statusCode(), self.body());
+        assertTrue(self.body().contains("Choose another willing creature to transfer Stress."), self.body());
+        assertEquals(4, savedSheet("caster").path("stress").path("on").asInt());
+        assertEquals(1, savedSheet("caster").path("hope").path("on").asInt());
+        // A disabled caster is v1's "source actor is disabled" refusal, not a missing workflow target.
+        campaign.actor("caster").setDisabled(true);
+        var disabled = automationBatchHttp(allyCookie, burdenClaim(item, report, "ally"));
+        assertEquals(409, disabled.statusCode(), disabled.body());
+        assertTrue(disabled.body().contains("The source actor is disabled or no longer available."), disabled.body());
+        assertEquals(3, savedSheet("ally").path("stress").path("on").asInt());
+    }
+
+    @Test
+    void v2ShareTheBurdenClaimsChangeOnlyTheClaimantAndTheCaster() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        String cookie = cookie();
+        campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        campaign.getActors().add(Campaign.Actor.builder().id("third").name("Third").ownerId(playerId()).build());
+        compendiumDir = null;
+        JsonNode item = g3cFixture().path("cases").path(0);
+        store.saveSheet(campaign.getId(), "caster", burdenCaster(item, true).toString());
+        store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3, 0).toString());
+        store.saveSheet(campaign.getId(), "third", claimSheet(2, 3, 0).toString());
+        assertEquals(200, automationBatchHttp(cookie, burdenInvitation()).statusCode());
+        JsonNode report = lastInvitation();
+        // Another character's Stress is not the inviting character's: pointing the caster's changes elsewhere is refused.
+        ObjectNode elsewhere = burdenClaim(item, report, "ally");
+        ((ObjectNode) elsewhere.path("operations").path(1).path("resource").path("resource")).put("actor", "third");
+        assertEquals(403, automationBatchHttp(allyCookie, elsewhere).statusCode());
+        // The inviting character's Stress is only marked and its Hope only gained: a clear is not a claim's.
+        ObjectNode cleared = burdenClaim(item, report, "ally");
+        cleared.withArray("operations").insert(0, MAPPER.readTree(cleared.path("operations").path(1).toString()));
+        ((ObjectNode) cleared.path("operations").path(0)).put("operation", "clear");
+        assertEquals(403, automationBatchHttp(allyCookie, cleared).statusCode());
+        assertEquals(3, savedSheet("ally").path("stress").path("on").asInt());
+        assertEquals(4, savedSheet("caster").path("stress").path("on").asInt());
+        assertEquals(3, savedSheet("third").path("stress").path("on").asInt());
+    }
+
     @Test
     void v2ChatClaimMatchesV1BattleCryAndAllowsOneClaimPerPlayer() throws Exception {
         String allyCookie = allyCookie("ally-player");

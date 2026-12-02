@@ -1908,10 +1908,12 @@ class SourceConverter {
 
   /**
    * One v1 `ChatBenefit` as a claim rule: the claimant pays its `cost` and the host applies its `steps` (host effect stacking) and
-   * reports its `report` line, titled by the benefit's label. `transferStress` (task G3c) and `featureAction` stay unconverted.
+   * reports its `report` line, titled by the benefit's label. `transferStress` (task G3c, Share the Burden) is the claimant's Stress
+   * moved to the inviting character, who gains that much Hope; `featureAction` stays unconverted.
    */
   private chatBenefit(value: unknown, path: string, prefix: string): Rule {
-    const input = object(value, path, ['id', 'label', 'texts', 'cost', 'steps', 'report', 'exclusiveClaim', 'sourceOnly']);
+    const input = object(value, path, ['id', 'label', 'texts', 'cost', 'steps', 'report', 'exclusiveClaim', 'sourceOnly',
+      'transferStress']);
     const id = `${prefix}-${identifier(input.id, `${path}/id`)}`;
     if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its claim namespace in v2');
     if (this.ids.has(id)) reject(`${path}/id`, 'v1-ambiguous', `The claim rule "${id}" collides with another rule`);
@@ -1932,7 +1934,11 @@ class SourceConverter {
     const hostRun = this.hostRun;
     // v1's host applies a claimed benefit's steps (applyFeatureSteps): host effect stacking.
     this.hostRun = true;
-    const steps = input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`);
+    const transfer = input.transferStress !== undefined && flag(input.transferStress, `${path}/transferStress`);
+    // v1's host transfers Stress instead of applying the benefit's steps.
+    if (transfer && input.steps !== undefined && array(input.steps, `${path}/steps`).length)
+      reject(`${path}/steps`, 'v1-ambiguous', "v1's host applies a transferStress benefit's transfer and ignores its steps; remove them");
+    const steps = transfer ? this.stressTransfer() : input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`);
     this.hostRun = hostRun;
     walkV2(steps, step => {
       if ((step.type === 'change' || step.type === 'spend') && !('track' in step.resource))
@@ -1959,6 +1965,27 @@ class SourceConverter {
       rule.steps.push({ type: 'report', text: text(report.text, `${path}/report/text`, true) });
     }
     return rule;
+  }
+
+  /**
+   * v1's `transferStress` claim (Share the Burden): the claimant chooses a whole number from 1 to their marked Stress and the
+   * inviting character's free Stress slots, clears it, the inviting character marks it and gains as much Hope (capped by its Hope
+   * track). The claimant's sheet stages the inviting character's side from the invitation's tracks (`event.claim.source`) and the
+   * host applies it to the character's live sheet.
+   */
+  private stressTransfer(): Step[] {
+    const source = formula('event.claim.source');
+    const amount = formula('results.amount');
+    return [
+      { type: 'require', when: formula('actor.tracks.stress.marked >= 1 && event.claim.source.tracks.stress.available >= 1'),
+        unavailable: 'There is no Stress to transfer.' },
+      { type: 'requestAmount', prompt: 'Stress to transfer', min: 1,
+        max: formula('min(actor.tracks.stress.marked, event.claim.source.tracks.stress.available)'), maxLimit: 1000, as: 'amount' },
+      { type: 'change', resource: { track: 'stress' }, operation: 'clear', amount },
+      { type: 'change', resource: { track: 'stress' }, operation: 'mark', amount, target: source },
+      { type: 'change', resource: { track: 'hope' }, operation: 'gain', amount, target: source, as: 'hope' },
+      { type: 'report', text: 'Transferred {amount} Stress from {from} to {to}; {to} gained {hope} Hope.',
+        values: { amount, from: formula('actor.name'), to: formula('event.claim.source.name'), hope: formula('results.hope') } }];
   }
 
   /**
