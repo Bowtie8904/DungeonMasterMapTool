@@ -1800,7 +1800,7 @@ requires an action rule`; `catalog` needs `form` and `evolution` excludes `form`
 1. The forms are the `form` steps of `group` declared by the character's active sources in source order (the running source
    included), or with `catalog` those of the served class catalog (`RuntimeContext.catalogForms`: the sheet reads the class
    compendium, whose v2 class features declare `form` steps and whose v1 features' `beastforms` are converted one category at a
-   time; a category that does not convert yet is not offered). Without the provider the step fails `unavailable`.
+   time; a category that does not convert yet is not offered, and the console names it and the field that blocks it). Without the provider the step fails `unavailable`.
 2. A fixed `form` must be an ordinary form (`The class catalog has no <form> <label>.` otherwise, code `unavailable`). Otherwise the
    run asks the `transform` interaction (`TransformRequest {prompt (the rule label), label, evolution, tier, forms}`) for a
    `TransformChoice {form, base?, categories?, advantages?, features?, trait?}`: v1's Beastform dialog (`chooseForm`,
@@ -1835,9 +1835,12 @@ name, a text and an automation object, a transformation label), as for every cli
 roll, and no host round trip precedes the dialog. Additive wire change: `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION`
 are unchanged.
 
-**Saved state.** v1 keys an effect-granted feature's usage by its name (`feat:<name>`). The saved record of a feature of an effect
-that is gone moves to the next v2 effect feature of that name (`syncAutomationState`), so a form's once-per-rest action (Bird's-Eye
-View) stays spent when the character transforms again, and records of replaced forms do not pile up.
+**Saved state.** v1 keys a Beastform feature's usage by its name (`feat:<name>`). The saved record of a feature of an effect that is
+gone moves to the next feature of that name of a transformation form (an effect with `transformation` and `group`) whose family a
+`form` of the sheet's v2 sources declares with that feature (`syncAutomationState`), keeping only the slots the new feature declares,
+so a form's once-per-rest action (Bird's-Eye View) stays spent when the character transforms again and records of replaced forms do
+not pile up. An effect that is not such a form never takes the record. Saved records name only their source's kind and name, so the
+record's own family cannot be checked.
 
 **v1 conversion.** `Automation.beastforms` (class and transformation features only) becomes the passive rule `beastforms` with one
 `form` per category, group `beastform`; numbers must be whole (v1 adds fractions unrounded), damage must be weapon damage dice and

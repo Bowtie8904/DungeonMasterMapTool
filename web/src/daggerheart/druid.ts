@@ -134,6 +134,10 @@ function convertedForm(form: BeastformDef): FormStep[] {
       converted = formSteps(convertV1Automation({ beastforms: [form] }, 'classes', '/automation'), 'form');
     } catch (error) {
       if (!(error instanceof CatalogValidationError)) throw error;
+      // A category whose features use fields that do not convert yet cannot become a v2 form effect (its v1 features would run
+      // nowhere): say which one, and why, instead of hiding it silently.
+      const problem = error.diagnostics[0];
+      console.warn(`The class catalog's ${form.name} Beastform is not offered to v2 transformations: ${problem?.path ?? ''} ${problem?.message ?? error.message}`.trim());
       converted = [];
     }
     if (convertedForms.size >= 256) convertedForms.clear();

@@ -721,6 +721,30 @@ function describeLegacy(value: unknown): string {
  * `MAX_STATE_SOURCES` records; both return an actionable problem for the caller to show. `copyRows` must be set
  * when rows may be shared with stored input.
  */
+/**
+ * Task J1: whether an effect-feature instance is a feature of a transformation form whose family declares a feature of its name: the
+ * form effect carries `transformation` and `group`, and a `form` of that group a v2 source of the sheet declares has the feature.
+ */
+function formFeatureOf(c: CharacterSheet, instances: readonly SourceInstance[], instance: SourceInstance): boolean {
+  const id = /^effect:([^/]+)\/feature:\d+$/.exec(instance.key)?.[1];
+  const effect = c.effects.find(item => item.id === id) as unknown as Json | undefined;
+  if (!effect || !isRecord(effect.transformation) || typeof effect.group !== 'string') return false;
+  const group = effect.group;
+  return instances.some(source => isV2(source.automation) && list(source.automation.rules).some(rule => isRecord(rule)
+    && list(rule.steps).some(step => isRecord(step) && step.type === 'form' && step.group === group
+      && list(step.features).some(feature => isRecord(feature) && feature.name === instance.name))));
+}
+
+/** Task J1: a carried record keeps only the resources, counters, state and modes the receiving feature declares. */
+function declaredOnly(record: SourceState, declared: Declared): SourceState {
+  const pick = <T>(map: Record<string, T> | undefined, ids: Set<string>) => {
+    const kept = Object.fromEntries(Object.entries(map ?? {}).filter(([id]) => ids.has(id)));
+    return Object.keys(kept).length ? kept : undefined;
+  };
+  return ordered({ source: record.source, resources: pick(record.resources, declared.resources),
+    counters: pick(record.counters, declared.counters), state: pick(record.state, declared.state), modes: pick(record.modes, declared.modes) });
+}
+
 export function syncAutomationState(c: CharacterSheet, options: { copyRows?: boolean } = {}): string | undefined {
   assignInstanceIds(c, options.copyRows === true);
   let previous: Record<string, SourceState> = {};
@@ -736,9 +760,10 @@ export function syncAutomationState(c: CharacterSheet, options: { copyRows?: boo
   const add = (key: string, record: SourceState | undefined) => {
     if (record) { sources[key] = record; count++; }
   };
-  // Task J1: v1 keys an effect-granted feature's usage by its name (`feat:<name>`), so it survives the effect: the saved record of a
-  // feature of an effect that is gone moves to the next effect feature of that name (a form's once-per-rest action stays spent when
-  // the character transforms again).
+  // Task J1: v1 keys a Beastform feature's usage by its name (`feat:<name>`), so it survives the form: the saved record of a feature of
+  // an effect that is gone moves to the next feature of that name of a transformation form (`Effect.transformation`) whose family
+  // (`group`) declares a feature of that name (a form's once-per-rest action stays spent when the character transforms again). An
+  // effect that is not a form never takes such a record, and the record keeps only the slots the new feature declares.
   const present = new Set(instances.map(instance => instance.key));
   const orphans = new Map<string, string>();
   for (const [key, record] of Object.entries(previous))
@@ -747,8 +772,12 @@ export function syncAutomationState(c: CharacterSheet, options: { copyRows?: boo
   const moved = new Set<string>();
   for (const instance of instances) {
     let existing = Object.hasOwn(previous, instance.key) ? previous[instance.key] : undefined;
-    const orphan = !existing && instance.kind === 'effectFeature' && isV2(instance.automation) ? orphans.get(instance.name.slice(0, MAX_STATE_STRING)) : undefined;
-    if (orphan !== undefined && !moved.has(orphan)) { existing = previous[orphan]; moved.add(orphan); }
+    const orphan = !existing && instance.kind === 'effectFeature' && isV2(instance.automation) && formFeatureOf(c, instances, instance)
+      ? orphans.get(instance.name.slice(0, MAX_STATE_STRING)) : undefined;
+    if (orphan !== undefined && !moved.has(orphan)) {
+      existing = declaredOnly(previous[orphan], declarations(instance.automation as Json));
+      moved.add(orphan);
+    }
     const kept = existing && !existing.legacy ? existing : undefined;
     add(instance.key, isV2(instance.automation) ? seededRecord(instance, v2Slots(view, instance, declarations(instance.automation)), kept)
       : kept ?? legacyRecord(instance, v1Slots(view, instance)));

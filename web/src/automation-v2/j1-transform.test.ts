@@ -7,7 +7,7 @@
 // ("Elemental Form") shows a differently named family using the same steps with its own label, forms and waiver.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { v1Catalog } from '../catalog-fixtures';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';
 import type { CompendiumFile } from '../daggerheart/compendium';
@@ -423,6 +423,38 @@ describe('J1 browser parity with v1 (druid.ts)', () => {
     expect(syncAutomationState(two)).toBeUndefined();
     expect(two.automationState!.sources['effect:effect-again/feature:1'].counters).toEqual(used.state.sources[eye.key].counters);
     expect(two.automationState!.sources[eye.key]).toBeUndefined();
+  });
+
+  it('hands a feature\'s saved state only to a form of the family, keeping only the slots the new feature declares', async () => {
+    const two = druid(2);
+    const first = await run(two, 'Beastform', 'action-use', { form: 'Winged Beast' });
+    if (first.result.status !== 'completed') throw new Error('not completed');
+    const form = stored(applied(first.result.operations), 'Beastform', first.source.key);
+    const eyeFeature = form.features![1];
+    const spent = { source: { kind: 'effectFeature' as const, name: "Bird's-Eye View" },
+      counters: { 'action-question': { used: 1, per: 'rest' as const }, stale: { used: 2, per: 'session' as const } } };
+    two.automationState = { version: AUTOMATION_STATE_VERSION, sources: { 'effect:gone/feature:1': structuredClone(spent) } };
+    // An effect that is not a form, granting a feature of the same name, does not take the record.
+    two.effects = [{ id: 'blessing', name: 'Blessing', kind: 'buff', until: 'manual', modifiers: [], features: [structuredClone(eyeFeature)] } as ActiveEffect];
+    expect(syncAutomationState(two)).toBeUndefined();
+    expect(two.automationState!.sources['effect:blessing/feature:0']).toBeUndefined();
+    expect(two.automationState!.sources['effect:gone/feature:1']).toEqual(spent);
+    // The form takes it, without the counter the new feature does not declare.
+    two.effects = [{ ...form, id: 'form' } as ActiveEffect];
+    expect(syncAutomationState(two)).toBeUndefined();
+    expect(two.automationState!.sources['effect:form/feature:1'].counters).toEqual({ 'action-question': { used: 1, per: 'rest' } });
+    expect(two.automationState!.sources['effect:gone/feature:1']).toBeUndefined();
+  });
+
+  it('names a class catalog Beastform it cannot offer to a v2 transformation', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const catalog = { entries: [{ id: 'c', name: 'C', features: [{ name: 'Wild', text: '', automation: { beastforms: [
+        { name: 'Odd Familiar', tier: 1, trait: 'Agility', damage: 'd4', features: [{ name: 'Bond', text: '', automation: { helpAllyDie: { die: 8 } } }] },
+        { name: 'Plain Fox', tier: 1, trait: 'Agility', damage: 'd4' }] } }] }] } as unknown as CompendiumFile;
+      expect(catalogFormSteps(catalog, 'beastform').map(form => form.name)).toEqual(['Plain Fox']);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("The class catalog's Odd Familiar Beastform is not offered to v2 transformations"));
+    } finally { warn.mockRestore(); }
   });
 
   it('pins the batches of the runtime for the host, with v1\'s sheet after the same transformation', async () => {
