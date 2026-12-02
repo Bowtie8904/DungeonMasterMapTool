@@ -3965,7 +3965,7 @@ export function convertV1EffectInstance(value: unknown, options: EffectInstanceO
       const v1Key = text(sourceKey, `${path}/sourceKey`);
       key = options.sourceKey?.(v1Key, sourceActorId as string | undefined);
       if (key === undefined) reject(`${path}/sourceKey`, 'v1-reference', `The applying source "${v1Key}"${sourceActorId === undefined ? ''
-        : ` of character ${String(sourceActorId)}`} has no v2 instance key to map the v1 key to; the effect stays v1`);
+        : ` of character ${String(sourceActorId)}`} does not identify exactly one source with a v2 instance key (it is gone, appears more than once, or has no instance ID); the effect stays v1`);
     }
     let changes: Record<string, number> | undefined;
     if (manualChanges !== undefined) {

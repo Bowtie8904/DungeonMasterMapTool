@@ -387,10 +387,80 @@ describe('the migration', () => {
     expect(character.verified).toBe(false);
     expect(character.after).toBeUndefined();
     expect(character.differences[0]).toMatch(/cannot verify: Missing catalog reference classes\/no-such-class/);
+    // ...and it blocks the whole run: nothing is written, not even the catalog.
+    const before = dataFiles(f);
+    expect(plan.blockers.join(' | ')).toMatch(/Cora.*cannot be verified.*Missing catalog reference/);
+    const stopped = migrate(f.options);
+    expect(stopped.written).toEqual([]);
+    expect(dataFiles(f)).toEqual(before);
     writeFileSync(join(f.options.campaigns, 'westmarch', 'sheet-transfer.json'), '{}');
     const blocked = migrate(f.options);
-    expect(blocked.blockers[0]).toMatch(/unfinished sheet transaction/);
+    expect(blocked.blockers.join(' | ')).toMatch(/unfinished sheet transaction/);
     expect(blocked.written).toEqual([]);
+  });
+
+  it('blocks when no characters are found, or a campaign has sheets but no campaign.json', () => {
+    const none = fixture();
+    for (const path of Object.keys(none.sheets)) rmSync(path);
+    expect(planMigration(none.options).blockers.join(' | ')).toMatch(/No characters found/);
+    const orphan = fixture();
+    rmSync(join(orphan.options.campaigns, 'northreach', 'campaign.json'));
+    const result = migrate(orphan.options);
+    expect(result.blockers.join(' | ')).toMatch(/Campaign northreach has 1 character sheet\(s\) but no campaign\.json/);
+    expect(result.written).toEqual([]);
+  });
+
+  it('blocks on a duplicate entry id in a catalog file it would change', () => {
+    const f = fixture();
+    const file = join(f.options.catalogs, 'weapons.json');
+    const json = JSON.parse(readFileSync(file, 'utf8')) as { entries: Entry[] };
+    json.entries.push(structuredClone(json.entries.find(entry => entry.id === 'dm-copy-blade')!));
+    writeFileSync(file, JSON.stringify(json, null, 1));
+    const before = dataFiles(f);
+    const result = migrate(f.options);
+    expect(result.blockers.join(' | ')).toMatch(/weapons\.json: the entry id "dm-copy-blade" appears more than once/);
+    expect(dataFiles(f)).toEqual(before);
+  });
+
+  it('refuses a restore whose backup file no longer matches the manifest, and writes through a temporary file', () => {
+    const f = fixture();
+    const result = migrate(f.options);
+    const manifest = JSON.parse(readFileSync(join(result.backup!, 'manifest.json'), 'utf8')) as { files: Array<{ backup: string }> };
+    const after = dataFiles(f);
+    const backupFile = join(result.backup!, manifest.files[1].backup);
+    const original = readFileSync(backupFile, 'utf8');
+    writeFileSync(backupFile, `${original} `);
+    expect(() => restore(result.backup!, true)).toThrow(/does not match the manifest; nothing was restored/);
+    expect(dataFiles(f)).toEqual(after);
+    writeFileSync(backupFile, original);
+    restore(result.backup!);
+    expect(Object.keys(dataFiles(f)).filter(name => name.endsWith('.migration.tmp'))).toEqual([]);
+  });
+
+  it('names the backup folder and the restore command when a write fails, and leaves no temporary file', () => {
+    const f = fixture();
+    // A directory where the temporary file belongs makes the first write fail (as a file the host holds open would).
+    const first = Object.keys(f.sheets).find(path => path.endsWith('aria.json'))!;
+    const catalogs = join(f.options.catalogs, 'weapons.json');
+    mkdirSync(`${catalogs}.migration.tmp`);
+    const out: string[] = [];
+    expect(main([f.root], text => { out.push(text); })).toBe(1);
+    expect(out.join('')).toMatch(/Migration failed:.*already written\. The backup is in .*automation-v2-.*--restore ".*automation-v2-/s);
+    expect(readFileSync(first, 'utf8')).toBe(`${f.sheets[first]}${'\n'}`);
+    expect(existsSync(join(f.root, 'automation-v2-migration-backups'))).toBe(true);
+  });
+
+  it('keeps an effect v1 when any source of the applier name is v1, and reports an ambiguous key', () => {
+    const f = fixture();
+    const bramFile = Object.keys(f.sheets).find(path => path.endsWith('bram.json'))!;
+    const sheet = JSON.parse(readFileSync(bramFile, 'utf8')) as Record<string, any>;
+    const oddity = sheet.loadout.find((card: Record<string, any>) => card.name === 'Homebrew Oddity');
+    sheet.loadout.push({ ...structuredClone(oddity), instanceId: 'dup-oddity' });
+    sheet.effects.push({ id: 'dup-1', name: 'Odd Dup', kind: 'buff', until: 'scene', source: 'Homebrew Oddity', sourceKey: 'card:Homebrew Oddity',
+      modifiers: [{ stat: 'evasion', value: 1 }] });
+    writeFileSync(bramFile, JSON.stringify(sheet, null, 2));
+    const all = findings(planMigration(f.options));
+    expect(find(all, 'Bram', 'effects "Odd Dup"')).toMatchObject({ status: 'stays-v1', reason: expect.stringMatching(/still v1/) });
   });
 
   it('runs from the command line: a dry run first, then the migration and a restore', () => {

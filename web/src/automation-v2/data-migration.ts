@@ -25,12 +25,13 @@
 // Before anything is written, every character is verified with the browser engine: the sheet as stored (with the catalogs as
 // they were) and the converted sheet (with the converted catalogs) are loaded as the browser loads them, and their traits,
 // Evasion, Armor Score, thresholds, HP/Stress/Hope/Armor slots, Proficiency, loadout size, per-source uses, counters and state,
-// and character pools must be equal. A character that differs is left unchanged and reported; if the catalog changes alone
+// and character pools, and each effect's lifetime, DM-effect uses and counter value, must be equal. Roll-time effects (what a rule
+// would add to a roll, the effects a source applies when used) are not compared. A character that differs is left unchanged and reported; if the catalog changes alone
 // make a character differ, nothing is written at all. A timestamped backup of every file to be changed is written first. The
 // migration is idempotent: a second run finds nothing to change.
 
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { automationKind } from './catalog';
 import { convertV1EffectInstance } from './convert-v1';
@@ -280,7 +281,12 @@ function readSheets(campaigns: string): { sheets: SheetFile[]; blockers: string[
   if (!existsSync(campaigns)) return { sheets, blockers: [`Campaigns folder not found: ${campaigns}`] };
   for (const campaign of readdirSync(campaigns).sort()) {
     const folder = join(campaigns, campaign);
-    if (!statSync(folder).isDirectory() || !existsSync(join(folder, 'campaign.json'))) continue;
+    if (!statSync(folder).isDirectory()) continue;
+    if (!existsSync(join(folder, 'campaign.json'))) {
+      const orphans = existsSync(join(folder, 'sheets')) ? readdirSync(join(folder, 'sheets')).filter(item => item.endsWith('.json')) : [];
+      if (orphans.length) blockers.push(`Campaign ${campaign} has ${orphans.length} character sheet(s) but no campaign.json: restore the file or move the folder away, then run the migration again`);
+      continue;
+    }
     if (existsSync(join(folder, 'sheet-transfer.json')))
       blockers.push(`Campaign ${campaign} has an unfinished sheet transaction (sheet-transfer.json): open the campaign in the app once, close the app, then run the migration again`);
     let names: Record<string, string> = {};
@@ -441,10 +447,16 @@ function convertEffects(sheet: Row, ctx: SheetContext, findings: Finding[]): voi
     if (!special) {
       // An effect a v1 source applied, or one a v1 source of the holder names, is read by v1 through its v1 fields (a counter it
       // advances, a stance it shifts, a pool it rolls): it converts once that source does. Until then it runs as before.
+      // The applier is identified as sourceKey identifies it: by its v1 key when exactly one source of that sheet has it, else by name,
+      // and then any v1 source of that name keeps the effect v1. A key that identifies no single source cannot convert below (the
+      // effect stays v1 and is reported), so the two never disagree.
       const applying = typeof effect.sourceActorId === 'string' && effect.sourceActorId !== ctx.actor ? ctx.campaign.get(effect.sourceActorId) : sheet;
-      const applier = typeof effect.source === 'string' && applying
-        ? sheetSourcesByName(applying).find(source => source.name === effect.source && source.automation !== undefined) : undefined;
-      if (applier && isV1(applier.automation))
+      const byKey = typeof effect.sourceKey === 'string' && applying
+        ? sourceInstances(applying as unknown as CharacterSheet).filter(instance => instance.legacyKey === effect.sourceKey) : [];
+      const appliers = byKey.length === 1 ? byKey : typeof effect.source === 'string' && applying
+        ? sheetSourcesByName(applying).filter(source => source.name === effect.source && source.automation !== undefined) : [];
+      const applier = appliers.find(source => isV1(source.automation));
+      if (applier)
         return keep(`Applied by "${String(effect.source)}", which is still v1; it converts with that source, or ends at its duration (${String(effect.until ?? 'manual')})`,
           owningTasks(inspectAutomation(applier.automation)).filter(owner => owner !== 'A2'));
       const quoted = JSON.stringify(String(effect.name));
@@ -581,6 +593,14 @@ export function planMigration(options: MigrationOptions): MigrationPlan {
     const { plan, conversions } = planCatalog(file, shipped, sameFolder);
     catalogs.push(plan);
     if (!conversions.length) return file;
+    const seen = new Set<unknown>();
+    let duplicated = false;
+    for (const entry of file.json.entries as Json[]) {
+      const id = isObject(entry) ? entry.id : undefined;
+      if (seen.has(id)) { duplicated = true; blockers.push(`Catalog ${file.name}: the entry id "${String(id)}" appears more than once; fix the file by hand, then run the migration again`); }
+      seen.add(id);
+    }
+    if (duplicated) return file;
     const index = new Map((file.json.entries as Json[]).map((entry, i) => [isObject(entry) ? entry.id : undefined, i]));
     const text = replaceAutomationTexts(file.text, conversions.map(conversion =>
       ({ pointer: `/entries/${index.get(conversion.id)}/automation`, automation: conversion.automation })));
@@ -591,6 +611,7 @@ export function planMigration(options: MigrationOptions): MigrationPlan {
 
   const { sheets, blockers: sheetBlockers } = readSheets(options.campaigns);
   blockers.push(...sheetBlockers);
+  if (!sheets.length && !sheetBlockers.length) blockers.push(`No characters found in ${options.campaigns}: check the data folder (or --campaigns)`);
   const filesAfter = compendiumFiles(catalogsAfter);
   const names = catalogNameSet(catalogsAfter);
   const characters: CharacterPlan[] = [];
@@ -650,6 +671,7 @@ export function planMigration(options: MigrationOptions): MigrationPlan {
       findings.push({ owner, where: 'whole sheet', status: 'verification', reason: `Cannot be verified (${(error as Error).message}); the character is left unchanged`,
         diagnostics: plan.differences });
       delete plan.after;
+      blockers.push(`${owner}: cannot be verified (${(error as Error).message}); nothing is written`);
     }
     characters.push(plan);
   }
@@ -716,9 +738,16 @@ export function migrate(options: MigrationOptions): MigrationResult {
   const written: string[] = [];
   for (const change of changes) {
     const temp = `${change.file}.migration.tmp`;
-    writeFileSync(temp, change.after!);
-    renameSync(temp, change.file);
-    if (readFileSync(change.file, 'utf8') !== change.after) throw new Error(`${change.file} was not written as planned; restore with --restore ${folder}`);
+    try {
+      writeFileSync(temp, change.after!);
+      if (readFileSync(change.file, 'utf8') !== change.before) throw new Error(`${change.file} changed while the migration ran`);
+      renameSync(temp, change.file);
+      if (readFileSync(change.file, 'utf8') !== change.after) throw new Error(`${change.file} was not written as planned`);
+    } catch (error) {
+      try { rmSync(temp, { force: true }); } catch { /* a leftover that is not a file: leave it */ }
+      throw new Error(`${(error as Error).message}. ${written.length} of ${changes.length} file(s) were already written. The backup is in ${folder}; `
+        + `put everything back with: npm run automation:migrate-data -- --restore "${folder}"`);
+    }
     written.push(change.file);
   }
   const report = renderReport(plan, 'migration', [`Backup: ${folder}`, `Restore with: npm run automation:migrate-data -- --restore "${folder}"`]);
@@ -731,11 +760,19 @@ export function restore(folder: string, force = false): { restored: string[]; sk
   const manifest = JSON.parse(readFileSync(join(folder, 'manifest.json'), 'utf8')) as Manifest;
   const restored: string[] = [];
   const skipped: string[] = [];
+  // Every backup file must still be what the migration saved (its `before` hash): refuse before anything is written.
+  for (const file of manifest.files) {
+    const saved = join(folder, file.backup);
+    if (!existsSync(saved) || sha256(readFileSync(saved, 'utf8')) !== file.before)
+      throw new Error(`Backup file ${saved} is missing or does not match the manifest; nothing was restored`);
+  }
   for (const file of manifest.files) {
     const current = existsSync(file.target) ? sha256(readFileSync(file.target, 'utf8')) : undefined;
     if (current !== file.after && current !== file.before && !force) { skipped.push(file.target); continue; }
     mkdirSync(dirname(file.target), { recursive: true });
-    copyFileSync(join(folder, file.backup), file.target);
+    const temp = `${file.target}.migration.tmp`;
+    copyFileSync(join(folder, file.backup), temp);
+    renameSync(temp, file.target);
     restored.push(file.target);
   }
   return { restored, skipped };

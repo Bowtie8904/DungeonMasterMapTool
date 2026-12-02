@@ -299,7 +299,7 @@ the app closed; it never goes through the host.
 | Rows linked to or named by a catalog object whose copy is v2 | An unchanged linked copy (`row == catalog.values`) takes the catalog copy, as `CatalogSheets` does; any other row takes it only when converting its own v1 copy gives exactly the catalog's v2 copy (a stale copy, lossless by construction) | Overrides (equipment overrides of v2 entries: owner M), links to missing entries |
 | DM effects | K6's `convertV1DmEffect` (Q2's shape) | What it rejects |
 | Vitality effect | I5's `convertV1VitalityEffect` | What it rejects |
-| Other effect instances | `convertV1EffectInstance` (below) | An effect applied by a source that is still v1 on the applying sheet, or whose name a v1 source of the holder contains (v1 reads it by its v1 fields: counters, stances, pools); an unmapped `sourceKey` |
+| Other effect instances | `convertV1EffectInstance` (below) | An effect applied by a source that is still v1 on the applying sheet (found by its v1 key when exactly one source has it, else by name; any v1 source of that name counts), or whose name a v1 source of the holder contains (v1 reads it by its v1 fields: counters, stances, pools); an unmapped `sourceKey` |
 | Customize copies | Q2's `customizedCopyConversions`; only the copy's `automation` text is replaced (`replaceAutomationTexts`) | Q2's legacy and held copies |
 | Other v1 catalog entries of the DM's folder | none | Outdated maintained entries (compared with the shipped catalogs) and the DM's homebrew entries |
 | Any other v1 `automation` left on a sheet (custom, generated, paired, attached or borrowed gear) | none | Reported by JSON Pointer (owner M) |
@@ -318,9 +318,9 @@ token condition keeps its host-written `onlineCondition.tokenId` and `appliedByF
 `manualChanges`, `sourceActorId` or `sourceKey` is rejected (`v1-unsupported`).
 
 **Safety.** Nothing is written when a campaign has an unfinished sheet transaction (`sheet-transfer.json`), when a file cannot
-be read, or when the catalog conversion alone changes a character's verification. Every file to change is copied into a
+be read, when no characters are found (or a campaign folder holds sheets but no `campaign.json`), when a character cannot be loaded for verification, when a catalog file to change has a duplicate entry id, or when the catalog conversion alone changes a character's verification. Every file to change is copied into a
 timestamped backup folder with a `manifest.json` (target path, SHA-256 before and after) before anything is written; each write
-is a temporary file renamed into place, then read back. `--restore` copies the backups back, skipping files changed since the
+is a temporary file renamed into place, then read back. A failed write removes its temporary file and names the backup folder and the `--restore` command; each file is rechecked as unchanged just before its rename. `--restore` first checks every backup file against the manifest's `before` hash and refuses on a mismatch, then copies each back through a temporary file, skipping files changed since the
 migration unless `--force`. A second run changes nothing (every converted source is v2; the plan is empty and no backup is
 taken).
 
@@ -328,8 +328,8 @@ taken).
 catalogs are loaded as the browser loads a sheet (compact references resolved as `SheetReferences.resolve`, the compendium
 refresh, `syncAutomationState`, `syncDerived`) and compared: traits, Evasion, Armor Score, thresholds, HP/Stress/Hope/Armor
 slots and HP/Stress totals, Proficiency, loadout size, each source's counters, resources and state, each effect's lifetime,
-DM uses and counter, and the character pools; new v2 problems count as differences. A character that differs is not
-written. `Q3DataMigrationTest` checks the fixture's characters on the host: hydrated as `refreshCatalogSheet` does, their
+DM uses and counter value, and the character pools; new v2 problems count as differences. A character that differs is not
+written. Not compared: roll-time effects (what a rule adds to a roll, the effects a source applies when used) and counter maximums; the conversions' own tests cover those. `Q3DataMigrationTest` checks the fixture's characters on the host: hydrated as `refreshCatalogSheet` does, their
 `CharacterSheetRules` totals are the same before and after and equal the browser's.
 
 **Versions.** No wire or saved shape is new: the converted rows and instances are the shapes the host already stores.

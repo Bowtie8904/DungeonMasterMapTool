@@ -381,15 +381,17 @@ What it converts, through the same converter as everything else (rerunning it af
 **Verification.** Before writing, the command loads every character as the browser does, as stored (with the catalogs as
 they were) and converted (with the converted catalogs), and compares the traits, Evasion, Armor Score, damage thresholds,
 HP/Stress/Hope/Armor slots and totals, Proficiency, loadout size, every source's uses, resources and state, every
-effect's lifetime, DM uses and counter, and the character pools. A character that differs, or cannot be loaded, is left
-unchanged and named in the report with the differences. If the catalog changes alone would change a character, nothing is
-written at all.
+effect's lifetime, DM uses and counter value, and the character pools. It does not compare roll-time effects (what a rule
+adds to a roll, the effects a source applies when used). A character that differs is left unchanged and named in the report
+with the differences. If a character cannot be loaded, if no characters are found, if a campaign folder has sheets but no
+`campaign.json`, if a catalog file to change repeats an entry id, or if the catalog changes alone would change a character,
+nothing is written at all.
 
 **Backups and restore.** Before it changes anything, the command copies every file it will change into
 `<data folder>/automation-v2-migration-backups/automation-v2-<UTC time>/` (choose another folder with `--backups`),
 with a `manifest.json` and the report (`report.txt`). It also refuses to write a file that changed since it read it. To
 undo the migration, close the app and run `npm run automation:migrate-data -- --restore "<that backup folder>"`. It puts
-every file back as it was. A file changed since the migration (for example by playing) is skipped and named; add `--force`
+every file back as it was (it first checks the backup files against the manifest and refuses if one was altered). If a write fails during the migration (for example the app still has a file open), the error names the backup folder and this restore command. A file changed since the migration (for example by playing) is skipped and named; add `--force`
 to overwrite it with the backup anyway. You can also copy a file back from the backup folder by hand: the manifest lists
 the original path of every backup.
 
@@ -399,7 +401,7 @@ the original path of every backup.
 |---|---|
 | `NOT CONVERTED ... cannot convert (owner: L, L2, J...)` | A row, effect or Customize copy uses a v1 field no conversion exists for yet. It keeps working as v1. Rerun the migration after the update that converts it (the owner is the backlog task). |
 | `Applied by "...", which is still v1` / `The v1 source "..." names this effect` | An effect tied to a v1 source stays v1 with it. It converts with that source in a later run, or simply ends at its duration. |
-| `has no v2 instance key` (owner Q) | An effect whose source character or row is gone. Remove the effect in the sheet, or leave it to end at its duration. |
+| `does not identify exactly one source with a v2 instance key` (owner Q) | An effect whose source character or row is gone, appears more than once (same name) or has no instance ID yet (open the character once in the app). Fix that, or remove the effect, or leave it to end at its duration. |
 | `Equipment override of a v2 catalog entry` (owner M) | Equipment whose mechanics were edited by hand. Remove it and add the catalog item again, or keep it until task M decides. |
 | `Linked to ..., which the catalogs no longer hold` | Restore the catalog entry (or remove the row), then rerun. |
 | `Outdated copy of a maintained entry` | Your `dmmap-daggerheart` file is older than the shipped one. Replace it with the shipped file (keep your Customize copies, which are appended at its end), then rerun. |
