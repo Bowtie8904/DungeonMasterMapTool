@@ -1463,33 +1463,69 @@
     "name": "Hallowed Aura",
     "text": "",
     "automation": {
-     "uses": {
-      "max": 1,
-      "per": "longRest"
-     },
-     "actions": [
+     "rules": [
       {
-       "id": "use",
+       "id": "limits",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "counter",
+         "id": "source",
+         "max": 1,
+         "per": "longRest"
+        }
+       ]
+      },
+      {
+       "id": "action-use",
        "label": "Hallowed Aura",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "use",
+         "counter": "source"
+        }
+       ],
        "texts": {
         "button": "Hallowed Aura",
         "chatButton": "Hallowed Aura",
         "roll": "Hallowed Aura"
        }
-      }
-     ],
-     "rollTriggers": [
+      },
       {
-       "id": "hope",
+       "id": "trigger-hope",
        "label": "Hallowed Aura: change Fear into Hope",
+       "trigger": {
+        "type": "roll",
+        "phase": "after",
+        "on": "action",
+        "activation": "optional",
+        "audience": "ally",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "use",
+         "counter": "source"
+        },
+        {
+         "type": "rollOutcome",
+         "outcome": "hope"
+        }
+       ],
+       "description": "An ally within Close range rolled with Fear.",
        "texts": {
         "chatButton": "Hallowed Aura: change Fear into Hope"
        },
-       "on": "action",
-       "when": "fear",
-       "outcome": "hope",
-       "audience": "ally",
-       "description": "An ally within Close range rolled with Fear."
+       "condition": {
+        "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.hasDuality && !event.roll.critical)"
+       }
       }
      ]
     },
@@ -1500,19 +1536,48 @@
     "name": "Celestial Wings",
     "text": "",
     "automation": {
-     "mitigation": [
+     "rules": [
       {
-       "uses": {
-        "max": 1,
-        "per": "scene"
+       "id": "limits",
+       "trigger": {
+        "type": "passive"
        },
-       "id": "wings",
+       "steps": [
+        {
+         "type": "counter",
+         "id": "mitigation-wings",
+         "max": 1,
+         "per": "scene"
+        }
+       ]
+      },
+      {
+       "id": "mitigation-wings",
+       "trigger": {
+        "type": "event",
+        "event": "damage.before",
+        "activation": "optional"
+       },
        "label": "Spend Hope instead of an Armor Slot",
+       "steps": [
+        {
+         "type": "use",
+         "counter": "mitigation-wings"
+        },
+        {
+         "type": "spend",
+         "resource": {
+          "track": "hope"
+         },
+         "amount": 1
+        },
+        {
+         "type": "adjustDamage",
+         "operation": "severity",
+         "amount": 1
+        }
+       ],
        "description": "Once per scene while flying, instead of marking an Armor Slot.",
-       "severity": 1,
-       "cost": {
-        "hope": 1
-       },
        "texts": {
         "option": "Spend Hope instead of an Armor Slot"
        }
@@ -1678,12 +1743,22 @@
      "text": "When you mark an Armor Slot, you reduce the severity of an attack by two thresholds instead of one."
     },
     "automation": {
-     "mitigation": [
+     "rules": [
       {
-       "id": "fortified",
+       "id": "mitigation-fortified",
+       "trigger": {
+        "type": "event",
+        "event": "damage.before",
+        "activation": "automatic"
+       },
        "label": "Fortified",
-       "passive": true,
-       "armorSeverity": 1,
+       "steps": [
+        {
+         "type": "adjustDamage",
+         "operation": "armorSeverity",
+         "amount": 1
+        }
+       ],
        "texts": {
         "name": "Fortified",
         "option": "Armor Slots reduce severity by two thresholds"
@@ -1861,20 +1936,47 @@
       "name": "Arcane Deflection",
       "text": "Once per long rest, **spend a Hope** to negate the damage of an attack targeting you or an ally within Very Close range.",
       "automation": {
-       "uses": {
-        "max": 1,
-        "per": "longRest"
-       },
-       "mitigation": [
+       "rules": [
         {
-         "id": "deflect",
-         "label": "Arcane Deflection: negate attack damage",
-         "description": "Once per long rest; an ally must be within Very Close range.",
-         "uses": "source",
-         "cost": {
-          "hope": 1
+         "id": "limits",
+         "trigger": {
+          "type": "passive"
          },
-         "negate": true,
+         "steps": [
+          {
+           "type": "counter",
+           "id": "source",
+           "max": 1,
+           "per": "longRest"
+          }
+         ]
+        },
+        {
+         "id": "mitigation-deflect",
+         "trigger": {
+          "type": "event",
+          "event": "damage.before",
+          "activation": "optional"
+         },
+         "label": "Arcane Deflection: negate attack damage",
+         "steps": [
+          {
+           "type": "use",
+           "counter": "source"
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 1
+          },
+          {
+           "type": "adjustDamage",
+           "operation": "negate"
+          }
+         ],
+         "description": "Once per long rest; an ally must be within Very Close range.",
          "texts": {
           "option": "Negate an attack's damage to you or a nearby ally"
          }
@@ -1890,38 +1992,72 @@
       "name": "Wall of Flame",
       "text": "Make a **Spellcast Roll (15)**. On a success, create a temporary wall of magical flame between two points within Far range. All creatures in its path must choose a side to be on, and anything that subsequently passes through the wall takes **4d10+3** magic damage.",
       "automation": {
-       "spellcastDifficulty": 15,
-       "actions": [
+       "rules": [
         {
-         "id": "damage",
+         "id": "action-damage",
          "label": "Creature passes through wall: damage",
+         "trigger": {
+          "type": "action",
+          "timing": "action",
+          "visibility": "sheet"
+         },
+         "steps": [
+          {
+           "type": "requestDamage",
+           "dice": {
+            "count": 4,
+            "sides": 10,
+            "bonus": 3
+           },
+           "fixed": true,
+           "damageType": "magic"
+          }
+         ],
          "texts": {
           "button": "Creature passes through wall: damage",
           "chatButton": "Creature passes through wall: damage",
           "roll": "Creature passes through wall: damage",
           "reportTitle": "{source} - Creature passes through wall: damage"
          },
-         "damage": {
-          "dice": "4d10+3",
-          "fixed": true,
-          "type": "magic"
+         "presentation": {
+          "noReport": true
+         }
+        },
+        {
+         "id": "trigger-damage",
+         "label": "Successful Wall of Flame: passage damage",
+         "trigger": {
+          "type": "roll",
+          "phase": "after",
+          "on": "source:card:Wall of Flame",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "requestChatRoll",
+           "label": "Successful Wall of Flame: passage damage",
+           "count": 4,
+           "sides": 10,
+           "bonus": 3,
+           "damage": "magic",
+           "consequence": "magic damage. Use for a creature subsequently passing through the wall, not for casting it.",
+           "action": "damage"
+          }
+         ],
+         "description": "Use for a creature subsequently passing through the wall, not for casting it.",
+         "presentation": {
+          "noReport": true
+         },
+         "condition": {
+          "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
          }
         }
        ],
-       "conditionalRollTriggers": [
-        {
-         "id": "damage",
-         "label": "Successful Wall of Flame: passage damage",
-         "on": "card:Wall of Flame",
-         "successIfKnown": true,
-         "damage": {
-          "dice": "4d10+3",
-          "fixed": true,
-          "type": "magic"
-         },
-         "description": "Use for a creature subsequently passing through the wall, not for casting it."
-        }
-       ]
+       "presentation": {
+        "spellcastDifficulty": 15
+       }
       }
      }
     ],
@@ -2228,7 +2364,6 @@
       "kind": "heritage",
       "name": "Hallowed Aura"
      },
-     "legacy": true,
      "counters": {
       "source": {
        "used": 1,
@@ -2241,7 +2376,6 @@
       "kind": "heritage",
       "name": "Celestial Wings"
      },
-     "legacy": true,
      "counters": {
       "mitigation-wings": {
        "used": 1,
@@ -2278,7 +2412,6 @@
       "kind": "spell",
       "name": "Arcane Deflection"
      },
-     "legacy": true,
      "counters": {
       "source": {
        "used": 1,
@@ -2350,6 +2483,12 @@
       "per": "longRest"
      }
     },
+    "heritage-4": {
+     "source": {
+      "used": 1,
+      "per": "longRest"
+     }
+    },
     "heritage-6": {
      "source": {
       "used": 1,
@@ -2360,6 +2499,12 @@
      "source": {
       "used": 1,
       "per": "rest"
+     }
+    },
+    "card-8/spell:Arcane Deflection": {
+     "source": {
+      "used": 1,
+      "per": "longRest"
      }
     },
     "item-14": {
@@ -2400,10 +2545,22 @@
       "per": "longRest"
      }
     },
+    "heritage-4": {
+     "source": {
+      "used": 1,
+      "per": "longRest"
+     }
+    },
     "heritage-7": {
      "source": {
       "used": 1,
       "per": "rest"
+     }
+    },
+    "card-8/spell:Arcane Deflection": {
+     "source": {
+      "used": 1,
+      "per": "longRest"
      }
     },
     "item-14": {
