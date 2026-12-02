@@ -11376,6 +11376,26 @@
      ]
     }
    },
+   "copycat": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Copycat",
+       "texts": {
+        "button": "Copycat",
+        "chatButton": "Copycat",
+        "roll": "Copycat"
+       },
+       "copycat": true
+      }
+     ]
+    }
+   },
    "corrosive-projectile": {
     "/automation": {
      "conditionalRollTriggers": [

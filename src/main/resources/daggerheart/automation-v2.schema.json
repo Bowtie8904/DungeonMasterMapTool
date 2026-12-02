@@ -328,7 +328,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -374,6 +374,7 @@
         { "if": { "properties": { "type": { "const": "modify" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/modifyStep" } },
         { "if": { "properties": { "type": { "const": "grant" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/grantStep" } },
         { "if": { "properties": { "type": { "const": "startCountdown" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/startCountdownStep" } },
+        { "if": { "properties": { "type": { "const": "borrowCard" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/borrowCardStep" } },
         { "if": { "properties": { "type": { "const": "spend" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/spendStep" } },
         { "if": { "properties": { "type": { "const": "change" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/changeStep" } },
         { "if": { "properties": { "type": { "const": "use" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/useStep" } },
@@ -821,6 +822,11 @@
       "type": "object", "required": ["type", "name", "start"], "additionalProperties": false,
       "properties": { "type": { "const": "startCountdown" }, "name": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "\\S" },
         "start": { "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 100 }, { "$ref": "#/$defs/expression" }] }, "values": { "$ref": "#/$defs/arguments" } }
+    },
+    "borrowCardStep": {
+      "type": "object", "required": ["type", "prompt", "maxLevel", "as"], "additionalProperties": false,
+      "properties": { "type": { "const": "borrowCard" }, "prompt": { "$ref": "#/$defs/label" },
+        "maxLevel": { "type": "integer", "minimum": 1, "maximum": 12 }, "as": { "$ref": "#/$defs/binding" } }
     },
     "reportStep": {
       "type": "object", "required": ["type", "text"], "additionalProperties": false,

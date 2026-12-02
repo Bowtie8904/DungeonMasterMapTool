@@ -97,6 +97,7 @@ const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state'
 export const ENTITY_POOL_CONTEXT = 'entityPool must be directly in an unconditional passive rule';
 export const SUMMON_CONTEXT = 'summonEntities requires an action rule';
 export const SUMMON_REQUESTED_ROLL = 'summonEntities cannot run in a rule that requests a roll';
+export const BORROW_CONTEXT = 'borrowCard must be directly in an action rule';
 /** Host-read marker steps (task G3f): the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
 const HOST_MARKERS = ['tokenLight', 'tokenMovement'] as const;
 export const COUNTER_MAX_CONTEXT = 'counterMax must be directly in an unconditional passive rule';
@@ -722,6 +723,7 @@ class Validator {
     if (step.type === 'repostRoll' && (trigger.type !== 'roll' || trigger.phase !== 'after'))
       reject(path, 'context', 'repostRoll requires an after-roll trigger');
     if (step.type === 'summonEntities' && trigger.type !== 'action') reject(path, 'context', SUMMON_CONTEXT);
+    if (step.type === 'borrowCard' && trigger.type !== 'action') reject(path, 'context', BORROW_CONTEXT);
     if (step.type === 'rollDifficulty' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
       reject(path, 'context', 'rollDifficulty requires a before-roll trigger');
     if (step.type === 'rollTrait' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
@@ -1133,6 +1135,11 @@ class Validator {
           break;
         case 'summonEntities':
           this.value(step.count, `${at}/count`, context, 'number');
+          break;
+        case 'borrowCard':
+          // Task J3: a top-level step of an action rule; the chosen card is `{name, level, from}`.
+          if (!topLevel) reject(at, 'context', BORROW_CONTEXT);
+          output = { object: { name: 'string', level: 'number', from: 'string' } };
           break;
         case 'rollModifier':
           if (step.value !== undefined) this.value(step.value, `${at}/value`, context, 'number');

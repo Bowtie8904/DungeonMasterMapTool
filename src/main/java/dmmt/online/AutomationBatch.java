@@ -31,7 +31,7 @@ final class AutomationBatch {
     private static final Set<String> OPERATIONS = Set.of("spend", "change", "changeFear", "use", "consumeItem",
             "setState", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode",
             "clearMode", "report", "roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll",
-            "rollModifier", "rollOutcome", "dualityDice", "repostRoll", "grant", "startCountdown", "hostRoll");
+            "rollModifier", "rollOutcome", "dualityDice", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard");
     /** Task I5: the effect lifetime that only sheet edit mode ends (it reverses the effect's {@code permanentGrants}). */
     static final String PERMANENT = "permanent";
     /** Task I5: the most slots one recorded permanent grant adds, and the most a track holds after it. */
@@ -61,10 +61,11 @@ final class AutomationBatch {
      */
     record Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged,
                   List<String> reports, ObjectNode postedRoll, List<Message> messages, List<List<String>> postedReports,
-                  List<int[]> inviterGains, List<ObjectNode> reposted, List<NewCountdown> countdowns, List<HostRoll> hostRolls) {
+                  List<int[]> inviterGains, List<ObjectNode> reposted, List<NewCountdown> countdowns, List<HostRoll> hostRolls,
+                  List<Borrowing> borrowings) {
         Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged, List<String> reports) {
             this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()), List.of(), List.of(),
-                    List.of(), List.of());
+                    List.of(), List.of(), List.of());
         }
     }
 
@@ -74,6 +75,13 @@ final class AutomationBatch {
      * {@code consequence} ({@code {result}} becomes the total, {@code {fear}} the GM's Fear after the batch), from {@code source}.
      */
     record HostRoll(String source, String label, int count, int sides, int bonus, String damage, String consequence) { }
+
+    /**
+     * Task J3 (`borrowCard`): the acting character's card row {@code source} borrows the card {@code card} (printed level
+     * {@code level}, at most {@code maxLevel}) of the character {@code actor}. The caller, which holds the campaign and the catalog,
+     * checks the lender and the card against its own data and installs the copy in the batch's store transaction.
+     */
+    record Borrowing(String source, String actor, String card, int level, int maxLevel) { }
 
     /** Task I5: a countdown a batch starts at {@code start}, named {@code name} (1-100 characters without control characters). */
     record NewCountdown(String name, int start) { }
@@ -290,6 +298,7 @@ final class AutomationBatch {
         int nextFear = fear;
         List<NewCountdown> countdowns = new ArrayList<>();
         List<HostRoll> hostRolls = new ArrayList<>();
+        List<Borrowing> borrowings = new ArrayList<>();
         int runIndex = 0;
         int runEnd = runs.getFirst().operations();
         for (int i = 0; i < operations.size(); i++) {
@@ -477,6 +486,21 @@ final class AutomationBatch {
                     int start = boundedInt(op.path("start"), "countdown start", 1, 100, actorId);
                     countdowns.add(new NewCountdown(name.substring(0, Math.min(100, name.length())).strip(), start));
                 }
+                case "borrowCard" -> {
+                    // Task J3: the caller installs the card; here only the operation's shape and its source are checked.
+                    if (claim != null) reject(400, "A claim cannot borrow a card.", actorId);
+                    closed(op, Set.of("type", "source", "actor", "card", "level", "maxLevel"),
+                            Set.of("type", "source", "actor", "card", "level", "maxLevel"));
+                    String source = sourceKey(op, sourceMetadata, actorId);
+                    if (!"card".equals(sourceMetadata.get(source).kind()))
+                        reject(400, "Only a domain card can borrow another card.", actorId);
+                    String lender = text(op.path("actor"), "lending character", 1, 200);
+                    String card = text(op.path("card"), "borrowed card", 1, 240);
+                    int maxLevel = boundedInt(op.path("maxLevel"), "borrowed card maximum level", 1, 12, actorId);
+                    int level = boundedInt(op.path("level"), "borrowed card level", 1, maxLevel, actorId);
+                    if (borrowings.size() >= 1) reject(400, "A batch borrows at most one card.", actorId);
+                    borrowings.add(new Borrowing(source, lender, card, level, maxLevel));
+                }
                 case "hostRoll" -> {
                     // Task I5: a chat roll the host rolls and posts in the batch's transaction, after its Fear and costs applied.
                     if (claim != null) reject(400, "A claim cannot post a host roll.", actorId);
@@ -535,7 +559,7 @@ final class AutomationBatch {
         if (label.isBlank()) reject(400, "Workflow label cannot be blank.", actorId);
         return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll(), messages,
                 postedReports.stream().map(List::copyOf).toList(), inviterGains, List.copyOf(reposted), List.copyOf(countdowns),
-                List.copyOf(hostRolls));
+                List.copyOf(hostRolls), List.copyOf(borrowings));
     }
 
     /** Rejects a batch whose version this host does not support; checked before any other field. */

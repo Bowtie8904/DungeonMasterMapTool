@@ -117,7 +117,7 @@ export interface RollRuleView {
 const PROBE_RULE = '__v2-ui-probe';
 const PROBE_RESULT = '__v2UiProbe';
 const STOPS = new Set<Step['type']>(['choose', 'requestAmount', 'selectTargets', 'selectEntities', 'requestRoll',
-  'branch', 'forEach', 'call', 'handler', 'repostRoll', 'summonEntities']);
+  'branch', 'forEach', 'call', 'handler', 'repostRoll', 'summonEntities', 'borrowCard']);
 const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', scars: 'Scar',
   permanentHp: 'permanent HP', gold: 'gold coins' };
 const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slots', hp: 'HP', scars: 'Scars',
@@ -139,7 +139,7 @@ const DUALITY_KINDS = new Set(['action', 'reaction']);
 const CANCEL_ALL: Interactions = {
   choose: () => CANCELLED, selectTargets: () => CANCELLED, selectEntities: () => CANCELLED, selectDice: () => CANCELLED,
   requestAmount: () => CANCELLED, requestRoll: () => CANCELLED, requestChatRoll: () => CANCELLED, requestDamage: () => CANCELLED,
-  summonEntities: () => CANCELLED,
+  summonEntities: () => CANCELLED, borrowCard: () => CANCELLED,
 };
 
 const number = (value: JsonValue | undefined): number | undefined => typeof value === 'number' ? value : undefined;

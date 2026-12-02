@@ -1736,7 +1736,9 @@ class SourceConverter {
       // Task I7: the Druid's channel and aura actions and the Warlock's Menacing Reach.
       'channel', 'aura', 'menacingReach',
       // Task J0: summon Entities into the circles the sheet's `entity` sources unlock.
-      'summon']
+      'summon',
+      // Task J3: Copycat's card borrowing.
+      'copycat']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -1786,6 +1788,7 @@ class SourceConverter {
         if (key !== 'summon' && !COMMON.includes(key))
           reject(pointer(path, key), 'v1-ambiguous', `v1 handles summon and ignores ${key} beside it (or ${key} instead of the summon); remove one of them`);
     const special = kind === 'action' && input.specialAction !== undefined ? this.specialAction(input, path) : undefined;
+    const copycat = kind === 'action' && input.copycat !== undefined ? this.copycatAction(input, path) : undefined;
     const modeAction = kind === 'action' ? this.modeAction(input, path) : undefined;
     if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges', 'magicOnly'])
       if (input[key] !== undefined)
@@ -2143,6 +2146,8 @@ class SourceConverter {
       costs.set(key, this.amount(value, pointer(`${path}/cost`, key), false, selectedAmount));
     // v1's host marks one Stress for Mass Disguise whether or not the action declares that cost (task I5).
     if (special?.kind === 'massDisguise') costs.set('stress', 1);
+    // Task J3: v1's host charges half the borrowed card's printed level (rounded up) in Hope, whatever cost the action declares.
+    if (copycat) costs.set('hope', formula('ceil(results.copied.level / 2)'));
     // v1 scales only the base cost by an option's quantity; a matched condition cost replaces it unscaled, and the roll
     // row keeps previewing the unscaled, unconditioned base cost (spend.preview).
     // v1 pays the chosen amount of the roll's resource in place of any cost it declares for that resource.
@@ -2172,6 +2177,8 @@ class SourceConverter {
         costs.set(key, formula(`${when} ? (${expression(amount)}) : (${expression(costs.get(key) ?? 0)})`));
       }
     });
+    // Task J3: the player chooses the card before the Hope for it is paid.
+    if (copycat) rule.steps.push(copycat.ask);
     const spends: Step[] = [];
     for (const [key, value] of costs) {
       let amount = value;
@@ -2260,7 +2267,7 @@ class SourceConverter {
         { type: 'setState', state: 'banishDifficulty', value: formula('maxOf(results.banishFaces, 0)') },
         { type: 'report', text: 'Banish difficulty: {amount}.', values: { amount: formula('maxOf(results.banishFaces, 0)') } });
     }
-    let actionSteps = special ? special.steps : input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`, selectedAmount);
+    let actionSteps = special ? special.steps : copycat ? copycat.steps : input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`, selectedAmount);
     // Night Terror's damage roll card carries its lines; only the branch without Fear stolen reports (task I5).
     if (special?.kind === 'nightTerror') rule.presentation = { ...rule.presentation, explicitReport: true };
     if (effectOption) actionSteps = [...actionSteps, effectOption.step];
@@ -3122,6 +3129,31 @@ class SourceConverter {
         else: [{ type: 'report', text: 'Stole and discarded 0 GM Fear (remaining: {remaining}).', values: { remaining: formula('gm.fear') } },
           { type: 'report', text: `${damage} 0 (no Fear stolen).` }] },
     ] };
+  }
+
+  /**
+   * v1 `copycat` (task J3), Copycat's action: the player picks a domain card of level 1 to 8 from another active character's
+   * loadout, and the host (`OnlineSessionServer.copycatAction`) charges half its printed level in Hope, spends the card's
+   * once-per-long-rest use (it refuses any other source limit), replaces the card it borrowed before with a copy of the catalog
+   * card and reports it. `borrowCard` asks and emits the borrowing (the host builds the copy), the cost is the card's Hope, and
+   * the report names the card and its lender. v1's host ignores every other field of the action, so they are rejected.
+   */
+  private copycatAction(input: LegacyObject, path: string): { ask: Step; steps: Step[] } {
+    const at = `${path}/copycat`;
+    if (!flag(input.copycat, at)) reject(at, 'v1-ambiguous', 'copycat must be true; remove it');
+    const allowed = ['id', 'label', 'description', 'texts', 'copycat', 'requiresResource', 'resourceEmpty', 'requiresEffect',
+      'excludesEffect', 'requiresFeature', 'excludesFeature', 'minimumHope', 'requiresZeroHope', 'loadoutDomain'];
+    const ignored = Object.keys(input).find(key => !allowed.includes(key));
+    if (ignored !== undefined)
+      reject(pointer(path, ignored), 'v1-ambiguous', `v1's host resolves Copycat by its own rules and ignores ${ignored}; remove it`);
+    const limit = this.counters.find((counter): counter is Extract<Step, { type: 'counter' }> => counter.type === 'counter' && counter.id === 'source');
+    if (!limit || limit.max !== 1 || limit.per !== 'longRest')
+      reject(at, 'v1-ambiguous', 'v1 refuses Copycat unless its source limit is once per long rest; declare that limit');
+    return {
+      ask: { type: 'borrowCard', prompt: 'Copycat - choose a domain card', maxLevel: 8, as: 'copied' },
+      steps: [{ type: 'report', text: 'Copied {card} from {from}; ends on any rest or when that actor vaults the original card.',
+        values: { card: formula('results.copied.name'), from: formula('results.copied.from') } }],
+    };
   }
 
   private layerRoll(input: LegacyObject, path: string, hostAction: boolean, rule: Rule): void {

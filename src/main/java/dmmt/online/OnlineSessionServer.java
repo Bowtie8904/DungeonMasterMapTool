@@ -2332,6 +2332,55 @@ public final class OnlineSessionServer {
         catch (IOException e) { json(ctx, 500, errorBody("Could not load Copycat candidates.")); }
     }
 
+    /**
+     * Gives {@code copycat} (a Copycat card row of {@code sheet}) a copy of the catalog card {@code catalog} lent by
+     * {@code source}, after ending the card it borrowed before (effects, pools, uses and a v2 card's saved state). Shared by v1's
+     * host action and the v2 {@code borrowCard} operation, so both leave the same sheet.
+     */
+    private void installBorrowedCard(ObjectNode sheet, ObjectNode copycat, Campaign.Actor source, JsonNode catalog) {
+        CopycatCards.clear(sheet, copycat);
+        ObjectNode embedded = CopycatCards.prepare(catalog, sheet);
+        ObjectNode borrowed = copycat.putObject("borrowedCard").put("sourceActorId", source.getId()).put("sourceActorName", source.getName());
+        borrowed.set("card", embedded);
+        List<JsonNode> copiedSources = new ArrayList<>();
+        copiedSources.add(embedded);
+        embedded.path("spells").forEach(copiedSources::add);
+        // Task R2: v1 resources through the P4 accessor. A v2 copied card's pools need no seeding: the fold reads an absent
+        // `Copycat/<card>/<pool>` value as the declaring resource's initial value (PassiveStatFold.poolValue).
+        for (JsonNode copiedSource : copiedSources)
+            for (JsonNode resource : storedV1(copiedSource.path("automation")).path("resources")) {
+                String id = resource.path("id").asText();
+                int initial = Math.max(0, featureAmount(resource.path("initial"), sheet));
+                sheet.withObject("/resources").put(id, initial);
+            }
+        sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
+    }
+
+    /**
+     * Task J3: a v2 batch's {@code borrowCard} operation. The card row is the acting character's own Copycat (the key names its
+     * instance ID); the lender and the card are checked against the host's own sheets and catalog, as v1's action does, and the
+     * level the browser charged for must be the catalog's. The batch's own operations pay for it and spend its use.
+     */
+    private void applyBorrowing(Campaign.Actor borrower, ObjectNode sheet, AutomationBatch.Borrowing borrowing) throws IOException {
+        String actorId = borrower.getId();
+        ObjectNode copycat = null;
+        for (JsonNode node : sheet.path("loadout"))
+            if (node instanceof ObjectNode card && "Copycat".equals(card.path("name").asText())
+                    && borrowing.source().equals(card.path("instanceId").asText())) copycat = card;
+        if (copycat == null) throw new AutomationBatch.Rejection(400, "Copycat must be in your active loadout.", actorId);
+        Campaign.Actor source = campaign.actor(borrowing.actor());
+        if (source == null || source.isDisabled() || source.getId().equals(actorId) || "Copycat".equals(borrowing.card()))
+            throw new AutomationBatch.Rejection(400, "Choose a domain card from another actor's active loadout.", actorId);
+        if (CopycatCards.activeCard(storedSheet(source.getId()), borrowing.card()) == null)
+            throw new AutomationBatch.Rejection(409, "The source has vaulted or removed that card. Choose again.", actorId);
+        JsonNode catalog = catalogDomainCard(borrowing.card());
+        if (catalog == null) throw new AutomationBatch.Rejection(400, "The copied card is no longer in the domain catalog.", actorId);
+        int level = catalog.path("level").asInt();
+        if (level < 1 || level > borrowing.maxLevel() || level != borrowing.level())
+            throw new AutomationBatch.Rejection(409, "That card's level changed. Choose again.", actorId);
+        installBorrowedCard(sheet, copycat, source, catalog);
+    }
+
     private void copycatAction(JsonNode request, Campaign.Actor borrower, ObjectNode sheet, String key,
                                JsonNode automation, JsonNode definition) throws IOException {
         if (!"card:Copycat".equals(key) || request.has("roll"))
@@ -2354,22 +2403,7 @@ public final class OnlineSessionServer {
         if (!uses.isObject() || uses.path("max").asInt() != 1 || !"longRest".equals(uses.path("per").asText()))
             throw new IllegalArgumentException("Copycat requires its once-per-long-rest catalog limit.");
         useFeatureLimit(sheet, key, uses);
-        CopycatCards.clear(sheet, copycat);
-        ObjectNode embedded = CopycatCards.prepare(catalog, sheet);
-        ObjectNode borrowed = copycat.putObject("borrowedCard").put("sourceActorId", source.getId()).put("sourceActorName", source.getName());
-        borrowed.set("card", embedded);
-        List<JsonNode> copiedSources = new ArrayList<>();
-        copiedSources.add(embedded);
-        embedded.path("spells").forEach(copiedSources::add);
-        // Task R2: v1 resources through the P4 accessor. A v2 copied card's pools need no seeding: the fold reads an absent
-        // `Copycat/<card>/<pool>` value as the declaring resource's initial value (PassiveStatFold.poolValue).
-        for (JsonNode copiedSource : copiedSources)
-            for (JsonNode resource : storedV1(copiedSource.path("automation")).path("resources")) {
-                String id = resource.path("id").asText();
-                int initial = Math.max(0, featureAmount(resource.path("initial"), sheet));
-                sheet.withObject("/resources").put(id, initial);
-            }
-        sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
+        installBorrowedCard(sheet, copycat, source, catalog);
         String copycatLabel = "Copycat - " + name;
         Map<String, Object> copycatVars = textVars(borrower, copycat, copycatLabel);
         copycatVars.put("amount", hope);
@@ -2726,6 +2760,8 @@ public final class OnlineSessionServer {
                     CharacterSheetRules.disabledActors(c),
                     (card, spell) -> catalogAutomation("card:" + card + "/" + spell, spell, null) != null,
                     claim == null ? rulesOfSource : null, claim == null ? null : claim.claim());
+            // Task J3: the cards the batch borrows are installed from the host's own sheets and catalog, in the same transaction.
+            for (AutomationBatch.Borrowing borrowing : batch.borrowings()) applyBorrowing(sourceActor, acting, borrowing);
             // v1 refuses a claim that changes nothing on the claimant's sheet.
             if (claim != null && acting.equals(actingBefore))
                 throw new AutomationBatch.Rejection(409, "No benefit available: already at maximum Hope or nothing to clear.", actorId);

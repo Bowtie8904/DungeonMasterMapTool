@@ -56,6 +56,7 @@ import { iconButton } from '../icons';
 import { mutagenEffectSource } from '../effects';
 import { INVENTORY_DRAG, prepareInventoryDrag, transferable, type SharedEntry } from '../shared-cards';
 import { activeCards, activeCardSources, actorAutomationAvailable, copiedCardAvailable } from './copycat';
+import { pickCopycatCard } from './copycat-view';
 import type { CardPreferences, CardPreferenceState } from './card-preferences';
 import type { DomainCardView } from '../api';
 import { favoriteKey, isFavorite, quickAccessEntries, type FavoriteCategory } from './quick-access';
@@ -621,6 +622,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       return ok;
     };
     return typeof sent === 'boolean' ? remember(sent) : sent.then(remember, (error: unknown) => { remember(false); throw error; });
+  };
+  /** Task J3: a v2 rule's `borrowCard` step opens Copycat's card picker over the host's list of the other characters' cards. */
+  if (opts.actorId) v2Options.performBorrow = async request => {
+    const picked = await pickCopycatCard(c, opts.actorId!, request.maxLevel);
+    return picked && { actor: picked.actorId, from: picked.actorName, name: picked.card.name, level: picked.card.level };
   };
   /** A v2 rule's plain chat roll: the v1 `sendRoll` request, sent for this sheet with the source's own roll source. */
   v2Options.performChatRoll = async (request, rollSource, sourceLabel, prefixPaid = false) => {

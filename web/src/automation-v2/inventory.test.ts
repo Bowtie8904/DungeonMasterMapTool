@@ -223,7 +223,7 @@ describe('v1 inventory vocabulary', () => {
       .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I', 'H', 'J', 'L', 'Q'].includes(mapping.convertedBy!))).toBe(true);
     // Task J0 (entities and summons) rows.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'J').map(([key]) => key).sort())
-      .toEqual(['ActionDef.summon', 'Automation.entity']);
+      .toEqual(['ActionDef.copycat', 'ActionDef.summon', 'Automation.entity']);
     // Task L1 (mitigation framework): the core MitigationOption fields, every MitigationWhen field, the option texts (L2b) and
     // the Automation containers (L2c), taken early so the converted options reach the catalogs.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'L').map(([key]) => key).sort()).toEqual([

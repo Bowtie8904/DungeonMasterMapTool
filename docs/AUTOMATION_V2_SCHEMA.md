@@ -430,6 +430,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `state {id, valueType, initial?, reset?, max?, optional?}` / `setState {state, value}` or `setState {state, clear: true}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). An `optional: true` state (task N2 for numbers; task I3 adds `string` and `enum` states) may hold no value: `initial` is then optional, the state reads as an optional value of its type (`present`, `coalesce`), `setState` stores a plain value and `clear: true` (optional states only) removes the saved value. `initial` is required otherwise. A `boolean` or array state cannot be optional (JSON Schema). See [Effect groups and element choice (I3)](#effect-groups-and-element-choice-i3). |
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
 | `grant {stat, amount, lifetime, record?}` | Capacity/stat grant. `lifetime: "source"` is passive and reversed on removal; `"permanent"` is an explicit non-passive grant. A permanent HP/Stress slot grant with a `record` (an effect handle of a `permanent` effect the run applied) is a host batch operation (task I5, see [Special card actions and permanent effects (I5)](#special-card-actions-and-permanent-effects-i5)); without one it declares intent only and the host refuses it. |
+| `borrowCard {prompt, maxLevel, as}` | Task J3 ([Card borrowing](#card-borrowing-j3)): the player picks a domain card of another active character's loadout of printed level 1 to `maxLevel` (1-12); binds `{name, level, from}` (the card, its level and its lender's name) to `as`. A top-level step of an action rule (code `context`). A host batch operation. |
 | `startCountdown {name, start, values?}` | Task I5: start a GM countdown of the session at `start` (1-100), named by `name` formatted with `values` like a report (at most 100 characters; the host clips a longer formatted name and replaces control characters). A host batch operation. |
 | `spend {resource, amount, preview?}` | Pay a nonnegative cost: mark HP/Stress/Armor; subtract Hope/custom points. Unpayable costs fail, never clamp to a partial payment. Optional `preview` is a nonnegative number or expression that roll-option row text shows instead of `amount` (availability checks, combined-cost blocking and payment always use `amount`); v1 converts a roll option's `costConditions` with it because the v1 row keeps previewing the unconditioned base cost. Only a top-level spend of a before-roll rule honors it, so validation rejects it anywhere else (diagnostic code `preview`); a negative preview value shows as 0. v1 rolls an option table once after the send and applies its outcome silently. v2 cuts a roll option's rule before its first top-level `table` step (task F1): the steps before it (roll changes, costs, uses) stage, fold into the roll and commit (after the send, task F1b) or join like any option; the steps from the table onward are dry-run for their roll changes only (nothing shown, chained or committed), then run again after a successful send from the then-current state, seeing the literal results the first part bound, and commit with no report after the option stage, or join the requesting workflow while it still waits for its roll (a requested roll's or damage action's run, which then commits them with its own operations). So a before-roll rule's first `table` step must be a top-level step: a table nested in a `branch` or `forEach` before it is rejected (validation code `context`; the v1 converter always emits the option table as the rule's last top-level step). The roll dialog replays the first faces each part drew on every re-stage and in the post-send run, so a retried send or a retried declined commit never produces a new outcome. The part after the table may ask for nothing beyond the option's inline controls. |
 | `change {resource, operation, amount, target?, as?}` | `gain` adds Hope/custom points; `clear` reduces marks/Hope/custom points; `mark` marks HP/Stress/Armor or subtracts custom points; `set` assigns a bounded value. `"all"` is only for clear/mark. Respect track caps, HP healing floors and core state rules. `as` returns the actual nonnegative amount changed, not the requested amount. An explicit actor target requires an explicit core track, not an ambiguous local pool. |
@@ -554,7 +555,7 @@ when the catalog indexes that card's spell, exactly as the host reads such spell
 check. Without `reports` the host posts its default
 single message. The sheet sends its own report lines (the same text it would log), so with `hostCommit` it
 does not log them a second time (`SheetViewOptions.v2CommitReports`). `operations` preserves runtime
-order; supported entries are `spend`, `change`, `changeFear`, `startCountdown` and recorded permanent `grant` (task I5), `use` (plus its `per` reset period),
+order; supported entries are `spend`, `change`, `changeFear`, `startCountdown`, `borrowCard` (task J3) and recorded permanent `grant` (task I5), `use` (plus its `per` reset period),
 `consumeItem`, `setState`, `applyEffect`, `removeEffect`, `createEntity`, `updateEntity`,
 `removeEntity`, `setMode`, `clearMode`, `report`, and the roll/report operations `roll`, `chatRoll`,
 `damageRoll`, `table`, `editDice` and `requestRoll`. Passive operations and unknown or handler-emitted
@@ -1641,6 +1642,67 @@ Reuse fixture: "Beast Caller" in `j0-entities.test.ts` (two local resources in a
 a conditional `entities.summoned` rule). Parity: `j0-entities.test.ts` runs v1's `summonCircles`, `summonLimits`, `summonProblem`,
 `actionBlocker` and `summonEntities` on the same Summoner sheets; `AutomationBatchJ0Test` replays the pinned batches
 (`j0-summon-batches.json`) on the host and checks v1's resulting circles, Stress and extra Hope dice.
+
+### Card borrowing (J3)
+
+Task J3 converts `ActionDef.copycat` (Copycat) with **one reusable step, not a registered handler** (floor 818, 817 before J3: the Copycat
+entry). The step follows the pilot pattern (a host-built result after the run): the browser asks, the run emits a closed operation, the
+host builds the copy from its own data in the batch's transaction.
+
+**`borrowCard {prompt, maxLevel, as}`** (a top-level step of an action rule; `maxLevel` 1-12; schema, both validators and the shared
+conformance fixtures). It asks the `borrowCard` interaction (`BorrowRequest {prompt, maxLevel}`) before anything is paid, as v1's dialog
+opened first. The answer is `BorrowChoice {actor, from, name, level}` (the lending character's ID and name, the card and its printed
+level); a card above `maxLevel`, an empty name or lender, or a missing picker fails the run (code `interaction`). It binds
+`{name, level, from}` to `as` (type `{object: {name: string, level: number, from: string}}`) and emits `{type: "borrowCard", source,
+actor, card, level, maxLevel}`. The source's other steps pay for the card (the cost may read `results.<as>.level`) and report it. The
+sheet's picker is Copycat's dialog (`pickCopycatCard`: the host's `GET /api/copycat/<id>` list of the other active characters' catalog
+cards of level 1-8, searchable, with each card's Hope cost and the unaffordable ones disabled). That list is fetched when the player
+presses the button, not before a roll, so no round trip precedes a visible roll.
+
+**Host.** `AutomationBatch` checks the operation (closed shape; `level` 1 to `maxLevel`; the source is a card of the batch's
+snapshot; at most one per batch; never in a claim) and returns it in `Result.borrowings`. `OnlineSessionServer.applyBorrowing` then
+applies it to the acting sheet before the batch is saved, in its transaction: the source row must be the acting character's own
+Copycat card (by its instance ID); the lender must be another active character who still holds the card in the loadout, and the card
+must not be Copycat; the card's catalog level must be the operation's `level` (409 "That card's level changed" otherwise, so the
+browser's cost followed from the real level); `installBorrowedCard` (shared with v1's host action) ends the card borrowed before and
+stores the copy of the catalog card on the row as `borrowedCard` (`CopycatCards.prepare`) and raises `compendiumRevision`. The
+batch's own operations paid the Hope and spent the use. As everywhere (user decision: no anti-cheat), the host trusts the batch's `maxLevel`, Hope spend and use like any other v2 batch: it does not
+re-check that they accompany the operation or are right.
+
+**Ending a borrowed card.** v1 ended it (`CopycatCards.clear`, `clearBorrowedCard`) by removing the effects, pools and usage under its
+`Copycat/<card>` names, on a rest, when the lender vaults the card, or when it is replaced. A v2 borrowed card also keeps saved state
+under its source keys `<row instance ID>/borrowed` and `<row instance ID>/borrowed/spell:<spell>` (`automationState.sources`) and effects
+whose `sourceKey` is one of them; both are removed with the card (J3), so the next card never inherits a spent counter. The Copycat's own
+use (`card:Copycat`, key `<row instance ID>`) is kept, as before.
+
+**Namespacing a v2 effect group.** `prepare`/`prepareBorrowedCard` rewrite a v2 effect's `group` (an ID) to `Copycat_<card>_<group>`
+(characters other than letters, digits, "_" and "-" replaced by "_", at most 128; `CopycatCards.borrowedGroup`, `borrowedGroup` in
+copycat.ts) so the copied card still validates; v1 effects keep `Copycat/<card>/<group>`. Every `Effect.group` of the borrowed card is rewritten the same way wherever an Effect appears (an applied effect, a `setMode` effect, a
+`linked` grant's effect, an effect's own nested rules), so the groups still match one another. Other "group" fields name something local to
+the borrowed source and keep their text: a `setMode`/`clearMode` mode group and its `modes` references (saved under the source's own
+`<row id>/borrowed` record), a resource `group` and a roll-claim `group`. No maintained card uses effect groups or modes; the tests use
+synthetic cards. Only the effect field changes (a v2 group is not replaced wherever the same text occurs). This fixes the carried I3 note (`CopycatCards.java` prefixed every effect group with "/").
+
+**v1 conversion.** `ActionDef.copycat: true` becomes, in the action's rule: `borrowCard {prompt: "Copycat - choose a domain card",
+maxLevel: 8, as: "copied"}`, then `spend hope ceil(results.copied.level / 2)` (v1 `CopycatCards.cost`, whatever cost the action declares), then
+the source's once-per-long-rest `use`, then `report "Copied {card} from {from}; ends on any rest or when that actor vaults the original card."`.
+v1's host ignores every other field of the action and refuses any source limit but once per long rest (`max` 1, `per` `longRest`), so the
+converter rejects other fields and other limits (`v1-ambiguous`). A v1 Copycat (a stored copy, a homebrew catalog) keeps running on
+v1's host action (`copycatAction`) and may borrow a v2 card: the copy keeps its v2 rules and its pools need no seeding (the fold reads
+an absent `Copycat/<card>/<pool>` as the declared initial value).
+
+**Differences from v1.** The report is the cost line "spent N Hope" and "Copied <card> from <lender>; ends on any rest or when that actor
+vaults the original card." under the title "Copycat" (v1 posted one line "Spent N Hope and the once-per-long-rest use. Copied from
+<lender>; ..." under "Copycat - <card>"). The Hope is checked when the batch commits, not when the host action runs (the picker already
+disables a card the character cannot afford, as before).
+
+**Reuse fixture and parity.** A different source with another name, prompt, maximum and cost ("Mimic": Stress equal to the card's level)
+in `j3-card-borrowing.test.ts`. Parity: the browser test runs v1's cost (`copycatCost`), blocker (`actionBlocker`) and
+once-per-long-rest limit beside the converted entry and pins the batch it builds in `j3-copycat-batch.json`; the host applies that fixture
+(`OnlineSessionServerTest`: `aV2CopycatBorrowsThroughTheBatchLikeV1...`, which also refuses a forged lender, card, level and source, and ends
+the card on the lender's vaulting with its v2 state keys) and runs v1's host action borrowing a live v2 Flight through `/api/copycat`
+(`aV1CopycatBorrowsALiveV2Card...`, the R3 test). `AutomationBatchBorrowCardTest` and `CopycatCardsTest` cover the operation and the
+namespacing and clearing.
 
 ### Linked grants and source ends (K2)
 
@@ -2948,8 +3010,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **817/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **818/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

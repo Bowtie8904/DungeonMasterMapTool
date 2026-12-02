@@ -14,6 +14,14 @@ export async function openCopycat(c: CharacterSheet, actorId: string, key: strin
   });
 }
 
+/** Task J3: the card the player picks for a v2 `borrowCard` step, from the host's list of other characters' cards of level `maxLevel` or lower. */
+export async function pickCopycatCard(c: CharacterSheet, actorId: string, maxLevel: number): Promise<CopycatCandidate | undefined> {
+  const candidates = (await fetchCopycatCandidates(actorId)).filter(candidate => candidate.card.level <= maxLevel);
+  let picked: CopycatCandidate | undefined;
+  await chooseCopycatCard(c, candidates, async candidate => { picked = candidate; });
+  return picked;
+}
+
 export function chooseCopycatCard(c: CharacterSheet, candidates: CopycatCandidate[], submit: (candidate: CopycatCandidate) => Promise<void>): Promise<void> {
   return new Promise(resolve => {
     const dialog = el('dialog', { class: 'dh dh-rolldlg dh-copycat-dialog', ariaLabel: 'Copycat — choose a domain card' });

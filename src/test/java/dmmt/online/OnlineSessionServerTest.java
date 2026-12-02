@@ -2366,6 +2366,194 @@ class OnlineSessionServerTest {
         assertFalse(expired.path("resources").has("Copycat/Flight/flight"));
     }
 
+    /** The live catalogs, except that Copycat is the v1 entry (a stored or homebrew v1 source), for the v1-borrows-v2 cases of task J3. */
+    private Path catalogsWithV1Copycat() throws Exception {
+        Path mixed = Files.createDirectories(temp.resolve("v1-copycat-catalog"));
+        try (var files = Files.list(LIVE)) {
+            for (Path file : files.filter(path -> path.getFileName().toString().endsWith(".json")).toList())
+                Files.copy(file, mixed.resolve(file.getFileName().toString()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        ObjectNode cards = (ObjectNode) MAPPER.readTree(LIVE.resolve("domain-cards.json").toFile());
+        JsonNode v1 = java.util.stream.StreamSupport.stream(V1Catalogs.catalog("domain-cards.json").path("entries").spliterator(), false)
+                .filter(entry -> "Copycat".equals(entry.path("name").asText())).findFirst().orElseThrow();
+        assertTrue(v1.path("automation").has("actions"), "the archived Copycat is v1");
+        var entries = (com.fasterxml.jackson.databind.node.ArrayNode) cards.path("entries");
+        for (int i = 0; i < entries.size(); i++)
+            if ("Copycat".equals(entries.get(i).path("name").asText())) entries.set(i, v1);
+        Files.writeString(mixed.resolve("domain-cards.json"), cards.toString());
+        return mixed;
+    }
+
+    private ObjectNode copycatTable(JsonNode copycatCard) throws Exception {
+        ObjectNode own = (ObjectNode) MAPPER.readTree("""
+                {"level":9,"hope":{"on":6,"slots":6},"hp":{"on":0,"slots":6},"stress":{"on":0,"slots":6},
+                "traits":[{"name":"Presence","mod":2,"spellcast":true}],"effects":[],"resources":{},"usage":{},"loadout":[],"vault":[]}
+                """);
+        ObjectNode row = (ObjectNode) copycatCard.deepCopy();
+        row.put("instanceId", "copycat-1");
+        own.withArray("loadout").add(row);
+        ObjectNode lender = own.deepCopy();
+        lender.putArray("loadout").addObject().put("name", "Flight").put("instanceId", "flight-1");
+        for (String id : List.of("copycat", "source"))
+            campaign.getActors().add(Campaign.Actor.builder().id(id).name(id.equals("source") ? "Lena" : id).ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "copycat", own.toString());
+        store.saveSheet(campaign.getId(), "source", lender.toString());
+        return lender;
+    }
+
+    /** What playing a borrowed v2 Flight leaves on the borrower's sheet: saved state under its source key, an effect and a pool value. */
+    private void playBorrowedFlight(String actorId) throws Exception {
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), actorId));
+        ObjectNode state = sheet.withObject("/automationState");
+        state.put("version", 1);
+        ObjectNode sources = state.withObject("/sources");
+        sources.putObject("copycat-1/borrowed").<ObjectNode>set("source", MAPPER.createObjectNode().put("kind", "borrowed").put("name", "Flight"))
+                .putObject("counters").putObject("flight").put("used", 1).put("per", "rest");
+        sources.putObject("copycat-1/borrowed/spell:Lift").<ObjectNode>set("source", MAPPER.createObjectNode().put("kind", "spell").put("name", "Lift"));
+        // Another character's record that merely shares the prefix characters is not the borrowed card's.
+        sources.putObject("copycat-10/borrowed").<ObjectNode>set("source", MAPPER.createObjectNode().put("kind", "borrowed").put("name", "Other"));
+        sheet.withArray("effects").addObject().put("id", "flying-1").put("name", "Copycat/Flight: Flying").put("kind", "buff").put("until", "rest")
+                .put("source", "Flight").put("sourceActorId", actorId).put("sourceKey", "copycat-1/borrowed").putObject("params");
+        sheet.withArray("effects").addObject().put("id", "own-1").put("name", "Own effect").put("kind", "buff").put("until", "rest")
+                .put("source", "Copycat").put("sourceActorId", actorId).put("sourceKey", "copycat-1").putObject("params");
+        sheet.withObject("/resources").put("Copycat/Flight/flight", 2);
+        store.saveSheet(campaign.getId(), actorId, sheet.toString());
+    }
+
+    private void assertBorrowedFlightEnded(JsonNode sheet) {
+        assertFalse(sheet.path("loadout").get(0).has("borrowedCard"));
+        assertFalse(sheet.path("automationState").path("sources").has("copycat-1/borrowed"));
+        assertFalse(sheet.path("automationState").path("sources").has("copycat-1/borrowed/spell:Lift"));
+        assertTrue(sheet.path("automationState").path("sources").has("copycat-10/borrowed"), "another character's record stays");
+        assertEquals(List.of("own-1"), java.util.stream.StreamSupport.stream(sheet.path("effects").spliterator(), false)
+                .map(effect -> effect.path("id").asText()).toList());
+        assertFalse(sheet.path("resources").has("Copycat/Flight/flight"));
+    }
+
+    /**
+     * Task J3 (R3 carried item): a v1 Copycat (a stored or homebrew v1 source) borrows a live v2 card (Flight) through
+     * {@code /api/copycat}: the list shows Flight's v2 rules, the borrow charges v1's Hope and use and embeds the v2 copy, and the
+     * source vaulting the card ends it with the v2 state keys, effects and pool that playing it left.
+     */
+    @Test
+    void aV1CopycatBorrowsALiveV2CardThroughTheHostAndTheVaultingClearsItsV2State() throws Exception {
+        compendiumDir = catalogsWithV1Copycat();
+        JsonNode copycatCard = java.util.stream.StreamSupport.stream(MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile())
+                .path("entries").spliterator(), false).filter(entry -> "Copycat".equals(entry.path("name").asText())).findFirst().orElseThrow();
+        ObjectNode lender = copycatTable(copycatCard);
+        String cookie = cookie();
+        HttpResponse<String> choices = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/copycat/copycat"))
+                .header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, choices.statusCode(), choices.body());
+        JsonNode listed = MAPPER.readTree(choices.body()).path("cards").get(0).path("card");
+        assertEquals("Flight", listed.path("name").asText());
+        assertTrue(listed.path("automation").has("rules"), "Flight is a v2 card in the live catalog");
+        ObjectNode request = MAPPER.createObjectNode().put("actorId", "copycat").put("key", "card:Copycat")
+                .put("actionId", copycatCard.path("automation").path("actions").get(0).path("id").asText())
+                .put("copyActorId", "source").put("copyCardName", "Flight");
+        HttpResponse<String> copied = featureHttp(cookie, request);
+        assertEquals(200, copied.statusCode(), copied.body());
+        JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "copycat"));
+        assertEquals(4, saved.path("hope").path("on").asInt());
+        assertEquals(1, saved.path("usage").path("card:Copycat").path("used").asInt());
+        JsonNode borrowed = saved.path("loadout").get(0).path("borrowedCard");
+        assertEquals("source", borrowed.path("sourceActorId").asText());
+        assertEquals("Flight", borrowed.path("card").path("name").asText());
+        assertTrue(borrowed.path("card").path("automation").has("rules"));
+        assertFalse(saved.path("resources").has("Copycat/Flight/flight"), "a v2 pool is not seeded");
+        // The borrowed v2 card is a source of its own: it is keyed by the Copycat row's instance ID.
+        assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "copycat")).path("loadout").size());
+        playBorrowedFlight("copycat");
+        ObjectNode other = lender.deepCopy();
+        JsonNode vaulted = other.withArray("loadout").remove(0);
+        other.withArray("vault").add(vaulted);
+        HttpResponse<String> sourceSave = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/source"))
+                .header("Cookie", cookie).header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(other.toString())).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, sourceSave.statusCode(), sourceSave.body());
+        assertBorrowedFlightEnded(MAPPER.readTree(store.loadSheet(campaign.getId(), "copycat")));
+        assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), "copycat")).path("usage").has("card:Copycat"), "the use stays spent");
+    }
+
+    /**
+     * Task J3: the live (v2) Copycat borrows through the automation batch the browser builds (the fixture the browser test pins),
+     * leaving the sheet v1's host action left (Hope, the spent use, the copied card), and ends the card like v1.
+     */
+    @Test
+    void aV2CopycatBorrowsThroughTheBatchLikeV1AndTheVaultingClearsItsV2State() throws Exception {
+        compendiumDir = LIVE;
+        JsonNode copycatCard = java.util.stream.StreamSupport.stream(MAPPER.readTree(LIVE.resolve("domain-cards.json").toFile())
+                .path("entries").spliterator(), false).filter(entry -> "Copycat".equals(entry.path("name").asText())).findFirst().orElseThrow();
+        assertTrue(copycatCard.path("automation").has("rules"), "Copycat is v2 in the live catalog");
+        ObjectNode lender = copycatTable(copycatCard);
+        String cookie = cookie();
+        JsonNode hydrated = MAPPER.readTree(http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/copycat"))
+                .header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString()).body()).path("sheet");
+        String fixture = Files.readString(Path.of("src/test/resources/daggerheart/automation-v2/j3-copycat-batch.json"))
+                .replace("ACTOR", "copycat").replace("LENDER", "source").replace("ROW", "copycat-1");
+        ObjectNode request = (ObjectNode) MAPPER.readTree(fixture).path("request");
+        JsonNode record = hydrated.path("automationState").path("sources").path("copycat-1");
+        ((ObjectNode) request.path("sources").path("copycat-1")).set("expected", record.isMissingNode() ? MAPPER.nullNode() : record);
+
+        // Refused before anything changes: a lender that vaulted the card, itself, Copycat, a disabled actor, another level.
+        ObjectNode forged = request.deepCopy();
+        ((ObjectNode) forged.path("operations").get(0)).put("actor", "copycat");
+        assertEquals(400, automationBatchHttp(cookie, forged).statusCode());
+        forged = request.deepCopy();
+        ((ObjectNode) forged.path("operations").get(0)).put("card", "Copycat");
+        assertEquals(400, automationBatchHttp(cookie, forged).statusCode());
+        forged = request.deepCopy();
+        ((ObjectNode) forged.path("operations").get(0)).put("level", 4);
+        assertEquals(409, automationBatchHttp(cookie, forged).statusCode());
+        forged = request.deepCopy();
+        ((ObjectNode) forged.path("operations").get(0)).put("level", 9).put("maxLevel", 8);
+        assertEquals(400, automationBatchHttp(cookie, forged).statusCode());
+        campaign.actor("source").setDisabled(true);
+        assertEquals(400, automationBatchHttp(cookie, request).statusCode());
+        campaign.actor("source").setDisabled(false);
+        assertFalse(MAPPER.readTree(store.loadSheet(campaign.getId(), "copycat")).path("loadout").get(0).has("borrowedCard"));
+        assertEquals(6, MAPPER.readTree(store.loadSheet(campaign.getId(), "copycat")).path("hope").path("on").asInt());
+
+        HttpResponse<String> committed = automationBatchHttp(cookie, request);
+        assertEquals(200, committed.statusCode(), committed.body());
+        JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "copycat"));
+        // The outcome v1's host action leaves (aV1Copycat... above): 6 - ceil(3 / 2) Hope, the use spent, the catalog's Flight copied.
+        assertEquals(4, saved.path("hope").path("on").asInt());
+        assertEquals(1, saved.path("automationState").path("sources").path("copycat-1").path("counters").path("source").path("used").asInt());
+        JsonNode borrowed = saved.path("loadout").get(0).path("borrowedCard");
+        assertEquals("source", borrowed.path("sourceActorId").asText());
+        assertEquals("Lena", borrowed.path("sourceActorName").asText());
+        assertEquals("Flight", borrowed.path("card").path("name").asText());
+        assertTrue(borrowed.path("card").path("automation").has("rules"));
+        assertTrue(saved.path("compendiumRevision").asLong() > hydrated.path("compendiumRevision").asLong(0));
+        assertTrue(dmMessages.stream().anyMatch(message -> message.path("text").asText().contains("Copied Flight from Lena")));
+        // The same request again is a stale use of the spent counter.
+        ObjectNode again = request.deepCopy();
+        assertEquals(409, automationBatchHttp(cookie, again).statusCode());
+
+        playBorrowedFlight("copycat");
+        ObjectNode vaultedSheet = lender.deepCopy();
+        JsonNode vaulted = vaultedSheet.withArray("loadout").remove(0);
+        vaultedSheet.withArray("vault").add(vaulted);
+        HttpResponse<String> sourceSave = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/source"))
+                .header("Cookie", cookie).header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(vaultedSheet.toString())).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, sourceSave.statusCode(), sourceSave.body());
+        JsonNode expired = MAPPER.readTree(store.loadSheet(campaign.getId(), "copycat"));
+        assertBorrowedFlightEnded(expired);
+        assertEquals(1, expired.path("automationState").path("sources").path("copycat-1").path("counters").path("source").path("used").asInt(),
+                "the Copycat's own use stays spent");
+
+        // A lender that no longer holds the card is refused.
+        ObjectNode late = request.deepCopy();
+        ((ObjectNode) late.path("sources").path("copycat-1")).set("expected",
+                expired.path("automationState").path("sources").path("copycat-1"));
+        ((ObjectNode) late.path("operations").get(1)).put("before", 4).put("after", 2);
+        ((ObjectNode) late.path("operations").get(2)).put("used", 2).put("max", 2);
+        assertEquals(409, automationBatchHttp(cookie, late).statusCode());
+        assertEquals(4, MAPPER.readTree(store.loadSheet(campaign.getId(), "copycat")).path("hope").path("on").asInt());
+    }
+
     private ObjectNode communitySheet(String name) throws Exception {
         compendiumDir = catalogs;
         JsonNode entry = java.util.stream.StreamSupport.stream(

@@ -16,7 +16,7 @@ import { dialogInteractions, unavailableCommit, type DamagePending, type RollGat
 import { watchRuns } from '../automation-v2/lifecycle';
 import { rollEventContext, rollEventData, rollKind } from '../automation-v2/roll-event';
 import { CANCELLED, collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type Operation,
-  type PartyMember, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
+  type BorrowChoice, type BorrowRequest, type PartyMember, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, DICE_RESOURCE_NOTE, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, isPostedRollChange, needsCommit, passiveDamagePools, passiveDamageTypeChoice, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
   outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, ruleChatButtonText, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, STATE_FIELD_RULE, stateFieldEdit, type StateFieldView, sourceView,
   rollRewardBonus, type RollRewardBonus, walkSteps, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
@@ -71,6 +71,11 @@ export interface V2SheetOptions {
    * notice and cancel the run.
    */
   performDamage?: (request: DamageRequest, rollSource: RollSource | undefined, sourceLabel: string | undefined, pending: DamagePending) => Promise<boolean>;
+  /**
+   * Lets the player choose the card a `borrowCard` step borrows (task J3: Copycat's card picker, from the host's list of the other
+   * characters' eligible cards) and resolves it, or undefined when the player cancels. Without it, such steps show a notice.
+   */
+  performBorrow?: (request: BorrowRequest, title: string) => Promise<BorrowChoice | undefined>;
   /** Why the sheet cannot post a roll right now (it is logged like v1's refusal). Checked when a run asks for a chat roll. */
   rollBlocker?: () => string | undefined;
   /**
@@ -144,7 +149,7 @@ function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly Runt
 
 const interactionsFor = (opts: V2SheetOptions, title: string, rollTitle?: string, rollSource?: RollSource, sourceLabel?: string, pending?: DamagePending) =>
   opts.interactions?.(title, rollTitle, rollSource) ?? dialogInteractions({ title, rollTitle, rollSource, sourceLabel, pending,
-    performRoll: opts.performRoll, performChatRoll: opts.performChatRoll, performDamage: opts.performDamage });
+    performRoll: opts.performRoll, performChatRoll: opts.performChatRoll, performDamage: opts.performDamage, performBorrow: opts.performBorrow });
 
 /** Resolves the v1 action-roll trait aliases using the active sheet and Beastform weapon. */
 export { selectedWeapon, sheetRollEvent, type SheetRollInput };
