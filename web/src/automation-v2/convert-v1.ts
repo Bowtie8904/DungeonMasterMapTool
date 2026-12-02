@@ -1441,7 +1441,9 @@ class SourceConverter {
           ...trait ? [{ roll: 'damage', traitValue: trait }] : []];
         const effect = this.effect({ ...stance.effect, until: 'scene', ...modifiers.length && { modifiers } }, `${stance.at}/effect`);
         effect.ends = [
-          { event: 'damage.after', when: formula('event.damage.severity >= 3') },
+          // v1 drops a stance on `!negated && final >= 3`. The damage.after scope has no negation flag; a negated hit deals
+          // no damage (v1's damage result is 0 when negated), so `amount > 0` carries the negation for the G3 producer.
+          { event: 'damage.after', when: formula('event.damage.amount > 0 && event.damage.severity >= 3') },
           { event: 'hp.marked', when: formula('actor.tracks.hp.marked >= actor.tracks.hp.max') },
         ];
         return [{ type: 'setMode', group: 'stance', mode: stance.name, effect },

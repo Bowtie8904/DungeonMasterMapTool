@@ -3129,7 +3129,11 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const damageType = el('select', { ariaLabel: 'Otherworldly damage type' },
     el('option', { value: 'physical' }, 'Physical damage'), el('option', { value: 'magic' }, 'Magic damage'));
   damageType.value = weapon?.damageType === 'magic' ? 'magic' : 'physical';
-  const otherworldly = !!weapon && (c.effects.some(e => e.damageTypeChoice) || !!weapon.automation?.damageTypeChoice);
+  // The physical/magic choice of a v1 effect or weapon flag, or of an active passive v2 `damageRules typeChoice` (task F2).
+  const otherworldly = () => !!weapon && (c.effects.some(e => e.damageTypeChoice) || !!weapon.automation?.damageTypeChoice
+    || !!v2Panel?.damageTypeChoice());
+  const damageTypeField = el('label', { class: 'dh-roll-field' }, 'Otherworldly: damage type', damageType);
+  damageTypeField.hidden = !otherworldly();
   const damageText = (b: RollBonus) => {
     const base = damageContributions(c, weapon!, b, proficiencyExtra(), v2Pools())
       .map(part => part.expression.replace(/^0\+|^\+/, '')).filter(expression => expression !== '0')
@@ -3346,7 +3350,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       const ruleSource = weaponRules ? v2RuleSource ?? rollSourceFor(c, `feat:${weaponRules.label}`)
         ?? rollSourceFor(c, ruleEffect ? `effect:${ruleEffect.id}` : `weapon:${weapon!.name}`) : undefined;
       const request: RollRequest = weapon ? {
-        label: magicDamage() ? `${label} (magic)`.slice(0, 80) : otherworldly ? `${label} (${damageType.value})`.slice(0, 80) : label,
+        label: magicDamage() ? `${label} (magic)`.slice(0, 80) : otherworldly() ? `${label} (${damageType.value})`.slice(0, 80) : label,
         ...(magicDamage() ? { source: ['damage', 'magicdamage', ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(weapon.profile ? [`weaponProfile:${weapon.profile}`] : []), ...(weapon.dieOverride ? [`damageDie:${weapon.dieOverride}`] : [])].join(',') } : {}),
         ...(combos() > 0 || selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow || s.option.matchingDice) || damagePool(c, weapon, pools)?.maximumOnes || weaponRules ? { damageRules: {
           ...(selected().some(s => s.option.matchingDice) ? { matchingDice: true } : {}),
@@ -3458,6 +3462,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     });
     void panel.ready.then(() => {
       if (v2Panel !== panel) return;
+      damageTypeField.hidden = !otherworldly();
       if (panel.count()) optionFieldset.hidden = optionContainer.hidden = false;
       if (panel.votes().balance) suggest();
       update();
@@ -3522,7 +3527,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
           el('div', { class: 'dh-adv dh-roll-type', role: 'group', ariaLabel: 'Roll type' }, ...modeButtons))] : []),
         el('label', { class: 'dh-roll-field' }, experienceLabel, exp),
       ]),
-      ...(otherworldly ? [el('label', { class: 'dh-roll-field' }, 'Otherworldly: damage type', damageType)] : []),
+      ...(weapon ? [damageTypeField] : []),
       optionContainer,
       preview,
       error,

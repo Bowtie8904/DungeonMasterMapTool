@@ -13,7 +13,9 @@ import type { Automation as V2Automation, Effect } from '../automation-v2/schema
 import { syncAutomationState } from './automation-state';
 import { refocus, shiftStance } from './brawler';
 import { emptyCharacter, type CharacterSheet, type TraitName } from './data';
-import type { ActionDef, Automation, EffectDef } from './engine';
+import type { ActionDef, ActiveEffect, Automation, EffectDef } from './engine';
+import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Entry = { id: string; features: Array<{ name: string; automation: Automation }> };
 const foundation = (JSON.parse(readFileSync(fileURLToPath(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url)), 'utf8')) as
@@ -85,7 +87,13 @@ function v1EffectAsV2(c: CharacterSheet): Effect {
   return convertV1Effect({ ...definition, until, ...!definition.modifiers?.length && { modifiers: undefined } }, false);
 }
 
-const withoutEnds = (effect: Effect) => { const { ends: _ends, ...rest } = effect; return rest; };
+/** The end conditions of a converted stance's mode effect: v1's two drop rules. */
+const STANCE_ENDS: NonNullable<Effect['ends']> = [
+  { event: 'damage.after', when: { expr: 'event.damage.amount > 0 && event.damage.severity >= 3' } },
+  { event: 'hp.marked', when: { expr: 'actor.tracks.hp.marked >= actor.tracks.hp.max' } },
+];
+
+const withoutEnds =(effect: Effect) => { const { ends: _ends, ...rest } = effect; return rest; };
 
 describe('F2 stance shift parity', () => {
   it.each([
@@ -105,19 +113,40 @@ describe('F2 stance shift parity', () => {
     expect(completed.operations).toContainEqual(expect.objectContaining({ type: 'spend', amount: 1 }));
     const applied = completed.operations.find(op => op.type === 'applyEffect')!.effect as unknown as Effect;
     expect(withoutEnds(applied)).toEqual(withoutEnds(v1EffectAsV2(c1)));
-    // v1 drops a stance on Severe damage and when the last Hit Point is marked (damage.ts); the mode effect keeps both.
-    expect(applied.ends).toEqual([
-      { event: 'damage.after', when: { expr: 'event.damage.severity >= 3' } },
-      { event: 'hp.marked', when: { expr: 'actor.tracks.hp.marked >= actor.tracks.hp.max' } },
-    ]);
+    expect(applied.ends).toEqual(STANCE_ENDS);
     const source = Object.keys(completed.state.sources).find(k => completed.state.sources[k].modes)!;
     expect(completed.state.sources[source].modes).toEqual({ stance: { mode: stance, effect: 'effect-1' } });
+  });
+
+  // Not a parity test: nothing runs effect end conditions until G3a's effect lifecycle. This evaluates the converted
+  // conditions against the damage.after and hp.marked event data, beside v1's drop rule in damage.ts
+  // (`!negated && final >= 3`, or all HP marked).
+  it('emits stance end conditions that hold for unnegated Severe damage and the last HP marked (G3a runs them)', async () => {
+    const c = sheet(2, c => { c.hp = { slots: 6, total: 12, on: 0 }; });
+    const ctx = sheetContext(c, { sources: sheetSources(c).sources });
+    const probe = async (index: number, event: Record<string, unknown>, hpMarked = 0) => {
+      const end = STANCE_ENDS[index];
+      const source: RuntimeSource = { key: 'probe', kind: 'feature', id: 'probe', name: 'Probe', category: 'classes', automation: { rules: [
+        { id: 'end', trigger: { type: 'event', event: end.event }, steps: [{ type: 'let', value: end.when!, as: 'ends' }] }] } };
+      const self = ctx.state.actors[ctx.actor];
+      const state = { ...ctx.state, actors: { ...ctx.state.actors, [ctx.actor]: { ...self, tracks: { ...self.tracks, hp: { ...self.tracks.hp, marked: hpMarked } } } } };
+      const result = await runRule({ ...ctx, state }, source, 'end', event);
+      if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+      return result.results.ends;
+    };
+    const damage = (amount: number, severity: number) => ({ damage: { amount, severity, markedHp: severity, type: 'physical' } });
+    expect(await probe(0, damage(14, 3))).toBe(true);
+    expect(await probe(0, damage(30, 4))).toBe(true);
+    expect(await probe(0, damage(8, 2))).toBe(false);
+    // A negated hit reports no damage (v1's result damage is 0 when negated), so it keeps the stance even at Severe.
+    expect(await probe(0, damage(0, 3))).toBe(false);
+    expect(await probe(1, { marked: { count: 1 } }, 6)).toBe(true);
+    expect(await probe(1, { marked: { count: 1 } }, 5)).toBe(false);
   });
 
   it('keeps the Otherworldly damage type choice as data rather than by the stance name', async () => {
     const setup = (c: CharacterSheet) => { c.level = 5; c.knownStances = ['Otherworldly']; };
     const c1 = sheet(1, setup);
-    c1.features[0].automation!.stances!.push(catalogFeature('Stance Fighter').stances!.find(stance => stance.name === 'Otherworldly')!);
     const [auto, action] = v1Action(c1, 'Stance Fighter', 'shift');
     shiftStance(c1, key('Stance Fighter'), auto, action, 'Otherworldly');
     expect(c1.effects[0]).toMatchObject({ name: 'Otherworldly', damageTypeChoice: true, stance: true });
@@ -192,6 +221,63 @@ describe('F2 stance shift parity', () => {
     const generic = { ...rule, presentation: { ...rule.presentation, explicitReport: undefined } };
     expect(actionReport(ctx, source, generic, completed, { actor: c2.name }).lines)
       .toEqual(['spent 1 Focus', 'left Reliable', 'entered Aggressive', 'Shifted into Aggressive']);
+  });
+});
+
+describe('F2 Otherworldly damage type choice in the damage dialog', () => {
+  const setup = (c: CharacterSheet) => {
+    c.level = 5;
+    c.knownStances = ['Otherworldly'];
+    c.hp = { slots: 6, total: 12, on: 0 };
+    c.activeWeapons = [{ name: 'Fists', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: 'd8', hands: 1, tier: 1 }];
+  };
+
+  /** A sheet in the Otherworldly stance (unless `shift` is false): shifted by v1, or by the v2 run as the host stores it. */
+  async function otherworldly(version: 1 | 2, shift = true): Promise<CharacterSheet> {
+    const c = sheet(version, setup);
+    if (!shift) return c;
+    if (version === 1) {
+      const [auto, action] = v1Action(c, 'Stance Fighter', 'shift');
+      shiftStance(c, key('Stance Fighter'), auto, action, 'Otherworldly');
+      return c;
+    }
+    const { completed, source } = await v2Report(c, 'Stance Fighter', 'action-shift', [['Otherworldly']]);
+    const op = completed.operations.find(item => item.type === 'applyEffect')!;
+    const { duration, ...definition } = op.effect as unknown as Effect;
+    c.effects.push({ ...definition, id: String(op.id), until: duration, source: 'Stance Fighter', sourceKey: source.key } as unknown as ActiveEffect);
+    c.automationState = { ...c.automationState!, sources: completed.state.sources };
+    return c;
+  }
+
+  async function damageDialog(c: CharacterSheet) {
+    const { body } = installFakeDom();
+    const rolls: RollRequest[] = [];
+    const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { rolls.push(request); return true; },
+      onLog: () => {}, supportsWeaponAutomation: () => true }) as unknown as FakeElement;
+    await settle();
+    await root.buttons('Equipment')[0].click();
+    await root.querySelectorAll('button').filter(button => button.text().startsWith('Damage'))[0].click();
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const field = dialog.querySelectorAll('label').find(label => label.text().startsWith('Otherworldly: damage type'));
+    const offered = !!field && !field.hidden;
+    if (offered) {
+      const select = dialog.querySelectorAll('select').find(item => item.ariaLabel === 'Otherworldly damage type')!;
+      select.value = 'magic';
+      await select.dispatch('change');
+    }
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    return { offered, label: rolls[0]?.label, damageRules: rolls[0]?.damageRules };
+  }
+
+  it('offers the physical/magic choice while the stance is active, through v1 and through the v2 damage rules', async () => {
+    const v1 = await damageDialog(await otherworldly(1));
+    expect(v1).toMatchObject({ offered: true, label: 'Fists damage (magic)' });
+    // The type-choice-only rules add no damage pool, so the roll carries no damage rules either.
+    expect(await damageDialog(await otherworldly(2))).toEqual(v1);
+    for (const version of [1, 2] as const)
+      expect(await damageDialog(await otherworldly(version, false)), `v${version}`).toMatchObject({ offered: false, label: 'Fists damage' });
   });
 });
 

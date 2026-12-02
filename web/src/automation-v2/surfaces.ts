@@ -1107,12 +1107,26 @@ export function rollVotes(rules: readonly Rule[]): RollVotes {
  * with the step `label` or else the source name. Rules of a weapon source apply only to rolls with that weapon
  * (`weapon` is the rolled weapon's source key). Other `damageRules` operations are blocked by `foldBeforeRoll`.
  */
+const DAMAGE_POOL_FIELDS = ['extraDice', 'dropLowest', 'maximumOnes', 'proficiencyOnly', 'onesAs', 'onesBonus', 'explode'] as const;
+
+/**
+ * True when an active passive `damageRules` step offers the physical/magic damage type choice (`typeChoice`, task F2): a
+ * weapon's own rules only for that weapon's damage (`weapon` is its source key), any other source's for every weapon, like
+ * v1 `damageTypeChoice` on a weapon or an active effect.
+ */
+export async function passiveDamageTypeChoice(ctx: RuntimeContext, sources: readonly RuntimeSource[], weapon?: string): Promise<boolean> {
+  const { operations } = await collectPassive(ctx, sources.filter(source => source.kind !== 'weapon' || source.key === weapon));
+  return operations.some(op => op.type === 'damageRules' && op.typeChoice === true);
+}
+
 export async function passiveDamagePools(ctx: RuntimeContext, sources: readonly RuntimeSource[], weapon?: string):
   Promise<{ source: RuntimeSource; pool: ExtraDamagePool }[]> {
   const { operations } = await collectPassive(ctx, sources.filter(source => source.kind !== 'weapon' || source.key === weapon));
   return operations.flatMap(op => {
     const source = op.type === 'damageRules' ? sources.find(item => item.key === op.source) : undefined;
     if (!source) return [];
+    // Damage rules that only offer the damage type choice (`typeChoice`, see passiveDamageTypeChoice) add no pool.
+    if (DAMAGE_POOL_FIELDS.every(field => op[field] === undefined)) return [];
     const onesAs = number(op.onesAs), onesBonus = number(op.onesBonus);
     return [{ source, pool: {
       extraDice: number(op.extraDice) ?? 0, dropLowest: number(op.dropLowest) ?? 0,

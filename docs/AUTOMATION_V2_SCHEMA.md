@@ -1430,8 +1430,10 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
   whose tier is at most `actor.tier`, for a `chooseTrait` stance a second `choose` of the Damage bonus trait, and a
   `setMode` of group `stance` (mode ID = the stance name, which must be a local ID and equal its effect's name) whose
   effect is the stance effect until the end of the scene, plus the chosen trait's `roll: "damage"` `traitValue` modifier.
-  The mode effect ends on `damage.after` with `event.damage.severity >= 3` and on `hp.marked` with all HP marked, the two
-  v1 drop rules; executing effect end conditions belongs to G3's effect lifecycle. The report is `Shifted into
+  The mode effect ends on `damage.after` with `event.damage.amount > 0 && event.damage.severity >= 3` and on `hp.marked`
+  with all HP marked, the two v1 drop rules (v1: `!negated && final >= 3`; the event scope has no negation flag, so the
+  damage.after producer must report a negated hit with `amount` 0, as v1's damage result does). Executing effect end
+  conditions belongs to G3's effect lifecycle. The report is `Shifted into
   <stance>[ (<trait>)]` under the source's name (`texts.reportTitle: "{source}"`; v1 always wrote "Stance Fighter",
   the shipped feature's name) with `presentation.explicitReport`. A `refocus` action becomes a roll of
   `max(0, Instinct)` d6, `change set` of the `focus` pool to the highest face (0 without dice) and v1's report line under
@@ -1439,7 +1441,10 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
   rejects (`v1-reference`). Differences from v1: the stance and trait are two choices (v1 shows one dialog with the
   stance text), the v1 dialog's section that saves missing stance choices of an existing character has no v2 form, and v1
   also drops a stance that is no longer known or above the character's tier, which v2 keeps until it ends. An effect's
-  `damageTypeChoice` (the Otherworldly stance, formerly found by name) becomes `damageRules {typeChoice: true}`.
+  `damageTypeChoice` (the Otherworldly stance, formerly found by name) becomes `damageRules {typeChoice: true}`. The
+  weapon damage dialog shows the physical/magic selector when an active passive v2 `damageRules` step has `typeChoice`
+  (`passiveDamageTypeChoice`; a weapon's own rules only for that weapon, any other source's for every weapon, as v1),
+  and damage rules that only carry `typeChoice` add no damage pool.
 
 Unsupported fields/combinations fail at their original field path, including unimplemented
 preparation/consumption workflows,
