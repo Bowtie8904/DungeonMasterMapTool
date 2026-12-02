@@ -320,6 +320,16 @@ function problemCases(): Array<Omit<Case, 'expect'>> {
       Bane: [{ id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'bindPool', id: 'patron', pool: 'favor', access: 'write' }] },
         modify('proficiency', 'resources.patron')] as unknown as Rule[],
     }) },
+    { ...base, name: 'pools: an unequipped sharing source keeps the value a binder reads', sheet: problemSheet({
+      Bane: [{ id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'bindPool', id: 'patron', pool: 'favor', access: 'read' },
+        { type: 'bindPool', id: 'spare', pool: 'spare', access: 'read' }] },
+        modify('proficiency', 'resources.patron'), modify('loadoutMax', 'resources.spare')] as unknown as Rule[],
+    }, c => {
+      c.resources = { favor: 2 };
+      c.vault = [card('Favor Card', 'Dread', { rules: [{ id: 'decl', trigger: { type: 'passive' }, steps: [
+        { type: 'resource', id: 'favor', label: 'Favor', initial: 3, pool: 'favor' },
+        { type: 'resource', id: 'spare', label: 'Spare', initial: 3, pool: 'spare' }] }] } as unknown as Automation)];
+    }) },
     { ...base, name: 'pools: a legacy pool value that cannot migrate', sheet: problemSheet({
       Patron: [{ id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'resource', id: 'favor', label: 'Favor', initial: 3, pool: 'favor' }] },
         modify('loadoutMax', 'resources.favor')] as unknown as Rule[],

@@ -113,8 +113,8 @@ public record HostActor(String id, String name, double level, double tier, boole
                 number(sheet.path("hope"), "hope.on", "on"), number(sheet.path("hope"), "hope.slots", "slots"),
                 // As dispatch.ts: scars count against the Hope total, permanently marked HP against the HP slots;
                 // an absent saved count is 0 ("?? 0" in the sheet code).
-                () -> new Track(count(sheet, "scars"), number(sheet.path("hope"), "hope.total", "total")),
-                () -> new Track(count(sheet, "permanentHp"), number(sheet.path("hp"), "hp.slots", "slots")));
+                () -> new Track(count(sheet, "scars", id), number(sheet.path("hope"), "hope.total", "total")),
+                () -> new Track(count(sheet, "permanentHp", id), number(sheet.path("hp"), "hp.slots", "slots")));
     }
 
     /** {@code tierOf} in data.ts. */
@@ -147,11 +147,14 @@ public record HostActor(String id, String name, double level, double tier, boole
         return number(sheet, field, field);
     }
 
-    /** An optional sheet count: absent or null reads as 0, any other non-number fails with a {@code value} error. */
-    private static double count(JsonNode sheet, String field) {
+    /**
+     * An optional core pool count: absent or null reads as 0. Any other non-number makes the track unavailable, as
+     * dispatch.ts leaves it out of the snapshot, so reading it fails with the same {@code reference} error.
+     */
+    private static double count(JsonNode sheet, String field, String id) {
         JsonNode value = sheet.get(field);
         if (value == null || value.isNull()) return 0;
-        if (!value.isNumber()) throw new EvaluationException("value", "Sheet field " + field + " must be a number");
+        if (!value.isNumber()) throw new EvaluationException("reference", "The " + field + " track of actor \"" + id + "\" is not available");
         return value.doubleValue();
     }
 

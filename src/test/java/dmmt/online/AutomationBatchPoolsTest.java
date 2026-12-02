@@ -35,8 +35,12 @@ class AutomationBatchPoolsTest {
     }
 
     private static ObjectNode request(String operation, boolean withOwner) throws Exception {
-        String owner = withOwner ? ", \"feat-1\": {\"expected\": {\"source\": {\"kind\": \"feature\", \"name\": \"Favor\"}, \"resources\": {\"favor\": 2}},"
-                + " \"kind\": \"feature\", \"name\": \"Favor\"}" : "";
+        return request(operation, withOwner, sheet());
+    }
+
+    private static ObjectNode request(String operation, boolean withOwner, ObjectNode current) throws Exception {
+        String owner = withOwner ? ", \"feat-1\": {\"expected\": " + current.path("automationState").path("sources").path("feat-1")
+                + ", \"kind\": \"feature\", \"name\": \"Favor\"}" : "";
         return (ObjectNode) MAPPER.readTree("{\"version\": 1, \"actorId\": \"pc-1\", \"source\": {\"key\": \"feat-2\", \"name\": \"Dark Aegis\"},"
                 + " \"rule\": \"use\", \"sources\": {\"feat-2\": {\"expected\": null, \"kind\": \"feature\", \"name\": \"Dark Aegis\"}" + owner + "},"
                 + " \"operations\": [" + operation + "]}");
@@ -97,15 +101,66 @@ class AutomationBatchPoolsTest {
     }
 
     @Test
-    void aBindingSourceSpendsTheSharingSourcesRecord() throws Exception {
+    void markingHpAndArmorRaisesTheirMarksAndMarkingASourceResourceLowersIt() throws Exception {
         ObjectNode sheet = sheet();
-        String spend = "{\"type\": \"spend\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"source\": \"feat-1\", \"resource\": \"favor\"}},"
+        AutomationBatch.apply(request(change("hp", "mark", 2, 1, 3), false), "pc-1", sheets(sheet), 0);
+        assertEquals(3, sheet.path("hp").path("on").asInt());
+        AutomationBatch.apply(request(change("armor", "mark", 1, 0, 1), false), "pc-1", sheets(sheet), 0);
+        assertEquals(1, sheet.path("armorTrack").path("on").asInt());
+        String mark = "{\"type\": \"change\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"source\": \"feat-1\", \"resource\": \"charge\"}},"
+                + " \"operation\": \"mark\", \"requested\": 1, \"amount\": 1, \"before\": 2, \"after\": 1}";
+        ObjectNode charged = sheet();
+        ((ObjectNode) charged.path("automationState").path("sources").path("feat-1")).putObject("resources").put("charge", 2);
+        AutomationBatch.apply(request(mark, true, charged), "pc-1", sheets(charged), 0);
+        assertEquals(1, charged.path("automationState").path("sources").path("feat-1").path("resources").path("charge").asInt());
+    }
+
+    @Test
+    void scarsUseTheDefaultHopeTotalWhenTheSheetHasNone() throws Exception {
+        ObjectNode sheet = sheet();
+        ((ObjectNode) sheet.path("hope")).remove("total");
+        AutomationBatch.apply(request(change("scars", "mark", 9, 1, 6), false), "pc-1", sheets(sheet), 0);
+        assertEquals(6, sheet.path("scars").asInt());
+        assertEquals(0, sheet.path("hope").path("slots").asInt());
+    }
+
+    @Test
+    void fillingTheHpTrackWithPermanentHpEndsASpectralEffectAsV1Does() throws Exception {
+        ObjectNode sheet = sheet();
+        sheet.putArray("effects").add(MAPPER.readTree("{\"id\": \"ghost\", \"name\": \"Spectral\", \"spectralHp\": 1}"))
+                .add(MAPPER.readTree("{\"id\": \"kept\", \"name\": \"Blessed\"}"));
+        AutomationBatch.apply(request(change("permanentHp", "mark", 6, 0, 6), false), "pc-1", sheets(sheet), 0);
+        assertEquals(6, sheet.path("hp").path("on").asInt());
+        assertEquals(1, sheet.path("effects").size());
+        assertEquals("kept", sheet.path("effects").get(0).path("id").asText());
+        assertTrue(sheet.path("spectralBlocked").asBoolean());
+    }
+
+    private static String poolOp(String operation, int before, int after) {
+        return "{\"type\": \"change\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"pool\": \"favor\"}}, \"operation\": \""
+                + operation + "\", \"requested\": 1, \"amount\": 1, \"before\": " + before + ", \"after\": " + after + "}";
+    }
+
+    @Test
+    void aSharedPoolChangeWritesTheCharacterLevelResourcesMap() throws Exception {
+        ObjectNode sheet = sheet();
+        sheet.putObject("resources").put("favor", 2);
+        String spend = "{\"type\": \"spend\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"pool\": \"favor\"}},"
                 + " \"amount\": 1, \"before\": 2, \"after\": 1}";
-        AutomationBatch.Result result = AutomationBatch.apply(request(spend, true), "pc-1", sheets(sheet), 0);
-        assertEquals(1, sheet.path("automationState").path("sources").path("feat-1").path("resources").path("favor").asInt());
+        AutomationBatch.Result result = AutomationBatch.apply(request(spend, false), "pc-1", sheets(sheet), 0);
+        assertEquals(1, sheet.path("resources").path("favor").asInt());
         assertTrue(sheet.path("automationState").path("sources").path("feat-2").isMissingNode());
         assertTrue(result.changedActors().contains("pc-1"));
-        // Without the sharing source in the snapshot the host cannot check it for staleness, so the batch is rejected.
-        assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(request(spend, false), "pc-1", sheets(sheet()), 0));
+        // A stale value is rejected; an absent value takes the staged value (the defining source's initial value).
+        assertEquals(409, assertThrows(AutomationBatch.Rejection.class,
+                () -> AutomationBatch.apply(request(poolOp("gain", 5, 6), false), "pc-1", sheets(sheet), 0)).status());
+        ObjectNode fresh = sheet();
+        AutomationBatch.apply(request(poolOp("gain", 3, 4), false), "pc-1", sheets(fresh), 0);
+        assertEquals(4, fresh.path("resources").path("favor").asInt());
+        String borrowed = spend.replace("\"favor\"", "\"Copycat/Dark Army/favor\"").replace("\"before\": 2, \"after\": 1", "\"before\": 3, \"after\": 2");
+        AutomationBatch.apply(request(borrowed, false), "pc-1", sheets(fresh), 0);
+        assertEquals(2, fresh.path("resources").path("Copycat/Dark Army/favor").asInt());
+        String invalid = spend.replace("\"favor\"", "\"a/b\"");
+        assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(request(invalid, false), "pc-1", sheets(sheet()), 0));
     }
 }

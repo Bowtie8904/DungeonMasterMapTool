@@ -10,7 +10,7 @@ import { syncBrawler } from './brawler';
 import { clearCompanionStress, companionAvailable, companionFeatures, companionWeapon, returnCompanion, syncCompanion } from './companion';
 import type { CompanionRules } from './companion';
 import { activeCards, activeCardSources, actorAutomationAvailable, clearBorrowedCard } from './copycat';
-import { passiveFoldSession, passiveRollModifierValues, type PassiveFoldSession } from '../automation-v2/dispatch';
+import { materializeSharedPools, passiveFoldSession, passiveRollModifierValues, type PassiveFoldSession } from '../automation-v2/dispatch';
 import { sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
@@ -701,6 +701,8 @@ export function syncResources(c: CharacterSheet): void {
     c.resources[r.id] = Math.max(0, Math.min(c.resources[r.id], evalValue(r.groupMax, c) - before));
     used.set(r.group, before + c.resources[r.id]);
   }
+  // Shared pools of v2 sources live in the same map (task N1): store their initial values for v1 readers too.
+  materializeSharedPools(c);
 }
 
 function resourceLabel(c: CharacterSheet, id: string): string {

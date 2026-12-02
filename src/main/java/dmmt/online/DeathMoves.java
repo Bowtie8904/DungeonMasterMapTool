@@ -304,7 +304,7 @@ final class DeathMoves {
         sync(sheet);
     }
 
-    private static int hopeTotal(JsonNode sheet) {
+    static int hopeTotal(JsonNode sheet) {
         return Math.max(0, sheet.path("hope").path("total").asInt(6));
     }
 

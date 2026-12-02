@@ -33,41 +33,63 @@ export interface RuntimeSource {
   /** Items and consumables; required by `consumeItem`. */
   inventory?: boolean;
   /**
-   * The pool namespace this source shares and binds pools in: absent (or "") for the character's pools; a Copycat
-   * borrowed card and its spells use their own namespace, as v1 kept their resources under a private prefix.
+   * The Copycat borrowed-card namespace of a borrowed card and its spells (its legacy `Copycat/<card>/` prefix);
+   * absent for every other source. Pools the borrowed card or its spells share are kept under that prefix, as v1
+   * prefixed only the resources the borrowed card itself declares; every other pool is the character's.
    */
   poolScope?: string;
+  /**
+   * The source is on the sheet but not active (a vault card, carried gear, an item without quantity): its shared
+   * resources define no pool, as v1's `resourceDefinitions` reads only active sources.
+   */
+  inactive?: boolean;
 }
 
 /** The pools a source shares (its `resource {pool}` declarations) and binds (`bindPool`), in declaration order. */
-export function poolDeclarations(automation: Automation): { shared: string[]; bound: { id: string; pool: string; access: 'read' | 'write' }[] } {
+export function poolDeclarations(automation: Automation): { shared: { id: string; pool: string }[]; bound: { id: string; pool: string; access: 'read' | 'write' }[] } {
   const declared = declarationsOf(automation);
   return {
-    shared: [...declared.resources.values()].flatMap(declaration => declaration.step.pool === undefined ? [] : [declaration.step.pool]),
+    shared: [...declared.resources.entries()].flatMap(([id, declaration]) => declaration.step.pool === undefined ? []
+      : [{ id, pool: declaration.step.pool }]),
     bound: [...declared.bindings.entries()].map(([id, declaration]) => ({ id, pool: declaration.step.pool, access: declaration.step.access })),
   };
 }
 
-/** The source and local resource ID a pool binding reaches. */
-export interface PoolOwner { source: RuntimeSource; resource: string }
+/** The source and local resource ID that define a shared pool (its label, initial value and maximum). */
+export interface PoolDefinition { source: RuntimeSource; resource: string }
 
 /**
- * The one source in `sources` that shares `pool` within `scope` through a `resource {pool}` declaration. Fails with a
- * `reference` error when no source or more than one source shares it; a binding never falls back to another pool.
+ * Where `pool`, as seen from `from`, is stored: the key of the sheet's character-level pool map (the legacy `resources`
+ * map v1 also reads), and the active source that defines it, if any. The key is the borrowed-card prefix plus the pool
+ * when `from` belongs to a borrowed card whose card or spells share that pool, else the pool ID itself. Several
+ * active sources may share one pool; they share one value, and the last of them in sheet order defines it, as v1's
+ * `resourceDefinitions` keeps the last definition of an ID.
  */
-export function poolOwner(sources: Iterable<RuntimeSource>, pool: string, scope = ''): PoolOwner {
-  const owners: PoolOwner[] = [];
-  const seen = new Set<string>();
+export function resolvePool(sources: Iterable<RuntimeSource>, from: RuntimeSource, pool: string): { key: string; definition?: PoolDefinition } {
+  const list = [...sources];
+  const scope = from.poolScope ?? '';
+  const sharedInScope = (source: RuntimeSource) => (source.poolScope ?? '') === scope
+    && poolDeclarations(source.automation).shared.some(item => item.pool === pool);
+  const key = scope && (sharedInScope(from) || list.some(sharedInScope)) ? `${scope}${pool}` : pool;
+  const definition = poolDefinitionByKey(list, key);
+  return { key, ...definition && { definition } };
+}
+
+/** The active source that defines the pool stored under `key` (the last in sheet order), if any. */
+export function poolDefinitionByKey(sources: Iterable<RuntimeSource>, key: string): PoolDefinition | undefined {
+  const pool = key.slice(key.lastIndexOf('/') + 1);
+  let definition: PoolDefinition | undefined;
   for (const source of sources) {
-    if (seen.has(source.key) || (source.poolScope ?? '') !== scope) continue;
-    seen.add(source.key);
-    for (const [id, declaration] of declarationsOf(source.automation).resources)
-      if (declaration.step.pool === pool) owners.push({ source, resource: id });
+    if (source.inactive || `${source.poolScope ?? ''}${pool}` !== key) continue;
+    const shared = poolDeclarations(source.automation).shared.find(item => item.pool === pool);
+    if (shared) definition = { source, resource: shared.id };
   }
-  if (owners.length === 1) return owners[0];
-  if (!owners.length) throw new EvaluationError('reference', `Resource unavailable: no active v2 source shares the pool "${pool}"`);
-  throw new EvaluationError('reference', `The pool "${pool}" is shared by more than one active source (${owners
-    .map(owner => owner.source.name).join(', ')}); keep only one of them`);
+  return definition;
+}
+
+/** The failure for a pool that no active source defines. */
+export function poolUnavailable(pool: string): EvaluationError {
+  return new EvaluationError('reference', `Resource unavailable: no active v2 source shares the pool "${pool}"`);
 }
 
 /** Everything a workflow may read or stage. The runtime never mutates the caller's copy. */
@@ -78,6 +100,12 @@ export interface WorkflowState {
   sources: Record<string, SourceState>;
   /** Inventory quantities by source key. */
   quantities: Record<string, number>;
+  /**
+   * Shared pool values by pool key (see `resolvePool`): the sheet's character-level `resources` map, which v1 also
+   * reads and writes. Absent keys hold the defining source's initial value. A completed run's staged `pools` must be
+   * written back to that map.
+   */
+  pools?: Record<string, number>;
 }
 
 export const CANCELLED: unique symbol = Symbol('automation-v2.cancelled');
@@ -364,13 +392,15 @@ class Execution {
       resource: id => {
         const binding = frame.declared?.bindings.get(id);
         if (binding) {
-          const owner = this.poolOwner(frame.source, binding.step.pool);
-          const handle = new ResourceHandle(this.ctx.actor, { source: owner.source.key, resource: owner.resource });
+          const handle = new ResourceHandle(this.ctx.actor, { pool: this.poolKey(frame.source, binding.step.pool) });
           if (binding.step.access === 'read') this.readOnly.add(handle);
           return handle;
         }
-        if (!frame.declared?.resources.has(id))
+        const declaration = frame.declared?.resources.get(id);
+        if (!declaration)
           throw new EvaluationError('reference', `Undeclared source resource "${id}"; pass a resource handle explicitly`);
+        if (declaration.step.pool !== undefined)
+          return new ResourceHandle(this.ctx.actor, { pool: this.poolKey(frame.source, declaration.step.pool) });
         return new ResourceHandle(this.ctx.actor, { source: frame.source.key, resource: id });
       },
     };
@@ -395,9 +425,7 @@ class Execution {
       case 'event': return frame.event;
       case 'resources': return lazyRecord([...declared?.resources.keys() ?? [], ...declared?.bindings.keys() ?? []], id => {
         const binding = declared?.bindings.get(id);
-        if (!binding) return this.resourceValue(frame.source, id);
-        const owner = this.poolOwner(frame.source, binding.step.pool);
-        return this.resourceValue(owner.source, owner.resource);
+        return binding ? this.poolValue(frame.source, binding.step.pool) : this.resourceValue(frame.source, id);
       });
       case 'state': return lazyRecord(declared?.states.keys() ?? [], id => this.stateValue(frame.source, id));
       case 'entities':
@@ -453,9 +481,31 @@ class Execution {
 
   // ---- source state ----
 
-  /** The source sharing `pool` in the binder's pool namespace (see `poolOwner`). */
-  poolOwner(binder: RuntimeSource, pool: string): PoolOwner {
-    return poolOwner(Object.values(this.ctx.sources ?? {}), pool, binder.poolScope ?? '');
+  /** Where `pool` is stored and which active source defines it, seen from `from` (see `resolvePool`). */
+  resolve(from: RuntimeSource, pool: string): { key: string; definition?: PoolDefinition } {
+    return resolvePool(Object.values(this.ctx.sources ?? {}), from, pool);
+  }
+
+  poolKey(from: RuntimeSource, pool: string): string {
+    return this.resolve(from, pool).key;
+  }
+
+  /** The shared pool's value: the stored value, else the defining source's initial value. */
+  poolValue(from: RuntimeSource, pool: string): number {
+    const { key, definition } = this.resolve(from, pool);
+    const stored = (this.evaluationState ?? this.staged).pools?.[key];
+    if (stored !== undefined) return stored;
+    if (!definition) throw poolUnavailable(pool);
+    return this.initialValue(definition.source, definition.resource);
+  }
+
+  /** The value and maximum of the pool stored under `key`; changing a pool requires an active defining source. */
+  private poolByKey(key: string): { current: number; max?: number } {
+    const definition = poolDefinitionByKey(Object.values(this.ctx.sources ?? {}), key);
+    if (!definition) throw poolUnavailable(key.slice(key.lastIndexOf('/') + 1));
+    const stored = (this.evaluationState ?? this.staged).pools?.[key];
+    return { current: stored ?? this.initialValue(definition.source, definition.resource),
+      max: this.resourceMax(definition.source, definition.resource) };
   }
 
   sourceOf(frame: Frame, key: string, path: string): RuntimeSource {
@@ -515,8 +565,16 @@ class Execution {
   resourceValue(source: RuntimeSource, id: string): number {
     const declaration = declarationsOf(source.automation).resources.get(id);
     if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no resource "${id}"`);
+    if (declaration.step.pool !== undefined) return this.poolValue(source, declaration.step.pool);
     const stored = (this.evaluationState ?? this.staged).sources[source.key]?.resources?.[id];
     if (stored !== undefined) return stored;
+    return this.initialValue(source, id);
+  }
+
+  /** A declared resource's initial value, clamped to its maximum. */
+  initialValue(source: RuntimeSource, id: string): number {
+    const declaration = declarationsOf(source.automation).resources.get(id);
+    if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no resource "${id}"`);
     const frame = { ...this.sourceFrame(source), declared: { ...declarationsOf(source.automation), resources: new Map() } };
     const path = `${declaration.path}/initial`;
     return this.guarded(`${source.key}/${id}`, frame, path, () => {
@@ -733,6 +791,7 @@ class Execution {
     }
     if (handle.actor !== this.ctx.actor)
       this.fail(frame, path, 'resource', 'Source-local resources of another actor cannot be changed by this workflow');
+    if ('pool' in target) return { ...this.at(frame, path, () => this.poolByKey(target.pool)), marks: false };
     const source = this.sourceOf(frame, target.source, path);
     return this.at(frame, path, () => ({ current: this.resourceValue(source, target.resource),
       max: this.resourceMax(source, target.resource), marks: false, source }));
@@ -758,7 +817,8 @@ class Execution {
         tracks.hp.marked = Math.min(tracks.hp.max, tracks.hp.marked + Math.max(0, value - permanent.marked));
         permanent.marked = value;
       } else tracks[target.track].marked = value;
-    } else this.writeSlot(source!, frame, path, 'resources', target.resource, value);
+    } else if ('pool' in target) (this.staged.pools ??= {})[target.pool] = value;
+    else this.writeSlot(source!, frame, path, 'resources', target.resource, value);
   }
 
   private amount(frame: Frame, value: NumberValue, path: string): number {
@@ -1639,6 +1699,31 @@ function touchesStats(steps: readonly Step[], stats: ReadonlySet<string>, templa
  * same rule are skipped unevaluated, so a stat read inside an unrelated rule cannot form a dependency cycle.
  * The caller's state is read directly and never changed; failures are returned as diagnostics.
  */
+/**
+ * The initial value of every shared pool that an active source of `ctx.sources` defines and `ctx.state.pools` does not
+ * hold, by pool key; a value that cannot be evaluated maps to its failure message. Used to store initial values where v1
+ * reads them (see `materializeSharedPools` in dispatch.ts).
+ */
+export function sharedPoolInitials(ctx: RuntimeContext): Map<string, number | string> {
+  const sources = Object.values(ctx.sources ?? {});
+  const exec = new Execution({ ...ctx, interactions: undefined }, false);
+  const out = new Map<string, number | string>();
+  for (const source of sources) {
+    if (source.inactive) continue;
+    for (const { pool } of poolDeclarations(source.automation).shared) {
+      const key = `${source.poolScope ?? ''}${pool}`;
+      if (out.has(key) || ctx.state.pools?.[key] !== undefined) continue;
+      const definition = poolDefinitionByKey(sources, key)!;
+      try { out.set(key, exec.initialValue(definition.source, definition.resource)); }
+      catch (error) {
+        if (!(error instanceof RuntimeFailure) && !(error instanceof EvaluationError)) throw error;
+        out.set(key, error.message);
+      }
+    }
+  }
+  return out;
+}
+
 export function collectPassiveStats(ctx: RuntimeContext, sources: readonly RuntimeSource[], stats: readonly string[]):
   { operations: Operation[]; diagnostics: RuntimeDiagnostic[] } {
   const operations: Operation[] = [];

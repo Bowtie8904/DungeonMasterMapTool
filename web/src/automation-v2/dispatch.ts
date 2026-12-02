@@ -4,12 +4,13 @@
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
 
 import { automationMigrationProblems, readAutomationState, sourceInstances, type SourceInstance } from '../daggerheart/automation-state';
+import { activeCardSources } from '../daggerheart/copycat';
 import { tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
-import { activeWeapons, derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
+import { activeWeapons, automationSources, derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
 import { automationKind } from './catalog';
 import { CatalogValidationError } from './diagnostics';
 import type { ActorSnapshot, RollContextData } from './evaluate';
-import { availableActions, collectPassiveRollModifiers, collectPassiveStats, isPassiveRollModifier, poolDeclarations, runRule, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
+import { availableActions, collectPassiveRollModifiers, collectPassiveStats, isPassiveRollModifier, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
   type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { CATEGORIES, TRAITS, type Automation, type Category, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
@@ -101,6 +102,7 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
           message: 'This v2 source has no instance ID yet; sync the sheet automation state before running it' });
     });
   const stateProblem = c.automationState !== undefined && !readAutomationState(c);
+  const active = activeAutomations(c);
   const migration = new Map<string, string>();
   for (const problem of automationMigrationProblems(c)) if (!migration.has(problem.source)) migration.set(problem.source, problem.message);
   for (const instance of sourceInstances(c)) {
@@ -125,34 +127,59 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
     const id = typeof row?.catalog?.id === 'string' && row.catalog.id ? row.catalog.id : instance.name;
     sources.push({ key: instance.key, kind: instance.kind, id, name: instance.name, category,
       automation: instance.automation as Automation, inventory: category === 'items' || category === 'consumables',
-      ...effectParams(instance.effect), ...instance.prefix && { poolScope: instance.prefix } });
+      ...effectParams(instance.effect), ...instance.prefix && { poolScope: instance.prefix },
+      ...!active.has(instance.automation) && { inactive: true } });
   }
-  return { sources: withoutSharedPoolConflicts(sources, problems), problems };
+  return { sources, problems };
 }
 
 /**
- * Removes every source that shares a pool another source of the same pool namespace also shares, with a problem for
- * each: two owners would hold two values of what v1 kept as one, and no rule picks one of them.
+ * The automation objects of the sheet's active sources, as v1's `resourceDefinitions` reads them: equipped armor and
+ * weapons, features (with companion training and effect features), heritage, loadout cards with their spells and an
+ * available borrowed card, items with quantity, and active effects.
  */
-function withoutSharedPoolConflicts(sources: RuntimeSource[], problems: SourceProblem[]): RuntimeSource[] {
-  const owners = new Map<string, RuntimeSource[]>();
-  for (const source of sources)
-    for (const pool of poolDeclarations(source.automation).shared) {
-      const key = JSON.stringify([source.poolScope ?? '', pool]);
-      const list = owners.get(key) ?? [];
-      if (!list.includes(source)) list.push(source);
-      owners.set(key, list);
-    }
-  const conflicted = new Map<RuntimeSource, string>();
-  for (const [key, list] of owners) {
-    if (list.length < 2) continue;
-    const pool = (JSON.parse(key) as [string, string])[1];
-    for (const source of list) if (!conflicted.has(source))
-      conflicted.set(source, `Shares the pool "${pool}", which ${list.filter(other => other !== source).map(other => `"${other.name}"`)
-        .join(', ')} also ${list.length > 2 ? 'share' : 'shares'}; only one active source may share a pool, so none of them can run`);
-  }
-  for (const [source, message] of conflicted) problems.push({ source: source.key, name: source.name, message });
-  return sources.filter(source => !conflicted.has(source));
+function activeAutomations(c: CharacterSheet): Set<unknown> {
+  const out = new Set<unknown>(automationSources(c));
+  for (const source of activeCardSources(c)) out.add(source.auto);
+  for (const effect of c.effects) out.add((effect as { automation?: unknown }).automation);
+  out.delete(undefined);
+  return out;
+}
+
+/** The sheet's shared pool values (its character-level `resources` map) that the runtime can read: finite numbers only. */
+function poolValues(c: CharacterSheet): Record<string, number> {
+  const out: Record<string, number> = {};
+  const saved: unknown = c.resources;
+  if (saved && typeof saved === 'object' && !Array.isArray(saved))
+    for (const [key, value] of Object.entries(saved)) if (typeof value === 'number' && Number.isFinite(value)) out[key] = value;
+  return out;
+}
+
+/**
+ * Writes a completed run's staged shared pool values back to the sheet's character-level `resources` map, which v1
+ * reads too (task N1). A commit applies this together with the staged source records.
+ */
+export function applyPoolValues(c: CharacterSheet, pools: Readonly<Record<string, number>> | undefined): void {
+  if (!pools || !Object.keys(pools).length) return;
+  c.resources = { ...c.resources, ...pools };
+}
+
+let materializing = false;
+
+/**
+ * Stores the initial value of every shared pool that an active v2 source defines and the sheet does not hold yet, as
+ * v1's `syncResources` stores its resources' initial values, so v1 readers (`@<pool>`, `requiresResource`...) see the
+ * value v2 reads. A pool whose initial value cannot be evaluated is left absent; v2 runs report it.
+ */
+export function materializeSharedPools(c: CharacterSheet): void {
+  if (materializing) return;
+  const all = sheetSources(c);
+  if (!all.sources.some(source => poolDeclarations(source.automation).shared.length)) return;
+  materializing = true;
+  try {
+    const ctx = contextFor(c, lazyActor(c, 'self'), { sources: all.sources }, false);
+    for (const [key, value] of sharedPoolInitials(ctx)) if (typeof value === 'number') (c.resources ??= {})[key] = value;
+  } finally { materializing = false; }
 }
 
 const traitValues = (pick: (name: TraitName) => number) =>
@@ -193,6 +220,12 @@ function lazyActor(c: CharacterSheet, id: string): ActorSnapshot {
   }));
 }
 
+/** An optional saved count: absent or null is 0; any other non-number is unusable (undefined). */
+function savedCount(value: unknown): number | undefined {
+  if (value === undefined || value === null) return 0;
+  return typeof value === 'number' ? value : undefined;
+}
+
 function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stats']): ActorSnapshot {
   const spellcast = c.traits.find(trait => trait.spellcast)?.name;
   const base = (name: TraitName) => c.traits.find(trait => trait.name === name)?.mod ?? 0;
@@ -209,9 +242,10 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
       stress: { marked: c.stress.on, max: c.stress.slots },
       armor: { marked: c.armorTrack.on, max: c.armorTrack.slots },
       hope: { current: c.hope.on, max: c.hope.slots },
-      // Ownerless core pools (task N1); absent saved values read as 0, as everywhere in the sheet code.
-      scars: { marked: c.scars ?? 0, max: c.hope.total },
-      permanentHp: { marked: c.permanentHp ?? 0, max: c.hp.slots },
+      // Ownerless core pools (task N1); absent saved values read as 0, as everywhere in the sheet code. A saved value
+      // that is not a number leaves the track out, so reading it fails visibly (as on the host).
+      ...savedCount(c.scars) !== undefined && { scars: { marked: savedCount(c.scars)!, max: c.hope.total } },
+      ...savedCount(c.permanentHp) !== undefined && { permanentHp: { marked: savedCount(c.permanentHp)!, max: c.hp.slots } },
     },
     effects: c.effects.map(effect => {
       const key = (effect as { key?: unknown }).key;
@@ -250,6 +284,7 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
     fear: options.fear ?? { value: 0, max: 12 },
     sources: (() => { const sources = readAutomationState(c)?.sources ?? {}; return copyState ? structuredClone(sources) : sources; })(),
     quantities,
+    pools: poolValues(c),
   };
   const cards = () => [...c.loadout, ...c.vault];
   return {

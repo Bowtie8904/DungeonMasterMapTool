@@ -37,10 +37,11 @@ export class ActorRef { constructor(readonly id: string) { Object.freeze(this); 
 export class EntityRef { constructor(readonly source: string, readonly id: string) { Object.freeze(this); } }
 /** `holder` is an actor ID or `entity:<source key>/<entity ID>`. */
 export class EffectRef { constructor(readonly holder: string, readonly id: string, readonly key: string) { Object.freeze(this); } }
-export type ResourceTarget = { track: Track } | { source: string; resource: string };
+/** A core track, a source-local resource, or a shared pool by its pool key (task N1, see `resolvePool`). */
+export type ResourceTarget = { track: Track } | { source: string; resource: string } | { pool: string };
 export class ResourceHandle {
   constructor(readonly actor: string, readonly target: Readonly<ResourceTarget>) { Object.freeze(this); }
-  get id(): string { return 'track' in this.target ? this.target.track : this.target.resource; }
+  get id(): string { return 'track' in this.target ? this.target.track : 'pool' in this.target ? this.target.pool : this.target.resource; }
 }
 export class RollRef { constructor(readonly id: string, readonly data: Readonly<RollData>) { Object.freeze(this); } }
 export class Optional {
@@ -203,6 +204,7 @@ export function equal(left: RuntimeValue, right: RuntimeValue): boolean {
     if (!(right instanceof ResourceHandle)) return mismatch(left, right);
     const a = left.target, b = right.target;
     return left.actor === right.actor && ('track' in a ? 'track' in b && a.track === b.track
+      : 'pool' in a ? 'pool' in b && a.pool === b.pool
       : 'source' in b && a.source === b.source && a.resource === b.resource);
   }
   throw new EvaluationError('type', `Equality requires scalar values or identity handles, not ${describe(left)}`);
