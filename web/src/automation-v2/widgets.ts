@@ -52,7 +52,23 @@ export function modeField(view: ModeView): HTMLElement {
  * value clears an optional state; anything else that is not a whole number shows an error and changes nothing.
  * `edit` commits the change and returns an error message when it failed.
  */
-export function stateField(view: StateFieldView, edit: (view: StateFieldView, value: number | undefined) => Promise<string | undefined>): HTMLElement[] {
+export function stateField(view: StateFieldView, edit: (view: StateFieldView, value: number | string | undefined) => Promise<string | undefined>): HTMLElement[] {
+  // Task I3: a set-once field that holds a value shows it read-only, as v1's "Element: Fire" line.
+  if (view.once && view.value !== undefined) return [el('p', { class: 'muted state-field' }, `${view.label}: ${view.value}`)];
+  if (view.options) {
+    // Task I3: a choice field (an enum state), shaped like v1's element select: a blank prompt, then the values.
+    const select = el('select', { class: 'state-field-input', ariaLabel: view.label },
+      el('option', { value: '' }, `Choose your ${view.label.toLowerCase()}`), ...view.options.map(option => el('option', { value: option }, option)));
+    select.value = typeof view.value === 'string' ? view.value : '';
+    const error = el('span', { class: 'error', role: 'alert' });
+    select.addEventListener('change', async () => {
+      // The blank prompt changes nothing, as v1's select.
+      if (!select.value) return;
+      error.textContent = '';
+      error.textContent = await edit(view, select.value) ?? '';
+    });
+    return [el('label', { class: 'row state-field' }, view.label, select), error];
+  }
   const input = el('input', { type: 'number', class: 'state-field-input', step: '1', value: view.value === undefined ? '' : String(view.value),
     ariaLabel: view.label });
   const error = el('span', { class: 'error', role: 'alert' });
@@ -93,7 +109,7 @@ export function actionButton(view: ActionView, run: (view: ActionView) => Promis
  */
 export function sourceRow(view: SourceView, label: string, run: (view: ActionView) => Promise<void>,
   row: HTMLElement = el('div', { class: 'row actions' }), part: 'all' | 'actions' | 'resources' = 'all',
-  editState?: (view: StateFieldView, value: number | undefined) => Promise<string | undefined>, adjust?: ResourceAdjust): HTMLElement | null {
+  editState?: (view: StateFieldView, value: number | string | undefined) => Promise<string | undefined>, adjust?: ResourceAdjust): HTMLElement | null {
   const { layout } = view;
   const resources = part === 'actions' ? [] : view.resources;
   const field = (resource: ResourceView) => resourceField(resource, adjust);

@@ -249,7 +249,7 @@ class SourceConverter {
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
       'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'actionBenefits', 'usesOverrides',
-      'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect']);
+      'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -278,6 +278,25 @@ class SourceConverter {
       result.rules.push({ id: 'banish-difficulty', trigger: { type: 'passive' },
         steps: [{ type: 'state', id: 'banishDifficulty', valueType: 'number', optional: true }] });
       result.presentation = { ...result.presentation, stateFields: [{ state: 'banishDifficulty', label: 'Banish difficulty' }] };
+    }
+    if (input.elementChoice !== undefined) {
+      // Task I3: v1 `elementChoice` (Elementalist) is a required creation choice persisted as the sheet's `element`, which an
+      // existing sheet without a choice can set once on the feature (view.ts). It becomes the optional enum state `element` (the
+      // reserved legacy slot of the sheet's `element`, task B, which seeds it), a set-once choice field, and the creation wizard
+      // reads its values (`stateChoices`, mancer.ts and rules.ts).
+      const at = `${path}/elementChoice`;
+      if (this.category !== undefined && this.category !== 'classes')
+        reject(at, 'v1-ambiguous', 'v1 offers the element choice only for a class or subclass feature; remove elementChoice');
+      const elements = array(input.elementChoice, at).map((value, i) => identifier(value, `${at}/${i}`));
+      if (!elements.length) reject(at, 'v1-shape', 'elementChoice needs at least one element');
+      if (elements.length > 256) reject(at, 'v1-bounds', 'elementChoice offers at most 256 elements');
+      elements.forEach((element, i) => {
+        if (elements.indexOf(element) !== i) reject(`${at}/${i}`, 'v1-ambiguous', `Element "${element}" is listed twice`);
+      });
+      result.rules.push({ id: 'element-choice', trigger: { type: 'passive' },
+        steps: [{ type: 'state', id: 'element', valueType: { enum: elements }, optional: true }] });
+      result.presentation = { ...result.presentation,
+        stateFields: [...result.presentation?.stateFields ?? [], { state: 'element', label: 'Element', once: true }] };
     }
     if (input.manual !== undefined)
       result.notes =array(input.manual, `${path}/manual`).map((note, i) => text(note, `${path}/manual/${i}`, true));
@@ -1015,11 +1034,12 @@ class SourceConverter {
       reject(pointer(path, field), 'v1-unsupported', `${field} is set by the host on a DM effect it creates; v1 refuses a sheet that applies one, so remove it`);
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
-      'blocksMovement', 'surgeResource', ...LIFECYCLE_FIELDS]);
+      'blocksMovement', 'surgeResource', 'group', ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
       stacking: this.stacking(input, path) };
+    if (input.group !== undefined) effect.group = this.effectGroup(input.group, `${path}/group`);
     if (input.text !== undefined) effect.text = text(input.text, `${path}/text`, true);
     const automation: LegacyObject = {};
     // Task G3a: effect-owned resources share the character pool of their ID, as every v1 resource does.
@@ -1149,6 +1169,17 @@ class SourceConverter {
     const remove: Rule = { id: `${id}-exit`, trigger: { type: 'watch', condition: gone, edge: 'exit' },
       steps: [{ type: 'removeEffect', key: effect.key, fromSource: true }] };
     return [apply, remove];
+  }
+
+  /**
+   * Task I3: v1 `EffectDef.group`. The browser's `addEffect` first removes every effect of the same group that is not DM-managed,
+   * whatever its name or source, which v2's `Effect.group` does. v1's host applies an action's effect steps (`applyFeatureSteps`)
+   * without reading the group, so a grouped effect a host-run action applies is not converted.
+   */
+  private effectGroup(value: unknown, path: string): string {
+    if (this.hostRun)
+      reject(path, 'v1-host-stacking', "v1's host applies an effect step without its group, which v2 always honors; a host-run action's grouped effect is not converted");
+    return identifier(value, path);
   }
 
   /**

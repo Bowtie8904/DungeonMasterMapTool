@@ -405,8 +405,14 @@ final class AutomationValidator {
             String state = text(stateFields.get(i), "state");
             ValueType type = declared.states.get(state);
             if (type == null) throw reject(at, "reference", "Undeclared state \"" + state + "\"");
-            if (!NUMBER.equals(type instanceof ValueType.OptionalType optional ? optional.inner() : type))
-                throw reject(at, "state", "State field \"" + state + "\" must be a number state");
+            boolean optional = type instanceof ValueType.OptionalType;
+            ValueType inner = type instanceof ValueType.OptionalType o ? o.inner() : type;
+            // Task I3: an enum state is a choice field; `once` needs an optional state.
+            if (!NUMBER.equals(inner) && !(inner instanceof ValueType.EnumType))
+                throw reject(at, "state", "State field \"" + state + "\" must be a number or enum state");
+            if (stateFields.get(i).has("once") && !optional)
+                throw reject(path + "/presentation/stateFields/" + i + "/once", "state",
+                        "State field \"" + state + "\" can only be set once when its state is optional");
             if (!fields.add(state)) throw reject(at, "duplicate", "Duplicate state field \"" + state + "\"");
         }
         Set<String> stats = new HashSet<>();

@@ -2801,6 +2801,43 @@
      ]
     }
    },
+   "sorcerer-elemental-origin-foundation": {
+    "/features/name=Elementalist/automation": {
+     "elementChoice": [
+      "Air",
+      "Earth",
+      "Fire",
+      "Lightning",
+      "Water"
+     ],
+     "rollOptions": [
+      {
+       "id": "elemental-action",
+       "label": "Elemental aid: action",
+       "roll": "action",
+       "value": 2,
+       "cost": {
+        "hope": 1
+       },
+       "texts": {
+        "option": "Shape your element to help an action"
+       }
+      },
+      {
+       "id": "elemental-damage",
+       "label": "Elemental aid: damage",
+       "roll": "damage",
+       "value": 3,
+       "cost": {
+        "hope": 1
+       },
+       "texts": {
+        "option": "Shape your element to add damage"
+       }
+      }
+     ]
+    }
+   },
    "sorcerer-elemental-origin-specialization": {
     "/features/name=Natural Evasion/automation": {
      "actions": [

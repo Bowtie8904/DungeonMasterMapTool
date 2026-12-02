@@ -321,13 +321,13 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
         await refresh();
       }));
     if (!filled) row.replaceChildren();
-    if (opts.readOnly?.()) row.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input').forEach(control => { control.disabled = true; });
+    if (opts.readOnly?.()) row.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button, input, select').forEach(control => { control.disabled = true; });
     if (!message.hidden) row.append(message);
     row.hidden = !filled && message.hidden;
   };
   const refresh = () => fill().catch((error: Error) => show(`Automation v2 actions are unavailable: ${error.message}`));
   // A state field edit (task N2) commits a one-step setState rule through the same commit path as an action.
-  const editState = async (field: StateFieldView, value: number | undefined): Promise<string | undefined> => {
+  const editState = async (field: StateFieldView, value: number | string | undefined): Promise<string | undefined> => {
     if (opts.readOnly?.()) return undefined;
     const all = sheetSources(c).sources;
     const current = all.find(item => item.key === initial.key);

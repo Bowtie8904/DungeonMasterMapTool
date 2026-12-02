@@ -180,6 +180,11 @@ export interface Effect {
   kind: 'buff' | 'debuff';
   duration: Duration;
   stacking: 'stack' | 'replaceSource' | 'replaceKey';
+  /**
+   * Task I3: a named group of mutually exclusive effects. Applying the effect first removes every other effect of the same
+   * group the holder carries (any key or source; DM-managed effects stay), then its `stacking` applies (v1 `EffectDef.group`).
+   */
+  group?: string;
   text?: string;
   bindings?: Record<string, Value>;
   ends?: EffectEnd[];
@@ -221,7 +226,10 @@ export type Step =
    */
   | { type: 'counterMax'; source: string; counter: string; max: number }
   | { type: 'state'; id: string; valueType: StateType; initial?: Value; reset?: Reset;
-      /** A clearable number state (task N2): it may hold no value; it reads as an optional number. initial is then optional. */
+      /**
+       * A clearable number state (task N2): it may hold no value; it reads as an optional number. initial is then optional.
+       * Task I3: string and enum states may be optional too (a choice not made yet, v1 `elementChoice`).
+       */
       optional?: true;
       /** Derived (never saved) upper bound of a number state, shown beside its value. */
       max?: NumberValue }
@@ -353,8 +361,12 @@ export interface AutomationPresentation {
   effectCounters?: { label: string; effect: string; cardOnly?: boolean }[];
   /** `card`: resources show in the sheet header and on the compact source card, not repeated in the action row. */
   resourceLayout?: 'card';
-  /** Editable number fields of declared number states on the source row (task N2); blank clears an optional state. */
-  stateFields?: { state: string; label: string }[];
+  /**
+   * Editable number fields of declared number states on the source row (task N2); blank clears an optional state. Task I3: an
+   * enum state is a choice field (a select of its values); `once` (optional states only) shows the field read-only once it holds
+   * a value, as v1's set-once choices.
+   */
+  stateFields?: { state: string; label: string; once?: true }[];
 }
 
 export interface Automation {

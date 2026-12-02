@@ -290,6 +290,7 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
       const key = (effect as { key?: unknown }).key;
       return { id: effect.id, key: typeof key === 'string' && key ? key : effect.name,
         ...effect.dmManaged && { protected: true },
+        ...typeof effect.group === 'string' && effect.group && { group: effect.group },
         ...(typeof effect.sourceKey === 'string' ? { source: effect.sourceKey }
           : effect.source !== undefined ? { source: effect.source } : {}) };
     }),
