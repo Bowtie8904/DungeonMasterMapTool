@@ -19,9 +19,9 @@ import java.util.regex.Pattern;
  * {@code sourceStats}' v1 part ({@code namedSources}, {@code modifierActive}, {@code modifierValue}, {@code evalValue}),
  * {@code traitTotal} and {@code unarmoredBase}, plus the v2 passive fold ({@link PassiveStatFold}) of the same session.
  *
- * <p>The host computes Evasion, Armor Score and the damage thresholds only through this class (they had no host value
- * before R2, so nothing changes for existing v1 characters). Proficiency, trait and loadout totals still use the host's
- * pre-R2 v1 rules in {@link CharacterSheetRules} until the user approves the separate v1 fold fix.
+ * <p>{@link CharacterSheetRules} computes every host total through this class: Evasion, Armor Score and the damage
+ * thresholds (new in R2), and since R2's v1 fold fix also the trait, Spellcast, Proficiency and loadout totals, which used
+ * the host's own divergent v1 rules before.
  *
  * <p>JavaScript coercions of malformed saved values (a string number, {@code null}) follow the browser where it computes a
  * number; where the browser would throw (a non-string truthy {@code value}) the host reads 0. A v1 modifier whose value

@@ -3888,7 +3888,7 @@ public final class OnlineSessionServer {
                         || input.path("deathrun").path("count").asInt() != run.path("counter").path("value").asInt())
                     throw new IllegalArgumentException("Deathrun changed. Reopen its damage window.");
                 int proficiency = run.has("deathrunRoll") ? run.path("deathrunRemaining").size() - 1
-                        : CharacterSheetRules.proficiencyTotal(sheet, campaign) + 1 - run.path("counter").path("value").asInt();
+                        : CharacterSheetRules.deathrunProficiency(sheet, campaign) + 1 - run.path("counter").path("value").asInt();
                 if (proficiency <= 0) throw new IllegalArgumentException("Deathrun is exhausted. End Run before rolling damage.");
                 if (!run.has("deathrunRoll")) BoneValorRules.validateWeaponDice(input, weapon, proficiency, sheet,
                         HostWeaponRules.v2DamagePools(weapon, weaponFold(sheet)));
@@ -3984,7 +3984,7 @@ public final class OnlineSessionServer {
         }
         ObjectNode deathrunSheet = run != null && !run.has("deathrunRoll") ? sheet.deepCopy() : null;
         int deathrunProficiency = deathrunSheet == null ? 0
-                : CharacterSheetRules.proficiencyTotal(sheet, campaign) + 1 - run.path("counter").path("value").asInt();
+                : CharacterSheetRules.deathrunProficiency(sheet, campaign) + 1 - run.path("counter").path("value").asInt();
         roll.put("ref", ref).put("source", input.path("source").asText());
         if (actionDefinition != null && actionDefinition.has("castTokens"))
             roll.putObject("spentTokens").put("key", actionKey).put("amount", actionDefinition.path("selectedAmount").asInt());

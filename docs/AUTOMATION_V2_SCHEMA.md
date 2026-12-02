@@ -1288,12 +1288,15 @@ browser's v1 rules: `namedSources`, `modifierActive`, `modifierValue`, `evalValu
 value before, so v2 modifiers can read them; `host-stat-parity.json` pins them (`derived`) for every case. A source
 that cannot be evaluated contributes nothing to totals other modifiers read, as in the browser, but a total the
 server requests (or the save check's capacity, when it is exceeded) fails with the source's problem instead of
-returning a partial value. The host's v1 rules were not changed by P3 and still differ from the browser's v1 engine
-for some modifier forms (`hopeMin`, `requiresArmor`, `armorFull`, marked HP/Stress values, `min`/`max`, `@hope` and
-`@total_*` values, companion training, disabled source actors, conditional capacity bonuses); a source converted to v2
-matches the browser. The shared fixture `host-stat-parity.json` (v1-only, all-v2 and mixed sheets converted with
-`convert-v1.ts`, plus problem cases) is asserted by `p3-host-stat-parity.test.ts` and `CharacterSheetRulesParityTest`;
-a case's `host` block records the reviewed host outcome where the host differs for one of those reasons.
+returning a partial value. P3 left the host's own v1 rules in place, which differed from the browser's v1 engine for
+some modifier forms (`hopeMin`, `requiresArmor`, `armorFull`, marked HP/Stress values, `min`/`max`, `@hope` and
+`@total_*` values, companion training, disabled source actors, conditional capacity bonuses, a Proficiency floor of 0).
+R2's v1 fold fix replaced them with `BrowserStatRules`, so v1, v2 and mixed totals all equal the browser's: Proficiency is
+`derivedStat(c, 'proficiency')` (at least 1), except Deathrun's `deathrunProficiency` (at least 0), and a trait's
+modifiers count even without a row of that name. The shared fixture `host-stat-parity.json` (v1-only, all-v2 and mixed
+sheets converted with `convert-v1.ts`, plus problem cases) is asserted by `p3-host-stat-parity.test.ts` and
+`CharacterSheetRulesParityTest`; a case's `host` block would record a reviewed host outcome where the host differs, and
+none does.
 
 ### Host automation accessor
 

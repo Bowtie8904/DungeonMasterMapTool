@@ -213,11 +213,9 @@ function browserOutcome(c: CharacterSheet): Outcome {
 function scenarioCase(name: string, s: Scenario, convert: readonly string[]): Omit<Case, 'expect'> {
   const set = new Set(convert);
   const sheet = withV2(v1Sheet(s), set);
-  const divergence = SOURCES.filter(ref => !set.has(ref.id) && ref.hostV1).map(ref => `${ref.id}: ${ref.hostV1}`);
-  if (s.allyDisabled)
-    divergence.push(...DISABLED_DIVERGENT.filter(id => !set.has(id)).map(id => `${id}: v1 host reads ignore disabled source actors`));
-  return { name, fear: s.fear, disabledActors: s.allyDisabled ? ['ally'] : [], v2: [...convert], sheet,
-    ...divergence.length && { hostV1Divergence: divergence } };
+  // Task R2's v1 fold fix: the host reads v1 modifiers with the browser's rules, so no case has a host v1 divergence any
+  // more (the `hostV1` notes above name what the fix changed, for the record).
+  return { name, fear: s.fear, disabledActors: s.allyDisabled ? ['ally'] : [], v2: [...convert], sheet };
 }
 
 const SCENARIOS: Array<[string, Scenario]> = [

@@ -562,15 +562,6 @@
         },
         "nextInstanceId": 15
       },
-      "hostV1Divergence": [
-        "hope: hopeMin and requiresArmor gates",
-        "formula: @total_* values and min/max",
-        "card: conditional loadoutMax in the capacity check",
-        "weapon: traitValue min/max",
-        "item: marked HP/Stress values",
-        "training: companion training features",
-        "rage: armorFull gate"
-      ],
       "expect": {
         "traits": {
           "Agility": 2,
@@ -590,20 +581,6 @@
           "majorThreshold": 11,
           "severeThreshold": 19
         }
-      },
-      "host": {
-        "traits": {
-          "Agility": 3,
-          "Strength": 3,
-          "Finesse": 2,
-          "Instinct": 1,
-          "Presence": 2,
-          "Knowledge": 1
-        },
-        "spellcast": 1,
-        "proficiency": 5,
-        "loadoutMax": 8,
-        "problems": {}
       }
     },
     {
@@ -3016,15 +2993,6 @@
         },
         "nextInstanceId": 15
       },
-      "hostV1Divergence": [
-        "hope: hopeMin and requiresArmor gates",
-        "formula: @total_* values and min/max",
-        "card: conditional loadoutMax in the capacity check",
-        "weapon: traitValue min/max",
-        "item: marked HP/Stress values",
-        "training: companion training features",
-        "rage: armorFull gate"
-      ],
       "expect": {
         "traits": {
           "Agility": 2,
@@ -3044,20 +3012,6 @@
           "majorThreshold": 11,
           "severeThreshold": 19
         }
-      },
-      "host": {
-        "traits": {
-          "Agility": 3,
-          "Strength": 3,
-          "Finesse": 2,
-          "Instinct": 1,
-          "Presence": 2,
-          "Knowledge": 1
-        },
-        "spellcast": 1,
-        "proficiency": 5,
-        "loadoutMax": 8,
-        "problems": {}
       }
     },
     {
@@ -3779,11 +3733,6 @@
         },
         "nextInstanceId": 15
       },
-      "hostV1Divergence": [
-        "hope: hopeMin and requiresArmor gates",
-        "item: marked HP/Stress values",
-        "training: companion training features"
-      ],
       "expect": {
         "traits": {
           "Agility": 2,
@@ -3803,20 +3752,6 @@
           "majorThreshold": 11,
           "severeThreshold": 19
         }
-      },
-      "host": {
-        "traits": {
-          "Agility": 3,
-          "Strength": 3,
-          "Finesse": 2,
-          "Instinct": 2,
-          "Presence": 3,
-          "Knowledge": 1
-        },
-        "spellcast": 1,
-        "proficiency": 5,
-        "loadoutMax": 8,
-        "problems": {}
       }
     },
     {
@@ -4411,15 +4346,6 @@
         },
         "nextInstanceId": 16
       },
-      "hostV1Divergence": [
-        "hope: hopeMin and requiresArmor gates",
-        "formula: @total_* values and min/max",
-        "card: conditional loadoutMax in the capacity check",
-        "weapon: traitValue min/max",
-        "item: marked HP/Stress values",
-        "training: companion training features",
-        "rage: armorFull gate"
-      ],
       "expect": {
         "traits": {
           "Agility": 4,
@@ -4439,20 +4365,6 @@
           "majorThreshold": 17,
           "severeThreshold": 23
         }
-      },
-      "host": {
-        "traits": {
-          "Agility": 4,
-          "Strength": 8,
-          "Finesse": 4,
-          "Instinct": 3,
-          "Presence": 3,
-          "Knowledge": 2
-        },
-        "spellcast": 2,
-        "proficiency": 8,
-        "loadoutMax": 9,
-        "problems": {}
       }
     },
     {
@@ -7024,15 +6936,6 @@
         },
         "nextInstanceId": 16
       },
-      "hostV1Divergence": [
-        "hope: hopeMin and requiresArmor gates",
-        "formula: @total_* values and min/max",
-        "card: conditional loadoutMax in the capacity check",
-        "weapon: traitValue min/max",
-        "item: marked HP/Stress values",
-        "training: companion training features",
-        "rage: armorFull gate"
-      ],
       "expect": {
         "traits": {
           "Agility": 4,
@@ -7052,20 +6955,6 @@
           "majorThreshold": 17,
           "severeThreshold": 23
         }
-      },
-      "host": {
-        "traits": {
-          "Agility": 4,
-          "Strength": 8,
-          "Finesse": 4,
-          "Instinct": 3,
-          "Presence": 3,
-          "Knowledge": 2
-        },
-        "spellcast": 2,
-        "proficiency": 8,
-        "loadoutMax": 9,
-        "problems": {}
       }
     },
     {
@@ -7851,11 +7740,6 @@
         },
         "nextInstanceId": 16
       },
-      "hostV1Divergence": [
-        "hope: hopeMin and requiresArmor gates",
-        "item: marked HP/Stress values",
-        "training: companion training features"
-      ],
       "expect": {
         "traits": {
           "Agility": 4,
@@ -7875,20 +7759,6 @@
           "majorThreshold": 17,
           "severeThreshold": 23
         }
-      },
-      "host": {
-        "traits": {
-          "Agility": 4,
-          "Strength": 8,
-          "Finesse": 4,
-          "Instinct": 5,
-          "Presence": 5,
-          "Knowledge": 2
-        },
-        "spellcast": 2,
-        "proficiency": 7,
-        "loadoutMax": 10,
-        "problems": {}
       }
     },
     {
@@ -8481,15 +8351,6 @@
         },
         "nextInstanceId": 17
       },
-      "hostV1Divergence": [
-        "hope: hopeMin and requiresArmor gates",
-        "formula: @total_* values and min/max",
-        "card: conditional loadoutMax in the capacity check",
-        "weapon: traitValue min/max",
-        "item: marked HP/Stress values",
-        "training: companion training features",
-        "rage: armorFull gate"
-      ],
       "expect": {
         "traits": {
           "Agility": 4,
@@ -8509,20 +8370,6 @@
           "majorThreshold": 25,
           "severeThreshold": 28
         }
-      },
-      "host": {
-        "traits": {
-          "Agility": 5,
-          "Strength": 10,
-          "Finesse": 5,
-          "Instinct": 5,
-          "Presence": 3,
-          "Knowledge": 2
-        },
-        "spellcast": 2,
-        "proficiency": 10,
-        "loadoutMax": 7,
-        "problems": {}
       }
     },
     {
@@ -11048,15 +10895,6 @@
         },
         "nextInstanceId": 17
       },
-      "hostV1Divergence": [
-        "hope: hopeMin and requiresArmor gates",
-        "formula: @total_* values and min/max",
-        "card: conditional loadoutMax in the capacity check",
-        "weapon: traitValue min/max",
-        "item: marked HP/Stress values",
-        "training: companion training features",
-        "rage: armorFull gate"
-      ],
       "expect": {
         "traits": {
           "Agility": 4,
@@ -11076,20 +10914,6 @@
           "majorThreshold": 25,
           "severeThreshold": 28
         }
-      },
-      "host": {
-        "traits": {
-          "Agility": 5,
-          "Strength": 10,
-          "Finesse": 5,
-          "Instinct": 5,
-          "Presence": 3,
-          "Knowledge": 2
-        },
-        "spellcast": 2,
-        "proficiency": 10,
-        "loadoutMax": 7,
-        "problems": {}
       }
     },
     {
@@ -11873,11 +11697,6 @@
         },
         "nextInstanceId": 17
       },
-      "hostV1Divergence": [
-        "hope: hopeMin and requiresArmor gates",
-        "item: marked HP/Stress values",
-        "training: companion training features"
-      ],
       "expect": {
         "traits": {
           "Agility": 4,
@@ -11897,20 +11716,6 @@
           "majorThreshold": 25,
           "severeThreshold": 28
         }
-      },
-      "host": {
-        "traits": {
-          "Agility": 4,
-          "Strength": 9,
-          "Finesse": 4,
-          "Instinct": 6,
-          "Presence": 3,
-          "Knowledge": 1
-        },
-        "spellcast": 1,
-        "proficiency": 9,
-        "loadoutMax": 8,
-        "problems": {}
       }
     },
     {
@@ -12516,17 +12321,6 @@
         },
         "nextInstanceId": 17
       },
-      "hostV1Divergence": [
-        "hope: hopeMin and requiresArmor gates",
-        "formula: @total_* values and min/max",
-        "card: conditional loadoutMax in the capacity check",
-        "weapon: traitValue min/max",
-        "item: marked HP/Stress values",
-        "training: companion training features",
-        "rage: armorFull gate",
-        "blessed: v1 host reads ignore disabled source actors",
-        "borrowed: v1 host reads ignore disabled source actors"
-      ],
       "expect": {
         "traits": {
           "Agility": 3,
@@ -12546,20 +12340,6 @@
           "majorThreshold": 17,
           "severeThreshold": 24
         }
-      },
-      "host": {
-        "traits": {
-          "Agility": 4,
-          "Strength": 9,
-          "Finesse": 4,
-          "Instinct": 2,
-          "Presence": 3,
-          "Knowledge": 2
-        },
-        "spellcast": 2,
-        "proficiency": 9,
-        "loadoutMax": 10,
-        "problems": {}
       }
     },
     {
@@ -15164,17 +14944,6 @@
         },
         "nextInstanceId": 17
       },
-      "hostV1Divergence": [
-        "hope: hopeMin and requiresArmor gates",
-        "formula: @total_* values and min/max",
-        "card: conditional loadoutMax in the capacity check",
-        "weapon: traitValue min/max",
-        "item: marked HP/Stress values",
-        "training: companion training features",
-        "rage: armorFull gate",
-        "blessed: v1 host reads ignore disabled source actors",
-        "borrowed: v1 host reads ignore disabled source actors"
-      ],
       "expect": {
         "traits": {
           "Agility": 3,
@@ -15194,20 +14963,6 @@
           "majorThreshold": 17,
           "severeThreshold": 24
         }
-      },
-      "host": {
-        "traits": {
-          "Agility": 4,
-          "Strength": 9,
-          "Finesse": 4,
-          "Instinct": 2,
-          "Presence": 3,
-          "Knowledge": 2
-        },
-        "spellcast": 2,
-        "proficiency": 9,
-        "loadoutMax": 10,
-        "problems": {}
       }
     },
     {
@@ -16004,12 +15759,6 @@
         },
         "nextInstanceId": 17
       },
-      "hostV1Divergence": [
-        "hope: hopeMin and requiresArmor gates",
-        "item: marked HP/Stress values",
-        "training: companion training features",
-        "borrowed: v1 host reads ignore disabled source actors"
-      ],
       "expect": {
         "traits": {
           "Agility": 3,
@@ -16029,20 +15778,6 @@
           "majorThreshold": 17,
           "severeThreshold": 24
         }
-      },
-      "host": {
-        "traits": {
-          "Agility": 4,
-          "Strength": 9,
-          "Finesse": 4,
-          "Instinct": 4,
-          "Presence": 4,
-          "Knowledge": 2
-        },
-        "spellcast": 2,
-        "proficiency": 7,
-        "loadoutMax": 11,
-        "problems": {}
       }
     },
     {
