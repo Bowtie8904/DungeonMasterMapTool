@@ -13,6 +13,7 @@ import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
 import { CANCELLED, runRule, type Operation, type RuntimeSource } from './runtime';
+import { ruleBlocker } from './surfaces';
 import type { Effect, Rule } from './schema';
 
 type Entry = { id: string; name: string; automation?: V1Automation };
@@ -83,7 +84,7 @@ describe('G3e conversion of toggleEffect', () => {
     const [rule] = convertRules(toggle({ steps: [{ op: 'gain', resource: 'hope', amount: 1 }] }));
     expect(stepTypes(rule)).toEqual(['spend', 'branch', 'change']);
     const branch = rule.steps[1] as Extract<Rule['steps'][number], { type: 'branch' }>;
-    expect(branch.condition).toEqual({ expr: 'hasEffect("Retreat")' });
+    expect(branch.condition).toEqual({ expr: 'hasEffect("Retreat", false)' });
     expect(branch.then).toEqual([{ type: 'removeEffect', key: 'Retreat' }]);
     expect(branch.else!.map(step => step.type)).toEqual(['applyEffect']);
     // v1's addEffect replaces a same-named effect, whatever its source.
@@ -260,6 +261,23 @@ describe('G3e toggleEffect parity (Phantom Retreat)', () => {
     expect((c.effects[0] as { text?: string }).text).toBe(card.automation!.actions![0].toggleEffect!.text);
   });
 
+  it('ignores a DM-managed effect of the same name: it is kept and the toggle starts its own, as v1', async () => {
+    const dmEffect = { id: 'dm', name: card.name, kind: 'buff', until: 'manual', dmManaged: true } as unknown as ActiveEffect;
+    const c1 = setup(1);
+    c1.effects.push(structuredClone(dmEffect));
+    const c2 = setup(2);
+    c2.effects.push(structuredClone(dmEffect));
+    const action = card.automation!.actions![0];
+    const kinds = (c: CharacterSheet) => c.effects.map(effect => effect.dmManaged ? 'dm' : 'own');
+    for (const expected of [['dm', 'own'], ['dm']]) {
+      runActionDetailed(c1, `card:${card.name}`, card.automation!, action, card.name);
+      const { result } = await run(c2, source(c2, card.name), 'action-use');
+      expect(result.status).toBe('completed');
+      expect(kinds(c1)).toEqual(expected);
+      expect(kinds(c2)).toEqual(expected);
+    }
+  });
+
   it('does not run out of Hope silently: the action is blocked, as v1', async () => {
     const c = setup(2);
     c.hope.on = 0;
@@ -301,11 +319,31 @@ describe('G3e Fear parity (Dire Strike, Know Thy Enemy, Delerium Grasp, Octarine
     expect(c.stress.on).toBe(stressBefore);
   });
 
-  it('shows the removal as unavailable while there is no Fear', () => {
+  const blocker = async (c: CharacterSheet, name: string, ruleId: string, fear: number, event: Record<string, unknown>) => {
+    const src = source(c, name);
+    const rule = src.automation!.rules.find(item => item.id === ruleId)!;
+    const ctx = sheetContext(c, { sources: sheetSources(c).sources, fear: { value: fear, max: 12 } });
+    return ruleBlocker(ctx, src, rule, event as never);
+  };
+
+  it('shows a Fear removal that costs something as unavailable at 0 Fear, available at 1, and refuses a run at 0', async () => {
     const { card, c } = setup('domain-cards', 'dire-strike');
-    const rule = (v2(card.automation!, 'domain-cards') as unknown as { rules: Rule[] }).rules.find(item => item.id === 'trigger-use')!;
-    expect(rule.steps.map(step => step.type)).toEqual(['spend', 'require', 'changeFear']);
+    expect(await blocker(c, card.name, 'trigger-use', 0, damageEvent(c))).toBe('There is no GM Fear to remove.');
+    expect(await blocker(c, card.name, 'trigger-use', 1, damageEvent(c))).toBeUndefined();
+    const { result } = await run(c, source(c, card.name), 'trigger-use', { fear: 0, event: damageEvent(c) });
+    expect(result.status).toBe('failed');
+    expect(JSON.stringify(result)).toContain('There is no GM Fear to remove.');
     expect(c.hope.on).toBe(4);
+  });
+
+  it('follows the live Fear: a removal without cost is unavailable at 0 Fear and available once the GM gains one', async () => {
+    const c = sheet();
+    c.loadout = [{ name: 'Fear Eater', domain: 'Valor', level: 1, recall: 0, type: 'Ability', text: '',
+      automation: v2({ rollTriggers: [{ id: 'take', label: 'Take', on: 'action', removeFear: 1 }] } as V1Automation, 'domain-cards') } as never];
+    expect(syncAutomationState(c)).toBeUndefined();
+    const event = posted(c, ['action']);
+    expect(await blocker(c, 'Fear Eater', 'trigger-take', 0, event)).toBe('There is no GM Fear to remove.');
+    expect(await blocker(c, 'Fear Eater', 'trigger-take', 1, event)).toBeUndefined();
   });
 
   it.each([['domain-cards', 'delerium-grasp', 'trigger-damage'], ['domain-cards', 'octarine-wall', 'trigger-create']])(

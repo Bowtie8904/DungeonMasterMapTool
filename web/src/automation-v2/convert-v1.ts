@@ -1708,7 +1708,7 @@ class SourceConverter {
     // v1's runAction toggles right after paying the cost: an active non-DM-managed effect of the name ends, otherwise it starts.
     if (kind === 'action' && input.toggleEffect !== undefined) {
       const toggled = this.effect(input.toggleEffect, `${path}/toggleEffect`);
-      actionSteps = [{ type: 'branch', condition: formula(`hasEffect(${JSON.stringify(toggled.key)})`),
+      actionSteps = [{ type: 'branch', condition: formula(`hasEffect(${JSON.stringify(toggled.key)}, false)`),
         then: [{ type: 'removeEffect', key: toggled.key }], else: [{ type: 'applyEffect', effect: toggled }] }, ...actionSteps];
     }
     if (kind === 'trigger' && input.advanceEffect !== undefined) rule.steps.push(...this.advanceEffect(input, path));

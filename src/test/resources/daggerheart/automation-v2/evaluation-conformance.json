@@ -322,6 +322,13 @@
        "text": ""
       }
      ]
+    },
+    {
+     "id": "e4",
+     "name": "Dm Boon",
+     "kind": "buff",
+     "until": "manual",
+     "dmManaged": true
     }
    ],
    "activeWeapons": [
@@ -3471,6 +3478,38 @@
    "name": "hasEffect empty key uses name",
    "expr": "hasEffect(\"Gifted\")",
    "verified": "ts",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffect counts a DM-managed effect by default",
+   "expr": "hasEffect(\"Dm Boon\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffect with includeProtected true counts a DM-managed effect",
+   "expr": "hasEffect(\"Dm Boon\", true)",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffect with includeProtected false ignores a DM-managed effect",
+   "expr": "hasEffect(\"Dm Boon\", false)",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasEffect with includeProtected false still finds a player effect",
+   "expr": "hasEffect(\"Shield\", false)",
+   "verified": "spec",
    "expect": {
     "value": true
    }

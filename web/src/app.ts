@@ -1424,6 +1424,8 @@ export class App {
     setGmFear(s.fear);
     this.setPaused(s.paused);
     if (full || this.store.changed.has('fear')) this.renderFear(s.fear);
+    // Chat cards show a trigger that removes Fear as unavailable while there is none (`gm.fear`); they follow the live Fear.
+    if (this.store.changed.has('fear')) this.scheduleRollActions();
     if (full || this.store.changed.has('countdowns')) renderCountdowns(this.countdownsEl, s.countdowns);
     if (full || this.store.changed.has('dmFog') || this.store.changed.has('fogGrid') || this.store.changed.has('fogMemory')) {
       void this.loadFog(s);

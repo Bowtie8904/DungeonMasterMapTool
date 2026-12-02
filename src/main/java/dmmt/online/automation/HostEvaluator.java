@@ -343,8 +343,8 @@ public final class HostEvaluator {
                     return queries.hasSheetFeature(string(args.get(0)));
                 }
                 case "hasEffect" -> {
-                    arity(node, 1, 1);
-                    return queries.hasEffect(string(args.get(0)));
+                    arity(node, 1, 2);
+                    return queries.hasEffect(string(args.get(0)), args.size() > 1 ? bool(args.get(1)) : true);
                 }
                 case "hasCard" -> {
                     arity(node, 1, 1);

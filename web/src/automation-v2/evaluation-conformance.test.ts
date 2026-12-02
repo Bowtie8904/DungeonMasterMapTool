@@ -58,7 +58,7 @@ function env(item: EvaluationCase): EvalEnv {
       return snapshot;
     },
     entity: ref => ({ id: ref.id, kind: 'imp', name: 'Imp', stats: { hp: 3 } }),
-    queries: { ...ctx.queries, hasEffect: key => snapshot.effects.some(effect => effect.key === key) },
+    queries: { ...ctx.queries, hasEffect: (key, includeProtected = true) => snapshot.effects.some(effect => effect.key === key && (includeProtected || !effect.protected)) },
     track: track => new ResourceHandle(actor, { track }),
     resource: id => new ResourceHandle(actor, { source: 'src', resource: id }),
   };

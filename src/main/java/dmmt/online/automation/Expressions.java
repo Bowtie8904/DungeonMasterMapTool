@@ -347,7 +347,13 @@ public final class Expressions {
                         throw error(node, "weaponDie requires \"primary\" or \"secondary\", not \"" + slot + "\"");
                     return NUMBER;
                 }
-                case "hasFeature", "hasSheetFeature", "hasEffect", "loadoutCount", "cardCount" -> {
+                case "hasEffect" -> {
+                    arity(node, 1, 2);
+                    check(node.args().get(0), STRING);
+                    if (node.args().size() > 1) check(node.args().get(1), BOOLEAN);
+                    return BOOLEAN;
+                }
+                case "hasFeature", "hasSheetFeature", "loadoutCount", "cardCount" -> {
                     arity(node, 1, 1);
                     check(node.args().get(0), STRING);
                     return name.startsWith("has") ? BOOLEAN : NUMBER;
