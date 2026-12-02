@@ -842,6 +842,11 @@ export interface V2CommitRequest {
    * failure of this one reports that rather than "Nothing was applied".
    */
   partial?: string;
+  /**
+   * The roll this request pays for is already in chat (rolls are sent first, before their costs commit), so a failure
+   * says the roll was sent but its automation costs could not be applied.
+   */
+  rollSent?: boolean;
 }
 
 /** One "ACTION USED" chat report: title and lines, posted for the acting character with an optional chat roll source. */

@@ -229,18 +229,18 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
     for (const run of [v1, v2]) expect(run.transcript).toMatchObject({ rolls: [], logs: [], net: [0, 0] });
   });
 
-  it('pays before it posts (F1) and offers the same paid roll again when the post fails (documented difference from the open v1 dialog)', async () => {
+  it('posts before it pays, as v1 (F1b), and offers the same unpaid roll again when the post fails (documented difference from the open v1 dialog)', async () => {
     const auto = action({ resourceRoll: { resource: 'hope', sides: 6, type: 'magic' } });
     const v1 = await play(auto, 1, { amount: '2', send: false });
     expect(v1.transcript.error).toBe('Not connected. Nothing was spent.');
     expect(v1.transcript.closedAfterSend).toBe(false);
-    // A host that cannot be reached rejects the commit first, so nothing is paid and nothing is posted.
+    // The roll is posted first; a commit the host then rejects leaves it in chat, unpaid (as v1 can).
     {
       const { body } = installFakeDom();
       const c = character(auto, 2);
       const rolls: RollRequest[] = [];
-      const commit = vi.fn(async (_request: V2CommitRequest) => false);
-      const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { rolls.push(request); return false; },
+      const commit = vi.fn(async (request: V2CommitRequest) => { expect([rolls.length, request.rollSent]).toEqual([1, true]); return false; });
+      const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { rolls.push(request); return true; },
         onV2Commit: commit }) as unknown as FakeElement;
       await settle();
       await root.buttons('Domain Cards')[0].click();
@@ -252,7 +252,7 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
       await dialog.querySelectorAll('button').find(candidate => candidate.className.includes('primary'))!.click();
       await settle();
       expect(commit).toHaveBeenCalledOnce();
-      expect(rolls).toEqual([]);
+      expect(rolls.map(request => request.expression)).toEqual(['2d6']);
       expect(openDialog(body)).toBeUndefined();
     }
     for (const retry of [false, true]) {
@@ -274,14 +274,14 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
       await dialog.querySelectorAll('button').find(candidate => candidate.className.includes('primary'))!.click();
       await settle();
       const notice = openDialog(body)!;
-      // The cost was committed before the post, so the retry prompt says so and a retry never pays again.
-      expect(notice.text()).toContain('its cost was already paid and is not paid again');
-      expect(commit).toHaveBeenCalledOnce();
+      // Nothing is committed before the post, so the retry prompt says nothing was spent; the cost commits once a post went out.
+      expect(notice.text()).toContain('Not connected. Nothing was spent.');
+      expect(commit).not.toHaveBeenCalled();
       await notice.buttons(retry ? 'Try again' : 'Cancel')[0].click();
       await settle();
       expect(rolls.map(request => request.expression)).toEqual(retry ? ['2d6', '2d6'] : ['2d6']);
       expect(logs).toEqual([]);
-      expect(commit).toHaveBeenCalledOnce();
+      expect(commit).toHaveBeenCalledTimes(retry ? 1 : 0);
       expect(openDialog(body)).toBeUndefined();
     }
   });

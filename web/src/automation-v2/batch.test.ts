@@ -229,4 +229,23 @@ describe('one atomic batch per commit request (F1)', () => {
     // Each new request gets its own ID.
     expect(buildRequestBatch(chained(), { self: 'hero' }).requestId).not.toBe(buildRequestBatch(chained(), { self: 'hero' }).requestId);
   });
+
+  it('says the roll was sent when the cost batch of a roll already in chat is rejected or its answer lost (F1b)', async () => {
+    const notify = vi.fn();
+    const refresh = vi.fn(async () => {});
+    let reply = () => new Response(JSON.stringify({ error: 'The resource changed while this workflow was running. Reopen the action and try again.' }), { status: 409 });
+    const transport = vi.fn(async () => reply());
+    const commit = hostCommit({ actors: () => ({ self: 'hero' }), notify, refresh, transport });
+    await expect(commit({ ...chained(), rollSent: true })).resolves.toBe(false);
+    // The committed sheet is reloaded; nothing is retried automatically.
+    expect(refresh).toHaveBeenLastCalledWith();
+    expect(transport).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenLastCalledWith('The roll was sent, but its automation costs could not be applied: '
+      + 'The resource changed while this workflow was running. Reopen the action and try again.', 'Rally, Ward');
+    reply = () => { throw new TypeError('Failed to fetch'); };
+    await expect(commit({ ...chained(), rollSent: true })).resolves.toBe(false);
+    expect(notify.mock.lastCall![0]).toMatch(/^The roll was sent\. The host did not answer \(Failed to fetch\), so it is not known whether/);
+    // `rollSent` stays on the client: the wire batch is unchanged.
+    expect(Object.keys(buildRequestBatch({ ...chained(), rollSent: true }, { self: 'hero' }))).not.toContain('rollSent');
+  });
 });

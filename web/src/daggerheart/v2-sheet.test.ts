@@ -228,22 +228,22 @@ describe('configured v2 roll option in the roll dialog', () => {
     expect(body.querySelector('div.dh-rolldlg-backdrop')).toBeNull();
   });
 
-  it('does not send the roll while applying v2 results is unavailable, and says why', async () => {
+  it('sends the roll first and says why its v2 costs were not applied while applying v2 results is unavailable (F1b)', async () => {
     const { body } = installFakeDom();
     const c = sheet('v2');
     const v2 = render(c);
-    const before = structuredClone(c);
+    const before = structuredClone(c.automationState);
     const { dialog, row } = await openAgility(v2.root, body);
     await row.querySelector('input')!.toggle(true);
     void dialog.buttons('Roll to chat')[0].click();
     await settle();
+    expect(v2.rolls).toHaveLength(1);
     const notice = openDialog(body, 'Guide Die')!;
     expect(notice.querySelector('p')!.text()).toBe(COMMIT_UNAVAILABLE);
     await notice.buttons('OK')[0].click();
     await settle();
-    expect(v2.rolls).toEqual([]);
-    expect(dialog.querySelector('[role="alert"]')!.text()).toBe('The roll was not sent because Guide Die was not applied.');
-    expect(c).toEqual(before);
+    expect(c.automationState).toEqual(before);
+    expect(dialog.parentElement).toBeNull();
   });
 
   it('sends rolls without selected v2 options unchanged', async () => {
@@ -401,34 +401,33 @@ describe('v2 roll options: staging, folding and committing', () => {
     });
   });
 
-  it.each(['declined', 'failed'])('re-stages after a %s commit and sends only once the commit applies', async status => {
+  it.each(['declined', 'failed'])('sends the roll before committing, and a %s commit leaves the roll in chat without a retry (F1b)', async status => {
     const { body } = installFakeDom();
     const c = sheet('v2');
-    const applying = applyingCommit(c);
-    const commit = vi.fn(async (request: V2CommitRequest) => {
-      if (commit.mock.calls.length > 1) return applying(request);
+    const rolls: RollRequest[] = [];
+    const commit = vi.fn(async () => {
+      expect(rolls).toHaveLength(1);
       if (status === 'failed') throw new Error('Commit failed.');
       return false;
     });
-    const v2 = render(c, { onV2Commit: commit });
-    const { dialog, row, roll } = await openAgility(v2.root, body);
-    const before = structuredClone(c);
+    const { root } = render(c, { onV2Commit: commit, onRoll: roll => rolls.push(roll) > 0 });
+    const { dialog, row, roll } = await openAgility(root, body);
+    const before = structuredClone(c.automationState);
     await row('Guide Die')!.querySelector('input')!.toggle(true);
-    await roll();
+    void roll();
     await settle();
-    expect(v2.rolls).toEqual([]);
-    expect(dialog.querySelector('[role="alert"]')!.text()).toBe(status === 'failed' ? 'Commit failed.'
-      : 'The roll was not sent because Guide Die was not applied.');
-    expect(c).toEqual(before);
-    expect(dialog.buttons().filter(button => /^(Normal|Reaction) roll$/.test(button.text())).map(button => button.disabled)).toEqual([false, false]);
-    await roll();
-    await settle();
-    expect(commit).toHaveBeenCalledTimes(2);
-    expect(commit.mock.calls[1][0].runs[0].before).toEqual(commit.mock.calls[0][0].runs[0].before);
-    expect(v2.rolls).toHaveLength(1);
+    expect(rolls).toHaveLength(1);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(commit.mock.calls[0]).toEqual([expect.objectContaining({ rollSent: true })]);
+    // A declined commit is explained by the commit callback; a thrown one by the dialog, once the roll is in chat.
+    if (status === 'failed')
+      expect(openDialog(body, 'Agility')!.text()).toContain('The roll was sent, but its automation costs could not be applied: Commit failed.');
+    else expect(openDialog(body)).toBeUndefined();
+    expect(c.automationState).toEqual(before);
+    expect(dialog.parentElement).toBeNull();
   });
 
-  it.each(['disconnected', 'rejected'])('never commits twice when sending is %s and is retried', async status => {
+  it.each(['disconnected', 'rejected'])('commits nothing when sending is %s, and commits once after the send of a retry', async status => {
     const { body } = installFakeDom();
     const c = sheet('v2');
     const commit = applyingCommit(c);
@@ -444,11 +443,10 @@ describe('v2 roll options: staging, folding and committing', () => {
     await input.toggle(true);
     await roll();
     await settle();
-    expect([commit.mock.calls.length, rolls.length]).toEqual([1, 0]);
+    expect([commit.mock.calls.length, rolls.length]).toEqual([0, 0]);
     expect(dialog.querySelector('[role="alert"]')!.text()).toBe(status === 'rejected' ? 'Send failed.'
-      : 'Not connected. The roll was not sent. Automation v2 costs were already applied and are not paid again when you retry.');
-    expect(input.disabled).toBe(true);
-    expect(dialog.buttons().filter(button => /^(Normal|Reaction) roll$/.test(button.text())).map(button => button.disabled)).toEqual([true, true]);
+      : 'Not connected. The roll was not sent and no costs were paid.');
+    expect(input.disabled).toBe(false);
     await roll();
     await settle();
     expect([commit.mock.calls.length, rolls.length]).toEqual([1, 1]);
@@ -456,16 +454,31 @@ describe('v2 roll options: staging, folding and committing', () => {
     expect(rolls[0].expression.endsWith('+1+1d6')).toBe(true);
   });
 
-  it('locks roll mode throughout staging, commit and send, preserving the committed stage on retry', async () => {
+  it('sends the roll while its option commit never resolves, with nothing host-bound before the dice (F1b)', async () => {
+    const { body } = installFakeDom();
+    const c = customSheet([chargePool, beforeAction('steady', 'Steady', [spendCharge, { type: 'rollModifier', value: 2 }])]);
+    const commit = vi.fn(() => new Promise<boolean>(() => undefined));
+    const send = vi.fn<(request: RollRequest) => boolean | Promise<boolean>>(() => true);
+    const { root } = render(c, { onV2Commit: commit, onRoll: send });
+    const { dialog, row, roll } = await openAgility(root, body);
+    await row('Steady')!.querySelector('input')!.toggle(true);
+    void roll();
+    await settle();
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0][0].expression.endsWith('+2')).toBe(true);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(send.mock.invocationCallOrder[0]).toBeLessThan(commit.mock.invocationCallOrder[0]);
+    // The dialog closed with the roll; the commit goes on in the background.
+    expect(dialog.parentElement).toBeNull();
+  });
+
+  it('locks roll mode while staging and sending, and re-stages after a failed send', async () => {
     const { body } = installFakeDom();
     const c = customSheet([chargePool, beforeAction('steady', 'Steady', [
       { type: 'requestAmount', prompt: 'How much?', min: 1, max: 1, as: 'amount' },
       spendCharge, { type: 'rollModifier', value: 2 },
     ])]);
-    let finishCommit!: (apply: boolean) => void;
-    const decision = new Promise<boolean>(resolve => { finishCommit = resolve; });
-    const apply = applyingCommit(c);
-    const commit = vi.fn(async (request: V2CommitRequest) => await decision && apply(request));
+    const commit = applyingCommit(c);
     let finishSend!: (sent: boolean) => void;
     const sent = new Promise<boolean>(resolve => { finishSend = resolve; });
     const send = vi.fn<(request: RollRequest) => boolean | Promise<boolean>>().mockReturnValueOnce(sent).mockReturnValueOnce(true);
@@ -484,25 +497,25 @@ describe('v2 roll options: staging, folding and committing', () => {
     await input.toggle(true);
     const pending = roll();
     await settle();
-    expect(commit).not.toHaveBeenCalled();
     await assertLocked();
     await openDialog(body, 'Steady')!.buttons('Continue')[0].click();
     await settle();
-    expect(commit).toHaveBeenCalledOnce();
-    expect(send).not.toHaveBeenCalled();
-    await assertLocked();
-    finishCommit(true);
-    await settle();
+    // Staged locally, then sent at once: no commit comes before the dice.
     expect(send).toHaveBeenCalledOnce();
+    expect(commit).not.toHaveBeenCalled();
     await assertLocked();
     finishSend(false);
     await pending;
-    await assertLocked();
-    expect(input.disabled).toBe(true);
+    expect(commit).not.toHaveBeenCalled();
+    expect(input.disabled).toBe(false);
     expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
-    await roll();
-    expect(commit).toHaveBeenCalledOnce();
+    const retry = roll();
+    await settle();
+    await openDialog(body, 'Steady')!.buttons('Continue')[0].click();
+    await retry;
+    await settle();
     expect(send).toHaveBeenCalledTimes(2);
+    expect(commit).toHaveBeenCalledOnce();
     for (const [request] of send.mock.calls) {
       expect(request.source?.split(',')).toContain('action');
       expect(request.source?.split(',')).not.toContain('reaction');
@@ -625,7 +638,7 @@ describe('v2 requested rolls', () => {
   };
   const charge = (c: CharacterSheet) => c.automationState!.sources[c.features[0].instanceId!]?.resources?.charge;
 
-  it('pays the staged prefix before posting the requested roll, and commits the rest with the report after it (F1)', async () => {
+  it('posts the requested roll first, then commits the staged prefix and the rest with the report, in order (F1b)', async () => {
     const { dialog, rolls, bus, commit, logs, c } = await start();
     const order = ordered(commit, rolls);
     expect(dialog.text()).toContain('Scout the ridge');
@@ -634,8 +647,9 @@ describe('v2 requested rolls', () => {
     await settle();
     expect(rolls).toHaveLength(1);
     expect([rolls[0].source!.split(',').sort(), rolls[0].difficulty, typeof rolls[0].ref]).toEqual([['action', 'feat:Drills', 'trait:Agility'], 12, 'string']);
-    expect(order).toEqual(['commit after 0 roll(s)']);
+    expect(order).toEqual(['commit after 1 roll(s)']);
     const prefix = commit.mock.calls[0][0];
+    expect(prefix.rollSent).toBe(true);
     expect([prefix.reports, prefix.runs[0].result.operations.map(op => [op.type, op.before, op.after])]).toEqual([[], [['spend', 3, 2]]]);
     expect(charge(c)).toBe(2);
 
@@ -687,7 +701,7 @@ describe('v2 requested rolls', () => {
     expect(dialog.parentElement).toBeNull();
   });
 
-  it('pays the options joined in the requested roll with the run\'s prefix, in one batch, before the roll is posted', async () => {
+  it('pays the options joined in the requested roll with the run\'s prefix, in one batch, after the roll is sent', async () => {
     const option = beforeAction('pay', 'Pay option', [spendCharge, { type: 'rollModifier', value: 1 }]);
     const { dialog, rolls, bus, commit, c } = await start(scout, [option]);
     const order = ordered(commit, rolls);
@@ -699,7 +713,7 @@ describe('v2 requested rolls', () => {
     await settle();
     expect(rolls).toHaveLength(1);
     expect(rolls[0].expression).toMatch(/\+1$/);
-    expect(order).toEqual(['commit after 0 roll(s)']);
+    expect(order).toEqual(['commit after 1 roll(s)']);
     const prefix = commit.mock.calls[0][0].runs[0].result.operations;
     expect(prefix.filter(op => op.type === 'spend').map(op => [op.before, op.after])).toEqual([[3, 2], [2, 1]]);
     expect(prefix.some(op => FOLDED_OPERATIONS.has(op.type))).toBe(false);
@@ -710,19 +724,33 @@ describe('v2 requested rolls', () => {
     expect(charge(c)).toBe(1);
   });
 
-  it('posts nothing and applies nothing when the prefix commit is declined', async () => {
+  it('keeps the sent roll in chat when the prefix commit is declined, and applies nothing more of the run', async () => {
     const option = beforeAction('pay', 'Pay option', [spendCharge]);
-    const { dialog, rolls, commit, c } = await start(scout, [option]);
+    const { dialog, rolls, bus, commit, c } = await start(scout, [option]);
     commit.mockImplementationOnce(async () => false);
     const before = structuredClone(c.automationState);
     const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Pay option'))!;
     await row.querySelector('input')!.toggle(true);
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
+    expect(rolls).toHaveLength(1);
     expect(commit).toHaveBeenCalledOnce();
     expect(commit.mock.calls[0][0].runs[0].result.operations.filter(op => op.type === 'spend')).toHaveLength(2);
-    expect(rolls).toEqual([]);
+    expect(dialog.parentElement).toBeNull();
+    bus.deliverRoll(postedMessage({ ref: rolls[0].ref, total: 15 }));
+    await settle();
+    // The rest is not applied on its own (its starting state was never paid); the commit callback told the player.
+    expect(commit).toHaveBeenCalledOnce();
     expect(c.automationState).toEqual(before);
+  });
+
+  it('sends the requested roll while its prefix commit never resolves (F1b)', async () => {
+    const { dialog, rolls, commit } = await start();
+    commit.mockImplementation(() => new Promise<boolean>(() => undefined));
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    expect(rolls).toHaveLength(1);
+    expect(commit).toHaveBeenCalledOnce();
     expect(dialog.parentElement).toBeNull();
   });
 
@@ -770,24 +798,22 @@ describe('v2 requested rolls', () => {
     vi.advanceTimersByTime(30000);
     await settle();
     expect(commit).toHaveBeenCalledOnce();
-    expect(openDialog(body, 'Scout the ridge')?.text()).toContain('costs up to the roll were already paid');
+    expect(openDialog(body, 'Scout the ridge')?.text()).toContain('not received before the timeout');
+    expect(body.text()).toContain('Its costs up to the roll were already paid and the roll was posted.');
     bus.deliverRoll(postedMessage({ ref: rolls[0].ref }));
     await settle();
     expect(commit).toHaveBeenCalledOnce();
   });
 
-  it('offers to post the paid roll again when the host refuses it, and cancels the rest when declined', async () => {
-    const { dialog, body, commit } = await start(scout, [], { onRoll: () => false });
+  it('commits nothing and cancels the run when the requested roll could not be sent', async () => {
+    const { dialog, body, commit, c } = await start(scout, [], { onRoll: () => false });
+    const before = structuredClone(c.automationState);
     void dialog.buttons('Roll to chat')[0].click();
     await settle();
-    expect(commit).toHaveBeenCalledOnce();
-    const retry = openDialog(body, 'Scout the ridge')!;
-    expect(retry.text()).toContain('costs were already paid and are not paid again');
-    await retry.buttons('Cancel')[0].click();
-    await settle();
     expect(dialog.parentElement).toBeNull();
-    expect(openDialog(body, 'Scout the ridge')?.text()).toContain('already paid');
-    expect(commit).toHaveBeenCalledOnce();
+    expect(openDialog(body, 'Scout the ridge')?.text()).toContain('The action was cancelled and nothing was applied.');
+    expect(commit).not.toHaveBeenCalled();
+    expect(c.automationState).toEqual(before);
   });
 
   describe('through the host batch', () => {
@@ -803,19 +829,22 @@ describe('v2 requested rolls', () => {
       return { ...started, transport, notify, batches };
     }
 
-    it('posts nothing when the prefix batch is stale or its answer is lost', async () => {
+    it('keeps the sent roll and tells the player its costs were not applied when the prefix batch is stale or lost', async () => {
       for (const reply of [conflict, lost]) {
         const { dialog, rolls, notify, transport } = await hosted([reply]);
         await dialog.buttons('Roll to chat')[0].click();
         await settle();
         expect(transport).toHaveBeenCalledOnce();
-        expect(rolls).toEqual([]);
-        expect(notify.mock.calls[0][0]).toMatch(reply === conflict ? /Nothing was applied/ : /not known whether/);
+        expect(rolls).toHaveLength(1);
+        expect(notify).toHaveBeenCalledOnce();
+        expect(notify.mock.calls[0][0]).toMatch(reply === conflict
+          ? /^The roll was sent, but its automation costs could not be applied: The resource changed/
+          : /^The roll was sent\. The host did not answer .* not known whether/);
       }
     });
 
-    it('resends the same prefix request after a lost answer and then posts the roll', async () => {
-      const { dialog, rolls, batches } = await hosted([lost, ok], async () => true);
+    it('resends the same prefix request after a lost answer, with the roll already sent', async () => {
+      const { dialog, rolls, batches } = await hosted([lost, ok], async () => { expect(rolls).toHaveLength(1); return true; });
       await dialog.buttons('Roll to chat')[0].click();
       await settle();
       expect(batches()).toHaveLength(2);
@@ -1054,7 +1083,7 @@ describe('F1: the sheet commit path', () => {
   const ok = () => new Response(JSON.stringify({ ok: true }), { status: 200 });
   const stale = () => new Response(JSON.stringify({ error: 'The automation source "Drills" changed while this workflow was running. Reopen the action and try again.' }), { status: 409 });
 
-  it('commits several selected roll options as one host batch, and sends nothing when the host rejects it as stale', async () => {
+  it('commits several selected roll options as one host batch after the send; a stale batch leaves the roll with a notice (F1b)', async () => {
     const { body } = installFakeDom();
     const c = customSheet([chargePool, beforeAction('first', 'First', [{ type: 'rollModifier', value: 1 }, spendCharge]),
       beforeAction('second', 'Second', [{ type: 'rollModifier', value: 2 }, spendCharge])]);
@@ -1069,18 +1098,17 @@ describe('F1: the sheet commit path', () => {
     await settle();
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
+    expect(v2.rolls).toHaveLength(1);
+    expect(v2.rolls[0].expression.endsWith('+1+2')).toBe(true);
     expect(transport).toHaveBeenCalledOnce();
     expect(batches()[0]).toMatchObject({ actorId: 'hero', rule: 'first', label: 'First, Second', reports: [] });
     expect(batches()[0].operations.map(op => [op.type, op.before, op.after])).toEqual([['spend', 3, 2], ['spend', 2, 1]]);
-    expect(v2.rolls).toEqual([]);
     expect(c.automationState).toEqual(before);
-    expect(notify).toHaveBeenCalledWith(expect.stringContaining('Nothing was applied.'), 'First, Second');
-    expect(dialog.querySelector('[role="alert"]')!.text()).toContain('was not applied');
-
-    await dialog.buttons('Roll to chat')[0].click();
-    await settle();
-    expect(transport).toHaveBeenCalledTimes(2);
-    expect(v2.rolls).toHaveLength(1);
+    // The roll stays in chat; the player learns its costs were not applied, once, and nothing is retried.
+    expect(notify).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledWith(expect.stringMatching(/^The roll was sent, but its automation costs could not be applied: The automation source "Drills" changed/), 'First, Second');
+    expect(dialog.parentElement).toBeNull();
+    expect(openDialog(body)).toBeUndefined();
   });
 
   it('hands the run report to a commit that posts it, and logs it itself otherwise', async () => {
@@ -1149,7 +1177,7 @@ describe('F1: the sheet commit path', () => {
     expect(readOnly.root.querySelector('.v2-header-resources')!.querySelectorAll('input').map(item => item.readOnly)).toEqual([true, true]);
   });
 
-  it('joins the damage dialog\'s v2 options to its damage action and commits both as one batch before the roll is posted', async () => {
+  it('joins the damage dialog\'s v2 options to its damage action and commits both as one batch after the roll is sent', async () => {
     const { body } = installFakeDom();
     // Hope costs: the damage dialog checks the action's own cost through the v1 option blocker, which sees core tracks.
     const spendHope: Step = { type: 'spend', resource: { track: 'hope' }, amount: 1 };
@@ -1171,15 +1199,16 @@ describe('F1: the sheet commit path', () => {
     await settle();
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
-    expect(order).toEqual(['commit after 0 roll(s)', 'roll']);
+    expect(order).toEqual(['roll', 'commit after 1 roll(s)']);
     const [request] = commit.mock.calls[0];
+    expect(request.rollSent).toBe(true);
     expect(request.runs).toHaveLength(1);
     expect(request.runs[0].result.operations.filter(op => op.type === 'spend').map(op => [op.before, op.after])).toEqual([[4, 3], [3, 2]]);
     expect(request.reports).toEqual([]);
     expect(rolls[0].expression).toMatch(/\+2$/);
   });
 
-  it('commits a table option of a damage action\'s dialog on its own after the post, since the action paid before it', async () => {
+  it('joins a table option of a damage action\'s dialog to the action, which commits it after the send in one batch (F1b)', async () => {
     const { body } = installFakeDom();
     const strike: Rule = { id: 'strike', label: 'Strike', trigger: { type: 'action' }, presentation: { noReport: true },
       steps: [{ type: 'spend', resource: { track: 'hope' }, amount: 1 }, { type: 'requestDamage', dice: { count: 1, sides: 8 } }] };
@@ -1200,12 +1229,12 @@ describe('F1: the sheet commit path', () => {
     await settle();
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
-    expect(order).toEqual(['strike after 0 roll(s)', 'roll', 'omen after 1 roll(s)']);
-    // The option's cost joined the action and was paid before the post; only its table runs after it.
-    expect(commit.mock.calls[0][0].runs[0].result.operations.filter(op => op.type === 'spend').map(op => [op.before, op.after]))
-      .toEqual([[4, 3], [3, 2]]);
-    expect(commit.mock.calls[1][0].runs[0].result.operations.map(op => op.type)).toEqual(['table', 'change']);
-    expect(commit.mock.calls[1][0].reports).toEqual([]);
+    expect(order).toEqual(['roll', 'strike after 1 roll(s)']);
+    // The option's cost and its table (run after the send, as v1 rolls it) both joined the action, which commits once.
+    const operations = commit.mock.calls[0][0].runs[0].result.operations;
+    expect(operations.filter(op => op.type === 'spend').map(op => [op.before, op.after])).toEqual([[4, 3], [3, 2]]);
+    expect(operations.map(op => op.type)).toEqual(expect.arrayContaining(['table', 'change']));
+    expect(commit.mock.calls[0][0].reports).toEqual([]);
   });
 });
 
@@ -1247,6 +1276,44 @@ describe('F1: gated requested rolls, trigger order and group room', () => {
     const spends = commit.mock.calls.map(call => [call[0].runs[0].rule, ...call[0].runs[0].result.operations
       .filter(op => op.type === 'spend').map(op => `${op.before}->${op.after}`)]);
     expect(spends).toEqual([['scout', '3->2'], ['scout', '2->1'], ['auto', '1->0']]);
+    expect(c.automationState!.sources[c.features[0].instanceId!].resources).toEqual({ charge: 0 });
+  });
+
+  it('holds the roll\'s automatic triggers until the requesting run\'s slow commits settle, though the roll is already sent (F1b)', async () => {
+    const { body } = installFakeDom();
+    const scout: Rule = { id: 'scout', label: 'Scout', trigger: { type: 'action' }, steps: [spendCharge,
+      { type: 'requestRoll', trait: 'Agility', as: 'r' }, spendCharge] };
+    const auto: Rule = { id: 'auto', label: 'Auto', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'automatic' },
+      steps: [spendCharge] };
+    const c = customSheet([chargePool, scout, auto]);
+    const apply = applyingCommit(c);
+    const gates: Array<() => void> = [];
+    // Every commit waits until the test releases it, like a slow host.
+    const commit = vi.fn((request: V2CommitRequest) => new Promise<boolean>(resolve => { gates.push(() => { void apply(request).then(resolve); }); }));
+    const bus = new SheetBus();
+    const sheet = render(c, { bus, onV2Commit: commit });
+    await settle();
+    void sheet.root.querySelectorAll('button').find(button => button.text().startsWith('Scout'))!.click();
+    await settle();
+    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await settle();
+    expect(sheet.rolls).toHaveLength(1);
+    expect(commit).toHaveBeenCalledOnce();
+    const message = postedMessage({ ref: sheet.rolls[0].ref });
+    bus.deliverRoll(message);
+    bus.v2RollPosted?.(message);
+    await settle();
+    // The prefix is still in flight: neither the rest nor the automatic trigger has committed.
+    expect(commit.mock.calls.map(call => call[0].runs[0].rule)).toEqual(['scout']);
+    gates.shift()!();
+    await settle();
+    expect(commit.mock.calls.map(call => call[0].runs[0].rule)).toEqual(['scout', 'scout']);
+    gates.shift()!();
+    await settle();
+    expect(commit.mock.calls.map(call => call[0].runs[0].rule)).toEqual(['scout', 'scout', 'auto']);
+    expect(commit.mock.calls[2][0].runs[0].before.sources[c.features[0].instanceId!].resources).toEqual({ charge: 1 });
+    gates.shift()!();
+    await settle();
     expect(c.automationState!.sources[c.features[0].instanceId!].resources).toEqual({ charge: 0 });
   });
 

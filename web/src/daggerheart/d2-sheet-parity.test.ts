@@ -269,7 +269,7 @@ describe('D2 real sheet and dialog parity', () => {
     expect(rows[0]).not.toContain('Fortune +2 (+2)');
   });
 
-  it('leaves Experience unpaid on cancellation or a failed send and does not recommit v2 costs on retry', async () => {
+  it('leaves Experience and v2 costs unpaid on cancellation or a failed send, and pays them once after the retried send', async () => {
     const { body } = installFakeDom();
     const c = character({ rollOptions: [{ id: 'other', label: 'Substitute', roll: 'duality',
       experience: { resource: 'stress', multiplier: 2 }, cost: { hope: 1 } }] }, 2);
@@ -299,9 +299,10 @@ describe('D2 real sheet and dialog parity', () => {
     await settle();
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
-    expect([c.hope.on, c.stress.on]).toEqual([3, 2]);
-    expect(commit).toHaveBeenCalledOnce();
-    expect(dialog.text()).toContain('costs were already applied');
+    // The roll is sent first (F1b): an unsent roll commits nothing.
+    expect([c.hope.on, c.stress.on]).toEqual([4, 2]);
+    expect(commit).not.toHaveBeenCalled();
+    expect(dialog.text()).toContain('no costs were paid');
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
     expect([c.hope.on, c.stress.on]).toEqual([3, 3]);
@@ -1131,7 +1132,7 @@ describe('D2 real sheet and dialog parity', () => {
       secure.mockRestore();
     });
 
-    it('pays a costed table option before the send, so a rejected post-send commit leaves no unpaid bonus in chat', async () => {
+    it('commits a costed table option\'s cost and then its table, both after the send (F1b)', async () => {
       const secure = alternating();
       const { ui, dialog } = await open({ rollOptions: [{ id: 'omen', label: 'Omen', roll: 'action', value: 1, cost: { hope: 1 }, table }] } as unknown as Automation);
       const order: string[] = [];
@@ -1139,7 +1140,7 @@ describe('D2 real sheet and dialog parity', () => {
         .mockImplementationOnce(async () => { order.push(`table after ${ui.rolls.length}`); return false; });
       void dialog.buttons('Roll to chat')[0].click();
       await settle();
-      expect(order).toEqual(['pay after 0', 'table after 1']);
+      expect(order).toEqual(['pay after 1', 'table after 1']);
       expect(ui.rolls[0].expression).toMatch(/\+1$/);
       const [paid, after] = ui.commit.mock.calls.map(call => call[0].runs[0].result.operations.map(op => op.type));
       expect(paid).toEqual(['spend']);
@@ -1233,7 +1234,7 @@ describe('D2 real sheet and dialog parity', () => {
       secure.mockRestore();
     });
 
-    it('pays a table option\'s cost with the action before a requested roll, and commits its table with the rest after it', async () => {
+    it('commits a table option\'s cost and table with the action\'s prefix after a requested roll is sent, and the rest after that', async () => {
       const secure = alternating();
       const { body } = installFakeDom();
       const c = character({ actions: [{ id: 'cast', label: 'Cast Ward', cost: { hope: 1 }, actionRoll: { trait: 'Instinct' } }] }, 2);
@@ -1253,23 +1254,22 @@ describe('D2 real sheet and dialog parity', () => {
       await dialog.buttons('Roll to chat')[0].click();
       await settle();
       expect(ui.rolls).toHaveLength(1);
-      // Before the post: the action's cost and the option's cost (the steps before its table), in one batch, no table yet.
+      // After the send: the action's cost, the option's cost and its table (run after the send, as v1 rolls it), in one batch.
       expect(ui.commit).toHaveBeenCalledOnce();
       const paid = ui.commit.mock.calls[0][0].runs[0].result.operations;
       expect(paid.filter(op => op.type === 'spend').map(op => [op.before, op.after])).toEqual([[4, 3], [3, 2]]);
-      expect(paid.some(op => op.type === 'table')).toBe(false);
+      expect(paid.some(op => op.type === 'table')).toBe(true);
       ui.bus.deliverRoll({ id: 1, ts: 10, fromId: 'me', from: 'Hero', kind: 'duality', label: 'Instinct', expression: '1d12+1d12',
         rolls: [8, 4], total: 12, source: ui.rolls[0].source, ref: ui.rolls[0].ref,
         breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [8], total: 8 }, { label: 'Fear die', expression: '1d12', rolls: [4], total: 4 }] } as RollMessage);
       await settle();
-      // After it: the table (joined once the roll was sent) and the rest of the action, starting from the paid state.
+      // Then the rest of the action, starting from the paid state.
       expect(ui.commit).toHaveBeenCalledTimes(2);
       const rest = ui.commit.mock.calls[1][0].runs[0];
       expect(rest.before).toEqual(ui.commit.mock.calls[0][0].runs[0].result.state);
       const operations = rest.result.operations;
-      expect(operations.some(op => op.type === 'spend')).toBe(false);
-      expect(operations.map(op => op.type)).toEqual(expect.arrayContaining(['requestRoll', 'table']));
-      expect(operations.findIndex(op => op.type === 'table')).toBeLessThan(operations.findIndex(op => op.type === 'requestRoll'));
+      expect(operations.some(op => op.type === 'spend' || op.type === 'table')).toBe(false);
+      expect(operations.map(op => op.type)).toContain('requestRoll');
       secure.mockRestore();
     });
   });

@@ -126,43 +126,37 @@ describe('D2-c1 sendRoll sheet parity', () => {
     expect(ui.logs[0][0]).toContain('The roll was not sent and nothing was spent');
   });
 
-  it('commits the cost before posting (F1): a rejected commit posts nothing, so a posted roll is never left unpaid', async () => {
+  it('posts the roll before committing its cost, as v1 (F1b): a rejected commit leaves the roll in chat, unpaid', async () => {
     installFakeDom();
     const c = character(action({ dice: '1d4', base: 'evasion', label: 'Defend' }, { cost: { stress: 1 } }), 2);
     const order: string[] = [];
     const ui = render(c);
-    ui.commit.mockImplementationOnce(async () => { order.push(`commit after ${ui.rolls.length} roll(s)`); return false; });
+    ui.commit.mockImplementationOnce(async request => { order.push(`commit after ${ui.rolls.length} roll(s), sent ${request.rollSent}`); return false; });
     await settle();
     await ui.root.buttons().find(candidate => candidate.text().startsWith('Roll It'))!.click();
     await settle();
-    expect(order).toEqual(['commit after 0 roll(s)']);
-    expect(ui.rolls).toEqual([]);
-    expect(ui.logs).toEqual([]);
-
-    ui.commit.mockImplementationOnce(async () => { order.push(`commit after ${ui.rolls.length} roll(s)`); return true; });
-    await ui.root.buttons().find(candidate => candidate.text().startsWith('Roll It'))!.click();
-    await settle();
-    expect(order).toEqual(['commit after 0 roll(s)', 'commit after 0 roll(s)']);
+    expect(order).toEqual(['commit after 1 roll(s), sent true']);
     expect(ui.rolls).toHaveLength(1);
+    expect(ui.logs).toEqual([]);
   });
 
-  it('offers the paid roll again without paying twice when the post fails after the commit', async () => {
-    const { body } = installFakeDom();
+  it('commits nothing when the post fails, and pays once for the roll a later use sends', async () => {
+    installFakeDom();
     const c = character(action({ dice: '1d4', base: 'evasion', label: 'Defend' }, { cost: { stress: 1 } }), 2);
     const before = [c.hope.on, c.stress.on, c.armorTrack.on];
     let online = false;
     const rolls: RollRequest[] = [];
+    const logs: string[] = [];
     const commit = vi.fn(async (_request: V2CommitRequest) => true);
     const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { if (online) rolls.push(request); return online; },
-      onV2Commit: commit }) as unknown as FakeElement;
+      onLog: text => logs.push(text), onV2Commit: commit }) as unknown as FakeElement;
     await settle();
-    void root.buttons().find(candidate => candidate.text().startsWith('Roll It'))!.click();
+    await root.buttons().find(candidate => candidate.text().startsWith('Roll It'))!.click();
     await settle();
-    expect(commit).toHaveBeenCalledOnce();
-    const retry = openDialog(body)!;
-    expect(retry.text()).toContain('its cost was already paid');
+    expect(commit).not.toHaveBeenCalled();
+    expect(logs[0]).toContain('nothing was spent');
     online = true;
-    await retry.buttons('Try again')[0].click();
+    await root.buttons().find(candidate => candidate.text().startsWith('Roll It'))!.click();
     await settle();
     expect(rolls).toHaveLength(1);
     expect(commit).toHaveBeenCalledOnce();

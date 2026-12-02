@@ -7,7 +7,7 @@ import { CURRENT_TRACKS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type
   type Dice, type Effect, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
   type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
 
-export const NESTED_OPTION_TABLE = 'A roll option pays its steps before its first table step before the send and rolls the table after it, '
+export const NESTED_OPTION_TABLE = 'A roll option folds its steps before its first table step into the roll and rolls the table after the send, '
   + 'so that table must be a top-level step of the rule, not nested in another step';
 
 /** Path of the first table step nested in `step` (its branches or loop body), if any. */
