@@ -152,7 +152,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `rollTrait {trait}` | Before-roll rules only. The roll uses the named trait (`trait` is a trait name or a string expression that evaluates to one; any other value fails the run) instead of the trait it names: the roll dialog replaces the trait contribution and recomputes the roll bonus with the new `trait:<name>` tag, so passive and effect modifiers keyed to the trait follow it. The posted roll keeps its original tags. When several selected options set a trait, the first in source order wins, as in v1 (a v1 and a v2 option compare by source order; a tie goes to the v1 option). Staged runs fold it without committing it. |
 | `rollOutcome {outcome}` | Change a noncritical Duality outcome to Hope/Fear, not dice, total or automatic Hope rewards. Critical resolution stays core-owned. |
 | `changeFear {operation, amount}` | Gain, clear or set Fear through the core-owned Fear track. |
-| `chatRoll`, `table`, `requestRoll`, `requestAmount`, `rollDifficulty` | Represent plain chat rolls, bounded inclusive outcome tables, requested Duality/action rolls, bounded numeric input and a before-roll difficulty adjustment. `requestRoll.weapon` (task G2c) names an action rule of the same source with a top-level `requestDamage` of literal dice (validation codes `reference`, and `context` in a template): the requested roll carries that damage as its feature weapon, named after the source (v1's `featureWeapon`), so the roll's bonuses see the weapon and its chat card offers the Damage button. The roll is also tagged `v2weapon:<source instance key>:<rule>`, and the button runs exactly that rule; a roll without the tag is resolved by the weapon's name, after every v1 source of that name. |
+| `chatRoll`, `table`, `requestRoll`, `requestAmount`, `rollDifficulty` | Represent plain chat rolls, bounded inclusive outcome tables, requested Duality/action rolls, bounded numeric input and a before-roll difficulty adjustment. `requestRoll.weapon` (task G2c) names an action rule of the same source with a top-level `requestDamage` of literal dice (validation codes `reference`, and `context` in a template; task G2e's `weaponEffect` names an action rule of an effect the rule applies instead, see below): the requested roll carries that damage as its feature weapon, named after the source (v1's `featureWeapon`), so the roll's bonuses see the weapon and its chat card offers the Damage button. The roll is also tagged `v2weapon:<source instance key>:<rule>`, and the button runs exactly that rule; a roll without the tag is resolved by the weapon's name, after every v1 source of that name. |
 | `dualityDice {operation, ...}` | Configure advantage/disadvantage, die replacement/addition, flat bonuses, swaps and rerolls without feature-specific flags. Context rules distinguish before-roll edits from after-roll edits. After a roll, `swap`, `bonus {die, value}` and `reroll {die: hope|fear|duality}` change the posted roll (host-applied) and `repeat {die: duality|hope, withAdvantage?, withDisadvantage?}` posts it again as a new roll; the two `with` flags apply only to a `duality` repeat and exclude each other. See [Posted-roll changes](#posted-roll-changes-g2a). |
 | `damageRoll`, `damageRules`, `adjustDamage` | Describe damage rolls, passive weapon damage rules and incoming-damage adjustment operations. Resolution and severity application remain code-owned. |
 | `weaponProfile`, `weaponRestriction`, `reloading`, `attach` | Describe alternate weapon profiles, trait bounds, reload rules and attachment payloads as generic data. |
@@ -308,6 +308,7 @@ Posted-roll operations are the after-roll operations that `isPostedRollChange` (
 | `dualityDice {operation: "swap"}` | Swaps different Hope and Fear dice; the total is unchanged and the outcome follows the dice. |
 | `dualityDice {operation: "bonus", die, value}` | Adds a whole `value` from 1 to 100 to that die, the total and the expression, with a note; the outcome follows the dice. |
 | `dualityDice {operation: "reroll", die}` | Rerolls the Hope die, the Fear die or both (`duality`); the total and outcome follow. |
+| `dualityDice {operation: "extraDie", die}` | Task G2e: rolls an extra Hope or Fear die (the size of that Duality die, no `size`) and keeps the higher of it and the rolled die; the total and outcome follow (`PostedRollEdits.extraDualityDie`, which v1's `extraHopeDie` now shares). |
 | `editDice` of `event.roll` | Rerolls, doubles (exactly one die, as v1) or sets (`values`) the selected dice; `remove` is not available for a posted roll. Combo Strike dice (`pool: "combo"`) and subtracted dice such as a disadvantage die (`pool: "subtracted"`) cannot be selected, as v1 offers neither. |
 
 `dualityDice {operation: "repeat", die: "duality" | "hope", withAdvantage?, withDisadvantage?}` is not a change of the
@@ -469,9 +470,9 @@ consumable and consumes an option's item through `consumeItem` alone.
 
 **Not delivered by G2d.** After-roll `rollDifficulty`, `damageRules` and `adjustDamage` stay blocked: no v1 behavior changes the
 difficulty or the damage dice rules of a roll in chat or adjusts incoming damage from an after-roll rule, so there is nothing to
-reach parity with (matching dice are a rule of the damage request, above). `RollOption.expendOn` and `extraHopeDie` remain open:
-they need a die-to-option identity (expendOn) and the host-owned option path (extraHopeDie). `preserveEffect` is delivered by
-G3a's effect lifecycle ([Effect lifecycle](#effect-lifecycle-g3a), `unlessOption`).
+reach parity with (matching dice are a rule of the damage request, above). `RollOption.expendOn` and `extraHopeDie` are
+delivered by G2e (below). `preserveEffect` is delivered by G3a's effect lifecycle ([Effect lifecycle](#effect-lifecycle-g3a),
+`unlessOption`).
 
 **Post-roll consequences.** A payment, an item and Fear changes of an after-roll rule commit with the change of the posted roll in
 one G1 batch: a stale item, Fear or payment rejects the whole batch (409) and changes neither the roll, nor a sheet, nor Fear, and a
@@ -572,6 +573,50 @@ reload debuff blocks attacks with one weapon): it needs a generic weapon block (
 variant naming the blocked weapon, read by the attack blocker), and no catalog entry authors it. `Step.fallbackEffect`
 (apply an effect when the step's resource is undeclared): it needs an expression that tells whether a pool is defined
 (proposed: `hasPool("id")` in `evaluate.ts`, the host evaluator and the conformance fixtures).
+
+### Chat follow-ups, extra Duality dice and option dice (G2e)
+
+**`Rule.followUp`.** An action or after-roll rule with a chat report may name another action rule of the same source that is
+offered in the chat (`trigger.visibility` `chat` or `both`; validation codes `context` for a before-roll, passive or event rule
+and for a rule with `presentation.noReport`, `reference` for an unknown rule, the rule itself or a sheet-only action). The sheet
+adds `followUp: {rule}` to the run's report (`V2Report`, the batch's `reports[]`). The host resolves it against the batch: some
+run of the batch whose rule (read through its source's v2 automation, `SourceAutomation`) declares that `followUp`, and the named
+rule is a chat action of the same source; otherwise it rejects the batch (400). It attaches the result to that report's chat
+message as v1's `actionFollowUp: {name, id, label}` (the source's name, the rule ID, the rule's label) plus `source` (the
+instance key) and `rule`. The chat card shows a v2 follow-up's button with the rule's `texts.chatButton` (else its label),
+disabled with the rule's blocker, and a click runs the rule on the sheet (`v2FollowUp`, `bus.v2FollowUp`); a follow-up without
+`source`/`rule` is v1's. Additive: an older host rejects the report field, an older client ignores the two new fields (and finds
+no v1 action of that ID). v1 `followUpAction` converts to it (the follow-up must be a chatOnly action roll, as v1's host
+requires); v1 `chatDamage` converts to a generated chat action rule `<rule>-chat-damage` (`label` "Damage", `texts.roll`
+`{source}`, `noReport`, one `requestDamage {spell: true, damageType: magic unless typed}`), which `followUp` names, as v1's
+`actionDamage` button opens the spell damage dialog titled by the source and pays nothing. v1 attaches either only to the report
+of an action its host runs (hostOwned, target, check, chatBenefits) or a roll trigger, so the converter rejects it elsewhere, and
+rejects both on one rule (v1 shows two buttons; a rule has one follow-up).
+
+**After-roll `dualityDice extraDie`.** After a roll, `extraDie` takes `die` (`hope` or `fear`) and no `size`; the host rolls the
+die and keeps the higher (see the posted-roll table). Before a roll it keeps its `size` (and stays blocked by the roll dialog).
+
+**Option dice (`RollDie.option`, `optionTag`).** A v2 roll option whose tag a rule of its source reads (`optionTag("<id>")`)
+carries the tag on its roll contribution (`RollContribution.option`); the host copies it onto that contribution's breakdown
+entry (`option`, by label, the first untagged entry; an invalid tag is ignored), and `event.roll.dice[].option` reads it. Roll
+data sent to the host may carry `dice[].option` (a string of at most 600 characters). As in v1, options of cards, items and
+effects tag the roll (`option:<key>...`); a feature's option tags it too, but only when a rule of the feature reads the tag, so
+every other roll keeps v1's tags. v1 `RollOption.expendOn` (read by v1's host only for an item's top-level option with
+`requiresResource`) converts to an automatic, `repeatable` after-roll rule `<rule>-expend` on any roll that carries the option's
+tag: a `forEach` over `event.roll.dice` collects `die.option == optionTag(id) && die.face == N`, and when any matches the pool is
+set to 0 with v1's line as the report. A matching Hope or Fear die never counts, as v1 matches the option's own breakdown entry.
+An automatic repeatable run that staged nothing is neither committed nor reported. v1 `RollOption.extraHopeDie` (read by v1's host
+only for a `hostOwned` option) converts to an automatic after-roll rule `<rule>-extra-hope-die` on the option's tag:
+`dualityDice extraDie hope`, then the dismiss pool set to 0 with v1's line when the resource is empty.
+
+**`requestRoll.weaponEffect`.** With `weapon`, it names the key of an effect a top-level `applyEffect` step of the same rule
+applies; `weapon` is then an action rule of that effect's automation with a top-level `requestDamage` of literal dice
+(validation `value` without `weapon`, `reference` without such a step). The requested attack carries that damage as its feature
+weapon and is tagged `v2weapon:<source>:<rule>` and `v2weaponEffect:<URI-encoded key>`; its chat Damage button runs the rule
+on the newest applied effect of that key the source applied, as v1 opens the pending effect's damage by the source's name. v1's
+pending-effect attack damage converts to it (the first damage action of the first effect with one).
+
+**`RollOption.damage`** is a documented no-op: neither v1's sheet nor its host reads a roll option's damage.
 
 ### Persisted automation state
 
@@ -979,6 +1024,11 @@ Functions are `min`/`max` (2-16 numbers), `floor`/`ceil`/`abs` (one number), `cl
 `hasCard(id)`, `inLoadout(id)`, `hasFeature(name)`, `hasSheetFeature(name)` (only the sheet's own feature list: no heritage, companion training or effect-granted feature), `hasEffect(key)`, `loadoutCount(domain)`,
 `cardCount(domain)`, `weaponDie(slot)` and `lower(string)` (locale-independent lowercase, for case-insensitive comparisons).
 `weaponDie("primary" | "secondary")` is the number of sides of the first damage die of the active weapon in that slot (replacement weapons of effects included), or 0 when the slot is empty or its damage has no die; the slot must be a literal.
+`optionTag("<option ID>")` (task G2e) is the `option:` roll tag the roll owner writes for one of the running source's own
+before-roll options (its `presentation.optionId`, a literal): `option:<legacy key>[:roll:<id>]:<id>`, as in the roll's tags
+and `event.roll.dice[].option`. The run fails (`reference`) where no roll owner supplies the tag. It is outside the host
+evaluation subset. Each `event.roll.dice[]` entry has `option` (task G2e): the tag of the roll option whose contribution rolled
+the die, `""` for every other die.
 `equipped` accepts `weapons`, `armor` or `items` and either one argument
 (`equipped("armor")` tests whether any armor is active) or a stable catalog ID as a second argument
 (`equipped("weapons", "catalog-id")`). Card/equipment IDs are optionally checked against supplied catalog ID sets.

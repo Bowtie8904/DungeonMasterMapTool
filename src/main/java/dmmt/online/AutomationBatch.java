@@ -54,7 +54,9 @@ final class AutomationBatch {
         }
     }
     /** A client-supplied action report; {@code rollSource} is null or a validated {name, text, source} object. */
-    record Message(String title, List<String> lines, ObjectNode rollSource) { }
+    record Message(String title, List<String> lines, ObjectNode rollSource, ObjectNode followUp) {
+        Message(String title, List<String> lines, ObjectNode rollSource) { this(title, lines, rollSource, null); }
+    }
     static final int MAX_MESSAGES = 20;
     static final int MAX_MESSAGE_LINES = 100;
 
@@ -197,6 +199,11 @@ final class AutomationBatch {
             reject(413, "Automation batch contains more than " + MAX_OPERATIONS + " operations.", actorId);
         if (request.has("roll")) checkRollReference(request, posted, actorId);
         List<Run> runs = runs(request, operations.size(), sourceKey, ruleId, label, sourceMetadata, actorId);
+        if (messages != null) {
+            final PostedRoll roll = posted;
+            messages = resolveFollowUps(messages, runs, sourceKey, sourceName, sourceMetadata,
+                    roll != null ? key -> roll.rulesOf(key, sourceKey) : rulesOfSource, actorId);
+        }
         // G2b: every run of an after-roll rule claims the roll in chat, all in its one featureUses list, so two runs that share a
         // claim or claim group reject the batch; a batch whose runs include one must name the roll.
         for (Run run : runs) {
@@ -439,7 +446,7 @@ final class AutomationBatch {
         List<Message> out = new ArrayList<>();
         for (JsonNode report : value) {
             ObjectNode node = object(report, "report");
-            closed(node, Set.of("title", "lines", "rollSource"), Set.of("title", "lines"));
+            closed(node, Set.of("title", "lines", "rollSource", "followUp"), Set.of("title", "lines"));
             String title = text(node.path("title"), "report title", 1, 240);
             if (title.isBlank()) reject(400, "Report title cannot be blank.", actorId);
             JsonNode lines = node.path("lines");
@@ -457,7 +464,53 @@ final class AutomationBatch {
                         .put("text", text(source.path("text"), "report roll source text", 0, 16_000))
                         .put("source", text(source.path("source"), "report roll source key", 0, 240));
             }
-            out.add(new Message(title, List.copyOf(content), rollSource));
+            ObjectNode followUp = null;
+            if (node.has("followUp")) {
+                // Task G2e: {rule}, resolved against the batch's runs and their sources' v2 rules by resolveFollowUps.
+                ObjectNode requested = object(node.path("followUp"), "report follow-up");
+                closed(requested, Set.of("rule"), Set.of("rule"));
+                followUp = MAPPER.createObjectNode().put("rule", localId(requested.path("rule"), "follow-up rule", actorId));
+            }
+            out.add(new Message(title, List.copyOf(content), rollSource, followUp));
+        }
+        return List.copyOf(out);
+    }
+
+    /**
+     * A report's chat follow-up (task G2e, v1 followUpAction and chatDamage): a run of the batch whose rule (read through its
+     * source's v2 automation, P4) declares {@code followUp} equal to the requested rule, which must be a chat-visible action rule
+     * of the same source. The resolved follow-up is v1's {@code actionFollowUp} shape {name, id, label} plus the v2 source key
+     * and rule ID; the client's button runs that rule.
+     */
+    private static List<Message> resolveFollowUps(List<Message> messages, List<Run> runs, String workflowSource, String workflowName,
+                                                  Map<String, SourceMeta> metadata,
+                                                  java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> rulesOf,
+                                                  String actorId) {
+        if (messages.stream().noneMatch(message -> message.followUp() != null)) return messages;
+        List<Message> out = new ArrayList<>();
+        for (Message message : messages) {
+            if (message.followUp() == null) { out.add(message); continue; }
+            String id = message.followUp().path("rule").asText();
+            ObjectNode resolved = null;
+            for (Run run : runs) {
+                dmmt.online.automation.SourceAutomation.V2 rules = rulesOf == null ? null : rulesOf.apply(run.source());
+                if (rules == null) continue;
+                JsonNode declaring = null, target = null;
+                for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules()) {
+                    if (rule.id().equals(run.rule())) declaring = rule.node();
+                    if (rule.id().equals(id)) target = rule.node();
+                }
+                if (declaring == null || target == null || !id.equals(declaring.path("followUp").asText(null))) continue;
+                JsonNode trigger = target.path("trigger");
+                String visibility = trigger.path("visibility").asText("sheet");
+                if (!"action".equals(trigger.path("type").asText()) || "sheet".equals(visibility)) continue;
+                String name = run.source().equals(workflowSource) ? workflowName : metadata.get(run.source()).name();
+                resolved = MAPPER.createObjectNode().put("name", name).put("id", id)
+                        .put("label", target.path("label").asText(id)).put("source", run.source()).put("rule", id);
+                break;
+            }
+            if (resolved == null) reject(400, "The report's follow-up is not a chat action of a rule this batch ran.", actorId);
+            out.add(new Message(message.title(), message.lines(), message.rollSource(), resolved));
         }
         return List.copyOf(out);
     }
@@ -899,7 +952,7 @@ final class AutomationBatch {
             }
             case "dualityDice" -> {
                 closed(op, Set.of("type", "source", "operation", "die", "value"), Set.of("type", "source", "operation"));
-                switch (oneOf(op.path("operation"), "Duality dice change", Set.of("swap", "bonus", "reroll", "repeat"), actorId)) {
+                switch (oneOf(op.path("operation"), "Duality dice change", Set.of("swap", "bonus", "reroll", "extraDie", "repeat"), actorId)) {
                     case "swap" -> {
                         if (op.has("die") || op.has("value")) reject(400, "A swap takes no die or value.", actorId);
                         PostedRollEdits.swapDuality(roll, reports);
@@ -913,6 +966,12 @@ final class AutomationBatch {
                         String die = oneOf(op.path("die"), "Duality die", Set.of("hope", "fear", "duality"), actorId);
                         for (String each : die.equals("duality") ? List.of("hope", "fear") : List.of(die))
                             PostedRollEdits.rerollDualityDie(roll, each, label, posted.maxDice(), posted.random(), reports);
+                    }
+                    case "extraDie" -> {
+                        // Task G2e (v1 extraHopeDie): the host rolls an extra Hope or Fear die and keeps the higher one.
+                        if (op.has("value")) reject(400, "An extra die takes no value.", actorId);
+                        String die = oneOf(op.path("die"), "Duality die", Set.of("hope", "fear"), actorId);
+                        PostedRollEdits.extraDualityDie(roll, die, label, posted.maxDice(), posted.random(), reports);
                     }
                     default -> reject(400, "The roll owner posts a repeated roll itself; it is not a change of the roll in chat.", actorId);
                 }
@@ -1191,8 +1250,10 @@ final class AutomationBatch {
                 if (Math.abs(finiteNumber(face, "roll face", actorId)) > 1_000_000) reject(400, "Die faces must be within +/-1000000.", actorId);
         }
         for (JsonNode die : roll.path("dice")) {
-            closed(die, Set.of("face", "sides", "kept", "source", "pool"),
+            // option (task G2e): the option: roll tag of the roll option whose contribution rolled the die.
+            closed(die, Set.of("face", "sides", "kept", "source", "pool", "option"),
                     Set.of("face", "sides", "kept", "source", "pool"));
+            if (die.has("option")) text(die.path("option"), "die option", 0, 600);
             double face = finiteNumber(die.path("face"), "die face", actorId);
             if (Math.abs(face) > 1_000_000) reject(400, "Die faces must be within +/-1000000.", actorId);
             boundedInt(die.path("sides"), "die sides", 1, 1000000, actorId);

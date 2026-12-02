@@ -145,7 +145,9 @@ export interface DamageRequest { dice?: { count: number; sides: number; bonus?: 
 export interface RollRequest { trait?: string; attack: boolean; reaction: boolean; difficulty?: number;
   origin?: { source: string; rule?: string; action?: string };
   /** The ID of the source's action rule whose `requestDamage` is the roll's weapon (task G2c). */
-  weapon?: string }
+  weapon?: string;
+  /** With `weapon`: the key of the effect the requesting rule applies, whose own rule `weapon` is (task G2e). */
+  weaponEffect?: string }
 
 /**
  * Runs made inside a roll that a workflow requests (the roll options selected in its roll or damage dialog). They start from
@@ -231,6 +233,11 @@ export interface RuntimeContext {
    */
   party?: readonly PartyMember[];
   rollAvailability?(request: RollRequest): string | undefined;
+  /**
+   * The `option:` roll tag the roll owner writes for a before-roll option of `source` (its `presentation.optionId`), which
+   * `optionTag("<id>")` reads (task G2e); undefined where the owner writes none. Without it, `optionTag` fails the run.
+   */
+  optionTag?(source: RuntimeSource, optionId: string): string | undefined;
   /** Returns an integer in 1..sides. Defaults to a uniform cryptographic die. */
   rollDie?(sides: number): number;
   /** Returns a new effect ID (1-300 characters). Defaults to a random UUID. */
@@ -395,7 +402,8 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   if (step.type === 'rollOutcome' && roll !== 'after') return 'rollOutcome requires an after-roll trigger';
   if (step.type === 'rollDifficulty' && roll !== 'before') return 'rollDifficulty requires a before-roll trigger';
   if (step.type === 'rollTrait' && roll !== 'before') return 'rollTrait requires a before-roll trigger';
-  if (step.type === 'dualityDice' && (!roll || BEFORE_ROLL_DICE.has(step.operation) !== (roll === 'before')))
+  // `extraDie` runs in both phases: a die of `size` before a roll, the host's extra Hope or Fear die after it (task G2e).
+  if (step.type === 'dualityDice' && (!roll || step.operation !== 'extraDie' && BEFORE_ROLL_DICE.has(step.operation) !== (roll === 'before')))
     return `${step.operation} is not available ${roll ? `${roll} a roll` : 'outside a roll trigger'}`;
   if (step.type === 'adjustDamage' && (trigger.type !== 'event' || trigger.event !== 'damage.before'))
     return 'adjustDamage requires the damage.before event';
@@ -461,6 +469,7 @@ class Execution {
           return new ResourceHandle(this.ctx.actor, { pool: this.poolKey(frame.source, declaration.step.pool) });
         return new ResourceHandle(this.ctx.actor, { source: frame.source.key, resource: id });
       },
+      optionTag: optionId => this.ctx.optionTag?.(frame.source, optionId),
     };
   }
 
@@ -1156,7 +1165,7 @@ class Execution {
       return this.postedEdit(frame, step, path, roll);
     const before = roll.data;
     const dice = before.dice.map((die, i) => {
-      const scoped = child(frame, { die: record({ face: die.face, sides: die.sides, kept: die.kept, source: die.source, pool: die.pool }) });
+      const scoped = child(frame, { die: dieRecord(die) });
       scoped.depth = frame.depth;
       if (!this.boolean(scoped, step.where, `${path}/where`)) return die;
       if (die.pool === 'hope' || die.pool === 'fear')
@@ -1346,7 +1355,7 @@ class Execution {
     const request: RollRequest = { ...trait !== undefined && { trait },
       origin: { source: frame.source.key, ...frame.rule && { rule: frame.rule }, ...step.action && { action: step.action } },
       attack: step.attack === true, reaction: step.reaction === true, ...difficulty !== undefined && { difficulty },
-      ...step.weapon !== undefined && { weapon: step.weapon } };
+      ...step.weapon !== undefined && { weapon: step.weapon }, ...step.weaponEffect !== undefined && { weaponEffect: step.weaponEffect } };
     const blocker = this.ctx.rollAvailability?.(request);
     if (blocker) this.fail(frame, path, 'unavailable', blocker);
     const nested = this.nested();

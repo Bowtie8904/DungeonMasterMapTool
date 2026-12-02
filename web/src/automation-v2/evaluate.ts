@@ -13,7 +13,11 @@ export class EvaluationError extends Error {
   }
 }
 
-export interface RollDie { face: number; sides: number; kept: boolean; source: string; pool: string }
+/**
+ * One die of a roll. `option` (task G2e) is the `option:` roll tag of the roll option whose contribution rolled the die (the roll
+ * owner writes it into the posted roll's breakdown entry), `""` for every other die.
+ */
+export interface RollDie { face: number; sides: number; kept: boolean; source: string; pool: string; option?: string }
 /**
  * The before-roll context exposed as `event.roll`. Identity fields are producer-supplied: `weaponName`/`weaponRange`
  * describe the selected weapon after any profile, `ownWeapon` marks one of the actor's own active weapons,
@@ -108,6 +112,11 @@ export interface EvalEnv {
   queries: CharacterQueries;
   track(name: Track): ResourceHandle;
   resource(id: string): ResourceHandle;
+  /**
+   * The `option:` roll tag the roll owner writes for the running source's before-roll option with this `presentation.optionId`
+   * (task G2e, `optionTag`), or undefined when the source has no tag here.
+   */
+  optionTag?(optionId: string): string | undefined;
 }
 
 export function record(entries: Record<string, RuntimeValue>): RuntimeRecord {
@@ -181,7 +190,7 @@ export function rollContextRecord(roll: RollContextData): RuntimeRecord {
 }
 
 export function dieRecord(die: RollDie): RuntimeRecord {
-  return record({ face: die.face, sides: die.sides, kept: die.kept, source: die.source, pool: die.pool });
+  return record({ face: die.face, sides: die.sides, kept: die.kept, source: die.source, pool: die.pool, option: die.option ?? '' });
 }
 
 export function rollRecord(roll: RollData): RuntimeRecord {
@@ -363,6 +372,11 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
             : fail('value', `weaponDie requires "primary" or "secondary", not "${slot}"`, args[0]);
         }
         case 'cardCount': arity(1); return env.queries.cardCount(string(args[0]));
+        case 'optionTag': {
+          arity(1);
+          const tag = env.optionTag?.(string(args[0]));
+          return tag ?? fail('reference', 'This source has no roll option tag here', args[0]);
+        }
         case 'equipped': {
           arity(1, 2);
           const kind = string(args[0]);
@@ -557,7 +571,9 @@ export function checkRollData(roll: unknown, where: string): RollData {
     if (typeof d.face !== 'number' || !Number.isFinite(d.face)) fail(`dice[${i}].face must be a finite number`);
     if (typeof d.kept !== 'boolean' || typeof d.source !== 'string' || typeof d.pool !== 'string')
       fail(`dice[${i}] requires boolean kept and string source/pool`);
-    return { face: d.face as number, sides: d.sides as number, kept: d.kept as boolean, source: d.source as string, pool: d.pool as string };
+    if (d.option !== undefined && typeof d.option !== 'string') fail(`dice[${i}].option must be a string`);
+    return { face: d.face as number, sides: d.sides as number, kept: d.kept as boolean, source: d.source as string, pool: d.pool as string,
+      ...typeof d.option === 'string' && d.option && { option: d.option } };
   });
   if (data.faces !== undefined && (!Array.isArray(data.faces) || data.faces.length > MAX_RUNTIME_ITEMS
       || data.faces.some(face => typeof face !== 'number' || !Number.isFinite(face))))

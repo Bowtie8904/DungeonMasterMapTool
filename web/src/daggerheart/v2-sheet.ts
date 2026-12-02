@@ -16,10 +16,10 @@ import { rollEventContext, rollEventData, rollKind } from '../automation-v2/roll
 import { CANCELLED, collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type Operation,
   type PartyMember, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, passiveDamageTypeChoice, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
-  outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, stateFieldEdit, type StateFieldView, sourceView,
+  outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, ruleChatButtonText, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, stateFieldEdit, type StateFieldView, sourceView,
   walkSteps, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun, type V2Report } from '../automation-v2/surfaces';
-import type { Rule, Step } from '../automation-v2/schema';
+import type { Automation, Rule, Step } from '../automation-v2/schema';
 import { NESTED_OPTION_TABLE } from '../automation-v2/validate';
 import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
 import { formatActionReport, parseActionReport } from './action-summary';
@@ -95,8 +95,36 @@ export interface V2SheetOptions {
 const sheetRuntimeContext = (c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions) =>
   context(c, opts, sources, interactions);
 
+/** Legacy source keys whose roll options the roll owner tags `option:<key>[:roll:<id>]:<id>` on the roll, as v1 does. */
+const OPTION_TAG_KEYS = /^(?:card|effect|item):/;
+
+/** Whether a rule of the source reads the `option:` tag of its option `optionId` (`optionTag("<id>")`, task G2e). */
+function readsOptionTag(automation: Automation, optionId: string): boolean {
+  return JSON.stringify(automation.rules).includes(`optionTag(${JSON.stringify(JSON.stringify(optionId)).slice(1, -1)})`);
+}
+
+/**
+ * The `option:` roll tag the roll owner writes for the v2 before-roll option `optionId` of the source with instance key
+ * `sourceKey` (the selector of `optionTag`, task G2e); undefined when the source has no such option or writes no tag for it.
+ * As v1, options of cards, items and effects are tagged; an option of another source (a feature) only when a rule of the source
+ * reads its tag, so every other roll keeps v1's tags.
+ */
+export function v2OptionTag(c: CharacterSheet, source: Pick<RuntimeSource, 'key' | 'automation'>, optionId: string): string | undefined {
+  const key = sourceInstances(c).find(instance => instance.key === source.key)?.legacyKey;
+  const rule = source.automation.rules.find(item => item.trigger.type === 'roll' && item.trigger.phase === 'before'
+    && item.presentation?.optionId === optionId);
+  if (!key || !rule || !OPTION_TAG_KEYS.test(key) && !readsOptionTag(source.automation, optionId)) return undefined;
+  return `option:${key}${rule.presentation?.optionOwnUses ? `:roll:${optionId}` : ''}:${optionId}`;
+}
+
+/** The option tag a v2 option's roll contribution carries: only an option whose tag a rule of its source reads (task G2e). */
+function contributionOptionTag(c: CharacterSheet, source: Pick<RuntimeSource, 'key' | 'automation'>, optionId: string | undefined): string | undefined {
+  return optionId && readsOptionTag(source.automation, optionId) ? v2OptionTag(c, source, optionId) : undefined;
+}
+
 function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions): RuntimeContext {
   return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions, party: opts.party?.() }),
+    optionTag: (source, optionId) => v2OptionTag(c, source, optionId),
     rollAvailability: request => {
       const instance = sourceInstances(c).find(source => source.key === request.origin?.source);
       if (request.trait === 'spellcast' && instance?.legacyKey.startsWith('card:') && !canCastDomain(c))
@@ -158,9 +186,11 @@ export function v2RollSource(c: CharacterSheet, source: Pick<RuntimeSource, 'key
 }
 
 /** A run's chat report for this character, with the "ACTION USED" length limit applied as the chat shows it. */
-function chatReport(c: CharacterSheet, report: { title: string; lines: string[] }, rollSource?: RollSource): V2Report {
+function chatReport(c: CharacterSheet, report: { title: string; lines: string[] }, rollSource?: RollSource, rule?: Pick<Rule, 'followUp'>): V2Report {
   const parsed = parseActionReport(formatActionReport({ ...report, character: c.name }));
-  return { title: parsed?.title ?? report.title, lines: parsed?.lines ?? report.lines, ...rollSource && { rollSource } };
+  return { title: parsed?.title ?? report.title, lines: parsed?.lines ?? report.lines, ...rollSource && { rollSource },
+    // The rule's chat follow-up (task G2e): the host attaches it to the posted report.
+    ...rule?.followUp && { followUp: { rule: rule.followUp } } };
 }
 
 /** Logs a run's report, unless the commit callback already posted it with the commit (`commitReports`). */
@@ -273,9 +303,20 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
  * `v2weapon:` tag) it is exactly that source instance's rule, if it still has it; without (a roll made before the tag existed) it
  * is the first v2 source named like the weapon whose requested roll names a damage rule.
  */
-export function v2DamageRule(c: CharacterSheet, name: string, weapon?: { source: string; rule: string }): { sourceKey: string; ruleId: string } | undefined {
+export function v2DamageRule(c: CharacterSheet, name: string, weapon?: { source: string; rule: string; effect?: string }): { sourceKey: string; ruleId: string } | undefined {
   const sources = sheetSources(c).sources;
   const names = (rule: Rule) => rule.steps.some(step => step.type === 'requestRoll' && step.weapon !== undefined);
+  if (weapon?.effect !== undefined) {
+    // Task G2e: the rule of the effect the attack's action applied, run on the applied effect (the newest one that source applied,
+    // as v1 finds the pending effect by its source's name).
+    const applied = sourceInstances(c).filter(instance => instance.kind === 'effect' && instance.effect
+      && (instance.effect as { key?: unknown }).key === weapon.effect && (instance.effect as { sourceKey?: unknown }).sourceKey === weapon.source);
+    for (const instance of applied.reverse()) {
+      const source = sources.find(item => item.key === instance.key);
+      if (source?.automation.rules.some(rule => rule.id === weapon.rule)) return { sourceKey: source.key, ruleId: weapon.rule };
+    }
+    return undefined;
+  }
   if (weapon) {
     const source = sources.find(item => item.key === weapon.source);
     const damage = source?.automation.rules.find(rule => rule.id === weapon.rule);
@@ -290,6 +331,25 @@ export function v2DamageRule(c: CharacterSheet, name: string, weapon?: { source:
     if (ruleId !== undefined) return { sourceKey: source.key, ruleId };
   }
   return undefined;
+}
+
+/** A v2 chat follow-up button of a report (task G2e): its text, why it is disabled, and the run its click starts. */
+export interface V2FollowUp { text: string; blocker?: string; rollSource?: RollSource; run(): Promise<string> }
+
+/**
+ * The chat follow-up `ruleId` of the source with instance key `sourceKey` (task G2e, v1 `followUpAction`/`chatDamage`): a chat
+ * action rule, offered with its blocker as v1's follow-up button is (actionBlocker). Undefined when the source or rule is gone.
+ */
+export async function v2FollowUp(c: CharacterSheet, opts: V2SheetOptions, sourceKey: string, ruleId: string): Promise<V2FollowUp | undefined> {
+  const sources = sheetSources(c).sources;
+  const source = sources.find(item => item.key === sourceKey);
+  const rule = source?.automation.rules.find(item => item.id === ruleId);
+  if (!source || !rule || rule.trigger.type !== 'action' || (rule.trigger.visibility ?? 'sheet') === 'sheet') return undefined;
+  const labels = sourceLabels(c, source);
+  const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, sources), source, rule);
+  const rollSource = v2RollSource(c, source);
+  return { text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
+    run: () => v2RunAction(c, opts, { sourceKey, ruleId, changed: rule.label ?? source.name, rowLabel: source.name }) };
 }
 
 /** A sheet action of a v2 source to run (`v2RunAction`). */
@@ -446,7 +506,7 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
     try {
       outcome = await runAndCommit({ ...ctx, interactions }, all, source, latest, labels,
         commitRest, { confirm: text => confirmDialog(text, label),
-          reports: run => latest.presentation?.noReport ? [] : [chatReport(c, run.report, input.rollSource ?? rollSource)] });
+          reports: run => latest.presentation?.noReport ? [] : [chatReport(c, run.report, input.rollSource ?? rollSource, latest)] });
     } catch (error) {
       const after = await afterRoll();
       settle();
@@ -855,7 +915,8 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       result.dice.push(...dice.map(term => term.replace(/^\+/, '')));
       const expression = [value ? String(value) : '', ...dice].join('').replace(/^\+/, '');
       if (expression) {
-        const contribution = { label: row.view.text, expression };
+        const option = contributionOptionTag(c, row.view.source, row.view.rule.presentation?.optionId);
+        const contribution = { label: row.view.text, expression, ...option && { option } };
         result.parts.push(contribution);
         result.records.push({ source: row.view.source, rule: row.view.rule.id, contribution,
           dice: dice.map(term => term.replace(/^\+/, '')) });
@@ -951,8 +1012,10 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
         if (!afterSend || split)
           runs.push(commitRun(ctx, source, rule, staged, labels, { label: view.text, event: { roll: event.roll }, phase: 'before' }));
         const rollSource = v2RollSource(c, source);
+        // The option's own roll tag on its contribution, which the host keeps on the breakdown entry (task G2e, RollDie.option).
+        const optionTag = contributionOptionTag(c, source, rule.presentation?.optionId);
         const contributions = rollModifierParts({ source, rule }, result.operations, labels)
-          .map(part => ({ ...part, ...rollSource && { rollSource } }));
+          .map(part => ({ ...part, ...rollSource && { rollSource }, ...optionTag && { option: optionTag } }));
         parts.push(...contributions);
         if (rule.presentation?.mergeRollModifier) {
           const values = rollModifierValues(result.operations);
@@ -1062,6 +1125,8 @@ function postedDice(m: RollMessage, kind: string): { dice: RollDie[]; index: num
     const kept = keptRolls(detail.expression, detail.rolls);
     // Help Ally stores which of its pooled advantage dice it dropped (HelpAllyRules.refreshPool).
     const dropped = (detail as { dropped?: unknown }).dropped;
+    // The option tag the host kept from the contribution (task G2e).
+    const option = typeof (detail as { option?: unknown }).option === 'string' ? (detail as { option: string }).option : '';
     const pool = (m.kind === 'duality' ? DUALITY_POOLS.get(detail.label) : undefined)
       ?? (detail.label.startsWith('Combo Strike') ? 'combo' : kind === 'damage' ? 'damage' : 'dice');
     let claimed = 0;
@@ -1072,7 +1137,7 @@ function postedDice(m: RollMessage, kind: string): { dice: RollDie[]; index: num
         const i = claimed++;
         out.push({ face: detail.rolls[i], sides, kept: kept[i] && !(Array.isArray(dropped) && dropped.includes(i)), source: detail.label,
           // A subtracted die (a disadvantage die) is not a die the host edits.
-          pool: term[1] === '-' ? 'subtracted' : pool });
+          pool: term[1] === '-' ? 'subtracted' : pool, ...option && { option } });
         index.push(offset + i);
       }
     }
@@ -1373,7 +1438,7 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
           { event: { roll: posted.roll }, phase: 'after',
             roll: posted.ref, confirm: text => confirmDialog(text, view.text),
             check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text, posted),
-            reports: run => silent ? [] : [chatReport(c, run.report, v2RollSource(c, source))] });
+            reports: run => silent ? [] : [chatReport(c, run.report, v2RollSource(c, source), rule)] });
         applied = outcome.status === 'applied';
         if (outcome.status === 'applied') {
           if (ruleClaims(opts.actorId ?? 'self', view).length) wrapper.remove();
@@ -1432,6 +1497,9 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
       const result = await runRule(ctx, source, rule.id, event);
       if (result.status === 'cancelled' || result.status === 'skipped') continue;
       if (result.status === 'failed') { problems.push(`Could not use ${view.text}: ${result.diagnostics[0]?.message ?? 'unknown error'}`); continue; }
+      // A repeatable rule takes no claim, so a run that staged nothing has nothing to commit or report (task G2e: an option's
+      // expend check whose die did not show the face).
+      if (!result.operations.length && rule.trigger.type === 'roll' && rule.trigger.repeatable) continue;
       const blocker = postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text);
       if (blocker) { problems.push(blocker); continue; }
       runs.push(commitRun(ctx, source, rule, result, labels, { label: view.text, event, phase: 'after', roll: posted.ref }));
@@ -1443,7 +1511,8 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
     // A rule without a report (presentation.noReport, v1's silent host-applied spell success steps) posts none.
     const reported = runs.filter(run => !run.source.automation.rules.find(item => item.id === run.rule)?.presentation?.noReport);
     const request: V2CommitRequest = { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs,
-      reports: reported.map(run => chatReport(c, run.report, v2RollSource(c, run.source))) };
+      reports: reported.map(run => chatReport(c, run.report, v2RollSource(c, run.source),
+        run.source.automation.rules.find(item => item.id === run.rule))) };
     // Taken on this sheet before the repeats are posted; released when nothing was posted or applied.
     for (const view of ran) rememberClaims(opts, posted, view);
     const posts: RepeatPosts = { posted: false };

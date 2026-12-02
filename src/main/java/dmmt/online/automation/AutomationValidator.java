@@ -36,7 +36,7 @@ final class AutomationValidator {
             "damageRules", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove");
     private static final Set<String> PASSIVE_STEPS = union(PASSIVE_ONLY, Set.of("grant", "let", "branch", "forEach", "call"));
     private static final Set<String> BEFORE_ROLL_DICE = Set.of("advantage", "disadvantage", "ignoreDisadvantage",
-            "advantageDie", "disadvantageDie", "replaceDie", "extraDie");
+            "advantageDie", "disadvantageDie", "replaceDie");
     private static final Set<String> AFTER_ROLL_DICE = Set.of("bonus", "swap", "reroll", "repeat");
     private static final Set<String> DAMAGE_AMOUNT = Set.of("reduce", "thresholds", "severity", "hp", "armorSlots",
             "armorSeverity", "saveArmor");
@@ -457,9 +457,31 @@ final class AutomationValidator {
             value(presentation.get("optionValue"), path + "/presentation/optionValue", context, NUMBER);
         if (present(presentation, "optionDice")) dice(presentation.get("optionDice"), path + "/presentation/optionDice", context);
         texts(rule.get("texts"), path + "/texts");
+        if (present(rule, "followUp")) followUp(rule, path, context);
         if (present(rule, "condition")) value(rule.get("condition"), path + "/condition", context, BOOLEAN);
         optionTableAtTopLevel(rule, path);
         steps(list(rule, "steps"), path + "/steps", context, true);
+    }
+
+    /**
+     * A chat follow-up (task G2e): a rule that posts a chat report (an action or an after-roll rule, with a report) names another
+     * action rule of the same source that is offered in the chat (visibility "chat" or "both").
+     */
+    private static void followUp(JsonNode rule, String path, Context context) {
+        String at = path + "/followUp";
+        JsonNode trigger = rule.get("trigger");
+        if (!"action".equals(type(trigger)) && !("roll".equals(type(trigger)) && "after".equals(text(trigger, "phase"))))
+            throw reject(at, "context", "A chat follow-up belongs to the chat report of an action or an after-roll rule");
+        if (Js.truthy(rule.path("presentation").get("noReport")))
+            throw reject(at, "context", "A rule without a report has no chat report to carry its follow-up");
+        String id = text(rule, "followUp");
+        JsonNode target = (context.rules() == null ? List.<JsonNode>of() : context.rules()).stream().filter(candidate -> id.equals(text(candidate, "id"))).findFirst().orElse(null);
+        if (target == null) throw reject(at, "reference", "Unknown rule \"" + id + "\"");
+        if (id.equals(text(rule, "id"))) throw reject(at, "reference", "A rule cannot be its own follow-up");
+        JsonNode targetTrigger = target.get("trigger");
+        String visibility = present(targetTrigger, "visibility") ? text(targetTrigger, "visibility") : "sheet";
+        if (!"action".equals(type(targetTrigger)) || "sheet".equals(visibility))
+            throw reject(at, "reference", "Rule \"" + id + "\" must be an action rule offered in the chat (visibility \"chat\" or \"both\")");
     }
 
     /** Mirrors {@code validateTexts} in web/src/daggerheart/texts.ts; the first problem is reported. */
@@ -879,12 +901,31 @@ final class AutomationValidator {
                         throw reject(at, "context", "requestRoll can only run in an action rule");
                     if (step.has("trait") && step.get("trait").isObject()) value(step.get("trait"), at + "/trait", context, STRING);
                     if (present(step, "difficulty")) value(step.get("difficulty"), at + "/difficulty", context, NUMBER);
+                    if (present(step, "weaponEffect") && !present(step, "weapon"))
+                        throw reject(at + "/weaponEffect", "value", "weaponEffect requires weapon");
                     if (present(step, "weapon")) {
-                        // The weapon is the damage of another action rule of the same source (task G2c); a template has no source rules.
+                        // The weapon is the damage of another action rule of the same source (task G2c), or (task G2e, weaponEffect)
+                        // of an action rule of the effect a top-level applyEffect step of this rule applies; a template has no source rules.
                         if (context.rules() == null)
                             throw reject(at + "/weapon", "context", "A requested roll in a template cannot name a weapon rule of its source");
                         String id = text(step, "weapon");
-                        JsonNode target = context.rules().stream().filter(rule -> id.equals(text(rule, "id"))).findFirst().orElse(null);
+                        List<JsonNode> rules = context.rules();
+                        if (present(step, "weaponEffect")) {
+                            String key = text(step, "weaponEffect");
+                            JsonNode applied = null;
+                            for (JsonNode owner : context.rules()) {
+                                boolean holds = false;
+                                for (JsonNode sibling : list(owner, "steps")) holds |= sibling == step;
+                                if (!holds) continue;
+                                for (JsonNode sibling : list(owner, "steps"))
+                                    if ("applyEffect".equals(type(sibling)) && sibling.path("effect").isObject()
+                                            && key.equals(text(sibling.get("effect"), "key"))) applied = sibling.get("effect");
+                            }
+                            if (applied == null)
+                                throw reject(at + "/weaponEffect", "reference", "No top-level applyEffect step of this rule applies the effect \"" + key + "\"");
+                            rules = applied.path("automation").isObject() ? list(applied.get("automation"), "rules") : List.of();
+                        }
+                        JsonNode target = rules.stream().filter(rule -> id.equals(text(rule, "id"))).findFirst().orElse(null);
                         if (target == null) throw reject(at + "/weapon", "reference", "Unknown rule \"" + id + "\"");
                         boolean damage = false;
                         for (JsonNode candidate : list(target, "steps"))
@@ -954,7 +995,11 @@ final class AutomationValidator {
                 case "rollTrait" -> value(step.get("trait"), at + "/trait", context, STRING);
                 case "dualityDice" -> {
                     String operation = text(step, "operation");
-                    needs(step, at, operation, "size", List.of("advantageDie", "disadvantageDie", "replaceDie", "extraDie").contains(operation));
+                    // After a roll, an extra die has the size of the posted Duality die it competes with (task G2e).
+                    boolean afterRoll = context.trigger() != null && "roll".equals(type(context.trigger()))
+                            && "after".equals(text(context.trigger(), "phase"));
+                    needs(step, at, operation, "size", List.of("advantageDie", "disadvantageDie", "replaceDie").contains(operation)
+                            || "extraDie".equals(operation) && !afterRoll);
                     needs(step, at, operation, "value", "bonus".equals(operation));
                     needs(step, at, operation, "die", List.of("replaceDie", "extraDie", "bonus", "reroll", "repeat").contains(operation));
                     if ("duality".equals(text(step, "die")) && !"reroll".equals(operation) && !"repeat".equals(operation))

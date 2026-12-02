@@ -430,7 +430,7 @@ public final class HostEvaluator {
                     Opt item = optional(args.get(0));
                     return item.present() ? item.value() : value(args.get(1));
                 }
-                case "track", "resource", "entityStat" ->
+                case "track", "resource", "entityStat", "optionTag" ->
                         throw fail("unsupported", "Function \"" + node.name() + "\" is outside the host evaluation subset", node);
                 default -> throw fail("function", "Function \"" + node.name() + "\" is not allowed", node);
             }

@@ -171,17 +171,29 @@ function openHopeAmount(t: AvailableRollTrigger, c: CharacterSheet, submit: (amo
 }
 
 /** Attack-linked damage changes carried by source tags (Versatile profile, Devastating d20). */
-export function attackDamageContext(m: Pick<RollMessage, 'source'>): { profile?: string; damageDie?: number; v2Weapon?: { source: string; rule: string } } | undefined {
+export function attackDamageContext(m: Pick<RollMessage, 'source'>): { profile?: string; damageDie?: number; v2Weapon?: { source: string; rule: string; effect?: string } } | undefined {
   const tags = m.source?.split(',') ?? [];
   const profile = tags.find(tag => tag.startsWith('weaponProfile:'))?.slice('weaponProfile:'.length);
   const die = Number(tags.find(tag => /^damageDie:\d+$/.test(tag))?.split(':')[1] ?? 0);
-  const v2Weapon = parseV2WeaponTag(tags);
+  const parsed = parseV2WeaponTag(tags);
+  const effectTag = tags.find(tag => tag.startsWith('v2weaponEffect:'));
+  let effect: string | undefined;
+  try { effect = effectTag ? decodeURIComponent(effectTag.slice('v2weaponEffect:'.length)) : undefined; } catch { effect = undefined; }
+  const v2Weapon = parsed && { ...parsed, ...effect && { effect } };
   return profile || die || v2Weapon ? { ...(profile ? { profile } : {}), ...(die ? { damageDie: die } : {}), ...v2Weapon && { v2Weapon } } : undefined;
 }
 
 /** The roll tag naming the v2 damage rule (`requestRoll.weapon`) a requested attack carries as its weapon, by source instance key (G2c). */
 export function v2WeaponTag(source: string, rule: string): string {
   return `v2weapon:${source}:${rule}`;
+}
+
+/**
+ * The roll tag naming the effect (by key) whose rule is the attack's weapon (task G2e, `requestRoll.weaponEffect`): the effect the
+ * requesting rule applies, whose applied instance the chat Damage button runs. The key is URI-encoded, as tags are comma-separated.
+ */
+export function v2WeaponEffectTag(effect: string): string {
+  return `v2weaponEffect:${encodeURIComponent(effect)}`;
 }
 
 function parseV2WeaponTag(tags: readonly string[]): { source: string; rule: string } | undefined {
@@ -359,6 +371,20 @@ function chatFollowUpButtons(m: ChatMessage, host: RollButtonHost): HTMLElement 
     box.hidden = true;
     if (host.isActorActive?.(m.actorId!) === false) return;
     const sheet = await host.sheet(m.actorId!);
+    if (action.source !== undefined && action.rule !== undefined) {
+      // A v2 follow-up (task G2e) names its source instance and chat action rule; the button runs exactly that rule.
+      const followUp = await sheet?.bus.v2FollowUp?.(action.source, action.rule);
+      if (!followUp) return;
+      const button = el('button', { type: 'button', class: 'small primary' }, followUp.text);
+      button.disabled = !!followUp.blocker;
+      button.title = followUp.blocker ?? '';
+      button.addEventListener('click', () => {
+        void followUp.run().then(message => { if (message) host.toast(message); }, (e: Error) => host.toast(e.message));
+      });
+      box.append(actionPreview(button, followUp.rollSource));
+      box.hidden = false;
+      return;
+    }
     const source = sheet && activeCardSources(sheet.character).find(source => source.name === action.name);
     const definition = source?.auto?.actions?.find(candidate => candidate.id === action.id && candidate.chatOnly && candidate.actionRoll);
     if (!sheet || !source?.auto || !definition) return;

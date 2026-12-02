@@ -2607,8 +2607,12 @@ public final class OnlineSessionServer {
                     List<String> lines = new ArrayList<>(report.lines());
                     if (i < postedLines.size()) lines.addAll(postedLines.get(i));
                     if (i == reports.size() - 1) for (int j = reports.size(); j < postedLines.size(); j++) lines.addAll(postedLines.get(j));
-                    messages.add(actionMessage(playerId, sender, actorId, report.title(), sourceActor.getName(), lines,
-                            report.rollSource() == null ? defaultSource : report.rollSource()));
+                    ObjectNode message = actionMessage(playerId, sender, actorId, report.title(), sourceActor.getName(), lines,
+                            report.rollSource() == null ? defaultSource : report.rollSource());
+                    // Task G2e: a v2 chat follow-up (v1 followUpAction/chatDamage), resolved by the batch through the source's
+                    // v2 automation, is attached as v1's actionFollowUp with the v2 source key and rule its button runs.
+                    if (report.followUp() != null) message.set("actionFollowUp", report.followUp().deepCopy());
+                    messages.add(message);
                 }
                 // Without a client report (an empty list), the host's posted-roll lines and death results still get the default message.
                 List<String> unreported = new ArrayList<>();
@@ -3965,30 +3969,8 @@ public final class OnlineSessionServer {
 
     /** Rolls one extra Hope die for a Duality roll and keeps the higher of it and the normal Hope die. */
     private void applyExtraHopeDie(ObjectNode sheet, ObjectNode roll, String label, JsonNode rule, List<String> lines) {
-        ArrayNode values = roll.withArray("rolls");
-        if (!"duality".equals(roll.path("kind").asText()) || values.size() < 2)
-            throw new IllegalArgumentException("An extra Hope die needs a Duality roll.");
-        int sides = roll.path("expression").asText().startsWith("1d20+") ? 20 : 12;
-        int previous = values.get(0).asInt();
-        int extra = DiceRoller.roll("1d" + sides, config.maxDice(), diceRandom).total();
-        if (extra > previous) {
-            int delta = extra - previous;
-            values.set(0, MAPPER.getNodeFactory().numberNode(extra));
-            roll.put("total", Math.addExact(roll.path("total").asInt(), delta));
-            for (JsonNode raw : roll.path("breakdown")) {
-                if (raw instanceof ObjectNode detail && detail.path("rolls").size() > 0) {
-                    ((ArrayNode) detail.path("rolls")).set(0, MAPPER.getNodeFactory().numberNode(extra));
-                    detail.put("total", detail.path("total").asInt() + delta);
-                    detail.withArray("notes").addObject().put("label", label)
-                            .put("impact", "Extra Hope die " + extra + " replaced Hope die " + previous);
-                    break;
-                }
-            }
-            int fear = values.get(1).asInt();
-            if (extra == fear) roll.remove("outcome");
-            else roll.put("outcome", extra > fear ? "hope" : "fear");
-            lines.add(label + ": extra Hope die " + extra + " beats " + previous + ". Hope die is now " + extra + ".");
-        } else lines.add(label + ": extra Hope die " + extra + " does not beat " + previous + ". Hope die stays " + previous + ".");
+        // Shared with the v2 after-roll dualityDice extraDie (task G2e), so both paths change a roll identically.
+        PostedRollEdits.extraDualityDie(roll, "hope", label, config.maxDice(), diceRandom, lines);
         String dismiss = rule.path("dismiss").asText();
         if (!dismiss.isBlank() && sheet.path("resources").path(rule.path("resource").asText()).asInt() <= 0) {
             sheet.withObject("/resources").put(dismiss, 0);
@@ -7281,6 +7263,7 @@ public final class OnlineSessionServer {
                     ((ObjectNode)details.get(i)).set("notes", breakdownNotes.get(i));
                 }
             }
+            tagOptionDetails(details, msg.path("contributions"));
             out.set("breakdown", details);
         }
         // A v2 chat roll's consequence (task G2c): the line v1's host-rolled feature roll showed under the source's name, with
@@ -7293,6 +7276,25 @@ public final class OnlineSessionServer {
     }
 
     private record ResolvedDice(DiceRoller.Result result, List<DiceRoller.Detail> breakdown, List<ArrayNode> notes) {}
+
+    /**
+     * Task G2e: a roll option's contribution may name its {@code option:} roll tag ({@code option}); the breakdown entry of that
+     * contribution (the first untagged entry with its label) keeps it, so after-roll rules can tell which option rolled which die
+     * ({@code event.roll.dice[].option}). An invalid tag is ignored, as the field is informational.
+     */
+    static void tagOptionDetails(ArrayNode details, JsonNode contributions) {
+        if (!contributions.isArray()) return;
+        for (JsonNode part : contributions) {
+            String tag = part.path("option").asText("");
+            if (!tag.startsWith("option:") || tag.length() > 600 || tag.contains(",")) continue;
+            for (JsonNode detail : details)
+                if (detail instanceof ObjectNode node && !node.has("option")
+                        && node.path("label").asText().equals(part.path("label").asText("").strip())) {
+                    node.put("option", tag);
+                    break;
+                }
+        }
+    }
 
     private void putDiceBreakdown(ObjectNode out, ResolvedDice resolved) {
         if (resolved.breakdown() == null) return;

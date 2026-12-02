@@ -196,7 +196,7 @@ public final class Expressions {
     }
 
     public static ObjectType rollDie() {
-        return object("face", NUMBER, "sides", NUMBER, "kept", BOOLEAN, "source", STRING, "pool", STRING);
+        return object("face", NUMBER, "sides", NUMBER, "kept", BOOLEAN, "source", STRING, "pool", STRING, "option", STRING);
     }
 
     private static ObjectType rollResult() {
@@ -332,6 +332,12 @@ public final class Expressions {
                 case "lower" -> {
                     arity(node, 1, 1);
                     check(node.args().get(0), STRING);
+                    return STRING;
+                }
+                case "optionTag" -> {
+                    // The option: roll tag of one of the source's own before-roll options, by its option ID (task G2e).
+                    arity(node, 1, 1);
+                    if (!literal(node, 0).matches("[A-Za-z0-9_-]{1,128}")) throw error(node, "optionTag requires a literal option ID");
                     return STRING;
                 }
                 case "weaponDie" -> {

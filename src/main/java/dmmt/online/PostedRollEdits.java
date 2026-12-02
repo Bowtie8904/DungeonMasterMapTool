@@ -123,6 +123,43 @@ final class PostedRollEdits {
         report.add("Rerolled the " + die + " die: " + previous + " -> " + replacement + ". Total: " + roll.path("total").asInt() + ".");
     }
 
+    /**
+     * Rolls one extra Hope or Fear die (the size of that Duality die) and keeps the higher of it and the rolled die; the total and
+     * outcome follow. v1's host does this for a host-owned roll option with {@code extraHopeDie} when it posts the roll, and a v2
+     * after-roll {@code dualityDice extraDie} (task G2e) does it to the posted roll.
+     */
+    static void extraDualityDie(ObjectNode roll, String die, String label, int maxDice, Random random, List<String> report) {
+        if (!List.of("hope", "fear").contains(die)) throw new IllegalArgumentException("Choose the Hope or Fear die.");
+        requireDuality(roll, "An extra " + ("hope".equals(die) ? "Hope" : "Fear") + " die needs a Duality roll.");
+        String name = "hope".equals(die) ? "Hope" : "Fear";
+        int target = "hope".equals(die) ? 0 : 1;
+        ArrayNode values = roll.withArray("rolls");
+        int previous = values.get(target).asInt();
+        int extra = DiceRoller.roll("1d" + dualitySides(roll, target), maxDice, random).total();
+        if (extra <= previous) {
+            report.add(label + ": extra " + name + " die " + extra + " does not beat " + previous + ". " + name + " die stays " + previous + ".");
+            return;
+        }
+        int delta = extra - previous;
+        values.set(target, MAPPER.getNodeFactory().numberNode(extra));
+        roll.put("total", Math.addExact(roll.path("total").asInt(), delta));
+        int offset = 0;
+        for (JsonNode raw : roll.path("breakdown")) {
+            if (!(raw instanceof ObjectNode detail)) continue;
+            ArrayNode dice = detail.withArray("rolls");
+            if (target >= offset && target < offset + dice.size()) {
+                dice.set(target - offset, MAPPER.getNodeFactory().numberNode(extra));
+                detail.put("total", detail.path("total").asInt() + delta);
+                detail.withArray("notes").addObject().put("label", label)
+                        .put("impact", "Extra " + name + " die " + extra + " replaced " + name + " die " + previous);
+                break;
+            }
+            offset += dice.size();
+        }
+        refreshOutcome(roll);
+        report.add(label + ": extra " + name + " die " + extra + " beats " + previous + ". " + name + " die is now " + extra + ".");
+    }
+
     /** Adds {@code value} (1-100) to the Hope or Fear die, and to the total. */
     static void dualityDieBonus(ObjectNode roll, String die, int value, String label, List<String> report) {
         if (!"duality".equals(roll.path("kind").asText()) || !List.of("hope", "fear").contains(die) || value <= 0 || value > 100)

@@ -33,7 +33,8 @@
   "excludedFunctions": [
    "track",
    "resource",
-   "entityStat"
+   "entityStat",
+   "optionTag"
   ],
   "operators": [
    "!",
@@ -4988,6 +4989,23 @@
     "error": {
      "code": "unsupported",
      "message": "Function \"entityStat\" is outside the host evaluation subset (column 1)"
+    }
+   }
+  },
+  {
+   "name": "option tag outside a sheet roll owner",
+   "expr": "optionTag(\"boost\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "This source has no roll option tag here (column 11)"
+    }
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Function \"optionTag\" is outside the host evaluation subset (column 1)"
     }
    }
   },

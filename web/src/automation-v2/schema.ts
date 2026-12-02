@@ -106,6 +106,11 @@ export interface Rule {
   description?: string;
   texts?: Texts;
   presentation?: RulePresentation;
+  /**
+   * The ID of a chat-visible action rule of the same source that the rule's chat report offers as a button (task G2e, v1
+   * `followUpAction` and `chatDamage`): the host attaches it to the report as `actionFollowUp`, and the button runs that rule.
+   */
+  followUp?: string;
   steps: Step[];
 }
 
@@ -232,7 +237,12 @@ export type Step =
        * The ID of an action rule of the same source whose top-level `requestDamage` defines the roll's weapon (task G2c): the
        * roll carries that generated feature weapon, and its chat card's Damage button runs the rule as the attack's damage.
        */
-      weapon?: string; as: string }
+      weapon?: string;
+      /**
+       * With `weapon`: the key of the effect a top-level `applyEffect` step of the same rule applies, whose own automation holds the
+       * `weapon` rule (task G2e, v1's pending-effect attack damage). The chat Damage button runs that rule of the applied effect.
+       */
+      weaponEffect?: string; as: string }
   | { type: 'requestAmount'; prompt: string; min: NumberValue; max: NumberValue; maxLimit?: number; as: string;
       inline?: boolean; unavailable?: string; costSuffix?: string; bonusSuffix?: string;
       default?: number; initialFrom?: 'attackFear'; submit?: string }
@@ -246,8 +256,9 @@ export type Step =
       combo?: true; matchingDice?: true; linkedDamage?: NumberValue }
   | { type: 'rollOutcome'; outcome: 'hope' | 'fear' }
   /**
-   * Before a roll: advantage and Duality die settings. After a roll, the host applies `swap`, `bonus` and `reroll` to the posted roll;
-   * `repeat` makes the roll owner post the roll again as a new roll (`die: 'hope'` only a new Hope die).
+   * Before a roll: advantage and Duality die settings. After a roll, the host applies `swap`, `bonus`, `reroll` and `extraDie` (task
+   * G2e: an extra Hope or Fear die, the higher one is kept) to the posted roll; `repeat` makes the roll owner post the roll again as a
+   * new roll (`die: 'hope'` only a new Hope die).
    */
   | { type: 'dualityDice'; operation: typeof DUALITY_OPERATIONS[number]; die?: 'hope' | 'fear' | 'duality';
       size?: number; value?: NumberValue; withAdvantage?: boolean; withDisadvantage?: boolean }

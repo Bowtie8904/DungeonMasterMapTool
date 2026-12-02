@@ -195,6 +195,11 @@ export function ruleRollTitle(source: RuntimeSource, rule: Rule, labels: Surface
   return rule.texts?.roll ? formatText(rule.texts.roll, textVars(source, rule, labels)) : rule.label ?? source.name;
 }
 
+/** Text of a rule's chat button (a follow-up, task G2e): `texts.chatButton`, else the rule label, else the source name. */
+export function ruleChatButtonText(source: RuntimeSource, rule: Rule, labels: SurfaceLabels): string {
+  return rule.texts?.chatButton ? formatText(rule.texts.chatButton, textVars(source, rule, labels)) : rule.label ?? source.name;
+}
+
 function poolLabel(ctx: RuntimeContext, pool: PoolId, table: Record<Track, string>): string {
   if ('track' in pool) return table[pool.track];
   if ('pool' in pool) {
@@ -887,7 +892,9 @@ export interface V2CommitRequest {
 }
 
 /** One "ACTION USED" chat report: title and lines, posted for the acting character with an optional chat roll source. */
-export interface V2Report { title: string; lines: string[]; rollSource?: RollSource }
+export interface V2Report { title: string; lines: string[]; rollSource?: RollSource;
+  /** The rule's chat follow-up (`Rule.followUp`, task G2e), which the host attaches to the posted report as `actionFollowUp`. */
+  followUp?: { rule: string } }
 
 /** Applies staged results. Resolves true once applied; false when nothing was applied (the callback informs the user). */
 export type V2Commit = (request: V2CommitRequest) => Promise<boolean>;

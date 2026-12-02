@@ -398,17 +398,24 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
     expect(() => converted(action({ ...damage }, { ...extra }))).toThrow(pattern);
   });
 
-  it('rejects damage on roll options; a trigger\'s damage converts (G2c)', () => {
+  it('a roll option\'s damage is a documented no-op (G2e); a trigger\'s damage converts (G2c)', () => {
     expect(() => converted({ rollTriggers: [{ id: 'a', label: 'A', on: 'action', damage: { dice: 'd6' } }] } as unknown as Automation)).not.toThrow();
-    expect(() => converted({ rollOptions: [{ id: 'a', label: 'A', roll: 'action', damage: { dice: 'd6' } }] } as unknown as Automation)).toThrow(/damage/);
+    const option = converted({ rollOptions: [{ id: 'a', label: 'A', roll: 'action', value: 1, damage: { dice: 'd6' } }] } as unknown as Automation) as unknown as
+      { rules: Array<{ id: string; steps: Array<Record<string, unknown>> }> };
+    expect(option.rules.map(rule => rule.id)).toEqual(['option-a']);
+    expect(option.rules[0].steps).toEqual([{ type: 'rollModifier', value: 1 }]);
+    expect(() => converted({ rollOptions: [{ id: 'a', label: 'A', roll: 'action', damage: { dice: 'x' } }] } as unknown as Automation)).toThrow(/dice/i);
   });
 
-  it('converts the damage of an effect action no attack carries (G2c), and rejects a pending effect an attack carries', () => {
+  it('converts the damage of an effect action no attack carries (G2c), and names a pending effect an attack carries (G2e)', () => {
     expect(() => convertV1Effect({ name: 'Burning', kind: 'debuff', until: 'scene', text: 'x',
       actions: [{ id: 'hit', label: 'Hit', damage: { dice: 'd6', type: 'magic' } }] }, false)).not.toThrow();
-    expect(() => converted({ actions: [{ id: 'throw', label: 'Throw', actionRoll: { trait: 'Finesse', attack: true },
+    const automation = converted({ actions: [{ id: 'throw', label: 'Throw', actionRoll: { trait: 'Finesse', attack: true },
       steps: [{ op: 'effect', effect: { name: 'Pending', kind: 'buff', until: 'manual', text: 'x',
-        actions: [{ id: 'hit', label: 'Hit', damage: { dice: 'd6' } }] } }] }] } as unknown as Automation)).toThrow(/effect this attack applies/);
+        actions: [{ id: 'hit', label: 'Hit', damage: { dice: 'd6' } }] } }] }] } as unknown as Automation) as unknown as
+      { rules: Array<{ id: string; steps: Array<Record<string, unknown>> }> };
+    expect(automation.rules.find(rule => rule.id === 'action-throw')!.steps).toContainEqual(expect.objectContaining({ type: 'requestRoll',
+      attack: true, weapon: 'action-hit', weaponEffect: 'Pending' }));
   });
 
   it('gives a source\'s attack action roll the weapon of its damage action (G2c)', () => {
