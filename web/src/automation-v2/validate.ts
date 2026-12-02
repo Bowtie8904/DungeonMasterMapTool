@@ -699,9 +699,10 @@ class Validator {
           if (step.magic !== undefined && step.magic !== true) reject(`${at}/magic`, 'value', 'magic must be true when present');
           if (step.maximizeDie !== undefined && step.maximizeDie !== true) reject(`${at}/maximizeDie`, 'value', 'maximizeDie must be true when present');
           if (step.combo !== undefined && step.combo !== true) reject(`${at}/combo`, 'value', 'combo must be true when present');
+          if (step.matchingDice !== undefined && step.matchingDice !== true) reject(`${at}/matchingDice`, 'value', 'matchingDice must be true when present');
           if (step.linkedDamage !== undefined) this.value(step.linkedDamage, `${at}/linkedDamage`, context, 'number');
           if (step.proficiency === undefined && step.damageDie === undefined && step.multiplier === undefined && step.magic === undefined
-              && step.maximizeDie === undefined && step.combo === undefined && step.linkedDamage === undefined)
+              && step.maximizeDie === undefined && step.combo === undefined && step.matchingDice === undefined && step.linkedDamage === undefined)
             reject(at, 'value', 'outgoingDamage requires at least one setting');
           break;
         }

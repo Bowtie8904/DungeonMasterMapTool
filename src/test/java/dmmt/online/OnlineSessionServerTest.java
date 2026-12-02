@@ -4402,6 +4402,86 @@ class OnlineSessionServerTest {
         return card;
     }
 
+    /**
+     * G2d: the consequences of an after-roll rule (payment, item, Fear) commit with the change of the roll in chat in one
+     * transaction, like the v1 host applies them with the trigger; a stale item or Fear changes nothing, roll included.
+     */
+    @Test
+    void postRollConsequencesCommitWithTheRollChangeOrNotAtAll() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("hero").name("Hero").ownerId(playerId()).build());
+        ObjectNode hero = communitySheet("Seaborne");
+        hero.putArray("loadout").add(claimsCard("Fateful Trick", "trick", MAPPER.readTree("""
+                {"rules":[{"id":"bonus","label":"Fateful Trick","trigger":{"type":"roll","phase":"after","on":"any","activation":"optional"},
+                  "steps":[{"type":"rollModifier","value":2}]}]}""")));
+        hero.putArray("inventory").addObject().put("instanceId", "potion").put("name", "Potion").put("qty", 3);
+        store.saveSheet(campaign.getId(), "hero", hero.toString());
+        compendiumDir = null;
+        campaign.setFear(4);
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            ws.sendText("""
+                    {"type":"roll","kind":"duality","expression":"2d12+2","source":"action","actorId":"hero",
+                    "contributions":[{"label":"Hope","expression":"1d12"},{"label":"Fear","expression":"1d12"},{"label":"Modifier","expression":"2"}]}
+                    """, true).join();
+            JsonNode roll = inbox.next("roll");
+            java.util.function.Supplier<ObjectNode> batch = () -> {
+                ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "hero").put("rule", "bonus").put("label", "Fateful Trick");
+                request.putObject("source").put("key", "trick").put("name", "Fateful Trick");
+                ObjectNode sources = request.putObject("sources");
+                sources.putObject("trick").putNull("expected").put("kind", "card").put("name", "Fateful Trick");
+                sources.putObject("potion").putNull("expected").put("kind", "item").put("name", "Potion");
+                var operations = request.putArray("operations");
+                ObjectNode spend = operations.addObject().put("type", "spend");
+                spend.putObject("resource").putObject("resource").put("actor", "hero").put("track", "hope");
+                spend.put("amount", 1).put("before", 5).put("after", 4);
+                operations.addObject().put("type", "rollModifier").put("source", "trick").put("value", 2);
+                operations.addObject().put("type", "consumeItem").put("source", "potion").put("amount", 1).put("before", 3).put("after", 2);
+                operations.addObject().put("type", "changeFear").put("operation", "gain").put("requested", 1).put("before", 4).put("after", 5);
+                ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+                reference.set("rolls", roll.path("rolls").deepCopy());
+                reference.set("total", roll.path("total").deepCopy());
+                return request;
+            };
+            // A stale item quantity rejects the whole batch: no payment, no Fear, no change of the roll in chat or in history.
+            ObjectNode stale = batch.get();
+            ((ObjectNode) stale.path("operations").get(2)).put("before", 9).put("after", 8);
+            var rejected = automationBatchHttp(cookie, stale);
+            assertEquals(409, rejected.statusCode(), rejected.body());
+            JsonNode unchanged = MAPPER.readTree(store.loadSheet(campaign.getId(), "hero"));
+            assertEquals(5, unchanged.path("hope").path("on").asInt());
+            assertEquals(3, unchanged.path("inventory").get(0).path("qty").asInt());
+            assertEquals(4, campaign.getFear());
+            assertEquals(roll.path("total"), savedRoll(roll).path("total"));
+
+            var applied = automationBatchHttp(cookie, batch.get());
+            assertEquals(200, applied.statusCode(), applied.body());
+            JsonNode update = inbox.next("rollUpdate");
+            assertEquals(roll.path("total").asInt() + 2, update.path("total").asInt());
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "hero"));
+            assertEquals(4, saved.path("hope").path("on").asInt());
+            assertEquals(2, saved.path("inventory").get(0).path("qty").asInt());
+            assertEquals(5, campaign.getFear());
+            assertEquals(update.path("total"), savedRoll(roll).path("total"));
+            assertEquals("[\"hero:v2:trick:bonus\"]", savedRoll(roll).path("featureUses").toString());
+            // A repeat built from the current state (roll, Hope, item and Fear as they are now) is stale in nothing but the claim.
+            ObjectNode repeat = batch.get();
+            ((ObjectNode) repeat.path("roll")).set("rolls", update.path("rolls").deepCopy());
+            ((ObjectNode) repeat.path("roll")).set("total", update.path("total").deepCopy());
+            ((ObjectNode) repeat.path("operations").get(0)).put("before", 4).put("after", 3);
+            ((ObjectNode) repeat.path("operations").get(2)).put("before", 2).put("after", 1);
+            ((ObjectNode) repeat.path("operations").get(3)).put("before", 5).put("after", 6);
+            var claimed = automationBatchHttp(cookie, repeat);
+            assertEquals(409, claimed.statusCode(), claimed.body());
+            assertTrue(claimed.body().contains("already used on that roll"), claimed.body());
+            // The original delivery is stale as well.
+            assertEquals(409, automationBatchHttp(cookie, batch.get()).statusCode());
+            assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "hero")).path("inventory").get(0).path("qty").asInt());
+            assertEquals(5, campaign.getFear());
+        } finally { ws.abort(); }
+    }
+
     private JsonNode savedRoll(JsonNode roll) throws Exception {
         return store.historyTail(campaign.getId(), 50).stream().filter(entry -> entry.path("id").asLong() == roll.path("id").asLong()
                 && entry.path("ts").asLong() == roll.path("ts").asLong()).findFirst().orElseThrow();

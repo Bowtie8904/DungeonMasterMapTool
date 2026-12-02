@@ -24,6 +24,7 @@ const UNREACHABLE: Record<string, string> = {
   'magic must be true when present': 'the schema makes outgoingDamage.magic the constant true first',
   'maximizeDie must be true when present': 'the schema makes outgoingDamage.maximizeDie the constant true first',
   'combo must be true when present': 'the schema makes outgoingDamage.combo the constant true first',
+  'matchingDice must be true when present': 'the schema makes outgoingDamage.matchingDice the constant true first',
   'damage must be magic or physical': 'the schema enumerates requestChatRoll.damage first',
   'spent must be a nonblank label': 'the schema requires requestChatRoll.spent to be a nonblank label first',
   'bonus cannot be negative': 'the schema types requestChatRoll.bonus as a nonnegative count first',

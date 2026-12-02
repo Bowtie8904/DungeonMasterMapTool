@@ -461,7 +461,7 @@
       "type": "object", "required": ["type"], "additionalProperties": false, "minProperties": 2,
       "properties": { "type": { "const": "outgoingDamage" }, "proficiency": { "type": "integer", "minimum": 1, "maximum": 100 },
         "damageDie": { "type": "integer", "minimum": 2, "maximum": 1000 }, "multiplier": { "const": 2 }, "magic": { "const": true }, "maximizeDie": { "const": true },
-        "combo": { "const": true }, "linkedDamage": { "$ref": "#/$defs/number" } }
+        "combo": { "const": true }, "matchingDice": { "const": true }, "linkedDamage": { "$ref": "#/$defs/number" } }
     },
     "experienceRefundStep": {
       "type": "object", "required": ["type", "dice", "diceText", "min"], "additionalProperties": false,

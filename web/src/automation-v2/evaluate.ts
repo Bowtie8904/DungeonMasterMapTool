@@ -23,6 +23,8 @@ export interface RollDie { face: number; sides: number; kept: boolean; source: s
 export interface RollContextData {
   kind: string; tags: string[]; weapon: boolean; magic: boolean; weaponName: string; weaponRange: string;
   ownWeapon: boolean; damageSource: string; spellCard: string; spellDomain: string;
+  /** The outcome of the attack roll that this damage roll follows (`hope`, `fear` or `critical`), `""` when unknown or not a damage roll. */
+  attackOutcome: string;
 }
 /** The documented `roll` value. Non-Duality rolls use `hasDuality: false`, zero Hope/Fear and an empty outcome. */
 export interface RollData extends RollContextData {
@@ -33,7 +35,7 @@ export interface RollData extends RollContextData {
 }
 /** A roll context without a weapon, damage source or casting card. */
 export const NO_ROLL_IDENTITY = Object.freeze({ weaponName: '', weaponRange: '', ownWeapon: false, damageSource: '',
-  spellCard: '', spellDomain: '' });
+  spellCard: '', spellDomain: '', attackOutcome: '' });
 
 export class ActorRef { constructor(readonly id: string) { Object.freeze(this); } }
 export class EntityRef { constructor(readonly source: string, readonly id: string) { Object.freeze(this); } }
@@ -175,7 +177,7 @@ export function actorRecord(actor: ActorSnapshot): RuntimeRecord {
 export function rollContextRecord(roll: RollContextData): RuntimeRecord {
   return record({ kind: roll.kind, tags: Object.freeze([...roll.tags]), weapon: roll.weapon, magic: roll.magic,
     weaponName: roll.weaponName, weaponRange: roll.weaponRange, ownWeapon: roll.ownWeapon,
-    damageSource: roll.damageSource, spellCard: roll.spellCard, spellDomain: roll.spellDomain });
+    damageSource: roll.damageSource, spellCard: roll.spellCard, spellDomain: roll.spellDomain, attackOutcome: roll.attackOutcome });
 }
 
 export function dieRecord(die: RollDie): RuntimeRecord {
@@ -531,6 +533,9 @@ export function checkRollContext(roll: unknown, where: string): RollContextData 
     fail('a roll without a weapon requires an empty weaponName and weaponRange and ownWeapon false');
   if ((context.spellCard === '') !== (context.spellDomain === ''))
     fail('spellCard and spellDomain must both be set or both be empty');
+  if (!['', 'hope', 'fear', 'critical'].includes(context.attackOutcome))
+    fail('attackOutcome must be hope, fear, critical or empty');
+  if (context.attackOutcome !== '' && context.kind !== 'damage') fail('attackOutcome requires a damage roll');
   return context;
 }
 

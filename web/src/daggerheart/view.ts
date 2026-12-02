@@ -783,7 +783,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const title = `${w.name}${w.profile ? ` (${w.profile})` : ''}`;
     const tags = ['damage', ...(w.damageType === 'magic' ? ['magicdamage'] : []), ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(w.profile ? [`weaponProfile:${w.profile}`] : []), ...(w.dieOverride ? [`damageDie:${w.dieOverride}`] : [])];
     const source = rollSource ?? rollSourceFor(c, `weapon:${w.name}`);
-    const v2 = v2Roll({ weapon: w, ...(source ? { rollSource: source } : {}), ...(attackFear !== undefined && { attackFear }) }, () => tags, hooks?.nested);
+    const v2 = v2Roll({ weapon: w, ...(source ? { rollSource: source } : {}), ...(attackFear !== undefined && { attackFear }),
+      ...(outcome && { attackOutcome: outcome }) }, () => tags, hooks?.nested);
     const bonus = rollBonus(c, targets, w, false, v2.rollInput(targets));
     if (linkedBonus) {
       bonus.value += linkedBonus;
@@ -3061,7 +3062,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     if (v2Blocker) return v2Blocker;
     if (weapon && damagePool(c, weapon, v2Pools())?.dropLowest && !supportsKeptDice?.()) return 'This host does not support kept damage dice. Update the host to use this weapon feature.';
     if (selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow) && !supportsDruidAutomation?.()) return 'Update the host to use damage-die rerolls.';
-    if (selected().some(s => s.option.matchingDice) && !supportsSeraphAutomation?.()) return 'Update the host to use Sacred Resonance.';
+    if ((selected().some(s => s.option.matchingDice) || v2Outgoing().some(s => s.matchingDice)) && !supportsSeraphAutomation?.()) return 'Update the host to use Sacred Resonance.';
     if (weapon && (damagePool(c, weapon, v2Pools())?.maximumOnes || combos() > 0) && !supportsBrawlerRolls?.()) return 'Update the host to roll Combo Strike or Exacting damage.';
     if (weapon && weaponDamageRules(c, weapon, v2Pools()) && !supportsWeaponAutomation?.()) return `Update the host to roll ${weaponDamageRules(c, weapon, v2Pools())!.label} damage.`;
     if ((selected().some((s) => s.option.multiplier) || v2Outgoing().some(s => s.multiplier)) && !supportsRollMultipliers?.()) return 'This host does not support damage multipliers. Update the host to use this option.';
@@ -3346,8 +3347,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       const request: RollRequest = weapon ? {
         label: magicDamage() ? `${label} (magic)`.slice(0, 80) : otherworldly() ? `${label} (${damageType.value})`.slice(0, 80) : label,
         ...(magicDamage() ? { source: ['damage', 'magicdamage', ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(weapon.profile ? [`weaponProfile:${weapon.profile}`] : []), ...(weapon.dieOverride ? [`damageDie:${weapon.dieOverride}`] : [])].join(',') } : {}),
-        ...(combos() > 0 || selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow || s.option.matchingDice) || damagePool(c, weapon, pools)?.maximumOnes || weaponRules ? { damageRules: {
-          ...(selected().some(s => s.option.matchingDice) ? { matchingDice: true } : {}),
+        ...(combos() > 0 || selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow || s.option.matchingDice) || v2Outgoing().some(s => s.matchingDice) || damagePool(c, weapon, pools)?.maximumOnes || weaponRules ? { damageRules: {
+          ...(selected().some(s => s.option.matchingDice) || v2Outgoing().some(s => s.matchingDice) ? { matchingDice: true } : {}),
           ...(combos() > 0 ? { comboDie: comboDie(c) } : {}),
           ...(damagePool(c, weapon, pools)?.maximumOnes ? { maximumOnes: true } : {}),
           ...(weaponRules ? { weaponRules: { ...weaponRules, rollSource: ruleSource } } : {}),

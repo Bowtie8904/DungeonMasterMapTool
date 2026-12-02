@@ -288,4 +288,26 @@ class AutomationBatchTest {
         only.add(apply.deepCopy());
         assertEquals(409, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(applyOnly, "hero", stale, 0)).status());
     }
+
+    /** G2d: roll data may carry attackOutcome (hope, fear, critical or empty) on a damage roll only, as the browser's checkRollContext requires. */
+    @Test
+    void rollDataAcceptsAnAttackOutcomeOnlyOnADamageRoll() {
+        java.util.function.BiFunction<String, String, ObjectNode> batch = (kind, outcome) -> {
+            ObjectNode request = request();
+            ArrayNode operations = request.putArray("operations");
+            ObjectNode roll = operations.addObject().put("type", "chatRoll").put("label", "Fortune").putObject("roll").putObject("roll");
+            roll.put("kind", kind).putArray("tags");
+            roll.put("weapon", false).put("magic", false).put("weaponName", "").put("weaponRange", "")
+                    .put("ownWeapon", false).put("damageSource", "").put("spellCard", "").put("spellDomain", "")
+                    .put("attackOutcome", outcome).put("total", 9).put("hasDuality", false).put("hope", 0).put("fear", 0)
+                    .put("critical", false).put("outcome", "").put("successKnown", true).put("success", false).put("difficulty", 9);
+            roll.putArray("dice").addObject().put("face", 6).put("sides", 6).put("kept", true).put("source", "Rally").put("pool", "dice");
+            request.remove("runs");
+            return request;
+        };
+        AutomationBatch.apply(batch.apply("damage", "hope"), "hero", sheets(), 0);
+        AutomationBatch.apply(batch.apply("plain", ""), "hero", sheets(), 0);
+        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(batch.apply("plain", "hope"), "hero", sheets(), 0)).status());
+        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(batch.apply("damage", "maybe"), "hero", sheets(), 0)).status());
+    }
 }

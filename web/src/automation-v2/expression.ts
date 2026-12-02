@@ -136,7 +136,7 @@ const markedTrack: ValueType = { object: { marked: 'number', max: 'number', avai
 export const ROLL_CONTEXT: ValueType = { object: {
   kind: 'string', tags: { array: 'string', maxItems: 1000 }, weapon: 'boolean', magic: 'boolean',
   weaponName: 'string', weaponRange: 'string', ownWeapon: 'boolean', damageSource: 'string',
-  spellCard: 'string', spellDomain: 'string',
+  spellCard: 'string', spellDomain: 'string', attackOutcome: 'string',
 } };
 export const ROLL_DIE: ValueType = { object: {
   face: 'number', sides: 'number', kept: 'boolean', source: 'string', pool: 'string',

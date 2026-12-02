@@ -335,6 +335,11 @@ class SourceConverter {
       array(input[key], `${path}/${key}`).forEach((action, i) => {
         if (kind === 'trigger' && isObject(action) && action.advanceEffect !== undefined && action.advanceEffect !== this.effectContext?.name) return;
         result.rules.push(this.action(action, `${path}/${key}/${i}`, kind));
+        if (kind === 'option' && isObject(action) && action.effect !== undefined) {
+          const applied = [...result.rules[result.rules.length - 1].steps].reverse().find(step => step.type === 'applyEffect');
+          if (applied?.type !== 'applyEffect') throw new Error('Option effect was not converted');
+          result.rules.push(this.action(this.activeVariant(action), `${path}/${key}/${i}`, kind, { name: applied.effect.name }));
+        }
       });
     }
     for (const [name, list] of this.advancing) for (const entry of list) if (!entry.consumed)
@@ -935,7 +940,39 @@ class SourceConverter {
     });
   }
 
-  private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger'): Rule {
+  /**
+   * v1 `RollOption.effect` (task G2d): selecting the option pays its costs, uses and item and starts the effect; while the effect
+   * is active the same row comes back ticked, "active - no cost", with its roll contributions only (v1 skips the blocker, the
+   * cost, `steps` and the effect for an `active` selection). It converts to two rules with disjoint conditions: the option itself
+   * (gated on the effect being absent, ending in `applyEffect`) and its active variant (gated on the effect, ticked by default,
+   * contribution steps only).
+   */
+  private optionEffect(input: LegacyObject, path: string): { name: string; step: Step; note?: string } {
+    for (const field of ['quantity', 'input', 'table', 'check', 'selectAmount', 'resourceRoll', 'hopeDice', 'actionRoll', 'sendRoll',
+      'timing', 'damage', 'report', 'uses', 'usesSource', 'costConditions'])
+      if (input[field] !== undefined)
+        reject(pointer(path, field), 'v1-ambiguous', `v1 starts an option's effect only once and shows it as active afterwards without its ${field}; remove ${field}`);
+    const step: Extract<Step, { type: 'applyEffect' }> = { type: 'applyEffect', effect: this.effect(input.effect, `${path}/effect`) };
+    // v1 notes "then stays active ..." on the row of an option that costs something, unless the option words its own note, and
+    // lists it before the item note, which the surfaces list first.
+    const costly = isObject(input.cost) && Object.values(input.cost).some(value => value !== 0);
+    const own = isObject(input.texts) && input.texts.optionNote !== undefined;
+    if (costly && input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`))
+      reject(`${path}/consumeItem`, 'v1-ambiguous', 'v1 lists the effect note before the item note on the row, which v2 cannot order; remove the cost or consumeItem');
+    return { name: step.effect.name, step, ...(costly && !own && { note: `then stays active ${step.effect.duration === 'scene' ? 'for the scene' : 'as an effect'}` }) };
+  }
+
+  /** The option input of an active-effect variant: the contribution fields only (see `optionEffect`). */
+  private activeVariant(input: LegacyObject): LegacyObject {
+    const variant = { ...input };
+    for (const field of ['cost', 'consumeItem', 'steps', 'effect', 'requiresZeroHope', 'minimumHope', 'defaultOn'])
+      delete variant[field];
+    // v1 skips the source's uses for an active selection too.
+    variant.usesSource = false;
+    return variant;
+  }
+
+  private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger', active?: { name: string }): Rule {
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
       'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage', 'check',
       'shiftStance', 'refocus']
@@ -945,7 +982,8 @@ class SourceConverter {
         'quantity', 'resourceMultiplier', 'exclusive', 'dieSizes', 'traitChoices', 'chooseTrait', 'input', 'experience', 'effectValue',
         'timing', 'chatOnly', 'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'magicOnly',
         'proficiency', 'damageDie', 'multiplier', 'magicDamage', 'maximizeDie', 'secondaryWeaponDie', 'hopeDice',
-        'linkedDamageTrait', 'linkedDamageMultiplier', 'allResourceDice', 'combo', 'resourceRoll', 'sendRoll', 'check']
+        'linkedDamageTrait', 'linkedDamageMultiplier', 'allResourceDice', 'combo', 'resourceRoll', 'sendRoll', 'check',
+        'keepItem', 'effect', 'matchingDice', 'requiresRollOutcome']
         : ['timing', 'chatOnly', 'magicOnly', 'hopeDice', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain',
@@ -975,11 +1013,14 @@ class SourceConverter {
     this.hostRun = kind === 'action' && (input.target !== undefined || input.check !== undefined
       || input.chatBenefits !== undefined && input.actionRoll === undefined);
     const legacyId = identifier(input.id, `${path}/id`);
-    const id = `${kind}-${legacyId}`;
+    const id = `${kind}-${legacyId}${active ? '-active' : ''}`;
     if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its action/option/trigger namespace in v2');
     if (this.ids.has(id)) reject(`${path}/id`, 'v1-ambiguous', `Duplicate ${kind} ID "${legacyId}", including conditional entries`);
     this.ids.add(id);
     const { conditions: gates, blockers: gateBlockers } = this.gates(input, path, kind);
+    const effectOption = kind === 'option' && !active && input.effect !== undefined ? this.optionEffect(input, path) : undefined;
+    if (effectOption) gates.push(`!hasEffect(${JSON.stringify(effectOption.name)})`);
+    if (active) gates.push(`hasEffect(${JSON.stringify(active.name)})`);
     let trigger: Trigger;
     if (kind === 'action') trigger = { type: 'action',
       timing: input.timing === undefined ? 'action' : oneOf(input.timing, ['action', 'downtime', 'rest'], `${path}/timing`),
@@ -1010,6 +1051,11 @@ class SourceConverter {
         this.triggerGates(input, path, gates);
         this.triggerClaims(input, path, trigger);
       }
+      // v1 offers the option only while the attack the damage dialog was opened from rolled with Hope or critically.
+      if (kind === 'option' && input.requiresRollOutcome !== undefined) {
+        oneOf(input.requiresRollOutcome, ['hopeOrCritical'], `${path}/requiresRollOutcome`);
+        gates.push('event.roll.attackOutcome == "hope" || event.roll.attackOutcome == "critical"');
+      }
       if (kind === 'option' && input.excludeRolls !== undefined)
         array(input.excludeRolls, `${path}/excludeRolls`).forEach((target, i) =>
           gates.push(`!contains(event.roll.tags, ${JSON.stringify(text(target, `${path}/excludeRolls/${i}`))})`));
@@ -1024,11 +1070,14 @@ class SourceConverter {
         gates.push('event.roll.magic');
       }
     }
+    if (active && trigger.type === 'roll' && trigger.activation === 'optional') trigger.defaultOn = true;
     const rule: Rule = { id, label: text(input.label, `${path}/label`), trigger, steps: [...rowBlockers, ...gateBlockers].sort((a, b) => a.rank - b.rank).map(item => item.step) };
     const posted = kind === 'trigger' ? this.postedRollChanges(input, path, gates) : undefined;
     if (posted) rule.steps.push(...posted.leading);
     if (input.description !== undefined) rule.description = text(input.description, `${path}/description`, true);
     if (input.texts !== undefined) rule.texts = texts(input.texts, `${path}/texts`);
+    if (active) rule.texts = { ...rule.texts, optionNote: 'active - no cost' };
+    else if (effectOption?.note) rule.texts = { ...rule.texts, optionNote: effectOption.note };
     // v1's chat card asks for a roll trigger's choice and amounts before the host pays anything.
     const chosen = kind === 'trigger' ? this.triggerInputs(input, path, rule) : undefined;
     const selectedAmount = kind === 'action' && input.selectAmount !== undefined;
@@ -1195,7 +1244,7 @@ class SourceConverter {
       if (input.linkedDamageMultiplier !== undefined && input.linkedDamageTrait === undefined)
         reject(`${path}/linkedDamageMultiplier`, 'v1-ambiguous', 'v1 reads linkedDamageMultiplier only beside linkedDamageTrait; remove it');
       if (input.proficiency !== undefined || input.damageDie !== undefined || input.multiplier !== undefined
-          || input.magicDamage !== undefined || input.maximizeDie !== undefined || input.combo !== undefined
+          || input.magicDamage !== undefined || input.maximizeDie !== undefined || input.combo !== undefined || input.matchingDice !== undefined
           || input.linkedDamageTrait !== undefined) {
         const step: Extract<Step, { type: 'outgoingDamage' }> = { type: 'outgoingDamage' };
         if (input.proficiency !== undefined) {
@@ -1218,6 +1267,7 @@ class SourceConverter {
         if (input.magicDamage !== undefined && flag(input.magicDamage, `${path}/magicDamage`)) step.magic = true;
         if (input.maximizeDie !== undefined && flag(input.maximizeDie, `${path}/maximizeDie`)) step.maximizeDie = true;
         if (input.combo !== undefined && flag(input.combo, `${path}/combo`)) step.combo = true;
+        if (input.matchingDice !== undefined && flag(input.matchingDice, `${path}/matchingDice`)) step.matchingDice = true;
         if (input.linkedDamageTrait !== undefined) {
           const trait = oneOf(input.linkedDamageTrait, TRAITS, `${path}/linkedDamageTrait`);
           const multiplier = input.linkedDamageMultiplier === undefined ? 2 : numeric(input.linkedDamageMultiplier, `${path}/linkedDamageMultiplier`);
@@ -1352,6 +1402,7 @@ class SourceConverter {
         { type: 'report', text: 'Banish difficulty: {amount}.', values: { amount: formula('maxOf(results.banishFaces, 0)') } });
     }
     let actionSteps = input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`, selectedAmount);
+    if (effectOption) actionSteps = [...actionSteps, effectOption.step];
     if (kind === 'trigger' && input.advanceEffect !== undefined) rule.steps.push(...this.advanceEffect(input, path));
     if (input.check !== undefined) {
       if (kind === 'option') this.checkSpec(input.check, `${path}/check`);
