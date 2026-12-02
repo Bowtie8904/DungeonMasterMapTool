@@ -69,7 +69,7 @@ public final class PassiveStatFold {
             "carriedWeapons", "activeArmor", "carriedArmor", "inventory");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement",
-            "counterMax");
+            "counterMax", "helpDie", "helpExperiences", "helpEvasion");
     private static final Set<String> PASSIVE_STEPS;
 
     static {
@@ -307,8 +307,21 @@ public final class PassiveStatFold {
      * fails (an evaluation error, a step that cannot run passively) emits nothing, as the browser drops it.
      */
     public List<PassiveOperation> passiveOperations(String stepType, java.util.function.BiPredicate<String, String> sources) {
+        return passiveOperations(stepType, sources, false);
+    }
+
+    /**
+     * Task K1: {@link #passiveOperations(String, java.util.function.BiPredicate)} of the active sources only (a vaulted card, a
+     * carried weapon or an item without quantity declares nothing), as the browser reads the declarations of active sources.
+     */
+    public List<PassiveOperation> activePassiveOperations(String stepType) {
+        return passiveOperations(stepType, (key, kind) -> true, true);
+    }
+
+    private List<PassiveOperation> passiveOperations(String stepType, java.util.function.BiPredicate<String, String> sources, boolean activeOnly) {
         List<PassiveOperation> out = new ArrayList<>();
         for (Source source : prepare().ordered) {
+            if (activeOnly && !source.active()) continue;
             if (!sources.test(source.key(), source.kind())) continue;
             for (SourceAutomation.Rule rule : source.v2().rules("passive")) {
                 Exec exec = new Exec(source);

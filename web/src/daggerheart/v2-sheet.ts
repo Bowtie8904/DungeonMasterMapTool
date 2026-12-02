@@ -17,7 +17,7 @@ import { watchRuns } from '../automation-v2/lifecycle';
 import { rollEventContext, rollEventData, rollKind } from '../automation-v2/roll-event';
 import { CANCELLED, collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type Operation,
   type BorrowChoice, type BorrowRequest, type PartyMember, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
-import { commitRun, DICE_RESOURCE_NOTE, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, isPostedRollChange, needsCommit, passiveDamagePools, passiveDamageTypeChoice, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
+import { commitRun, costText, DICE_RESOURCE_NOTE, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, isPostedRollChange, needsCommit, passiveDamagePools, passiveDamageTypeChoice, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
   outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, ruleChatButtonText, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, STATE_FIELD_RULE, stateFieldEdit, type StateFieldView, sourceView,
   rollRewardBonus, type RollRewardBonus, walkSteps, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun, type V2Report } from '../automation-v2/surfaces';
@@ -35,6 +35,7 @@ import { rollSourceFor } from './roll-source';
 import type { RerollSpec } from './rollbuttons';
 import { selectedWeapon, sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import type { RollRequest } from './view';
+import type { V2HelpChoice } from './help-ally';
 
 export interface V2SheetOptions {
   /** Posts an action report to the shared chat. */
@@ -102,6 +103,11 @@ export interface V2SheetOptions {
    * not change a roll wait for the rules that do), or undefined when it does not arrive. Armed before the commit that changes it.
    */
   rollUpdated?: (m: RollMessage) => Promise<RollMessage | undefined>;
+  /**
+   * Task K1: opens the core Help an Ally dialog with the help rule `rule` of the source `source` selected, as v1's help action
+   * button does. Without it, a help rule's button tells the player that Help an Ally is unavailable here.
+   */
+  helpAlly?: (choice: { source: string; rule: string }) => void;
 }
 
 const sheetRuntimeContext = (c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions) =>
@@ -357,6 +363,12 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
   const run = async (rule: Rule): Promise<void> => {
     if (opts.readOnly?.()) return;
     show('');
+    // Task K1: a help rule runs from the core Help an Ally dialog, which picks the ally (v1's help action button opens it too).
+    if (helpStep(rule)) {
+      if (opts.helpAlly) opts.helpAlly({ source: initial.key, rule: rule.id });
+      else show('Help an Ally is not available here.');
+      return;
+    }
     const message = await v2RunAction(c, opts, { sourceKey: initial.key, ruleId: rule.id, changed: rule.label ?? initial.name,
       rowLabel: input.label, ...input.rollSource && { rollSource: input.rollSource } });
     if (message) show(message);
@@ -490,6 +502,67 @@ export async function v2Claim(c: CharacterSheet, opts: V2SheetOptions, message: 
   } };
 }
 
+/** Task K1: the `helpAlly` step of a help rule (directly in an action rule), if the rule is one. */
+export function helpStep(rule: Rule): Extract<Step, { type: 'helpAlly' }> | undefined {
+  return rule.trigger.type === 'action' ? rule.steps.find((step): step is Extract<Step, { type: 'helpAlly' }> => step.type === 'helpAlly') : undefined;
+}
+
+/**
+ * Task K1: the help rules of the sheet's active v2 sources (action rules with a `helpAlly` step), in sheet order, with their cost and
+ * why they cannot run now, for the core Help an Ally dialog (v1 lists the active sources' help actions the same way).
+ */
+export async function v2HelpChoices(c: CharacterSheet, opts: V2SheetOptions): Promise<V2HelpChoice[]> {
+  const all = sheetSources(c).sources;
+  const ctx = context(c, opts, all);
+  const out: V2HelpChoice[] = [];
+  for (const source of all) {
+    if (source.inactive) continue;
+    for (const rule of source.automation.rules) {
+      const step = helpStep(rule);
+      if (!step) continue;
+      const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(ctx, source, rule);
+      out.push({ source: source.key, rule: rule.id, name: source.name, label: rule.label ?? source.name,
+        cost: costText(await ruleCost(ctx, source, rule)), die: step.die, spellcastOnly: !!step.spellcastOnly, ...blocker && { blocker } });
+    }
+  }
+  return out;
+}
+
+/**
+ * Task K1: the largest helper die the sheet's active v2 sources declare (`helpDie` of a passive rule whose condition holds), or 0. The
+ * host reads the same declarations when it gives the help.
+ */
+export async function v2HelpDie(c: CharacterSheet, opts: V2SheetOptions): Promise<number> {
+  const all = sheetSources(c).sources;
+  const sources = all.filter(source => !source.inactive && source.automation.rules.some(rule => rule.trigger.type === 'passive'
+    && [...walkSteps(rule.steps)].some(step => step.type === 'helpDie')));
+  if (!sources.length) return 0;
+  const result = await collectPassive(context(c, opts, all), sources);
+  return Math.max(0, ...result.operations.flatMap(op => op.type === 'helpDie' && typeof op.die === 'number' ? [op.die] : []));
+}
+
+/**
+ * Task K1: helps the ally `ally` (an Online Play character ID) with the help rule `input`: runs the rule (its costs and uses) and commits
+ * it with the ally named on its `helpAlly` operation. The host gives the ally the help effect and posts the Help an Ally announcement,
+ * so the commit carries no report of its own. Resolves undefined once applied, else the message to show.
+ */
+export async function v2HelpAlly(c: CharacterSheet, opts: V2SheetOptions, input: { source: string; rule: string }, ally: string): Promise<string | undefined> {
+  if (opts.readOnly?.()) return 'This sheet is read-only.';
+  const all = sheetSources(c).sources;
+  const source = all.find(item => item.key === input.source);
+  const rule = source?.automation.rules.find(item => item.id === input.rule);
+  if (!source || !rule || !helpStep(rule)) return 'This Help feature is no longer available. Reopen Help an Ally.';
+  const label = rule.label ?? source.name;
+  const commit = opts.commit ?? unavailableCommit;
+  const outcome = await runAndCommit({ ...context(c, opts, all), interactions: interactionsFor(opts, label) }, all, source, rule,
+    sourceLabels(c, source), request => commit({ ...request, runs: request.runs.map(run => ({ ...run, result: { ...run.result,
+      operations: run.result.operations.map(op => op.type === 'helpAlly' ? { ...op, ally } : op) } })) }), { reports: () => [] });
+  if (outcome.status === 'applied' || outcome.status === 'cancelled') return undefined;
+  // The commit callback already told the player why nothing was applied.
+  if (outcome.status === 'notApplied') return 'The ally was not helped.';
+  return outcome.message;
+}
+
 /** A sheet action of a v2 source to run (`v2RunAction`). */
 export interface V2ActionRun {
   sourceKey: string;
@@ -517,6 +590,8 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
     const source = all.find(item => item.key === input.sourceKey);
     const latest = source?.automation.rules.find(item => item.id === input.ruleId);
     if (!source || !latest) return `${input.changed} changed. Try again.`;
+    // Task K1: a help rule needs the ally the Help an Ally dialog picks (`v2HelpAlly`).
+    if (helpStep(latest)) return 'Use Help an Ally to choose the ally to help.';
     const label = latest.label ?? source.name;
     const labels = sourceLabels(c, source);
     // The cost and blocker a damage dialog enforces, read from the sheet as it is when asked.

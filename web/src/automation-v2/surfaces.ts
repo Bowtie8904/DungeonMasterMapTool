@@ -1182,6 +1182,11 @@ export interface BeforeRollFold {
   /** Duality dice replaced by a d20. */
   hopeD20: boolean;
   fearD20: boolean;
+  /**
+   * Task K1: helpers' advantage dice (`dualityDice helperDie`), by the source that gave each. The roll owner rolls them beside the
+   * roller's own advantage die and the host keeps only the highest (`RollRequest.advantagePool`).
+   */
+  helperDice: { size: AdvantageDie; source: string }[];
 }
 
 /** One option's `outgoingDamage` step: what the roll owner applies to its damage roll, or carries from an attack to its damage. */
@@ -1215,7 +1220,7 @@ export interface OutgoingDamageSetting {
   tag?: string;
 }
 
-export const emptyBeforeRollFold = (): BeforeRollFold => ({ ignoreDisadvantage: [], hopeD20: false, fearD20: false });
+export const emptyBeforeRollFold = (): BeforeRollFold => ({ ignoreDisadvantage: [], hopeD20: false, fearD20: false, helperDice: [] });
 
 /** The `outgoingDamage` settings of a rule's steps (they are constants, so previews and staged runs agree). */
 export function outgoingDamageSettings(rule: Rule, label: string): OutgoingDamageSetting | undefined {
@@ -1248,6 +1253,10 @@ function foldDuality(fold: BeforeRollFold, op: Operation, label: string): string
       if (size > (fold[op.operation] ?? 0)) fold[op.operation] = size;
       return undefined;
     }
+    case 'helperDie':
+      if (!isAdvantageDie(size)) return cannotApply(label, `d${size} helper die`);
+      fold.helperDice.push({ size, source: String(op.source) });
+      return undefined;
     case 'replaceDie':
       if (size === 12) return undefined;
       if (size !== 20) return cannotApply(label, `d${size} ${op.die === 'fear' ? 'Fear' : 'Hope'} die`);
@@ -1280,23 +1289,28 @@ export function foldBeforeRoll(fold: BeforeRollFold, operations: readonly Operat
   return undefined;
 }
 
-/** Advantage suggestion of roll rules; the roll dialog's advantage control stays authoritative. */
-export interface RollVotes { balance: number; advantageDie?: AdvantageDie; disadvantageDie?: AdvantageDie }
+/**
+ * Advantage suggestion of roll rules; the roll dialog's advantage control stays authoritative. `helpers` (task K1) counts the helper
+ * dice among the advantage votes: they make the roll an advantage roll but are not the roller's own advantage die.
+ */
+export interface RollVotes { balance: number; advantageDie?: AdvantageDie; disadvantageDie?: AdvantageDie; helpers?: number }
 
 /** Advantage suggestions of rules' steps: +1 per advantage, -1 per disadvantage, and the largest literal die sizes. */
 export function rollVotes(rules: readonly Rule[]): RollVotes {
   let balance = 0;
+  let helpers = 0;
   let advantageDie: AdvantageDie | undefined;
   let disadvantageDie: AdvantageDie | undefined;
   for (const rule of rules)
     for (const step of walkSteps(rule.steps)) {
       if (step.type !== 'dualityDice') continue;
       if (step.operation === 'advantage') balance++;
+      else if (step.operation === 'helperDie') { balance++; helpers++; }
       else if (step.operation === 'disadvantage') balance--;
       else if (step.operation === 'advantageDie' && isAdvantageDie(step.size) && step.size > (advantageDie ?? 0)) advantageDie = step.size;
       else if (step.operation === 'disadvantageDie' && isAdvantageDie(step.size) && step.size > (disadvantageDie ?? 0)) disadvantageDie = step.size;
     }
-  return { balance, ...advantageDie && { advantageDie }, ...disadvantageDie && { disadvantageDie } };
+  return { balance, ...advantageDie && { advantageDie }, ...disadvantageDie && { disadvantageDie }, ...helpers && { helpers } };
 }
 
 /**

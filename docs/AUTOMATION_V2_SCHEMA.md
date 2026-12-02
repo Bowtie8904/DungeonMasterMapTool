@@ -469,6 +469,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `createEntity`, `selectEntities`, `updateEntity`, `removeEntity`, `setMode`, `clearMode` | Describe bounded source-owned entities and mutually exclusive named modes; entity stats are declared and validated per source. They persist in the source's `entities`/`modes` (see [Persisted automation state](#persisted-automation-state)); the sheet shows them on the source row and reports their changes (F2, [Entities (J0)](#entities-j0)). |
 | `companion {evasion, stress, maxStress, damage, range, dice, ranges, options}` / `companionTraining {count}` / `companionIntercept {armored?}` | Task J2: the companion declaration and extra training picks the code-owned companion lifecycle reads (directly in an unconditional passive rule, one each per source), and the mitigation declaration of the companion taking the hit (`damage.before` only). See [Companion lifecycle (J2)](#companion-lifecycle-j2). |
 | `entityPool {resource, name}` / `summonEntities {count, unavailable?}` | Task J0: counted entities in a resource pool, and the action step that adds them to the active sources' entity pools within their limits, running each pool's source's `entities.summoned` rules. See [Entities (J0)](#entities-j0). |
+| `helpAlly {die, spellcastOnly?}` / `helpDie {die}` / `helpExperiences` / `helpEvasion {amount, counter}` | Task K1: a way to Help an Ally (directly in an action rule, run from the core Help an Ally dialog, which names the ally), and the helper's passive help die, Experiences and Evasion markers. See [Help an Ally (K1)](#help-an-ally-k1). |
 | `report {text, values?}` | Format explicit scalar substitutions using the existing brace escaping. A value may also be a bounded array of scalars, which is listed as its items joined by ", " (task F2; for example the faces of a roll collected with `forEach`). Missing substitutions fail; report text never executes mechanics. |
 
 `resource` references are `{track: "hp"|"stress"|"hope"|"armor"|"scars"|"permanentHp"|"gold"|"companionStress"}` (`companionStress`: task J2, the companion's Stress), `{resource: "<local ID>"}` (a declared resource or a pool binding),
@@ -1892,6 +1893,63 @@ on the same Hope. A Copycat-borrowed Stunning Sunlight (roll tag `card:Copycat/S
   roll's `fromId` and the actor's owner, in `validate.ts`, the JSON Schema, the Java validator, the conformance fixtures, `rollbuttons.ts` and
   `AutomationBatch` (the audience check).
 
+### Help an Ally (K1)
+
+Task K1 owns the backlog's `host-roll-modifier` rows (Help an Ally). Like H1 and K2 it uses **primitives, not a registered
+handler**: Help an Ally stays a core move with its core dialog and host announcement, and JSON defines the ways to help, the dice,
+the costs, the helper's extras and the consumption. Converted: `ActionDef.helpAlly`, `Automation.helpAllyDie`, `helpAllyEvasion`,
+`helpAllyExperience`, and the host-written `EffectDef.helpAlly` and `RollOption.helpAllyDie` (floor 844, 837 before K1: Love Guard,
+Heavenly Aid, Enchanted Aid, Epic Poetry, Eloquent, Runic Adrenaline and Tactician; Heavenly Aid's entry stays in
+`rewrite-catalogs.ts` `HELD_BACK` with the other Summoner subclasses).
+
+**Steps.**
+- `helpAlly {die, spellcastOnly?}` (`die` one of 4, 6, 8, 10, 12, 20, 100): the rule is a way to Help an Ally. Directly in an action
+  rule, at most once (code `context`, TS and Java validators and the shared conformance fixtures). Its run emits `{type: "helpAlly",
+  source, die, spellcastOnly?}`. The sheet runs such a rule only from the core Help an Ally dialog (its button opens the dialog with the
+  rule selected, `V2SheetOptions.helpAlly`, as v1's help action button does; `v2RunAction` refuses it): the dialog lists the active
+  sources' help rules beside v1's help actions (`v2HelpChoices`, with their cost and blocker) and commits the chosen rule
+  (`v2HelpAlly`) with the ally's Online Play ID added to the operation (`ally`) and no report (`reports: []`).
+- `helpDie {die}`: a passive declaration; while its rule applies (its condition holds, its source is active), help this character
+  gives uses at least that die. The dialog (`v2HelpDie`) and the host (`PassiveStatFold.activePassiveOperations`) read it beside v1's
+  `helpAllyDie` overrides.
+- `helpExperiences` and `helpEvasion {amount, counter}`: host-read markers, directly in an unconditional passive rule (code `context`).
+  `helpExperiences` offers the ally the helper's Experiences. `helpEvasion` names a counter of its source with a literal maximum (codes
+  `reference`, `value`): the first help with a Hope cost while the counter has a use left spends that use (in the source's saved state)
+  and gives both characters `amount` Evasion until the end of the scene (v1's Helper effects).
+- `dualityDice {operation: "helperDie", size}` (before a roll, an advantage die size): a helper's advantage die. It votes for advantage
+  (`RollVotes.helpers` counts it apart from the roller's own) and folds into `BeforeRollFold.helperDice`.
+
+**Host.** `AutomationBatch` accepts one `helpAlly` operation per batch from its run's source: the run's rule must be an action rule
+with a `helpAlly` step of the same die and restriction (403), the ally another active character with a saved sheet (loaded into the
+batch). `OnlineSessionServer.giveHelp`, shared with v1's help request (`resolveHelpAlly`, kept for v1 sources and the standard help),
+raises the die by the helper's v1 and v2 declarations, adds the helper's Experiences, gives the helper armor's Evasion (v1 usage or the
+v2 counter) and posts v1's `helpAlly` announcement in the batch's transaction. Every help it gives, v1 request or v2 batch, is a v2
+effect (`HelpAllyRules.v2Effect`, `helpAllyEffect` in convert-v1.ts, the shared fixture `k1-help-ally.json`): key and ID
+`help-<uuid>`, source "Help an Ally", `sourceActorId` the helper, and one optional before-roll rule `help`, on by default, on `action`
+(`spellcast` for a Spellcast-only help) and never on a reaction or damage roll, whose steps are an inline Experience choice (only with
+Experiences: "No Experience" or one of them, which costs the ally 1 Hope and adds its modifier), the `helperDie` and the removal of the
+effect.
+
+**The ally's roll (no host round trip before it, user decision).** The roll is sent through the ordinary roll path: the roll dialog adds
+each selected helper die as its own contribution (labelled with its help effect's name, rolled only when the roll has advantage, beside
+the roller's own advantage die when the roller ticks "Also roll your own advantage die"; otherwise listed as consumed with expression
+`0`) and names them in the request's `advantagePool {labels, sourceKeys}` (`addHelperDice`). The host (`HelpAllyRules.pool`, a Duality
+action roll only, every label a contribution of the roll) records `helpAlly {highest, helpers, sourceKeys, labels}` on the roll and
+keeps only the highest of the roll's single advantage dice (`refreshPool`, which also runs after a later dice edit, as for v1's help).
+The help effect's removal (and the Experience's Hope) commit with the roll's other options after the send. A stored v1 help effect
+keeps v1's transactional roll until used (one roll cannot use both kinds; the dialog blocks it), and converts with
+`convertV1HelpEffect` (exact host shape only) for the one-time migration.
+
+**Differences from v1.** The helper's Experiences are an inline choice on the help option's row instead of separate exclusive rows,
+and the chosen Experience's contribution is labelled like the help option. v1's host refused an Experience used without the help option (v2's inline choice cannot
+separate them) and checked the roll on the host before rolling; v2 rolls first and the host does not re-check the roll's
+help (user decision: no anti-cheat checks). The help effect is not protected against sheet edits as v1's was (`validateEffects` reads v1
+effects only). The v1 help action's `sendRoll`, `report` and `steps` were never used by v1 and are documented no-ops.
+
+**Wire and compatibility.** Additive: `helpAlly` is a new batch operation and `advantagePool` a new optional roll field; a v2 help effect
+exists only on a host that builds them, which also pools the roll, so no capability flag is needed. `OnlineProtocol.VERSION` and
+`RemoteCompatibility.VERSION` are unchanged.
+
 ### Incoming damage and mitigation (L1)
 
 **Pilot (task L1), the interface L2a–L2c build on.** Damage resolution stays code-owned: the incoming-damage dialog
@@ -3271,8 +3329,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **837/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **844/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.
