@@ -572,6 +572,9 @@ final class AutomationValidator {
                     && (List.of("rollOutcome", "rollModifier").contains(type(step))
                         || "dualityDice".equals(type(step)) && !"repeat".equals(text(step, "operation"))))
                 throw reject(path, "context", type(step) + " changes the roll in chat, which the host applies only from a rule's own steps, not from a template");
+            if (trigger != null && "roll".equals(type(trigger)) && "after".equals(text(trigger, "phase")) && "editDice".equals(type(step))
+                    && java.util.regex.Pattern.compile("\\bparams\\b").matcher(step.path("roll").path("expr").asText("")).find())
+                throw reject(path, "context", "editDice of a roll passed into a template can change the roll in chat, which the host applies only from a rule's own steps");
             if ("call".equals(type(step))) templateContext(text(step, "template"), trigger, path, inventory);
             nested(step).forEach(children -> visitTemplate(children, trigger, path, inventory));
         }

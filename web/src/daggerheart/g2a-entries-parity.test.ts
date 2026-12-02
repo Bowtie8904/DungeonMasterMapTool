@@ -171,6 +171,18 @@ describe('G2a runtime posted-roll operations', () => {
     expect(await failure(doubled('die.face == 6'), damage)).toBe('completed');
   });
 
+  it('fails an edit of the event roll inside a template, which the host would not authorize', async () => {
+    const automation = { rules: [{ id: 'e', label: 'E', trigger: { type: 'roll', phase: 'after', on: 'damage', activation: 'optional' },
+      steps: [{ type: 'call', template: 'edit', args: { target: { expr: 'event.roll' } } }] }] } as V2Automation;
+    const c = emptyCharacter('Hero');
+    const source: RuntimeSource = { key: 'src', kind: 'feature', id: 'x', name: 'X', category: 'classes', automation };
+    const ctx: RuntimeContext = { ...sheetContext(c, { sources: [source] }), templates: [{ id: 'edit', parameters: { target: 'roll' },
+      steps: [{ type: 'editDice', roll: { expr: 'params.target' }, operation: 'reroll', where: { expr: 'true' } }] }] };
+    const result = await runRule(ctx, source, 'e', { roll: eventRoll(c, damage).roll });
+    expect(result.status === 'failed' && result.diagnostics[0].message)
+      .toBe('The host applies dice edits of the roll in chat only from a rule\'s own steps, not from a template');
+  });
+
   it('reads Help Ally\'s stored dropped dice and every face of the message', () => {
     const help = message({ expression: '1d12+1d12+2+1d6+1d6', rolls: [9, 4, 4, 2], total: 19,
       breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [9], total: 9 }, { label: 'Fear die', expression: '1d12', rolls: [4], total: 4 },

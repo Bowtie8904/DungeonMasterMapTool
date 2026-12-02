@@ -163,7 +163,8 @@ export function rollRecord(roll: RollData): RuntimeRecord {
   return record({ ...rollContextRecord(roll), total: roll.total, hasDuality: roll.hasDuality, hope: roll.hope, fear: roll.fear,
     critical: roll.critical, outcome: roll.outcome, successKnown: roll.successKnown, success: roll.success,
     difficulty: roll.difficulty, dice: Object.freeze(roll.dice.map(dieRecord)),
-    // Every face in order, kept and dropped (`dice[i].face`), so conditions can test for a face with `contains`.
+    // Every face of the roll in order, kept and dropped, so conditions can test for a face with `contains`. A posted roll lists
+    // the message's faces, including faces no expression term accounts for, so `faces` and `dice` need not be index-aligned.
     faces: Object.freeze(roll.faces ? [...roll.faces] : roll.dice.map(die => die.face)) });
 }
 

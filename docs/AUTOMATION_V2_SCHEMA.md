@@ -267,7 +267,12 @@ The runtime never learns the new faces of a posted-roll change. An `editDice` of
 `event.roll.dice` entries and fails when it binds `as` (code `unsupported`); it still cannot select the Hope or Fear
 die, which only `dualityDice` changes, nor a `combo` or `subtracted` die, and `double` must select exactly one die. The
 validator rejects `rollModifier`, `rollOutcome` and posted-roll `dualityDice` steps inside a template called from an
-after-roll rule (code `context`), because the host authorizes only a rule's own steps. An after-roll `swap`, `bonus` or `reroll` fails the run on a roll without
+after-roll rule, and an `editDice` there whose roll comes from the template's `params` (which may be the event roll)
+(code `context`), because the host authorizes only a rule's own steps; the runtime also fails an edit of the event roll
+inside a template. As in v1, an edit of a damage roll a feature doubled grows the dice-less doubling entry by the change
+and the total by twice it (`PostedRollEdits.doubleIntoDoublingEntry`). Stored rolls identify that entry only by its
+label (Smite, Invoke Torment, First Strike), so the shared check keeps v1's labels; marking the entry where the host
+creates it is an I4 follow-up. An after-roll `swap`, `bonus` or `reroll` fails the run on a roll without
 Duality dice, and an after-roll `bonus` must evaluate to a whole number from 1 to 100.
 
 **Kept and dropped dice.** `RollDetail` does not declare kept or dropped status. Both sides derive it from each
@@ -303,7 +308,15 @@ which `buildBatch` uses to turn `editDice` indexes into face positions (the `rol
   with the same operation, or a `rollModifier`. Literal numbers of that step (a `rollModifier` value, dice count, sides
   and bonus, a `bonus` value, a `set` value) must equal the operation's; expression-valued ones are bounded by the schema
   limits (dice count by the host's dice limit, sides 2-1000, values and bonuses within 1000, a Duality bonus 1-100). Every
-  posted-roll operation must come from the workflow source;
+  posted-roll operation must come from the workflow source. Each step authorizes only as many operations per batch as one
+  run can produce: one for a step outside any `forEach`, and inside a loop its `maxIterations` (multiplied through nested
+  loops), where a loop over `event.roll.dice` or `event.roll.faces` runs at most once per die of the posted roll.
+  Collections are expressions without array literals, so no other size is known statically. Two things stay outside this
+  check: conditions and branches are evaluated by the client (a step in a branch the run did not take still authorizes its
+  one operation), under the roll trust boundary; and repeating a rule on the same roll in separate batches is limited only
+  by the client's per-roll claim until G2b adds host claims. The host also does not check the trigger's `scope`
+  (`sourceWeapon`, `anyWeapon` and so on), which the browser evaluates; G2b, which adds the roll's sheet-derived identity,
+  should check it;
 - applies the operations in order to a copy, adds their report lines to the action message, and persists the edited
   roll in the same store transaction as the sheets (with the Fear update when there is one). A rejected batch changes
   neither the roll nor any sheet.

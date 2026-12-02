@@ -340,6 +340,63 @@ class AutomationBatchPostedRollTest {
     }
 
     @Test
+    void eachStepAuthorizesOnlyTheOperationsOneRunCanProduce() {
+        String once = "{\"type\":\"rollModifier\",\"source\":\"f1\",\"value\":1}";
+        // A step outside a loop, even in a branch the client may not have taken, allows one operation per batch.
+        SourceAutomation.V2 branched = rules(rule(AFTER, "[{\"type\":\"branch\",\"condition\":false,\"then\":[{\"type\":\"rollModifier\",\"value\":1}]}]"));
+        assertEquals(16, apply(request(dualityRoll(), once), dualityRoll(), branched, 1).postedRoll().path("total").asInt());
+        assertEquals(403, status(() -> apply(request(dualityRoll(), once, once), dualityRoll(), branched, 1)));
+        String[] inflated = new String[1000];
+        java.util.Arrays.fill(inflated, once);
+        assertEquals(403, status(() -> apply(request(dualityRoll(), inflated), dualityRoll(), branched, 1)));
+        // A loop over the posted roll's dice allows one operation per die (three here), whatever its maxIterations.
+        SourceAutomation.V2 perDie = rules(rule("{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"damage\",\"activation\":\"optional\"}",
+                "[{\"type\":\"forEach\",\"collection\":{\"expr\":\"event.roll.dice\"},\"item\":\"d\",\"maxIterations\":100,"
+                        + "\"steps\":[{\"type\":\"rollModifier\",\"value\":1}]}]"));
+        assertEquals(26, apply(request(keepRoll(), once, once, once), keepRoll(), perDie, 1).postedRoll().path("total").asInt());
+        assertEquals(403, status(() -> apply(request(keepRoll(), once, once, once, once), keepRoll(), perDie, 1)));
+        // Another loop is bounded by its maxIterations.
+        SourceAutomation.V2 looped = rules(rule(AFTER, "[{\"type\":\"forEach\",\"collection\":{\"expr\":\"event.roll.tags\"},\"item\":\"t\","
+                + "\"maxIterations\":2,\"steps\":[{\"type\":\"rollModifier\",\"value\":1}]}]"));
+        assertEquals(17, apply(request(dualityRoll(), once, once), dualityRoll(), looped, 1).postedRoll().path("total").asInt());
+        assertEquals(403, status(() -> apply(request(dualityRoll(), once, once, once), dualityRoll(), looped, 1)));
+    }
+
+    @Test
+    void choosesTheSetStepWhoseLiteralMatches() {
+        String rules = rule("{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"damage\",\"activation\":\"optional\"}",
+                "[{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"set\",\"where\":{\"expr\":\"die.face == 4\"},\"value\":1},"
+                        + "{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"set\",\"where\":{\"expr\":\"die.face == 3\"},\"value\":6}]");
+        AutomationBatch.Result result = apply(request(keepRoll(),
+                        "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"set\",\"dice\":[1],\"values\":[6]}",
+                        "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"set\",\"dice\":[2],\"values\":[1]}"),
+                keepRoll(), rules(rules), 1);
+        assertEquals(List.of(18, 6, 1), faces(result.postedRoll()));
+        String mixed = rules.replace("\"value\":6}", "\"value\":{\"expr\":\"die.sides\"}}");
+        assertEquals(List.of(18, 3, 1), faces(apply(request(keepRoll(),
+                "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"set\",\"dice\":[2],\"values\":[1]}"), keepRoll(), rules(mixed), 1).postedRoll()));
+    }
+
+    @Test
+    void doublesAnEditIntoAFeatureDoublingEntryLikeV1() {
+        ObjectNode smite = json("""
+                {"id":12,"ts":120,"type":"roll","kind":"dice","actorId":"hero","fromId":"p1","expression":"(2d6+3)*2","rolls":[2,5],"total":20,
+                 "source":"damage","breakdown":[{"label":"Weapon","expression":"2d6+3","rolls":[2,5],"total":10},
+                 {"label":"Smite","expression":"10","rolls":[],"total":10}]}""");
+        ObjectNode v1 = smite.deepCopy();
+        int delta = PostedRollEdits.editDice(v1, List.of(0), "set", List.of(6), "Trick", false, "die", MAX_DICE, new Random(1),
+                new ArrayList<>(), detail -> true);
+        v1.put("total", 20 + PostedRollEdits.doubleIntoDoublingEntry(v1, delta));
+        String set = rule("{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"damage\",\"activation\":\"optional\"}",
+                "[{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"set\",\"where\":true,\"value\":6}]");
+        AutomationBatch.Result v2 = apply(request(smite,
+                "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"set\",\"dice\":[0],\"values\":[6]}"), smite, rules(set), 1);
+        assertEquals(v1, v2.postedRoll());
+        assertEquals(28, v2.postedRoll().path("total").asInt());
+        assertEquals(14, v2.postedRoll().path("breakdown").get(1).path("total").asInt());
+    }
+
+    @Test
     void keepsBatchesWithoutARollUnchanged() {
         AutomationBatch.Result result = apply(request(null, "{\"type\":\"report\",\"source\":\"f1\",\"text\":\"Hi\"}"), null, null, 1);
         assertNull(result.postedRoll());

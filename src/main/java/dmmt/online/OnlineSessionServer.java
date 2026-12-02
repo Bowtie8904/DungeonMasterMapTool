@@ -4367,15 +4367,7 @@ public final class OnlineSessionServer {
         int delta = PostedRollEdits.editDice(roll, order, reroll ? "reroll" : "double", List.of(), definition.path("label").asText(),
                 anyDie, anyDie ? "die" : "damage die", config.maxDice(), diceRandom, reportLines,
                 detail -> anyDie || !detail.path("label").asText().startsWith("Combo Strike"));
-        ArrayNode details = roll.withArray("breakdown");
-        for (JsonNode raw : details)
-            if (List.of("Smite", "Invoke Torment", "First Strike").contains(raw.path("label").asText())
-                    && raw.path("rolls").isEmpty() && raw instanceof ObjectNode smite) {
-                int bonus = Math.addExact(smite.path("total").asInt(), delta);
-                smite.put("total", bonus).put("expression", String.valueOf(bonus));
-                delta = Math.multiplyExact(delta, 2);
-                break;
-            }
+        delta = PostedRollEdits.doubleIntoDoublingEntry(roll, delta);
         int previousTotal = roll.path("total").asInt();
         int updatedTotal = Math.addExact(previousTotal, delta);
         roll.put("total", updatedTotal);

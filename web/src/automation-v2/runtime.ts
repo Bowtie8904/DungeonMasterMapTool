@@ -873,6 +873,8 @@ class Execution {
 
   private async editDice(frame: Frame, step: Extract<Step, { type: 'editDice' }>, path: string): Promise<RollRef | undefined> {
     const roll = this.value(frame, step.roll, `${path}/roll`, 'roll') as RollRef;
+    if (roll.id === 'event-roll' && frame.template !== undefined)
+      this.fail(frame, path, 'unsupported', 'The host applies dice edits of the roll in chat only from a rule\'s own steps, not from a template');
     if (roll.id === 'event-roll' && frame.trigger?.type === 'roll' && frame.trigger.phase === 'after')
       return this.postedEdit(frame, step, path, roll);
     const before = roll.data;

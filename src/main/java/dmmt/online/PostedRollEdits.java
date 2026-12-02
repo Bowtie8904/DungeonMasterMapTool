@@ -44,6 +44,24 @@ final class PostedRollEdits {
         if (!isDuality(roll)) throw new IllegalArgumentException(message);
     }
 
+    /**
+     * A damage roll a feature doubled carries the doubling as a dice-less breakdown entry worth the doubled part (the host
+     * creates it in {@code resolveDice}). After dice edits that change the dice total by {@code delta}, that entry grows by
+     * {@code delta} and the roll total by twice it; returns the change of the roll total. This is v1's check, moved here
+     * unchanged so v1 and v2 edits share it: the stored rolls identify the entry only by its label (Smite, Invoke Torment,
+     * First Strike). Marking the entry when it is created is an I4 follow-up.
+     */
+    static int doubleIntoDoublingEntry(ObjectNode roll, int delta) {
+        for (JsonNode raw : roll.withArray("breakdown"))
+            if (List.of("Smite", "Invoke Torment", "First Strike").contains(raw.path("label").asText())
+                    && raw.path("rolls").isEmpty() && raw instanceof ObjectNode smite) {
+                int bonus = Math.addExact(smite.path("total").asInt(), delta);
+                smite.put("total", bonus).put("expression", String.valueOf(bonus));
+                return Math.multiplyExact(delta, 2);
+            }
+        return delta;
+    }
+
     /** Sets the outcome from the Duality dice: none on matching dice (a critical), else the higher die. */
     static void refreshOutcome(ObjectNode roll) {
         int hope = roll.path("rolls").path(0).asInt(), fear = roll.path("rolls").path(1).asInt();

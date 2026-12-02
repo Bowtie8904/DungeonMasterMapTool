@@ -439,6 +439,8 @@ class Validator {
         if (trigger?.type === 'roll' && trigger.phase === 'after' && (step.type === 'rollOutcome' || step.type === 'rollModifier'
             || step.type === 'dualityDice' && step.operation !== 'repeat'))
           reject(path, 'context', `${step.type} changes the roll in chat, which the host applies only from a rule's own steps, not from a template`);
+        if (trigger?.type === 'roll' && trigger.phase === 'after' && step.type === 'editDice' && /\bparams\b/.test(step.roll.expr))
+          reject(path, 'context', 'editDice of a roll passed into a template can change the roll in chat, which the host applies only from a rule\'s own steps');
         if (step.type === 'call') this.templateContext(step.template, trigger, path, inventory);
         nested(step).forEach(visit);
       }

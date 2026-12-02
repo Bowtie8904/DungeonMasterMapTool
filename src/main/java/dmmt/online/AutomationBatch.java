@@ -95,6 +95,7 @@ final class AutomationBatch {
         Set<String> stockChanged = new java.util.LinkedHashSet<>();
         List<String> reports = new ArrayList<>();
         Map<String, Double> sourceResources = new LinkedHashMap<>();
+        Map<JsonNode, Integer> stepUses = new java.util.IdentityHashMap<>();
         int nextFear = fear;
         for (int i = 0; i < operations.size(); i++) {
             JsonNode op = operations.get(i);
@@ -227,10 +228,10 @@ final class AutomationBatch {
                     sourceKey(op, sourceMetadata, actorId);
                     reports.add(text(op.path("text"), "report text", 0, 1000));
                 }
-                case "rollModifier", "rollOutcome", "dualityDice" -> postedRoll(op, type, posted, request, sourceKey, ruleId, label, sourceMetadata, reports, actorId);
+                case "rollModifier", "rollOutcome", "dualityDice" -> postedRoll(op, type, posted, request, sourceKey, ruleId, label, sourceMetadata, stepUses, reports, actorId);
                 case "editDice" -> {
                     if (op.has("source") || "event-roll".equals(op.path("from").asText()))
-                        postedRoll(op, type, posted, request, sourceKey, ruleId, label, sourceMetadata, reports, actorId);
+                        postedRoll(op, type, posted, request, sourceKey, ruleId, label, sourceMetadata, stepUses, reports, actorId);
                     else {
                         validateRollOperation(op, type, actorId);
                         String rollText = summarizeRoll(op);
@@ -539,13 +540,14 @@ final class AutomationBatch {
      * (read through the source's v2 automation), and the change must come from that source.
      */
     private static void postedRoll(JsonNode op, String type, PostedRoll posted, JsonNode request, String workflowSource,
-                                   String ruleId, String label, Map<String, SourceMeta> metadata, List<String> reports, String actorId) {
+                                   String ruleId, String label, Map<String, SourceMeta> metadata, Map<JsonNode, Integer> stepUses,
+                                   List<String> reports, String actorId) {
         if (!request.has("roll") || posted == null)
             reject(400, "Changes to a roll in chat must name that roll.", actorId);
         ObjectNode roll = posted.roll();
         String key = sourceKey(op, metadata, actorId);
         if (!key.equals(workflowSource)) reject(400, "Only the workflow source can change its roll.", actorId);
-        JsonNode step = authorizingStep(op, type, posted, ruleId, actorId);
+        authorizingStep(op, type, posted, ruleId, stepUses, actorId);
         int before = roll.path("rolls").size();
         try {
         switch (type) {
@@ -608,12 +610,11 @@ final class AutomationBatch {
                     for (JsonNode value : op.path("values")) values.add(boundedInt(value, "die value", 1, 1000, actorId));
                 } else if (op.has("values")) reject(400, "Only set takes die values.", actorId);
                 if (edit.equals("double") && dice.size() != 1) reject(400, "Double exactly one die of the roll in chat.", actorId);
-                if (edit.equals("set") && step.path("value").isNumber())
-                    for (int value : values)
-                        if (value != step.path("value").asDouble()) reject(403, "This rule cannot make that change to the roll.", actorId);
                 int previous = roll.path("total").asInt();
                 int delta = PostedRollEdits.editDice(roll, dice, edit, values, label, false, "die", posted.maxDice(), posted.random(),
                         reports, detail -> !detail.path("label").asText().startsWith("Combo Strike"));
+                // A damage roll doubled by a feature records the doubling as its own entry; the edit is doubled into it, as in v1.
+                delta = PostedRollEdits.doubleIntoDoublingEntry(roll, delta);
                 roll.put("total", Math.addExact(previous, delta));
                 // Help Ally keeps only the highest of its advantage dice and stores which ones it dropped (as v1 does after an edit).
                 HelpAllyRules.refreshPool(roll);
@@ -658,8 +659,34 @@ final class AutomationBatch {
                 && stepValue.asDouble() == opValue.asDouble();
     }
 
-    /** The step of the workflow rule that allows this change of the roll in chat; rejects when there is none. */
-    private static JsonNode authorizingStep(JsonNode op, String type, PostedRoll posted, String ruleId, String actorId) {
+    /** A step of the rule and how many operations it can produce in one run (more than one only inside a `forEach`). */
+    private record Allowance(JsonNode step, int max) { }
+
+    /**
+     * The steps of a rule with their operation allowance: one for a step outside any `forEach`; inside a loop, the loop's
+     * `maxIterations` times the enclosing allowance, where a loop over the posted roll's dice or faces runs at most once per
+     * die. Collections are expressions, which have no array literals, so no other collection size is known statically.
+     */
+    private static void allowances(JsonNode steps, int multiplier, int dice, List<Allowance> out) {
+        if (steps == null || !steps.isArray()) return;
+        for (JsonNode step : steps) {
+            out.add(new Allowance(step, multiplier));
+            if ("forEach".equals(step.path("type").asText())) {
+                int iterations = Math.max(0, step.path("maxIterations").asInt());
+                String collection = dmmt.online.automation.Js.trim(step.path("collection").path("expr").asText(""));
+                if (collection.equals("event.roll.dice") || collection.equals("event.roll.faces")) iterations = Math.min(iterations, dice);
+                allowances(step.get("steps"), (int) Math.min(MAX_OPERATIONS, (long) multiplier * iterations), dice, out);
+            } else for (JsonNode nested : dmmt.online.automation.SourceAutomation.nestedSteps(step))
+                allowances(nested, multiplier, dice, out);
+        }
+    }
+
+    /**
+     * The step of the workflow rule that allows this change of the roll in chat, counted against its allowance for this
+     * batch; rejects when there is none left.
+     */
+    private static JsonNode authorizingStep(JsonNode op, String type, PostedRoll posted, String ruleId, Map<JsonNode, Integer> stepUses,
+                                            String actorId) {
         if (posted.rules() == null) reject(403, "Only an automation v2 rule can change a roll in chat this way.", actorId);
         dmmt.online.automation.SourceAutomation.Rule rule = null;
         for (dmmt.online.automation.SourceAutomation.Rule candidate : posted.rules().rules())
@@ -671,22 +698,18 @@ final class AutomationBatch {
             reject(403, "Changes to another character's roll are not supported yet.", actorId);
         if (!rollOn(trigger.path("on").asText(""), posted.roll()))
             reject(403, "This rule does not react to this kind of roll.", actorId);
-        List<JsonNode> steps = new ArrayList<>();
-        java.util.ArrayDeque<JsonNode> pending = new java.util.ArrayDeque<>();
-        rule.steps().forEach(pending::add);
-        while (!pending.isEmpty()) {
-            JsonNode step = pending.removeFirst();
-            steps.add(step);
-            for (JsonNode nested : dmmt.online.automation.SourceAutomation.nestedSteps(step))
-                if (nested != null) nested.forEach(pending::add);
-        }
-        for (JsonNode step : steps) {
-            if (!type.equals(step.path("type").asText())) continue;
+        List<Allowance> steps = new ArrayList<>();
+        allowances(rule.steps(), 1, posted.roll().path("rolls").size(), steps);
+        for (Allowance allowance : steps) {
+            JsonNode step = allowance.step();
+            if (!type.equals(step.path("type").asText()) || stepUses.getOrDefault(step, 0) >= allowance.max()) continue;
             boolean matches = switch (type) {
                 case "dualityDice" -> step.path("operation").equals(op.path("operation"))
                         && (!step.has("die") || step.path("die").equals(op.path("die"))) && literal(step.path("value"), op.path("value"));
                 case "rollOutcome" -> step.path("outcome").equals(op.path("outcome"));
-                case "editDice" -> step.path("operation").equals(op.path("operation"));
+                case "editDice" -> step.path("operation").equals(op.path("operation")) && (!"set".equals(op.path("operation").asText())
+                        || !step.path("value").isNumber() || java.util.stream.StreamSupport.stream(op.path("values").spliterator(), false)
+                            .allMatch(value -> value.isNumber() && value.asDouble() == step.path("value").asDouble()));
                 case "rollModifier" -> literal(step.path("value"), op.path("value"))
                         && step.has("dice") == op.has("dice") && (!step.has("dice")
                             || literal(step.path("dice").path("count"), op.path("dice").path("count"))
@@ -694,7 +717,10 @@ final class AutomationBatch {
                             && literal(step.path("dice").path("bonus"), op.path("dice").path("bonus")));
                 default -> false;
             };
-            if (matches) return step;
+            if (matches) {
+                stepUses.merge(step, 1, Integer::sum);
+                return step;
+            }
         }
         reject(403, "This rule cannot make that change to the roll.", actorId);
         return null;
