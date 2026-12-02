@@ -183,14 +183,20 @@ public final class PassiveStatFold {
             JsonNode step = declarationsOf(definition.source()).resources().get(definition.id()).step();
             JsonNode group = step.get("group");
             if (group != null && group.isTextual() && step.has("groupMax")) {
-                double others = 0;
+                // v1 resourceGroupRoom: every other member of the group in the character's one resources map, each key once
+                // (a pool shared by several sources, or also defined by a v1 source, is one member; the v2 definition gives
+                // its group), by its stored value, absent counting 0.
+                Map<String, String> groups = new LinkedHashMap<>(legacyResourceGroups());
                 for (String other : definedKeys()) {
-                    if (other.equals(key)) continue;
                     Definition member = definition(other);
                     JsonNode memberGroup = declarationsOf(member.source()).resources().get(member.id()).step().get("group");
-                    if (memberGroup == null || !memberGroup.equals(group)) continue;
-                    JsonNode value = sheet.path("resources").get(other);
-                    others += value != null && value.isNumber() ? value.doubleValue() : new Exec(member.source()).initialValue(member.id());
+                    groups.put(other, memberGroup != null && memberGroup.isTextual() ? memberGroup.textValue() : null);
+                }
+                double others = 0;
+                for (Map.Entry<String, String> member : groups.entrySet()) {
+                    if (member.getKey().equals(key) || !group.textValue().equals(member.getValue())) continue;
+                    JsonNode value = sheet.path("resources").get(member.getKey());
+                    if (value != null && value.isNumber()) others += value.doubleValue();
                 }
                 double room = Math.max(0, exec.groupMax(definition.id()) - others);
                 capacity = capacity == null ? room : Math.min(capacity, room);
@@ -226,6 +232,49 @@ public final class PassiveStatFold {
             if (!candidate.active() || !(candidate.poolScope() + pool).equals(key)) continue;
             String shared = Exec.sharedId(candidate, pool);
             if (shared != null && candidate.poolOrder() >= rank) { out = new Definition(candidate, shared); rank = candidate.poolOrder(); }
+        }
+        return out;
+    }
+
+    /**
+     * The groups of the v1-defined custom resources ({@code resourceDefinitions} in engine.ts: active sources, the borrowed
+     * card and its spells again, then effects), by ID, from each ID's last definition.
+     */
+    private Map<String, String> legacyResourceGroups() {
+        List<JsonNode> ordered = new ArrayList<>();
+        JsonNode armor = sheet.get("activeArmor");
+        if (Js.truthy(armor)) ordered.add(armor.get("automation"));
+        for (JsonNode weapon : activeWeapons()) ordered.add(weapon.get("automation"));
+        for (JsonNode feature : activeFeatures()) ordered.add(feature.get("automation"));
+        for (JsonNode feature : sheet.path("heritage")) ordered.add(feature.get("automation"));
+        List<JsonNode> copied = new ArrayList<>();
+        for (JsonNode card : sheet.path("loadout")) {
+            ordered.add(card.get("automation"));
+            JsonNode borrowed = card.get("borrowedCard");
+            if ("Copycat".equals(card.path("name").asText(null)) && Js.truthy(borrowed) && copiedCardAvailable(borrowed)) {
+                JsonNode copy = borrowed.get("card");
+                if (copy != null && copy.isObject()) {
+                    ordered.add(copy.get("automation"));
+                    copied.add(copy.get("automation"));
+                    for (JsonNode spell : copy.path("spells")) copied.add(spell.get("automation"));
+                }
+            }
+        }
+        for (JsonNode item : sheet.path("inventory")) {
+            JsonNode qty = item.get("qty");
+            if (qty != null && qty.isNumber() && qty.doubleValue() > 0) ordered.add(item.get("automation"));
+        }
+        ordered.addAll(copied);
+        sheet.path("effects").forEach(ordered::add);
+        Map<String, String> out = new LinkedHashMap<>();
+        for (JsonNode automation : ordered) {
+            if (automation == null || !automation.isObject() || automation.has("rules")) continue;
+            for (JsonNode resource : automation.path("resources")) {
+                JsonNode id = resource.get("id");
+                if (id == null || !id.isTextual()) continue;
+                JsonNode group = resource.get("group");
+                out.put(id.textValue(), group != null && group.isTextual() ? group.textValue() : null);
+            }
         }
         return out;
     }

@@ -2775,13 +2775,8 @@ public final class OnlineSessionServer {
                 return;
             }
             boolean hasRoll = request.path("roll").isObject();
-            // Task N2 (acceptance criterion 7): the v1 feature actions below, including the host-run Banish difficulty roll,
-            // are read through the P4 accessor with the same copy rule. A v2 source runs its actions and roll triggers in
-            // the browser and commits through the automation batch, so this v1 endpoint refuses it explicitly.
-            dmmt.online.automation.SourceAutomation view = key.startsWith("effect:") ? dmmt.online.automation.SourceAutomation.of(source.path("automation"))
-                    : dmmt.online.automation.SourceAutomation.resolve(catalogAutomation(key, source.path("name").asText(), null), source.path("automation"));
-            if (view.isV2())
-                throw new IllegalArgumentException("This source uses automation v2; use its sheet or chat controls, which apply through the automation batch.");
+            // The host-run Banish difficulty roll below is one of these v1 reads (task N2): the accessor check above
+            // (G2a) refuses a v2 source, whose Banish rolls in the browser and stores state.banishDifficulty.
             JsonNode definition = featureDefinition(automation, actionId, hasRoll);
             if (definition == null) throw new IllegalArgumentException("This feature action is no longer available.");
             JsonNode followUpAction = null;
@@ -2997,7 +2992,6 @@ public final class OnlineSessionServer {
                 InvisibilityEffects.prepareCast(sourceSheet, key, tokens);
                 reportLines.add("Prepared " + Math.max(0, tokens) + " Invisibility tokens on the caster's card.");
             }
-            // v1 only (the accessor check above): a v2 Banish rolls in the browser and stores state.banishDifficulty.
             if (definition.path("banishDifficulty").asBoolean()) {
                 int count = CharacterSheetRules.spellcastTotal(sourceSheet, c);
                 if (count < 1) throw new IllegalArgumentException("Banish requires a positive Spellcast trait to roll d20s.");

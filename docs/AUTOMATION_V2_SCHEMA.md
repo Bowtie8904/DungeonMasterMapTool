@@ -566,23 +566,26 @@ on the acting sheet as the batch has changed it so far):
   (the client's `before` is no longer trusted); a saved value that is not a number rejects and is kept. `before` must equal
   the current value (409 otherwise).
 - Results are whole numbers from 0 to the pool's capacity: the definition's maximum, lowered by its group's remaining
-  `groupMax` room (the other active pools of that `group`, by their saved or initial values). A gain sets
+  `groupMax` room (every other member of that `group` in the resources map, v1-defined ones included, each key once,
+  by its saved value, absent counting 0, as v1 `resourceGroupRoom`). A gain sets
   `min(capacity, before + n)` (so, as in v1, it lowers a value above the capacity), `set` above the capacity rejects, and
   any other result above it may only fall.
 
 Pool expressions (initial value, maximum, `groupMax`) are evaluated in the host evaluation subset with the host's derived
 totals; one that cannot be evaluated rejects the batch with the evaluation message.
 
-**Group caps and re-clamping (task N2).** The runtime enforces `groupMax` (v1 `resourceGroupRoom`): a resource's capacity is
-its maximum and the group maximum minus what the other members hold. A shared pool's members are the other pools that active
-sources define with the same `group` (character-level, like v1's one map); a local resource's members are its own source's
-local resources of that group. A gain sets `min(capacity, before + n)`, as v1's `runAction` does, so a value above its
-capacity is lowered. `materializeSharedPools`, which v1's `syncResources` calls, also re-clamps every pool an active v2
-source defines, as v1 clamps its own resources: the stored (or initial) value is clamped to 0 and the current maximum, then
+**Group caps and re-clamping (task N2).** The runtime enforces `groupMax` exactly as v1 `resourceGroupRoom`: a resource's
+capacity is its maximum and the group maximum minus what the other members hold. A shared pool's members are every other key
+of the character's resources map that an active v2 source (as a shared pool) or a v1 source (`RuntimeContext.legacyResources`,
+built from v1 `resourceDefinitions`) defines in the same `group`, each key once (a pool shared by several sources, or also
+defined by a v1 source, is one member; the v2 definition gives its group), by its stored value, absent counting 0; every
+resource with the edited key is excluded. A local resource's members are its own source's local resources of that group. A gain sets `min(capacity, before + n)`, as v1's `runAction` does, so a value above its
+capacity is lowered. `materializeSharedPools`, which v1's `syncResources` calls, also re-clamps every key a v1 or an active v2
+source defines, as v1 `syncResources` would with all of them: the stored (or initial) value is clamped to 0 and the current maximum, then
 to the room its group has left, in v1's `resourceDefinitions` order: a pool keeps the position where its ID was first
-declared (source order, then declaration order) and takes its last definition's values. A pool whose values cannot be
-evaluated is left as it is. v1-defined resources of a group are clamped by v1 first; v2 capacity does not count v1-defined
-members of a group (to be unified with F1's manual-adjustment room).
+declared (source order, then declaration order) and takes its last definition's values. Only members that declare a `groupMax`
+take part in this sequential pass, as in v1. A pool whose values cannot be evaluated is left as it is. A key defined by both
+v1 and v2 takes the v2 definition's values. The host batch computes the same room (`PassiveStatFold.poolWrite`).
 
 **Gold is a core track (task N2).** Gold has no declaring source either: it is the sheet's first-class `gold` field (coins),
 edited on the sheet, transferred between characters and imported from Demiplane by code-owned paths, and v1 already reads it
@@ -641,7 +644,7 @@ actor.stats.spellcast >= 1` ("Banish requires a positive Spellcast trait to roll
 collecting the faces, `setState banishDifficulty` to the highest and a report. A trigger without the state on the same source
 rejects. Minor differences, each tested (`n2-banish-parity.test.ts`): v2 rolls in the browser under the G1 roll trust boundary
 and disables the button with v1's error instead of failing on click, and the field's error names its label ("the banish
-difficulty" for v1's "the difficulty"). On the host, `handleFeature` reads the source through `SourceAutomation` and refuses a
+difficulty" for v1's "the difficulty"). On the host, `handleFeature` reads the source through `SourceAutomation` (G2a's port) and refuses a
 v2 source explicitly (its actions apply through the batch), so the v1 Banish roll runs only for v1 copies;
 `CopycatCards.preserveSave` lets a player edit a copied card's difficulty field only for a v1 copy (a v2 copy keeps it in its
 saved state); the copied card's field itself is card data and is kept for both.
@@ -1258,8 +1261,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **619/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **627/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

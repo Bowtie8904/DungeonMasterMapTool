@@ -33,6 +33,52 @@ function sheet(version: 1 | 2, level: number, values: Record<string, number>): C
   return c;
 }
 
+/**
+ * A mixed sheet: the circle declarations split between a v1 feature (circles 1 and 3) and a converted v2 feature (circles
+ * 1, 2 and 4, so circle 1 is defined by both and stored once), against the same sheet with both features on v1.
+ */
+function mixed(level: number, values: Record<string, number>, allV1 = false): CharacterSheet {
+  const all = CIRCLES.resources!;
+  const v1Part: Automation = { resources: [all[0], all[2]] };
+  const v2Part: Automation = { resources: [all[0], all[1], all[3]] };
+  const c = emptyCharacter('Summoner');
+  c.level = level;
+  c.features = [{ source: 'Class', name: 'Old Circles', text: '', automation: structuredClone(v1Part) },
+    { source: 'Class', name: 'New Circles', text: '', automation: allV1 ? structuredClone(v2Part) : converted(v2Part) },
+    { source: 'Subclass', name: 'Grim Harvest', text: '', automation: allV1 ? structuredClone(HARVEST) : converted(HARVEST) }];
+  c.resources = { ...values };
+  expect(syncAutomationState(c)).toBeUndefined();
+  return c;
+}
+
+describe('N2 group caps on a mixed v1/v2 sheet match the same sheet on v1', () => {
+  it.each([
+    [3, { [CIRCLE(1)]: 2, [CIRCLE(2)]: 2, [CIRCLE(3)]: 1 }],
+    [2, { [CIRCLE(1)]: 0, [CIRCLE(2)]: 1, [CIRCLE(3)]: 2, [CIRCLE(4)]: 1 }],
+  ])('re-clamps like v1 syncResources at level %i', (level, values) => {
+    const reference = mixed(level, values, true);
+    const c = mixed(level, values);
+    syncResources(reference);
+    syncResources(c);
+    expect(c.resources).toEqual(reference.resources);
+  });
+
+  it.each([
+    [3, { [CIRCLE(1)]: 1, [CIRCLE(2)]: 0, [CIRCLE(3)]: 1, [CIRCLE(4)]: 0 }],
+    [3, { [CIRCLE(1)]: 1, [CIRCLE(2)]: 0, [CIRCLE(3)]: 2, [CIRCLE(4)]: 0 }],
+    [4, { [CIRCLE(1)]: 3, [CIRCLE(2)]: 2, [CIRCLE(3)]: 1, [CIRCLE(4)]: 0 }],
+  ])('a v2 gain counts the v1-defined members of the group like v1 resourceGroupRoom (level %i)', async (level, values) => {
+    const reference = mixed(level, values, true);
+    runActionDetailed(reference, 'feat:Grim Harvest', HARVEST, HARVEST.actions![0], 'Grim Harvest', () => 1);
+    const c = mixed(level, values);
+    const sources = sheetSources(c).sources;
+    const harvest = sources.find(item => item.name === 'Grim Harvest')!;
+    const result = await runRule(sheetContext(c, { sources }), harvest, harvest.automation.rules.find(rule => rule.trigger.type === 'action')!.id);
+    if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+    expect(result.state.pools?.[CIRCLE(2)]).toBe(reference.resources![CIRCLE(2)]);
+  });
+});
+
 describe('N2 group caps match v1 on the Summoner circles', () => {
   it.each([
     [3, { [CIRCLE(1)]: 2, [CIRCLE(2)]: 2, [CIRCLE(3)]: 1 }],

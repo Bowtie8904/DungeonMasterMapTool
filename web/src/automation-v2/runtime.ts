@@ -178,6 +178,12 @@ export interface RuntimeContext {
   rollSnapshot?: WorkflowState;
   /** Other v2 sources by key, needed to read resources through explicit cross-source handles. */
   sources?: Readonly<Record<string, RuntimeSource>>;
+  /**
+   * The v1-defined custom resources of the sheet (v1 `resourceDefinitions`, task N2), which share the character's resources
+   * map with v2 pools: each key once, with its group, evaluated `groupMax` and v1 resource-order rank (source position *
+   * MAX_STATE_ITEMS + declaration index). Group rooms and re-clamping count them as v1 does.
+   */
+  legacyResources?: readonly LegacyResource[];
   templates?: readonly Template[];
   handlers?: Readonly<Record<string, RegisteredHandler>>;
   interactions?: Interactions;
@@ -187,6 +193,9 @@ export interface RuntimeContext {
   /** Returns a new effect ID (1-300 characters). Defaults to a random UUID. */
   createId?(): string;
 }
+
+/** A v1-defined custom resource (see `RuntimeContext.legacyResources`). */
+export interface LegacyResource { key: string; group?: string; groupMax?: number; max?: number; rank: number }
 
 export interface RuntimeDiagnostic {
   /** JSON Pointer into the source automation, or into `/templates/<id>` for template steps. */
@@ -525,11 +534,6 @@ class Execution {
       max: this.capacity(definition.source, definition.resource, key, from) };
   }
 
-  /** The value a pool key holds: the stored value, else its defining source's initial value. */
-  private poolKeyValue(key: string, definition: PoolDefinition): number {
-    return (this.evaluationState ?? this.staged).pools?.[key] ?? this.initialValue(definition.source, definition.resource);
-  }
-
   /**
    * The highest value a resource may hold (v1 `resourceGroupRoom`): its own maximum and, when it declares `group` and
    * `groupMax`, the group maximum minus what the other members hold. A shared pool's group members are the other pools
@@ -544,18 +548,11 @@ class Execution {
     const cap = this.groupMax(source, id);
     let others = 0;
     if (key !== undefined) {
-      const sources = this.poolSources(from);
-      const keys = new Set<string>();
-      for (const candidate of sources) {
-        if (candidate.inactive) continue;
-        for (const shared of poolDeclarations(candidate.automation).shared) keys.add(`${candidate.poolScope ?? ''}${shared.pool}`);
-      }
-      for (const other of keys) {
-        if (other === key) continue;
-        const definition = poolDefinitionByKey(sources, other);
-        if (!definition || declarationsOf(definition.source.automation).resources.get(definition.resource)?.step.group !== group) continue;
-        others += this.poolKeyValue(other, definition);
-      }
+      // v1 resourceGroupRoom: every other member of the group in the character's one resources map, each key once (a pool
+      // shared by several sources, or also defined by a v1 source, is one member), by its stored value (absent is 0).
+      const pools = (this.evaluationState ?? this.staged).pools ?? {};
+      for (const [other, member] of groupMembers(this.poolSources(from), this.ctx.legacyResources))
+        if (other !== key && member.group === group) others += pools[other] ?? 0;
     } else {
       for (const [other, entry] of declarationsOf(source.automation).resources)
         if (other !== id && entry.step.pool === undefined && entry.step.group === group) others += this.resourceValue(source, other);
@@ -1843,62 +1840,76 @@ function touchesStats(steps: readonly Step[], stats: ReadonlySet<string>, templa
  * same rule are skipped unevaluated, so a stat read inside an unrelated rule cannot form a dependency cycle.
  * The caller's state is read directly and never changed; failures are returned as diagnostics.
  */
+/** A member of a resource group in the character's resources map: a v2 pool key or a v1-defined resource, each key once. */
+export interface GroupMember { group?: string; rank: number; legacy?: LegacyResource; definition?: PoolDefinition }
+
 /**
- * The value every shared pool that an active source of `ctx.sources` defines should hold, by pool key, where it differs
- * from `ctx.state.pools` (task N2, as v1's `syncResources`): an absent value becomes the defining source's initial value,
- * and every value is clamped to 0 and its maximum, then, in v1's resource order (the definitions' `poolOrder`), to the room
- * its `group` has left under the definition's `groupMax`. A value that cannot be evaluated maps to its failure message and
- * leaves the stored value as it is. Used to store and re-clamp pool values where v1 reads them (`materializeSharedPools`).
+ * Every key of the character's resources map that an active v2 source defines (as a shared pool) or a v1 source defines
+ * (`legacyResources`), each once: a v1 resource stored under a pool's key is that pool, and the v2 definition gives its
+ * group. `rank` is v1's resource order: the position where the key was first declared (source position, then
+ * declaration index), as v1's `resourceDefinitions` Map keeps it.
  */
-export function sharedPoolInitials(ctx: RuntimeContext): Map<string, number | string> {
-  const sources = Object.values(ctx.sources ?? {});
-  const exec = new Execution({ ...ctx, interactions: undefined }, false);
-  const out = new Map<string, number | string>();
-  const defined: { key: string; definition: PoolDefinition; value: number; rank: number }[] = [];
-  const seen = new Set<string>();
-  // v1's resourceDefinitions is a Map keyed by ID: an ID keeps the position where it was first declared (source order,
-  // then declaration order) and takes the values of its last definition. Groups are clamped in that order.
-  const first = new Map<string, number>();
+export function groupMembers(sources: readonly RuntimeSource[], legacy: readonly LegacyResource[] = []): Map<string, GroupMember> {
+  const members = new Map<string, GroupMember>();
   sources.forEach((source, index) => {
     if (source.inactive) return;
     poolDeclarations(source.automation).shared.forEach(({ pool }, j) => {
       const key = `${source.poolScope ?? ''}${pool}`;
       const rank = (source.poolOrder ?? index) * MAX_STATE_ITEMS + j;
-      if (!first.has(key) || rank < first.get(key)!) first.set(key, rank);
+      const member = members.get(key);
+      if (member) { member.rank = Math.min(member.rank, rank); return; }
+      const definition = poolDefinitionByKey(sources, key)!;
+      members.set(key, { group: declarationsOf(definition.source.automation).resources.get(definition.resource)!.step.group, rank, definition });
     });
   });
-  sources.forEach(source => {
-    if (source.inactive) return;
-    for (const { pool } of poolDeclarations(source.automation).shared) {
-      const key = `${source.poolScope ?? ''}${pool}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const definition = poolDefinitionByKey(sources, key)!;
-      try {
-        const stored = ctx.state.pools?.[key];
-        const max = exec.resourceMax(definition.source, definition.resource);
-        const value = Math.max(0, Math.min(max ?? Infinity, stored ?? exec.initialValue(definition.source, definition.resource)));
-        defined.push({ key, definition, value, rank: first.get(key)! });
-      } catch (error) {
-        if (!(error instanceof RuntimeFailure) && !(error instanceof EvaluationError)) throw error;
-        out.set(key, error.message);
-      }
-    }
-  });
-  const used = new Map<string, number>();
-  for (const entry of defined.sort((a, b) => a.rank - b.rank)) {
+  for (const resource of legacy) {
+    const member = members.get(resource.key);
+    if (member) { member.rank = Math.min(member.rank, resource.rank); continue; }
+    members.set(resource.key, { group: resource.group, rank: resource.rank, legacy: resource });
+  }
+  return members;
+}
+
+/**
+ * The value every resource-map key that a v1 or active v2 source defines should hold, where it differs from
+ * `ctx.state.pools` (task N2, v1's `syncResources` over v1 and v2 definitions alike): an absent v2 pool becomes its
+ * definition's initial value, each value is clamped to 0 and its maximum, then, in v1's resource order (`groupMembers`),
+ * to the room its group has left under its own `groupMax`, counting only members that declare a `groupMax`, as v1 does.
+ * A value that cannot be evaluated maps to its failure message and leaves the stored value as it is. Used to store and
+ * re-clamp values where v1 reads them (`materializeSharedPools`).
+ */
+export function sharedPoolInitials(ctx: RuntimeContext): Map<string, number | string> {
+  const sources = Object.values(ctx.sources ?? {});
+  const exec = new Execution({ ...ctx, interactions: undefined }, false);
+  const out = new Map<string, number | string>();
+  const entries: { key: string; member: GroupMember; value: number; groupMax?: number }[] = [];
+  for (const [key, member] of groupMembers(sources, ctx.legacyResources)) {
     try {
-      const step = declarationsOf(entry.definition.source.automation).resources.get(entry.definition.resource)!.step;
-      if (step.group !== undefined && step.groupMax !== undefined) {
-        const before = used.get(step.group) ?? 0;
-        entry.value = Math.max(0, Math.min(entry.value, exec.groupMax(entry.definition.source, entry.definition.resource) - before));
-        used.set(step.group, before + entry.value);
+      const stored = ctx.state.pools?.[key];
+      if (member.definition) {
+        const { source, resource } = member.definition;
+        const max = exec.resourceMax(source, resource);
+        const value = Math.max(0, Math.min(max ?? Infinity, stored ?? exec.initialValue(source, resource)));
+        const step = declarationsOf(source.automation).resources.get(resource)!.step;
+        entries.push({ key, member, value, ...step.group !== undefined && step.groupMax !== undefined && { groupMax: exec.groupMax(source, resource) } });
+      } else {
+        const legacy = member.legacy!;
+        const value = Math.max(0, Math.min(legacy.max ?? Infinity, stored ?? 0));
+        entries.push({ key, member, value, ...legacy.group !== undefined && legacy.groupMax !== undefined && { groupMax: legacy.groupMax } });
       }
-      if (ctx.state.pools?.[entry.key] !== entry.value) out.set(entry.key, entry.value);
     } catch (error) {
       if (!(error instanceof RuntimeFailure) && !(error instanceof EvaluationError)) throw error;
-      out.set(entry.key, error.message);
+      out.set(key, error.message);
     }
+  }
+  const used = new Map<string, number>();
+  for (const entry of entries.sort((a, b) => a.member.rank - b.member.rank)) {
+    if (entry.groupMax !== undefined && entry.member.group !== undefined) {
+      const before = used.get(entry.member.group) ?? 0;
+      entry.value = Math.max(0, Math.min(entry.value, entry.groupMax - before));
+      used.set(entry.member.group, before + entry.value);
+    }
+    if (ctx.state.pools?.[entry.key] !== entry.value) out.set(entry.key, entry.value);
   }
   return out;
 }

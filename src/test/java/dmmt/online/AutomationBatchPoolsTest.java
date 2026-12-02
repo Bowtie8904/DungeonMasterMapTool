@@ -266,6 +266,22 @@ class AutomationBatchPoolsTest {
     }
 
     @Test
+    void theGroupRoomCountsV1DefinedMembersAndEachStoredKeyOnce() throws Exception {
+        // A v1 feature defines green (and red again) in the same group: red 1 counts once, green 2 counts, the v2 blue gains
+        // at most 4 - 1 - 2 = 1, as v1 resourceGroupRoom gives.
+        ObjectNode sheet = pooled();
+        sheet.withArray("features").add(MAPPER.readTree("""
+                {"name": "Old Circles", "instanceId": "feat-4", "automation": {"resources": [
+                  {"id": "green", "label": "Green", "initial": 0, "group": "Circles", "groupMax": 4},
+                  {"id": "red", "label": "Red", "initial": 0, "group": "Circles", "groupMax": 4}]}}"""));
+        sheet.with("resources").put("red", 1).put("green", 2);
+        assertEquals(400, assertThrows(AutomationBatch.Rejection.class,
+                () -> AutomationBatch.apply(fromFavor(pool("blue", "change", "gain", 2, 0, 2)), "pc-1", sheets(sheet), 0)).status());
+        AutomationBatch.apply(fromFavor(pool("blue", "change", "gain", 2, 0, 1)), "pc-1", sheets(sheet), 0);
+        assertEquals(1, sheet.path("resources").path("blue").asInt());
+    }
+
+    @Test
     void aGainOnAPoolAboveItsRoomLowersItAsV1Does() throws Exception {
         // red 3 + blue 3 exceed the group maximum 4: gaining blue sets min(room 1, 3 + 1) = 1, as v1's runAction does.
         ObjectNode sheet = pooled();
