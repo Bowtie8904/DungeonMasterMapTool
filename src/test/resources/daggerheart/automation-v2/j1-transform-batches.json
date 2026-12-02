@@ -1676,6 +1676,107 @@
                   {
                     "type": "form",
                     "group": "beastform",
+                    "name": "Epic Aquatic Beast",
+                    "tier": 4,
+                    "examples": "Giant Squid, Whale",
+                    "trait": "Agility",
+                    "bonus": 3,
+                    "evasion": 3,
+                    "damage": "d10+10",
+                    "advantages": [
+                      "locate",
+                      "protect",
+                      "scare",
+                      "track"
+                    ],
+                    "features": [
+                      {
+                        "name": "Ocean Master",
+                        "text": "Breathe and move naturally underwater. On a successful Melee attack, temporarily Restrain the target.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "trigger-restrain",
+                              "label": "Ocean Master: target temporarily Restrained",
+                              "trigger": {
+                                "type": "roll",
+                                "phase": "after",
+                                "on": "attack",
+                                "activation": "optional",
+                                "audience": "self",
+                                "scope": "any"
+                              },
+                              "steps": [
+                                {
+                                  "type": "let",
+                                  "as": "reportAmount",
+                                  "value": 0
+                                },
+                                {
+                                  "type": "report",
+                                  "text": "After your successful Melee attack, the target is temporarily Restrained.",
+                                  "values": {
+                                    "amount": {
+                                      "expr": "max(0, results.reportAmount)"
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "chatButton": "Ocean Master: target temporarily Restrained"
+                              },
+                              "condition": {
+                                "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Unyielding",
+                        "text": "When you would mark an Armor Slot, roll a d6. On 5+, reduce severity by one without marking the slot.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "mitigation-unyielding",
+                              "trigger": {
+                                "type": "event",
+                                "event": "damage.before",
+                                "activation": "automatic"
+                              },
+                              "label": "Unyielding",
+                              "steps": [
+                                {
+                                  "type": "damageGate",
+                                  "gate": "armorMarked"
+                                },
+                                {
+                                  "type": "damageDice",
+                                  "dice": {
+                                    "count": 1,
+                                    "sides": 6
+                                  },
+                                  "success": 5
+                                },
+                                {
+                                  "type": "adjustDamage",
+                                  "operation": "saveArmor",
+                                  "amount": 1
+                                }
+                              ],
+                              "description": "When you would mark an Armor Slot.",
+                              "texts": {
+                                "option": "Roll a d6; on 5+ reduce severity by one"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
                     "name": "Mythic Beast",
                     "tier": 4,
                     "evolved": {
@@ -3135,6 +3236,69 @@
                           "texts": {
                             "option": "Reroll damage dice below your Proficiency"
                           }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "Epic Aquatic Beast",
+                "tier": 4,
+                "examples": "Giant Squid, Whale",
+                "trait": "Agility",
+                "bonus": 3,
+                "evasion": 3,
+                "damage": "d10+10",
+                "advantages": [
+                  "locate",
+                  "protect",
+                  "scare",
+                  "track"
+                ],
+                "features": [
+                  {
+                    "name": "Ocean Master",
+                    "text": "Breathe and move naturally underwater. On a successful Melee attack, temporarily Restrain the target.",
+                    "automation": {
+                      "rollTriggers": [
+                        {
+                          "id": "restrain",
+                          "label": "Ocean Master: target temporarily Restrained",
+                          "texts": {
+                            "chatButton": "Ocean Master: target temporarily Restrained"
+                          },
+                          "on": "attack",
+                          "weaponRange": "Melee",
+                          "successIfKnown": true,
+                          "report": {
+                            "text": "After your successful Melee attack, the target is temporarily Restrained."
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Unyielding",
+                    "text": "When you would mark an Armor Slot, roll a d6. On 5+, reduce severity by one without marking the slot.",
+                    "automation": {
+                      "mitigation": [
+                        {
+                          "id": "unyielding",
+                          "label": "Unyielding",
+                          "passive": true,
+                          "when": {
+                            "armor": true
+                          },
+                          "roll": {
+                            "sides": 6,
+                            "success": 5
+                          },
+                          "saveArmor": 1,
+                          "texts": {
+                            "option": "Roll a d6; on 5+ reduce severity by one"
+                          },
+                          "description": "When you would mark an Armor Slot."
                         }
                       ]
                     }
@@ -4924,6 +5088,107 @@
                   {
                     "type": "form",
                     "group": "beastform",
+                    "name": "Epic Aquatic Beast",
+                    "tier": 4,
+                    "examples": "Giant Squid, Whale",
+                    "trait": "Agility",
+                    "bonus": 3,
+                    "evasion": 3,
+                    "damage": "d10+10",
+                    "advantages": [
+                      "locate",
+                      "protect",
+                      "scare",
+                      "track"
+                    ],
+                    "features": [
+                      {
+                        "name": "Ocean Master",
+                        "text": "Breathe and move naturally underwater. On a successful Melee attack, temporarily Restrain the target.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "trigger-restrain",
+                              "label": "Ocean Master: target temporarily Restrained",
+                              "trigger": {
+                                "type": "roll",
+                                "phase": "after",
+                                "on": "attack",
+                                "activation": "optional",
+                                "audience": "self",
+                                "scope": "any"
+                              },
+                              "steps": [
+                                {
+                                  "type": "let",
+                                  "as": "reportAmount",
+                                  "value": 0
+                                },
+                                {
+                                  "type": "report",
+                                  "text": "After your successful Melee attack, the target is temporarily Restrained.",
+                                  "values": {
+                                    "amount": {
+                                      "expr": "max(0, results.reportAmount)"
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "chatButton": "Ocean Master: target temporarily Restrained"
+                              },
+                              "condition": {
+                                "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Unyielding",
+                        "text": "When you would mark an Armor Slot, roll a d6. On 5+, reduce severity by one without marking the slot.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "mitigation-unyielding",
+                              "trigger": {
+                                "type": "event",
+                                "event": "damage.before",
+                                "activation": "automatic"
+                              },
+                              "label": "Unyielding",
+                              "steps": [
+                                {
+                                  "type": "damageGate",
+                                  "gate": "armorMarked"
+                                },
+                                {
+                                  "type": "damageDice",
+                                  "dice": {
+                                    "count": 1,
+                                    "sides": 6
+                                  },
+                                  "success": 5
+                                },
+                                {
+                                  "type": "adjustDamage",
+                                  "operation": "saveArmor",
+                                  "amount": 1
+                                }
+                              ],
+                              "description": "When you would mark an Armor Slot.",
+                              "texts": {
+                                "option": "Roll a d6; on 5+ reduce severity by one"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
                     "name": "Mythic Beast",
                     "tier": 4,
                     "evolved": {
@@ -6381,6 +6646,69 @@
                           "texts": {
                             "option": "Reroll damage dice below your Proficiency"
                           }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "Epic Aquatic Beast",
+                "tier": 4,
+                "examples": "Giant Squid, Whale",
+                "trait": "Agility",
+                "bonus": 3,
+                "evasion": 3,
+                "damage": "d10+10",
+                "advantages": [
+                  "locate",
+                  "protect",
+                  "scare",
+                  "track"
+                ],
+                "features": [
+                  {
+                    "name": "Ocean Master",
+                    "text": "Breathe and move naturally underwater. On a successful Melee attack, temporarily Restrain the target.",
+                    "automation": {
+                      "rollTriggers": [
+                        {
+                          "id": "restrain",
+                          "label": "Ocean Master: target temporarily Restrained",
+                          "texts": {
+                            "chatButton": "Ocean Master: target temporarily Restrained"
+                          },
+                          "on": "attack",
+                          "weaponRange": "Melee",
+                          "successIfKnown": true,
+                          "report": {
+                            "text": "After your successful Melee attack, the target is temporarily Restrained."
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Unyielding",
+                    "text": "When you would mark an Armor Slot, roll a d6. On 5+, reduce severity by one without marking the slot.",
+                    "automation": {
+                      "mitigation": [
+                        {
+                          "id": "unyielding",
+                          "label": "Unyielding",
+                          "passive": true,
+                          "when": {
+                            "armor": true
+                          },
+                          "roll": {
+                            "sides": 6,
+                            "success": 5
+                          },
+                          "saveArmor": 1,
+                          "texts": {
+                            "option": "Roll a d6; on 5+ reduce severity by one"
+                          },
+                          "description": "When you would mark an Armor Slot."
                         }
                       ]
                     }
@@ -8170,6 +8498,107 @@
                   {
                     "type": "form",
                     "group": "beastform",
+                    "name": "Epic Aquatic Beast",
+                    "tier": 4,
+                    "examples": "Giant Squid, Whale",
+                    "trait": "Agility",
+                    "bonus": 3,
+                    "evasion": 3,
+                    "damage": "d10+10",
+                    "advantages": [
+                      "locate",
+                      "protect",
+                      "scare",
+                      "track"
+                    ],
+                    "features": [
+                      {
+                        "name": "Ocean Master",
+                        "text": "Breathe and move naturally underwater. On a successful Melee attack, temporarily Restrain the target.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "trigger-restrain",
+                              "label": "Ocean Master: target temporarily Restrained",
+                              "trigger": {
+                                "type": "roll",
+                                "phase": "after",
+                                "on": "attack",
+                                "activation": "optional",
+                                "audience": "self",
+                                "scope": "any"
+                              },
+                              "steps": [
+                                {
+                                  "type": "let",
+                                  "as": "reportAmount",
+                                  "value": 0
+                                },
+                                {
+                                  "type": "report",
+                                  "text": "After your successful Melee attack, the target is temporarily Restrained.",
+                                  "values": {
+                                    "amount": {
+                                      "expr": "max(0, results.reportAmount)"
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "chatButton": "Ocean Master: target temporarily Restrained"
+                              },
+                              "condition": {
+                                "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Unyielding",
+                        "text": "When you would mark an Armor Slot, roll a d6. On 5+, reduce severity by one without marking the slot.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "mitigation-unyielding",
+                              "trigger": {
+                                "type": "event",
+                                "event": "damage.before",
+                                "activation": "automatic"
+                              },
+                              "label": "Unyielding",
+                              "steps": [
+                                {
+                                  "type": "damageGate",
+                                  "gate": "armorMarked"
+                                },
+                                {
+                                  "type": "damageDice",
+                                  "dice": {
+                                    "count": 1,
+                                    "sides": 6
+                                  },
+                                  "success": 5
+                                },
+                                {
+                                  "type": "adjustDamage",
+                                  "operation": "saveArmor",
+                                  "amount": 1
+                                }
+                              ],
+                              "description": "When you would mark an Armor Slot.",
+                              "texts": {
+                                "option": "Roll a d6; on 5+ reduce severity by one"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
                     "name": "Mythic Beast",
                     "tier": 4,
                     "evolved": {
@@ -9569,6 +9998,69 @@
                           "texts": {
                             "option": "Reroll damage dice below your Proficiency"
                           }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "Epic Aquatic Beast",
+                "tier": 4,
+                "examples": "Giant Squid, Whale",
+                "trait": "Agility",
+                "bonus": 3,
+                "evasion": 3,
+                "damage": "d10+10",
+                "advantages": [
+                  "locate",
+                  "protect",
+                  "scare",
+                  "track"
+                ],
+                "features": [
+                  {
+                    "name": "Ocean Master",
+                    "text": "Breathe and move naturally underwater. On a successful Melee attack, temporarily Restrain the target.",
+                    "automation": {
+                      "rollTriggers": [
+                        {
+                          "id": "restrain",
+                          "label": "Ocean Master: target temporarily Restrained",
+                          "texts": {
+                            "chatButton": "Ocean Master: target temporarily Restrained"
+                          },
+                          "on": "attack",
+                          "weaponRange": "Melee",
+                          "successIfKnown": true,
+                          "report": {
+                            "text": "After your successful Melee attack, the target is temporarily Restrained."
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Unyielding",
+                    "text": "When you would mark an Armor Slot, roll a d6. On 5+, reduce severity by one without marking the slot.",
+                    "automation": {
+                      "mitigation": [
+                        {
+                          "id": "unyielding",
+                          "label": "Unyielding",
+                          "passive": true,
+                          "when": {
+                            "armor": true
+                          },
+                          "roll": {
+                            "sides": 6,
+                            "success": 5
+                          },
+                          "saveArmor": 1,
+                          "texts": {
+                            "option": "Roll a d6; on 5+ reduce severity by one"
+                          },
+                          "description": "When you would mark an Armor Slot."
                         }
                       ]
                     }
@@ -11385,6 +11877,107 @@
                   {
                     "type": "form",
                     "group": "beastform",
+                    "name": "Epic Aquatic Beast",
+                    "tier": 4,
+                    "examples": "Giant Squid, Whale",
+                    "trait": "Agility",
+                    "bonus": 3,
+                    "evasion": 3,
+                    "damage": "d10+10",
+                    "advantages": [
+                      "locate",
+                      "protect",
+                      "scare",
+                      "track"
+                    ],
+                    "features": [
+                      {
+                        "name": "Ocean Master",
+                        "text": "Breathe and move naturally underwater. On a successful Melee attack, temporarily Restrain the target.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "trigger-restrain",
+                              "label": "Ocean Master: target temporarily Restrained",
+                              "trigger": {
+                                "type": "roll",
+                                "phase": "after",
+                                "on": "attack",
+                                "activation": "optional",
+                                "audience": "self",
+                                "scope": "any"
+                              },
+                              "steps": [
+                                {
+                                  "type": "let",
+                                  "as": "reportAmount",
+                                  "value": 0
+                                },
+                                {
+                                  "type": "report",
+                                  "text": "After your successful Melee attack, the target is temporarily Restrained.",
+                                  "values": {
+                                    "amount": {
+                                      "expr": "max(0, results.reportAmount)"
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "chatButton": "Ocean Master: target temporarily Restrained"
+                              },
+                              "condition": {
+                                "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Unyielding",
+                        "text": "When you would mark an Armor Slot, roll a d6. On 5+, reduce severity by one without marking the slot.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "mitigation-unyielding",
+                              "trigger": {
+                                "type": "event",
+                                "event": "damage.before",
+                                "activation": "automatic"
+                              },
+                              "label": "Unyielding",
+                              "steps": [
+                                {
+                                  "type": "damageGate",
+                                  "gate": "armorMarked"
+                                },
+                                {
+                                  "type": "damageDice",
+                                  "dice": {
+                                    "count": 1,
+                                    "sides": 6
+                                  },
+                                  "success": 5
+                                },
+                                {
+                                  "type": "adjustDamage",
+                                  "operation": "saveArmor",
+                                  "amount": 1
+                                }
+                              ],
+                              "description": "When you would mark an Armor Slot.",
+                              "texts": {
+                                "option": "Roll a d6; on 5+ reduce severity by one"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
                     "name": "Mythic Beast",
                     "tier": 4,
                     "evolved": {
@@ -12838,6 +13431,69 @@
                           "texts": {
                             "option": "Reroll damage dice below your Proficiency"
                           }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "Epic Aquatic Beast",
+                "tier": 4,
+                "examples": "Giant Squid, Whale",
+                "trait": "Agility",
+                "bonus": 3,
+                "evasion": 3,
+                "damage": "d10+10",
+                "advantages": [
+                  "locate",
+                  "protect",
+                  "scare",
+                  "track"
+                ],
+                "features": [
+                  {
+                    "name": "Ocean Master",
+                    "text": "Breathe and move naturally underwater. On a successful Melee attack, temporarily Restrain the target.",
+                    "automation": {
+                      "rollTriggers": [
+                        {
+                          "id": "restrain",
+                          "label": "Ocean Master: target temporarily Restrained",
+                          "texts": {
+                            "chatButton": "Ocean Master: target temporarily Restrained"
+                          },
+                          "on": "attack",
+                          "weaponRange": "Melee",
+                          "successIfKnown": true,
+                          "report": {
+                            "text": "After your successful Melee attack, the target is temporarily Restrained."
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Unyielding",
+                    "text": "When you would mark an Armor Slot, roll a d6. On 5+, reduce severity by one without marking the slot.",
+                    "automation": {
+                      "mitigation": [
+                        {
+                          "id": "unyielding",
+                          "label": "Unyielding",
+                          "passive": true,
+                          "when": {
+                            "armor": true
+                          },
+                          "roll": {
+                            "sides": 6,
+                            "success": 5
+                          },
+                          "saveArmor": 1,
+                          "texts": {
+                            "option": "Roll a d6; on 5+ reduce severity by one"
+                          },
+                          "description": "When you would mark an Armor Slot."
                         }
                       ]
                     }
@@ -14627,6 +15283,107 @@
                   {
                     "type": "form",
                     "group": "beastform",
+                    "name": "Epic Aquatic Beast",
+                    "tier": 4,
+                    "examples": "Giant Squid, Whale",
+                    "trait": "Agility",
+                    "bonus": 3,
+                    "evasion": 3,
+                    "damage": "d10+10",
+                    "advantages": [
+                      "locate",
+                      "protect",
+                      "scare",
+                      "track"
+                    ],
+                    "features": [
+                      {
+                        "name": "Ocean Master",
+                        "text": "Breathe and move naturally underwater. On a successful Melee attack, temporarily Restrain the target.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "trigger-restrain",
+                              "label": "Ocean Master: target temporarily Restrained",
+                              "trigger": {
+                                "type": "roll",
+                                "phase": "after",
+                                "on": "attack",
+                                "activation": "optional",
+                                "audience": "self",
+                                "scope": "any"
+                              },
+                              "steps": [
+                                {
+                                  "type": "let",
+                                  "as": "reportAmount",
+                                  "value": 0
+                                },
+                                {
+                                  "type": "report",
+                                  "text": "After your successful Melee attack, the target is temporarily Restrained.",
+                                  "values": {
+                                    "amount": {
+                                      "expr": "max(0, results.reportAmount)"
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "chatButton": "Ocean Master: target temporarily Restrained"
+                              },
+                              "condition": {
+                                "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Unyielding",
+                        "text": "When you would mark an Armor Slot, roll a d6. On 5+, reduce severity by one without marking the slot.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "mitigation-unyielding",
+                              "trigger": {
+                                "type": "event",
+                                "event": "damage.before",
+                                "activation": "automatic"
+                              },
+                              "label": "Unyielding",
+                              "steps": [
+                                {
+                                  "type": "damageGate",
+                                  "gate": "armorMarked"
+                                },
+                                {
+                                  "type": "damageDice",
+                                  "dice": {
+                                    "count": 1,
+                                    "sides": 6
+                                  },
+                                  "success": 5
+                                },
+                                {
+                                  "type": "adjustDamage",
+                                  "operation": "saveArmor",
+                                  "amount": 1
+                                }
+                              ],
+                              "description": "When you would mark an Armor Slot.",
+                              "texts": {
+                                "option": "Roll a d6; on 5+ reduce severity by one"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
                     "name": "Mythic Beast",
                     "tier": 4,
                     "evolved": {
@@ -16059,6 +16816,69 @@
                           "texts": {
                             "option": "Reroll damage dice below your Proficiency"
                           }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "Epic Aquatic Beast",
+                "tier": 4,
+                "examples": "Giant Squid, Whale",
+                "trait": "Agility",
+                "bonus": 3,
+                "evasion": 3,
+                "damage": "d10+10",
+                "advantages": [
+                  "locate",
+                  "protect",
+                  "scare",
+                  "track"
+                ],
+                "features": [
+                  {
+                    "name": "Ocean Master",
+                    "text": "Breathe and move naturally underwater. On a successful Melee attack, temporarily Restrain the target.",
+                    "automation": {
+                      "rollTriggers": [
+                        {
+                          "id": "restrain",
+                          "label": "Ocean Master: target temporarily Restrained",
+                          "texts": {
+                            "chatButton": "Ocean Master: target temporarily Restrained"
+                          },
+                          "on": "attack",
+                          "weaponRange": "Melee",
+                          "successIfKnown": true,
+                          "report": {
+                            "text": "After your successful Melee attack, the target is temporarily Restrained."
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Unyielding",
+                    "text": "When you would mark an Armor Slot, roll a d6. On 5+, reduce severity by one without marking the slot.",
+                    "automation": {
+                      "mitigation": [
+                        {
+                          "id": "unyielding",
+                          "label": "Unyielding",
+                          "passive": true,
+                          "when": {
+                            "armor": true
+                          },
+                          "roll": {
+                            "sides": 6,
+                            "success": 5
+                          },
+                          "saveArmor": 1,
+                          "texts": {
+                            "option": "Roll a d6; on 5+ reduce severity by one"
+                          },
+                          "description": "When you would mark an Armor Slot."
                         }
                       ]
                     }

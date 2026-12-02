@@ -39,7 +39,7 @@ const converts = (form: BeastformDef): boolean => {
   try { convertV1Automation({ beastforms: [form] }, 'classes', '/automation'); return true; }
   catch (error) { if (error instanceof CatalogValidationError) return false; throw error; }
 };
-/** The Druid's Beastform categories whose features convert today (Household Friend, Armored Sentry and Epic Aquatic Beast wait on K, G3 and L). */
+/** The Druid's Beastform categories whose features convert today (Household Friend and Armored Sentry wait on K, G3 and L). */
 const forms = v1Beastform.automation!.beastforms!.filter(converts);
 const formNames = (filter: (form: BeastformDef) => boolean) => forms.filter(filter).map(form => form.name);
 
@@ -172,7 +172,7 @@ describe('J1 conversion', () => {
 
   it('keeps the whole Druid class v1 only for the other owners\' fields of three categories', () => {
     expect(v1Beastform.automation!.beastforms!.filter(form => !converts(form)).map(form => form.name))
-      .toEqual(['Household Friend', 'Armored Sentry', 'Epic Aquatic Beast']);
+      .toEqual(['Household Friend', 'Armored Sentry']);
   });
 
   it('rejects what v1 never reaches beside a transformation, and inert or ambiguous Beastform data', () => {

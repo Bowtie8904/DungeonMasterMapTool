@@ -1778,9 +1778,9 @@ every `BeastformDef` field; `EffectDef.beastform`, `weapon`, `features`) with **
 did: the backlog's `wildshape-transformation` behavior is a form declaration and a transformation step whose family, label, forms,
 costs and durations are data, and the composed effect is an ordinary effect with three new fields. Nothing is keyed to the Druid,
 Beastform or a feature name in the runtime, the sheet or the host. Floor 835 (833 before J1, after L2a): Puddleduck's Fins and the Yeti Coat.
-The Druid class entry converts its Beastform and Evolution features but stays v1 for three categories whose features wait on other
+The Druid class entry converts its Beastform and Evolution features but stays v1 for two categories whose features wait on other
 owners (Household Friend's `helpAllyDie`/`helpAlly`, K; Armored Sentry's Cannonball `featureAction`, G3, and Armored Shell's effect
-`mitigation`, L; Epic Aquatic Beast's Unyielding `mitigation.roll`, L). Deadly Raptor converts with the Mythic Aerial Hunter form.
+`mitigation`, L). Epic Aquatic Beast converts since L2a. Deadly Raptor converts with the Mythic Aerial Hunter form.
 
 **`form {group, name, tier, examples?, trait?, bonus?, evasion?, damage?, range?, advantages?, features?, evolved?, hybrid?}`** (a
 declaration: directly in an unconditional passive rule, code `context`, message `form and formWaiver must be directly in an
