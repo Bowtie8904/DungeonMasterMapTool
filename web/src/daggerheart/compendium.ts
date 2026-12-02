@@ -4,6 +4,7 @@ import { Armor, CharacterSheet, DomainCard, InventoryItem, Spell, Weapon } from 
 import type { Automation } from './engine';
 import { formatText } from './texts';
 import { dmSheetAuthorization, hostFetch } from '../api';
+import { LIVE_ON_LOAD_CONVERSION, loadCompendiumFile, type CatalogProblem } from './catalog-loader';
 
 export interface CompendiumFeature {
   name: string;
@@ -75,6 +76,28 @@ interface CatalogCache {
 }
 const catalogs = new WeakMap<CompendiumFetch, Map<string, CatalogCache>>();
 
+const CATEGORY_URL = '/api/compendium/';
+
+/**
+ * Every category file goes through the mixed loader once per download (task R1): v2 sources are validated and run in the
+ * v2 runtime, v1 sources stay verbatim on the v1 engine. An invalid source runs in neither and never fails the rest of the
+ * category: the sheet reports it on that source (v2 dispatch), and its attributed diagnostics (category, entry and JSON
+ * Pointer) are logged once per download and kept in `compendiumProblems`.
+ */
+const problems = new Map<string, CatalogProblem[]>();
+function loadedCategory(category: string, body: unknown): CompendiumFile {
+  const loaded = loadCompendiumFile(body, category, { convert: LIVE_ON_LOAD_CONVERSION });
+  if (loaded.problems.length) {
+    problems.set(category, loaded.problems);
+    console.warn(`Compendium category "${category}": ${loaded.problems.length} automation source(s) cannot run:\n`
+      + loaded.problems.map(item => item.message).join('\n'));
+  } else problems.delete(category);
+  return loaded.file;
+}
+
+/** Invalid automation of the last download of each category (see `loadedCategory`). */
+export function compendiumProblems(category: string): readonly CatalogProblem[] { return problems.get(category) ?? []; }
+
 /** Reconnects and catalog edits invalidate parsed data, including requests still in flight. */
 export function invalidateCompendium(): void { catalogGeneration++; }
 
@@ -99,6 +122,7 @@ async function catalog<T>(url: string, request: CompendiumFetch): Promise<T> {
       const res = await request(url);
       if (!res.ok) throw new Error(`Compendium unavailable (${res.status})`);
       const body = await res.json();
+      if (url.startsWith(CATEGORY_URL)) return loadedCategory(decodeURIComponent(url.slice(CATEGORY_URL.length)), body);
       if (url === '/api/compendium' && generation === catalogGeneration) {
         const index: CompendiumIndexItem[] = Array.isArray(body) ? body : body.categories ?? [];
         cache!.revisions.clear();

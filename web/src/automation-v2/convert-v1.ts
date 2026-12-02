@@ -876,6 +876,15 @@ class SourceConverter {
     if (marked.length && ['value', 'traitValue', 'divisor', 'round', 'min', 'max'].some(key => input[key] !== undefined))
       reject(path, 'v1-ambiguous', 'Marked-track modifiers ignore value, traitValue and modifier scaling fields in v1');
     let amount = input.value === undefined ? 0 : this.amount(input.value, `${path}/value`);
+    // v1 adds a fractional constant or marked-track multiplier unrounded, but v2 modifier values are whole numbers (dispatch.ts
+    // reports a fraction as the source's problem). Such a source stays on v1 rather than converting into a failing one (task R1).
+    const whole = (key: string) => {
+      const at = `${path}/${key}`;
+      if (typeof input[key] === 'number' && !Number.isInteger(input[key]) || key === 'value' && typeof amount === 'number' && !Number.isInteger(amount))
+        reject(at, 'v1-unsupported', `v1 adds a fractional ${key} unrounded, but v2 modifier values are whole numbers; use a whole number, or a divisor with round`);
+    };
+    if (input.divisor === undefined) whole('value');
+    for (const key of ['markedHpMultiplier', 'markedStressMultiplier']) whole(key);
     if (marked[0] === 'markedHpDivisor') {
       const divisor = numeric(input.markedHpDivisor, `${path}/markedHpDivisor`);
       if (divisor <= 0) reject(`${path}/markedHpDivisor`, 'v1-bounds', 'markedHpDivisor must be positive');
