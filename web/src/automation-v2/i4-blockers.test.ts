@@ -59,7 +59,8 @@ describe('I4 blockers', () => {
 
   it.each([
     // [file, entry, the first unconverted field, its inventory owner]
-    ['classes.json', 'warrior-call-of-the-slayer-foundation', 'hopeReward', 'I'],
+    // I8 converted hopeReward; the pool's session reset (ResourceDef.session, L2) still holds the foundation.
+    ['classes.json', 'warrior-call-of-the-slayer-foundation', 'session', 'L2'],
     ['classes.json', 'warrior-call-of-the-slayer-mastery', 'partyDowntime', 'K'],
     // Task J1 converted the Beastform rows and K1 Help an Ally; the Armored Sentry form's Armored Shell mitigation effect (L) stays.
     ['classes.json', 'druid', 'mitigation', 'L'],

@@ -980,10 +980,11 @@ export interface PostedRollRef { id: string | number; ts: number; rolls: number[
 /**
  * An after-roll operation that changes the roll in chat, which the host applies (G2a): a roll modifier, an outcome, a Duality
  * dice swap, bonus or reroll, or a dice edit of the event roll. A `repeat` is not one: the roll owner posts it as a new roll.
+ * Task I8: so is the `rollReward {instead}` of an alternative reward, which closes the roll's one reward claim (the host records it).
  */
 export function isPostedRollChange(op: Operation): boolean {
   return op.type === 'rollModifier' || op.type === 'rollOutcome' || op.type === 'dualityDice' && op.operation !== 'repeat'
-    || op.type === 'editDice' && op.from === 'event-roll';
+    || op.type === 'editDice' && op.from === 'event-roll' || op.type === 'rollReward' && op.instead === true;
 }
 
 /**

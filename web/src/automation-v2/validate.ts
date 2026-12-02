@@ -263,8 +263,25 @@ export function isRollRewardRule(rule: Rule): boolean {
     && (trigger.audience ?? 'self') === 'self' && trigger.repeatable === undefined && trigger.group === undefined
     && trigger.groupScope === undefined && trigger.section === undefined
     && rule.label === undefined && rule.description === undefined && rule.texts === undefined && rule.presentation === undefined
-    && rule.steps.length > 0 && rule.steps.every(step => step.type === 'rollReward');
+    && rule.steps.length > 0 && rule.steps.every(step => step.type === 'rollReward' && step.instead === undefined);
 }
+
+/**
+ * Task I8: whether a rule is an alternative roll reward: an optional after-roll rule for the roller's own roll (audience self, not
+ * repeatable) with exactly one top-level `rollReward {instead: true}` step (no amounts) and at least one other step, which are the
+ * reward. The roll card offers it beside the reward claim button; running it closes the roll's one claim, so the roll pays either
+ * the Hope claim or this reward.
+ */
+export function isInsteadRewardRule(rule: Rule): boolean {
+  const trigger = rule.trigger;
+  const rewards = rule.steps.filter(step => step.type === 'rollReward');
+  return trigger.type === 'roll' && trigger.phase === 'after' && trigger.activation === 'optional'
+    && (trigger.audience ?? 'self') === 'self' && trigger.repeatable === undefined
+    && rewards.length === 1 && rewards[0].type === 'rollReward' && rewards[0].instead === true
+    && rewards[0].hope === undefined && rewards[0].stress === undefined && rule.steps.length > 1;
+}
+
+const INSTEAD_REWARD_CONTEXT = 'rollReward instead requires an optional after-roll rule for the roller (audience self, not repeatable) with one top-level rollReward instead step without amounts and at least one other step';
 
 const userInvoked = (trigger: Trigger): boolean => trigger.type === 'action' || trigger.type === 'claim'
   || trigger.type === 'roll' && trigger.activation !== 'automatic'
@@ -509,7 +526,9 @@ class Validator {
     if (rule.condition !== undefined) this.value(rule.condition, `${path}/condition`, context, 'boolean');
     // Task F4: roll reward bonuses fold into the roll's one reward claim, so their rule is never run as a trigger.
     const reward = rule.steps.findIndex(step => step.type === 'rollReward');
-    if (reward >= 0 && !isRollRewardRule(rule))
+    const insteadReward = reward >= 0 && (rule.steps[reward] as { instead?: true }).instead === true;
+    if (insteadReward && !isInsteadRewardRule(rule)) reject(`${path}/steps/${reward}`, 'context', INSTEAD_REWARD_CONTEXT);
+    if (reward >= 0 && !insteadReward && !isRollRewardRule(rule))
       reject(`${path}/steps/${reward}`, 'context', 'rollReward requires an automatic after-roll rule for the roller (audience self, no claims, section or presentation) whose steps are all rollReward');
     optionTableAtTopLevel(rule, path);
     // Task J0: a summon commits as runs of several sources, which a requested roll's paid prefix cannot split.
@@ -1183,6 +1202,7 @@ class Validator {
           if (step.steps) this.steps(step.steps, `${at}/steps`, context);
           break;
         case 'rollReward':
+          if (!topLevel && step.instead) reject(at, 'context', INSTEAD_REWARD_CONTEXT);
           if (!topLevel) reject(at, 'context', 'rollReward requires an automatic after-roll rule for the roller (audience self, no claims, section or presentation) whose steps are all rollReward');
           break;
         case 'weaponRestriction':

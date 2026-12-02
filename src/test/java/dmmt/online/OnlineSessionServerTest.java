@@ -2485,7 +2485,9 @@ class OnlineSessionServerTest {
             // Task K3 rewrote Stunning Sunlight as v2; v1's host path stays for v1 sources.
             "splendorSunlightV1HostRollsBothDamageCasesAndMatchesTheK3Fixture",
             // Task K4 rewrote the Troubadour foundation (the songs) as v2; the v2 song tests are beside them.
-            "bardSongsApplyOwnerBenefitsAndPersistOneClaimPerPlayerWithVirtuosoLimits", "interruptedSongClaimRecoversTheSheetAndMarkerBeforeRetrying");
+            "bardSongsApplyOwnerBenefitsAndPersistOneClaimPerPlayerWithVirtuosoLimits", "interruptedSongClaimRecoversTheSheetAndMarkerBeforeRetrying",
+            // Task I8 rewrote the Winged Sentinel (Ethereal Visage) as v2; /api/roll-reward {reward: "removeFear"} stays for v1 sources.
+            "etherealVisageRemovesFearInsteadOfHopeAndCannotClaimBothOrUseReactions");
     /** The catalog folder this test reads: the live one, or the pre-R3 v1 one for {@link #V1_ENGINE_TESTS}. */
     private Path catalogs = LIVE;
 
@@ -5163,6 +5165,89 @@ class OnlineSessionServerTest {
             assertEquals(400, response.statusCode(), response.body());
             assertEquals(2, campaign.getFear());
         }
+    }
+
+    /** Task I8: the live (v2) Ethereal Visage as a batch of its alternative reward rule on a roll in chat. */
+    private ObjectNode visageBatch(String actorId, JsonNode roll, int fearBefore) {
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actorId)
+                .put("rule", "hope-reward-fear").put("label", "Remove 1 Fear instead");
+        request.putObject("source").put("key", "visage").put("name", "Ethereal Visage");
+        request.putObject("sources").putObject("visage").putNull("expected").put("kind", "feature").put("name", "Ethereal Visage");
+        var operations = request.putArray("operations");
+        operations.addObject().put("type", "rollReward").put("source", "visage").put("instead", true);
+        operations.addObject().put("type", "changeFear").put("operation", "clear").put("requested", 1)
+                .put("before", fearBefore).put("after", fearBefore - 1);
+        ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+        reference.set("rolls", roll.path("rolls").deepCopy());
+        reference.set("total", roll.path("total").deepCopy());
+        return request;
+    }
+
+    /** Task I8: a Presence action roll of {@code actorId} that came out with Hope and is not critical, posted through the session. */
+    private JsonNode presenceHopeRoll(WebSocket ws, Inbox inbox, String actorId) throws Exception {
+        for (int i = 0; i < 60; i++) {
+            ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12+2\",\"source\":\"trait:Presence,action\",\"actorId\":\""
+                    + actorId + "\",\"contributions\":[{\"label\":\"Hope\",\"expression\":\"1d12\"},{\"label\":\"Fear\",\"expression\":\"1d12\"},"
+                    + "{\"label\":\"Modifier\",\"expression\":\"2\"}]}", true).join();
+            JsonNode candidate = inbox.next("roll");
+            if (candidate.path("rolls").path(0).asInt() > candidate.path("rolls").path(1).asInt()) return candidate;
+        }
+        throw new AssertionError("No roll with Hope in 60 tries.");
+    }
+
+    @Test
+    void v2EtherealVisageRemovesFearInsteadOfHopeInTheClaimTransactionAndCannotClaimBoth() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Seraph").ownerId(playerId()).build());
+        ObjectNode sheet = seraphSheet("Winged Sentinel");
+        for (JsonNode feature : sheet.path("features"))
+            if ("Ethereal Visage".equals(feature.path("name").asText())) ((ObjectNode) feature).put("instanceId", "visage");
+        sheet.putObject("hope").put("on", 2).put("slots", 6);
+        store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
+        campaign.setFear(3);
+        store.save(campaign);
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            // The live entry is v2: the v1 reward request finds no v1 source to pay it.
+            JsonNode roll = presenceHopeRoll(ws, inbox, "reward-actor");
+            ObjectNode v1Request = MAPPER.createObjectNode().put("actorId", "reward-actor").put("reward", "removeFear");
+            v1Request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            var v1 = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/roll-reward"))
+                    .header("Cookie", cookie).header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(v1Request.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(400, v1.statusCode(), v1.body());
+            assertEquals(3, campaign.getFear());
+
+            // The alternative reward: Fear removed and the claim closed in one transaction, Hope untouched.
+            var response = automationBatchHttp(cookie, visageBatch("reward-actor", roll, 3));
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals(2, campaign.getFear());
+            assertEquals(2, new CampaignStore(store.root()).load(campaign.getId()).getFear());
+            assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("hope").path("on").asInt());
+            JsonNode update = inbox.next("rollUpdate");
+            assertTrue(update.path("rewardClaimed").asBoolean(), update.toString());
+            assertTrue(update.path("featureUses").toString().contains("hope-reward-fear"), update.toString());
+            JsonNode saved = store.historyTail(campaign.getId(), 50).stream().filter(entry -> entry.path("id").asLong() == roll.path("id").asLong())
+                    .findFirst().orElseThrow();
+            assertTrue(saved.path("rewardClaimed").asBoolean());
+            // The roll pays once: neither the Hope claim nor the alternative again.
+            assertEquals(400, rewardHttp(cookie, "reward-actor", roll).statusCode());
+            assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("hope").path("on").asInt());
+            assertTrue(List.of(400, 409).contains(automationBatchHttp(cookie, visageBatch("reward-actor", roll, 2)).statusCode()));
+            assertEquals(2, campaign.getFear());
+
+            // The standard claim first: the alternative is refused and changes neither the Fear nor the sheet.
+            JsonNode second = presenceHopeRoll(ws, inbox, "reward-actor");
+            assertEquals(200, rewardHttp(cookie, "reward-actor", second).statusCode());
+            assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("hope").path("on").asInt());
+            var refused = automationBatchHttp(cookie, visageBatch("reward-actor", second, 2));
+            assertEquals(400, refused.statusCode(), refused.body());
+            assertTrue(refused.body().contains("already claimed"), refused.body());
+            assertEquals(2, campaign.getFear());
+            assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("hope").path("on").asInt());
+        } finally { ws.abort(); }
     }
 
     @Test

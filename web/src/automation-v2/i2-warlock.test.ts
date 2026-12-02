@@ -2,7 +2,7 @@
 // level-based Patron Die. v1 resolves them on the Online Play host (`OnlineSessionServer.resolveWarlockAction`, covered by
 // `OnlineSessionServerTest.warlockPatronActionsValidateSpendRollHealAndShareRestLimits`); the browser's v1 side is `actionBlocker`,
 // `availableRollTriggers` and `patronSides`. `v1Host` below restates the host's code for the browser test; `OnlineSessionServerTest.warlockV1HostAndV2BatchesLeaveTheSameFavorAndHp` runs the real v1 host on the pinned scenarios' dice and compares (report wording is not compared: v2 words its lines differently). The batches the v2 runtime builds are pinned in
-// a fixture that `AutomationBatchI2Test` replays against the host. `Automation.hopeReward` is not converted: see the last describe.
+// a fixture that `AutomationBatchI2Test` replays against the host. `Automation.hopeReward` converts since task I8 (see i8-parity.test.ts).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -324,12 +324,12 @@ describe('I2 batches for the host (read by AutomationBatchI2Test)', () => {
   });
 });
 
-describe('I2 hopeReward stays unconverted', () => {
+describe('I2 hopeReward converts since I8', () => {
   it.each([
     ['Warlock Favor', { favor: 1, roll: 'action' }],
     ['Seraph Ethereal Visage', { removeFear: 1, roll: 'trait:Presence' }],
     ['Slayer Dice', { resource: 'slayer-dice', amount: 1, roll: 'action' }],
-  ])('rejects %s at /hopeReward', (_name, hopeReward) => {
-    expect(reason(() => convert({ hopeReward }))).toContain('/hopeReward');
+  ])('converts %s to an alternative roll reward rule', (_name, hopeReward) => {
+    expect(convert({ hopeReward }).rules.some(rule => rule.steps.some(step => step.type === 'rollReward' && step.instead))).toBe(true);
   });
 });

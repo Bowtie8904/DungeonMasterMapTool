@@ -73,6 +73,9 @@ final class AutomationValidator {
     /** The context message of a misplaced roll reward bonus (task F4). */
     private static final String ROLL_REWARD_CONTEXT = "rollReward requires an automatic after-roll rule for the roller (audience self, "
             + "no claims, section or presentation) whose steps are all rollReward";
+    /** The context message of a misplaced alternative roll reward (task I8, {@code INSTEAD_REWARD_CONTEXT} in validate.ts). */
+    private static final String INSTEAD_REWARD_CONTEXT = "rollReward instead requires an optional after-roll rule for the roller (audience self, "
+            + "not repeatable) with one top-level rollReward instead step without amounts and at least one other step";
     private static final Set<String> TRAITS = Set.of("Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge");
     private static final Set<String> PASSIVE_STEPS = union(PASSIVE_ONLY, Set.of("grant", "let", "branch", "forEach", "call"));
     /** Steps a claim rule may run (task G3b2): only the claimant's own tracks and effects change. */
@@ -618,7 +621,10 @@ final class AutomationValidator {
         List<JsonNode> ruleSteps = list(rule, "steps");
         for (int j = 0; j < ruleSteps.size(); j++)
             if ("rollReward".equals(type(ruleSteps.get(j)))) {
-                if (!SourceAutomation.isRollRewardRule(rule)) throw reject(path + "/steps/" + j, "context", ROLL_REWARD_CONTEXT);
+                // Task I8: an alternative reward (instead) has its own rule shape.
+                if (SourceAutomation.isInstead(ruleSteps.get(j))) {
+                    if (!SourceAutomation.isInsteadRewardRule(rule)) throw reject(path + "/steps/" + j, "context", INSTEAD_REWARD_CONTEXT);
+                } else if (!SourceAutomation.isRollRewardRule(rule)) throw reject(path + "/steps/" + j, "context", ROLL_REWARD_CONTEXT);
                 break;
             }
         optionTableAtTopLevel(rule, path);
@@ -1423,6 +1429,7 @@ final class AutomationValidator {
                     if (present(step, "steps")) steps(list(step, "steps"), at + "/steps", context, false);
                 }
                 case "rollReward" -> {
+                    if (!topLevel && SourceAutomation.isInstead(step)) throw reject(at, "context", INSTEAD_REWARD_CONTEXT);
                     if (!topLevel) throw reject(at, "context", ROLL_REWARD_CONTEXT);
                 }
                 case "weaponRestriction" -> {

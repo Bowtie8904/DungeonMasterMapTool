@@ -4389,6 +4389,26 @@
      ]
     }
    },
+   "seraph-winged-sentinel-specialization": {
+    "/features/name=Ethereal Visage/automation": {
+     "hopeReward": {
+      "removeFear": 1,
+      "roll": "trait:Presence"
+     },
+     "rollOptions": [
+      {
+       "id": "advantage",
+       "label": "Ethereal Visage",
+       "roll": "trait:Presence",
+       "advantage": "advantage",
+       "description": "Only while flying.",
+       "texts": {
+        "option": "Advantage on Presence rolls"
+       }
+      }
+     ]
+    }
+   },
    "sorcerer": {
     "/features/name=Volatile Magic/automation": {
      "actions": [

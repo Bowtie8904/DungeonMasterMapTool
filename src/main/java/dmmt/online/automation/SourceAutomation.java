@@ -143,8 +143,35 @@ public final class SourceAutomation {
         for (String field : List.of("label", "description", "texts", "presentation")) if (rule.has(field)) return false;
         JsonNode steps = rule.path("steps");
         if (!steps.isArray() || steps.isEmpty()) return false;
-        for (JsonNode step : steps) if (!"rollReward".equals(step.path("type").asText(null))) return false;
+        for (JsonNode step : steps) if (!"rollReward".equals(step.path("type").asText(null)) || isInstead(step)) return false;
         return true;
+    }
+
+    /** Whether a step is a {@code rollReward} marked {@code instead: true} (task I8). */
+    public static boolean isInstead(JsonNode step) {
+        return step.path("instead").isBoolean() && step.path("instead").booleanValue();
+    }
+
+    /**
+     * Task I8 ({@code isInsteadRewardRule} in validate.ts): an alternative roll reward: an optional after-roll rule for the roller's
+     * own roll (audience self, not repeatable) with exactly one top-level {@code rollReward {instead: true}} step without amounts and
+     * at least one other step. Running it closes the roll's one reward claim in the run's transaction.
+     */
+    public static boolean isInsteadRewardRule(JsonNode rule) {
+        JsonNode trigger = rule.path("trigger");
+        if (!"roll".equals(trigger.path("type").asText(null)) || !"after".equals(trigger.path("phase").asText(null))
+                || !"optional".equals(trigger.path("activation").asText(null))) return false;
+        if (trigger.has("audience") && !"self".equals(trigger.path("audience").asText(null))) return false;
+        if (trigger.has("repeatable")) return false;
+        JsonNode steps = rule.path("steps");
+        if (!steps.isArray() || steps.size() < 2) return false;
+        int rewards = 0;
+        for (JsonNode step : steps) {
+            if (!"rollReward".equals(step.path("type").asText(null))) continue;
+            rewards++;
+            if (!isInstead(step) || step.has("hope") || step.has("stress")) return false;
+        }
+        return rewards == 1;
     }
 
     /**

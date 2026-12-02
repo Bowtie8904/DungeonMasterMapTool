@@ -9664,19 +9664,77 @@
      "text": "Your supernatural visage strikes awe and fear. While flying, you have advantage on Presence Rolls. When you succeed with Hope on a Presence Roll, you can remove a Fear from the GM’s Fear pool instead of gaining Hope.",
      "type": "subclass",
      "automation": {
-      "hopeReward": {
-       "removeFear": 1,
-       "roll": "trait:Presence"
-      },
-      "rollOptions": [
+      "rules": [
        {
-        "id": "advantage",
+        "id": "hope-reward-fear",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "trait:Presence",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any",
+         "section": "result"
+        },
+        "condition": {
+         "expr": "!event.roll.critical && (!event.roll.successKnown || event.roll.success)"
+        },
+        "label": "Remove 1 Fear instead",
+        "texts": {
+         "chatButton": "Remove 1 Fear instead",
+         "reportTitle": "{source}"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "gm.fear >= 1"
+          },
+          "unavailable": "There is not enough GM Fear to remove."
+         },
+         {
+          "type": "rollReward",
+          "instead": true
+         },
+         {
+          "type": "changeFear",
+          "operation": "clear",
+          "amount": 1
+         },
+         {
+          "type": "report",
+          "text": "Instead of gaining Hope from this roll."
+         }
+        ]
+       },
+       {
+        "id": "option-advantage",
         "label": "Ethereal Visage",
-        "roll": "trait:Presence",
-        "advantage": "advantage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "trait:Presence",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "advantage"
+         }
+        ],
         "description": "Only while flying.",
         "texts": {
          "option": "Advantage on Presence rolls"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "advantage"
         }
        }
       ]

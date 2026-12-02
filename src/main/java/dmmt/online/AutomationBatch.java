@@ -31,7 +31,7 @@ final class AutomationBatch {
     private static final Set<String> OPERATIONS = Set.of("spend", "change", "changeFear", "use", "consumeItem",
             "setState", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode",
             "clearMode", "report", "roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll",
-            "rollModifier", "rollOutcome", "dualityDice", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard", "moveCard", "helpAlly");
+            "rollModifier", "rollOutcome", "dualityDice", "rollReward", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard", "moveCard", "helpAlly");
     /** Task I5: the effect lifetime that only sheet edit mode ends (it reverses the effect's {@code permanentGrants}). */
     static final String PERMANENT = "permanent";
     /** Task I5: the most slots one recorded permanent grant adds, and the most a track holds after it. */
@@ -540,7 +540,7 @@ final class AutomationBatch {
                     sourceKey(op, sourceMetadata, actorId);
                     reports.add(text(op.path("text"), "report text", 0, 1000));
                 }
-                case "rollModifier", "rollOutcome", "dualityDice" -> {
+                case "rollModifier", "rollOutcome", "dualityDice", "rollReward" -> {
                     int from = runPosted.size();
                     postedRoll(op, type, posted, request, run.source(), run.rule(), run.label(), sourceMetadata, stepUses, runPosted, actorId);
                     reports.addAll(runPosted.subList(from, runPosted.size()));
@@ -1246,7 +1246,7 @@ final class AutomationBatch {
 
     private static boolean isPostedChange(JsonNode op) {
         String type = op.path("type").asText();
-        return Set.of("rollModifier", "rollOutcome", "dualityDice").contains(type)
+        return Set.of("rollModifier", "rollOutcome", "dualityDice", "rollReward").contains(type)
                 || "editDice".equals(type) && (op.has("source") || "event-roll".equals(op.path("from").asText()));
     }
 
@@ -1289,6 +1289,14 @@ final class AutomationBatch {
                     int value = boundedInt(op.path("value"), "roll modifier", -1000, 1000, actorId);
                     if (value != 0) PostedRollEdits.addDice(roll, String.valueOf(value), label, posted.maxDice(), posted.random(), reports);
                 }
+            }
+            case "rollReward" -> {
+                // Task I8: an alternative reward closes the roll's one reward claim in this batch's transaction, under the checks of the
+                // standard claim (OnlineSessionServer.handleRollReward): the roller's own successful duality roll with Hope, not critical.
+                closed(op, Set.of("type", "source", "instead"), Set.of("type", "source", "instead"));
+                if (!op.path("instead").isBoolean() || !op.path("instead").booleanValue())
+                    reject(400, "A roll reward in a batch must be an alternative reward.", actorId);
+                claimInstead(roll, actorId);
             }
             case "rollOutcome" -> {
                 closed(op, Set.of("type", "source", "outcome"), Set.of("type", "source", "outcome"));
@@ -1358,6 +1366,33 @@ final class AutomationBatch {
             reject(400, "The changed roll is out of range.", actorId);
         }
         if (roll.toString().length() > MAX_BATCH_BYTES) reject(400, "The changed roll is too large.", actorId);
+    }
+
+    /**
+     * Task I8: marks the posted roll's one reward claim used by an alternative reward, under the standard claim's checks (the same
+     * messages as {@code OnlineSessionServer.handleRollReward}): a duality roll that supports claims and was not claimed yet, not a
+     * reaction roll, with valid Hope and Fear dice, that came out with Hope and not critical (the standard claim's Stress clearing
+     * of a critical has no alternative). The roller is the acting character: an alternative reward is a {@code self} rule.
+     */
+    private static void claimInstead(ObjectNode roll, String actorId) {
+        if (!"duality".equals(roll.path("kind").asText()) || !roll.path("rewardClaimed").isBoolean())
+            reject(400, "This roll does not support reward claims.", actorId);
+        if (List.of(roll.path("source").asText("").split(",")).contains("reaction"))
+            reject(400, "Reaction rolls do not grant Hope or clear Stress.", actorId);
+        if (roll.path("rewardClaimed").asBoolean()) reject(400, "This roll's reward was already claimed.", actorId);
+        int hope = roll.path("rolls").path(0).asInt(0);
+        int fear = roll.path("rolls").path(1).asInt(0);
+        JsonNode originalDice = roll.path("originalDualityDice");
+        int rolledHope = originalDice.isArray() ? originalDice.path(0).asInt(0) : hope;
+        int rolledFear = originalDice.isArray() ? originalDice.path(1).asInt(0) : fear;
+        String expression = roll.path("expression").asText();
+        int hopeSides = expression.startsWith("1d20+") ? 20 : 12;
+        int fearSides = expression.matches("^1d(?:12|20)\\+1d20.*") ? 20 : 12;
+        if (rolledHope < 1 || rolledHope > hopeSides || rolledFear < 1 || rolledFear > fearSides)
+            reject(400, "This roll has no valid Hope and Fear dice.", actorId);
+        boolean withHope = "hope".equals(roll.path("outcome").asText(hope > fear ? "hope" : "fear"));
+        if (hope == fear || !withHope) reject(400, "An alternative reward needs a roll with Hope that is not critical.", actorId);
+        roll.put("rewardClaimed", true);
     }
 
     /**
@@ -1539,6 +1574,7 @@ final class AutomationBatch {
                 case "dualityDice" -> step.path("operation").equals(op.path("operation"))
                         && (!step.has("die") || step.path("die").equals(op.path("die"))) && literal(step.path("value"), op.path("value"));
                 case "rollOutcome" -> step.path("outcome").equals(op.path("outcome"));
+                case "rollReward" -> dmmt.online.automation.SourceAutomation.isInstead(step);
                 case "editDice" -> step.path("operation").equals(op.path("operation"))
                         && step.path("anyPool").asBoolean(false) == op.path("anyPool").asBoolean(false)
                         && (!"set".equals(op.path("operation").asText())

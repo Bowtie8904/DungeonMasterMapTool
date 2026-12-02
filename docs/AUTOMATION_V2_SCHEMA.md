@@ -453,7 +453,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `weaponProfile`, `weaponRestriction`, `reloading`, `attach` | Describe alternate weapon profiles, trait bounds, reload rules and attachment payloads as generic data. |
 | `tokenLight {preset: "torch", rangeTiles?, color?, brightness?, flicker?, flickerSpeed?, castsShadows?, revealMode?}` / `tokenMovement {blocked}` | Host-read markers (task G3f), directly in an unconditional passive rule (validation code `context`); the settings carry the bounds of v1's `tokenLightSettings` in the JSON Schema. The host reads them from the stored copy through `SourceAutomation`: `ActorEquipmentLights` lights the actor's tokens from the first `activeWeapons` row with a `tokenLight` step (v1: `automation.tokenLight` and `tokenLightSettings`), and `MoveValidator` refuses the holder's player moves while a stored effect has a `tokenMovement {blocked: true}` step (v1: `EffectDef.blocksMovement`). An invalid v2 weapon light is reported like invalid v1 settings; an invalid v2 effect marker is logged and does not block. Other host-read effect flags (RD4's `phaseMovement`) extend `tokenMovement` rather than adding steps. |
 | `generatedWeapon {name, slot, range, damage, damageType, hands, tier, trait, steps?}` | Task F4. A weapon the source grants: while the character has no other active weapon it is the only active weapon (the sheet row is marked `generated: "brawler"`, a saved value kept from before F4 that marks any source-granted weapon), and it is removed once another weapon is equipped. The first active source in sheet order that grants one (v1 `unarmedWeapon` or this step) wins. Only a top-level step of an unconditional passive rule, at most one per source (validation codes `context`, `duplicate`). `damage` is weapon damage text such as `d8+d6` (every die scales with Proficiency, as any weapon's). `trait` is a fixed trait, or `{state}` naming a declared `string` state, or an enum state of trait names, of the same source that holds the player's choice: the weapon row offers a trait select (`<name> trait`) that commits a silent `setState` of that state through the v2 commit path; while the state holds no saved trait the weapon keeps the trait it was generated with before, else takes the highest trait total (the first in trait order wins a tie), as v1 kept its first default. `steps` (1-16 `modify` steps only) are the weapon's own modifiers: they apply while it is the character's only active weapon (`RuntimeContext.generatedWeapon`, and on the host `PassiveStatFold`), never otherwise. |
-| `rollReward {hope?, stress?}` | Task F4. A bonus on the roll's one reward claim (the Hope, and on a critical the Stress, the roller claims from a successful roll with Hope); each amount is a whole number from 1 to 100. Only in a roll reward rule (`isRollRewardRule`): an automatic after-roll rule for the roller's own roll (audience `self`, no `repeatable`, `group`, `groupScope` or `section`, no label, description, texts or presentation) whose steps are all `rollReward` (validation code `context`). Such a rule is never shown or run as a trigger: when the roll's reward button is painted, the roller's sheet adds the amounts of every reward rule whose trigger (`on`, `scope`) matches the posted roll and whose condition holds (`rollRewardBonus`), shows them on the button and names the rules in the claim (`/api/roll-reward` `bonuses: [{source, rule}]`). A rule whose condition cannot be evaluated adds nothing; the player is told once per source and session, not on every repaint. The host reads each named rule of the roller's sheet through the P4 accessor, requires it to be a roll reward rule and adds its literal amounts (Stress only on a critical); the client decides which rules apply, as for posted-roll changes. A named rule the host cannot resolve rejects the claim (400). |
+| `rollReward {hope?, stress?}` | Task F4. A bonus on the roll's one reward claim (the Hope, and on a critical the Stress, the roller claims from a successful roll with Hope); each amount is a whole number from 1 to 100. Only in a roll reward rule (`isRollRewardRule`): an automatic after-roll rule for the roller's own roll (audience `self`, no `repeatable`, `group`, `groupScope` or `section`, no label, description, texts or presentation) whose steps are all `rollReward` (validation code `context`). Such a rule is never shown or run as a trigger: when the roll's reward button is painted, the roller's sheet adds the amounts of every reward rule whose trigger (`on`, `scope`) matches the posted roll and whose condition holds (`rollRewardBonus`), shows them on the button and names the rules in the claim (`/api/roll-reward` `bonuses: [{source, rule}]`). A rule whose condition cannot be evaluated adds nothing; the player is told once per source and session, not on every repaint. The host reads each named rule of the roller's sheet through the P4 accessor, requires it to be a roll reward rule and adds its literal amounts (Stress only on a critical); the client decides which rules apply, as for posted-roll changes. A named rule the host cannot resolve rejects the claim (400). Task I8: `instead: true` (no amounts) instead makes an alternative reward rule that closes the claim, see "Hope reward alternatives (I8)". |
 | `restConfig`, `deathMove` | Configure supported rest slots/moves and death-move choices; lifecycle and resolution remain code-owned. |
 | `repostRoll {where, count, prompt, label?, consequence?, unavailable?, as?}` | Task H1, after-roll rules only (their own steps, not a template). The player picks `count` (1-100) of the event roll's kept dice that `where` (with `die` in scope) selects, and the host posts the roll again as a new roll without them; at least one selected die must remain. See [Multi-target dice (H1)](#multi-target-dice-h1). |
 | `editDice {roll, operation, where, value?, as?, anyPool?}` | Select from the finite referenced roll pool using a boolean `where` predicate with `die` in scope. `reroll`, `double`, `set` or `remove` edits only selected dice; only `set` takes `value`. Preserve unaffected dice and provenance. This is the declarative surface for dice-pool/reroll predicates, not a feature-specific handler. An edit of `event.roll` after a roll is applied by the host and binds no `as` ([Posted-roll changes](#posted-roll-changes-g2a)). `anyPool: true` (task I4b) lets a posted-roll edit select Combo Strike and subtracted dice too ([Dice selection](#dice-selection-dice-of-a-pool-and-damage-rerolls-i4b)). |
@@ -2313,6 +2313,46 @@ action) with a "Familiar Bond" that grants training and intercepts.
 `OnlineSessionServer`'s weapon-range read of a v2 companion skips a source whose v2 automation is invalid. The v1 companion page,
 creation and level-up code stays (it now reads either declaration) until task M.
 
+### Hope reward alternatives (I8)
+
+Task I8 converts v1's `Automation.hopeReward`: on a roll with Hope the roller may take a reward **instead of** the Hope claim (v1's
+second chat-card button: "Gain a Slayer Die instead of Hope", "Gain 1 Favor instead of Hope", "Remove 1 Fear instead"). The primitive
+is generic, `rollReward {instead: true}`; it names no feature.
+
+**Shape (`isInsteadRewardRule`).** An *alternative reward rule* is an optional after-roll rule of the roller (`trigger.activation:
+"optional"`, audience `self`, not `repeatable`; a `label`, `texts.chatButton` and `section: "result"` place and word its button) with
+exactly one top-level `rollReward {instead: true}` step, which takes no `hope` or `stress`, and at least one other step: the reward
+(`change`, `changeFear`, ...). Anything else with an `instead` step rejects with code `context`; a bonus `rollReward {hope, stress}`
+keeps its own shape (`isRollRewardRule`, which an `instead` step is not part of).
+
+**Runtime and roll card.** The step emits `{type: "rollReward", source, instead: true}`, a posted-roll change (`isPostedRollChange`),
+so the run names its roll in the commit and the batch carries it. The sheet offers the rule's button like any optional after-roll
+rule (per-roll claim, condition, blockers) but only while the roll's one reward claim is open: a Hope or critical duality roll that
+is not a reaction and whose `rewardClaimed` is `false`. A claim of either kind (a standard claim or an alternative) removes both
+buttons when the host's roll update arrives.
+
+**Host.** `AutomationBatch` accepts the `rollReward` operation only as a change of the posted roll authorized by a step of the
+run's rule with `instead: true`, and applies it under the standard claim's checks (`OnlineSessionServer.handleRollReward`): a
+duality roll with a claim marker, not a reaction, with valid Hope and Fear dice, claimed by the roller (the rule's `self` audience),
+not yet claimed, with Hope and not critical (a critical's Stress clearing has no alternative, as in v1). It sets `rewardClaimed` on
+the roll, which the batch's transaction saves and broadcasts with the rule's other changes, so the claim and the reward commit or
+fail together, and a standard claim afterwards (or another alternative) is refused (400, "already claimed"). The rule's condition
+stays with the client, under the roll trust boundary. `/api/roll-reward` keeps its v1 `reward` values for v1 sources until task M.
+
+**Converter.** `hopeReward {removeFear | favor | resource, amount, roll}` becomes one alternative reward rule. Its trigger is
+`on: <roll>` (`rollTarget`), its condition v1's gate (`!event.roll.critical`, and for Favor and Fear also `!event.roll.successKnown
+|| event.roll.success`: v1 offers those only when a known difficulty is met, and the Slayer die with none), and its steps the claim
+marker, the reward and v1's report line ("Instead of gaining Hope from this roll."). `removeFear: n` is a `require gm.fear >= n`
+("There is not enough GM Fear to remove.") and a `changeFear clear n`; `favor: n` a `change` gain of the `favor` pool; `resource:
+"slayer-dice"` a `require` that the pool (when it declares a maximum) is not full and a gain of `amount`. v1 reads only the
+`slayer-dice` and `favor` pools, so any other resource, several rewards, a missing `roll` or an amount outside 1 to 100 reject. One
+difference from v1: the Fear button of a table with no GM Fear is disabled with its reason instead of failing on the host.
+
+**Entries.** Seraph Winged Sentinel (Ethereal Visage) converts and is released in the catalog. The Warlock class entry (Favor)
+converts too but stays on v1 through the rest/downtime hold-back rule (its downtime move waits for the L2b rest dialog), and the
+Slayer foundation stays v1 for `ResourceDef.session` and `ResourceDef.sessionHope` (L2). Coverage floor 851/994 (849 before I8, after K4: the
+Seraph and Warlock entries now convert in the coverage count).
+
 ### Persisted automation state
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
@@ -3455,8 +3495,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **849/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **851/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.
