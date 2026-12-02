@@ -353,7 +353,7 @@ public final class Expressions {
                     if (node.args().size() > 1) check(node.args().get(1), BOOLEAN);
                     return BOOLEAN;
                 }
-                case "hasFeature", "hasSheetFeature", "loadoutCount", "cardCount" -> {
+                case "hasFeature", "hasSheetFeature", "hasPool", "loadoutCount", "cardCount" -> {
                     arity(node, 1, 1);
                     check(node.args().get(0), STRING);
                     return name.startsWith("has") ? BOOLEAN : NUMBER;

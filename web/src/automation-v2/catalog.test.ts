@@ -504,9 +504,9 @@ describe('lossless v1 conversion boundaries', () => {
     [{ modifiers: [{ roll: 'any', value: 1 }] }, '/modifiers/0/roll', 'v1-unsupported'],
     [{ modifiers: [{ roll: 'attack', dice: '@tierd6' }] }, '/modifiers/0/dice', 'v1-dice'],
     [{ rollOptions: [{ id: 'a', label: 'A', roll: 'any', value: 1 }] }, '/rollOptions/0/roll', 'v1-unsupported'],
-    // Effect-owned resources convert since G3a; Wild Surge's surge resource still has no lossless conversion.
+    // Effect-owned resources convert since G3a and Wild Surge's surge resource since G3h; an unloaded weapon still has no lossless conversion.
     [{ actions: [{ id: 'a', label: 'A', steps: [{ op: 'effect', effect: { name: 'E', kind: 'buff',
-      surgeResource: 'charge' } }] }] }, '/actions/0/steps/0/effect/surgeResource', 'v1-unsupported'],
+      unloadedWeapon: 'Gun' } }] }] }, '/actions/0/steps/0/effect/unloadedWeapon', 'v1-unsupported'],
     [{ rollOptions: [{ id: 'a', label: 'A', roll: 'action', value: 1, condition: { unmarkedHp: { min: 1 } } }] },
       '/rollOptions/0/condition/unmarkedHp', 'v1-shape'],
     [{ rollOptions: [{ id: 'a', label: 'A', roll: 'action', value: 1, condition: { unmarkedHp: { max: 2 } } }] },

@@ -92,9 +92,26 @@ interface Context {
 
 const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
-  'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement']);
+  'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax']);
 /** Host-read marker steps (task G3f): the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
 const HOST_MARKERS = ['tokenLight', 'tokenMovement'] as const;
+export const COUNTER_MAX_CONTEXT = 'counterMax must be directly in an unconditional passive rule';
+export const EXPIRY_CONTEXT = 'An effect.expired rule is an effect lifecycle consequence: only change steps with a literal amount on hp, '
+  + 'stress, hope, armor or a resource of the source, and report steps without values';
+const CONSEQUENCE_TRACKS = ['hp', 'stress', 'hope', 'armor'];
+
+/**
+ * Task G3h: a step the effect lifecycle applies itself when an effect expires (an `effect.expired` rule of the effect's own
+ * automation): a `change` without `target` or `as` whose amount is a literal number or "all", on hp, stress, hope, armor or a
+ * resource of the source, or a `report` without values.
+ */
+export function isExpiryConsequence(step: Step): boolean {
+  if (step.type === 'report') return step.values === undefined;
+  if (step.type !== 'change' || step.target !== undefined || step.as !== undefined) return false;
+  if (typeof step.amount !== 'number' && step.amount !== 'all') return false;
+  const ref = step.resource as Record<string, unknown>;
+  return typeof ref.track === 'string' ? CONSEQUENCE_TRACKS.includes(ref.track) : typeof ref.resource === 'string';
+}
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
 /**
  * Steps a claim rule (task G3b2) may run: the claimant's sheet runs a rule of another character's source, so it changes only the
@@ -120,8 +137,10 @@ export function eventScope(event: string): ValueType | undefined {
     case 'hp.marked': return { object: { marked: { object: { count: 'number', damage: 'boolean', stress: 'number' } } } };
     case 'action.used': return { object: { action: { object: { source: 'string' } } } };
     case 'attack.made': return { object: { roll: 'roll' } };
-    case 'effect.applied': case 'effect.expired': case 'effect.removed':
+    case 'effect.applied': case 'effect.removed':
       return { object: { effect: { object: { key: 'string', kind: 'string' } } } };
+    // Task G3h: why the effect expired: "duration" (a rest, scene or session ended it) or "lifecycle" (an end or while).
+    case 'effect.expired': return { object: { effect: { object: { key: 'string', kind: 'string', cause: 'string' } } } };
     default: return undefined;
   }
 }
@@ -285,6 +304,8 @@ class Validator {
       for (const [j, step] of rule.steps.entries()) {
         if ((HOST_MARKERS as readonly string[]).includes(step.type) && rule.condition !== undefined)
           reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`, 'context', 'Token light and movement markers require an unconditional passive rule');
+        if (step.type === 'counterMax' && rule.condition !== undefined)
+          reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`, 'context', COUNTER_MAX_CONTEXT);
         if (!(DECLARATIONS as readonly string[]).includes(step.type)) continue;
         const declarationPath = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
         if (rule.trigger.type !== 'passive' || rule.condition !== undefined)
@@ -367,6 +388,9 @@ class Validator {
         reject(`${path}/trigger/defaultOn`, 'trigger', 'defaultOn is only valid for optional choices');
     }
     if (rule.trigger.type === 'watch') this.value(rule.trigger.condition, `${path}/trigger/condition`, context, 'boolean');
+    // Task G3h: the effect lifecycle applies an effect.expired rule's steps itself, browser and host alike.
+    if (rule.trigger.type === 'event' && rule.trigger.event === 'effect.expired')
+      rule.steps.forEach((step, j) => { if (!isExpiryConsequence(step)) reject(`${path}/steps/${j}`, 'context', EXPIRY_CONTEXT); });
     if (rule.presentation?.confirm !== undefined && !userInvoked(rule.trigger))
       reject(`${path}/presentation/confirm`, 'presentation', 'Confirmation text only applies to user-invoked rules');
     // An after-roll rule reports too (task G2c: one whose own roll is its record does not).
@@ -937,6 +961,9 @@ class Validator {
         case 'tokenMovement':
           if (!topLevel || context.trigger?.type !== 'passive')
             reject(at, 'context', 'Token light and movement markers must be directly in a passive rule');
+          break;
+        case 'counterMax':
+          if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', COUNTER_MAX_CONTEXT);
           break;
         case 'rollModifier':
           if (step.value !== undefined) this.value(step.value, `${at}/value`, context, 'number');

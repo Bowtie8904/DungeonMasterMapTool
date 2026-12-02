@@ -116,7 +116,7 @@ and confirmation text for user-invoked rules, and hiding prose controls; they de
 | `{type: "roll", phase, on, activation, audience?, scope?, defaultOn?, section?, repeatable?, group?, groupScope?}` | `phase` is `before` or `after`; `activation` is `automatic`, `optional` or before-roll `required`. `audience` defaults to `self`, with `ally` and `any` supported. `defaultOn` is only for optional before-roll choices; `section` (`result`, `feature`, `other`) is only for after-roll controls. `repeatable: true`, `group` (a label) and `groupScope` (`source`, the default, or `actor`; requires `group`) configure the per-roll claims of an after-roll rule ([Per-roll claims](#per-roll-claims-and-audiences-g2b)) and are rejected before a roll (code `trigger`). |
 | `{type: "event", event}` | Core-owned notifications: `source.acquired`, `source.removed`, `character.created`, `character.leveled`, `rest.started`, `rest.move`, `rest.completed`, `scene.ended`, `session.started`, `damage.before`, `damage.after`, `damage.dealt`, `hp.marked`, `action.used`, `attack.made`, `effect.applied`, `effect.expired`, `effect.removed`. They configure extensions, not replacement core state transitions. |
 | `{type: "event", event, activation?, defaultOn?}` | Optional/default activation is valid only for the choice events `damage.before` and `rest.started`. Other events remain automatic. |
-| `{type: "watch", condition, edge}` | Observes a typed boolean state condition on `enter` or `exit`; it does not poll arbitrary expressions or replace core lifecycle events. |
+| `{type: "watch", condition, edge}` | Observes a typed boolean state condition on `enter` or `exit`; it does not poll arbitrary expressions or replace core lifecycle events. Task G3h runs them: the host applies host-applied watch rules on every normalized sheet change, the browser runs the others after each saved local change ([Reusable G3 extensions](#reusable-g3-extensions-g3h)). |
 
 Roll `on` accepts `any`, `duality`, `trait`, `action`, `reaction`, `attack`, `damage`, `spellcast`,
 `trait:<Trait>` or `source:<exact source tag>`. `action` excludes reactions and damage;
@@ -186,6 +186,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `resource {id, label, initial, max?}` | Declare a numeric local pool with minimum zero. |
 | `resource {pool?}` / `bindPool {id, pool, access}` | Share the resource as the character pool `pool` (its value is the character's, stored in the sheet's `resources` map), or bind a shared pool under the local resource ID `id` with `access` `read` or `write`. See [Shared and cross-source pools](#shared-and-cross-source-pools). |
 | `resource {reset?, loss?, group?, groupMax?, cardOnly?, while?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. `while` (a shared pool only) holds the pool at 0 while it is false ([effect lifecycle](#effect-lifecycle-g3a)). |
+| `counterMax {source, counter, max}` | Task G3h: while this source is active, the counter `counter` of the source whose usage key is `source` (`feat:`, `card:`, `weapon:`, `armor:` or `item:` and the name) allows at least `max` (a literal 1-1000000) uses. A host-read marker, directly in an unconditional passive rule (code `context`). See [Reusable G3 extensions](#reusable-g3-extensions-g3h). |
 | `counter {id, max, per}` / `use {counter, deferred?}` | Declare and consume a shared use limit. A `deferred: true` use (task G2c, v1 `deferSourceUse`) fails the run with `exhausted` when no use is left, which blocks the row like any use, but consumes nothing and emits no operation: a later rule of the source consumes it. `per` is `rest`, `shortRest`, `longRest`, `scene` or `session`. A long rest satisfies short-rest/rest limits; scene limits also reset on rests/new sessions; session limits only on new sessions. Reconnects reset nothing. |
 | `state {id, valueType, initial?, reset?, max?, optional?}` / `setState {state, value}` or `setState {state, clear: true}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). An `optional: true` state (task N2, numbers only) may hold no value: `initial` is then optional, the state reads as an optional number (`present`, `coalesce`), `setState` stores a plain number and `clear: true` (optional states only) removes the saved value. `initial` is required otherwise. |
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
@@ -621,7 +622,8 @@ produced for a hit that marks no HP (v1's stance rule also checked full HP then)
 prepared option's roll tag is `option:effect:<id>:prepared-<i>`, not v1's `option:effect:<id>:<i>:prepared:<id>:<i>`; no
 selector reads either.
 
-**Not delivered by G3a.** `EffectDef.surgeResource` (Wild Surge marks a Stress and empties the pool when the pool passes 6 on
+**Not delivered by G3a** (task G3h delivered `surgeResource` and `fallbackEffect` and names the `unloadedWeapon` blocker, see
+[Reusable G3 extensions](#reusable-g3-extensions-g3h)). `EffectDef.surgeResource` (Wild Surge marks a Stress and empties the pool when the pool passes 6 on
 any roll and on a rest, then ends): it needs an effect end with consequences (proposed: an `effect.expired` rule of the
 declaring source run by the lifecycle with the ended effect as `event.effect`). `EffectDef.unloadedWeapon` (the host's
 reload debuff blocks attacks with one weapon): it needs a generic weapon block (proposed: a passive `weaponRestriction`
@@ -733,7 +735,103 @@ pending-effect attack damage converts to it (the first damage action of the firs
   integers, keyed by source and rule) and read as `event.roll.recorded.<name>` by the after-roll rules of that source (a new
   `RollData` field in the TS and Java validators, `evaluate.ts`, the host evaluator and the conformance fixtures), after which the
   cast is `requestAmount` + `requestRoll {record: {tokens: results.amount}}` + `spend` and the damage trigger a `requestChatRoll` of
-  `event.roll.recorded.tokens` d10. Unleash Chaos is also held by `session` resources (L2).
+  `event.roll.recorded.tokens` d10. Unleash Chaos is also held by `session` resources (L2). Task G3h did not build the record
+  primitive (see the blocker under [Reusable G3 extensions](#reusable-g3-extensions-g3h)).
+
+### Reusable G3 extensions (G3h)
+
+Task G3h builds the reusable extensions earlier G3 subtasks proposed. Converted rows: vowkeepers-panoply (`equipEffect`),
+seraph-divine-wielder-specialization and bard-troubadour-mastery (`usesOverrides`), wild-surge (`surgeResource`); the floor is 762
+(758 after G3b2, plus these four).
+rogue-syndicate-mastery (`usesOverrides` beside L's mitigation) and warrior-call-of-the-slayer-mastery (`fallbackEffect` beside I's
+`partyDowntime`) now convert those fields but stay held by their other owners.
+
+**Watch rule producer (the interface K5's `armorFullEffect`/`armorHalfEffect` reuse).** A `watch` rule runs when its trigger
+`condition` crosses its `edge` between the sheet as it was and as it is (`enter`: false then true, `exit`: true then false), in
+sheet and rule order; a source absent from one of the two states reads its condition as false there (a source that left the
+sheet still runs its `exit` rules, from its previous copy). Only the watched state crosses an edge: the previous sheet is read
+with the *current* definitions of the rows (by `instanceId`) and effects (by `id`) both states hold (`withCurrentDefinitions`
+in lifecycle.ts and `EffectLifecycle`), so a catalog refresh that switches a source between v1 and v2, or changes its rules, is
+no edge (v1's `sameArmor`). Its rule `condition`, if any, must also hold when it runs. Every watch
+rule runs on exactly one side:
+
+- *Host-applied* (`isHostWatch` in lifecycle.ts, `SourceAutomation.isHostWatch`): every step is an `applyEffect` without `target`
+  or effect `bindings`, or a `removeEffect` without `target`. `HostEffectLifecycle.afterChange` runs them first on every
+  normalized sheet change (every sheet save and every G1 batch, through `normalizeDeathChanges`; previous = the stored sheet), with
+  `EffectLifecycle.watch(sheet, previous, actorId, folds)`, then the G3a events and settling. The conditions are evaluated through
+  `PassiveStatFold.hostWatches()`/`watchCondition` in the source's scope (host subset, no event). `applyEffect` stores the effect
+  exactly as the G1 batch does (`AutomationBatch.apply`: the definition without `duration`, plus `id` `watch-<uuid>`, `until`,
+  `source` = the source's name, `sourceActorId`, `sourceKey`, empty `params`), after removing what its `stacking` replaces;
+  `removeEffect` removes every non-DM-managed effect of the holder with that key (a v1 effect by name), as the runtime does, or
+  with `removeEffect.fromSource: true` only those the running source applied (their `sourceKey`). Problems are logged and keep that
+  rule from running.
+- *Browser-run* (every other watch rule): after each saved local change, the sheet's synchronizer (`SheetSave.onSaved`, wired by
+  `v2HostSheetOptions` as `v2WatchSaves`) hands the sheet the change started from to `v2WatchRules` (v2-sheet.ts), which takes the
+  transitions from `watchRuns(before, after)` (lifecycle.ts) and runs each rule without interactions on the current sheet, committed
+  through the G1 batch as its own request with its report. A read-only sheet, or one without a commit path, runs none. After a
+  merged save conflict the change starts from the host's sheet it was merged onto, so an edge is not crossed twice.
+
+Neither side runs anything before a visible roll: watch rules react to saved sheet changes only. The browser's listener runs in a
+later task after the flush resolved (a roll awaiting the flush never waits for it), and `watchRuns` returns at once when neither
+sheet holds a browser-run watch rule (`holdsBrowserWatch`, a scan before any source is built); otherwise the unchanged sources
+reuse their validation, since the previous sheet carries the current automation objects.
+
+**`equipEffect`.** v1 (host only, `ArmorFeatureRules.normalize` on every save) adds the effect when the armor becomes the equipped
+armor (a different armor, or none, was equipped before) unless an effect of that name is held, and removes the effect it added
+while another armor or none is equipped. It converts (armor only, else `v1-ambiguous`) to two host-applied watch rules on
+`equipped("armor", source.id)`: `equip-effect` (`enter`, condition `!hasEffect(<name>)`, `applyEffect` with stacking `stack`) and
+`unequip-effect` (`exit`, `removeEffect` of the key with `fromSource`, so only the effect the armor applied goes, as in v1). `source.id` is the armor row's catalog ID on both sides (`sheetSources`,
+`PassiveStatFold.prepare`), and `equipped` compares catalog IDs, so the row must be catalog-linked (rows copied from the compendium
+are). `ArmorFeatureRules` reads only a v1 armor's fields (through `SourceAutomation`); a v2 armor still counts as equipped armor
+automation there, so an Oathbound effect v1 added before the entry became v2 stays until the armor is unequipped.
+
+**`counterMax {source, counter, max}` (v1 `usesOverrides`).** While its source is active, the counter `counter` of the source whose
+legacy usage key is `source` allows at least `max` uses. Readers: the runtime's `use` step and `counterView`
+(`counterOverride(ctx, source, counter)`, over the context's active v2 sources; `RuntimeSource.legacyKey` names a source), v1
+`usesMax` (engine.ts, for a v1 source's uses: the `source` counter), the host's `effectiveFeatureUses` (the copy it reads, plus
+`PassiveStatFold.counterOverride` over the stored active v2 sources) and `SourceAutomation.V2.counterMaximum`. The runtime also
+reads the active v1 sources' `usesOverrides` for a v2 source's `source` counter (`RuntimeContext.legacyUsesOverrides`), so a mixed
+v1/v2 sheet keeps the override either way. The G1 batch takes the browser's `use.max`, which already includes it. v1 `usesOverrides`
+converts each entry to a `counterMax` of counter `source` (keys must be `feat:`/`card:`/`weapon:`/`armor:`/`item:<name>`, values
+whole numbers from 1).
+
+**Effect consequences: `effect.expired` (v1 `surgeResource`).** When the lifecycle ends a v2 effect (an `ends` entry or `while`,
+browser `endEffects`/`settleEffects`, host `EffectLifecycle.end`/`settle`; cause `"lifecycle"`) or a rest ends it by its duration
+(browser `applyRest` through `expireForRest`; cause `"duration"`), each `effect.expired` event rule of the effect's own automation
+whose condition holds (in the effect's scope, `event.effect {key, kind, cause}`) is applied by the lifecycle itself, before the
+effect is removed. Its steps may only be (validator code `context`, `isExpiryConsequence`): `change` without `target`/`as`, with a
+literal amount or `"all"`, of `hp`, `stress` or `armor` marks (`mark`, `clear`, `set`, capped by the slots), of Hope (`gain`,
+`clear`, `set`), or of a shared pool the effect declares or binds (`set`, `gain`, `clear`, `mark`; never below 0); and `report`
+without values. Report lines are posted: on the roll card (host `afterRoll`, instead of the plain "ended" line), the damage report,
+the rest report, with a saved change on the host (`HostEffectLifecycle.afterChange` returns them, prefixed with the character's
+name, and `normalizeDeathChanges` adds them to its reports, which a G1 batch posts with its own message and a sheet save posts as an
+"Effect ended" message), or, for the browser's own settling (`syncEffectDependencies`), as an "Effect ended" action report the
+sheet view posts (`queueLifecycleReports`/`takeLifecycleReports`). Scene and session ends do not produce `effect.expired` yet. v1 `surgeResource: <pool>`
+converts to `while: resources[<pool>] <= 6` (joined with the `tokenResource` part) plus the write-bound pool and two rules:
+`surge-exceeded` (cause `lifecycle` and the pool above 6) and `surge-rest` (cause `duration`), each reporting v1's line, marking a
+Stress and setting the pool to 0, as v1's `finishForms` and `applyRest` did.
+
+**`hasPool(id)` and `Step.fallbackEffect`.** `hasPool` is true when an active source defines the character pool `id`: a v1 resource
+definition (v1 `resourceDefinitions`) or an active v2 shared pool (`groupMembers` in runtime.ts, `PassiveStatFold.poolKeys` on the
+host). v1 `fallbackEffect` on a step (v1 applies the effect instead of the step when no active source defines the step's resource)
+converts to `branch hasPool("<resource>")` with the step in `then` and an `applyEffect` of the fallback in `else`; on a core track
+it is rejected (`v1-resource`), on an effect step `v1-ambiguous`.
+
+**Differences from v1.** The watch rules run where the host normalizes a change (saves and batches), not on every store write (a
+compendium add to carried gear equips nothing). A browser-run watch rule sees saved local changes, not host-side changes. The
+"exceeded 6" line of a surge a batch's settling ends is posted with that batch's message, not on the roll card. A v2 `counterMax` on any active source (armor, weapons, cards, items, effects) raises a v1 feature's uses on the host
+too, where v1's host read only features. On a mixed sheet a v2 `fallbackEffect` step whose pool only a v1 source defines fails
+visibly ("Resource unavailable"), as every v2 binding of a v1-only pool does.
+
+**Not delivered (named blockers).**
+- `requestRoll {record}` (`ActionDef.castTokens`, `spentTokenDamage`): the requested roll must carry per-source data through
+  `V2RollRequest`, the roll request and the host's roll message to the posted roll, and `event.roll.recorded` needs typing (the
+  expression types have no open-keyed record, so its names must be typed per source from that source's `requestRoll` records),
+  plus host validation and conformance fixtures. Unleash Chaos, its only user, stays held by L2 (`session` resources), so no row
+  would move; the proposal under [Consumables and tokens (G3d)](#consumables-and-tokens-g3d) stands.
+- `EffectDef.unloadedWeapon`: no catalog user; only the host creates the reload debuff and the browser's attack blocker reads it by
+  weapon name, so converting it needs a generic weapon block read by both attack blockers (G3a's proposal, a passive
+  `weaponRestriction` variant naming the blocked weapon).
 
 ### Chat claims (G3b2)
 
@@ -1202,7 +1300,7 @@ Functions are `min`/`max` (2-16 numbers), `floor`/`ceil`/`abs` (one number), `cl
 `maxOf(number[], fallback)`, `anyOf(boolean[])`, `allOf(boolean[])`, `first(array)`, `at(array,index)`,
 `present(optional)`, `coalesce(optional,fallback)`, `entityStat(entity,key)`, `equipped(kind,id)`,
 `hasCard(id)`, `inLoadout(id)`, `hasFeature(name)`, `hasSheetFeature(name)` (only the sheet's own feature list: no heritage, companion training or effect-granted feature), `hasEffect(key[, includeProtected])` (`false` ignores DM-managed effects; default `true`), `loadoutCount(domain)`,
-`cardCount(domain)`, `weaponDie(slot)` and `lower(string)` (locale-independent lowercase, for case-insensitive comparisons).
+`cardCount(domain)`, `hasPool(id)` (task G3h: an active source defines the character pool `id`, a v1 resource definition or an active v2 shared pool; core tracks are never pools), `weaponDie(slot)` and `lower(string)` (locale-independent lowercase, for case-insensitive comparisons).
 `weaponDie("primary" | "secondary")` is the number of sides of the first damage die of the active weapon in that slot (replacement weapons of effects included), or 0 when the slot is empty or its damage has no die; the slot must be a literal.
 `optionTag("<option ID>")` (task G2e) is the `option:` roll tag the roll owner writes for one of the running source's own
 before-roll options (its `presentation.optionId`, a literal): `option:<legacy key>[:roll:<id>]:<id>`, as in the roll's tags
@@ -1240,7 +1338,7 @@ the transaction boundary in `AUTOMATION_V2.md`), so it supports a subset of the 
 - All literals and operators (`!`, unary `-`/`+`, `&&`, `||`, `==`, `!=`, `+`, `-`, `*`, `/`, `%`, `<`, `<=`, `>`,
   `>=`, `?:`) and the functions `min`, `max`, `floor`, `ceil`, `abs`, `clamp`, `lower`, `count`, `contains`, `sum`,
   `anyOf`, `allOf`, `minOf`, `maxOf`, `first`, `at`, `present`, `coalesce` and the sheet queries `hasFeature`, `hasSheetFeature`,
-  `hasEffect`, `hasCard`, `inLoadout`, `equipped`, `weaponDie`, `loadoutCount`, `cardCount`.
+  `hasEffect`, `hasCard`, `inLoadout`, `equipped`, `weaponDie`, `loadoutCount`, `cardCount`, `hasPool` (task G3h, `PassiveStatFold.poolKeys`).
 - The roots `actor` (field reads only), `source`, `gm`, `character`, `params`, `resources`, `state`, `modes`,
   `results` and `locals`. Values are numbers, booleans, strings, arrays, records and optionals; the caller supplies
   every root except `actor`, whose read model (`HostActor`) takes the derived `stats` from the caller.

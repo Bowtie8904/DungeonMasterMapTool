@@ -10,7 +10,7 @@ import { activeWeapons, automationSources, derivedStat, derivedStats, evalValue,
 import { automationKind } from './catalog';
 import { CatalogValidationError } from './diagnostics';
 import type { ActorSnapshot, RollContextData } from './evaluate';
-import { availableActions, collectPassiveRollModifiers, collectPassiveStats, isPassiveRollModifier, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
+import { availableActions, collectPassiveRollModifiers, collectPassiveStats, groupMembers, isPassiveRollModifier, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
   type LegacyResource, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { CATEGORIES, TRAITS, type Automation, type Category, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
@@ -126,7 +126,7 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
     }
     const id = typeof row?.catalog?.id === 'string' && row.catalog.id ? row.catalog.id : instance.name;
     sources.push({ key: instance.key, kind: instance.kind, id, name: instance.name, category,
-      automation: instance.automation as Automation, inventory: category === 'items' || category === 'consumables',
+      automation: instance.automation as Automation, inventory: category === 'items' || category === 'consumables', legacyKey: instance.legacyKey,
       ...effectParams(instance.effect), ...instance.prefix && { poolScope: instance.prefix },
       ...active.has(instance.automation) ? { poolOrder: active.get(instance.automation) } : { inactive: true } });
   }
@@ -167,6 +167,20 @@ function legacyResources(c: CharacterSheet): LegacyResource[] {
     });
   });
   return [...out.values()];
+}
+
+/**
+ * Task G3h: the v1 `usesOverrides` of the sheet's active v1 sources (v1 `automationSources`, the sources `usesMax` reads), the
+ * highest per usage key, for a v2 source's `source` counter (`counterOverride`).
+ */
+function legacyUsesOverrides(c: CharacterSheet): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const automation of automationSources(c)) {
+    if (!automation || typeof automation !== 'object' || Object.hasOwn(automation, 'rules')) continue;
+    for (const [key, value] of Object.entries(automation.usesOverrides ?? {}))
+      if (typeof value === 'number' && Number.isFinite(value)) out[key] = Math.max(out[key] ?? 0, value);
+  }
+  return out;
 }
 
 /** The sheet's shared pool values (its character-level `resources` map) that the runtime can read: finite numbers only. */
@@ -329,11 +343,14 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
       weaponDie: slot => Number(/\d*d(\d+)/i.exec(activeWeapons(c).find(weapon => weapon.slot.toLowerCase() === slot)?.damage ?? '')?.[1] ?? 0),
       loadoutCount: domain => c.loadout.filter(card => sameDomain(card.domain, domain)).length,
       cardCount: domain => cards().filter(card => sameDomain(card.domain, domain)).length,
+      // Task G3h: a v1 resource definition or an active v2 shared pool (the keys group rooms count, `groupMembers`).
+      hasPool: id => groupMembers(options.sources ?? sheetSources(c).sources, legacy ??= legacyResources(c)).has(id),
     },
     state,
     sources: Object.fromEntries((options.sources ?? []).map(source => [source.key, source])),
     // Read only by group rooms and re-clamping (task N2), so it is built on first read.
     get legacyResources() { return legacy ??= legacyResources(c); },
+    get legacyUsesOverrides() { return legacyUsesOverrides(c); },
     templates: options.templates,
     handlers: options.handlers,
     interactions: options.interactions,

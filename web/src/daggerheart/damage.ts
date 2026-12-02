@@ -569,6 +569,8 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
   }
   for (const problem of lifecycle.flatMap(result => result.problems))
     notes.push(`${problem.name}: its end condition could not be checked (${problem.message}); the effect was kept.`);
+  // Task G3h: the report lines of the consequences (effect.expired rules) of the effects the damage ended.
+  notes.push(...lifecycle.flatMap(result => result.reports));
   syncEffectDependencies(c);
   const bonded = resolveBonded(c, roll);
   if (bonded) notes.push(bonded);

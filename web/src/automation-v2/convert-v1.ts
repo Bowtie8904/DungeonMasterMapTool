@@ -173,6 +173,26 @@ function criticalMelee(value: unknown, path: string): Rule[] {
   return rules;
 }
 
+/**
+ * Task G3h: v1 `usesOverrides {"<usage key>": n}` raises the uses (`uses.max`) of the source with that usage key to at least n
+ * while this source is active (v1 `usesMax`, the host's `effectiveFeatureUses`). Each entry becomes a `counterMax` of that
+ * source's `source` counter, the counter v1 `uses` converts to.
+ */
+function usesOverrides(value: unknown, path: string): Rule {
+  const input = object(value, path);
+  const steps: Step[] = Object.entries(input).map(([key, max]) => {
+    const at = pointer(path, key);
+    if (!/^(feat|card|weapon|armor|item):[^/]+$/.test(key) || key.length > 1030)
+      reject(at, 'v1-reference', `"${key}" is not the usage key of a feature, card, weapon, armor or item (feat:<name>...)`);
+    const amount = numeric(max, at);
+    if (!Number.isInteger(amount) || amount < 1 || amount > 1000000)
+      reject(at, 'v1-bounds', 'A uses override must be a whole number from 1 to 1000000');
+    return { type: 'counterMax', source: key, counter: 'source', max: amount };
+  });
+  if (!steps.length) reject(path, 'v1-shape', 'usesOverrides needs at least one entry');
+  return { id: 'uses-overrides', trigger: { type: 'passive' }, steps };
+}
+
 /** A row blocker: a leading `require` step ordered by where v1's `actionBlocker` checks it. */
 interface Gate { rank: number; step: Step }
 
@@ -221,7 +241,8 @@ class SourceConverter {
       'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers',
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
-      'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'actionBenefits']);
+      'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'actionBenefits', 'usesOverrides',
+      'equipEffect']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -427,6 +448,8 @@ class SourceConverter {
       this.limit(input.uses, `${path}/uses`, 'source');
       this.sourceLimit = true;
     }
+    if (input.usesOverrides !== undefined) result.rules.push(usesOverrides(input.usesOverrides, `${path}/usesOverrides`));
+    if (input.equipEffect !== undefined) result.rules.push(...this.equipEffect(input.equipEffect, `${path}/equipEffect`));
     if (input.spellcastSuccessSteps !== undefined) result.rules.push(this.spellcastSuccess(input, path));
     for (const key of ['modifiers', 'conditionalModifiers'] as const) {
       if (input[key] === undefined) continue;
@@ -950,7 +973,7 @@ class SourceConverter {
   private effect(value: unknown, path: string): Effect {
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
-      'blocksMovement', ...LIFECYCLE_FIELDS]);
+      'blocksMovement', 'surgeResource', ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
@@ -982,8 +1005,11 @@ class SourceConverter {
       // The token pool the effect lasts on is read through the effect's own scope: declared by it or bound (task G3a).
       if (lifecycle.tokenResource && !declaresResource(input, lifecycle.tokenResource.id))
         converter.bind(lifecycle.tokenResource.id, lifecycle.tokenResource.path, false);
+      // Task G3h: the surge consequences set the pool to 0, so the effect binds it with write access.
+      if (surge && !declaresResource(input, surge.id)) converter.bind(surge.id, surge.path, true);
       return converter;
     };
+    const surge = this.surge(input, path, name, lifecycle.while);
     if (input.disadvantageDie !== undefined) {
       const size = numeric(input.disadvantageDie, `${path}/disadvantageDie`);
       if (![4, 6, 8, 10, 12, 20, 100].includes(size))
@@ -991,10 +1017,11 @@ class SourceConverter {
       converted = effectConverter().convert(automation, path);
       converted.rules.push({ id: 'effect-disadvantage-die', trigger: { type: 'roll', phase: 'before', on: 'any',
         activation: 'automatic' }, steps: [{ type: 'dualityDice', operation: 'disadvantageDie', size }] });
-    } else if (Object.keys(automation).length || counter || prepared.length || lifecycle.tokenResource) {
+    } else if (Object.keys(automation).length || counter || prepared.length || lifecycle.tokenResource || surge) {
       converted = effectConverter().convert(automation, path);
     }
     if (converted && prepared.length) converted.rules.push(...prepared);
+    if (converted && surge) converted.rules.push(...surge.rules);
     if (lifecycle.while.length)
       effect.while = formula(lifecycle.while.length === 1 ? lifecycle.while[0] : lifecycle.while.map(part => `(${part})`).join(' && '));
     if (converted && counter) converted.rules.unshift({ id: 'effect-counter', trigger: { type: 'passive' }, steps: [counter] });
@@ -1006,6 +1033,53 @@ class SourceConverter {
     }
     if (converted) effect.automation = converted;
     return effect;
+  }
+
+  /**
+   * Task G3h: v1 `surgeResource: <pool>` (Wild Surge). v1 ends the effect, marks a Stress and sets the pool to 0 when the pool is
+   * above 6 after a posted roll of the holder (`ArcanaSageRules.finishForms`, with the line "<name> exceeded 6: the form ends and
+   * you mark an additional Stress."), and at every rest marks a Stress and sets the pool to 0 before the rest expires it
+   * (`applyRest`, with the line "<name> ends at rest: mark an additional Stress."). The effect lasts only while the pool is at most 6
+   * (`while`) and its two `effect.expired` rules are those consequences: cause "lifecycle" with the pool above 6, cause "duration".
+   */
+  private surge(input: LegacyObject, path: string, name: string, whiles: string[]): { id: string; path: string; rules: Rule[] } | undefined {
+    if (input.surgeResource === undefined) return undefined;
+    const at = `${path}/surgeResource`;
+    const id = identifier(input.surgeResource, at);
+    if (CORE.some(track => track === id.toLowerCase()))
+      reject(at, 'v1-ambiguous', `v1 reads "${id}" from the custom resources map, not the core track; use a custom pool`);
+    const pool = `resources[${JSON.stringify(id)}]`;
+    whiles.push(`${pool} <= 6`);
+    const consequence = (line: string): Step[] => [{ type: 'report', text: line.replace(/[{}]/g, brace => brace + brace) },
+      { type: 'change', resource: { track: 'stress' }, operation: 'mark', amount: 1 },
+      { type: 'change', resource: { resource: id }, operation: 'set', amount: 0 }];
+    return { id, path: at, rules: [
+      { id: 'surge-exceeded', trigger: { type: 'event', event: 'effect.expired' },
+        condition: formula(`event.effect.cause == "lifecycle" && ${pool} > 6`),
+        steps: consequence(`${name} exceeded 6: the form ends and you mark an additional Stress.`) },
+      { id: 'surge-rest', trigger: { type: 'event', event: 'effect.expired' }, condition: formula('event.effect.cause == "duration"'),
+        steps: consequence(`${name} ends at rest: mark an additional Stress.`) },
+    ] };
+  }
+
+  /**
+   * Task G3h: v1 `equipEffect` (armor only: `ArmorFeatureRules.normalize` reads the equipped armor's automation on every saved
+   * sheet change). When the armor becomes the equipped armor (a different armor, or none, was equipped before) v1 adds the
+   * effect unless the sheet holds an effect of that name; while another armor or none is equipped it removes the effect it
+   * added. These become two host-applied watch rules on `equipped("armor", source.id)`: on `enter` a literal `applyEffect`
+   * (stacking `stack`, as v1 appends) unless `hasEffect(<name>)`, on `exit` a literal `removeEffect` of the effect's key that
+   * removes only the effects this armor applied (`fromSource`), as v1 removes only its own.
+   */
+  private equipEffect(value: unknown, path: string): Rule[] {
+    if (this.category !== 'armor') reject(path, 'v1-ambiguous', 'v1 applies equipEffect only from the equipped armor; remove it');
+    const effect: Effect = { ...this.effect(value, path), stacking: 'stack' };
+    const equipped = formula('equipped("armor", source.id)');
+    return [
+      { id: 'equip-effect', trigger: { type: 'watch', condition: equipped, edge: 'enter' },
+        condition: formula(`!hasEffect(${JSON.stringify(effect.key)})`), steps: [{ type: 'applyEffect', effect }] },
+      { id: 'unequip-effect', trigger: { type: 'watch', condition: structuredClone(equipped), edge: 'exit' },
+        steps: [{ type: 'removeEffect', key: effect.key, fromSource: true }] },
+    ];
   }
 
   /**
@@ -1176,8 +1250,15 @@ class SourceConverter {
   private steps(value: unknown, path: string, selectedAmount = false): Step[] {
     return array(value, path).flatMap((value, i): Step[] => {
       const at = pointer(path, i);
-      const input = object(value, at, ['op', 'resource', 'amount', 'minimumAmount', 'effect']);
+      const input = object(value, at, ['op', 'resource', 'amount', 'minimumAmount', 'effect', 'fallbackEffect']);
       const op = oneOf(input.op, ['clear', 'gain', 'mark', 'effect'], `${at}/op`);
+      // Task G3h: v1 applies the fallback effect instead of the step when no active source defines the step's custom resource
+      // (and skips the "Resource unavailable" blocker): the step becomes a branch on hasPool.
+      if (input.fallbackEffect !== undefined && op === 'effect')
+        reject(`${at}/fallbackEffect`, 'v1-ambiguous', 'An effect step has no resource to fall back from; remove fallbackEffect');
+      const fallback = input.fallbackEffect === undefined ? undefined : (steps: Step[]): Step[] => [{ type: 'branch',
+        condition: formula(`hasPool(${JSON.stringify(this.customResource(input.resource, `${at}/resource`))})`), then: steps,
+        else: [{ type: 'applyEffect', effect: this.effect(input.fallbackEffect, `${at}/fallbackEffect`) }] }];
       if (op === 'effect') {
         for (const field of ['resource', 'amount', 'minimumAmount'])
           if (input[field] !== undefined) reject(pointer(at, field), 'v1-ambiguous', 'Effect steps cannot also change a resource');
@@ -1209,7 +1290,7 @@ class SourceConverter {
         amount = nonnegative(formula(`results.${as}.total`), minimum);
       } else amount = nonnegative(input.amount === undefined ? 1 : this.amount(input.amount, `${at}/amount`, false, selectedAmount), minimum);
       steps.push({ type: 'change', operation, resource, amount });
-      return steps;
+      return fallback ? fallback(steps) : steps;
     });
   }
 

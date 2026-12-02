@@ -1,0 +1,339 @@
+{
+  "vowkeepers-panoply": {
+    "rules": [
+      {
+        "id": "equip-effect",
+        "trigger": {
+          "type": "watch",
+          "condition": {
+            "expr": "equipped(\"armor\", source.id)"
+          },
+          "edge": "enter"
+        },
+        "condition": {
+          "expr": "!hasEffect(\"Oathbound\")"
+        },
+        "steps": [
+          {
+            "type": "applyEffect",
+            "effect": {
+              "key": "Oathbound",
+              "name": "Oathbound",
+              "kind": "buff",
+              "duration": "manual",
+              "stacking": "stack",
+              "text": "+2 Evasion while pursuing your vow. Use Break vow when you break it.",
+              "automation": {
+                "rules": [
+                  {
+                    "id": "modifiers-0",
+                    "trigger": {
+                      "type": "passive"
+                    },
+                    "steps": [
+                      {
+                        "type": "modify",
+                        "stat": "evasion",
+                        "value": 2
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "unequip-effect",
+        "trigger": {
+          "type": "watch",
+          "condition": {
+            "expr": "equipped(\"armor\", source.id)"
+          },
+          "edge": "exit"
+        },
+        "steps": [
+          {
+            "type": "removeEffect",
+            "key": "Oathbound",
+            "fromSource": true
+          }
+        ]
+      },
+      {
+        "id": "action-break",
+        "label": "Break vow",
+        "trigger": {
+          "type": "action",
+          "timing": "action",
+          "visibility": "sheet"
+        },
+        "steps": [
+          {
+            "type": "require",
+            "when": {
+              "expr": "hasEffect(\"Oathbound\")"
+            },
+            "unavailable": "Required effect is not active"
+          },
+          {
+            "type": "change",
+            "operation": "mark",
+            "resource": {
+              "track": "armor"
+            },
+            "amount": {
+              "expr": "max(0, actor.tracks.armor.available)"
+            }
+          },
+          {
+            "type": "removeEffect",
+            "key": "Oathbound"
+          }
+        ],
+        "texts": {
+          "button": "Break vow",
+          "chatButton": "Break vow",
+          "roll": "Break vow",
+          "reportTitle": "{source} - Break vow"
+        }
+      }
+    ]
+  },
+  "seraph-divine-wielder-specialization": {
+    "rules": [
+      {
+        "id": "uses-overrides",
+        "trigger": {
+          "type": "passive"
+        },
+        "steps": [
+          {
+            "type": "counterMax",
+            "source": "feat:Sparing Touch",
+            "counter": "source",
+            "max": 2
+          }
+        ]
+      }
+    ]
+  },
+  "wild-surge": {
+    "rules": [
+      {
+        "id": "limits",
+        "trigger": {
+          "type": "passive"
+        },
+        "steps": [
+          {
+            "type": "counter",
+            "id": "source",
+            "max": 1,
+            "per": "longRest"
+          }
+        ]
+      },
+      {
+        "id": "resources",
+        "trigger": {
+          "type": "passive"
+        },
+        "steps": [
+          {
+            "type": "resource",
+            "id": "wild-surge",
+            "label": "Wild Surge die",
+            "initial": 0,
+            "pool": "wild-surge",
+            "max": 7,
+            "reset": {
+              "per": "rest"
+            }
+          }
+        ]
+      },
+      {
+        "id": "action-use",
+        "label": "Wild Surge",
+        "trigger": {
+          "type": "action",
+          "timing": "action",
+          "visibility": "sheet"
+        },
+        "steps": [
+          {
+            "type": "spend",
+            "resource": {
+              "track": "stress"
+            },
+            "amount": 1
+          },
+          {
+            "type": "use",
+            "counter": "source"
+          },
+          {
+            "type": "change",
+            "operation": "clear",
+            "resource": {
+              "resource": "wild-surge"
+            },
+            "amount": "all"
+          },
+          {
+            "type": "change",
+            "operation": "gain",
+            "resource": {
+              "resource": "wild-surge"
+            },
+            "amount": 1
+          },
+          {
+            "type": "applyEffect",
+            "effect": {
+              "key": "Wild Surge",
+              "name": "Wild Surge",
+              "kind": "buff",
+              "duration": "rest",
+              "stacking": "replaceSource",
+              "while": {
+                "expr": "(resources[\"wild-surge\"] > 0) && (resources[\"wild-surge\"] <= 6)"
+              },
+              "automation": {
+                "rules": [
+                  {
+                    "id": "pool-bindings",
+                    "trigger": {
+                      "type": "passive"
+                    },
+                    "steps": [
+                      {
+                        "type": "bindPool",
+                        "id": "wild-surge",
+                        "pool": "wild-surge",
+                        "access": "write"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "option-surge",
+                    "label": "Wild Surge die",
+                    "trigger": {
+                      "type": "roll",
+                      "phase": "before",
+                      "on": "action",
+                      "activation": "optional",
+                      "audience": "self",
+                      "scope": "any",
+                      "defaultOn": true
+                    },
+                    "steps": [
+                      {
+                        "type": "rollModifier",
+                        "value": {
+                          "expr": "resources[\"wild-surge\"] * 1"
+                        }
+                      },
+                      {
+                        "type": "change",
+                        "operation": "gain",
+                        "resource": {
+                          "resource": "wild-surge"
+                        },
+                        "amount": 1
+                      }
+                    ],
+                    "description": "Increase the die by one after each roll.",
+                    "texts": {
+                      "option": "Add the Wild Surge Die to your action roll",
+                      "applied": "{source} - Wild Surge die"
+                    },
+                    "presentation": {
+                      "mergeRollModifier": true,
+                      "optionId": "surge",
+                      "optionValue": 0
+                    },
+                    "condition": {
+                      "expr": "(resources[\"wild-surge\"] > 0)"
+                    }
+                  },
+                  {
+                    "id": "surge-exceeded",
+                    "trigger": {
+                      "type": "event",
+                      "event": "effect.expired"
+                    },
+                    "condition": {
+                      "expr": "event.effect.cause == \"lifecycle\" && resources[\"wild-surge\"] > 6"
+                    },
+                    "steps": [
+                      {
+                        "type": "report",
+                        "text": "Wild Surge exceeded 6: the form ends and you mark an additional Stress."
+                      },
+                      {
+                        "type": "change",
+                        "resource": {
+                          "track": "stress"
+                        },
+                        "operation": "mark",
+                        "amount": 1
+                      },
+                      {
+                        "type": "change",
+                        "resource": {
+                          "resource": "wild-surge"
+                        },
+                        "operation": "set",
+                        "amount": 0
+                      }
+                    ]
+                  },
+                  {
+                    "id": "surge-rest",
+                    "trigger": {
+                      "type": "event",
+                      "event": "effect.expired"
+                    },
+                    "condition": {
+                      "expr": "event.effect.cause == \"duration\""
+                    },
+                    "steps": [
+                      {
+                        "type": "report",
+                        "text": "Wild Surge ends at rest: mark an additional Stress."
+                      },
+                      {
+                        "type": "change",
+                        "resource": {
+                          "track": "stress"
+                        },
+                        "operation": "mark",
+                        "amount": 1
+                      },
+                      {
+                        "type": "change",
+                        "resource": {
+                          "resource": "wild-surge"
+                        },
+                        "operation": "set",
+                        "amount": 0
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "texts": {
+          "button": "Wild Surge",
+          "chatButton": "Wild Surge",
+          "roll": "Wild Surge"
+        }
+      }
+    ]
+  }
+}

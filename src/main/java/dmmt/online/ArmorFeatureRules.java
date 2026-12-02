@@ -2,7 +2,9 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.MissingNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.SourceAutomation;
 
 /** Applies armor features that react to sheet state: Oathbound, Last Light Engine, Last Bastion, Reinforced and Beacon of Despair. */
 public final class ArmorFeatureRules {
@@ -21,12 +23,17 @@ public final class ArmorFeatureRules {
         JsonNode effects = next.path("effects");
         if (!effects.isMissingNode() && !effects.isArray())
             throw new IllegalArgumentException("The character sheet effects must be a list.");
-        JsonNode automation = next.path("activeArmor").path("automation");
+        JsonNode stored = next.path("activeArmor").path("automation");
+        // Task G3h: only a v1 armor's fields are read here (through the P4 accessor); a v2 armor's equip effect is a host-applied
+        // watch rule (HostEffectLifecycle.afterChange). Its automation still counts as "equipped armor automation" below, so an
+        // equip effect v1 added before the armor's catalog entry became v2 stays until the armor is unequipped.
+        SourceAutomation view = SourceAutomation.of(stored);
+        JsonNode automation = view.isV2() ? MissingNode.getInstance() : stored;
         String armorName = next.path("activeArmor").path("name").asText("");
         if (automation.isObject() && sameArmor(previous, armorName)) clearArmorAtZeroHope(previous, next, automation);
         int slots = next.path("armorTrack").path("slots").asInt();
         int on = next.path("armorTrack").path("on").asInt();
-        boolean hasArmor = automation.isObject() && slots > 0;
+        boolean hasArmor = stored.isObject() && slots > 0;
 
         JsonNode half = automation.path("armorHalfEffect");
         boolean halfActive = hasArmor && half.isObject() && on >= (slots + 1) / 2;
@@ -45,7 +52,7 @@ public final class ArmorFeatureRules {
             addEffect(next, full, armorName, FULL, "armor-full-" + Long.toString(System.nanoTime(), 36));
 
         JsonNode equip = automation.path("equipEffect");
-        boolean equipped = automation.isObject() && !armorName.isEmpty();
+        boolean equipped = stored.isObject() && !armorName.isEmpty();
         removeMarked(next, EQUIP, equipped ? armorName : null);
         if (equipped && equip.isObject() && !sameArmor(previous, armorName) && !hasNamed(next, equip.path("name").asText()))
             addEffect(next, equip, armorName, EQUIP, "armor-equip-" + Long.toString(System.nanoTime(), 36));

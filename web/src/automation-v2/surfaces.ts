@@ -9,7 +9,7 @@ import { noUsesLeftText, signedDice, sourceActionLabel, type ExtraDamagePool } f
 import { applyReportLines, formatText, type TextVars } from '../daggerheart/texts';
 import type { RollSource } from '../protocol';
 import type { JsonValue, RollContextData, RollData } from './evaluate';
-import { CANCELLED, collectPassive, isPassiveRollModifier, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
+import { CANCELLED, collectPassive, counterOverride, isPassiveRollModifier, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
 import { isRollRewardRule } from './validate';
@@ -377,8 +377,9 @@ export function modeViews(ctx: RuntimeContext, source: RuntimeSource): ModeView[
 
 /** Remaining uses of a declared counter. */
 export async function counterView(ctx: RuntimeContext, source: RuntimeSource, step: CounterStep): Promise<CounterView | undefined> {
-  const max = number(await probe(ctx, source, step.max));
-  if (max === undefined) return undefined;
+  const declared = number(await probe(ctx, source, step.max));
+  if (declared === undefined) return undefined;
+  const max = Math.max(declared, counterOverride(ctx, source, step.id));
   const used = ctx.state.sources[source.key]?.counters?.[step.id]?.used ?? 0;
   const left = Math.max(0, max - used);
   return { id: step.id, max, used, left, per: step.per, text: `${left}/${max} per ${perText(step.per)}` };

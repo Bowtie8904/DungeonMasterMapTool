@@ -45,6 +45,38 @@ export interface RuntimeSource {
   inactive?: boolean;
   /** An active source's position in v1's resource order (see `activeAutomations` in dispatch.ts); absent, list order. */
   poolOrder?: number;
+  /** The source's legacy usage key (`feat:<name>`, `card:<name>`...), which a `counterMax` step names (task G3h). */
+  legacyKey?: string;
+}
+
+/**
+ * Task G3h: the `counterMax` steps of a v2 automation, directly in its unconditional passive rules (a host-read marker, so the
+ * host's `SourceAutomation.V2.counterMaxima` reads the same steps).
+ */
+export function counterMaxima(automation: Automation): Extract<Step, { type: 'counterMax' }>[] {
+  // Also read from unvalidated sheet copies (v1 `usesMax`), so malformed rules are skipped, not trusted.
+  const rules: unknown = automation.rules;
+  return (Array.isArray(rules) ? rules as Rule[] : [])
+    .filter(rule => rule?.trigger?.type === 'passive' && rule.condition === undefined && Array.isArray(rule.steps))
+    .flatMap(rule => rule.steps.filter((step): step is Extract<Step, { type: 'counterMax' }> => step?.type === 'counterMax'
+      && typeof step.source === 'string' && typeof step.counter === 'string' && Number.isSafeInteger(step.max)));
+}
+
+/**
+ * Task G3h: the most uses an active source raises the counter `counter` of `source` to (0 when none does): the `counterMax`
+ * steps of the context's active v2 sources that name the source's usage key, and for its `source` counter (v1 `uses`) the v1
+ * `usesOverrides` of the sheet's active v1 sources (`legacyUsesOverrides`), so a mixed v1/v2 sheet keeps the override.
+ */
+export function counterOverride(ctx: Pick<RuntimeContext, 'sources' | 'legacyUsesOverrides'>, source: RuntimeSource, counter: string): number {
+  if (!source.legacyKey) return 0;
+  let max = 0;
+  for (const other of Object.values(ctx.sources ?? {})) {
+    if (other.inactive) continue;
+    for (const step of counterMaxima(other.automation))
+      if (step.source === source.legacyKey && step.counter === counter) max = Math.max(max, step.max);
+  }
+  if (counter === 'source') max = Math.max(max, ctx.legacyUsesOverrides?.[source.legacyKey] ?? 0);
+  return max;
 }
 
 /** The pools a source shares (its `resource {pool}` declarations) and binds (`bindPool`), in declaration order. */
@@ -224,6 +256,11 @@ export interface RuntimeContext {
    * MAX_STATE_ITEMS + declaration index). Group rooms and re-clamping count them as v1 does.
    */
   legacyResources?: readonly LegacyResource[];
+  /**
+   * Task G3h: the v1 `usesOverrides` of the sheet's active v1 sources, the highest per usage key, which raise a v2 source's
+   * `source` counter as v1's `usesMax` raises a v1 source's uses (`counterOverride`).
+   */
+  legacyUsesOverrides?: Readonly<Record<string, number>>;
   templates?: readonly Template[];
   handlers?: Readonly<Record<string, RegisteredHandler>>;
   interactions?: Interactions;
@@ -381,7 +418,7 @@ export function cryptoDie(sides: number): number {
 }
 
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
-  'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement']);
+  'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax']);
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
   'disadvantageDie', 'replaceDie', 'extraDie']);
@@ -922,7 +959,7 @@ class Execution {
       case 'rollReward': this.emit({ type: 'rollReward', source, ...step.hope !== undefined && { hope: step.hope },
         ...step.stress !== undefined && { stress: step.stress } }); break;
       case 'reloading': this.emit({ ...structuredClone(step) as unknown as Operation, source, dice: dice(step.dice, `${path}/dice`) }); break;
-      case 'weaponRestriction': case 'attach': case 'restConfig': case 'deathMove': case 'tokenLight': case 'tokenMovement':
+      case 'weaponRestriction': case 'attach': case 'restConfig': case 'deathMove': case 'tokenLight': case 'tokenMovement': case 'counterMax':
         this.emit({ ...structuredClone(step) as unknown as Operation, source }); break;
       default: this.fail(frame, path, 'unsupported', `Unsupported step type "${(step as { type: unknown }).type}"`);
     }
@@ -1063,7 +1100,8 @@ class Execution {
     const declaration = frame.declared?.counters.get(step.counter);
     if (!declaration) return this.fail(frame, `${path}/counter`, 'reference', `Undeclared counter "${step.counter}"`);
     const declarationFrame = { ...this.sourceFrame(frame.source), trigger: undefined };
-    const max = this.integer(declarationFrame, declaration.step.max, `${declaration.path}/max`, 0);
+    const max = Math.max(this.integer(declarationFrame, declaration.step.max, `${declaration.path}/max`, 0),
+      counterOverride(this.ctx, frame.source, step.counter));
     const used = this.staged.sources[frame.source.key]?.counters?.[step.counter]?.used ?? 0;
     if (used >= max) this.fail(frame, path, 'exhausted', `"${step.counter}" has no uses left (${used} of ${max} used)`);
     // A deferred use only requires a use left; a later rule of the source consumes it (task G2c, v1 deferSourceUse).
@@ -1685,7 +1723,7 @@ class Execution {
     const target = step.target ? this.value(frame, step.target, `${path}/target`, 'actor') as ActorRef : new ActorRef(this.ctx.actor);
     // A protected (DM-managed) effect is kept, as v1's removeEffects skips it and the host refuses to remove it.
     this.removeEffects(target.id, this.effectsOf(frame, target.id, `${path}/target`), effect => effect.key === step.key
-      && !(effect as { protected?: boolean }).protected, 'removed');
+      && !(effect as { protected?: boolean }).protected && (!step.fromSource || effect.source === frame.source.key), 'removed');
     return undefined;
   }
 

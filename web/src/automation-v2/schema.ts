@@ -214,6 +214,12 @@ export type Step =
   /** Binds the character pool `pool` (shared by exactly one other active source) under the local resource ID `id`. */
   | { type: 'bindPool'; id: string; pool: string; access: 'read' | 'write' }
   | { type: 'counter'; id: string; max: NumberValue; per: Reset }
+  /**
+   * Task G3h: while this source is active, the counter `counter` of the source whose usage key is `source` (`feat:<name>`,
+   * `card:<name>`, `weapon:<name>`, `armor:<name>` or `item:<name>`) allows at least `max` uses (v1 `usesOverrides`). A host-read
+   * marker: directly in an unconditional passive rule.
+   */
+  | { type: 'counterMax'; source: string; counter: string; max: number }
   | { type: 'state'; id: string; valueType: StateType; initial?: Value; reset?: Reset;
       /** A clearable number state (task N2): it may hold no value; it reads as an optional number. initial is then optional. */
       optional?: true;
@@ -331,7 +337,8 @@ export type Step =
   | { type: 'call'; template: string; args: Record<string, Value>; as?: string }
   | { type: 'handler'; handler: string; args: Record<string, Value>; as?: string }
   | { type: 'applyEffect'; effect: Effect; target?: Expression; as?: string }
-  | { type: 'removeEffect'; key: string; target?: Expression }
+  /** `fromSource` (task G3h): only the effects of that key the running source applied (v1 `equipEffect` removed only its own). */
+  | { type: 'removeEffect'; key: string; target?: Expression; fromSource?: true }
   | { type: 'createEntity'; kind: string; name: string; stats: Record<string, NumberValue>; as: string }
   | { type: 'updateEntity'; entity: Expression; operation: 'set' | 'add'; stats: Record<string, NumberValue> }
   | { type: 'removeEntity'; entity: Expression }

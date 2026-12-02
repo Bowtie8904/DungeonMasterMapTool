@@ -147,6 +147,25 @@ public final class SourceAutomation {
         return true;
     }
 
+    /**
+     * Task G3h ({@code isHostWatch} in lifecycle.ts): a watch rule the host applies itself, from
+     * {@code HostEffectLifecycle.afterChange}: every step is an {@code applyEffect} without {@code target} or effect
+     * {@code bindings}, or a {@code removeEffect} without {@code target}. The browser runs every other watch rule.
+     */
+    public static boolean isHostWatch(JsonNode rule) {
+        if (!"watch".equals(rule.path("trigger").path("type").asText(null))) return false;
+        JsonNode steps = rule.path("steps");
+        if (!steps.isArray() || steps.isEmpty()) return false;
+        for (JsonNode step : steps) {
+            String type = step.path("type").asText("");
+            if (step.has("target")) return false;
+            if ("applyEffect".equals(type)) {
+                if (!step.path("effect").isObject() || step.path("effect").has("bindings")) return false;
+            } else if (!"removeEffect".equals(type)) return false;
+        }
+        return true;
+    }
+
     /** One rule of a v2 source, with its JSON Pointer inside the automation ({@code /rules/<index>}). */
     public record Rule(int index, JsonNode node) {
         public String path() { return "/rules/" + index; }
@@ -254,6 +273,22 @@ public final class SourceAutomation {
 
         /** The declared resources ({@link #declarations()}), in declaration order. */
         public List<Declaration> resources() { return declarations().resources(); }
+
+        /**
+         * Task G3h ({@code counterMaxima} in runtime.ts): the highest {@code max} of the {@code counterMax} steps directly in this
+         * source's unconditional passive rules that name the usage key {@code source} and the counter {@code counter}, or 0.
+         */
+        public int counterMaximum(String source, String counter) {
+            int max = 0;
+            for (Rule rule : rules("passive")) {
+                if (rule.condition() != null) continue;
+                for (JsonNode step : rule.steps())
+                    if ("counterMax".equals(step.path("type").asText(null)) && source.equals(step.path("source").asText(null))
+                            && counter.equals(step.path("counter").asText(null)))
+                        max = Math.max(max, step.path("max").asInt(0));
+            }
+            return max;
+        }
 
         private static void modeGroups(JsonNode steps, Set<String> modes) {
             if (!steps.isArray()) return;

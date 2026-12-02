@@ -132,7 +132,8 @@ describe('G3a conversion of v1 effect lifecycle fields', () => {
     fails({ maintainOnAction: 'missing' }, '/effect/maintainOnAction');
     fails({ modifiers: [{ roll: 'attack', value: 1, consume: true }, { roll: 'damage', value: 1, consume: true }] }, '/effect/modifiers/0/consume');
     fails({ modifiers: [{ roll: 'attack', value: 1, consume: true, requiresEffect: 'X' }] }, '/effect/modifiers/0/requiresEffect');
-    fails({ surgeResource: 'surge' }, '/effect/surgeResource');
+    // Task G3h converts surgeResource (g3h-extensions.test.ts); a core track is still rejected.
+    fails({ surgeResource: 'stress' }, '/effect/surgeResource');
   });
 
   it('maps token pools, required effects and resource bindings to while conditions', () => {

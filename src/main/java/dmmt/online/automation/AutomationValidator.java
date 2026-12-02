@@ -35,7 +35,26 @@ final class AutomationValidator {
     /** Tracks that hold an amount rather than marks (Hope and gold): gained, cleared or set, never marked. */
     private static final Set<String> CURRENT_TRACKS = Set.of("hope", "gold");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
-            "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement");
+            "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement",
+            "counterMax");
+    /** The context message of a misplaced counter maximum (task G3h). */
+    static final String COUNTER_MAX_CONTEXT = "counterMax must be directly in an unconditional passive rule";
+    /** The context message of an effect.expired rule step the effect lifecycle cannot apply itself (task G3h). */
+    static final String EXPIRY_CONTEXT = "An effect.expired rule is an effect lifecycle consequence: only change steps with a literal amount on hp, "
+            + "stress, hope, armor or a resource of the source, and report steps without values";
+
+    /** Task G3h ({@code isExpiryConsequence} in validate.ts): a step the effect lifecycle applies when an effect expires. */
+    public static boolean isExpiryConsequence(JsonNode step) {
+        String type = step.path("type").asText("");
+        if ("report".equals(type)) return !step.has("values");
+        if (!"change".equals(type) || step.has("target") || step.has("as")) return false;
+        JsonNode amount = step.get("amount");
+        if (amount == null || !amount.isNumber() && !(amount.isTextual() && "all".equals(amount.textValue()))) return false;
+        JsonNode ref = step.path("resource");
+        if (ref.path("track").isTextual()) return List.of("hp", "stress", "hope", "armor").contains(ref.path("track").textValue());
+        return ref.path("resource").isTextual();
+    }
+
     /** The context message of a misplaced roll reward bonus (task F4). */
     private static final String ROLL_REWARD_CONTEXT = "rollReward requires an automatic after-roll rule for the roller (audience self, "
             + "no claims, section or presentation) whose steps are all rollReward";
@@ -145,7 +164,9 @@ final class AutomationValidator {
             case "hp.marked" -> object("marked", object("count", NUMBER, "damage", BOOLEAN, "stress", NUMBER));
             case "action.used" -> object("action", object("source", STRING));
             case "attack.made" -> object("roll", ROLL);
-            case "effect.applied", "effect.expired", "effect.removed" -> object("effect", object("key", STRING, "kind", STRING));
+            case "effect.applied", "effect.removed" -> object("effect", object("key", STRING, "kind", STRING));
+            // Task G3h: why the effect expired: "duration" (a rest, scene or session ended it) or "lifecycle" (an end or while).
+            case "effect.expired" -> object("effect", object("key", STRING, "kind", STRING, "cause", STRING));
             default -> null;
         };
     }
@@ -327,6 +348,8 @@ final class AutomationValidator {
                 if (HOST_MARKERS.contains(kind) && present(rule, "condition"))
                     throw reject((singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j, "context",
                             "Token light and movement markers require an unconditional passive rule");
+                if ("counterMax".equals(kind) && present(rule, "condition"))
+                    throw reject((singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j, "context", COUNTER_MAX_CONTEXT);
                 if (!DECLARATIONS.contains(kind)) continue;
                 String declarationPath = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
                 if (!"passive".equals(type(rule.get("trigger"))) || present(rule, "condition"))
@@ -459,6 +482,12 @@ final class AutomationValidator {
                 throw reject(path + "/trigger/defaultOn", "trigger", "defaultOn is only valid for optional choices");
         }
         if ("watch".equals(triggerType)) value(trigger.get("condition"), path + "/trigger/condition", context, BOOLEAN);
+        // Task G3h: the effect lifecycle applies an effect.expired rule's steps itself, browser and host alike.
+        if ("event".equals(triggerType) && "effect.expired".equals(text(trigger, "event"))) {
+            List<JsonNode> steps = list(rule, "steps");
+            for (int j = 0; j < steps.size(); j++)
+                if (!isExpiryConsequence(steps.get(j))) throw reject(path + "/steps/" + j, "context", EXPIRY_CONTEXT);
+        }
         // An after-roll rule reports too (task G2c: one whose own roll is its record does not).
         if (present(presentation, "noReport")
                 && (!presentation.get("noReport").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE)
@@ -1118,6 +1147,9 @@ final class AutomationValidator {
                 case "tokenLight", "tokenMovement" -> {
                     if (!topLevel || !"passive".equals(type(context.trigger())))
                         throw reject(at, "context", "Token light and movement markers must be directly in a passive rule");
+                }
+                case "counterMax" -> {
+                    if (!topLevel || !"passive".equals(type(context.trigger()))) throw reject(at, "context", COUNTER_MAX_CONTEXT);
                 }
                 case "attach" -> {
                     if (!Js.truthy(step.get("trait")) && !Js.truthy(step.get("feature")) && !Js.truthy(step.get("automation")))

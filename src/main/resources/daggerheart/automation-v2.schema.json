@@ -322,7 +322,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -361,6 +361,7 @@
         { "if": { "properties": { "type": { "const": "resource" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/resourceStep" } },
         { "if": { "properties": { "type": { "const": "bindPool" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/bindPoolStep" } },
         { "if": { "properties": { "type": { "const": "counter" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/counterStep" } },
+        { "if": { "properties": { "type": { "const": "counterMax" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/counterMaxStep" } },
         { "if": { "properties": { "type": { "const": "modify" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/modifyStep" } },
         { "if": { "properties": { "type": { "const": "grant" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/grantStep" } },
         { "if": { "properties": { "type": { "const": "spend" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/spendStep" } },
@@ -653,6 +654,14 @@
       "type": "object", "required": ["type", "id", "max", "per"], "additionalProperties": false,
       "properties": { "type": { "const": "counter" }, "id": { "$ref": "#/$defs/id" }, "max": { "$ref": "#/$defs/positiveInteger" }, "per": { "enum": ["rest", "shortRest", "longRest", "scene", "session"] } }
     },
+    "counterMaxStep": {
+      "type": "object", "required": ["type", "source", "counter", "max"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "counterMax" },
+        "source": { "type": "string", "maxLength": 1030, "pattern": "^(feat|card|weapon|armor|item):[^/]+$" },
+        "counter": { "$ref": "#/$defs/id" }, "max": { "type": "integer", "minimum": 1, "maximum": 1000000 }
+      }
+    },
     "modifyStep": {
       "type": "object", "required": ["type", "stat", "value"], "additionalProperties": false,
       "properties": { "type": { "const": "modify" }, "stat": { "$ref": "#/$defs/stat" }, "value": { "$ref": "#/$defs/number" } }
@@ -749,7 +758,7 @@
     },
     "removeEffectStep": {
       "type": "object", "required": ["type", "key"], "additionalProperties": false,
-      "properties": { "type": { "const": "removeEffect" }, "key": { "$ref": "#/$defs/label" }, "target": { "$ref": "#/$defs/expression" } }
+      "properties": { "type": { "const": "removeEffect" }, "key": { "$ref": "#/$defs/label" }, "target": { "$ref": "#/$defs/expression" }, "fromSource": { "const": true } }
     },
     "createEntityStep": {
       "type": "object", "required": ["type", "kind", "name", "stats", "as"], "additionalProperties": false,
