@@ -1666,8 +1666,8 @@ Copycat card (by its instance ID); the lender must be another active character w
 must not be Copycat; the card's catalog level must be the operation's `level` (409 "That card's level changed" otherwise, so the
 browser's cost followed from the real level); `installBorrowedCard` (shared with v1's host action) ends the card borrowed before and
 stores the copy of the catalog card on the row as `borrowedCard` (`CopycatCards.prepare`) and raises `compendiumRevision`. The
-batch's own operations paid the Hope and spent the use. As everywhere (user decision), the host does not re-check that the Hope
-spend or the use accompany the operation.
+batch's own operations paid the Hope and spent the use. As everywhere (user decision: no anti-cheat), the host trusts the batch's `maxLevel`, Hope spend and use like any other v2 batch: it does not
+re-check that they accompany the operation or are right.
 
 **Ending a borrowed card.** v1 ended it (`CopycatCards.clear`, `clearBorrowedCard`) by removing the effects, pools and usage under its
 `Copycat/<card>` names, on a rest, when the lender vaults the card, or when it is replaced. A v2 borrowed card also keeps saved state
@@ -1677,8 +1677,11 @@ use (`card:Copycat`, key `<row instance ID>`) is kept, as before.
 
 **Namespacing a v2 effect group.** `prepare`/`prepareBorrowedCard` rewrite a v2 effect's `group` (an ID) to `Copycat_<card>_<group>`
 (characters other than letters, digits, "_" and "-" replaced by "_", at most 128; `CopycatCards.borrowedGroup`, `borrowedGroup` in
-copycat.ts) so the copied card still validates; v1 effects keep `Copycat/<card>/<group>`. Only the effect's own field changes (a v2 group
-is not replaced wherever the same text occurs). This fixes the carried I3 note (`CopycatCards.java` prefixed every effect group with "/").
+copycat.ts) so the copied card still validates; v1 effects keep `Copycat/<card>/<group>`. Every `Effect.group` of the borrowed card is rewritten the same way wherever an Effect appears (an applied effect, a `setMode` effect, a
+`linked` grant's effect, an effect's own nested rules), so the groups still match one another. Other "group" fields name something local to
+the borrowed source and keep their text: a `setMode`/`clearMode` mode group and its `modes` references (saved under the source's own
+`<row id>/borrowed` record), a resource `group` and a roll-claim `group`. No maintained card uses effect groups or modes; the tests use
+synthetic cards. Only the effect field changes (a v2 group is not replaced wherever the same text occurs). This fixes the carried I3 note (`CopycatCards.java` prefixed every effect group with "/").
 
 **v1 conversion.** `ActionDef.copycat: true` becomes, in the action's rule: `borrowCard {prompt: "Copycat - choose a domain card",
 maxLevel: 8, as: "copied"}`, then `spend hope ceil(results.copied.level / 2)` (v1 `CopycatCards.cost`, whatever cost the action declares), then

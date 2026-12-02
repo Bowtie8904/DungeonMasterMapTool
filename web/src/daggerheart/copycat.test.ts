@@ -14,6 +14,22 @@ const borrow = (copied: DomainCard) => {
 };
 
 describe('Copycat', () => {
+  it('namespaces every v2 effect group of a borrowed card the same way and leaves mode groups', () => {
+    const effect = (key: string, group: string, extra: object = {}) => ({ key, name: key, kind: 'buff', duration: 'rest', stacking: 'stack', group, ...extra });
+    const copied = { ...card('Stances'), automation: { rules: [
+      { id: 'enter', label: 'Enter', trigger: { type: 'action' }, steps: [
+        { type: 'setMode', group: 'stance', mode: 'calm', effect: effect('Calm', 'stance', { automation: { rules: [{ id: 'inner', trigger: { type: 'action' },
+          steps: [{ type: 'applyEffect', effect: effect('Inner', 'inner') }] }] } }) },
+        { type: 'applyEffect', effect: effect('Aura', 'stance', { linked: { to: 'party', effect: effect('Shared', 'stance') } }) }] },
+      { id: 'leave', label: 'Leave', trigger: { type: 'action' }, steps: [{ type: 'clearMode', group: 'stance' }] }] } } as never;
+    const rules = (prepareBorrowedCard(copied).automation as unknown as { rules: Array<{ steps: Array<Record<string, any>> }> }).rules;
+    const set = rules[0].steps[0];
+    expect([set.group, rules[1].steps[0].group]).toEqual(['stance', 'stance']);
+    expect(set.effect.group).toBe('Copycat_Stances_stance');
+    expect(set.effect.automation.rules[0].steps[0].effect.group).toBe('Copycat_Stances_inner');
+    expect(rules[0].steps[1].effect.group).toBe('Copycat_Stances_stance');
+    expect(rules[0].steps[1].effect.linked.effect.group).toBe('Copycat_Stances_stance');
+  });
   it('suspends borrowed automation while its source is disabled and restores it on enabling', () => {
     const c = borrow(card('Borrowed'));
     try {

@@ -180,6 +180,36 @@ class CopycatCardsTest {
                 .path("steps").get(0).path("effect").path("group").asText());
     }
 
+    /**
+     * Task J3: every effect group of a borrowed v2 card is namespaced the same way wherever an Effect appears (an applied effect, a
+     * mode's effect, a linked grant's effect, an effect's own nested rules), while a mode group and a state ID, which belong to the
+     * borrowed source's own saved record, keep their names (no maintained card uses effect groups or modes; this card is synthetic).
+     */
+    @Test
+    void everyV2EffectGroupOfABorrowedCardIsNamespacedConsistentlyAndModeGroupsStay() throws Exception {
+        ObjectNode catalog = (ObjectNode) JSON.readTree("""
+                {"name":"Stances","cardType":"Ability","level":3,"domain":"Codex","automation":{"rules":[
+                 {"id":"enter","label":"Enter","trigger":{"type":"action"},"steps":[
+                  {"type":"setMode","group":"stance","mode":"calm","effect":{"key":"Calm","name":"Calm","kind":"buff","duration":"rest","stacking":"stack","group":"stance",
+                   "automation":{"rules":[{"id":"inner","trigger":{"type":"action"},"steps":[
+                    {"type":"applyEffect","effect":{"key":"Inner","name":"Inner","kind":"buff","duration":"scene","stacking":"stack","group":"inner"}}]}]}}},
+                  {"type":"applyEffect","effect":{"key":"Aura","name":"Aura","kind":"buff","duration":"rest","stacking":"stack","group":"stance",
+                   "linked":{"to":"party","effect":{"key":"Shared","name":"Shared","kind":"buff","duration":"rest","stacking":"stack","group":"stance"}}}}]},
+                 {"id":"leave","label":"Leave","trigger":{"type":"action"},"steps":[{"type":"clearMode","group":"stance"}]}]}}
+                """);
+        JsonNode rules = CopycatCards.prepare(catalog, borrower()).path("automation").path("rules");
+        String stance = "Copycat_Stances_stance";
+        JsonNode set = rules.get(0).path("steps").get(0);
+        assertEquals("stance", set.path("group").asText());
+        assertEquals("stance", rules.get(1).path("steps").get(0).path("group").asText());
+        assertEquals(stance, set.path("effect").path("group").asText());
+        assertEquals("Copycat_Stances_inner", set.path("effect").path("automation").path("rules").get(0).path("steps").get(0)
+                .path("effect").path("group").asText());
+        JsonNode aura = rules.get(0).path("steps").get(1).path("effect");
+        assertEquals(stance, aura.path("group").asText());
+        assertEquals(stance, aura.path("linked").path("effect").path("group").asText());
+    }
+
     /** Task J3: ending a borrowed v2 card also removes its saved state, effects and spells' state, and nothing of another row. */
     @Test
     void clearingAV2BorrowedCardRemovesItsSavedStateAndEffects() throws Exception {
