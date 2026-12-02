@@ -263,13 +263,14 @@ final class CatalogSheets {
         previous.fieldNames().forEachRemaining(keys::add);
         values.fieldNames().forEachRemaining(keys::add);
         for (String key : keys) {
-            // Names are identities used by rules/actions; the stable link keeps renames attached. Task R2 (mixed loading): an
-            // automation whose version (v1 or v2) differs between the row, the previous catalog values and the new ones is
-            // replaced as a whole by the catalog's, since merging v1 overrides field by field into a v2 block (or the
-            // reverse) would make a hybrid that is neither version.
+            // Names are identities used by rules/actions; the stable link keeps renames attached. Task R2 (mixed loading): when
+            // the automation's version (v1 or v2) differs between the row, the previous catalog values and the new ones, an
+            // unchanged row takes the catalog's as usual, but an overridden row is kept whole: merging v1 overrides field by
+            // field into a v2 block (or the reverse) would make a hybrid that is neither version (task G3g keeps such rows).
             boolean versionSwitch = "automation".equals(key) && row.has(key) && (CatalogSources.isV2(row.get(key)) != CatalogSources.isV2(values.get(key))
                     || CatalogSources.isV2(previous.get(key)) != CatalogSources.isV2(values.get(key)));
-            if ("name".equals(key) || "image".equals(key) && !row.has(key) || versionSwitch || Objects.equals(row.get(key), previous.get(key))) {
+            if (versionSwitch && !Objects.equals(row.get(key), previous.get(key))) continue;
+            if ("name".equals(key) || "image".equals(key) && !row.has(key) || Objects.equals(row.get(key), previous.get(key))) {
                 if (values.has(key)) row.set(key, values.get(key).deepCopy());
                 else row.remove(key);
             } else if (row.get(key) instanceof ObjectNode nested && previous.get(key) instanceof ObjectNode old

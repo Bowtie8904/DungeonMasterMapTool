@@ -548,8 +548,9 @@ public final class OnlineSessionServer {
      * sheet-scope reads (stat totals, save checks) and the action-scope reads ({@link #sourceAutomation}) of one source never
      * see different versions. {@code CatalogSheets} already refreshes linked rows; a row it does not refresh (no catalog link,
      * a renamed or hand-added row) whose stored copy differs from the catalog copy while either of them is v2 takes the
-     * catalog copy. Two differing v1 copies are left as they are (pre-R2 behaviour: v1 totals do not change), and custom
-     * inventory rows keep their own automation.
+     * catalog copy. Two differing v1 copies are left as they are (pre-R2 behaviour: v1 totals do not change), custom
+     * inventory rows keep their own automation, and a linked row keeps an override CatalogSheets kept on a version switch
+     * (task G3g's explicit token-light overrides): its totals then read that override while actions read the catalog copy.
      */
     /** {@code snapshot}: the hydration's one catalog snapshot (outside a sheet operation each catalogs() call reads every file). */
     private static void preferCatalogCopies(ObjectNode sheet, HostCatalog.Snapshot snapshot) {
@@ -569,7 +570,9 @@ public final class OnlineSessionServer {
                 {"inventory", "item"}}) {
             JsonNode values = sheet.path(row[0]);
             for (JsonNode entry : values.isArray() ? values : values.isObject() ? List.of(values) : List.<JsonNode>of()) {
-                if (!(entry instanceof ObjectNode object) || object.path("custom").asBoolean() || object.has("generated")) continue;
+                // Rows CatalogSheets links to a catalog entry follow its rules (an override is kept whole on a version switch).
+                if (!(entry instanceof ObjectNode object) || object.path("custom").asBoolean() || object.has("generated")
+                        || object.has("catalog")) continue;
                 String name = object.path("name").asText("");
                 JsonNode catalog = catalogCopy.apply(row[1] + ":" + name, name);
                 if (catalog == null || !catalog.isObject()) continue;

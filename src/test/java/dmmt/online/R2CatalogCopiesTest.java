@@ -39,14 +39,21 @@ class R2CatalogCopiesTest {
     }
 
     @Test
-    void aCatalogVersionSwitchReplacesTheRowAutomationInsteadOfMergingOverrides() {
-        // The row was customized (an extra v1 field) on top of the previous catalog's v1 values.
+    void aCatalogVersionSwitchNeverMergesOverridesIntoAHybrid() {
+        // An unchanged row takes the catalog's v2 copy as a whole.
+        ObjectNode plain = json("""
+                {"activeWeapons":[{"name":"Blade","automation":{"modifiers":[{"stat":"evasion","value":1}]},
+                  "catalog":{"category":"weapons","id":"blade","values":{"name":"Blade",
+                    "automation":{"modifiers":[{"stat":"evasion","value":1}]}}}}]}""");
+        CatalogSheets.refresh(plain, List.of(weapons(V2)));
+        assertEquals(json(V2), plain.path("activeWeapons").get(0).get("automation"));
+        // A row customized on top of the previous v1 values is kept whole (no v1 fields merged into the v2 block; G3g).
         ObjectNode sheet = json("""
                 {"activeWeapons":[{"name":"Blade","automation":{"modifiers":[{"stat":"evasion","value":1}],"custom":true},
                   "catalog":{"category":"weapons","id":"blade","values":{"name":"Blade",
                     "automation":{"modifiers":[{"stat":"evasion","value":1}]}}}}]}""");
         CatalogSheets.refresh(sheet, List.of(weapons(V2)));
-        assertEquals(JSON.valueToTree(json(V2)), sheet.path("activeWeapons").get(0).get("automation"));
+        assertEquals(json("{\"modifiers\":[{\"stat\":\"evasion\",\"value\":1}],\"custom\":true}"), sheet.path("activeWeapons").get(0).get("automation"));
 
         // Two v1 copies still merge field by field, keeping the row's own override (unchanged v1 behaviour).
         ObjectNode v1 = json("""
