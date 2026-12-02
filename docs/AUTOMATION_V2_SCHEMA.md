@@ -2374,7 +2374,14 @@ or the Hope track gaining a whole number), `markStress`, `recoveryChoice` (`choo
 branches are the field's) and `hiddenRoll` (`damageDice hidden`). A `change` of Hope or Stress it cannot mirror (an expression
 amount, another operation, one inside a branch of a rule without `choose`) or a Fear it cannot grant is refused with "This
 mitigation uses a value the host cannot apply.", since the host recomputes Stress and Hope and would drop it silently. The dialog
-commits through the host when an applied option gives Fear, hides its roll or clears Stress.
+commits through the host when an applied option gives Fear, hides its roll or clears Stress. The host also refuses a shape it
+cannot mirror instead of resolving it wrongly: hidden dice other than Proficiency d6 with success 6 beside `saveArmor 1`, a
+`choose` whose options are not `hope` and `stress` or whose branches change Hope or Stress by other than 1, and a Stress clear
+without the `marksHp` gate (the host clears Stress only when HP is marked).
+
+A companion's attack is a weapon of a posted roll (`event.roll.weaponName`/`weaponRange`) only while the companion is available, as
+v1's `criticalMeleeBonus` reads it, so Pummeljoy's critical Melee reward on a companion attack matches v1
+(`l2b-companion-melee.test.ts`: available Melee, unavailable and out of range). The host does not re-check a v2 claim's condition.
 
 **Parity.** `l2b-mitigation.test.ts` resolves every converting field (in combinations v1 resolves in different stages, with random
 pools, quantities, recovery choices, items and loadouts) and every converting catalog option through v1's `computeDamage`/`applyDamage`
@@ -3528,8 +3535,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **NNN/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, NNN after L2b). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **873/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 873 after L2b). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

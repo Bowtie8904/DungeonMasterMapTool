@@ -163,10 +163,42 @@ class MitigationRulesTest {
                     {"type":"changeFear","operation":"gain","amount":1},
                     {"type":"change","resource":{"track":"hope"},"operation":"gain","amount":3,"as":"gained"},
                     {"type":"change","resource":{"track":"stress"},"operation":"clear","amount":1,"as":"cleared"},
-                    {"type":"damageDice","dice":{"count":{"expr":"actor.base.proficiency"},"sides":6},"success":6,"hidden":true}]}]}""");
+                    {"type":"damageGate","gate":"marksHp"},
+                    {"type":"damageDice","dice":{"count":{"expr":"actor.base.proficiency"},"sides":6},"success":6,"hidden":true},
+                    {"type":"adjustDamage","operation":"saveArmor","amount":1}]}]}""");
         assertEquals(MAPPER.readTree("""
                 {"id":"mitigation-a","label":"A","passive":true,"quantity":true,"markStress":2,"giveFear":1,"gainHope":3,"clearStress":1,
                  "hiddenRoll":true}"""), MitigationRules.legacyOption(v2, "mitigation-a"));
+    }
+
+    /** The host hard-codes these shapes (v1's hiddenRoll, recoveryChoice and clearStress); another shape is refused, not resolved wrongly. */
+    @Test
+    void refusesAShapeTheHostCannotMirror() throws Exception {
+        String dice = "{\"type\":\"damageDice\",\"dice\":{\"count\":{\"expr\":\"actor.base.proficiency\"},\"sides\":6},\"success\":6,\"hidden\":true}";
+        String save = "{\"type\":\"adjustDamage\",\"operation\":\"saveArmor\",\"amount\":1}";
+        String choose = "{\"type\":\"choose\",\"prompt\":\"P\",\"min\":1,\"max\":1,\"as\":\"recovery\",\"options\":[{\"id\":\"hope\",\"label\":\"H\"},{\"id\":\"stress\",\"label\":\"S\"}],"
+                + "\"inline\":{\"default\":\"hope\"}}";
+        String branch = "{\"type\":\"branch\",\"condition\":{\"expr\":\"contains(results.recovery, \\\"stress\\\")\"},\"then\":[{\"type\":\"change\",\"resource\":{\"track\":\"stress\"},"
+                + "\"operation\":\"clear\",\"amount\":%s}],\"else\":[{\"type\":\"change\",\"resource\":{\"track\":\"hope\"},\"operation\":\"gain\",\"amount\":1}]}";
+        // The shapes the host mirrors resolve.
+        for (String steps : List.of(dice + "," + save, choose + "," + String.format(branch, "1"),
+                "{\"type\":\"damageGate\",\"gate\":\"marksHp\"},{\"type\":\"change\",\"resource\":{\"track\":\"stress\"},\"operation\":\"clear\",\"amount\":1}"))
+            assertNotNull(MitigationRules.legacyOption(automation(rule(steps)), "mitigation-a"), steps);
+        for (String steps : List.of(
+                dice,                                                                  // hidden dice without the saved Armor Slot
+                dice.replace("\"sides\":6", "\"sides\":8") + "," + save,              // not a d6
+                dice.replace("\"success\":6", "\"success\":5") + "," + save,          // not a 6
+                dice.replace("actor.base.proficiency", "actor.level") + "," + save,     // not Proficiency dice
+                choose + "," + String.format(branch, "2"),                               // a recovery of 2
+                choose.replace("\"hope\"", "\"mind\"") + "," + String.format(branch, "1"), // other options
+                "{\"type\":\"change\",\"resource\":{\"track\":\"stress\"},\"operation\":\"clear\",\"amount\":1}")) { // no marksHp gate
+            assertEquals("This mitigation uses a value the host cannot apply.",
+                    assertThrows(IllegalArgumentException.class, () -> MitigationRules.legacyOption(automation(rule(steps)), "mitigation-a")).getMessage(), steps);
+        }
+    }
+
+    private static String rule(String steps) {
+        return "{\"rules\":[{\"id\":\"mitigation-a\",\"label\":\"A\",\"trigger\":{\"type\":\"event\",\"event\":\"damage.before\"},\"steps\":[" + steps + "]}]}";
     }
 
     /** A change of Hope or Stress the host cannot mirror, or a Fear it cannot grant, is refused: the host would drop it silently. */
