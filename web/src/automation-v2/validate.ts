@@ -634,6 +634,8 @@ class Validator {
       reject(path, 'context', 'rollModifier requires a roll trigger');
     if (step.type === 'rollOutcome' && (trigger.type !== 'roll' || trigger.phase !== 'after'))
       reject(path, 'context', 'rollOutcome requires an after-roll trigger');
+    if (step.type === 'repostRoll' && (trigger.type !== 'roll' || trigger.phase !== 'after'))
+      reject(path, 'context', 'repostRoll requires an after-roll trigger');
     if (step.type === 'rollDifficulty' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
       reject(path, 'context', 'rollDifficulty requires a before-roll trigger');
     if (step.type === 'rollTrait' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
@@ -659,6 +661,8 @@ class Validator {
         if (trigger?.type === 'roll' && trigger.phase === 'after' && (step.type === 'rollOutcome' || step.type === 'rollModifier'
             || step.type === 'dualityDice' && step.operation !== 'repeat'))
           reject(path, 'context', `${step.type} changes the roll in chat, which the host applies only from a rule's own steps, not from a template`);
+        if (trigger?.type === 'roll' && trigger.phase === 'after' && step.type === 'repostRoll')
+          reject(path, 'context', 'repostRoll posts the roll in chat again, which the host does only from a rule\'s own steps, not from a template');
         if (trigger?.type === 'roll' && trigger.phase === 'after' && step.type === 'editDice' && /\bparams\b/.test(step.roll.expr))
           reject(path, 'context', 'editDice of a roll passed into a template can change the roll in chat, which the host applies only from a rule\'s own steps');
         if (step.type === 'call') this.templateContext(step.template, trigger, path, inventory);
@@ -893,7 +897,8 @@ class Validator {
           if (step.critical !== undefined && (step.critical !== true || step.proficiency === undefined))
             reject(`${at}/critical`, 'value', 'critical must be true and requires proficiency');
           if (step.proficiency === undefined && step.damageDie === undefined && step.multiplier === undefined && step.magic === undefined
-              && step.maximizeDie === undefined && step.combo === undefined && step.matchingDice === undefined && step.linkedDamage === undefined)
+              && step.maximizeDie === undefined && step.combo === undefined && step.matchingDice === undefined && step.linkedDamage === undefined
+              && step.minimumProficiency === undefined)
             reject(at, 'value', 'outgoingDamage requires at least one setting');
           break;
         }
@@ -1000,6 +1005,13 @@ class Validator {
             this.value(step.value, `${at}/value`, { ...context, scope: { ...context.scope, die: ROLL_DIE } }, 'number');
           } else if (step.value !== undefined) reject(`${at}/value`, 'value', 'Only set accepts an explicit die value');
           output = 'roll';
+          break;
+        case 'repostRoll':
+          // Task H1: the dice of the posted roll the player may remove; the rule's own steps only (see templateContext).
+          this.value(step.where, `${at}/where`, { ...context, scope: { ...context.scope, die: ROLL_DIE } }, 'boolean');
+          if (step.consequence !== undefined && /[{}]/.test(step.consequence.replaceAll('{result}', '')))
+            reject(`${at}/consequence`, 'value', 'A consequence can only contain the {result} placeholder');
+          output = 'number';
           break;
         case 'choose': {
           let limit: number;

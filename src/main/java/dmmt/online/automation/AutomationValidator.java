@@ -797,6 +797,8 @@ final class AutomationValidator {
             throw reject(path, "context", "rollModifier requires a roll trigger");
         if ("rollOutcome".equals(type) && (!"roll".equals(triggerType) || !"after".equals(phase)))
             throw reject(path, "context", "rollOutcome requires an after-roll trigger");
+        if ("repostRoll".equals(type) && (!"roll".equals(triggerType) || !"after".equals(phase)))
+            throw reject(path, "context", "repostRoll requires an after-roll trigger");
         if ("rollDifficulty".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
             throw reject(path, "context", "rollDifficulty requires a before-roll trigger");
         if ("rollTrait".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
@@ -830,6 +832,8 @@ final class AutomationValidator {
                     && (List.of("rollOutcome", "rollModifier").contains(type(step))
                         || "dualityDice".equals(type(step)) && !"repeat".equals(text(step, "operation"))))
                 throw reject(path, "context", type(step) + " changes the roll in chat, which the host applies only from a rule's own steps, not from a template");
+            if (trigger != null && "roll".equals(type(trigger)) && "after".equals(text(trigger, "phase")) && "repostRoll".equals(type(step)))
+                throw reject(path, "context", "repostRoll posts the roll in chat again, which the host does only from a rule's own steps, not from a template");
             if (trigger != null && "roll".equals(type(trigger)) && "after".equals(text(trigger, "phase")) && "editDice".equals(type(step))
                     && java.util.regex.Pattern.compile("\\bparams\\b").matcher(step.path("roll").path("expr").asText("")).find())
                 throw reject(path, "context", "editDice of a roll passed into a template can change the roll in chat, which the host applies only from a rule's own steps");
@@ -1094,7 +1098,8 @@ final class AutomationValidator {
                             || !present(step, "proficiency")))
                         throw reject(at + "/critical", "value", "critical must be true and requires proficiency");
                     boolean any = false;
-                    for (String field : List.of("proficiency", "damageDie", "multiplier", "magic", "maximizeDie", "combo", "matchingDice", "linkedDamage")) any |= present(step, field);
+                    for (String field : List.of("proficiency", "damageDie", "multiplier", "magic", "maximizeDie", "combo", "matchingDice", "linkedDamage",
+                            "minimumProficiency")) any |= present(step, field);
                     if (!any) throw reject(at, "value", "outgoingDamage requires at least one setting");
                 }
                 case "experienceRefund" -> {
@@ -1197,6 +1202,13 @@ final class AutomationValidator {
                         value(step.get("value"), at + "/value", withDie, NUMBER);
                     } else if (present(step, "value")) throw reject(at + "/value", "value", "Only set accepts an explicit die value");
                     output = ROLL;
+                }
+                case "repostRoll" -> {
+                    // Task H1: the dice of the posted roll the player may remove; the rule's own steps only (see visitTemplate).
+                    value(step.get("where"), at + "/where", context.with("die", Expressions.rollDie()), BOOLEAN);
+                    if (present(step, "consequence") && step.get("consequence").textValue().replace("{result}", "").matches("(?s).*[{}].*"))
+                        throw reject(at + "/consequence", "value", "A consequence can only contain the {result} placeholder");
+                    output = NUMBER;
                 }
                 case "choose" -> output = choose(step, steps, i, at, context, topLevel);
                 case "selectTargets" -> {

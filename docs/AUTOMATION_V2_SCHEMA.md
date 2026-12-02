@@ -260,7 +260,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `consumeItem {amount}` | Consume whole units of the inventory source after a successful invocation; invalid on non-inventory/effect sources. |
 | `roll {dice, label?, as}` | Roll the explicit pool, returning a `roll` handle. `dice` is `{count, sides, bonus?}`; no random expression functions or implicit Proficiency multiplication. |
 | `rollModifier {value?, dice?}` | Add a flat/dice contribution. Before-roll selection computes contributions against the pre-payment roll snapshot; combined costs/uses are checked before submission. |
-| `outgoingDamage {proficiency?, damageDie?, multiplier?, magic?, maximizeDie?, combo?, matchingDice?, linkedDamage?}` | Directly in a before-roll rule, at most one per rule. Every setting but `linkedDamage` is a constant (`linkedDamage` is a number value evaluated when the option is staged, so it can read the option's quantity and the actor's traits). On a damage roll the roll owner adds `proficiency` Proficiency dice, doubles the damage total and every contribution when `multiplier` is 2 (a host without roll multipliers blocks the roll), labels and tags the damage `magic`, and with `maximizeDie` shows a Damage die control on the option row (the dice of the damage expression being built) and replaces the chosen die by its maximum before sending. On any other roll (an attack) it carries the summed `proficiency` and the largest `damageDie` as the `proficiency:N` and `damageDie:N` source tags that the chat card hands to the damage dialog; `damageDie` and `magic` do nothing on a damage roll or an attack respectively, as in v1. `combo: true` makes a weapon damage roll carry the Combo die (`damageRules.comboDie`), requires a host that rolls Combo Strike, and allows only one Combo option to be selected across v1 and v2 options; it does nothing on other rolls. `matchingDice: true` makes a weapon damage roll carry `damageRules.matchingDice` (the host doubles the matching dice; a host without Sacred Resonance blocks the roll) and does nothing on other rolls. `linkedDamage` is carried by an attack or any other duality roll as the `linkedDamage:N` source tag (the sum over the selected options; the tag is present whenever an option has the setting, even for 0), which its chat card hands to the damage dialog; it does nothing on a damage roll. `critical: true` (task F4; requires `proficiency`) makes the Proficiency apply only while the damage roll is a critical hit: the damage dialog counts it while its Critical damage box is checked (opened from a critical attack, or ticked by hand), and an attack does not carry it. |
+| `outgoingDamage {proficiency?, damageDie?, multiplier?, magic?, maximizeDie?, combo?, matchingDice?, linkedDamage?}` | Directly in a before-roll rule, at most one per rule. Every setting but `linkedDamage` is a constant (`linkedDamage` is a number value evaluated when the option is staged, so it can read the option's quantity and the actor's traits). On a damage roll the roll owner adds `proficiency` Proficiency dice, doubles the damage total and every contribution when `multiplier` is 2 (a host without roll multipliers blocks the roll), labels and tags the damage `magic`, and with `maximizeDie` shows a Damage die control on the option row (the dice of the damage expression being built) and replaces the chosen die by its maximum before sending. On any other roll (an attack) it carries the summed `proficiency` and the largest `damageDie` as the `proficiency:N` and `damageDie:N` source tags that the chat card hands to the damage dialog; `damageDie` and `magic` do nothing on a damage roll or an attack respectively, as in v1. `combo: true` makes a weapon damage roll carry the Combo die (`damageRules.comboDie`), requires a host that rolls Combo Strike, and allows only one Combo option to be selected across v1 and v2 options; it does nothing on other rolls. `matchingDice: true` makes a weapon damage roll carry `damageRules.matchingDice` (the host doubles the matching dice; a host without Sacred Resonance blocks the roll) and does nothing on other rolls. `linkedDamage` is carried by an attack or any other duality roll as the `linkedDamage:N` source tag (the sum over the selected options; the tag is present whenever an option has the setting, even for 0), which its chat card hands to the damage dialog; it does nothing on a damage roll. `critical: true` (task F4; requires `proficiency`) makes the Proficiency apply only while the damage roll is a critical hit: the damage dialog counts it while its Critical damage box is checked (opened from a critical attack, or ticked by hand), and an attack does not carry it. `minimumProficiency: 0` (task H1) makes a damage roll scale by the unfloored Proficiency (base plus modifiers, never below 0; `unflooredProficiency`) instead of the sheet's floor of 1 while the option is selected, v1 Deathrun's Proficiency floor. |
 | `require {when, unavailable}` | Fails the run with diagnostic code `unavailable` and the message `unavailable` (`{source}` is replaced by the source's display name) when the boolean `when` is false. The sheet's pre-click and pre-selection dry runs report that message as the rule's blocker, so a row is shown disabled with it (a roll option row is a disabled, unticked checkbox with the message beneath; an after-roll trigger is a disabled button titled with it). `require` steps at the very start of a rule are the row's availability checks: the sheet reads them first, in order, before an exhausted use or an unpayable cost, which is the order of v1's `actionBlocker`. A `require` after any other step is checked only when the run reaches it, after those. Not allowed in passive rules. |
 | `requestChatRoll {label, count, sides?, keep?, base?, minimumCount?, unavailable?, damage?, bonus?, spent?}` | Post a plain roll to the chat through the roll owner (`Interactions.requestChatRoll`): `count` dice of `sides` (the highest `keep` kept) after an optional named `base` value, sourced like the rule. The host rolls it, so the run never learns the result and the step has no `as`. `count` below `minimumCount` fails the run with `unavailable` when the step is reached, before the roll owner is asked; the sheet's pre-click availability dry run reports that message unless an earlier `requestAmount` stops it. A declined or unsent roll fails the run before its later steps and spends are applied; the step reads the sheet before the rule's spends, as v1 sent the roll first. On the sheet the roll is posted when the run completes, right before its commit and never after a host round trip (task F1b): a run that is cancelled or fails before then posts nothing, a post that fails commits nothing, and a commit the host rejects afterwards leaves the posted roll unpaid with a notice (see "Commit prefix"). Not allowed in before-roll rules. `spent` makes the roll a resource roll: the roll owner posts `count` dice of `sides` (plus the flat `bonus` after them) with a single breakdown line `<count> <spent>`, tagged with the source's key; `spent` requires `sides` and excludes `keep` and `base`; `damage` and `bonus` (a whole number, never negative) require `spent`. With `damage` (`magic` or `physical`) it is a damage roll instead (damage label and `damage,magicdamage[,spelldamage]` or `damage,physicaldamage` tags, `spelldamage` for a domain card source) and carries no source key. `damage` without `spent` (task G2c) is the feature damage roll v1's host rolled at once: `count` dice of `sides` plus the flat `bonus` (requires `sides`, excludes `keep` and `base`), labelled with `label` and tagged `damage` (plus `magicdamage` for magic), as v1's host tagged it. `consequence` (task G2c, at most 1000 characters, `{result}` is its only placeholder) is the line v1's host showed on a feature roll's card under the source's name: the roll request carries it and the host shows it as the roll's `featureRoll` with `{result}` replaced by the total it rolled (an older host ignores it). `action` (task G2c) also tags the roll `featureAction:<source legacy key>:<action>`, as v1's host tagged the rolls it made for an action or trigger, so roll triggers that select that tag react to it. |
 | `requestDamage {dice, damageType?, fixed?, extraDice?, spellcastCount?}` | Open the roll owner's damage dialog for a damage roll of the source (`Interactions.requestDamage`), as the sheet's own damage action does: `dice` is `{count, sides, bonus?}` with literal numbers, `damageType` is `physical` (the default) or `magic`, `fixed` keeps the dice from being scaled by Proficiency, `extraDice` adds that many dice to the pool and `spellcastCount` multiplies the dice count by the Spellcast trait total (no dice without a Spellcast trait). The dialog is titled and sourced like the rule's source row and enforces the cost and blocker of the rule while it is open: the roll is blocked when the rule can no longer run or its cost, added to the selected roll options' costs, cannot be paid. The owner rolls and posts the damage, so the run never learns the result and the step has no `as`; nothing is revealed before the send. Closing the dialog unsent cancels the run before any spend. When the player sends, the dialog sends the roll first; once it was sent and the dialog's v2 options joined through `NestedRuns`, the run finishes and commits in the background (task F1b). A send that fails keeps the dialog open for a retry and commits nothing; a commit the host rejects after the send leaves the roll in chat, unpaid, with a notice. The step is folded out of the host batch like `requestChatRoll`, and the sheet logs no action report for a run that contains it (the chat roll is the record). Not available in a before-roll rule. Task G2c adds: `critical` (boolean value) opens the dialog as a critical hit; `spell: true` makes it a spell's damage (magic unless `damageType` says otherwise, tagged `spelldamage`, titled by the rule's label), as v1's chat card opened a roll trigger's damage; and the weapon form `{weapon: "event", halfProficiency?: true}`, only in an after-roll rule and without `dice` or the dice settings, opens the damage dialog of the equipped weapon of the roll the rule reacts to (its Fear die initializes options that read the attack's Fear; `halfProficiency` halves the Proficiency dice, rounded up, as v1's Glancing Blow), which the owner sends as an ordinary damage roll to the attack's chat recipient (a whispered attack's damage stays whispered, as v1's host posted it). In an after-roll rule the dialog enforces the rule's cost and blocker against the posted roll, the roll is sent first and the run (with its per-roll claims) commits after the send; chat rolls of an after-roll rule are posted when the run completes, right before its commit. A sheet action whose `requestDamage` is the weapon of an attack (`requestRoll.weapon`) is run by that attack's chat Damage button with the attack's critical and Fear die. |
@@ -278,6 +278,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `rollReward {hope?, stress?}` | Task F4. A bonus on the roll's one reward claim (the Hope, and on a critical the Stress, the roller claims from a successful roll with Hope); each amount is a whole number from 1 to 100. Only in a roll reward rule (`isRollRewardRule`): an automatic after-roll rule for the roller's own roll (audience `self`, no `repeatable`, `group`, `groupScope` or `section`, no label, description, texts or presentation) whose steps are all `rollReward` (validation code `context`). Such a rule is never shown or run as a trigger: when the roll's reward button is painted, the roller's sheet adds the amounts of every reward rule whose trigger (`on`, `scope`) matches the posted roll and whose condition holds (`rollRewardBonus`), shows them on the button and names the rules in the claim (`/api/roll-reward` `bonuses: [{source, rule}]`). A rule whose condition cannot be evaluated adds nothing; the player is told once per source and session, not on every repaint. The host reads each named rule of the roller's sheet through the P4 accessor, requires it to be a roll reward rule and adds its literal amounts (Stress only on a critical); the client decides which rules apply, as for posted-roll changes. A named rule the host cannot resolve rejects the claim (400). |
 | `restConfig`, `deathMove` | Configure supported rest slots/moves and death-move choices; lifecycle and resolution remain code-owned. |
 | `editDice {roll, operation, where, value?, as?}` | Select from the finite referenced roll pool using a boolean `where` predicate with `die` in scope. `reroll`, `double`, `set` or `remove` edits only selected dice; only `set` takes `value`. Preserve unaffected dice and provenance. This is the declarative surface for dice-pool/reroll predicates, not a feature-specific handler. An edit of `event.roll` after a roll is applied by the host and binds no `as` ([Posted-roll changes](#posted-roll-changes-g2a)). |
+| `repostRoll {where, count, prompt, label?, consequence?, unavailable?, as?}` | Task H1, after-roll rules only (their own steps, not a template). The player picks `count` (1-100) of the event roll's kept dice that `where` (with `die` in scope) selects, and the host posts the roll again as a new roll without them; at least one selected die must remain. See [Multi-target dice (H1)](#multi-target-dice-h1). |
 | `choose {prompt, options, min, max, as}` | Select distinct IDs from explicit `{id, label, condition?}` options. Returns a bounded string array; labels never determine availability. |
 | `choose.optionsFrom` / `selectEntities` | Derive bounded choices from catalog data or a declared entity collection; validate IDs, labels, filters and entity kind. |
 | `selectTargets {prompt, from, includeSelf, min, max, filter?, as}` | Select a bounded actor array from `connectedParty` or `allActors` (including offline saved actors). Optional `filter` sees `candidate`; `includeSelf` is explicit. |
@@ -1110,6 +1111,96 @@ in the sheet's `element` field.
 - `EffectDef.features`: every catalog user is Beastform data (the form's temporary features, Cannonball's granted feature); effect
   sources carrying named features are defined with the wildshape handler (J1, owner J).
 
+### Multi-target dice (H1)
+
+Task H1 migrates Deathrun (the backlog's "multi-target dice" handler) with **primitives, not a registered handler**:
+one damage roll is dealt to successive targets, losing a die each time, so the reusable part is "post a roll in chat
+again without some of its dice". No code is selected by a feature name, the handler registry stays empty, and another
+feature reuses it with its own JSON (a different `count`, dice filter, label or consequence; the reuse fixture is
+"Chain Lightning" in `h1-multi-target-dice.test.ts` and `OnlineSessionServerTest`).
+
+**`repostRoll {where, count, prompt, label?, consequence?, unavailable?, as?}`.** Only in an after-roll rule's own steps
+(validation code `context` before a roll, in an action or other rule, and in a template called after a roll; the
+runtime also fails it in a template). The run evaluates `where` for each `event.roll.dice` entry (`die` in scope); a
+selected die must count toward the total (a kept die, not a Combo Strike or subtracted die, else the run fails with
+code `dice`), and a roll with Duality dice fails (`unsupported`, a copy would carry a second Hope reward). With
+`count` or fewer selected dice it fails with code `unavailable` and `unavailable` (`{source}` is the source's name;
+default "<source>: no dice are left to remove"). Otherwise it asks the `choose` interaction (options `Die <n>: <face>`,
+IDs the dice's indexes, exactly `count`), emits `{type: "repostRoll", source, from: "event-roll", dice, label?,
+consequence?}` and binds, as `as`, the number of selected dice that remain (no face is rolled, so the run knows it).
+The sheet's pre-click probe stops at the step (`STOPS`), like other interactive steps.
+
+The batch maps `dice` to positions among the message's faces as for `editDice` (`buildBatch`), and the run names its
+roll as every after-roll run does. The host (`AutomationBatch.repostRoll`, `RepostedRolls.repost`) authorizes it like a
+posted-roll change: an after-roll rule of the run's source with a `repostRoll` step whose `count` equals the number of
+dice and whose literal `label` and `consequence` equal the operation's (403 otherwise), within the step's allowance. It
+builds the new roll from its stored copy of the roll in chat: each removed die must count toward its breakdown entry's
+total; an entry that loses a die keeps only its remaining kept dice, as plain dice per term (`4d8kh3` without one kept die
+is `2d8`), and its constants, as v1's Deathrun rebuilt its weapon pool; other entries are unchanged; the entry and roll
+totals lose the removed faces (twice in a `(...)*2`
+entry, and a feature's dice-less doubling entry shrinks with them, as `PostedRollEdits.doubleIntoDoublingEntry`); the
+message expression follows the entry. An entry that would lose every die, a Help Ally pool, a Combo Strike entry, a
+Duality roll or a stale index is refused (400). The copy keeps the roll's tags, weapon, identity, recipient, actor and
+contributions' `option` tags, gets a new id and time, drops claims, reward, outcome and `ref`, takes `label` if given
+and shows `consequence` (with `{result}` as the new total) as its `featureRoll` under the source's name. The server posts
+it after the batch's messages in the same store transaction (with the original roll's claim) and delivers it to the
+roll's recipients. Nothing waits on the host before a visible roll: the batch is the request that makes the new roll
+visible, after the player chose the die. Client-trusted like every roll operation: the host does not re-evaluate `where`.
+Additive wire change (a new operation type an older host rejects), so `OnlineProtocol.VERSION` and
+`RemoteCompatibility.VERSION` are unchanged.
+
+**Marking the run's dice: option tags on weapon damage (task H1 extension of G2e).** On a weapon damage roll, the tag of a
+selected v2 option whose source reads it (`optionTag`) is added to the roll's tags, and an option with
+`outgoingDamage.proficiency` also puts it on the weapon dice contribution (the first one, which its Proficiency scales,
+unless it is tagged already), so `event.roll.dice[].option` marks those dice. Every other damage roll keeps v1's tags.
+A die a feature maximizes in that tagged contribution (Versatile Fighter, `maximizeDie`) is a constant of its expression;
+the contribution lists its sides in `maximized` (`RollContribution.maximized`), the host keeps the list on the breakdown
+entry (`tagOptionDetails`), and `event.roll.dice` lists each as a kept die at its maximum with pool `maximized`, addressed
+after the message's faces (`PostedRollRef.dice`). `repostRoll` can remove it (the host drops one constant of those sides),
+as v1's Deathrun inserted the maximized die into its run; `editDice` refuses it (code `dice`), having no face to edit.
+A half-Proficiency damage roll (Glancing Blow) refuses an option with a tag or `minimumProficiency` (dialog blocker), as
+v1's host refused the Deathrun option there: the half-Proficiency host path replaces the roll's tags and checks only the
+options' own Proficiency.
+
+**v1 Deathrun conversion (`deathrunRun` in convert-v1.ts).** An effect with `deathrun: true` must have a `counter` and
+exactly one roll option with `deathrun: true` (`roll: "damage"`, `weapon: "any"`; only `id`, `label`, `texts`,
+`description`, `defaultOn` and `hostOwned` beside it). The effect gets, beside its other rules:
+
+- `option-<id>`: the option, before a damage roll, while `state.counter == 0` and the roll is a weapon roll that is not
+  a spell's: `rollModifier 0`, `outgoingDamage {proficiency: 1, minimumProficiency: 0}` (v1 `deathrunProficiency(c, 0)`
+  is the unfloored Proficiency plus one) and `setState counter + 1`.
+- `option-<id>-continue` ("Continue <name>", section `feature`, `noReport`): on a damage roll carrying the option's tag,
+  `repostRoll` of one die where `die.kept && die.option == optionTag(id)`, `setState counter + 1`, and `removeEffect` of
+  the run when one weapon die is left.
+- `option-<id>-exhausted` (automatic, `repeatable`, `noReport`): on the run's first roll, `removeEffect` when it keeps at
+  most one weapon die.
+- `trigger-<id>` for each `deathrunResult` trigger of the source whose `endEffect` names the effect (moved into the
+  effect, as F3 moves `advanceEffect` triggers): "End <name>" on a roll with the tag. A `deathrunResult` without such an
+  effect is rejected (`v1-reference`), and `deathrunRoll`/`deathrunRemaining` (v1 host-written pool of a run in progress)
+  are rejected in a definition (`v1-unsupported`).
+
+v1 Deathrun sources (homebrew v1 catalogs, stored v1 copies, Copycat borrows, and effects active when a sheet updates)
+keep running on the v1 browser and host paths (`BoneValorRules`, the `deathrun` branches of the host-owned card roll and
+the save guard, the dialog die selector, the chat "Continue Deathrun", `deathrunProficiency`), which read only v1 fields
+and never run for a v2 source; task M retires them with the rest of v1.
+
+**Differences from v1.** The continuation is a chat button on the latest result with a die choice, instead of reopening
+the weapon damage dialog with a die selector (that dialog no longer offers the run once it has rolled; the choice has no
+preselected lowest die). Each continuation copies the latest result rather than the first roll, which gives the same dice
+and totals (randomized v1 parity in `RepostedRollsTest`). The run ends with the roll that leaves one weapon die, not when
+the next weapon damage dialog opens. The effect shows no "Deathrun: N damage uses / M dice remain" badge (its counter is
+state). A continued roll keeps a maximized die as the constant `+<sides>` (with `maximized`) rather than as a face, with
+the same total and run length as v1.
+
+**Pilot pattern for later handler tasks (J, K, L).** A behavior that needs host-built results after a roll is a step,
+not a handler: declare the step in `schema.ts` and the JSON Schema, validate its context in `validate.ts` and
+`AutomationValidator` (with shared cases in `validation-conformance.json`), emit a closed operation from the runtime
+with client-chosen indexes only, map indexes in `buildBatch`, authorize it in `AutomationBatch.authorizingStep` by a
+step of the run's own rule with equal literals, build the result on the host from its own stored data, and post it in the
+batch's store transaction. A step that needs a choice asks an existing interaction (`choose`) with options it computes.
+A registered handler (`options.handlers`) stays the last resort: it would also need registration in both live loaders,
+both validators' signatures and a host executor, none of which exist yet.
+
 ### Persisted automation state
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
@@ -1608,7 +1699,8 @@ returning a partial value. P3 left the host's own v1 rules in place, which diffe
 some modifier forms (`hopeMin`, `requiresArmor`, `armorFull`, marked HP/Stress values, `min`/`max`, `@hope` and
 `@total_*` values, companion training, disabled source actors, conditional capacity bonuses, a Proficiency floor of 0).
 R2's v1 fold fix replaced them with `BrowserStatRules`, so v1, v2 and mixed totals all equal the browser's: Proficiency is
-`derivedStat(c, 'proficiency')` (at least 1), except Deathrun's `deathrunProficiency` (at least 0), and a trait's
+`derivedStat(c, 'proficiency')` (at least 1), except the unfloored Proficiency (`unflooredProficiency`, at least 0; v1
+Deathrun's `deathrunProficiency`, which `outgoingDamage minimumProficiency: 0` reads since task H1), and a trait's
 modifiers count even without a row of that name. The shared fixture `host-stat-parity.json` (v1-only, all-v2 and mixed
 sheets converted with `convert-v1.ts`, plus problem cases) is asserted by `p3-host-stat-parity.test.ts` and
 `CharacterSheetRulesParityTest`; a case's `host` block would record a reviewed host outcome where the host differs, and

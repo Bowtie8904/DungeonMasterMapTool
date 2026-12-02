@@ -1059,8 +1059,10 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     },
     outgoing: () => selected().flatMap(row => {
       const setting = outgoingDamageSettings(row.view.rule, ruleAppliedLabel(row.view, sourceLabels(c, row.view.source)));
+      // Task H1: the option's tag, when a rule of its source reads it, marks the weapon damage roll and the dice it scales.
+      const tag = contributionOptionTag(c, row.view.source, row.view.rule.presentation?.optionId);
       return setting ? [{ ...setting, source: row.view.source.key, rule: row.view.rule.id,
-        ...row.maximize && { maximize: Number(row.maximize.value) } }] : [];
+        ...row.maximize && { maximize: Number(row.maximize.value) }, ...tag && { tag } }] : [];
     }),
     refreshMaximizable: dice => {
       for (const { maximize: select } of rows) {
@@ -1247,6 +1249,7 @@ function postedDice(m: RollMessage, kind: string): { dice: RollDie[]; index: num
   const out: RollDie[] = [];
   const index: number[] = [];
   let offset = 0;
+  let extra = 0;
   for (const detail of details) {
     const kept = keptRolls(detail.expression, detail.rolls);
     // Help Ally stores which of its pooled advantage dice it dropped (HelpAllyRules.refreshPool).
@@ -1266,6 +1269,14 @@ function postedDice(m: RollMessage, kind: string): { dice: RollDie[]; index: num
           pool: term[1] === '-' ? 'subtracted' : pool, ...option && { option } });
         index.push(offset + i);
       }
+    }
+    // Task H1: dice a feature maximized in an option-tagged entry are kept dice at their maximum. They have no face in `rolls`;
+    // the host addresses them after the faces, in breakdown order (`RepostedRolls`).
+    const maximized = (detail as { maximized?: unknown }).maximized;
+    if (option && Array.isArray(maximized)) for (const sides of maximized) {
+      if (typeof sides !== 'number' || !Number.isInteger(sides) || sides < 2 || sides > 1000) continue;
+      out.push({ face: sides, sides, kept: true, source: detail.label, pool: 'maximized', option });
+      index.push(values.length + extra++);
     }
     offset += detail.rolls.length;
   }

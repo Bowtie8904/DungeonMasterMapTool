@@ -322,7 +322,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -372,6 +372,7 @@
         { "if": { "properties": { "type": { "const": "rollModifier" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/rollModifierStep" } },
         { "if": { "properties": { "type": { "const": "rollOutcome" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/rollOutcomeStep" } },
         { "if": { "properties": { "type": { "const": "editDice" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/editDiceStep" } },
+        { "if": { "properties": { "type": { "const": "repostRoll" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/repostRollStep" } },
         { "if": { "properties": { "type": { "const": "choose" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/chooseStep" } },
         { "if": { "properties": { "type": { "const": "selectTargets" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/selectTargetsStep" } },
         { "if": { "properties": { "type": { "const": "let" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/letStep" } },
@@ -498,7 +499,8 @@
       "type": "object", "required": ["type"], "additionalProperties": false, "minProperties": 2,
       "properties": { "type": { "const": "outgoingDamage" }, "proficiency": { "type": "integer", "minimum": 1, "maximum": 100 },
         "damageDie": { "type": "integer", "minimum": 2, "maximum": 1000 }, "multiplier": { "const": 2 }, "magic": { "const": true }, "maximizeDie": { "const": true },
-        "combo": { "const": true }, "matchingDice": { "const": true }, "linkedDamage": { "$ref": "#/$defs/number" }, "critical": { "const": true } }
+        "combo": { "const": true }, "matchingDice": { "const": true }, "linkedDamage": { "$ref": "#/$defs/number" }, "critical": { "const": true },
+        "minimumProficiency": { "const": 0 } }
     },
     "rollRewardStep": {
       "type": "object", "required": ["type"], "additionalProperties": false, "minProperties": 2,
@@ -705,6 +707,16 @@
         "type": { "const": "editDice" }, "roll": { "$ref": "#/$defs/expression" },
         "operation": { "enum": ["reroll", "double", "set", "remove"] }, "where": { "$ref": "#/$defs/boolean" },
         "value": { "$ref": "#/$defs/nonnegative" }, "as": { "$ref": "#/$defs/binding" }
+      }
+    },
+    "repostRollStep": {
+      "type": "object", "required": ["type", "where", "count", "prompt"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "repostRoll" }, "where": { "$ref": "#/$defs/boolean" },
+        "count": { "type": "integer", "minimum": 1, "maximum": 100 }, "prompt": { "$ref": "#/$defs/label" },
+        "label": { "$ref": "#/$defs/label" },
+        "consequence": { "type": "string", "minLength": 1, "maxLength": 1000, "pattern": "\\S" },
+        "unavailable": { "$ref": "#/$defs/text" }, "as": { "$ref": "#/$defs/binding" }
       }
     },
     "chooseStep": {

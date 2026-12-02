@@ -2753,16 +2753,26 @@ public final class OnlineSessionServer {
                 }
             }
 
+            // Task H1: rolls the batch posts again without some of their dice (repostRoll) follow its messages, in the same
+            // store transaction; the batch is the request that makes them visible, so no host round trip precedes them.
+            List<ObjectNode> reposted = new ArrayList<>();
+            for (ObjectNode copy : batch.reposted()) {
+                copy.put("id", nextChatId()).put("type", "roll").put("ts", System.currentTimeMillis());
+                reposted.add(copy);
+            }
+            List<ObjectNode> persisted = new ArrayList<>(messages);
+            persisted.addAll(reposted);
             // A claim's report message, with the claim recorded, is saved in the same transaction as the sheets (G3b2).
             ObjectNode replacement = batch.postedRoll() != null ? batch.postedRoll() : claim == null ? null : claim.message();
             if (batch.fearChanged()) {
-                store.saveFearReward(c.getId(), changedSheets, replacement, List.copyOf(messages), batch.fear());
+                store.saveFearReward(c.getId(), changedSheets, replacement, List.copyOf(persisted), batch.fear());
                 c.setFear(batch.fear());
                 patchAllMaps(next -> next.put("fear", batch.fear()));
                 host.campaignChanged(c);
             } else {
-                store.saveSheetsAndResults(c.getId(), changedSheets, replacement, List.copyOf(messages));
+                store.saveSheetsAndResults(c.getId(), changedSheets, replacement, List.copyOf(persisted));
             }
+            for (ObjectNode roll : reposted) sessionRolls.add(rollKey(roll.path("id").asLong(), roll.path("ts").asLong()));
             if (batch.postedRoll() != null) broadcastRollUpdate(batch.postedRoll());
             if (claim != null) {
                 if ("roll".equals(claim.message().path("type").asText())) broadcastRollUpdate(claim.message());
@@ -2775,6 +2785,8 @@ public final class OnlineSessionServer {
             }
             if (appliedKey != null) appliedAutomationBatches.add(appliedKey);
             for (ObjectNode message : messages) deliver(message, null, false);
+            // A whispered roll's copy goes to the same recipients.
+            for (ObjectNode roll : reposted) deliver(roll, roll.path("toId").asText(""), false);
             actionResponse(ctx, playerId, sourceActor);
         } catch (AutomationBatch.Rejection e) {
             ObjectNode body = errorBody(e.getMessage());
@@ -7809,6 +7821,13 @@ public final class OnlineSessionServer {
                 if (detail instanceof ObjectNode node && !node.has("option")
                         && node.path("label").asText().equals(part.path("label").asText("").strip())) {
                     node.put("option", tag);
+                    // Task H1: the sides of dice a feature maximized in this tagged entry (each a constant of its expression),
+                    // which a repostRoll may remove as dice (RepostedRolls). Kept only when every value is a valid die.
+                    JsonNode maximized = part.path("maximized");
+                    if (maximized.isArray() && !maximized.isEmpty() && maximized.size() <= 100
+                            && java.util.stream.StreamSupport.stream(maximized.spliterator(), false)
+                                .allMatch(sides -> sides.isInt() && sides.asInt() >= 2 && sides.asInt() <= 1000))
+                        node.set("maximized", maximized.deepCopy());
                     break;
                 }
         }

@@ -265,6 +265,12 @@ export interface RollContribution {
    * breakdown entry, so after-roll rules can tell which option rolled which die (`event.roll.dice[].option`).
    */
   option?: string;
+  /**
+   * Task H1: the sides of dice of an option-tagged contribution that a feature maximized instead of rolling (each a constant
+   * `+<sides>` of the expression). The host keeps it on the breakdown entry, and `event.roll.dice` lists each as a kept die at
+   * its maximum (pool `maximized`), which a `repostRoll` can remove.
+   */
+  maximized?: number[];
 }
 
 export interface RollDetail extends RollContribution {

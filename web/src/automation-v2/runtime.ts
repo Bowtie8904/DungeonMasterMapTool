@@ -845,6 +845,7 @@ class Execution {
         return roll;
       }
       case 'editDice': return this.editDice(frame, step, path);
+      case 'repostRoll': return this.repostRoll(frame, step, path);
       case 'requestRoll': return this.requestRoll(frame, step, path);
       case 'requestChatRoll': return this.requestChatRoll(frame, step, path);
       case 'require':
@@ -1217,6 +1218,8 @@ class Execution {
       // The host edits only the dice v1 lets a player pick: no Combo Strike dice and no subtracted (disadvantage) dice.
       if (die.pool === 'combo') this.fail(frame, `${path}/where`, 'dice', 'Combo Dice cannot be modified.');
       if (die.pool === 'subtracted') this.fail(frame, `${path}/where`, 'dice', `Die ${i} is subtracted from the roll and cannot be edited`);
+      // Task H1: a die a feature maximized has no rolled face to edit.
+      if (die.pool === 'maximized') this.fail(frame, `${path}/where`, 'dice', `Die ${i} was maximized instead of rolled and cannot be edited`);
       dice.push(i);
       if (step.operation === 'set') {
         if (step.value === undefined) this.fail(frame, `${path}/value`, 'value', 'Setting a die requires a value');
@@ -1230,6 +1233,39 @@ class Execution {
     this.emit({ type: 'editDice', source: frame.source.key, from: roll.id, operation: step.operation, dice,
       ...step.operation === 'set' && { values } });
     return undefined;
+  }
+
+  /**
+   * Task H1 (multi-target dice): the player picks `count` of the event roll's dice that `where` selects (kept dice only), and
+   * the host posts the roll again as a new roll without them once the run commits. No face is rolled, so the run knows the
+   * result: it binds the number of selected dice that remain. At least one must remain.
+   */
+  private async repostRoll(frame: Frame, step: Extract<Step, { type: 'repostRoll' }>, path: string): Promise<number> {
+    const roll = this.eventRoll(frame);
+    if (!roll || roll.id !== 'event-roll' || frame.trigger?.type !== 'roll' || frame.trigger.phase !== 'after')
+      return this.fail(frame, path, 'context', 'repostRoll needs the roll in chat an after-roll rule reacts to');
+    if (frame.template !== undefined)
+      this.fail(frame, path, 'unsupported', 'The host posts a roll in chat again only from a rule\'s own steps, not from a template');
+    if (roll.data.hasDuality) this.fail(frame, path, 'unsupported', 'A roll with Duality dice cannot be posted again without some of its dice');
+    const eligible: number[] = [];
+    roll.data.dice.forEach((die, i) => {
+      const scoped = child(frame, { die: dieRecord(die) });
+      scoped.depth = frame.depth;
+      if (!this.boolean(scoped, step.where, `${path}/where`)) return;
+      // Only dice that count toward the total and that v1 lets a player pick: no Combo Strike or subtracted dice.
+      if (die.pool === 'combo') this.fail(frame, `${path}/where`, 'dice', 'Combo Dice cannot be removed.');
+      if (die.pool === 'subtracted') this.fail(frame, `${path}/where`, 'dice', `Die ${i} is subtracted from the roll and cannot be removed`);
+      if (!die.kept) this.fail(frame, `${path}/where`, 'dice', `Die ${i} does not count toward the roll and cannot be removed`);
+      eligible.push(i);
+    });
+    if (eligible.length <= step.count)
+      this.fail(frame, `${path}/where`, 'unavailable', (step.unavailable ?? '{source}: no dice are left to remove').replaceAll('{source}', frame.source.name));
+    const options = eligible.map(i => ({ id: String(i), label: `Die ${i + 1}: ${roll.data.dice[i].face}` }));
+    const answer = await this.answer(path, this.provider(frame, 'choose', path)({ prompt: step.prompt, options, min: step.count, max: step.count }));
+    const dice = this.selection(frame, answer, options.map(option => option.id), step.count, step.count, path).map(Number).sort((a, b) => a - b);
+    this.emit({ type: 'repostRoll', source: frame.source.key, from: roll.id, dice, ...step.label !== undefined && { label: step.label },
+      ...step.consequence !== undefined && { consequence: step.consequence } });
+    return eligible.length - step.count;
   }
 
   private async editDice(frame: Frame, step: Extract<Step, { type: 'editDice' }>, path: string): Promise<RollRef | undefined> {
