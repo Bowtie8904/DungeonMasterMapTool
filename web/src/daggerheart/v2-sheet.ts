@@ -17,7 +17,7 @@ import { watchRuns } from '../automation-v2/lifecycle';
 import { rollEventContext, rollEventData, rollKind } from '../automation-v2/roll-event';
 import { CANCELLED, collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type Operation,
   type PartyMember, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
-import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, isPostedRollChange, needsCommit, passiveDamagePools, passiveDamageTypeChoice, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
+import { commitRun, DICE_RESOURCE_NOTE, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, isPostedRollChange, needsCommit, passiveDamagePools, passiveDamageTypeChoice, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
   outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, ruleChatButtonText, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, STATE_FIELD_RULE, stateFieldEdit, type StateFieldView, sourceView,
   rollRewardBonus, type RollRewardBonus, walkSteps, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun, type V2Report } from '../automation-v2/surfaces';
@@ -745,6 +745,11 @@ export interface V2RollStage {
   options: V2SelectedOption[];
   /** Linked damage of the staged options (`outgoingDamage.linkedDamage`), carried by a duality roll as its `linkedDamage:N` tag. */
   linkedDamage?: number;
+  /**
+   * Task I4b: the largest `outgoingDamage.rerollBelow` of the staged options, which a weapon damage roll carries as
+   * `damageRules.rerollBelow` (v1 sends the largest selected value).
+   */
+  rerollBelow?: number;
   /** One run per applied rule, before the send. */
   request: V2CommitRequest;
   /** Selected options that roll a table: run after a successful send (`afterSend`), in selection order. */
@@ -1101,6 +1106,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       const experiences: V2ExperienceReplacement[] = [];
       const options: V2SelectedOption[] = [];
       let linkedDamage: number | undefined;
+      let rerollBelow: number | undefined;
       const selectionProblem = blocker();
       if (selectionProblem) return selectionProblem;
       let state: WorkflowState | undefined;
@@ -1138,6 +1144,9 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
           if (operation.type === 'outgoingDamage' && typeof operation.linkedDamage === 'number')
             linkedDamage = (linkedDamage ?? 0) + operation.linkedDamage;
         for (const operation of result.operations)
+          if (operation.type === 'outgoingDamage' && typeof operation.rerollBelow === 'number')
+            rerollBelow = Math.max(rerollBelow ?? 0, operation.rerollBelow);
+        for (const operation of result.operations)
           if (operation.type === 'experienceCost') {
             if (operation.resource !== 'stress' || typeof operation.multiplier !== 'number' || !Number.isFinite(operation.multiplier))
               return `${view.text} has an invalid Experience cost replacement.`;
@@ -1168,7 +1177,8 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
         ? [{ source: view.source.key, rule: view.rule.id, resource: step.resource, multiplier: step.multiplier }] : []));
       if (JSON.stringify(experiences) !== JSON.stringify(expected)) return OPTION_CHANGED;
       // v1 options post no report of their own: the roll's breakdown is their record.
-      return { fold, parts, modifier, experiences, options, ...linkedDamage !== undefined && { linkedDamage }, postSend, rollSnapshot,
+      return { fold, parts, modifier, experiences, options, ...linkedDamage !== undefined && { linkedDamage },
+        ...rerollBelow !== undefined && { rerollBelow }, postSend, rollSnapshot,
         request: { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs, reports: [] } };
     },
     async commit(stage) {
@@ -1264,6 +1274,10 @@ function postedDice(m: RollMessage, kind: string): { dice: RollDie[]; index: num
     const dropped = (detail as { dropped?: unknown }).dropped;
     // The option tag the host kept from the contribution (task G2e).
     const option = typeof (detail as { option?: unknown }).option === 'string' ? (detail as { option: string }).option : '';
+    // The pool whose dice the contribution rolled: v1's "Dice resource" note, which v2's rollModifier.diceResource writes too (task I4b).
+    const notes = (detail as { notes?: unknown }).notes;
+    const resource = (Array.isArray(notes) ? notes as { label?: unknown; impact?: unknown }[] : [])
+      .find(note => note?.label === DICE_RESOURCE_NOTE && typeof note.impact === 'string')?.impact as string | undefined ?? '';
     const pool = (m.kind === 'duality' ? DUALITY_POOLS.get(detail.label) : undefined)
       ?? (detail.label.startsWith('Combo Strike') ? 'combo' : kind === 'damage' ? 'damage' : 'dice');
     let claimed = 0;
@@ -1274,7 +1288,7 @@ function postedDice(m: RollMessage, kind: string): { dice: RollDie[]; index: num
         const i = claimed++;
         out.push({ face: detail.rolls[i], sides, kept: kept[i] && !(Array.isArray(dropped) && dropped.includes(i)), source: detail.label,
           // A subtracted die (a disadvantage die) is not a die the host edits.
-          pool: term[1] === '-' ? 'subtracted' : pool, ...option && { option } });
+          pool: term[1] === '-' ? 'subtracted' : pool, ...option && { option }, ...resource && { resource } });
         index.push(offset + i);
       }
     }

@@ -140,6 +140,7 @@ export const ROLL_CONTEXT: ValueType = { object: {
 } };
 export const ROLL_DIE: ValueType = { object: {
   face: 'number', sides: 'number', kept: 'boolean', source: 'string', pool: 'string', option: 'string',
+  resource: 'string', index: 'number',
 } };
 export const ROLL_RESULT: ValueType = { object: {
   ...ROLL_CONTEXT.object, total: 'number', hasDuality: 'boolean', hope: 'number', fear: 'number',

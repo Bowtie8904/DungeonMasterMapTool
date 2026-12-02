@@ -130,7 +130,7 @@ const DUALITY_ONLY = new Set<Step['type']>(['dualityDice', 'rollDifficulty']);
 const DUALITY_KINDS = new Set(['action', 'reaction']);
 
 const CANCEL_ALL: Interactions = {
-  choose: () => CANCELLED, selectTargets: () => CANCELLED, selectEntities: () => CANCELLED,
+  choose: () => CANCELLED, selectTargets: () => CANCELLED, selectEntities: () => CANCELLED, selectDice: () => CANCELLED,
   requestAmount: () => CANCELLED, requestRoll: () => CANCELLED, requestChatRoll: () => CANCELLED, requestDamage: () => CANCELLED,
 };
 
@@ -450,6 +450,18 @@ function unpayableText(ctx: RuntimeContext, pool: PoolId, amount?: number): stri
  * every interaction cancelled reports the first unpayable spend, exhausted counter or missing item.
  */
 export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event?: RuntimeEvent): Promise<string | undefined> {
+  const availability = await ruleAvailability(ctx, source, rule, event);
+  return availability === NOTHING_TO_EDIT ? undefined : availability;
+}
+
+/** {@link ruleAvailability}: the rule's dry run found no die to pick or edit (diagnostic code `nodice`, task I4b). */
+const NOTHING_TO_EDIT: unique symbol = Symbol('nothing to edit');
+
+/**
+ * {@link ruleBlocker}, but a dry run that stops at a `selectDice` or posted-roll `editDice` with no die to pick or edit (code
+ * `nodice`) gives {@link NOTHING_TO_EDIT}: v1 leaves such a dice trigger off the chat card (`damageDiceBelow`, `rerollResourceDice`).
+ */
+async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event?: RuntimeEvent): Promise<string | typeof NOTHING_TO_EDIT | undefined> {
   // `require` steps at the start of a rule are its availability checks. v1 reports these (a short amount resource, a missing
   // Spellcast trait, rest-only timing) before the uses and cost shortfalls below, so they are read first.
   for (const step of rule.steps) {
@@ -491,6 +503,7 @@ export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, ru
   if (diagnostic.code === 'range' && step?.type === 'requestAmount')
     return step.inline ? undefined : step.unavailable ?? `${step.prompt}: not enough available`;
   if (diagnostic.code === 'unavailable') return diagnostic.message;
+  if (diagnostic.code === 'nodice') return NOTHING_TO_EDIT;
   if (diagnostic.code === 'unpayable') {
     const pool = step?.type === 'spend' ? await resolvePool(ctx, source, step.resource, { trigger: rule.trigger, event }) : undefined;
     return pool ? unpayableText(ctx, pool, Number(/^Cannot pay (\d+) /.exec(diagnostic.message)?.[1] ?? NaN) || undefined) : diagnostic.message;
@@ -653,7 +666,10 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
   const use = rule.steps.find((step): step is Extract<Step, { type: 'use' }> => step.type === 'use');
   const counterStep = use && declared.find(step => step.id === use.counter);
   const counter = counterStep && await counterView(ctx, source, counterStep);
-  const blocker = condition.ok ? await ruleBlocker(ctx, source, rule, event) : `Unavailable: ${condition.diagnostic.message}`;
+  const availability = condition.ok ? await ruleAvailability(ctx, source, rule, event) : `Unavailable: ${condition.diagnostic.message}`;
+  // Task I4b: a rule with no die to pick or edit on this roll is not offered, as v1 hides such dice triggers.
+  if (availability === NOTHING_TO_EDIT) return undefined;
+  const blocker = availability;
   const activation = trigger.activation;
   const optionNote = rule.texts?.optionNote ? formatText(rule.texts.optionNote, vars)
     : activation === 'required' ? 'required' : activation === 'automatic' ? 'applied automatically' : '';
@@ -1043,14 +1059,23 @@ export function needsCommit(request: V2CommitRequest): boolean {
 
 /** Roll contributions of before-roll operations: one per `rollModifier`, labelled like v1 applied options. */
 export function rollModifierParts(view: Pick<RollRuleView, 'source' | 'rule'>, operations: readonly Operation[], labels: SurfaceLabels):
-  { label: string; expression: string }[] {
+  { label: string; expression: string; notes?: { label: string; impact: string }[] }[] {
   const label = ruleAppliedLabel(view, labels);
   return operations.flatMap(op => {
     if (op.type !== 'rollModifier') return [];
     const value = number(op.value);
     const dice = diceText(op.dice);
-    return [{ label, expression: `${value ?? 0}${dice ?? ''}` }];
+    return [{ label, expression: `${value ?? 0}${dice ?? ''}`, ...diceResourceNotes(op.diceResource) }];
   });
+}
+
+/**
+ * Task I4b: v1's "Dice resource" note naming the pool a contribution's dice belong to (`rollModifier.diceResource`). The host keeps
+ * it on the breakdown entry, where after-roll rules read it as `event.roll.dice[].resource` and v1's readers find it too.
+ */
+export const DICE_RESOURCE_NOTE = 'Dice resource';
+export function diceResourceNotes(pool: JsonValue | undefined): { notes?: { label: string; impact: string }[] } {
+  return typeof pool === 'string' && pool ? { notes: [{ label: DICE_RESOURCE_NOTE, impact: pool }] } : {};
 }
 
 /** Label of a selected roll rule's contributions: `texts.applied`, otherwise the generated source label. */
@@ -1102,6 +1127,8 @@ export interface OutgoingDamageSetting {
   matchingDice?: boolean;
   /** `proficiency` applies only while the damage roll is a critical hit (task F4); the roll owner filters it. */
   critical?: boolean;
+  /** Task I4b: the option rerolls damage dice below a value its staged run evaluates (`V2RollStage.rerollBelow`). */
+  rerollBelow?: boolean;
   /** Index of the damage die the roll dialog's control selected (set by the roll owner, not by the rule). */
   maximize?: number;
   /** The option's source instance key and rule ID (set by the roll owner), which the host reads the setting from (task R2). */
@@ -1126,7 +1153,8 @@ export function outgoingDamageSettings(rule: Rule, label: string): OutgoingDamag
     ...step.magic !== undefined && { magic: step.magic }, ...step.maximizeDie !== undefined && { maximizeDie: step.maximizeDie },
     ...step.combo !== undefined && { combo: step.combo }, ...step.matchingDice !== undefined && { matchingDice: step.matchingDice },
     ...step.critical !== undefined && { critical: step.critical },
-    ...step.minimumProficiency !== undefined && { minimumProficiency: step.minimumProficiency } };
+    ...step.minimumProficiency !== undefined && { minimumProficiency: step.minimumProficiency },
+    ...step.rerollBelow !== undefined && { rerollBelow: true } };
 }
 
 const cannotApply = (label: string, what: string) =>

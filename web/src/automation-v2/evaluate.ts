@@ -15,9 +15,11 @@ export class EvaluationError extends Error {
 
 /**
  * One die of a roll. `option` (task G2e) is the `option:` roll tag of the roll option whose contribution rolled the die (the roll
- * owner writes it into the posted roll's breakdown entry), `""` for every other die.
+ * owner writes it into the posted roll's breakdown entry), `""` for every other die. `resource` (task I4b) is the pool whose dice
+ * a contribution rolled (`rollModifier.diceResource`, v1's "Dice resource" note on the breakdown entry), `""` otherwise. Expressions
+ * also read `index`, the die's position in its roll's `dice` (task I4b, `selectDice`); it is not part of the roll data.
  */
-export interface RollDie { face: number; sides: number; kept: boolean; source: string; pool: string; option?: string }
+export interface RollDie { face: number; sides: number; kept: boolean; source: string; pool: string; option?: string; resource?: string }
 /**
  * The before-roll context exposed as `event.roll`. Identity fields are producer-supplied: `weaponName`/`weaponRange`
  * describe the selected weapon after any profile, `ownWeapon` marks one of the actor's own active weapons,
@@ -199,8 +201,10 @@ export function rollContextRecord(roll: RollContextData): RuntimeRecord {
     damageSource: roll.damageSource, spellCard: roll.spellCard, spellDomain: roll.spellDomain, attackOutcome: roll.attackOutcome });
 }
 
-export function dieRecord(die: RollDie): RuntimeRecord {
-  return record({ face: die.face, sides: die.sides, kept: die.kept, source: die.source, pool: die.pool, option: die.option ?? '' });
+/** A die as expressions see it; `index` is its position in its roll's `dice`. */
+export function dieRecord(die: RollDie, index: number): RuntimeRecord {
+  return record({ face: die.face, sides: die.sides, kept: die.kept, source: die.source, pool: die.pool, option: die.option ?? '',
+    resource: die.resource ?? '', index });
 }
 
 export function rollRecord(roll: RollData): RuntimeRecord {
@@ -587,8 +591,10 @@ export function checkRollData(roll: unknown, where: string): RollData {
     if (typeof d.kept !== 'boolean' || typeof d.source !== 'string' || typeof d.pool !== 'string')
       fail(`dice[${i}] requires boolean kept and string source/pool`);
     if (d.option !== undefined && typeof d.option !== 'string') fail(`dice[${i}].option must be a string`);
+    if (d.resource !== undefined && typeof d.resource !== 'string') fail(`dice[${i}].resource must be a string`);
     return { face: d.face as number, sides: d.sides as number, kept: d.kept as boolean, source: d.source as string, pool: d.pool as string,
-      ...typeof d.option === 'string' && d.option && { option: d.option } };
+      ...typeof d.option === 'string' && d.option && { option: d.option },
+      ...typeof d.resource === 'string' && d.resource && { resource: d.resource } };
   });
   if (data.faces !== undefined && (!Array.isArray(data.faces) || data.faces.length > MAX_RUNTIME_ITEMS
       || data.faces.some(face => typeof face !== 'number' || !Number.isFinite(face))))

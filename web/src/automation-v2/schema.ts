@@ -305,7 +305,12 @@ export type Step =
   | { type: 'rollDifficulty'; value: NumberValue }
   /** The roll uses this trait (a trait name) instead of the trait it names: its contribution and trait-keyed modifiers follow. */
   | { type: 'rollTrait'; trait: Value }
-  | { type: 'rollModifier'; value?: NumberValue; dice?: Dice }
+  | { type: 'rollModifier'; value?: NumberValue; dice?: Dice;
+      /**
+       * Task I4b: the ID of a pool whose dice these are (v1 `diceResource`). The roll owner marks the contribution with v1's
+       * "Dice resource" note, and after-roll rules of any source read its dice as `event.roll.dice[].resource`.
+       */
+      diceResource?: string }
   | { type: 'outgoingDamage'; proficiency?: number; damageDie?: number; multiplier?: 2; magic?: boolean; maximizeDie?: boolean;
       combo?: true; matchingDice?: true; linkedDamage?: NumberValue;
       /** Task F4: `proficiency` applies only to a critical damage roll (the damage dialog's critical hit is set). */
@@ -314,7 +319,12 @@ export type Step =
        * Task H1: the lowest Proficiency the damage roll scales by while this option is selected: 0 counts the character's
        * unfloored Proficiency (never below 0) instead of the sheet's floor of 1 (v1 Deathrun's `deathrunProficiency`).
        */
-      minimumProficiency?: 0 }
+      minimumProficiency?: 0;
+      /**
+       * Task I4b (v1 `rerollBelow`): a weapon damage roll carries the largest selected value as `damageRules.rerollBelow`, and the
+       * host rerolls every damage die below it once while it rolls. Evaluated when the option is staged, like `linkedDamage`.
+       */
+      rerollBelow?: NumberValue }
   /**
    * Task F4: a bonus on the claimed roll reward (the Hope, and on a critical the Stress, the player claims from a successful roll
    * with Hope). Only in a roll-reward rule (`isRollRewardRule`): it is folded into the roll's one reward claim, never run as a trigger.
@@ -329,7 +339,12 @@ export type Step =
   | { type: 'dualityDice'; operation: typeof DUALITY_OPERATIONS[number]; die?: 'hope' | 'fear' | 'duality';
       size?: number; value?: NumberValue; withAdvantage?: boolean; withDisadvantage?: boolean }
   | { type: 'editDice'; roll: Expression; operation: 'reroll' | 'double' | 'set' | 'remove';
-      where: BooleanValue; value?: NumberValue; as?: string }
+      where: BooleanValue; value?: NumberValue; as?: string;
+      /**
+       * Task I4b: a posted-roll edit may also select Combo Strike dice and subtracted dice (v1's luck charm rerolls any die). The
+       * Hope and Fear dice stay with `dualityDice`.
+       */
+      anyPool?: true }
   /**
    * Task H1 (multi-target dice): after a roll, the player picks `count` of the event roll's kept dice that `where` selects, and
    * the host posts the roll again as a new roll without them (no new faces; `label` replaces the roll's label, `consequence` is
@@ -338,6 +353,12 @@ export type Step =
    */
   | { type: 'repostRoll'; where: BooleanValue; count: number; prompt: string; label?: string; consequence?: string;
       unavailable?: string; as?: string }
+  /**
+   * Task I4b: the player picks dice of `roll` (those for which `where` holds, `die` in scope) in a dice picker that shows each die's
+   * size, face and discarded state. Binds the chosen positions in `roll.dice` (`die.index`), ascending.
+   */
+  | { type: 'selectDice'; prompt: string; roll: Expression; where?: BooleanValue; min: NumberValue; max: NumberValue;
+      maxLimit?: number; as: string }
   | { type: 'damageRoll'; dice: Dice; proficiency?: boolean; damageType?: string; as?: string }
   | { type: 'damageRules'; extraDice?: NumberValue; dropLowest?: NumberValue; maximumOnes?: boolean;
       proficiencyOnly?: boolean; onesAs?: number; onesBonus?: number; explode?: 'once' | 'repeat';

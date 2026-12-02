@@ -948,11 +948,12 @@ class Validator {
           if (step.combo !== undefined && step.combo !== true) reject(`${at}/combo`, 'value', 'combo must be true when present');
           if (step.matchingDice !== undefined && step.matchingDice !== true) reject(`${at}/matchingDice`, 'value', 'matchingDice must be true when present');
           if (step.linkedDamage !== undefined) this.value(step.linkedDamage, `${at}/linkedDamage`, context, 'number');
+          if (step.rerollBelow !== undefined) this.value(step.rerollBelow, `${at}/rerollBelow`, context, 'number');
           if (step.critical !== undefined && (step.critical !== true || step.proficiency === undefined))
             reject(`${at}/critical`, 'value', 'critical must be true and requires proficiency');
           if (step.proficiency === undefined && step.damageDie === undefined && step.multiplier === undefined && step.magic === undefined
               && step.maximizeDie === undefined && step.combo === undefined && step.matchingDice === undefined && step.linkedDamage === undefined
-              && step.minimumProficiency === undefined)
+              && step.minimumProficiency === undefined && step.rerollBelow === undefined)
             reject(at, 'value', 'outgoingDamage requires at least one setting');
           break;
         }
@@ -1049,8 +1050,17 @@ class Validator {
         case 'rollModifier':
           if (step.value !== undefined) this.value(step.value, `${at}/value`, context, 'number');
           if (step.dice) this.dice(step.dice, `${at}/dice`, context);
+          // Task I4b: dice of a pool are marked on the roll the rule's options build, so only before a roll and only with dice.
+          if (step.diceResource !== undefined && (context.trigger?.type !== 'roll' || context.trigger.phase !== 'before' || !step.dice))
+            reject(`${at}/diceResource`, 'context', 'diceResource marks the dice a before-roll rule adds to the roll');
           break;
         case 'rollOutcome': break;
+        case 'selectDice': {
+          this.value(step.roll, `${at}/roll`, context, 'roll');
+          if (step.where !== undefined) this.value(step.where, `${at}/where`, { ...context, scope: { ...context.scope, die: ROLL_DIE } }, 'boolean');
+          output = { array: 'number', maxItems: this.bounds(step, at, context, 1000, 'Dice maximum must be at least the minimum') };
+          break;
+        }
         case 'editDice':
           this.value(step.roll, `${at}/roll`, context, 'roll');
           this.value(step.where, `${at}/where`, { ...context, scope: { ...context.scope, die: ROLL_DIE } }, 'boolean');

@@ -151,6 +151,12 @@ type Answer<T> = T | typeof CANCELLED | Promise<T | typeof CANCELLED>;
 export interface ChoiceRequest { prompt: string; options: { id: string; label: string }[]; min: number; max: number; binding?: string }
 export interface TargetRequest { prompt: string; candidates: { id: string; name: string }[]; min: number; max: number }
 export interface EntityRequest { prompt: string; candidates: { id: string; kind: string; name: string }[]; min: number; max: number }
+/**
+ * A dice picker (task I4b, `selectDice`): the selectable dice of a roll, each with its position in the roll's `dice` (`index`), its
+ * size, face, whether it counts toward the total (`kept`) and the breakdown entry it belongs to (`source`). Answered with indexes.
+ */
+export interface DiceRequest { prompt: string; dice: { index: number; sides: number; face: number; kept: boolean; source: string }[];
+  min: number; max: number }
 export interface AmountRequest { prompt: string; min: number; max: number; binding?: string;
   /** Label of the dialog's confirming button; the default is "Continue". */
   submit?: string;
@@ -208,6 +214,8 @@ export interface Interactions {
   choose?(request: ChoiceRequest): Answer<readonly string[]>;
   selectTargets?(request: TargetRequest): Answer<readonly string[]>;
   selectEntities?(request: EntityRequest): Answer<readonly string[]>;
+  /** Task I4b: the indexes of the dice the player picked. */
+  selectDice?(request: DiceRequest): Answer<readonly number[]>;
   requestAmount?(request: AmountRequest): Answer<number>;
   /** Returns the completed roll as documented roll data (validated before use). Options run inside the roll join through `nested`. */
   requestRoll?(request: RollRequest, nested?: NestedRuns): Answer<unknown>;
@@ -857,6 +865,7 @@ class Execution {
       case 'choose': return this.choose(frame, step, path);
       case 'selectTargets': return this.selectTargets(frame, step, path);
       case 'selectEntities': return this.selectEntities(frame, step, path);
+      case 'selectDice': return this.selectDice(frame, step, path);
       case 'let': return this.value(frame, step.value, `${path}/value`);
       case 'branch': {
         const condition = this.boolean(frame, step.condition, `${path}/condition`);
@@ -914,9 +923,11 @@ class Execution {
         if (frame.depth !== 1 || this.operations.some(operation => operation.type === 'outgoingDamage' && operation.source === source))
           this.fail(frame, path, 'value', 'One outgoingDamage step is allowed directly in a before-roll rule');
         {
-          const { linkedDamage, ...settings } = step;
+          const { linkedDamage, rerollBelow, ...settings } = step;
           this.emit({ ...structuredClone(settings) as unknown as Operation, source,
-            ...linkedDamage !== undefined && { linkedDamage: this.number(frame, linkedDamage, `${path}/linkedDamage`) } });
+            ...linkedDamage !== undefined && { linkedDamage: this.number(frame, linkedDamage, `${path}/linkedDamage`) },
+            // Task I4b: the damage dice below this value are rerolled once by the host (`damageRules.rerollBelow`).
+            ...rerollBelow !== undefined && { rerollBelow: this.integer(frame, rerollBelow, `${path}/rerollBelow`, 0, MAX_SIDES) } });
         }
         break;
       case 'experienceRefund': {
@@ -932,7 +943,9 @@ class Execution {
         this.evaluationState = frame.trigger?.type === 'roll' && frame.trigger.phase === 'before' ? this.ctx.rollSnapshot : undefined;
         try {
           this.emit({ type: 'rollModifier', source, ...number('value', step.value),
-            ...step.dice && { dice: dice(step.dice, `${path}/dice`) } });
+            ...step.dice && { dice: dice(step.dice, `${path}/dice`) },
+            // Task I4b: the roll owner marks the contribution's dice as dice of this pool.
+            ...step.diceResource !== undefined && { diceResource: step.diceResource } });
         } finally { this.evaluationState = undefined; }
         break;
       }
@@ -1223,15 +1236,17 @@ class Execution {
     const dice: number[] = [];
     const values: number[] = [];
     roll.data.dice.forEach((die, i) => {
-      const scoped = child(frame, { die: dieRecord(die) });
+      const scoped = child(frame, { die: dieRecord(die, i) });
       scoped.depth = frame.depth;
       if (!this.boolean(scoped, step.where, `${path}/where`)) return;
       if (die.pool === 'hope' || die.pool === 'fear')
         this.fail(frame, `${path}/where`, 'dice', `Die ${i} is the ${die.pool === 'hope' ? 'Hope' : 'Fear'} die; edit Duality dice with dualityDice`);
-      // The host edits only the dice v1 lets a player pick: no Combo Strike dice and no subtracted (disadvantage) dice.
-      if (die.pool === 'combo') this.fail(frame, `${path}/where`, 'dice', 'Combo Dice cannot be modified.');
-      if (die.pool === 'subtracted') this.fail(frame, `${path}/where`, 'dice', `Die ${i} is subtracted from the roll and cannot be edited`);
-      // Task H1: a die a feature maximized has no rolled face to edit.
+      // The host edits only the dice v1 lets a player pick: no Combo Strike dice and no subtracted (disadvantage) dice, unless
+      // the edit may change any die (`anyPool`, task I4b: v1's luck charm).
+      if (die.pool === 'combo' && !step.anyPool) this.fail(frame, `${path}/where`, 'dice', 'Combo Dice cannot be modified.');
+      if (die.pool === 'subtracted' && !step.anyPool)
+        this.fail(frame, `${path}/where`, 'dice', `Die ${i} is subtracted from the roll and cannot be edited`);
+      // Task H1: a die a feature maximized has no rolled face to edit (not even with anyPool).
       if (die.pool === 'maximized') this.fail(frame, `${path}/where`, 'dice', `Die ${i} was maximized instead of rolled and cannot be edited`);
       dice.push(i);
       if (step.operation === 'set') {
@@ -1239,12 +1254,13 @@ class Execution {
         values.push(this.integer(scoped, step.value, `${path}/value`, 1, die.sides));
       }
     });
-    if (!dice.length) this.fail(frame, `${path}/where`, 'dice', 'No die of the posted roll matches this edit');
+    // Code `nodice` (task I4b): an after-roll rule with nothing to edit is left off the chat card, as v1 hides its dice triggers then.
+    if (!dice.length) this.fail(frame, `${path}/where`, 'nodice', 'No die of the posted roll matches this edit');
     // v1 doubles exactly one damage die; the host does the same.
     if (step.operation === 'double' && dice.length !== 1)
       this.fail(frame, `${path}/where`, 'dice', `Doubling edits exactly one die of the posted roll; this edit selects ${dice.length}`);
     this.emit({ type: 'editDice', source: frame.source.key, from: roll.id, operation: step.operation, dice,
-      ...step.operation === 'set' && { values } });
+      ...step.operation === 'set' && { values }, ...step.anyPool && { anyPool: true } });
     return undefined;
   }
 
@@ -1262,7 +1278,7 @@ class Execution {
     if (roll.data.hasDuality) this.fail(frame, path, 'unsupported', 'A roll with Duality dice cannot be posted again without some of its dice');
     const eligible: number[] = [];
     roll.data.dice.forEach((die, i) => {
-      const scoped = child(frame, { die: dieRecord(die) });
+      const scoped = child(frame, { die: dieRecord(die, i) });
       scoped.depth = frame.depth;
       if (!this.boolean(scoped, step.where, `${path}/where`)) return;
       // Only dice that count toward the total and that v1 lets a player pick: no Combo Strike or subtracted dice.
@@ -1289,7 +1305,7 @@ class Execution {
       return this.postedEdit(frame, step, path, roll);
     const before = roll.data;
     const dice = before.dice.map((die, i) => {
-      const scoped = child(frame, { die: dieRecord(die) });
+      const scoped = child(frame, { die: dieRecord(die, i) });
       scoped.depth = frame.depth;
       if (!this.boolean(scoped, step.where, `${path}/where`)) return die;
       if (die.pool === 'hope' || die.pool === 'fear')
@@ -1461,6 +1477,39 @@ class Execution {
       candidates: candidates.map(entity => ({ id: entity.id, kind: entity.kind, name: entity.name })), min, max: limit }));
     return Object.freeze(this.selection(frame, answer, candidates.map(entity => entity.id), min, limit, path)
       .map(id => new EntityRef(frame.source.key, id)));
+  }
+
+  /**
+   * Task I4b: the player picks dice of a roll in a dice picker; binds their positions in the roll's `dice`, ascending. Too few
+   * selectable dice fail the run with code `nodice` before anything is asked, so an after-roll rule with no die to pick is left
+   * off the chat card, as v1 hides its dice triggers then.
+   */
+  private async selectDice(frame: Frame, step: Extract<Step, { type: 'selectDice' }>, path: string): Promise<RuntimeValue> {
+    const roll = this.value(frame, step.roll, `${path}/roll`, 'roll') as RollRef;
+    const dice: DiceRequest['dice'] = [];
+    roll.data.dice.forEach((die, i) => {
+      if (step.where !== undefined) {
+        const scoped = child(frame, { die: dieRecord(die, i) });
+        scoped.depth = frame.depth;
+        if (!this.boolean(scoped, step.where, `${path}/where`)) return;
+      }
+      dice.push({ index: i, sides: die.sides, face: die.face, kept: die.kept, source: die.source });
+    });
+    const { min, max } = this.bounds(frame, step, path);
+    if (dice.length < min)
+      this.fail(frame, path, 'nodice', `At least ${min} ${min === 1 ? 'die is' : 'dice are'} required, but only ${dice.length} can be selected`);
+    const limit = Math.min(max, dice.length);
+    if (limit === 0) return Object.freeze([]);
+    const answer = await this.answer(path, this.provider(frame, 'selectDice', path)({ prompt: step.prompt, dice, min, max: limit }));
+    if (!Array.isArray(answer) || answer.some(index => typeof index !== 'number'))
+      this.fail(frame, path, 'interaction', 'The selection must be a list of die indexes');
+    const chosen = answer as number[];
+    if (new Set(chosen).size !== chosen.length) this.fail(frame, path, 'interaction', 'The selection contains duplicates');
+    const unknown = chosen.find(index => !dice.some(die => die.index === index));
+    if (unknown !== undefined) this.fail(frame, path, 'interaction', `Die ${unknown} cannot be selected`);
+    if (chosen.length < min || chosen.length > limit)
+      this.fail(frame, path, 'interaction', `Select ${min === limit ? min : `${min} to ${limit}`}, got ${chosen.length}`);
+    return Object.freeze([...chosen].sort((a, b) => a - b));
   }
 
   private async requestAmount(frame: Frame, step: Extract<Step, { type: 'requestAmount' }>, path: string): Promise<number> {

@@ -2860,6 +2860,117 @@
      ]
     }
    },
+   "sorcerer-primal-origin-foundation": {
+    "/features/name=Manipulate Magic/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Manipulate Magic",
+       "texts": {
+        "button": "Manipulate Magic",
+        "chatButton": "Manipulate Magic",
+        "roll": "Manipulate Magic"
+       },
+       "cost": {
+        "stress": 1
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "action",
+       "label": "Manipulate Magic",
+       "texts": {
+        "chatButton": "Manipulate Magic"
+       },
+       "on": "action",
+       "magicAction": true,
+       "cost": {
+        "stress": 1
+       },
+       "choices": [
+        {
+         "id": "reach",
+         "label": "Extend reach by one range"
+        },
+        {
+         "id": "bonus",
+         "label": "+2 to this roll",
+         "addDice": "2"
+        },
+        {
+         "id": "target",
+         "label": "Hit an additional target within range"
+        }
+       ]
+      },
+      {
+       "id": "damage",
+       "label": "Manipulate Magic: double a die",
+       "texts": {
+        "chatButton": "Manipulate Magic: double a die"
+       },
+       "on": "damage",
+       "magicOnly": true,
+       "cost": {
+        "stress": 1
+       },
+       "damageDice": "double"
+      }
+     ]
+    }
+   },
+   "warlock-pact-of-the-wrathful-mastery": {
+    "/features/name=Fearsome Attack/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Reroll damage dice",
+       "texts": {
+        "button": "Reroll damage dice",
+        "chatButton": "Reroll damage dice",
+        "roll": "Reroll damage dice"
+       },
+       "cost": {
+        "favor": 1
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "reroll",
+       "label": "Fearsome Attack",
+       "texts": {
+        "chatButton": "Fearsome Attack"
+       },
+       "on": "damage",
+       "damageDice": "reroll",
+       "repeatable": true,
+       "cost": {
+        "favor": 1
+       }
+      }
+     ]
+    },
+    "/features/name=Otherworldly Ire/automation": {
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Otherworldly Ire",
+       "texts": {
+        "button": "Otherworldly Ire",
+        "chatButton": "Otherworldly Ire",
+        "roll": "Otherworldly Ire"
+       },
+       "patronDice": "ire"
+      }
+     ]
+    }
+   },
    "warrior-call-of-the-brave-foundation": {
     "/features/name=Courage/automation": {
      "rollTriggers": [
@@ -2935,6 +3046,41 @@
         "option": "Hope die becomes a d20"
        },
        "description": "Only while you have 2 or fewer Hit Points unmarked."
+      }
+     ]
+    }
+   },
+   "warrior-call-of-the-slayer-specialization": {
+    "/features/name=Weapon Specialist/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "rollOptions": [
+      {
+       "id": "secondary",
+       "label": "Add a secondary weapon die (successful attack)",
+       "roll": "damage",
+       "secondaryWeaponDie": true,
+       "cost": {
+        "hope": 1
+       },
+       "usesSource": false,
+       "description": "After a successful attack with a secondary weapon equipped.",
+       "texts": {
+        "option": "Add a secondary weapon damage die"
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "reroll",
+       "label": "Reroll Slayer Dice showing 1",
+       "texts": {
+        "chatButton": "Reroll Slayer Dice showing 1"
+       },
+       "on": "any",
+       "rerollResourceDice": "slayer-dice"
       }
      ]
     }
@@ -5173,6 +5319,46 @@
           "kind": "buff",
           "until": "manual",
           "text": "Breathe normally for an hour while holding the root in your mouth, but you can’t speak or cast spells."
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "foraged-charm": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Prepare luck charm",
+       "texts": {
+        "button": "Prepare luck charm",
+        "chatButton": "Prepare luck charm",
+        "roll": "Prepare luck charm",
+        "reportTitle": "{source} - Prepare luck charm"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Foraged Luck Charm",
+          "kind": "buff",
+          "until": "manual",
+          "text": "Reroll one die from a chat result.",
+          "rollTriggers": [
+           {
+            "id": "reroll",
+            "label": "Use foraged luck charm: reroll a die",
+            "texts": {
+             "chatButton": "Use foraged luck charm: reroll a die"
+            },
+            "on": "any",
+            "rerollAnyDie": true,
+            "damageDice": "reroll",
+            "endEffect": "Foraged Luck Charm"
+           }
+          ]
          }
         }
        ]
@@ -11895,6 +12081,20 @@
         "roll": "Night Terror"
        },
        "specialAction": "nightTerror"
+      }
+     ]
+    }
+   },
+   "not-good-enough": {
+    "/automation": {
+     "conditionalRollTriggers": [
+      {
+       "id": "reroll",
+       "label": "Not Good Enough: reroll 1s and 2s",
+       "on": "damage",
+       "damageDice": "reroll",
+       "damageDiceBelow": 3,
+       "repeatable": true
       }
      ]
     }

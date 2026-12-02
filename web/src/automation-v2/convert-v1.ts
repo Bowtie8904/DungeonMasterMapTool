@@ -1552,6 +1552,8 @@ class SourceConverter {
         'proficiency', 'damageDie', 'multiplier', 'magicDamage', 'maximizeDie', 'secondaryWeaponDie', 'hopeDice',
         'linkedDamageTrait', 'linkedDamageMultiplier', 'allResourceDice', 'combo', 'resourceRoll', 'sendRoll', 'check',
         'keepItem', 'effect', 'matchingDice', 'requiresRollOutcome', 'hostOwned', 'expendOn', 'extraHopeDie', 'damage', 'endEffect',
+        // Task I4b: dice of a pool (rollModifier.diceResource) and damage dice rerolled below a value (outgoingDamage.rerollBelow).
+        'diceResource', 'rerollBelow', 'rerollBelowProficiency',
         // Task G3a: read by the enclosing effect's lifecycle (`ends[].unlessOption`); the option itself is unchanged.
         ...this.effectContext ? ['preserveEffect'] : []]
         : ['timing', 'chatOnly', 'magicOnly', 'hopeDice', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
@@ -1566,7 +1568,9 @@ class SourceConverter {
           // Task G3b2: chat benefits and their invitation fields.
           'chatBenefits', 'allowSourceOwner', 'chatBenefitLimit', 'excludeSourceActor',
           // Task I2: the Warlock's Favor spending after a roll.
-          'spendFavor'];
+          'spendFavor',
+          // Task I4b: picked dice of the posted roll (selectDice + editDice) and a pool's dice showing 1 (RollDie.resource).
+          'damageDice', 'damageDiceBelow', 'rerollAnyDie', 'rerollResourceDice'];
     // A host-owned action's sendRoll is rolled by v1's host instead of the sheet (task G2c, `hostSendRoll`).
     const hostSent = kind === 'action' && isObject(value) && value.hostOwned === true && value.actionRoll === undefined;
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
@@ -1667,6 +1671,8 @@ class SourceConverter {
     else if (effectOption?.note) rule.texts = { ...rule.texts, optionNote: effectOption.note };
     // v1's chat card asks for a roll trigger's choice and amounts before the host pays anything.
     const chosen = kind === 'trigger' ? this.triggerInputs(input, path, rule) : undefined;
+    // Task I4b: dice the player picks on the chat card before anything is paid, and the edits of the posted roll made after it.
+    const dicePicked = kind === 'trigger' ? this.triggerDice(input, path, rule, gates) : [];
     const selectedAmount = kind === 'action' && input.selectAmount !== undefined;
     if (selectedAmount) {
       const selection = object(input.selectAmount, `${path}/selectAmount`, ['resource', 'label', 'min']);
@@ -1834,7 +1840,9 @@ class SourceConverter {
               && input.input === undefined && input.value !== undefined
             ? { value: formula(`(${expression(this.amount(input.value, `${path}/value`))}) * results.quantity`) } : {}),
           ...(selectedDice && input.dieSizes === undefined ? { dice: this.quantityDice(selectedDice, 'quantity') } : {}),
-        } : {}) });
+        } : {}),
+        // v1 writes a "Dice resource" note naming the pool on the option's contribution (task I4b).
+        ...(input.diceResource !== undefined ? { diceResource: this.diceResource(input.diceResource, `${path}/diceResource`, !!selectedDice) } : {}) });
       if (poolRequire) rule.steps.push(poolRequire);
       if (input.allResourceDice !== undefined && input.required !== undefined && flag(input.required, `${path}/required`))
         reject(`${path}/required`, 'v1-unsupported', 'v1 keeps a required row ticked and blocks the whole roll while the pool is empty; v2 leaves a blocked row out of the roll. Remove required');
@@ -1842,8 +1850,20 @@ class SourceConverter {
         reject(`${path}/linkedDamageMultiplier`, 'v1-ambiguous', 'v1 reads linkedDamageMultiplier only beside linkedDamageTrait; remove it');
       if (input.proficiency !== undefined || input.damageDie !== undefined || input.multiplier !== undefined
           || input.magicDamage !== undefined || input.maximizeDie !== undefined || input.combo !== undefined || input.matchingDice !== undefined
-          || input.linkedDamageTrait !== undefined) {
+          || input.linkedDamageTrait !== undefined || input.rerollBelow !== undefined || input.rerollBelowProficiency !== undefined) {
         const step: Extract<Step, { type: 'outgoingDamage' }> = { type: 'outgoingDamage' };
+        // Task I4b: v1 sends the largest selected value as damageRules.rerollBelow with a weapon damage request: the character's
+        // Proficiency at the send for rerollBelowProficiency, else rerollBelow (a falsy value sends nothing).
+        const belowProficiency = input.rerollBelowProficiency !== undefined && flag(input.rerollBelowProficiency, `${path}/rerollBelowProficiency`);
+        if (belowProficiency && input.rerollBelow !== undefined)
+          reject(`${path}/rerollBelow`, 'v1-ambiguous', 'v1 rerolls below Proficiency and ignores rerollBelow beside rerollBelowProficiency; remove one of them');
+        if (belowProficiency) step.rerollBelow = formula('actor.stats.proficiency');
+        else if (input.rerollBelow !== undefined) {
+          const below = numeric(input.rerollBelow, `${path}/rerollBelow`);
+          if (!Number.isInteger(below) || below < 0 || below > 1000)
+            reject(`${path}/rerollBelow`, 'v1-bounds', 'rerollBelow must be a whole number from 0 to 1000');
+          if (below > 0) step.rerollBelow = below;
+        }
         if (input.proficiency !== undefined) {
           const value = numeric(input.proficiency, `${path}/proficiency`);
           if (!Number.isInteger(value) || value < 1 || value > 100)
@@ -1985,6 +2005,7 @@ class SourceConverter {
         value: report.amount === undefined ? 0 : this.amount(report.amount, `${path}/report/amount`, true) });
     }
     if (posted) rule.steps.push(...posted.dice);
+    rule.steps.push(...dicePicked);
     // v1's host replaces a trigger's addDice by the selected amount (addToRoll) or by the chosen benefit's own addDice.
     if (chosen?.amount?.addToRoll) rule.steps.push({ type: 'rollModifier', value: formula('results.amount') });
     else if (input.addDice !== undefined && !chosen?.choices) rule.steps.push(this.addDice(input.addDice, `${path}/addDice`));
@@ -3251,6 +3272,86 @@ class SourceConverter {
     } else if (advantage || disadvantage)
       reject(`${path}/${advantage ? 'advantage' : 'disadvantage'}`, 'v1-ambiguous', 'v1 reads this only beside reroll "duality"; remove it');
     return { leading, dice, ...repeat && { repeat } };
+  }
+
+  /**
+   * Task I4b: a pool ID that v1 writes as the "Dice resource" note of an option's contribution (`rollModifier.diceResource`). v1's
+   * readers find the pool's dice by that note, so an option without dice marks nothing.
+   */
+  private diceResource(value: unknown, path: string, dice: boolean): string {
+    const pool = identifier(value, path);
+    if (!dice) reject(path, 'v1-ambiguous', 'v1 marks the dice of the option\'s contribution, and this option rolls none; remove diceResource');
+    return pool;
+  }
+
+  /**
+   * Task I4b: roll triggers that change picked dice of the posted roll, or a pool's dice showing 1.
+   *
+   * - v1 `damageDice` (`reroll` or `double`): the chat card opens a dialog of the roll's damage dice (positive, not Combo Strike
+   *   dice; `damageDiceBelow` keeps only faces above 0 and below N and hides the trigger while none qualifies) before the host pays;
+   *   the player picks any number to reroll or exactly one to double, and the host edits them. This becomes a leading `require`
+   *   (v1's host refuses any roll but a damage roll), a `selectDice` step before the spends, and an `editDice` of the picked
+   *   indexes after them. A selection with no die is not offered (`nodice`).
+   * - v1 `rerollAnyDie` (beside `damageDice: reroll`): exactly one die of any roll, Hope, Fear, Combo and subtracted dice included,
+   *   rerolled keeping the new face. A picked Hope or Fear die is rerolled by `dualityDice reroll`, any other die by an `anyPool`
+   *   edit.
+   * - v1 `rerollResourceDice`: on an attack or damage roll, v1's host rerolls every die of the pool's contributions showing 1
+   *   (`WarriorAutomation.rerollOnes`); the chat card hides the trigger while none does. An `editDice` of the dice whose
+   *   `resource` is the pool and whose face is 1, which is not offered while no die matches.
+   */
+  private triggerDice(input: LegacyObject, path: string, rule: Rule, gates: string[]): Step[] {
+    const after: Step[] = [];
+    const roll = formula('event.roll');
+    if (input.rerollResourceDice !== undefined) {
+      const pool = identifier(input.rerollResourceDice, `${path}/rerollResourceDice`);
+      gates.push('contains(event.roll.tags, "attack") || contains(event.roll.tags, "damage")');
+      after.push({ type: 'editDice', roll, operation: 'reroll', where: formula(`die.resource == ${JSON.stringify(pool)} && die.face == 1`) });
+    }
+    const anyDie = input.rerollAnyDie !== undefined && flag(input.rerollAnyDie, `${path}/rerollAnyDie`);
+    if (input.damageDice === undefined) {
+      for (const field of ['rerollAnyDie', 'damageDiceBelow'] as const)
+        if (input[field] !== undefined) reject(`${path}/${field}`, 'v1-ambiguous', `v1 reads ${field} only beside damageDice; remove it`);
+      return after;
+    }
+    if (input.rerollResourceDice !== undefined)
+      reject(`${path}/damageDice`, 'v1-ambiguous', 'v1 edits the picked dice and then rerolls the pool\'s ones on the edited roll; use separate triggers');
+    if (input.choices !== undefined)
+      reject(`${path}/choices`, 'v1-ambiguous', 'v1\'s chat card shows the dice dialog and ignores choices beside damageDice; remove one of them');
+    const operation = oneOf(input.damageDice, ['reroll', 'double'], `${path}/damageDice`);
+    if (anyDie && operation !== 'reroll')
+      reject(`${path}/rerollAnyDie`, 'v1-ambiguous', 'v1 rerolls the one die of rerollAnyDie only with damageDice "reroll"');
+    let below: number | undefined;
+    if (input.damageDiceBelow !== undefined) {
+      below = numeric(input.damageDiceBelow, `${path}/damageDiceBelow`);
+      if (!Number.isInteger(below) || below < 2 || below > 1000)
+        reject(`${path}/damageDiceBelow`, 'v1-bounds', 'damageDiceBelow must be a whole number from 2 to 1000');
+      if (anyDie) reject(`${path}/damageDiceBelow`, 'v1-ambiguous', 'v1 filters the luck charm\'s dice by damageDiceBelow inconsistently; remove one of them');
+    }
+    // v1's host refuses every roll but a damage roll ("Select dice from a damage roll."); the luck charm takes any roll.
+    if (!anyDie) rule.steps.push({ type: 'require', when: formula('contains(event.roll.tags, "damage") && !event.roll.hasDuality'),
+      unavailable: 'Select dice from a damage roll.' });
+    // A die a feature maximized (task H1, pool `maximized`) has no rolled face: v1 never offers it, and no edit can change it.
+    const where = formula(anyDie ? 'die.pool != "maximized"' : ['die.pool != "combo" && die.pool != "subtracted" && die.pool != "maximized"',
+      ...below === undefined ? [] : [`die.face > 0 && die.face < ${below}`]].join(' && '));
+    const single = anyDie || operation === 'double';
+    rule.steps.push({ type: 'selectDice', roll,
+      prompt: anyDie ? 'Select one die to reroll, keeping the new result.' : operation === 'reroll'
+        ? `Select any number of ${below !== undefined ? `damage dice below ${below}` : 'damage dice'} to reroll. New results replace the selected dice, even if lower.`
+        : 'Select one damage die to double its value.',
+      where, min: 1, max: single ? 1 : 1000, as: 'dice' });
+    const picked = formula('contains(results.dice, die.index)');
+    if (!anyDie) {
+      after.push({ type: 'editDice', roll, operation, where: picked });
+      return after;
+    }
+    after.push({ type: 'forEach', collection: formula('event.roll.dice'), item: 'die', maxIterations: 1000, steps: [],
+      collect: formula('contains(results.dice, locals.die.index) ? locals.die.pool : ""'), as: 'pickedPools' },
+    { type: 'branch', condition: formula('contains(results.pickedPools, "hope")'),
+      then: [{ type: 'dualityDice', operation: 'reroll', die: 'hope' }],
+      else: [{ type: 'branch', condition: formula('contains(results.pickedPools, "fear")'),
+        then: [{ type: 'dualityDice', operation: 'reroll', die: 'fear' }],
+        else: [{ type: 'editDice', roll, operation: 'reroll', where: picked, anyPool: true }] }] });
+    return after;
   }
 
   private triggerGates(input: LegacyObject, path: string, gates: string[]): void {

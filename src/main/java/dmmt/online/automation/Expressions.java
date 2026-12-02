@@ -196,7 +196,9 @@ public final class Expressions {
     }
 
     public static ObjectType rollDie() {
-        return object("face", NUMBER, "sides", NUMBER, "kept", BOOLEAN, "source", STRING, "pool", STRING, "option", STRING);
+        // resource and index: task I4b (the pool whose dice a contribution rolled; the die's position in its roll's dice).
+        return object("face", NUMBER, "sides", NUMBER, "kept", BOOLEAN, "source", STRING, "pool", STRING, "option", STRING,
+                "resource", STRING, "index", NUMBER);
     }
 
     private static ObjectType rollResult() {
