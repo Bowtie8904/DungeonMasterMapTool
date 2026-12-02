@@ -175,11 +175,12 @@ describe('D2-c2 validation of the new step fields', () => {
     [{ type: 'requestChatRoll', label: 'L', count: 1, bonus: { expr: 'true' } }, 'type', ''],
     [{ type: 'requestAmount', prompt: 'P', min: 1, max: 3, as: 'a', submit: '  ' }, 'schema', ''],
     [{ type: 'require', when: true, unavailable: ' ' }, 'schema', ''],
-    [{ type: 'requestChatRoll', label: 'L', count: 2, spent: 'Hope' }, 'value', 'A spent roll requires sides'],
-    [{ type: 'requestChatRoll', label: 'L', count: 2, sides: 6, spent: 'Hope', keep: 1 }, 'value', 'A spent roll cannot keep dice or add a base'],
-    [{ type: 'requestChatRoll', label: 'L', count: 2, sides: 6, spent: 'Hope', base: { label: 'B', value: 1 } }, 'value', 'A spent roll cannot keep dice or add a base'],
-    [{ type: 'requestChatRoll', label: 'L', count: 2, sides: 6, damage: 'magic' }, 'value', 'damage and bonus require spent'],
-    [{ type: 'requestChatRoll', label: 'L', count: 2, sides: 6, bonus: 1 }, 'value', 'damage and bonus require spent'],
+    [{ type: 'requestChatRoll', label: 'L', count: 2, spent: 'Hope' }, 'value', 'A spent or damage roll requires sides'],
+    [{ type: 'requestChatRoll', label: 'L', count: 2, sides: 6, spent: 'Hope', keep: 1 }, 'value', 'A spent or damage roll cannot keep dice or add a base'],
+    [{ type: 'requestChatRoll', label: 'L', count: 2, sides: 6, spent: 'Hope', base: { label: 'B', value: 1 } }, 'value', 'A spent or damage roll cannot keep dice or add a base'],
+    // A damage roll without spent is v1's host-rolled feature damage (task G2c); keep and base still reject.
+    [{ type: 'requestChatRoll', label: 'L', count: 2, sides: 6, damage: 'magic', keep: 1 }, 'value', 'A spent or damage roll cannot keep dice or add a base'],
+    [{ type: 'requestChatRoll', label: 'L', count: 2, sides: 6, bonus: 1 }, 'value', 'bonus requires spent or damage'],
     [{ type: 'requestChatRoll', label: 'L', count: 2, sides: 6, spent: 'Hope', bonus: -1 }, 'schema', ''],
     [{ type: 'require', when: { expr: 'actor.level' }, unavailable: 'No' }, 'type', ''],
   ])('rejects %j', (step, code, message) => {
@@ -199,7 +200,7 @@ describe('D2-c2 validation of the new step fields', () => {
 
   it('rejects noReport unless it is true on a user-invoked rule', () => {
     expect(reason(() => validateCatalog(catalogWith({ type: 'spend', resource: { track: 'stress' }, amount: 1 }, { type: 'action' }, { noReport: false })))).toContain('/presentation/noReport');
-    expect(reason(() => validateCatalog(catalogWith({ type: 'spend', resource: { track: 'stress' }, amount: 1 }, before, { noReport: true })))).toContain('noReport must be true and only applies to action rules');
+    expect(reason(() => validateCatalog(catalogWith({ type: 'spend', resource: { track: 'stress' }, amount: 1 }, before, { noReport: true })))).toContain('noReport must be true and only applies to action and after-roll rules');
   });
 
   it('still requires one setting on outgoingDamage', () => {

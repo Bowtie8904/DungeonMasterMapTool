@@ -259,10 +259,66 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
   const run = async (rule: Rule): Promise<void> => {
     if (opts.readOnly?.()) return;
     show('');
+    const message = await v2RunAction(c, opts, { sourceKey: initial.key, ruleId: rule.id, changed: rule.label ?? initial.name,
+      rowLabel: input.label, ...input.rollSource && { rollSource: input.rollSource } });
+    if (message) show(message);
+    await refresh();
+  };
+  input.register?.(() => { void refresh(); });
+  return { element: row, ready: refresh() };
+}
+
+/**
+ * The v2 damage rule a requested attack carried as its weapon (task G2c, `requestRoll.weapon`). With `weapon` (the roll's
+ * `v2weapon:` tag) it is exactly that source instance's rule, if it still has it; without (a roll made before the tag existed) it
+ * is the first v2 source named like the weapon whose requested roll names a damage rule.
+ */
+export function v2DamageRule(c: CharacterSheet, name: string, weapon?: { source: string; rule: string }): { sourceKey: string; ruleId: string } | undefined {
+  const sources = sheetSources(c).sources;
+  const names = (rule: Rule) => rule.steps.some(step => step.type === 'requestRoll' && step.weapon !== undefined);
+  if (weapon) {
+    const source = sources.find(item => item.key === weapon.source);
+    const damage = source?.automation.rules.find(rule => rule.id === weapon.rule);
+    return source && damage && source.automation.rules.some(rule => rule.steps.some(step => step.type === 'requestRoll' && step.weapon === weapon.rule))
+      ? { sourceKey: source.key, ruleId: weapon.rule } : undefined;
+  }
+  const instances = sourceInstances(c);
+  for (const source of sources) {
+    if (instances.find(instance => instance.key === source.key)?.name !== name) continue;
+    const ruleId = source.automation.rules.filter(names).flatMap(rule => rule.steps)
+      .find((step): step is Extract<Step, { type: 'requestRoll' }> => step.type === 'requestRoll' && step.weapon !== undefined)?.weapon;
+    if (ruleId !== undefined) return { sourceKey: source.key, ruleId };
+  }
+  return undefined;
+}
+
+/** A sheet action of a v2 source to run (`v2RunAction`). */
+export interface V2ActionRun {
+  sourceKey: string;
+  ruleId: string;
+  /** The rule's name in the "changed" message when the source or rule is gone. */
+  changed: string;
+  /** Display name of the source's sheet row, used in its chat rolls' breakdowns and as a damage weapon's name. */
+  rowLabel: string;
+  /** The chat roll source of the run's report, when it differs from the source's own. */
+  rollSource?: RollSource;
+  /**
+   * The attack whose damage this rule rolls (task G2c, `requestRoll.weapon`): its damage dialog opens as that attack's critical,
+   * with its Fear die, as v1's chat Damage button opens a feature's damage.
+   */
+  damage?: { critical: boolean; attackFear?: number };
+}
+
+/**
+ * Runs a v2 sheet action and commits it (from its source row, or from a chat card's Damage button). Resolves the message to show
+ * beside the action, or "" when there is none; failures after a roll was posted are told in a notice instead.
+ */
+export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input: V2ActionRun): Promise<string> {
+  {
     const all = sheetSources(c).sources;
-    const source = all.find(item => item.key === initial.key);
-    const latest = source?.automation.rules.find(item => item.id === rule.id);
-    if (!source || !latest) { show(`${rule.label ?? initial.name} changed. Try again.`); return; }
+    const source = all.find(item => item.key === input.sourceKey);
+    const latest = source?.automation.rules.find(item => item.id === input.ruleId);
+    if (!source || !latest) return `${input.changed} changed. Try again.`;
     const label = latest.label ?? source.name;
     const labels = sourceLabels(c, source);
     // The cost and blocker a damage dialog enforces, read from the sheet as it is when asked.
@@ -278,7 +334,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     } };
     const amounts = new Map<string, number>();
     const rollSource = v2RollSource(c, source);
-    const provided = interactionsFor(opts, label, ruleRollTitle(source, latest, labels), rollSource, input.label, pending);
+    const provided = interactionsFor(opts, label, ruleRollTitle(source, latest, labels), rollSource, input.rowLabel, pending);
     // Rolls the run asks for are sent first, as v1 sends them, and nothing host-bound comes before them: the run's costs commit
     // after the send, in the background. A commit the host rejects leaves the roll in chat with a notice, as an unpaid v1 roll.
     const commit = opts.commit ?? unavailableCommit;
@@ -324,7 +380,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     };
     const postChatRoll = opts.interactions ? provided.requestChatRoll && ((request: ChatRollRequest) => provided.requestChatRoll!(request))
       : opts.performChatRoll && ((request: ChatRollRequest, prefixPaid: boolean) =>
-        opts.performChatRoll!(request, rollSource, input.label, prefixPaid));
+        opts.performChatRoll!(request, rollSource, input.rowLabel, prefixPaid));
     /** Chat rolls of the run, sent when it completes and before its commit, so a cancelled run posts none. */
     const chatRolls: ChatRollRequest[] = [];
     /**
@@ -380,7 +436,10 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
         rollPosted = true;
         resolve(true);
       };
-      Promise.resolve(provided.requestDamage!(request, nested)).then(answer => { if (!sent) resolve(answer); },
+      // The damage of an attack in chat opens as that attack's critical, with its Fear die (G2c, `requestRoll.weapon`).
+      const attack = input.damage ? { critical: input.damage.critical || request.critical === true,
+        ...input.damage.attackFear !== undefined && { attackFear: input.damage.attackFear } } : {};
+      Promise.resolve(provided.requestDamage!({ ...request, ...attack }, nested)).then(answer => { if (!sent) resolve(answer); },
         error => { if (!sent) reject(error); });
     }) } };
     let outcome: Awaited<ReturnType<typeof runAndCommit>>;
@@ -394,8 +453,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
       if (!rollPosted) throw error;
       // The error is reported here, with what already happened, rather than thrown to a caller that cannot say it.
       await noticeDialog(`Could not use ${label}: ${(error as Error).message}. ${after}`, label);
-      await refresh();
-      return;
+      return '';
     }
     // A run with nothing to commit still sends its chat rolls; one that did not complete sends none.
     if (outcome.status === 'applied') await postChatRolls();
@@ -407,13 +465,11 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     // A run stopped after its roll was posted leaves that roll in chat (and its paid prefix), which the player must know: a
     // notice instead of the row message, since the sheet may redraw the row once the payment arrives.
     else if (outcome.status === 'failed' || outcome.status === 'skipped' || outcome.status === 'blocked') {
-      if (rollPosted) await noticeDialog(`${outcome.message} ${after}`, label);
-      else show(outcome.message);
+      if (!rollPosted) return outcome.message;
+      await noticeDialog(`${outcome.message} ${after}`, label);
     } else if (outcome.status === 'cancelled' && rollPosted) await noticeDialog(`${label} was stopped. ${after}`, label);
-    await refresh();
-  };
-  input.register?.(() => { void refresh(); });
-  return { element: row, ready: refresh() };
+    return '';
+  }
 }
 
 export interface V2RollPanel {
@@ -1143,6 +1199,77 @@ function commitAfterRepeats(c: CharacterSheet, opts: V2SheetOptions, posted: Pos
   };
 }
 
+/**
+ * The rolls an after-roll rule posts itself (task G2c: v1's chat follow-up damage, host-rolled damage and chat rolls). Its damage
+ * dialog is titled by the rule and enforces the rule's cost and blocker while open, and it sends the roll first: the run then goes
+ * on and commits (with its per-roll claims) after the send. Chat rolls are posted when the run completes, right before its commit,
+ * so a run cancelled or failing before then posts none. Either is the first thing of the run in chat, so nothing host-bound comes
+ * before it; `posts.posted` records that a roll is in chat, and the commit is then marked `rollSent`.
+ */
+function afterRollRolls(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll, source: RuntimeSource, rule: Rule, text: string,
+  posts: RepeatPosts): { interactions: Interactions; commit: (inner: V2Commit) => V2Commit; done(): void } {
+  const label = rule.label ?? source.name;
+  const rollSource = v2RollSource(c, source);
+  const event = { roll: posted.roll };
+  const amounts = new Map<string, number>();
+  const pending: DamagePending = { check: async () => {
+    const current = sheetSources(c).sources;
+    const now = current.find(item => item.key === source.key);
+    const latest = now?.automation.rules.find(item => item.id === rule.id);
+    if (!now || !latest) return { cost: [], blocker: `${text} changed and cannot be used on this roll.` };
+    const ctx = context(c, opts, current);
+    const lets: Step[] = [...amounts].map(([as, value]) => ({ type: 'let', as, value }));
+    return { cost: await ruleCost(ctx, now, latest, event, lets), blocker: await ruleBlocker(ctx, now, latest, event) };
+  } };
+  const provided = interactionsFor(opts, text, ruleRollTitle(source, rule, sourceLabels(c, source)), rollSource, label, pending);
+  const chatRolls: ChatRollRequest[] = [];
+  let settle!: () => void;
+  const settled = new Promise<void>(resolve => { settle = resolve; });
+  let holding = false;
+  /** The automatic triggers of the rule's own rolls wait until its run committed (or ended). */
+  const hold = () => {
+    if (holding) return;
+    holding = true;
+    opts.holdRollTriggers?.(settled);
+  };
+  const interactions: Interactions = { ...provided, ...provided.requestAmount && { requestAmount: async request => {
+    const answer = await provided.requestAmount!(request);
+    if (typeof answer === 'number' && request.as) amounts.set(request.as, answer);
+    return answer;
+  } }, ...(opts.performChatRoll || opts.interactions) && provided.requestChatRoll && { requestChatRoll: request => {
+    const blocked = opts.rollBlocker?.();
+    if (blocked) { opts.onLog?.(blocked); return CANCELLED; }
+    chatRolls.push(request);
+    return true;
+  } }, ...provided.requestDamage && { requestDamage: (request, nested) => new Promise((resolve, reject) => {
+    let sent = false;
+    pending.nested = nested;
+    hold();
+    pending.sent = () => {
+      if (sent) return;
+      sent = true;
+      posts.posted = true;
+      resolve(true);
+    };
+    // The weapon damage of an attack goes to the attack's recipient, as v1's host posted Glancing Blow damage (putRecipient).
+    const recipient = request.weapon !== undefined && posted.message.toId ? { recipient: posted.message.toId } : {};
+    Promise.resolve(provided.requestDamage!({ ...request, ...recipient }, nested)).then(answer => { if (!sent) resolve(answer); },
+      error => { if (!sent) reject(error); });
+  }) } };
+  const commit = (inner: V2Commit): V2Commit => async request => {
+    for (const roll of chatRolls.splice(0)) {
+      hold();
+      // The roller reports an unsent roll itself; nothing of the run is committed then.
+      const sent = opts.interactions ? await provided.requestChatRoll!(roll) === true
+        : await opts.performChatRoll!(roll, rollSource, label, false);
+      if (!sent) { chatRolls.length = 0; return false; }
+      posts.posted = true;
+    }
+    return await inner(posts.posted ? { ...request, rollSent: true } : request);
+  };
+  return { interactions, commit, done: () => { chatRolls.length = 0; settle(); } };
+}
+
 /** An after-roll control for a roll's chat card, in its section. */
 export interface V2ChatAction {
   section: RollRuleView['section'];
@@ -1228,6 +1355,7 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
       rememberClaims(opts, posted, view);
       const posts: RepeatPosts = { posted: false };
       let applied = false;
+      let rolls: ReturnType<typeof afterRollRolls> | undefined;
       try {
         // Commits still in flight for rolls this sheet sent (a requesting run's prefix and rest) settle first, as for the
         // automatic triggers, so the batch builds on the committed sheet; the button stays busy meanwhile.
@@ -1237,23 +1365,31 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
         const rule = source?.automation.rules.find(item => item.id === view.rule.id);
         if (!source || !rule) { show(`${view.text} changed and cannot be used on this roll.`); return; }
         const labels = sourceLabels(c, source);
-        const outcome = await runAndCommit(context(c, opts, current,
-          interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source))),
-          current, source, rule, labels, commitAfterRepeats(c, opts, posted, () => ruleRollTitle(source, rule, labels), posts),
+        rolls = afterRollRolls(c, opts, posted, source, rule, view.text, posts);
+        // A rule whose own roll is its record (presentation.noReport, v1's follow-up damage) reports nothing.
+        const silent = rule.presentation?.noReport === true;
+        const outcome = await runAndCommit(context(c, opts, current, rolls.interactions),
+          current, source, rule, labels, rolls.commit(commitAfterRepeats(c, opts, posted, () => ruleRollTitle(source, rule, labels), posts)),
           { event: { roll: posted.roll }, phase: 'after',
             roll: posted.ref, confirm: text => confirmDialog(text, view.text),
             check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text, posted),
-            reports: run => [chatReport(c, run.report, v2RollSource(c, source))] });
+            reports: run => silent ? [] : [chatReport(c, run.report, v2RollSource(c, source))] });
         applied = outcome.status === 'applied';
         if (outcome.status === 'applied') {
           if (ruleClaims(opts.actorId ?? 'self', view).length) wrapper.remove();
-          logReport(c, opts, outcome.request.runs[0].report, v2RollSource(c, source), outcome.request);
+          if (!silent) logReport(c, opts, outcome.request.runs[0].report, v2RollSource(c, source), outcome.request);
         } else if (outcome.status === 'failed' || outcome.status === 'skipped' || outcome.status === 'blocked') show(outcome.message);
         else if (outcome.status === 'notApplied' && posts.unsent) await noticeDialog(posts.unsent, view.text);
         // A repeat in chat whose commit the host rejected was explained by the commit callback ("The roll was sent, ...").
         else if (outcome.status === 'notApplied' && !posts.posted) show(`${view.text} was not applied.`);
+        else if (outcome.status === 'cancelled' && posts.posted) await noticeDialog(`${view.text} was stopped. The roll was already posted.`, view.text);
         if (posts.posted && ruleClaims(opts.actorId ?? 'self', view).length) wrapper.remove();
+      } catch (error) {
+        // A failure after this rule's damage or chat roll was posted leaves that roll in chat, which the player must know.
+        if (!posts.posted) throw error;
+        await noticeDialog(`Could not use ${view.text}: ${(error as Error).message}. The roll was already posted.`, view.text);
       } finally {
+        rolls?.done();
         if (!applied && !posts.posted) forgetClaims(opts, posted, view);
         running.delete(key);
       }
@@ -1304,8 +1440,10 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
       state = result.state;
     }
     if (!runs.length) return;
+    // A rule without a report (presentation.noReport, v1's silent host-applied spell success steps) posts none.
+    const reported = runs.filter(run => !run.source.automation.rules.find(item => item.id === run.rule)?.presentation?.noReport);
     const request: V2CommitRequest = { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs,
-      reports: runs.map(run => chatReport(c, run.report, v2RollSource(c, run.source))) };
+      reports: reported.map(run => chatReport(c, run.report, v2RollSource(c, run.source))) };
     // Taken on this sheet before the repeats are posted; released when nothing was posted or applied.
     for (const view of ran) rememberClaims(opts, posted, view);
     const posts: RepeatPosts = { posted: false };
@@ -1324,7 +1462,7 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
       if (posts.unsent) problems.push(posts.unsent);
       return;
     }
-    for (const run of runs) logReport(c, opts, run.report, v2RollSource(c, run.source), request);
+    for (const run of reported) logReport(c, opts, run.report, v2RollSource(c, run.source), request);
   } catch (error) {
     problems.push(`Automatic roll triggers are unavailable: ${(error as Error).message}`);
   } finally {

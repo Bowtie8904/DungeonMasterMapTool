@@ -405,17 +405,20 @@
         "base": { "type": "object", "required": ["label", "value"], "additionalProperties": false,
           "properties": { "label": { "$ref": "#/$defs/label" }, "value": { "$ref": "#/$defs/count" } } },
         "minimumCount": { "type": "integer", "minimum": 0, "maximum": 1000 }, "unavailable": { "$ref": "#/$defs/text" },
-        "damage": { "enum": ["magic", "physical"] }, "bonus": { "$ref": "#/$defs/count" }, "spent": { "$ref": "#/$defs/label" } }
+        "damage": { "enum": ["magic", "physical"] }, "bonus": { "$ref": "#/$defs/count" }, "spent": { "$ref": "#/$defs/label" },
+        "consequence": { "type": "string", "minLength": 1, "maxLength": 1000, "pattern": "\\S" }, "action": { "$ref": "#/$defs/id" } }
     },
     "requireStep": {
       "type": "object", "required": ["type", "when", "unavailable"], "additionalProperties": false,
       "properties": { "type": { "const": "require" }, "when": { "$ref": "#/$defs/boolean" }, "unavailable": { "$ref": "#/$defs/text" } }
     },
     "requestDamageStep": {
-      "type": "object", "required": ["type", "dice"], "additionalProperties": false,
+      "type": "object", "required": ["type"], "additionalProperties": false,
       "properties": { "type": { "const": "requestDamage" }, "dice": { "$ref": "#/$defs/dice" },
         "damageType": { "enum": ["physical", "magic"] }, "fixed": { "type": "boolean" },
-        "extraDice": { "type": "integer", "minimum": 1, "maximum": 1000 }, "spellcastCount": { "type": "boolean" } }
+        "extraDice": { "type": "integer", "minimum": 1, "maximum": 1000 }, "spellcastCount": { "type": "boolean" },
+        "critical": { "$ref": "#/$defs/boolean" }, "spell": { "const": true }, "weapon": { "const": "event" },
+        "halfProficiency": { "const": true } }
     },
     "tableStep": {
       "type": "object", "required": ["type", "dice", "outcomes"], "additionalProperties": false,
@@ -439,7 +442,7 @@
         "type": { "const": "requestRoll" },
         "trait": { "anyOf": [{ "enum": ["Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge", "highest", "spellcast", "beastform"] }, { "$ref": "#/$defs/expression" }] },
         "attack": { "type": "boolean" }, "reaction": { "type": "boolean" }, "difficulty": { "$ref": "#/$defs/number" },
-        "action": { "$ref": "#/$defs/id" },
+        "action": { "$ref": "#/$defs/id" }, "weapon": { "$ref": "#/$defs/id" },
         "as": { "$ref": "#/$defs/binding" }
       }
     },
@@ -602,7 +605,7 @@
     },
     "useStep": {
       "type": "object", "required": ["type", "counter"], "additionalProperties": false,
-      "properties": { "type": { "const": "use" }, "counter": { "$ref": "#/$defs/id" } }
+      "properties": { "type": { "const": "use" }, "counter": { "$ref": "#/$defs/id" }, "deferred": { "const": true } }
     },
     "consumeItemStep": {
       "type": "object", "required": ["type", "amount"], "additionalProperties": false,

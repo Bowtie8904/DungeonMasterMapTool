@@ -86,6 +86,8 @@ interface Context {
   inventory?: boolean;
   /** Stat names every createEntity step of the source declares; unknown inside templates. */
   stats?: ReadonlySet<string>;
+  /** The source's rules, for references to another rule of the same source; unknown inside templates. */
+  rules?: readonly Rule[];
 }
 
 const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
@@ -295,7 +297,8 @@ class Validator {
     automation.rules.forEach((rule, i) => {
       const rulePath = singleRulePath ?? `${path}/rules/${i}`;
       this.measure(rule.steps, `${rulePath}/steps`, []);
-      const context: Context = { scope: scopeFor(declared, parameters, rule.trigger), declared, trigger: rule.trigger, inventory, stats };
+      const context: Context = { scope: scopeFor(declared, parameters, rule.trigger), declared, trigger: rule.trigger, inventory, stats,
+        rules: automation.rules };
       this.rule(rule, rulePath, context);
     });
   }
@@ -327,8 +330,10 @@ class Validator {
     if (rule.trigger.type === 'watch') this.value(rule.trigger.condition, `${path}/trigger/condition`, context, 'boolean');
     if (rule.presentation?.confirm !== undefined && !userInvoked(rule.trigger))
       reject(`${path}/presentation/confirm`, 'presentation', 'Confirmation text only applies to user-invoked rules');
-    if (rule.presentation?.noReport !== undefined && (rule.presentation.noReport !== true || rule.trigger.type !== 'action'))
-      reject(`${path}/presentation/noReport`, 'presentation', 'noReport must be true and only applies to action rules');
+    // An after-roll rule reports too (task G2c: one whose own roll is its record does not).
+    if (rule.presentation?.noReport !== undefined && (rule.presentation.noReport !== true
+        || rule.trigger.type !== 'action' && !(rule.trigger.type === 'roll' && rule.trigger.phase === 'after')))
+      reject(`${path}/presentation/noReport`, 'presentation', 'noReport must be true and only applies to action and after-roll rules');
     if (rule.presentation?.explicitReport !== undefined && (rule.presentation.explicitReport !== true || rule.trigger.type !== 'action'))
       reject(`${path}/presentation/explicitReport`, 'presentation', 'explicitReport must be true and only applies to action rules');
     if ((rule.presentation?.selectionGroup !== undefined || rule.presentation?.optionValue !== undefined
@@ -617,14 +622,18 @@ class Validator {
           if (step.bonus !== undefined) this.value(step.bonus, `${at}/bonus`, context, 'number');
           if (step.spent !== undefined && (typeof step.spent !== 'string' || !step.spent.trim()))
             reject(`${at}/spent`, 'value', 'spent must be a nonblank label');
-          if (step.spent !== undefined && step.sides === undefined)
-            reject(`${at}/sides`, 'value', 'A spent roll requires sides');
-          if (step.spent !== undefined && (step.keep !== undefined || step.base !== undefined))
-            reject(`${at}/${step.keep !== undefined ? 'keep' : 'base'}`, 'value', 'A spent roll cannot keep dice or add a base');
-          if (step.spent === undefined && (step.damage !== undefined || step.bonus !== undefined))
-            reject(`${at}/${step.damage !== undefined ? 'damage' : 'bonus'}`, 'value', 'damage and bonus require spent');
+          // A resource (`spent`) or damage roll is a plain pool of dice plus an optional flat bonus (task G2c: damage alone is a
+          // damage roll the host's feature roll posted in v1).
+          if ((step.spent !== undefined || step.damage !== undefined) && step.sides === undefined)
+            reject(`${at}/sides`, 'value', 'A spent or damage roll requires sides');
+          if ((step.spent !== undefined || step.damage !== undefined) && (step.keep !== undefined || step.base !== undefined))
+            reject(`${at}/${step.keep !== undefined ? 'keep' : 'base'}`, 'value', 'A spent or damage roll cannot keep dice or add a base');
+          if (step.spent === undefined && step.damage === undefined && step.bonus !== undefined)
+            reject(`${at}/bonus`, 'value', 'bonus requires spent or damage');
           if (typeof step.bonus === 'number' && step.bonus < 0)
             reject(`${at}/bonus`, 'bounds', 'bonus cannot be negative');
+          if (step.consequence !== undefined && /[{}]/.test(step.consequence.replaceAll('{result}', '')))
+            reject(`${at}/consequence`, 'value', 'A consequence can only contain the {result} placeholder');
           break;
         case 'require':
           this.value(step.when, `${at}/when`, context, 'boolean');
@@ -634,6 +643,17 @@ class Validator {
         case 'requestDamage': {
           if (context.trigger?.type === 'roll' && context.trigger.phase === 'before')
             reject(at, 'context', 'requestDamage cannot run in a before-roll rule');
+          if (step.critical !== undefined) this.value(step.critical, `${at}/critical`, context, 'boolean');
+          // The weapon form (task G2c) rolls the damage of the weapon of the roll an after-roll rule reacts to.
+          if (step.weapon !== undefined) {
+            if (context.trigger?.type !== 'roll' || context.trigger.phase !== 'after')
+              reject(`${at}/weapon`, 'context', 'The weapon of the event roll is only known in an after-roll rule');
+            const field = (['dice', 'damageType', 'fixed', 'extraDice', 'spellcastCount', 'spell'] as const).find(key => step[key] !== undefined);
+            if (field) reject(`${at}/${field}`, 'value', `The weapon's own damage replaces ${field}; remove it`);
+            break;
+          }
+          if (step.halfProficiency !== undefined) reject(`${at}/halfProficiency`, 'value', 'halfProficiency requires weapon');
+          if (step.dice === undefined) reject(`${at}/dice`, 'value', 'requestDamage requires dice or weapon');
           const { count, sides, bonus } = step.dice;
           // The dice count may be an expression (a source resource v1 substituted); the sides and bonus are literal.
           if (typeof count === 'number' ? !Number.isInteger(count) || count < 0 || count > 1000 : false)
@@ -665,6 +685,15 @@ class Validator {
             reject(at, 'context', 'requestRoll can only run in an action rule');
           if (typeof step.trait === 'object') this.value(step.trait, `${at}/trait`, context, 'string');
           if (step.difficulty !== undefined) this.value(step.difficulty, `${at}/difficulty`, context, 'number');
+          if (step.weapon !== undefined) {
+            // The weapon is the damage of another action rule of the same source (task G2c); a template has no source rules.
+            const target = context.rules?.find(rule => rule.id === step.weapon);
+            if (!context.rules) reject(`${at}/weapon`, 'context', 'A requested roll in a template cannot name a weapon rule of its source');
+            if (!target) reject(`${at}/weapon`, 'reference', `Unknown rule "${step.weapon}"`);
+            if (target.trigger.type !== 'action'
+                || !target.steps.some(item => item.type === 'requestDamage' && typeof item.dice?.count === 'number'))
+              reject(`${at}/weapon`, 'reference', `Rule "${step.weapon}" must be an action rule with a top-level requestDamage of literal dice`);
+          }
           output = 'roll';
           break;
         case 'requestAmount':

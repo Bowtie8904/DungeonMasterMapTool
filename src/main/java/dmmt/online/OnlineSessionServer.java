@@ -3864,7 +3864,12 @@ public final class OnlineSessionServer {
         if (input.path("hostAction").isObject()) {
             String key = input.path("hostAction").path("key").asText();
             actionSource = featureSource(sheet, key);
-            JsonNode automation = catalogAutomation(key, actionSource.path("name").asText(), actionSource.path("automation"));
+            // v1 hostRollAction, read through the P4 accessor (G2c): a v2 source pays its requested roll's costs through its own
+            // automation batch after the send, so it never asks the host to.
+            SourceAutomation resolved = SourceAutomation.resolve(catalogAutomation(key, actionSource.path("name").asText(), null),
+                    actionSource.path("automation"));
+            if (!resolved.isV1()) throw new IllegalArgumentException("This card requires its action roll.");
+            JsonNode automation = resolved.v1();
             JsonNode definition = featureDefinition(automation, input.path("hostAction").path("id").asText(), false);
             if (definition == null || !definition.path("hostRollAction").asBoolean() || !activeCardKey(sheet, key)
                     || !"duality".equals(input.path("kind").asText()) || tags.contains("reaction")
@@ -4004,7 +4009,12 @@ public final class OnlineSessionServer {
         for (String key : tags) {
             if (!key.startsWith("card:") || !activeCardKey(sheet, key)) continue;
             JsonNode source = featureSource(sheet, key);
-            JsonNode automation = catalogAutomation(key, source.path("name").asText(), source.path("automation"));
+            // v1 spellcastSuccessSteps, read through the P4 accessor (G2c). A v2 source's success steps are an automatic after-roll
+            // rule, which the roller's sheet runs and commits through its automation batch.
+            SourceAutomation resolved = SourceAutomation.resolve(catalogAutomation(key, source.path("name").asText(), null),
+                    source.path("automation"));
+            if (!resolved.isV1()) continue;
+            JsonNode automation = resolved.v1();
             if (!automation.path("spellcastSuccessSteps").isArray()) continue;
             JsonNode difficulty = automation.path("spellcastDifficulty");
             if (!difficulty.isInt()) throw new IllegalArgumentException("Automatic spell activation needs a known difficulty.");
@@ -7235,6 +7245,9 @@ public final class OnlineSessionServer {
                     }
                 }
             }
+            if (msg.has("consequence") && (!msg.path("consequence").isTextual() || msg.path("consequence").asText().isBlank()
+                    || msg.path("consequence").asText().length() > 1000))
+                throw new IllegalArgumentException("Invalid roll consequence.");
             ResolvedDice resolved = resolveDice(msg);
             result = resolved.result();
             breakdown = resolved.breakdown();
@@ -7265,6 +7278,12 @@ public final class OnlineSessionServer {
             }
             out.set("breakdown", details);
         }
+        // A v2 chat roll's consequence (task G2c): the line v1's host-rolled feature roll showed under the source's name, with
+        // {result} replaced by the total only the host knows.
+        if (msg.has("consequence"))
+            out.putObject("featureRoll").put("name", rollSource != null ? rollSource.path("name").asText("") : msg.path("label").asText(""))
+                    .put("result", result.total())
+                    .put("consequence", msg.path("consequence").asText().replace("{result}", String.valueOf(result.total())));
         completeRoll(client, msg, out, to, result);
     }
 
@@ -7609,7 +7628,12 @@ public final class OnlineSessionServer {
             if (!tag.startsWith("featureAction:card:")) continue;
             String key = tag.substring("featureAction:".length(), tag.lastIndexOf(':'));
             JsonNode source = featureSource(sheet, key);
-            JsonNode automation = catalogAutomation(key, source.path("name").asText(), source.path("automation"));
+            // v1 chatBenefits/hostRollAction of a roll's card action, read through the P4 accessor (G2c); a v2 source pays its
+            // requested roll through its own automation batch.
+            SourceAutomation resolved = SourceAutomation.resolve(catalogAutomation(key, source.path("name").asText(), null),
+                    source.path("automation"));
+            if (!resolved.isV1()) continue;
+            JsonNode automation = resolved.v1();
             for (JsonNode action : automation.path("actions")) {
                 if (!action.path("actionRoll").isObject() || !action.path("chatBenefits").isArray()
                         || !tag.equals("featureAction:" + key + ":" + action.path("id").asText())) continue;

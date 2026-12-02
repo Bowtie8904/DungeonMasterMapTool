@@ -132,7 +132,8 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
         reject(`${path}/automation`, 'v1-source', 'Version-2 catalogs cannot contain a version-1 automation source; migrate this source or keep the catalog envelope at version 1');
       }
       try {
-        source.automation = convertV1Automation(automation, value.category as Category, identity.path, resourceOwners);
+        source.automation = convertV1Automation(automation, value.category as Category, identity.path, resourceOwners,
+          entry ? identity.name : undefined);
         sources.push({ ...identity, status: 'converted' });
       } catch (error) {
         if (!(error instanceof CatalogValidationError)) throw error;

@@ -767,6 +767,30 @@ class OnlineSessionServerTest {
     }
 
     @Test
+    void v2ChatRollConsequenceIsShownWithTheHostTotalLikeV1FeatureRolls() throws Exception {
+        // Automation v2 (G2c): a chat roll's consequence is the line v1's host-rolled feature roll showed under the source's name.
+        store.saveSheet(campaign.getId(), "siphon", splendorActor("siphon", "Troublemaker").toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            ObjectNode input = MAPPER.createObjectNode().put("type", "roll").put("actorId", "siphon").put("label", "Troublemaker")
+                    .put("expression", "0+2d4kh1").put("source", "featureAction:card:Troublemaker:stress")
+                    .put("consequence", "The target marks {result} Stress, equal to the highest d4 rolled.");
+            input.putObject("rollSource").put("name", "Troublemaker").put("text", "").put("source", "Grace");
+            ws.sendText(input.toString(), true).join();
+            JsonNode roll = inbox.next("roll");
+            assertEquals("Troublemaker", roll.path("featureRoll").path("name").asText());
+            assertEquals(roll.path("total").asInt(), roll.path("featureRoll").path("result").asInt());
+            assertEquals("The target marks " + roll.path("total").asInt() + " Stress, equal to the highest d4 rolled.",
+                    roll.path("featureRoll").path("consequence").asText());
+            input.put("consequence", "x".repeat(1001));
+            ws.sendText(input.toString(), true).join();
+            assertEquals("Invalid roll consequence.", inbox.next("error").path("message").asText());
+        } finally { ws.abort(); }
+    }
+
+    @Test
     void dreadHideousRetributionPaysStressOnlyAfterItsReactionAndDamnationRollsSelectedStress() throws Exception {
         ObjectNode sheet = splendorActor("caster", "Hideous Retribution", "Damnation");
         sheet.putObject("proficiency").put("on", 2);

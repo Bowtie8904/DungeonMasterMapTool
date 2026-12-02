@@ -45,7 +45,7 @@ describe('D2-c3 requestDamage validation diagnostics', () => {
     [damage({ extraDice: 0 }), 'schema', 'steps/0/extraDice', 'must be >= 1'],
     [damage({ extraDice: 1001 }), 'schema', 'steps/0/extraDice', 'must be <= 1000'],
     [{ ...damage(), damageType: 'cold' } as unknown as Step, 'schema', 'steps/0/damageType', 'Expected one of ["physical","magic"]'],
-    [{ type: 'requestDamage' } as unknown as Step, 'schema', 'steps/0/dice', 'Required field is missing'],
+    [{ type: 'requestDamage' } as unknown as Step, 'value', 'steps/0/dice', 'requestDamage requires dice or weapon'],
   ] as Array<[Step, string, string, string]>)('reports %j', (step, code, path, message) => {
     const text = reason(() => validateCatalog(catalog([step])));
     expect(text).toContain(`${code} `);

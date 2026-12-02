@@ -29,7 +29,7 @@ import { sourceInstances } from './automation-state';
 import { characterFeatureGroups } from './feature-groups';
 import { isManualOverride, removeManualOverride, setManualStat } from './engine';
 import { weaponAttackBlocker, weaponDamageRules, weaponProfiles, weaponWithProfile } from './engine';
-import { rerollRequestFor } from './rollbuttons';
+import { rerollRequestFor, v2WeaponTag } from './rollbuttons';
 import { useConsumableUnit, withSelectedAmount } from './engine';
 import { resourceGroupRoom, summonCircles, summonEntities, summonLimits, summonProblem } from './engine';
 import { attachmentDef, attachItem, attachTargets, detachItem } from './attachments';
@@ -65,7 +65,7 @@ import type { RollData } from '../automation-v2/evaluate';
 import type { NestedRuns, PartyMember, RollRequest as V2RollRequest } from '../automation-v2/runtime';
 import type { RollGate } from '../automation-v2/interactions';
 import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
-  requestedRollTrait, requestedRollTags, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
+  requestedRollTrait, requestedRollTags, v2DamageRule, v2RunAction, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
 export interface RollRequest {
@@ -83,6 +83,10 @@ export interface RollRequest {
   difficulty?: number;
   contributions?: RollContribution[];
   rollSource?: RollSource;
+  /** A line the host shows on the roll's card under the source's name; `{result}` becomes the total (automation v2, G2c). */
+  consequence?: string;
+  /** Chat recipient (a player ID or `dm`); absent posts to everyone. */
+  toId?: string;
   /** Hints echoed by the host so the roller's chat card can offer Damage and reroll buttons. */
   ref?: string;
   actorId?: string;
@@ -105,7 +109,7 @@ export class SheetBus {
     if (this.sent.size > 60) this.sent.delete(this.sent.keys().next().value!);
   }
   /** Opens the damage dialog for an equipped weapon; set by the rendered sheet. */
-  damage?: (weapon: string, critical?: boolean, attackFear?: number, proficiencyBonus?: number, linkedBonus?: number, action?: WeaponDamageAction, outcome?: 'hope' | 'fear' | 'critical', attack?: { profile?: string; damageDie?: number }, linkedSource?: RollSource) => boolean;
+  damage?: (weapon: string, critical?: boolean, attackFear?: number, proficiencyBonus?: number, linkedBonus?: number, action?: WeaponDamageAction, outcome?: 'hope' | 'fear' | 'critical', attack?: { profile?: string; damageDie?: number; v2Weapon?: { source: string; rule: string } }, linkedSource?: RollSource) => boolean;
   /** Opens the damage dialog for a spell; onSent runs once the roll was sent. */
   spellDamage?: (label: string, spec: NonNullable<ActionDef['damage']>, critical: boolean, onSent: () => void, rollSource?: RollSource, pendingAction?: PendingAction) => boolean;
   subscribe(fn: (save?: boolean) => void): void { this.listeners.push(fn); }
@@ -127,8 +131,9 @@ export class SheetBus {
   v2RollPosted?: (m: RollMessage) => void;
 }
 
+/** A half-Proficiency weapon damage roll for an action (v1 Glancing Blow); `pending` is a v1 action's cost and blocker. */
 export interface WeaponDamageAction {
-  pending: PendingAction;
+  pending?: PendingAction;
   submit: (request: RollRequest) => Promise<boolean>;
 }
 
@@ -589,6 +594,21 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     // requested roll of the run may already be paid.
     const paidBefore = 'Its costs up to the requested roll were already paid; nothing more was spent.';
     const notSent = prefixPaid ? `Not connected. ${paidBefore}` : 'Not connected. Nothing was spent.';
+    const legacyKey = sourceInstances(c).find(instance => instance.key === request.origin.source)?.legacyKey;
+    // v1's host tagged the rolls it made for a feature action `featureAction:<key>:<action>`, which roll triggers select (G2c).
+    const actionTag = request.action !== undefined && legacyKey ? [`featureAction:${legacyKey}:${request.action}`] : [];
+    const consequence = request.consequence !== undefined ? { consequence: request.consequence } : {};
+    if (request.spent === undefined && request.damage !== undefined) {
+      // A damage roll v1's host rolled for the feature (fixed or host-owned damage, a resource roll of a chat trigger): its dice as
+      // written, tagged like the host's feature damage roll, with the line it showed under the source's name.
+      const expression = `${request.count === 0 ? '0' : `${request.count}d${request.sides}`}${request.bonus ? `+${request.bonus}` : ''}`;
+      const tags = ['damage', ...request.damage === 'magic' ? ['magicdamage'] : [], ...actionTag];
+      const sent = await sendRoll(tags.join(','), undefined, rollSource, undefined,
+        { tags, ...(rollSource && { rollSource }) })({ label: request.label.slice(0, 80), expression, ...consequence,
+        contributions: [{ label: `${sourceLabel ?? rollSource?.name ?? request.label} ${expression}`.slice(0, 120), expression }] });
+      if (!sent) opts.onLog?.(prefixPaid ? `Not connected. The roll was not sent. ${paidBefore}` : 'Not connected. The roll was not sent and nothing was spent.');
+      return sent;
+    }
     if (request.spent !== undefined) {
       // A resource roll: the dice the player paid for, a damage roll when it has a type (v1's resource-roll dialog).
       const key = sourceInstances(c).find(instance => instance.key === request.origin.source)?.legacyKey;
@@ -607,8 +627,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const dice = request.count === 0 ? '0' : request.sides === undefined ? String(request.count)
       : `${request.count}d${request.sides}${request.keep === undefined ? '' : `kh${request.keep}`}`;
     const base = request.base?.value ?? 0;
-    const post = () => sendRoll('', undefined, rollSource, undefined, { tags: [], ...(rollSource && { rollSource }) })({
-      label: request.label.slice(0, 80), expression: `${base}+${dice}`,
+    const post = () => sendRoll(actionTag.join(','), undefined, rollSource, undefined, { tags: actionTag, ...(rollSource && { rollSource }) })({
+      label: request.label.slice(0, 80), expression: `${base}+${dice}`, ...consequence,
       contributions: [...(request.base ? [{ label: request.base.label, expression: String(base) }] : []),
         { label: `${sourceLabel ?? rollSource?.name ?? request.label} ${dice}`.slice(0, 120), expression: dice }],
     });
@@ -622,10 +642,21 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
    * unsent or could not open; nothing is spent or applied before the send.
    */
   v2Options.performDamage = (request, rollSource, sourceLabel, pending) => new Promise<boolean>(resolve => {
-    const { count, sides, bonus } = request.dice;
+    // The weapon form (G2c, v1 Glancing Blow): the damage dialog of the posted roll's equipped weapon, at half Proficiency.
+    const equipped = request.weapon === undefined ? undefined : request.weapon === companionWeapon(c)?.name ? companionWeapon(c)
+      : activeWeapons(c).find(weapon => weapon.name === request.weapon);
+    if (request.weapon !== undefined && !equipped) {
+      opts.onLog?.(`${request.weapon} is no longer equipped.`);
+      resolve(false);
+      return;
+    }
+    const dice = request.dice ?? { count: 0, sides: 2 };
+    const { count, sides, bonus } = dice;
     const spec: NonNullable<ActionDef['damage']> = { dice: `${count}d${sides}${bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : ''}`,
       ...request.fixed !== undefined && { fixed: request.fixed }, ...request.extraDice !== undefined && { extraDice: request.extraDice },
-      ...request.damageType !== undefined && { type: request.damageType }, ...request.spellcastCount && { count: 'spellcast' as const } };
+      // A spell's damage is magic unless typed, as v1's chat-card feature damage (spellDamage).
+      ...request.damageType !== undefined ? { type: request.damageType } : request.spell ? { type: 'magic' as const } : {},
+      ...request.spellcastCount && { count: 'spellcast' as const } };
     let paid: Record<string, number> = {};
     let blocked: string | undefined;
     const recheck = async () => {
@@ -641,11 +672,18 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     let sent = false;
     void recheck().then(() => {
       if (blocked) { resolve(false); return; }
-      openWeaponDamage(featureWeapon(sourceLabel ?? rollSource?.name ?? 'Damage', spec), false, ['damage'], () => { sent = true; }, rollSource,
-        undefined, undefined, 0, 0, undefined, undefined, undefined,
-        // The dialog closes before it reports a sent roll, so settle once that report had its turn.
-        { onClose: () => queueMicrotask(() => resolve(sent)), nested: pending.nested,
-          pending: { cost: () => paid, blocker: () => blocked, recheck, sent: () => pending.sent?.() } });
+      const hooks: DamageDialogHooks = { onClose: () => queueMicrotask(() => resolve(sent)), nested: pending.nested,
+        pending: { cost: () => paid, blocker: () => blocked, recheck, sent: () => pending.sent?.() } };
+      const after = () => { sent = true; };
+      // The dialog closes before it reports a sent roll, so settle once that report had its turn.
+      // A v2 half-Proficiency roll is an ordinary damage roll (no host-side Glancing Blow resolution), so the host context is left out.
+      const halfProficiency: WeaponDamageAction = { submit: async ({ weaponDamage: _context, ...roll }) =>
+        await opts.onRoll({ ...roll, ...request.recipient !== undefined && { toId: request.recipient } }) };
+      if (equipped) openWeaponDamage(equipped, request.critical === true, ['damage'], after, undefined, undefined, request.attackFear, 0, 0,
+        request.halfProficiency ? halfProficiency : undefined, undefined, undefined, hooks);
+      else openWeaponDamage(featureWeapon(sourceLabel ?? rollSource?.name ?? 'Damage', spec), request.critical === true,
+        request.spell ? ['damage', 'spelldamage'] : ['damage'], after, rollSource,
+        undefined, request.attackFear, 0, 0, undefined, undefined, undefined, hooks);
     }, (error: Error) => { opts.onLog?.(`Could not use ${sourceLabel ?? 'this action'}: ${error.message}`); resolve(false); });
   });
   const rollDuality = (label: string, trait: TraitName | null, targets: string[], weapon?: Weapon, rollSource?: RollSource, difficulty?: number) => {
@@ -677,13 +715,34 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   };
   v2Options.holdRollTriggers = holdRollTriggers;
   v2Options.rollTriggersReady = async () => { await Promise.allSettled([...rollHolds]); };
+  /**
+   * The feature weapon a v2 source's damage rule makes (G2c, `requestRoll.weapon`), named like v1's feature weapon after the source's
+   * row; undefined when the source or rule is gone.
+   */
+  const v2FeatureWeapon = (sourceKey: string, ruleId: string, label: string): Weapon | undefined => {
+    const rule = sheetSources(c).sources.find(source => source.key === sourceKey)?.automation.rules.find(item => item.id === ruleId);
+    const damage = rule?.steps.find(step => step.type === 'requestDamage' && typeof step.dice?.count === 'number');
+    if (damage?.type !== 'requestDamage' || !damage.dice) return undefined;
+    const { count, sides } = damage.dice;
+    const bonus = typeof damage.dice.bonus === 'number' ? damage.dice.bonus : 0;
+    return featureWeapon(label, { dice: `${count}d${sides}${bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : ''}`,
+      ...damage.fixed && { fixed: true }, ...damage.extraDice && { extraDice: damage.extraDice },
+      ...damage.damageType && { type: damage.damageType }, ...damage.spellcastCount && { count: 'spellcast' as const } });
+  };
   const performRoll = (bus: SheetBus) => (request: V2RollRequest, title: string, requestedBy?: RollSource, nested?: RollGate): Promise<RollData | undefined> => {
     let trait: TraitName | undefined;
     try { trait = requestedRollTrait(c, request.trait); }
     catch (error) { return Promise.reject(error); }
     const targets = requestedRollTags(c, request);
-    const v2 = v2Roll({ ...(requestedBy && { rollSource: requestedBy }) }, tags => tags, nested);
-    const bonus = rollBonus(c, targets, undefined, false, v2.rollInput(targets));
+    // A requested attack carries the feature weapon of the source's damage rule, as v1's action roll does (G2c).
+    const sourceName = sourceInstances(c).find(instance => instance.key === request.origin?.source)?.name;
+    const weapon = request.weapon !== undefined && request.origin
+      ? v2FeatureWeapon(request.origin.source, request.weapon, sourceName ?? requestedBy?.name ?? title) : undefined;
+    if (request.weapon !== undefined && !weapon) return Promise.reject(new Error('The damage of this attack is no longer available.'));
+    // The roll names the damage rule by source instance key, so its chat Damage button runs exactly that rule (G2c).
+    if (weapon && request.origin && request.weapon !== undefined) targets.push(v2WeaponTag(request.origin.source, request.weapon));
+    const v2 = v2Roll({ ...(weapon && { weapon }), ...(requestedBy && { rollSource: requestedBy }) }, tags => tags, nested);
+    const bonus = rollBonus(c, targets, weapon, false, v2.rollInput(targets));
     return new Promise(resolve => {
       let ref: string | undefined;
       let sent = false;
@@ -705,8 +764,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         else if (ref && m.ref === ref && (!opts.actorId || m.actorId === opts.actorId))
           finish(postedRoll(c, m, bus.sent.get(ref))?.roll);
       });
-      const send = sendRoll(targets.join(','), undefined, requestedBy, next => { ref = next; },
-        { tags: targets, ...(requestedBy && { rollSource: requestedBy }) });
+      const send = sendRoll(targets.join(','), weapon?.name, requestedBy, next => { ref = next; },
+        { tags: targets, ...(weapon && { weapon }), ...(requestedBy && { rollSource: requestedBy }) });
       // The roll is sent first, as v1 sends it; the requesting run commits what it staged so far (its costs and the joined
       // options') only afterwards (`RollGate.posted`), so nothing host-bound comes before the dice.
       const roll = async (r: RollRequest) => {
@@ -733,7 +792,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         }
       };
       // The dialog closes once its options joined the run (a local step), so the run's prefix commit starts with them.
-      openRollDialog(root, c, title, trait ? traitContributions(c, trait as TraitName) : [], bonus, roll, () => { consumeBonus(c, bonus); render(); }, targets, undefined, undefined, undefined, false, undefined, undefined, undefined, undefined, 0, undefined, undefined, opts.supportsDomainCardAutomation, undefined, false, undefined, undefined, opts.supportsHelpAlly,
+      openRollDialog(root, c, title, trait ? traitContributions(c, trait as TraitName) : [], bonus, roll, () => { consumeBonus(c, bonus); render(); }, targets, undefined, undefined, weapon, false, undefined, undefined, undefined, undefined, 0, undefined, undefined, opts.supportsDomainCardAutomation, undefined, false, undefined, undefined, opts.supportsHelpAlly,
         v2, () => { if (sent) nested?.posted?.(); dialogSettled(); if (!sent) finish(undefined); }, true);
     });
   };
@@ -811,8 +870,25 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (w) openWeaponDamage(w, critical, ['damage'], undefined, undefined, undefined, attackFear, proficiencyBonus, linkedBonus, action, outcome, linkedSource);
     else {
       if (action) return false;
+      // A v2 source's attack carries the feature weapon of one of its damage rules (G2c, `requestRoll.weapon`): the chat Damage
+      // button runs that rule as the attack's damage, with its critical and Fear die. The roll names the rule by source key; a roll
+      // without that tag is resolved by the weapon's name after every v1 source of that name.
+      const runV2 = (found: { sourceKey: string; ruleId: string }) => {
+        void v2RunAction(c, v2Options, { ...found, changed: name, rowLabel: name,
+          damage: { critical: critical === true, ...attackFear !== undefined && { attackFear } } })
+          .then(message => { if (message) void noticeDialog(message, name); }, (error: Error) => { void noticeDialog(error.message, name); });
+        return true;
+      };
+      if (attack?.v2Weapon) {
+        const found = v2DamageRule(c, name, attack.v2Weapon);
+        return found ? runV2(found) : false;
+      }
       const feature = [...activeFeatures(c), ...c.heritage].find((f) => f.name === name);
       const featureAction = feature?.automation?.actions?.find((a) => a.damage);
+      const v1Named = !!featureAction || c.effects.some(e => (e.source === name || e.source?.startsWith(`${name} - `)) && e.actions?.some(a => a.damage))
+        || c.inventory.some(i => !i.custom && i.name === name && i.qty > 0 && i.type !== 'consumable' && i.automation?.actions?.some(a => a.damage));
+      const byName = v1Named ? undefined : v2DamageRule(c, name);
+      if (byName) return runV2(byName);
       if (!feature || !featureAction) {
         // Thrown consumables leave a pending-damage effect; reusable gear (Ice Gloves) keeps its own Damage action.
         const pending = c.effects.find(e => (e.source === name || e.source?.startsWith(`${name} - `)) && e.actions?.some(a => a.damage));

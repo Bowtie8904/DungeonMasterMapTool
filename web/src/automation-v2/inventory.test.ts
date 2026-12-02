@@ -236,13 +236,16 @@ describe('v1 inventory vocabulary', () => {
       expect(OVERRIDES[key].convertedBy, key).toBeUndefined();
   });
 
-  it('attributes the posted-roll conversions of G2a, the claim and trigger rows of G2b and the option rows of G2d to G2', () => {
+  it('attributes the posted-roll conversions of G2a, the claim and trigger rows of G2b, the option rows of G2d and the chat follow-up rows of G2c to G2', () => {
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'G2').map(([key]) => key).sort()).toEqual([
-      'RollOption.effect', 'RollOption.keepItem', 'RollOption.matchingDice', 'RollOption.requiresRollOutcome', 'RollTrigger.actionRoll', 'RollTrigger.advantage', 'RollTrigger.choices', 'RollTrigger.confirm', 'RollTrigger.containsDie',
-      'RollTrigger.costConditions', 'RollTrigger.disadvantage', 'RollTrigger.dualityDieBonus', 'RollTrigger.endEffect',
-      'RollTrigger.exclusiveRollGroup', 'RollTrigger.keepItem', 'RollTrigger.repeatable', 'RollTrigger.reroll', 'RollTrigger.rerollDualityDie',
-      'RollTrigger.selectAmount', 'RollTrigger.spendHopeAmount', 'RollTrigger.swapDuality', 'RollTrigger.table', 'RollTrigger.tokenGain',
-      'RollTrigger.weaponDamage']);
+      'ActionDef.deferSourceUse', 'ActionDef.hostOwned', 'ActionDef.hostRollAction', 'Automation.spellcastSuccessSteps',
+      'RollOption.effect', 'RollOption.keepItem', 'RollOption.matchingDice', 'RollOption.requiresRollOutcome',
+      'RollTrigger.actionRoll', 'RollTrigger.advantage', 'RollTrigger.choices', 'RollTrigger.confirm', 'RollTrigger.containsDie',
+      'RollTrigger.costConditions', 'RollTrigger.damage', 'RollTrigger.disadvantage', 'RollTrigger.dualityDieBonus', 'RollTrigger.endEffect',
+      'RollTrigger.exclusiveRollGroup', 'RollTrigger.halfProficiencyDamage', 'RollTrigger.keepItem', 'RollTrigger.repeatable',
+      'RollTrigger.reroll', 'RollTrigger.rerollDualityDie', 'RollTrigger.resourceRoll',
+      'RollTrigger.selectAmount', 'RollTrigger.sendRoll', 'RollTrigger.spendHopeAmount', 'RollTrigger.swapDuality', 'RollTrigger.table',
+      'RollTrigger.tokenGain', 'RollTrigger.weaponDamage']);
   });
 
   it('describes every child reference with an inventoried interface', () => {

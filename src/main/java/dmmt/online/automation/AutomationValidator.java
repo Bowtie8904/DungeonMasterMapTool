@@ -64,9 +64,11 @@ final class AutomationValidator {
     }
 
     /** {@code inventory} is null inside templates, where it is unknown. */
-    private record Context(Map<String, ValueType> scope, Declarations declared, JsonNode trigger, Boolean inventory, Set<String> stats) {
+    /** {@code rules} are the source's rules, for references to another rule of the same source; null inside templates. */
+    private record Context(Map<String, ValueType> scope, Declarations declared, JsonNode trigger, Boolean inventory, Set<String> stats,
+                           List<JsonNode> rules) {
         Context withScope(Map<String, ValueType> scope) {
-            return new Context(scope, declared, trigger, inventory, stats);
+            return new Context(scope, declared, trigger, inventory, stats, rules);
         }
 
         Context with(String name, ValueType type) {
@@ -254,7 +256,7 @@ final class AutomationValidator {
             JsonNode returns = value.get("returns");
             if (returns != null) checkType(ValueType.parse(returns.get("type")), path + "/returns/type", false);
             Declarations declared = new Declarations();
-            Context context = new Context(scopeFor(new Declarations(), parameters, null), declared, null, null, null);
+            Context context = new Context(scopeFor(new Declarations(), parameters, null), declared, null, null, null, null);
             steps(list(value, "steps"), path + "/steps", context, false);
             if (returns != null) value(returns.get("value"), path + "/returns/value", context, ValueType.parse(returns.get("type")));
         }
@@ -362,7 +364,7 @@ final class AutomationValidator {
             JsonNode rule = rules.get(i);
             String rulePath = singleRulePath != null ? singleRulePath : path + "/rules/" + i;
             measure(list(rule, "steps"), rulePath + "/steps", List.of());
-            Context context = new Context(scopeFor(declared, parameters, rule.get("trigger")), declared, rule.get("trigger"), inventory, stats);
+            Context context = new Context(scopeFor(declared, parameters, rule.get("trigger")), declared, rule.get("trigger"), inventory, stats, rules);
             rule(rule, rulePath, context);
         }
     }
@@ -432,9 +434,11 @@ final class AutomationValidator {
                 throw reject(path + "/trigger/defaultOn", "trigger", "defaultOn is only valid for optional choices");
         }
         if ("watch".equals(triggerType)) value(trigger.get("condition"), path + "/trigger/condition", context, BOOLEAN);
+        // An after-roll rule reports too (task G2c: one whose own roll is its record does not).
         if (present(presentation, "noReport")
-                && (!presentation.get("noReport").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE) || !"action".equals(triggerType)))
-            throw reject(path + "/presentation/noReport", "presentation", "noReport must be true and only applies to action rules");
+                && (!presentation.get("noReport").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE)
+                    || !"action".equals(triggerType) && !("roll".equals(triggerType) && "after".equals(text(trigger, "phase")))))
+            throw reject(path + "/presentation/noReport", "presentation", "noReport must be true and only applies to action and after-roll rules");
         if (present(presentation, "explicitReport")
                 && (!presentation.get("explicitReport").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE) || !"action".equals(triggerType)))
             throw reject(path + "/presentation/explicitReport", "presentation", "explicitReport must be true and only applies to action rules");
@@ -514,7 +518,7 @@ final class AutomationValidator {
             if (!present(end, "when")) continue;
             ObjectNode trigger = MAPPER.createObjectNode().put("type", "event").put("event", text(end, "event"));
             Context scoped = new Context(scopeFor(new Declarations(), bindings, trigger), context.declared(), trigger,
-                    context.inventory(), context.stats());
+                    context.inventory(), context.stats(), context.rules());
             value(end.get("when"), path + "/ends/" + i + "/when", scoped, BOOLEAN);
         }
         if (Js.truthy(effect.get("automation"))) automation(effect.get("automation"), path + "/automation", false, bindings, null);
@@ -781,14 +785,17 @@ final class AutomationValidator {
                     if (present(step, "bonus")) value(step.get("bonus"), at + "/bonus", context, NUMBER);
                     if (present(step, "spent") && (!step.get("spent").isTextual() || Js.trim(step.get("spent").textValue()).isEmpty()))
                         throw reject(at + "/spent", "value", "spent must be a nonblank label");
-                    if (present(step, "spent") && !present(step, "sides"))
-                        throw reject(at + "/sides", "value", "A spent roll requires sides");
-                    if (present(step, "spent") && (present(step, "keep") || present(step, "base")))
-                        throw reject(at + "/" + (present(step, "keep") ? "keep" : "base"), "value", "A spent roll cannot keep dice or add a base");
-                    if (!present(step, "spent") && (present(step, "damage") || present(step, "bonus")))
-                        throw reject(at + "/" + (present(step, "damage") ? "damage" : "bonus"), "value", "damage and bonus require spent");
+                    boolean pool = present(step, "spent") || present(step, "damage");
+                    if (pool && !present(step, "sides"))
+                        throw reject(at + "/sides", "value", "A spent or damage roll requires sides");
+                    if (pool && (present(step, "keep") || present(step, "base")))
+                        throw reject(at + "/" + (present(step, "keep") ? "keep" : "base"), "value", "A spent or damage roll cannot keep dice or add a base");
+                    if (!pool && present(step, "bonus"))
+                        throw reject(at + "/bonus", "value", "bonus requires spent or damage");
                     if (present(step, "bonus") && step.get("bonus").isNumber() && step.get("bonus").doubleValue() < 0)
                         throw reject(at + "/bonus", "bounds", "bonus cannot be negative");
+                    if (present(step, "consequence") && step.get("consequence").textValue().replace("{result}", "").matches("(?s).*[{}].*"))
+                        throw reject(at + "/consequence", "value", "A consequence can only contain the {result} placeholder");
                 }
                 case "require" -> {
                     value(step.get("when"), at + "/when", context, BOOLEAN);
@@ -798,6 +805,18 @@ final class AutomationValidator {
                 case "requestDamage" -> {
                     if ("roll".equals(type(context.trigger())) && "before".equals(text(context.trigger(), "phase")))
                         throw reject(at, "context", "requestDamage cannot run in a before-roll rule");
+                    if (present(step, "critical")) value(step.get("critical"), at + "/critical", context, BOOLEAN);
+                    // The weapon form (task G2c) rolls the damage of the weapon of the roll an after-roll rule reacts to.
+                    if (present(step, "weapon")) {
+                        if (!"roll".equals(type(context.trigger())) || !"after".equals(text(context.trigger(), "phase")))
+                            throw reject(at + "/weapon", "context", "The weapon of the event roll is only known in an after-roll rule");
+                        for (String field : List.of("dice", "damageType", "fixed", "extraDice", "spellcastCount", "spell"))
+                            if (present(step, field))
+                                throw reject(at + "/" + field, "value", "The weapon's own damage replaces " + field + "; remove it");
+                        break;
+                    }
+                    if (present(step, "halfProficiency")) throw reject(at + "/halfProficiency", "value", "halfProficiency requires weapon");
+                    if (!present(step, "dice")) throw reject(at + "/dice", "value", "requestDamage requires dice or weapon");
                     JsonNode damageDice = step.get("dice");
                     JsonNode damageCount = damageDice.get("count");
                     if (Js.isNumber(damageCount) && !wholeIn(damageCount, 0, 1000))
@@ -829,6 +848,20 @@ final class AutomationValidator {
                         throw reject(at, "context", "requestRoll can only run in an action rule");
                     if (step.has("trait") && step.get("trait").isObject()) value(step.get("trait"), at + "/trait", context, STRING);
                     if (present(step, "difficulty")) value(step.get("difficulty"), at + "/difficulty", context, NUMBER);
+                    if (present(step, "weapon")) {
+                        // The weapon is the damage of another action rule of the same source (task G2c); a template has no source rules.
+                        if (context.rules() == null)
+                            throw reject(at + "/weapon", "context", "A requested roll in a template cannot name a weapon rule of its source");
+                        String id = text(step, "weapon");
+                        JsonNode target = context.rules().stream().filter(rule -> id.equals(text(rule, "id"))).findFirst().orElse(null);
+                        if (target == null) throw reject(at + "/weapon", "reference", "Unknown rule \"" + id + "\"");
+                        boolean damage = false;
+                        for (JsonNode candidate : list(target, "steps"))
+                            if ("requestDamage".equals(type(candidate)) && present(candidate, "dice")
+                                    && Js.isNumber(candidate.get("dice").get("count"))) damage = true;
+                        if (!"action".equals(type(target.get("trigger"))) || !damage)
+                            throw reject(at + "/weapon", "reference", "Rule \"" + id + "\" must be an action rule with a top-level requestDamage of literal dice");
+                    }
                     output = ROLL;
                 }
                 case "requestAmount" -> {
