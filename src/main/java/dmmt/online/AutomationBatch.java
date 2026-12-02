@@ -64,11 +64,18 @@ final class AutomationBatch {
 
     private AutomationBatch() { }
 
+    /** {@link #apply(JsonNode, String, Map, int, PostedRoll, Set)} without a posted roll, for a session without disabled actors. */
     static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear) {
-        return apply(request, actorId, sheets, fear, null);
+        return apply(request, actorId, sheets, fear, null, Set.of());
     }
 
-    static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted) {
+    /**
+     * @param posted         the roll already in chat that the batch changes, or null
+     * @param disabledActors the session's disabled actor IDs ({@link CharacterSheetRules#disabledActors}), which decide
+     *                       whether a Copycat borrowed card is active when shared pool writes are checked (task N2)
+     */
+    static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted,
+                        Set<String> disabledActors) {
         closed(request, Set.of("version", "actorId", "source", "rule", "sources", "operations", "label", "roll"),
                 Set.of("version", "actorId", "source", "rule", "sources", "operations"));
         if (integer(request.path("version"), "version") != 1)
@@ -107,7 +114,7 @@ final class AutomationBatch {
                 reject(400, "Automation operation \"" + type + "\" is not supported by this host.", actorId);
             switch (type) {
                 case "spend", "change" -> {
-                    validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId);
+                    validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId, nextFear, disabledActors);
                 }
                 case "changeFear" -> {
                     closed(op, Set.of("type", "operation", "requested", "before", "after"),
@@ -354,7 +361,7 @@ final class AutomationBatch {
 
     private static void validateResourceOp(JsonNode op, String type, Map<String, ObjectNode> sheets,
                                            Map<String, SourceMeta> metadata, Map<String, Double> sourceResources,
-                                           Set<String> changed, String actorId) {
+                                           Set<String> changed, String actorId, int fear, Set<String> disabledActors) {
         if (type.equals("spend"))
             closed(op, Set.of("type", "resource", "amount", "before", "after"),
                     Set.of("type", "resource", "amount", "before", "after"));
@@ -418,12 +425,19 @@ final class AutomationBatch {
             current = finiteNumber(value.path("on"), field + " value", actorId);
             maximum = finiteNumber(value.path("slots"), field + " maximum", actorId);
         } else if (pool) {
-            // An absent or null value holds the defining source's initial value, which the batch does not carry, so the
-            // staged value before the first change is trusted (as for an unsaved source resource).
-            JsonNode saved = sheet.path("resources").path(target);
-            current = sourceResources.getOrDefault(resourceKey, saved.isNumber() ? finiteNumber(saved, "saved pool value", actorId) : before);
+            // Task N2: only a pool this character's runnable v2 sources declare or bind with write access, defined by an
+            // active source, can change. Its value is the saved number, else the definition's initial value (an unusable
+            // saved value rejects), and its capacity is the definition's maximum within its group's groupMax room. The
+            // check reads the sheet as this batch has changed it so far.
+            dmmt.online.automation.PassiveStatFold.PoolWrite write;
+            try {
+                write = CharacterSheetRules.poolWrite(sheet, fear, disabledActors, target);
+            } catch (IllegalArgumentException e) {
+                throw new Rejection(400, e.getMessage(), actorId);
+            }
+            current = sourceResources.getOrDefault(resourceKey, write.current());
             if (Math.abs(current) > 1_000_000) reject(400, "Shared pool values must be within +/-1000000.", actorId);
-            maximum = Double.POSITIVE_INFINITY;
+            maximum = write.capacity() == null ? Double.POSITIVE_INFINITY : write.capacity();
         } else {
             ObjectNode sourceSheet = sheetForSource(sheets, ref.path("source").asText(), actorId);
             JsonNode saved = sourceSheet.path("automationState").path("sources").path(ref.path("source").asText())
@@ -457,7 +471,7 @@ final class AutomationBatch {
                 if (amount > maximum) reject(400, "The resource value exceeds its maximum.", actorId);
                 next = amount;
             } else next = lowers ? current - Math.min(amount, current)
-                    : current + Math.min(amount, maximum - current);
+                    : current + Math.min(amount, Math.max(0, maximum - current));
         }
         if (track) {
             if (!isWhole(before) || !isWhole(next) || next < 0 || next > maximum)
@@ -485,6 +499,9 @@ final class AutomationBatch {
             changed.add(targetActor);
         } else if (pool) {
             checkAfter(op.path("after"), next, "resource", actorId);
+            // Task N2: pool values are whole numbers from 0 to the pool's capacity, as the runtime stages them.
+            if (!isWhole(before) || !isWhole(amount) || !isWhole(next) || next < 0 || next > maximum && next > current)
+                reject(400, "Shared pool values must be whole numbers within the pool's maximum and group room.", actorId);
             sourceResources.put(resourceKey, next);
             ObjectNode resources = sheet.path("resources") instanceof ObjectNode existing ? existing : sheet.putObject("resources");
             if (!resources.has(target) && resources.size() >= 5000) reject(400, "The character holds too many resources.", actorId);

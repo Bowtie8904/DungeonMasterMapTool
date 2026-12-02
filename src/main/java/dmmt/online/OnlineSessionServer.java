@@ -2533,7 +2533,8 @@ public final class OnlineSessionServer {
                         request.path("source").path("key").asText(""), request.path("source").path("name").asText("")),
                         config.maxDice(), diceRandom);
             }
-            AutomationBatch.Result batch = AutomationBatch.apply(request, actorId, changedSheets, c.getFear(), posted);
+            AutomationBatch.Result batch = AutomationBatch.apply(request, actorId, changedSheets, c.getFear(), posted,
+                    CharacterSheetRules.disabledActors(c));
             List<String> deathReports = normalizeDeathChanges(changedSheets);
             for (ObjectNode sheet : changedSheets.values()) {
                 DmCustomEffects.reconcileCapacity(sheet);

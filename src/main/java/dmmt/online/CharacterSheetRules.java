@@ -34,6 +34,16 @@ final class CharacterSheetRules {
         return out;
     }
 
+    /**
+     * What a workflow may write to the shared pool {@code key} of {@code sheet} (task N2): see
+     * {@link PassiveStatFold#poolWrite}. Expressions read the host's derived totals, as the stat fold does.
+     *
+     * @throws IllegalArgumentException when no runnable v2 source of the sheet declares or write-binds the key
+     */
+    static PassiveStatFold.PoolWrite poolWrite(JsonNode sheet, int fear, Set<String> disabledActors, String key) {
+        return new Totals(sheet, fear, disabledActors).fold.poolWrite(key);
+    }
+
     static String problem(JsonNode sheet, JsonNode previous, boolean testing, Campaign campaign) {
         return problem(sheet, previous, testing, campaign.getFear(), disabledActors(campaign));
     }

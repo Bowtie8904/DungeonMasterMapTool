@@ -134,6 +134,108 @@ public final class PassiveStatFold {
         return out;
     }
 
+    // ---- host pool writes (task N2) ----
+
+    /**
+     * What the host may write to a shared pool key: its current value (the stored number, else the defining source's
+     * initial value) and its capacity (the definition's maximum lowered by its group's remaining {@code groupMax} room;
+     * {@code null} when uncapped).
+     */
+    public record PoolWrite(double current, Double capacity) { }
+
+    /**
+     * Checks that {@code key} (a pool ID, or a Copycat borrowed card's {@code Copycat/<card>/<pool>}) is a pool this
+     * character's runnable v2 sources declare ({@code resource {pool}}) or bind with write access, resolved with the
+     * runtime's key rules, and that an active source defines it ({@code resolvePool}/{@code poolByKey} in runtime.ts).
+     * Sources that cannot run (invalid automation or saved state, unusable saved values) count for nothing.
+     *
+     * @throws IllegalArgumentException naming why the key cannot be written
+     */
+    public PoolWrite poolWrite(String key) {
+        Setup prepared = prepare();
+        boolean writable = false;
+        for (Source source : prepared.ordered) {
+            for (SourceAutomation.Declaration resource : source.v2().declarations().resources())
+                if (resource.pool() != null && poolKey(source, resource.pool()).equals(key)) writable = true;
+            for (SourceAutomation.Declaration binding : source.v2().declarations().bindings())
+                if ("write".equals(binding.step().node().path("access").asText()) && poolKey(source, binding.pool()).equals(key))
+                    writable = true;
+        }
+        if (!writable)
+            throw new IllegalArgumentException("No v2 source of this character declares the shared pool \"" + key
+                    + "\" or binds it with write access.");
+        Definition definition = definition(key);
+        if (definition == null)
+            throw new IllegalArgumentException("Resource unavailable: no active v2 source shares the pool \"" + pool(key) + "\".");
+        try {
+            JsonNode stored = sheet.path("resources").get(key);
+            double current;
+            if (stored == null || stored.isNull()) current = new Exec(definition.source()).initialValue(definition.id());
+            else if (stored.isNumber() && Double.isFinite(stored.doubleValue())) current = stored.doubleValue();
+            else throw new IllegalArgumentException("The saved value of \"" + key + "\" is not a number.");
+            Exec exec = new Exec(definition.source());
+            Double capacity = exec.resourceMax(definition.id());
+            JsonNode step = declarationsOf(definition.source()).resources().get(definition.id()).step();
+            JsonNode group = step.get("group");
+            if (group != null && group.isTextual() && step.has("groupMax")) {
+                double others = 0;
+                for (String other : definedKeys()) {
+                    if (other.equals(key)) continue;
+                    Definition member = definition(other);
+                    JsonNode memberGroup = declarationsOf(member.source()).resources().get(member.id()).step().get("group");
+                    if (memberGroup == null || !memberGroup.equals(group)) continue;
+                    JsonNode value = sheet.path("resources").get(other);
+                    others += value != null && value.isNumber() ? value.doubleValue() : new Exec(member.source()).initialValue(member.id());
+                }
+                double room = Math.max(0, exec.groupMax(definition.id()) - others);
+                capacity = capacity == null ? room : Math.min(capacity, room);
+            }
+            return new PoolWrite(current, capacity);
+        } catch (Failure | EvaluationException error) {
+            throw new IllegalArgumentException("The shared pool \"" + key + "\" cannot be evaluated: " + error.getMessage());
+        }
+    }
+
+    private record Definition(Source source, String id) { }
+
+    private static String pool(String key) {
+        return key.substring(key.lastIndexOf('/') + 1);
+    }
+
+    /** {@code resolvePool}'s key: the borrowed-card prefix when {@code from}'s card family shares the pool, else the pool ID. */
+    private String poolKey(Source from, String pool) {
+        String scope = from.poolScope();
+        if (scope.isEmpty()) return pool;
+        if (Exec.sharedId(from, pool) != null) return scope + pool;
+        for (Source candidate : prepare().ordered)
+            if (candidate.poolScope().equals(scope) && Exec.sharedId(candidate, pool) != null) return scope + pool;
+        return pool;
+    }
+
+    /** {@code poolDefinitionByKey}: the last active source in v1's resource order that shares the pool under {@code key}. */
+    private Definition definition(String key) {
+        String pool = pool(key);
+        Definition out = null;
+        int rank = Integer.MIN_VALUE;
+        for (Source candidate : prepare().ordered) {
+            if (!candidate.active() || !(candidate.poolScope() + pool).equals(key)) continue;
+            String shared = Exec.sharedId(candidate, pool);
+            if (shared != null && candidate.poolOrder() >= rank) { out = new Definition(candidate, shared); rank = candidate.poolOrder(); }
+        }
+        return out;
+    }
+
+    /** Every pool key an active source defines. */
+    private Set<String> definedKeys() {
+        Set<String> out = new java.util.LinkedHashSet<>();
+        for (Source source : prepare().ordered) {
+            if (!source.active()) continue;
+            for (SourceAutomation.Declaration resource : source.v2().declarations().resources())
+                if (resource.pool() != null) out.add(source.poolScope() + resource.pool());
+        }
+        return out;
+    }
+
     // ---- source walk (engine.ts namedSources) ----
 
     static boolean isV2(JsonNode automation) {
@@ -934,6 +1036,14 @@ public final class PassiveStatFold {
                 if (value < 0) throw fail(path, "range", "Resource \"" + id + "\" has a negative maximum " + HostValues.numberText(value));
                 return value;
             });
+        }
+
+        /** The evaluated {@code groupMax} of a declared resource ({@code groupMax} in runtime.ts). */
+        private double groupMax(String id) {
+            Declaration declaration = declarationsOf(source).resources().get(id);
+            Frame frame = frame();
+            String path = declaration.path() + "/groupMax";
+            return guarded(source.key() + "/" + id + "/groupMax", path, () -> number(frame, declaration.step().get("groupMax"), path));
         }
 
         private double resourceValue(String id) {

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -136,31 +137,121 @@ class AutomationBatchPoolsTest {
         assertTrue(sheet.path("spectralBlocked").asBoolean());
     }
 
-    private static String poolOp(String operation, int before, int after) {
-        return "{\"type\": \"change\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"pool\": \"favor\"}}, \"operation\": \""
-                + operation + "\", \"requested\": 1, \"amount\": 1, \"before\": " + before + ", \"after\": " + after + "}";
+    // ---- task N2: shared pool writes are checked against the character's v2 declarations ----
+
+    private static final String SHARE = "{\"rules\": [{\"id\": \"resources\", \"trigger\": {\"type\": \"passive\"}, \"steps\": ["
+            + "{\"type\": \"resource\", \"id\": \"favor\", \"label\": \"Favor\", \"initial\": 3, \"max\": 6, \"pool\": \"favor\"},"
+            + "{\"type\": \"resource\", \"id\": \"red\", \"label\": \"Red\", \"initial\": 0, \"group\": \"Circles\", \"groupMax\": 4, \"pool\": \"red\"},"
+            + "{\"type\": \"resource\", \"id\": \"blue\", \"label\": \"Blue\", \"initial\": 0, \"group\": \"Circles\", \"groupMax\": 4, \"pool\": \"blue\"}]}]}";
+    private static final String BIND = "{\"rules\": [{\"id\": \"pool-bindings\", \"trigger\": {\"type\": \"passive\"}, \"steps\": ["
+            + "{\"type\": \"bindPool\", \"id\": \"favor\", \"pool\": \"favor\", \"access\": \"write\"},"
+            + "{\"type\": \"bindPool\", \"id\": \"ward\", \"pool\": \"ward\", \"access\": \"read\"}]}]}";
+
+    /** Favor shares favor, red and blue (red and blue in one group of at most 4); Dark Aegis write-binds favor and read-binds ward; Focus is v1. */
+    private static ObjectNode pooled() throws Exception {
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"name": "Hero", "level": 3, "hp": {"slots": 6, "total": 12, "on": 1}, "stress": {"slots": 6, "total": 12, "on": 0},
+                 "hope": {"slots": 6, "total": 6, "on": 5}, "armorTrack": {"slots": 3, "total": 12, "on": 0}, "gold": 25,
+                 "proficiency": {"on": 1}, "traits": [], "loadout": [], "vault": [], "heritage": [], "inventory": [], "effects": [],
+                 "features": [{"name": "Favor", "instanceId": "feat-1"}, {"name": "Dark Aegis", "instanceId": "feat-2"},
+                              {"name": "Focus", "instanceId": "feat-3", "automation": {"resources": [{"id": "focus", "label": "Focus", "initial": 2}]}}],
+                 "resources": {"focus": 2}}
+                """);
+        ((ObjectNode) sheet.path("features").get(0)).set("automation", MAPPER.readTree(SHARE));
+        ((ObjectNode) sheet.path("features").get(1)).set("automation", MAPPER.readTree(BIND));
+        return sheet;
+    }
+
+    private static String pool(String key, String type, String operation, int requested, int before, int after) {
+        String head = "{\"type\": \"" + type + "\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"pool\": \"" + key + "\"}}, ";
+        return type.equals("spend") ? head + "\"amount\": " + requested + ", \"before\": " + before + ", \"after\": " + after + "}"
+                : head + "\"operation\": \"" + operation + "\", \"requested\": " + requested + ", \"amount\": " + Math.abs(after - before)
+                + ", \"before\": " + before + ", \"after\": " + after + "}";
+    }
+
+    private static AutomationBatch.Rejection rejected(String operation, ObjectNode sheet) {
+        return assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(request(operation, false, sheet), "pc-1", sheets(sheet), 0));
     }
 
     @Test
-    void aSharedPoolChangeWritesTheCharacterLevelResourcesMap() throws Exception {
-        ObjectNode sheet = sheet();
-        sheet.putObject("resources").put("favor", 2);
-        String spend = "{\"type\": \"spend\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"pool\": \"favor\"}},"
-                + " \"amount\": 1, \"before\": 2, \"after\": 1}";
-        AutomationBatch.Result result = AutomationBatch.apply(request(spend, false), "pc-1", sheets(sheet), 0);
+    void aWriteBoundPoolChangeWritesTheCharacterLevelResourcesMap() throws Exception {
+        ObjectNode sheet = pooled();
+        sheet.with("resources").put("favor", 2);
+        AutomationBatch.Result result = AutomationBatch.apply(request(pool("favor", "spend", null, 1, 2, 1), false, sheet), "pc-1", sheets(sheet), 0);
         assertEquals(1, sheet.path("resources").path("favor").asInt());
         assertTrue(sheet.path("automationState").path("sources").path("feat-2").isMissingNode());
         assertTrue(result.changedActors().contains("pc-1"));
-        // A stale value is rejected; an absent value takes the staged value (the defining source's initial value).
-        assertEquals(409, assertThrows(AutomationBatch.Rejection.class,
-                () -> AutomationBatch.apply(request(poolOp("gain", 5, 6), false), "pc-1", sheets(sheet), 0)).status());
-        ObjectNode fresh = sheet();
-        AutomationBatch.apply(request(poolOp("gain", 3, 4), false), "pc-1", sheets(fresh), 0);
-        assertEquals(4, fresh.path("resources").path("favor").asInt());
-        String borrowed = spend.replace("\"favor\"", "\"Copycat/Dark Army/favor\"").replace("\"before\": 2, \"after\": 1", "\"before\": 3, \"after\": 2");
-        AutomationBatch.apply(request(borrowed, false), "pc-1", sheets(fresh), 0);
-        assertEquals(2, fresh.path("resources").path("Copycat/Dark Army/favor").asInt());
-        String invalid = spend.replace("\"favor\"", "\"a/b\"");
-        assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(request(invalid, false), "pc-1", sheets(sheet()), 0));
+        // A stale saved value is rejected.
+        assertEquals(409, rejected(pool("favor", "change", "gain", 1, 5, 6), sheet).status());
+    }
+
+    @Test
+    void anAbsentValueIsTheDefiningSourcesInitialValueNotTheClientsBefore() throws Exception {
+        ObjectNode sheet = pooled();
+        assertEquals(409, rejected(pool("favor", "change", "gain", 1, 5, 6), sheet).status());
+        sheet.with("resources").putNull("favor");
+        AutomationBatch.apply(request(pool("favor", "change", "gain", 1, 3, 4), false, sheet), "pc-1", sheets(sheet), 0);
+        assertEquals(4, sheet.path("resources").path("favor").asInt());
+        ObjectNode broken = pooled();
+        broken.with("resources").put("favor", "lots");
+        assertEquals(400, rejected(pool("favor", "change", "gain", 1, 3, 4), broken).status());
+        assertEquals("lots", broken.path("resources").path("favor").asText());
+    }
+
+    @Test
+    void undeclaredReadOnlyV1OwnedAndForeignNamespaceKeysAreRejected() throws Exception {
+        for (String key : List.of("ember", "ward", "focus", "Copycat/Dark Army/favor")) {
+            ObjectNode sheet = pooled();
+            AutomationBatch.Rejection rejection = rejected(pool(key, "change", "clear", 1, 2, 1), sheet);
+            assertEquals(400, rejection.status(), key);
+            assertTrue(rejection.getMessage().contains("write access"), key + ": " + rejection.getMessage());
+            assertEquals(sheet.path("resources").path("focus").asInt(), 2);
+        }
+    }
+
+    @Test
+    void aPoolWithoutAnActiveDefiningSourceCannotChange() throws Exception {
+        ObjectNode sheet = pooled();
+        // The only source sharing favor becomes a vault card: it still declares the pool but no longer defines it.
+        ObjectNode favor = (ObjectNode) sheet.withArray("features").remove(0);
+        sheet.withArray("vault").add(favor.put("instanceId", "card-1").put("level", 1).put("domain", "Grace").put("type", "Ability"));
+        sheet.with("resources").put("favor", 2);
+        AutomationBatch.Rejection rejection = rejected(pool("favor", "spend", null, 1, 2, 1), sheet);
+        assertTrue(rejection.getMessage().contains("no active v2 source shares the pool"), rejection.getMessage());
+        assertEquals(2, sheet.path("resources").path("favor").asInt());
+    }
+
+    @Test
+    void poolChangesStayWithinTheMaximumAndGroupRoomAsWholeNumbers() throws Exception {
+        ObjectNode sheet = pooled();
+        sheet.with("resources").put("favor", 5);
+        // A gain stops at the maximum (6); a result past it, a set above it and fractions are rejected.
+        assertEquals(400, rejected(pool("favor", "change", "gain", 3, 5, 8), sheet).status());
+        assertEquals(400, rejected(pool("favor", "change", "set", 7, 5, 7), sheet).status());
+        assertEquals(400, rejected(pool("favor", "change", "gain", 1, 5, 5).replace("\"requested\": 1", "\"requested\": 0.5")
+                .replace("\"after\": 5", "\"after\": 5.5"), sheet).status());
+        AutomationBatch.apply(request(pool("favor", "change", "gain", 3, 5, 6), false, sheet), "pc-1", sheets(sheet), 0);
+        assertEquals(6, sheet.path("resources").path("favor").asInt());
+        // Red and blue share a group of at most 4: with 3 red, blue gains at most 1.
+        sheet.with("resources").put("red", 3);
+        assertEquals(400, rejected(pool("blue", "change", "gain", 2, 0, 2), sheet).status());
+        AutomationBatch.apply(request(pool("blue", "change", "gain", 2, 0, 1), false, sheet), "pc-1", sheets(sheet), 0);
+        assertEquals(1, sheet.path("resources").path("blue").asInt());
+    }
+
+    @Test
+    void goldIsSpentGainedAndNeverMarked() throws Exception {
+        ObjectNode sheet = pooled();
+        String spend = "{\"type\": \"spend\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"track\": \"gold\"}}, \"amount\": 20, \"before\": 25, \"after\": 5}";
+        AutomationBatch.apply(request(spend, false, sheet), "pc-1", sheets(sheet), 0);
+        assertEquals(5, sheet.path("gold").asInt());
+        assertEquals(409, rejected(spend.replace("\"before\": 25, \"after\": 5", "\"before\": 5, \"after\": -15"), sheet).status());
+        AutomationBatch.apply(request(change("gold", "gain", 10, 5, 15), false, sheet), "pc-1", sheets(sheet), 0);
+        assertEquals(15, sheet.path("gold").asInt());
+        assertEquals(400, rejected(change("gold", "mark", 1, 15, 16), sheet).status());
+        ObjectNode poor = pooled();
+        poor.remove("gold");
+        AutomationBatch.apply(request(change("gold", "gain", 3, 0, 3), false, poor), "pc-1", sheets(poor), 0);
+        assertEquals(3, poor.path("gold").asInt());
     }
 }
