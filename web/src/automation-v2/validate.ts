@@ -3,7 +3,7 @@ import sharedSchema from '../../../src/main/resources/daggerheart/automation-v2.
 import { templatePlaceholders, validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, isObject, pointer, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
-import { CURRENT_TRACKS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
+import { BUILT_IN_TOKEN_CONDITIONS, CURRENT_TRACKS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
   type Dice, type Effect, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
   type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
 
@@ -106,7 +106,9 @@ export function eventScope(event: string): ValueType | undefined {
     case 'rest.move': return { object: { rest: { object: { kind: 'string', move: 'string' } } } };
     case 'damage.before': case 'damage.after': return { object: { damage: DAMAGE_SCOPE } };
     case 'damage.dealt': return { object: { damage: { object: { amount: 'number', type: 'string' } } } };
-    case 'hp.marked': return { object: { marked: { object: { count: 'number' } } } };
+    // Task G3a: `damage` tells HP marked by damage application from HP marked by any other saved sheet change, which also
+    // reports the Stress that change marked.
+    case 'hp.marked': return { object: { marked: { object: { count: 'number', damage: 'boolean', stress: 'number' } } } };
     case 'action.used': return { object: { action: { object: { source: 'string' } } } };
     case 'attack.made': return { object: { roll: 'roll' } };
     case 'effect.applied': case 'effect.expired': case 'effect.removed':
@@ -238,7 +240,7 @@ class Validator {
 
   private automation(automation: Automation, path: string,
     inventory = this.category === 'items' || this.category === 'consumables',
-    parameters: Record<string, ValueType> = {}, singleRulePath?: string): void {
+    parameters: Record<string, ValueType> = {}, singleRulePath?: string): Declarations {
     const declared = declarations();
     const ids = new Set<string>();
     for (const [i, rule] of automation.rules.entries()) {
@@ -301,6 +303,7 @@ class Validator {
         rules: automation.rules };
       this.rule(rule, rulePath, context);
     });
+    return declared;
   }
 
   private rule(rule: Rule, path: string, context: Context): void {
@@ -384,12 +387,24 @@ class Validator {
     const bindings = Object.fromEntries(Object.entries(effect.bindings ?? {})
       .map(([key, value]) => [key, this.value(value, pointer(`${path}/bindings`, key), context)]));
     effect.ends?.forEach((end, i) => {
+      // Task G3a: the option that keeps the effect is one of the effect's own before-roll rules.
+      if (end.unlessOption !== undefined && !effect.automation?.rules.some(rule => rule.trigger.type === 'roll'
+          && rule.trigger.phase === 'before' && rule.presentation?.optionId === end.unlessOption))
+        reject(`${path}/ends/${i}/unlessOption`, 'reference', `The effect has no before-roll option "${end.unlessOption}"`);
       if (end.when === undefined) return;
       const trigger: Trigger = { type: 'event', event: end.event };
       this.value(end.when, `${path}/ends/${i}/when`,
         { ...context, scope: scopeFor(declarations(), bindings, trigger), trigger }, 'boolean');
     });
-    if (effect.automation) this.automation(effect.automation, `${path}/automation`, false, bindings);
+    const condition = effect.onlineCondition;
+    const builtIn = condition && Object.hasOwn(BUILT_IN_TOKEN_CONDITIONS, condition.id) ? BUILT_IN_TOKEN_CONDITIONS[condition.id] : undefined;
+    if (builtIn && effect.name !== builtIn.name)
+      reject(`${path}/name`, 'effect', `An effect showing the "${condition!.id}" token condition must be named "${builtIn.name}"`);
+    if (builtIn && condition!.iconId !== undefined && condition!.iconId !== builtIn.iconId)
+      reject(`${path}/onlineCondition/iconId`, 'effect', `The "${condition!.id}" token condition uses the icon "${builtIn.iconId}"`);
+    const declared = effect.automation ? this.automation(effect.automation, `${path}/automation`, false, bindings) : declarations();
+    if (effect.while !== undefined)
+      this.value(effect.while, `${path}/while`, { ...context, scope: scopeFor(declared, bindings), declared, trigger: undefined }, 'boolean');
   }
 
   private value(value: Value, path: string, context: Context, expected?: ValueType): ValueType {
@@ -548,6 +563,11 @@ class Validator {
             if (step.groupMax !== undefined) {
               if (step.group === undefined) reject(`${at}/groupMax`, 'resource', 'groupMax requires group');
               this.value(step.groupMax, `${at}/groupMax`, context, 'number');
+            }
+            if (step.while !== undefined) {
+              // Task G3a: the lifecycle zeroes the shared pool, the only place a while-bound resource is stored.
+              if (step.pool === undefined) reject(`${at}/while`, 'resource', 'A resource with a while condition must share a pool');
+              this.value(step.while, `${at}/while`, context, 'boolean');
             }
           } else if (step.type === 'counter') this.value(step.max, `${at}/max`, context, 'number');
           else if (step.type === 'state') {

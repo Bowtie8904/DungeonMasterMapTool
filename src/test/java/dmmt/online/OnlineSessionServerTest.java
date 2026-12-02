@@ -715,6 +715,50 @@ class OnlineSessionServerTest {
         } finally { ws.abort(); }
     }
 
+    /**
+     * Task G3a: a converted Invisibility Potion effect ("Hidden until you deal damage", v2 ends on damage.dealt) ends when
+     * its holder posts an ordinary weapon damage roll, as v1's commitRollOptions ended it once the roll was sent; its
+     * own preserving option keeps one, an attack ends another on attack.made, and an action roll keeps the dealt one.
+     */
+    @Test
+    void v2EffectEndConditionsRunWhenTheHolderPostsARoll() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("lurker").name("lurker").ownerId(playerId()).build());
+        ObjectNode sheet = sageArcanaSheet();
+        ArrayNode effects = sheet.putArray("effects");
+        effects.add(MAPPER.readTree("{\"id\":\"inv\",\"key\":\"Invisible\",\"name\":\"Invisible\",\"kind\":\"buff\",\"until\":\"rest\","
+                + "\"stacking\":\"replaceKey\",\"ends\":[{\"event\":\"damage.dealt\"}],\"source\":\"Invisibility Potion\",\"params\":{}}"));
+        effects.add(MAPPER.readTree("{\"id\":\"glam\",\"key\":\"Glamour\",\"name\":\"Glamour\",\"kind\":\"buff\",\"until\":\"manual\","
+                + "\"stacking\":\"replaceKey\",\"ends\":[{\"event\":\"damage.dealt\",\"unlessOption\":\"maintain\"}],\"params\":{}}"));
+        effects.add(MAPPER.readTree("{\"id\":\"cloak\",\"key\":\"Cloaked\",\"name\":\"Cloaked\",\"kind\":\"buff\",\"until\":\"manual\","
+                + "\"stacking\":\"replaceKey\",\"ends\":[{\"event\":\"attack.made\"}],\"params\":{}}"));
+        store.saveSheet(campaign.getId(), "lurker", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        java.util.function.Supplier<List<String>> names = () -> {
+            try {
+                List<String> out = new ArrayList<>();
+                for (JsonNode effect : MAPPER.readTree(store.loadSheet(campaign.getId(), "lurker")).path("effects")) out.add(effect.path("name").asText());
+                return out;
+            } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        };
+        try {
+            ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12\",\"source\":\"action,trait:Presence\",\"actorId\":\"lurker\"}", true).join();
+            inbox.next("roll");
+            assertEquals(List.of("Invisible", "Glamour", "Cloaked"), names.get());
+            ws.sendText("{\"type\":\"roll\",\"actorId\":\"lurker\",\"source\":\"damage,option:effect:glam:maintain\",\"expression\":\"1d8+2\",\"weapon\":\"Sword\"}", true).join();
+            JsonNode damage = inbox.next("roll");
+            assertEquals(List.of("Glamour", "Cloaked"), names.get());
+            assertTrue(damage.path("featureRoll").path("consequence").asText().contains("Invisible ended."), damage.toString());
+            ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12\",\"source\":\"action,attack\",\"actorId\":\"lurker\"}", true).join();
+            inbox.next("roll");
+            assertEquals(List.of("Glamour"), names.get());
+            ws.sendText("{\"type\":\"roll\",\"actorId\":\"lurker\",\"source\":\"damage,magicdamage\",\"expression\":\"1d8\"}", true).join();
+            inbox.next("roll");
+            assertEquals(List.of(), names.get());
+        } finally { ws.abort(); }
+    }
+
     @Test
     void dreadImmediateDamageUsesSpellcastAndDarkfireChargesTheSelectedPositiveHope() throws Exception {
         ObjectNode sheet = splendorActor("dread", "Summon Horror", "Darkfire");

@@ -115,12 +115,37 @@ export interface Dice {
   bonus?: NumberValue;
 }
 
+/**
+ * An effect end condition (task G3a, see "Effect lifecycle" in docs/AUTOMATION_V2_SCHEMA.md): the effect ends when `event`
+ * happens to its holder (or, with `actor: "source"`, to the actor that applied it) and `when` holds, on the `count`-th such
+ * event. `unlessOption` keeps the effect when the roll that produced the event selected the effect's own before-roll rule
+ * whose `presentation.optionId` is that ID (v1 `maintainOnAction`, `preserveEffect`).
+ */
 export interface EffectEnd {
   event: EndEvent;
   when?: BooleanValue;
   count?: number;
   actor?: 'holder' | 'source';
+  unlessOption?: string;
 }
+
+/** A condition shown on the holder's map token while the effect lasts (v1 `onlineCondition`). */
+export interface EffectTokenCondition {
+  /** `hidden`, `restrained`, `vulnerable` (built-in conditions: the effect's name must be the condition's) or a custom ID. */
+  id: string;
+  iconId?: typeof TOKEN_CONDITION_ICONS[number];
+}
+
+export const TOKEN_CONDITION_ICONS = ['cond_bleeding', 'cond_blessed', 'cond_blinded', 'cond_burning', 'cond_charmed',
+  'cond_concentrating', 'cond_dead', 'cond_deafened', 'cond_exhaustion', 'cond_frightened', 'cond_grappled', 'cond_hasted',
+  'cond_hidden', 'cond_incapacitated', 'cond_invisible', 'cond_paralyzed', 'cond_petrified', 'cond_poisoned', 'cond_prone',
+  'cond_raging', 'cond_restrained', 'cond_slowed', 'cond_stunned', 'cond_unconscious'] as const;
+/** Built-in token conditions: the effect name and icon they require (the host's `OnlineTokenConditions`). */
+export const BUILT_IN_TOKEN_CONDITIONS: Readonly<Record<string, { name: string; iconId: string }>> = {
+  hidden: { name: 'Hidden', iconId: 'cond_invisible' },
+  restrained: { name: 'Restrained', iconId: 'cond_restrained' },
+  vulnerable: { name: 'Vulnerable', iconId: 'cond_concentrating' },
+};
 
 export interface Effect {
   key: string;
@@ -131,6 +156,13 @@ export interface Effect {
   text?: string;
   bindings?: Record<string, Value>;
   ends?: EffectEnd[];
+  /**
+   * The effect lasts only while this holds (task G3a): the lifecycle ends it as soon as the holder's state settles with
+   * the condition false (v1 `tokenResource`, `requiresEffect`). It reads the effect's own scope (its automation's
+   * declarations and pool bindings, its `params`), never event data.
+   */
+  while?: BooleanValue;
+  onlineCondition?: EffectTokenCondition;
   automation?: Automation;
 }
 
@@ -149,7 +181,9 @@ export type Step =
       reset?: { per: Reset; to?: NumberValue }; loss?: NumberValue; group?: string; groupMax?: NumberValue;
       cardOnly?: boolean;
       /** Shares this resource as the character pool with this ID; other sources reach it only through `bindPool`. */
-      pool?: string }
+      pool?: string;
+      /** The resource holds 0 while this is false (task G3a, v1 `whileEffect`); the lifecycle stores the 0 when it settles. */
+      while?: BooleanValue }
   /** Binds the character pool `pool` (shared by exactly one other active source) under the local resource ID `id`. */
   | { type: 'bindPool'; id: string; pool: string; access: 'read' | 'write' }
   | { type: 'counter'; id: string; max: NumberValue; per: Reset }

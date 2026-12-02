@@ -554,8 +554,9 @@ describe('v2 runtime: triggers and events', () => {
     expect(failed(await runRule(context(), afterRoll, 'r'))).toMatchObject({ code: 'value' });
     const marked = source({ rules: [{ id: 'm', trigger: { type: 'event', event: 'hp.marked' },
       steps: [{ type: 'let', value: expr('event.marked.count'), as: 'n' }] }] });
-    expect(completed(await runRule(context(), marked, 'm', { marked: { count: 2 } })).results).toEqual({ n: 2 });
-    expect(failed(await runRule(context(), marked, 'm', { marked: { count: 2, extra: 1 } }))).toMatchObject({ code: 'value' });
+    // Task G3a: hp.marked also tells damage application from other saved changes and reports their Stress.
+    expect(completed(await runRule(context(), marked, 'm', { marked: { count: 2, damage: true, stress: 0 } })).results).toEqual({ n: 2 });
+    expect(failed(await runRule(context(), marked, 'm', { marked: { count: 2, damage: true, stress: 0, extra: 1 } }))).toMatchObject({ code: 'value' });
     expect(failed(await runRule(context(), marked, 'm', { marked: {} }))).toMatchObject({ code: 'value' });
     const act = source({ rules: [action([])] });
     expect(failed(await runRule(context(), act, 'act', { x: 1 }))).toMatchObject({ code: 'value' });

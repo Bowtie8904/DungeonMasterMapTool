@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 497 fields in 20 interfaces; 396 primitive, 83 handler, 18 core; 212 convert today, 285 do not (owners: F, G2, G3, H, I, J, K, L, L2, Q).
+Totals: 497 fields in 20 interfaces; 397 primitive, 83 handler, 17 core; 227 convert today, 270 do not (owners: F, G2, G3, H, I, J, K, L, L2, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -37,7 +37,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `value` | primitive | step:modify + step:rollModifier | A2 | yes |  |
 | `dice` | primitive | step:rollModifier | A2 | yes |  |
 | `diceByLevel` | primitive | step:rollModifier + expr:actor | A2 | yes |  |
-| `consume` | primitive | step:rollModifier + step:removeEffect | G3 | no | Prepared modifier consumption removes a persisted effect after a host-resolved roll; G owns that atomic commit. |
+| `consume` | primitive | trigger:roll + step:rollModifier + step:removeEffect | A2 (converted in G3) | yes | Prepared bonus of an effect: an optional before-roll rule of the effect, on by default ("prepared", "ready - already used up"), that adds the bonus and removes the effect; it commits with the roll's other options after the send. A single prepared roll modifier per effect, without gates. |
 | `requiresEffect` | primitive | rule.condition + expr:hasEffect | A2 | yes |  |
 | `armorFull` | primitive | rule.condition + expr:track | A2 | yes |  |
 | `weapon` | primitive | rule.condition + expr:equipped | A2 | yes |  |
@@ -53,39 +53,39 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `dmUsesMax` | handler | handler:dm-custom-effect | K | no |  |
 | `dmConsumeOnRoll` | handler | handler:dm-custom-effect | K | no |  |
 | `unloadedWeapon` | primitive | step:reloading + effect.automation | G3 | no | Reloading creates/removes the Unloaded effect after a host-applied attack result; G owns that commit. |
-| `endOnAction` | primitive | effect.ends | G3 | no | Effect expiry must be committed with the host action.used lifecycle; G owns the commit. |
+| `endOnAction` | primitive | effect.ends + event:action.used | A2 (converted in G3) | yes | Ends on action.used, which the host produces when the holder's action roll is posted (as v1's finishForms). |
 | `surgeResource` | primitive | trigger:watch + step:removeEffect + step:change | G3 | no | Wild Surge resets a resource and marks Stress while removing an effect in one host commit; G owns it. |
-| `maintainOnAction` | primitive | effect.ends + expr:results | G3 | no | Effect retention depends on the selected action result and host-applied effect lifecycle; G owns the commit. |
-| `endOnAttack` | primitive | effect.ends | G3 | no | Effect expiry must commit with the host attack.made lifecycle; G owns the commit. |
+| `maintainOnAction` | primitive | effect.ends + event:action.used | A2 (converted in G3) | yes | Ends on action.used unless the roll selected the named option of the effect (its option:effect:&lt;id&gt;:&lt;option&gt; tag). |
+| `endOnAttack` | primitive | effect.ends + event:attack.made | A2 (converted in G3) | yes | Ends on attack.made, which the host produces when the holder's attack roll is posted. |
 | `deathrun` | handler | handler:multi-target-dice | H | no |  |
 | `deathrunRoll` | handler | handler:multi-target-dice | H | no | Saved dice pools of the activation. |
 | `deathrunRemaining` | handler | handler:multi-target-dice | H | no |  |
 | `consumeLongRestMove` | primitive | step:restConfig + effect.ends | L2 | no | Recovery: allows one long-rest move in a short rest, then ends on event rest.move. |
 | `vitality` | primitive | step:grant | I | no | Vitality effect. |
 | `vitalityTotalChanges` | primitive | step:grant | I | no | Hit Point / Stress slot totals granted by Vitality. |
-| `onlineCondition` | core | core:token-condition | G3 | no | Host token status icon bound to the effect. |
+| `onlineCondition` | primitive | effect.onlineCondition | A2 (converted in G3) | yes | Host token status icon bound to the effect: v2 effect.onlineCondition {id, iconId?}, stored on the effect instance and read by OnlineTokenConditions. |
 | `manualChanges` | core | core:manual-effect | Q | no | Recorded sheet-edit deltas; never added as stat modifiers. |
 | `rest` | primitive | step:restConfig + trigger:event + event:rest.started + event:rest.move | L2 | no | Rest benefits become rest.started rules; rest.move modifiers become rest.move rules. |
 | `exclusiveSource` | handler | handler:linked-grant | K | no |  |
-| `endOnMarkedHpCount` | primitive | effect.ends | G3 | no | Effect expiry is driven by the host hp.marked event and count; G owns the commit. |
+| `endOnMarkedHpCount` | primitive | effect.ends + event:hp.marked | A2 (converted in G3) | yes | Ends on hp.marked when event.marked.count reaches the value (the HP marked by one hit, as v1). |
 | `witchGrant` | handler | handler:linked-grant | K | no |  |
 | `witchLinked` | handler | handler:linked-grant | K | no |  |
 | `activationId` | handler | handler:linked-grant | K | no | Host-stamped activation that ties a recipient effect to its caster effect. |
 | `requiresSourceEffect` | handler | handler:linked-grant | K | no |  |
-| `resources` | primitive | step:resource + effect.automation | G3 | no | Effect-owned pools require host-managed initialization and persistence; G owns those commits. |
-| `tokenResource` | primitive | trigger:watch + step:removeEffect + expr:resource | G3 | no | Removing the effect when its token pool reaches zero requires a host-applied lifecycle commit; G owns it. |
+| `resources` | primitive | step:resource + effect.automation | A2 (converted in G3) | yes | The effect's automation declares the resource as the character pool of its ID, as v1 keeps every resource in the one resources map. |
+| `tokenResource` | primitive | effect.while + expr:resource | A2 (converted in G3) | yes | effect.while resources[&lt;id&gt;] &gt; 0 (the effect declares or binds the pool); the lifecycle ends the effect when its state settles with the pool empty. |
 | `linkedTokenResource` | handler | handler:linked-grant | K | no | Host-owned tokens on the caster source card (Invisibility). |
-| `endOnMarkedHp` | primitive | effect.ends | G3 | no | Effect expiry is driven by the host hp.marked event; G owns the commit. |
-| `endOnDealtDamage` | primitive | effect.ends | G3 | no | Effect expiry is driven by the host damage.dealt event; G owns the commit. |
+| `endOnMarkedHp` | primitive | effect.ends + event:hp.marked | A2 (converted in G3) | yes | Ends on hp.marked (the browser's damage application, and the host when a saved sheet marks more HP). Preservation by a mitigation option is L's (MitigationOption.preserveEffect). |
+| `endOnDealtDamage` | primitive | effect.ends + event:damage.dealt | A2 (converted in G3) | yes | Ends on damage.dealt, which the host produces when the holder's damage roll is posted; a preserving option of the effect becomes ends.unlessOption. |
 | `partyDowntimeGrant` | handler | handler:party-grant | K | no |  |
 | `dicePool` | primitive | expr:state | L | no | References the pool of Automation.dicePool by id; faces persist as number-array state pool-&lt;id&gt; on the declaring source. Reassigned from N to L2c (N2 review): each rolled die becomes an effect whose ally/any after-roll trigger spends it with endEffect (G2b) and whose mitigation reduces incoming damage with requiresEffect/endEffect (L1, L2a). |
 | `requiresCompanion` | handler | handler:companion-lifecycle | J | no |  |
 | `counter` | primitive | step:state + effect.automation | A2 (converted in D2) | yes | Persisted as effect-owned number state counter (initial = the v1 value); the derived maximum, with its level thresholds, is the state step max and is never saved. |
 | `earthAuraGrant` | primitive | step:applyEffect + step:selectTargets | I | no | Druid Aura grant. |
 | `group` | primitive | effect.stacking | I | no | Druid Elemental Channel groups effects by element; that named behavior family is owned by I. |
-| `requiresEffect` | primitive | effect.ends + expr:hasEffect | G3 | no | Dependent effect removal follows host effect lifecycle changes; G owns the commit. |
-| `endOnDamage` | primitive | effect.ends | G3 | no | Effect expiry depends on host damage.after severity data and must be committed by G. |
-| `endAfterIncomingDamage` | primitive | effect.ends | G3 | no | Effect expiry follows host damage.after resolution; G owns the commit. |
+| `requiresEffect` | primitive | effect.while + expr:hasEffect | A2 (converted in G3) | yes | effect.while hasEffect(&lt;name&gt;); the lifecycle ends dependent effects in turn. |
+| `endOnDamage` | primitive | effect.ends + event:damage.after | A2 (converted in G3) | yes | Ends on damage.after when event.damage.amount &gt; 0 (not negated) and event.damage.severity reaches the value. |
+| `endAfterIncomingDamage` | primitive | effect.ends + event:damage.after | A2 (converted in G3) | yes | Ends on damage.after when event.damage.amount &gt; 0 (damage taken, not negated). Preservation by a mitigation option is L's (preserveAfterIncomingDamage). |
 | `beastform` | handler | handler:wildshape-transformation | J | no |  |
 | `features` | primitive | effect.automation | I | no | Druid Channel grants features through an effect; that migration family is owned by I. |
 | `weapon` | handler | handler:wildshape-transformation | J | no | Replacement weapon (beastform attack). |
@@ -241,7 +241,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `cardOnly` | primitive | resource.cardOnly | A2 | yes |  |
 | `group` | primitive | resource.group | A2 | yes |  |
 | `groupMax` | primitive | resource.groupMax | A2 | yes | Enforced by the runtime and host batch and re-clamped on sync (task N2). |
-| `whileEffect` | primitive | trigger:watch + expr:hasEffect + step:resource | G3 | no | Pool zeroing/restoration follows host-applied effect changes and persisted resource state; G owns the commit. |
+| `whileEffect` | primitive | step:resource + resource.while + expr:hasEffect | A2 (converted in G3) | yes | resource.while hasEffect(&lt;name&gt;): the lifecycle stores 0 in the shared pool while the effect is absent. |
 | `sessionHope` | primitive | resource.reset + trigger:event + event:session.started + step:change | I | no | Slayer Dice: unspent dice convert into capped Hope before the new session. |
 | `id` | primitive | step:resource | A2 | yes | Shares the character pool of that ID (resource.pool, task N2), as v1 keeps every custom resource in one map keyed by ID. |
 | `label` | primitive | step:resource | A2 | yes |  |
@@ -275,7 +275,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `traitValue` | primitive | step:rollModifier + expr:actor | A2 | yes |  |
 | `derivedProficiency` | primitive | step:rollModifier + expr:actor | A2 | yes |  |
 | `experience` | primitive | step:experienceCost | A2 (converted in D2) | yes | The roll panel substitutes the Experience cost and multiplier, checks combined costs and reports the result. Same-source passive stat modifiers reject; active v2 passive stat modifiers on other sources block the roll until sheet totals include them. |
-| `preserveEffect` | primitive | step:spend + step:removeEffect | G2 | no | Preserving an effect changes the host effect lifecycle and spends a resource atomically; G owns it. |
+| `preserveEffect` | primitive | effect.ends | A2 (converted in G3) | yes | An option of the effect that names the effect becomes the unlessOption of its damage.dealt end (carried from G2d to G3a); the option keeps its own cost. |
 | `condition` | primitive | rule.condition + expr:actor | A2 | yes |  |
 | `secondaryWeaponDie` | primitive | step:rollModifier + expr:weaponDie | A2 (converted in D2) | yes | Adds one die of the active Secondary weapon (first damage die, via weaponDie("secondary")) and is offered only while that weapon has a die; it replaces every other dice field in v1, so those reject beside it. |
 | `diceResource` | primitive | step:rollModifier + step:spend + expr:resource | I | no | Slayer Dice: dice come from the resource. |

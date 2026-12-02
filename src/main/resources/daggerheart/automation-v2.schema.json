@@ -272,8 +272,17 @@
               "event": { "enum": ["rest.started", "rest.move", "rest.completed", "scene.ended", "session.started", "damage.before", "damage.after", "damage.dealt", "hp.marked", "action.used", "attack.made", "effect.applied", "effect.removed"] },
               "when": { "$ref": "#/$defs/boolean" },
               "count": { "type": "integer", "minimum": 1, "maximum": 1000 },
-              "actor": { "enum": ["holder", "source"] }
+              "actor": { "enum": ["holder", "source"] },
+              "unlessOption": { "$ref": "#/$defs/id" }
             }
+          }
+        },
+        "while": { "$ref": "#/$defs/boolean" },
+        "onlineCondition": {
+          "type": "object", "required": ["id"], "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "iconId": { "enum": ["cond_bleeding", "cond_blessed", "cond_blinded", "cond_burning", "cond_charmed", "cond_concentrating", "cond_dead", "cond_deafened", "cond_exhaustion", "cond_frightened", "cond_grappled", "cond_hasted", "cond_hidden", "cond_incapacitated", "cond_invisible", "cond_paralyzed", "cond_petrified", "cond_poisoned", "cond_prone", "cond_raging", "cond_restrained", "cond_slowed", "cond_stunned", "cond_unconscious"] }
           }
         },
         "automation": { "$ref": "#/$defs/automation" }
@@ -363,7 +372,8 @@
           "properties": { "per": { "enum": ["rest", "shortRest", "longRest", "scene", "session"] }, "to": { "$ref": "#/$defs/nonnegative" } }
         },
         "loss": { "$ref": "#/$defs/nonnegative" }, "group": { "$ref": "#/$defs/label" },
-        "groupMax": { "$ref": "#/$defs/nonnegative" }, "cardOnly": { "type": "boolean" }, "pool": { "$ref": "#/$defs/id" }
+        "groupMax": { "$ref": "#/$defs/nonnegative" }, "cardOnly": { "type": "boolean" }, "pool": { "$ref": "#/$defs/id" },
+        "while": { "$ref": "#/$defs/boolean" }
       }
     },
     "bindPoolStep": {

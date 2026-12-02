@@ -45,29 +45,42 @@ public final class HostSubset {
 
     /** Throws an {@code unsupported} {@link EvaluationException} at the first excluded construct in source order. */
     public static void check(Node node) {
+        check(node, false);
+    }
+
+    /**
+     * The subset of an effect lifecycle condition (task G3a): as {@link #check(Node)}, but the caller supplies the lifecycle
+     * event's data (plain values: numbers, strings, records and arrays) as the {@code event} root.
+     */
+    public static void checkLifecycle(Node node) {
+        check(node, true);
+    }
+
+    private static void check(Node node, boolean event) {
         switch (node) {
             case Literal ignored -> { }
             case Reference reference -> {
                 String root = reference.path().get(0);
-                if (EXCLUDED_ROOT_SET.contains(root) || root.equals("actor") && reference.path().size() == 1)
+                if (EXCLUDED_ROOT_SET.contains(root) && !(event && root.equals("event"))
+                        || root.equals("actor") && reference.path().size() == 1)
                     throw new EvaluationException("unsupported", "Reference \"" + String.join(".", reference.path())
                             + "\" is outside the host evaluation subset", reference.offset());
             }
-            case Unary unary -> check(unary.operand());
+            case Unary unary -> check(unary.operand(), event);
             case Binary binary -> {
-                check(binary.left());
-                check(binary.right());
+                check(binary.left(), event);
+                check(binary.right(), event);
             }
             case Conditional conditional -> {
-                check(conditional.condition());
-                check(conditional.yes());
-                check(conditional.no());
+                check(conditional.condition(), event);
+                check(conditional.yes(), event);
+                check(conditional.no(), event);
             }
             case Call call -> {
                 if (EXCLUDED_FUNCTION_SET.contains(call.name()))
                     throw new EvaluationException("unsupported", "Function \"" + call.name()
                             + "\" is outside the host evaluation subset", call.offset());
-                call.args().forEach(HostSubset::check);
+                call.args().forEach(argument -> check(argument, event));
             }
         }
     }
