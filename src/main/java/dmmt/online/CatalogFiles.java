@@ -31,7 +31,8 @@ import java.util.regex.Pattern;
 /**
  * The maintained Daggerheart catalog files: reading, validation with file/entry context, learned-feature
  * identities and the append-only path behind the compendium's "Customize copy". Existing entries are
- * edited directly in the JSON files, never rewritten by the app.
+ * edited directly in the JSON files, never rewritten by the app, except the one-time automation v2 conversion of
+ * customized copies (task Q2, {@link #convertCopies}), which keeps a backup of the v1 file.
  */
 final class CatalogFiles {
     static final List<String> CATEGORIES = List.of("ancestries", "armor", "classes", "communities",
@@ -163,6 +164,110 @@ final class CatalogFiles {
             Files.deleteIfExists(temporary);
         }
         return new Document(file, CampaignStore.sha256(bytes));
+    }
+
+    /** The most Customize copies one conversion request may name. */
+    static final int MAX_COPY_CONVERSIONS = 500;
+
+    /**
+     * Task Q2: replaces the v1 automation of Customize-copy entries ({@code variantOf}) with the v2 automation the DM compendium
+     * converted (the host has no v1 converter; {@code customized-copies.ts} converts each copy whole, as the catalog rewrite and
+     * the browser's on-load conversion do). Only the named copies' {@code automation} changes, and only when each still holds
+     * exactly the v1 automation the conversion started from ({@code from}) and the file still has {@code revision}. Before the
+     * first rewrite of a revision, the file's original bytes are kept beside it as {@code <category>.json.v1-<revision>.bak}
+     * (not a {@code *.json} file, so no catalog index reads it), which restores the v1 copies. The rest of the file keeps its
+     * text and formatting. The result is validated as every catalog write is (the new v2 blocks by the v2 validator).
+     */
+    static synchronized Document convertCopies(Path directory, String category, String revision, JsonNode conversions) throws IOException {
+        Document before = readCopyable(directory, category);
+        String name = category + ".json";
+        if (!before.revision().equals(revision))
+            throw new Rejected(409, name + " changed since the conversion was prepared. Reload the compendium.");
+        if (!conversions.isArray() || conversions.isEmpty() || conversions.size() > MAX_COPY_CONVERSIONS)
+            throw new Rejected(400, "Name between 1 and " + MAX_COPY_CONVERSIONS + " customized copies to convert.");
+        ObjectNode file = before.file().deepCopy();
+        com.fasterxml.jackson.databind.node.ArrayNode entries = file.withArray("entries");
+        java.util.TreeMap<Integer, ObjectNode> changed = new java.util.TreeMap<>();
+        for (JsonNode conversion : conversions) {
+            String id = conversion.path("id").asText("");
+            int index = -1;
+            for (int i = 0; i < entries.size() && index < 0; i++)
+                if (!id.isEmpty() && id.equals(entries.get(i).path("id").asText())) index = i;
+            if (index < 0) throw new Rejected(400, name + " has no entry \"" + id + "\" to convert.");
+            if (!(entries.get(index) instanceof ObjectNode entry) || entry.path("variantOf").asText("").isBlank())
+                throw new Rejected(400, "Only customized copies (variantOf) are converted: \"" + id + "\" is a maintained entry. Edit "
+                        + name + " directly.");
+            if (changed.containsKey(index)) throw new Rejected(400, "\"" + id + "\" is named more than once.");
+            JsonNode current = entry.get("automation");
+            if (current == null || !current.isObject() || CatalogSources.isV2(current) || !current.equals(conversion.get("from")))
+                throw new Rejected(409, name + ": \"" + id + "\" changed since the conversion was prepared. Reload the compendium.");
+            if (nestedAutomation(entry))
+                throw new Rejected(400, "\"" + id + "\" has nested automation sources; a customized copy converts only as a whole entry.");
+            if (!(conversion.get("automation") instanceof ObjectNode automation) || !CatalogSources.isV2(automation))
+                throw new Rejected(400, "The converted automation of \"" + id + "\" must be a v2 block (with rules).");
+            ObjectNode replaced = entry.deepCopy();
+            replaced.set("automation", automation.deepCopy());
+            entries.set(index, replaced);
+            changed.put(index, replaced);
+        }
+        validate(file, category);
+        byte[] bytes = replaceEntries(before.bytes(), changed, file);
+        if (bytes.length > MAX_BYTES) throw new Rejected(413, tooLarge(name));
+        Path target = path(directory, category);
+        Path backup = target.resolveSibling(name + ".v1-" + revision.substring(0, Math.min(16, revision.length())) + ".bak");
+        if (!Files.exists(backup)) {
+            Path staged = Files.createTempFile(target.getParent(), category + "-", ".tmp");
+            try {
+                Files.write(staged, before.bytes());
+                Files.move(staged, backup, StandardCopyOption.ATOMIC_MOVE);
+            } finally {
+                Files.deleteIfExists(staged);
+            }
+        }
+        Path temporary = Files.createTempFile(target.getParent(), category + "-", ".tmp");
+        try {
+            Files.write(temporary, bytes);
+            if (!CampaignStore.sha256(Files.readAllBytes(target)).equals(revision))
+                throw new Rejected(409, name + " changed while the conversion was being saved. Reload the compendium.");
+            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+        LOG.info("Converted " + changed.size() + " customized cop" + (changed.size() == 1 ? "y" : "ies") + " in " + name
+                + " to automation v2; the v1 file is kept as " + backup.getFileName() + ".");
+        return new Document(file, CampaignStore.sha256(bytes));
+    }
+
+    private static boolean nestedAutomation(JsonNode entry) {
+        for (String list : List.of("features", "spells"))
+            for (JsonNode child : entry.path(list))
+                if (child.has("automation") || nestedAutomation(child)) return true;
+        return false;
+    }
+
+    /** Replaces entries inside the original text, each at its own indentation, so the rest of the file keeps its formatting. */
+    private static byte[] replaceEntries(byte[] original, java.util.NavigableMap<Integer, ObjectNode> replaced, ObjectNode expected) throws IOException {
+        try {
+            String text = new String(original, StandardCharsets.UTF_8);
+            List<int[]> spans = entrySpans(text);
+            if (spans.size() != expected.path("entries").size()) return fullWrite(expected);
+            String linefeed = text.contains("\r\n") ? "\r\n" : "\n";
+            StringBuilder result = new StringBuilder(text);
+            for (var change : replaced.descendingMap().entrySet()) {
+                int[] span = spans.get(change.getKey());
+                int lineStart = text.lastIndexOf('\n', span[0]) + 1;
+                String lead = text.substring(lineStart, span[0]);
+                if (!lead.isBlank()) return fullWrite(expected);
+                String unit = lead.contains("\t") ? "\t" : " ".repeat(Math.max(1, lead.length() / 2));
+                String body = MAPPER.writer(new CatalogPrinter(unit, linefeed)).writeValueAsString(change.getValue())
+                        .replace(linefeed, linefeed + lead);
+                result.replace(span[0], span[1], body);
+            }
+            byte[] bytes = result.toString().getBytes(StandardCharsets.UTF_8);
+            return MAPPER.readTree(bytes).equals(expected) ? bytes : fullWrite(expected);
+        } catch (IOException | RuntimeException ex) {
+            return fullWrite(expected);
+        }
     }
 
     /** Appends one entry inside the original text so the rest of the file keeps its formatting. */

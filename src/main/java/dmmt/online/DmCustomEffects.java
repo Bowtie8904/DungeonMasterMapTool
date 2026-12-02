@@ -176,6 +176,143 @@ public final class DmCustomEffects {
         return effect;
     }
 
+    /** Fields {@link #createV1} writes on a v1 DM effect instance; a stored instance with any other field stays v1 (task Q2). */
+    private static final Set<String> V1_FIELDS = Set.of("id", "name", "kind", "until", "dmManaged", "text", "dmUsesRemaining",
+            "dmUsesMax", "dmConsumeOnRoll", "modifiers", "rollOptions", "mitigation", "actions");
+    private static final Set<String> V1_MODIFIER = Set.of("stat", "roll", "value", "dice");
+    private static final Set<String> V1_OPTION = Set.of("id", "label", "roll", "value", "hostOwned", "dice", "advantage", "cost",
+            "defaultOn", "exclusive");
+    private static final Set<String> V1_ACTION = Set.of("id", "label", "hostOwned", "cost", "steps");
+    private static final Set<String> V1_COST = Set.of("hope", "stress");
+    private static final Set<String> V1_STEP = Set.of("op", "resource", "amount");
+    /** Converted stored instances by their v1 JSON (task Q2): each distinct saved effect converts once, not on every hydration. */
+    private static final int MIGRATION_CACHE_LIMIT = 256;
+    private static final java.util.Map<JsonNode, ObjectNode> MIGRATED = java.util.Collections.synchronizedMap(
+            new java.util.LinkedHashMap<>(16, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(java.util.Map.Entry<JsonNode, ObjectNode> eldest) {
+                    return size() > MIGRATION_CACHE_LIMIT;
+                }
+            });
+
+    /**
+     * Task Q2: converts, in place, every saved v1 DM effect instance of the sheet that {@link #toV2} represents exactly (see
+     * {@link #storedV1Blocker}) into its v2 instance; every other effect is left unchanged. The instance keeps its {@code id},
+     * so its saved state namespace ({@code effect:<id>}) and the DM's controls stay attached, and its remaining and total uses
+     * become the declared {@value #USES_STATE} state's initial value and maximum. The conversion is deterministic, so running
+     * it again (each hydration of a sheet saved before the conversion, or a stale browser copy of it) gives the same instance,
+     * and a converted instance is never converted again. Returns the number of converted effects.
+     */
+    public static int migrateStored(ObjectNode sheet) {
+        if (!(sheet.get("effects") instanceof ArrayNode effects)) return 0;
+        int converted = 0;
+        for (int i = 0; i < effects.size(); i++) {
+            JsonNode effect = effects.get(i);
+            if (!effect.path("dmManaged").asBoolean() || isV2(effect)) continue;
+            ObjectNode v2 = MIGRATED.get(effect);
+            if (v2 == null) {
+                if (storedV1Blocker(effect) != null) continue;
+                v2 = toV2(effect);
+                MIGRATED.put(effect.deepCopy(), v2);
+            }
+            effects.set(i, v2.deepCopy());
+            converted++;
+        }
+        return converted;
+    }
+
+    /**
+     * Why a saved v1 DM effect instance stays v1 (task Q2), or null when {@link #toV2} represents it exactly. Besides
+     * {@link #v2Blocker}, the instance must have exactly the shape {@link #createV1} writes (no other field anywhere, valid
+     * presets, one to 100 remaining uses), as {@code convertV1DmEffect} (convert-v1.ts) requires: a field {@code toV2} does not
+     * read would otherwise be dropped.
+     */
+    static String storedV1Blocker(JsonNode effect) {
+        if (!(effect instanceof ObjectNode) || !effect.path("dmManaged").isBoolean() || !effect.path("dmManaged").asBoolean())
+            return "not a DM-managed effect instance";
+        if (isV2(effect)) return "already a v2 instance";
+        String unknown = unknownField(effect, V1_FIELDS);
+        if (unknown != null) return "field " + unknown + " has no v2 mapping";
+        if (!effect.path("id").isTextual() || !effect.path("id").asText().matches("[A-Za-z0-9_:.-]{1,128}"))
+            return "invalid id";
+        String name = effect.path("name").asText("");
+        if (!effect.path("name").isTextual() || name.isBlank() || name.length() > 100) return "invalid name";
+        if (!Set.of("buff", "debuff").contains(effect.path("kind").asText()) || !effect.path("kind").isTextual()) return "invalid kind";
+        if (effect.has("until") && (!effect.path("until").isTextual() || !DURATIONS.contains(effect.path("until").asText())))
+            return "invalid duration";
+        if (effect.has("text") && !effect.path("text").isTextual()) return "invalid text";
+        boolean uses = effect.has("dmUsesRemaining");
+        if (uses) {
+            JsonNode remaining = effect.path("dmUsesRemaining");
+            if (!remaining.isInt() || remaining.asInt() < 1 || remaining.asInt() > 100) return "remaining uses must be 1 to 100";
+            JsonNode max = effect.path("dmUsesMax");
+            if (effect.has("dmUsesMax") && (!max.isInt() || max.asInt() < remaining.asInt() || max.asInt() > 100))
+                return "invalid total uses";
+            if (effect.has("dmConsumeOnRoll") && (!effect.path("dmConsumeOnRoll").isTextual()
+                    || !ROLLS.contains(effect.path("dmConsumeOnRoll").asText())))
+                return "invalid use expiration trigger";
+        } else if (effect.has("dmUsesMax") || effect.has("dmConsumeOnRoll")) return "use fields without remaining uses";
+        String blocker = v2Blocker(effect);
+        if (blocker != null) return blocker;
+        for (String list : List.of("modifiers", "rollOptions", "actions"))
+            if (effect.has(list) && !effect.path(list).isArray()) return list + " must be a list";
+        for (JsonNode modifier : effect.path("modifiers")) {
+            if (unknownField(modifier, V1_MODIFIER) != null || modifier.has("stat") == modifier.has("roll")) return "invalid modifier";
+            if (!modifier.path("value").isInt() || modifier.has("dice") && (modifier.has("stat") || !validDice(modifier.path("dice"))))
+                return "invalid modifier";
+            if (modifier.has("stat") ? !STATS.contains(modifier.path("stat").asText()) : !ROLLS.contains(modifier.path("roll").asText()))
+                return "invalid modifier target";
+        }
+        java.util.Set<String> groups = new java.util.HashSet<>();
+        for (JsonNode option : effect.path("rollOptions")) {
+            if (unknownField(option, V1_OPTION) != null || !option.path("id").isTextual() || !option.path("label").isTextual()
+                    || !ROLLS.contains(option.path("roll").asText()) || !option.path("value").isInt()
+                    || option.has("dice") && !validDice(option.path("dice"))
+                    || option.has("advantage") && !Set.of("advantage", "disadvantage").contains(option.path("advantage").asText())
+                    || option.has("defaultOn") && !option.path("defaultOn").isBoolean()
+                    || option.has("exclusive") && !option.path("exclusive").isTextual()
+                    || option.has("hostOwned") && !option.path("hostOwned").asBoolean() || !validCost(option))
+                return "invalid roll option";
+            groups.add(option.path("exclusive").asText(null));
+        }
+        // v1 spends one use per roll however many of the effect's options are selected; v2 needs them in one selection group.
+        if (uses && !effect.has("dmConsumeOnRoll") && effect.path("rollOptions").size() > 1 && (groups.size() > 1 || groups.contains(null)))
+            return "roll options of a use-limited effect must share one exclusive group";
+        for (JsonNode action : effect.path("actions")) {
+            if (unknownField(action, V1_ACTION) != null || !action.path("id").isTextual() || !action.path("label").isTextual()
+                    || action.has("hostOwned") && !action.path("hostOwned").asBoolean() || !validCost(action)
+                    || !action.path("steps").isArray())
+                return "invalid resource action";
+            for (JsonNode step : action.path("steps"))
+                if (unknownField(step, V1_STEP) != null || !Set.of("clear", "mark", "gain").contains(step.path("op").asText())
+                        || !Set.of("hp", "stress", "hope", "armor").contains(step.path("resource").asText())
+                        || !step.path("amount").isInt() || step.path("amount").asInt() < 1)
+                    return "invalid resource action step";
+        }
+        return null;
+    }
+
+    private static String unknownField(JsonNode node, Set<String> allowed) {
+        if (!node.isObject()) return "(not an object)";
+        var names = node.fieldNames();
+        while (names.hasNext()) {
+            String name = names.next();
+            if (!allowed.contains(name)) return name;
+        }
+        return null;
+    }
+
+    private static boolean validDice(JsonNode dice) {
+        return dice.isTextual() && dice.asText().matches("(?:[1-9]|[1-9][0-9])d(?:4|6|8|10|12|20|100)");
+    }
+
+    private static boolean validCost(JsonNode part) {
+        if (!part.has("cost")) return true;
+        JsonNode cost = part.path("cost");
+        if (unknownField(cost, V1_COST) != null) return false;
+        for (JsonNode value : cost) if (!value.isInt() || value.asInt() < 0) return false;
+        return true;
+    }
+
     private static ArrayNode passive(ArrayNode rules, String id) {
         ObjectNode rule = rules.addObject().put("id", id);
         rule.putObject("trigger").put("type", "passive");

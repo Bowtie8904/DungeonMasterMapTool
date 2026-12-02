@@ -152,14 +152,113 @@ row applied earlier stay v1 instances and keep running.
 |---|---|---|
 | Rows of a source a catalog names: linked rows, unlinked rows matching a name, and equipment overrides kept by `CatalogSheets`/`preferCatalogCopies` | The host reads the catalog copy for actions. A browser-converted override would be v2 for totals and the catalog's v1 for actions, or hydration would replace it with the catalog's v1 copy. Such rows already follow the catalog, which R3 rewrote. | Q2 (equipment overrides of a v2 entry) |
 | Copycat's borrowed card | Host-owned: `CopycatCards.preserveSave` keeps the host's copy, and hydration rebuilds it from the catalog. It is v2 exactly when its catalog entry is. | none |
-| Customize-copy catalog entries (`variantOf`) | They are catalog entries the host reads from the file. Converting them needs a rewrite of the DM's catalog file, which only the host may do (the Customize-copy API is append-only). New copies already copy a v2 base as v2. | Q2 |
-| Stored effect instances (campaign effects, including DM custom effects) | DM effects are host-protected (`DmEffectProtection` refuses a save that changes them), and the host still runs v1 DM options. The host can convert them itself (`DmCustomEffects.toV2`, `convertV1DmEffect`). Other instances carry effect-instance data (`sourceKey`, `sourceActorId`, `manualChanges`) whose rows do not convert yet. | Q2 (DM effects), Q3 (instance data) |
+| Customize-copy catalog entries (`variantOf`) | They are catalog entries the host reads from the file. Converting them needs a rewrite of the DM's catalog file, which only the host may do (the Customize-copy API is append-only). New copies already copy a v2 base as v2. | Q2 (converted; see [Stored copies (Q2)](#stored-copies-q2)) |
+| Stored effect instances (campaign effects, including DM custom effects) | DM effects are host-protected (`DmEffectProtection` refuses a save that changes them), and the host still runs v1 DM options. The host can convert them itself (`DmCustomEffects.toV2`, `convertV1DmEffect`). Other instances carry effect-instance data (`sourceKey`, `sourceActorId`, `manualChanges`) whose rows do not convert yet. | Q2 (DM effects, converted), Q3 (instance data) |
 | Demiplane import output | Built from catalog entries (`recreateDemiplane`), so its rows hold the catalog copies; unmatched custom items carry no automation. | none |
 
 Known gap: the host also indexes `*.json` files in the compendium folder whose names the compendium API does not serve
 (not matching `[a-z0-9-]{1,64}`). The browser cannot see names in such a file. A row named only there would be converted,
 and the host's next hydration would replace it with that file's copy. The save response hands that copy back to the browser
 (the flush adopts the host's sheet), so both sides run the host's copy again after the first save.
+
+### Stored copies (Q2)
+
+Task Q2 converts the stored copies Q1 left to the host: saved DM effects and the DM's customized copies. Equipment overrides
+of v2 entries stay v1 (decision below). Like Q1, each source converts whole or stays v1 byte for byte, no state is lost, and no
+roll, save or host request waits for anything new: there is no extra round trip.
+
+**Host and browser agreement.** Each converted copy has one writer, and both runtimes read what it wrote. The browser never
+converts these copies itself:
+
+- A DM effect lives on the sheet. The browser loads the host's hydrated sheet, so it receives the host's converted instance.
+- A customized copy lives in the DM's catalog file, which both the host (P4) and every browser (the compendium) read. The file
+  is rewritten once, and every client then reloads it.
+
+A copy is therefore v1 on both sides or v2 on both sides, never one of each.
+
+**Saved DM effects.** `DmCustomEffects.migrateStored` runs at the start of `OnlineSessionServer.refreshCatalogSheet`, so it
+runs on every hydration and on every saved sheet. A compact save patches the raw stored file, so the saved sheet must be
+converted too. The migration replaces each `dmManaged` v1 instance that `DmCustomEffects.storedV1Blocker` accepts with
+`DmCustomEffects.toV2` of it. The result is the same JSON `convertV1DmEffect` builds (shared fixture `q2-stored-dm-effects.json`,
+asserted by `DmCustomEffectsQ2Test` and `q2-stored-copies.test.ts`).
+
+- **What stays v1.** `storedV1Blocker` accepts exactly the shape `createV1` writes. An instance stays v1 if it has:
+  - a field `toV2` does not read, anywhere in it;
+  - an invalid preset;
+  - zero remaining uses;
+  - use-limited options in different groups;
+  - roll expiry without uses;
+  - anything `v2Blocker` names (a mitigation preset, a penalty die, a duplicate damage-tag pair).
+
+  The browser converter rejects every case in the fixture. The host check may be stricter, never looser, so an instance it
+  keeps v1 runs as v1 on both sides through the unchanged v1 host paths: host-rolled options, `consume`, `matchingRolls`.
+- **State.** The instance keeps its `id`, so its state namespace `effect:<id>`, the DM's controls and the protection identity
+  stay the same. `dmUsesRemaining` becomes the `dmUses` state's `initial`, and `dmUsesMax` becomes its `max`. With no saved
+  state yet, `usesRemaining` reads the declared initial value.
+- **Idempotent and cached.** The conversion is deterministic, and a converted instance is v2, so it is never converted again.
+  Results are cached by the v1 JSON (256 entries), so a sheet that is still stored as v1 is converted once per distinct
+  effect, not on every hydration.
+- **Convergence.** The stored file becomes v2 on the sheet's next save by anyone. Until then hydration is read-only and the v1
+  copy stays in the file. A browser save of a stale v1 copy is converted before `DmEffectProtection` compares it with the
+  hydrated previous sheet, so the save is accepted as "unchanged".
+- **Lossless.** `toV2` maps every field of the accepted shape (K6 table).
+
+**Customized copies.** The DM compendium (`dm-compendium.ts`, the host's WebView) calls `convertCustomizedCopies`
+(`customized-copies.ts`) when it opens and whenever the compendium revision changes. For each copyable category it does the
+following:
+
+1. It reads the file (`GET /api/dm/catalog/<category>`).
+2. It converts the whole file with `loadCompendiumFile(..., {convert: true})`, so the converter's catalog-wide v1 pool
+   identity check sees every v1 entry.
+3. It selects each `variantOf` entry whose automation is v1, all of whose sources converted, that has no nested sources and
+   no `HOLD_BACK_RULES` reason, and that declares no v1 pool also declared by a v2 entry of the file.
+4. It sends one `POST /api/dm/catalog/<category>/convert` request with `{revision, conversions: [{id, from, automation}]}`.
+
+`CatalogFiles.convertCopies` then checks and writes the file:
+
+- It accepts only hosting-DM capability requests.
+- Each named entry must be a `variantOf` copy that still holds exactly `from` (a v1 block). `automation` must be a v2 block.
+- The whole file must validate, so a new v2 block passes the v2 validator.
+- On a stale revision or a changed copy it returns 409 and writes nothing.
+- Before the first rewrite of a revision it writes the file's original bytes to `<category>.json.v1-<revision>.bak` (not a
+  `*.json` file, so no index reads it).
+- It replaces only those entries' text and leaves the rest of the file byte for byte, then broadcasts `catalogChanged`.
+
+The request is idempotent: a converted copy is v2, so it is never listed again, and a repeated request is refused with 409.
+A copy that cannot convert stays v1 and the compendium console names it once. Sheet rows linked to a converted copy follow
+it through `CatalogSheets`: an unchanged row takes the v2 copy, and its usage and quantity stay.
+
+**Equipment overrides of v2 entries stay v1 (decision).** This covers two kinds of row:
+
+- a linked equipment row whose automation differs from its recorded catalog values (`CatalogSheets` keeps it whole on a
+  version switch, G3g);
+- a never-linked equipment row whose copy differs from the entry's (R3).
+
+They are not converted, for three reasons:
+
+- The host has no converter, so a conversion would have to be done in the browser and saved.
+- The host reads the catalog copy for such a row's actions (`SourceAutomation.resolve`, catalog wins) and the override only
+  for its totals. A browser-converted override would therefore run as v2 in the browser, while the host would check its
+  batches against the catalog's differently tuned rules.
+- A never-linked row that only holds the pre-R3 catalog copy cannot be told apart from a real override at run time: the v1
+  originals (`catalog-v1-sources.json`) are a test resource.
+
+Such rows keep running as before (totals read the override, actions read the catalog copy), and `CatalogFilesQ2Test` pins
+that they stay whole. M owns their final conversion.
+
+**Not converted in Q2:**
+
+| Stored copy | Why | Owner |
+|---|---|---|
+| Effect instance rows (`manualChanges`, `sourceActorId`, `sourceKey`) and other campaign effects | Effect-instance data | Q3 |
+| Equipment overrides of v2 entries | See the decision above | M |
+
+**Versions.** `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
+
+- The new endpoint is additive and used only by the host's own WebView, which the same build serves.
+- The v2 DM effect instance has been a saved and wire shape since K6. Every client is served by its host, so no peer reads a
+  shape it does not know.
+- DM Link messages carry no sheet automation.
 
 ### Rules, source scope and templates
 

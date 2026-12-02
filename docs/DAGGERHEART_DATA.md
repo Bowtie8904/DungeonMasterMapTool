@@ -138,6 +138,8 @@ effect names it creates get a " (New name)" suffix (hidden in the UI) so its buf
 It is a snapshot of the base. Customize copy is append-only: `GET/PUT /api/dm/catalog/{category}` serves only those four
 catalogs, rejects requests that name an existing entry, requires `variantOf` to name an existing entry, checks the file's
 content revision and replaces the file atomically. Other entries, file metadata, unknown fields and formatting are preserved.
+The one exception is the automation v2 conversion of existing copies, `POST /api/dm/catalog/{category}/convert` (task Q2,
+described under "Saved characters" below), which rewrites only the `automation` of `variantOf` copies and keeps a backup.
 Player cookies and character-sheet DM grants cannot authorize it; it requires the loopback DM-compendium capability.
 
 The compendium and customize-copy dialog explicitly theme all input types, text areas, dropdowns and placeholders,
@@ -300,8 +302,22 @@ added to the sheet by hand) has no catalog copy to switch to. Since automation v
 v1 automation when the sheet loads, as a whole (a grimoire with all its spells), and saves it. The host then reads the same
 v2 copy. Its saved state carries over as above. A row whose automation cannot convert, or that uses a rest or downtime
 action, keeps its v1 copy unchanged and runs as before; the browser console names it and says why. Custom inventory, Copycat's
-borrowed card, active effects (including DM effects) and Customize-copy entries are not converted yet. The
+borrowed card and effect instances other than DM effects are not converted yet. The
 [schema reference](AUTOMATION_V2_SCHEMA.md#stored-copies-q1) lists the rules.
+
+Since task Q2 the host converts two more kinds of stored automation (see the
+[schema reference](AUTOMATION_V2_SCHEMA.md#stored-copies-q2)):
+
+- **DM effects saved before task K6.** A v1 DM effect on a character is read as the v2 effect the DM dialog builds today:
+  same effect, same remaining and total uses. The character file switches to it on its next save. A DM effect with a damage
+  mitigation preset, a penalty die or any other part v2 cannot represent keeps running as v1.
+- **Customized copies.** When the DM opens the compendium, each v1 Customize-copy entry (`variantOf`) whose automation
+  converts as a whole is rewritten as v2 in its catalog file, once. Before the first rewrite, the file's previous content is
+  kept beside it as `<category>.json.v1-<revision>.bak`; rename it back to `<category>.json` to restore the v1 copies. A copy
+  that cannot convert stays v1; the compendium's browser console names it and says why. Maintained entries are never touched.
+
+An equipment row's own override of a catalog entry (a row whose automation differs from the catalog copy it is linked to)
+stays v1 even when the entry is v2, and keeps running as before.
 
 ## Automation block
 
