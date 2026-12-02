@@ -467,10 +467,11 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `call` / `handler` | Invoke the validated template/signature above. `as` is invalid when no output is declared. |
 | `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` | Apply/remove typed effects subject to core ownership/protection. An effect is `{key, name, kind, duration, stacking, text?, bindings?, ends?, while?, onlineCondition?, automation?}`. Each end condition has a lifecycle `event`, optional boolean `when`, optional `count`, optional `actor: "holder"|"source"` and optional `unlessOption`; the [effect lifecycle](#effect-lifecycle-g3a) runs them and `while`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. An optional `group` (an ID, task I3) first replaces the holder's other effects of that group, whatever their key or source ([Effect groups and element choice (I3)](#effect-groups-and-element-choice-i3)). An optional `linked {to: "party", effect}` (task K2) gives the party a copy of `effect` while the holder carries this one ([Linked grants and source ends (K2)](#linked-grants-and-source-ends-k2)). |
 | `createEntity`, `selectEntities`, `updateEntity`, `removeEntity`, `setMode`, `clearMode` | Describe bounded source-owned entities and mutually exclusive named modes; entity stats are declared and validated per source. They persist in the source's `entities`/`modes` (see [Persisted automation state](#persisted-automation-state)); the sheet shows them on the source row and reports their changes (F2, [Entities (J0)](#entities-j0)). |
+| `companion {evasion, stress, maxStress, damage, range, dice, ranges, options}` / `companionTraining {count}` / `companionIntercept {armored?}` | Task J2: the companion declaration and extra training picks the code-owned companion lifecycle reads (directly in an unconditional passive rule, one each per source), and the mitigation declaration of the companion taking the hit (`damage.before` only). See [Companion lifecycle (J2)](#companion-lifecycle-j2). |
 | `entityPool {resource, name}` / `summonEntities {count, unavailable?}` | Task J0: counted entities in a resource pool, and the action step that adds them to the active sources' entity pools within their limits, running each pool's source's `entities.summoned` rules. See [Entities (J0)](#entities-j0). |
 | `report {text, values?}` | Format explicit scalar substitutions using the existing brace escaping. A value may also be a bounded array of scalars, which is listed as its items joined by ", " (task F2; for example the faces of a roll collected with `forEach`). Missing substitutions fail; report text never executes mechanics. |
 
-`resource` references are `{track: "hp"|"stress"|"hope"|"armor"|"scars"|"permanentHp"}`, `{resource: "<local ID>"}` (a declared resource or a pool binding),
+`resource` references are `{track: "hp"|"stress"|"hope"|"armor"|"scars"|"permanentHp"|"gold"|"companionStress"}` (`companionStress`: task J2, the companion's Stress), `{resource: "<local ID>"}` (a declared resource or a pool binding),
 or an expression returning a typed resource handle. Actor targets are expressions returning actor handles.
 Primitive calculations use the staged local state in order, except the documented pre-payment roll
 snapshot. Cancellation or rejection must not leak staged costs, uses, inventory or effects. The task C
@@ -2022,6 +2023,75 @@ offered (`transformations.test.ts`, against v1's `availableRollTriggers`); by th
 after-roll conditions, so a claim without Wolf Form or on Fear is not refused by the host as v1's host did. The v1 host test stays
 pinned to the v1 catalogs (`V1_ENGINE_TESTS`).
 
+### Companion lifecycle (J2)
+
+Task J2 owns the `companion-lifecycle` rows (Beastbound's companion). Like J0 and K2 it uses **declarations and primitives, not a
+registered handler**: the companion lifecycle stays code-owned (web `companion.ts`, host `CompanionDeclarations`), and a source
+configures it with data the code reads instead of v1 `automation.companion`. Floor 836 after J2 (833 before J2, after L2a): the three
+Beastbound subclass entries (foundation, specialization, mastery) convert and ship as v2.
+
+- **`companion {evasion, stress, maxStress, damage, range, dice, ranges, options}`** declares the companion: base Evasion, Stress
+  slots and maximum, starting damage die and range, the damage-die and range ladders (1-32 distinct steps each) and up to 64 training
+  options `{id, name, text, max, choose?, stat?, value?, armored?, rescue?, automation?}`. Directly in an unconditional passive rule,
+  at most one per source (code `context`, `duplicate`). The first sheet feature declaring a companion (v1 or v2) is the
+  character's companion source (`companionRules`). The saved companion stays the sheet's `companion` record (name, animal, attack,
+  Experiences, training picks, Stress, unavailable): J0's entity stats are numbers only, so the record is not moved into
+  `entities`. Option behaviour: `choose: "experience"` (+1 to an Experience), `choose: "attack"` (one damage-die or range step),
+  `stat` with `value` (they go together, code `value`): `stress` adds Stress slots up to `maxStress` and `evasion` adds Evasion when
+  trained, `hope` gives the owner `value` extra Hope slots while trained (an option counts once however often it was picked);
+  `armored: true` lets an owner Armor Slot replace companion Stress (the companion page's damage dialog, `companionIntercept.armored`);
+  `rescue: true` is the last-HP rescue (roll a d6 per unmarked companion Stress slot, mark them; any 6 clears the last HP). The
+  reports name the trained option (`<name>: marked one owner Armor Slot instead of companion Stress.`, `<name>: <companion> rolls ...`).
+  `automation` is a v2 block validated in place as a source of its own (category classes): while the option is trained it runs as
+  the source `<owner instance>/training:<id>` (kind `training`), as v1's trained options did.
+- **`companionTraining {count}`** (1-100) declares extra training picks when the source is acquired (v1 `companionTraining`), at
+  most one per source, in the same place.
+- **`companionAvailable()`** is true while the character has companion rules, a companion that is not unavailable and an unmarked
+  companion Stress slot (v1 `companionAvailable`); **`companionTraining(id)`** is how many saved training picks have the option ID
+  (0 without companion rules). Both are sheet queries (`CharacterQueries`, host `SheetQueries`) in the host evaluation subset.
+- **The `companionStress` track** (`{track: "companionStress"}`, `actor.tracks.companionStress`) is the companion's Stress (marked =
+  `companion.stress.on`, max = its slots). It exists only while companion rules are declared and the companion exists; reading or
+  changing it otherwise fails (`reference`, the host batch refuses "This character has no companion."). The G1 batch applies it to
+  the sheet's `companion.stress.on`; marking the last slot sets `unavailable`, as v1's `syncCompanion`.
+- **`companionIntercept {armored?}`** (a `damage.before` rule only, at most one per rule) makes an L1 mitigation option the
+  companion taking the hit: the dialog lets one intercept be selected at a time, and on apply the companion marks one Stress
+  (`markCompanionDamage`); with `armored` the option's own cost marks the owner's Armor Slot instead and the report names the trained
+  Armored option and the source. Its availability checks are ordinary `require` steps before the option's `use`.
+
+**v1 conversion.** `Automation.companion` → `companion` (rule `companion`). v1 gave three options their behaviour by ID; they
+convert to declared capabilities: `light-in-the-dark` → `stat: "hope", value: 1` (v1 adds one Hope slot whatever its value; another
+`stat` or `value` beside it rejects, `v1-ambiguous`), `armored` → `armored: true`, `bonded` → `rescue: true`. A `hope` stat on any
+other option (v1 ignores it), a `value` without `stat`, repeated option IDs and repeated ladder steps reject; `stat: "stress"`
+without value converts to 1 and `evasion` to 0 (v1's defaults). `companionTraining: N` → `companionTraining {count: N}` (0 converts
+to nothing). `requiresCompanion` → a leading `require {when: companionAvailable(), unavailable: "Your companion is unavailable"}`
+(rank after the Hope minimum, before the Druid aura: v1's `actionBlocker`) on actions, roll options and triggers; on an effect,
+`while: companionAvailable()` (v1 `syncEffectDependencies`). `ActionDef.companion` on a sheet action → the same blocker, then after
+the cost and uses (v1 `runAction`) `comfortHope` → `change gain hope 1` ("gained N Hope") and `comfortStress` → `change clear stress
+1` and `change clear companionStress 1` with v1's one line "cleared N owner Stress and M companion Stress" (`explicitReport`; fields
+whose lines v1 reports after it reject beside it). On a roll option or trigger it rejects (v1 runs it there through
+`commitRollOptions` and the local chat card but not its host path; no catalog user). Roll target `companion` → `source:companion`;
+a roll trigger on it also gets the condition `companionAvailable()` (v1 `triggerApplies`). `MitigationOption.companionIntercept` →
+`require companionAvailable()` and, with `companionArmored`, `require companionTraining("armored") > 0` ("Your companion has not learned
+Armored"; v1 reads the option ID), both before the `use` (v1's blocker order), and a final `companionIntercept {armored?}`.
+
+**Host reads** (criterion 7): every host reader of v1 `automation.companion` reads either version through `CompanionDeclarations`:
+`BrowserStatRules`/`PassiveStatFold` (trained options in `activeFeatures` and as sources), `SheetQueries` (`hasFeature`), `ChatCards`
+(the shared companion weapon), `OnlineSessionServer` (a v1 trigger's `weaponRange` on a companion attack, through the P4 accessor) and
+`BoneValorRules.validateDamage` (the rescue capability; v1 rules keep the `bonded` ID). `HostActor` carries `companionStress`.
+
+**Parity.** `j2-companion-parity.test.ts` runs v1's code on the v1 Beastbound sheet and the same code or the v2 runtime on the
+converted sheet: rules and capabilities, training, entitlements, Hope slots, the companion weapon, damage and Armored, the rescue, Loyal
+Friend's options (blockers, arithmetic, report, tracks, the shared use), its action, Creature Comfort (blockers, changes, report) and
+the Build on companion success trigger. It pins the Creature Comfort batches (`j2-companion-batches.json`), which
+`CompanionLifecycleJ2Test` replays on the host with v1's results, beside the host readers' v1/v2 parity. Reuse fixture: "Familiar"
+(other statistics, ladders and option IDs: `sparkle` two Hope slots, `plated` armored, `devoted` rescue, a trained option with its own
+action) with a "Familiar Bond" that grants training and intercepts.
+
+**Differences from v1.** None in mechanics or reports for the maintained entries. A v2 option's `stat: "hope"` adds `value` slots
+(v1 always one, and only for its ID). An `effect` requiring the companion also ends on the host (v1's host did not read the field).
+`OnlineSessionServer`'s weapon-range read of a v2 companion skips a source whose v2 automation is invalid. The v1 companion page,
+creation and level-up code stays (it now reads either declaration) until task M.
+
 ### Persisted automation state
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
@@ -2466,6 +2536,7 @@ Functions are `min`/`max` (2-16 numbers), `floor`/`ceil`/`abs` (one number), `cl
 Task I7: `weaponName(slot)` and `weaponRange(slot)` are the name and the saved range text of that same weapon, as optional
 strings (absent while the slot is empty; the slot is a literal as for `weaponDie`). `hasEffectTag(tag)` is true while the actor
 holds an effect carrying the tag (`Effect.tags`, see [Effect tags and weapon expressions (I7)](#effect-tags-and-weapon-expressions-i7)).
+Task J2: `companionAvailable()` and `companionTraining(id)` read the companion lifecycle ([Companion lifecycle (J2)](#companion-lifecycle-j2)).
 `optionTag("<option ID>")` (task G2e) is the `option:` roll tag the roll owner writes for one of the running source's own
 before-roll options (its `presentation.optionId`, a literal): `option:<legacy key>[:roll:<id>]:<id>`, as in the roll's tags
 and `event.roll.dice[].option`. The run fails (`reference`) where no roll owner supplies the tag. It is outside the host
@@ -2504,11 +2575,11 @@ the transaction boundary in `AUTOMATION_V2.md`), so it supports a subset of the 
   `>=`, `?:`) and the functions `min`, `max`, `floor`, `ceil`, `abs`, `clamp`, `lower`, `count`, `contains`, `sum`,
   `anyOf`, `allOf`, `minOf`, `maxOf`, `first`, `at`, `present`, `coalesce` and the sheet queries `hasFeature`, `hasSheetFeature`,
   `hasEffect`, `hasCard`, `inLoadout`, `equipped`, `weaponDie`, `loadoutCount`, `cardCount`, `hasPool` (task G3h, `PassiveStatFold.poolKeys`),
-  `hasEffectTag`, `weaponName` and `weaponRange` (task I7, `SheetQueries`).
+  `hasEffectTag`, `weaponName` and `weaponRange` (task I7, `SheetQueries`), `companionAvailable` and `companionTraining` (task J2).
 - The roots `actor` (field reads only), `source`, `gm`, `character`, `params`, `resources`, `state`, `modes`,
   `results` and `locals`. Values are numbers, booleans, strings, arrays, records and optionals; the caller supplies
   every root except `actor`, whose read model (`HostActor`) takes the derived `stats` from the caller.
-- `actor.tracks` includes the core pools `scars` and `permanentHp` (task N1). `PassiveStatFold`'s `resources` root
+- `actor.tracks` includes the core pools `scars` and `permanentHp` (task N1) and the companion's `companionStress` (task J2). `PassiveStatFold`'s `resources` root
   includes a source's pool bindings and shared resources, read from the sheet's `resources` map as in the browser; other
   host callers supply `resources` themselves (see
   [Shared and cross-source pools](#shared-and-cross-source-pools)).
@@ -3163,8 +3234,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **833/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **836/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

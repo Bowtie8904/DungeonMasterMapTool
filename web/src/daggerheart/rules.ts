@@ -8,7 +8,7 @@ import { CompendiumEntry, addToSheet, armorFrom, cardFrom, fetchCompendiumCatego
 import { Automation, syncDerived } from './engine';
 import { CLASS_GUIDES, ClassGuide, GENERIC_GUIDE } from './guide';
 import { martialStances, stanceProblems } from './brawler';
-import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionRules, companionTrainingProblems } from './companion';
+import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionDeclaration, companionRules, companionTrainingCount, companionTrainingProblems } from './companion';
 import type { CompanionRules } from './companion';
 import { syncBackgroundDetails } from './background';
 import { carryInstanceIds, syncAutomationState } from './automation-state';
@@ -629,14 +629,19 @@ export function applyLevelUp(d: RulesData, c: CharacterSheet, rec: LevelUpRecord
 }
 
 export function creationCompanionRules(d: RulesData, ch: CreationChoices): CompanionRules | undefined {
-  return subclassCard(d, ch.subclass, 'foundation')?.features?.find(f => f.automation?.companion)?.automation?.companion;
+  // Task J2: a v1 `companion` or a v2 `companion` declaration of the foundation card's features.
+  for (const feature of subclassCard(d, ch.subclass, 'foundation')?.features ?? []) {
+    const rules = companionDeclaration(feature.automation);
+    if (rules) return rules;
+  }
+  return undefined;
 }
 
 export function companionLevelUpCount(d: RulesData, c: CharacterSheet, rec: LevelUpRecord): number {
   if (!companionRules(c)) return 0;
   const next = rec.advancements.some(a => a.type === 'subclass')
     ? STAGES[STAGES.indexOf(subclassStageOf(c)) + 1] : undefined;
-  const extra = next ? subclassCard(d, `${c.className}: ${c.subclass}`, next)?.features?.reduce((n, f) => n + (f.automation?.companionTraining ?? 0), 0) ?? 0 : 0;
+  const extra = next ? subclassCard(d, `${c.className}: ${c.subclass}`, next)?.features?.reduce((n, f) => n + companionTrainingCount(f.automation), 0) ?? 0 : 0;
   return 1 + extra;
 }
 

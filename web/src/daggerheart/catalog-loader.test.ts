@@ -125,7 +125,7 @@ describe('live compendium loader (task R1)', () => {
       { id: 'all', name: 'All', features: [{ name: 'A', automation: { modifiers: [{ stat: 'evasion', value: 1 }] } },
         { name: 'B', automation: { uses: { max: 1, per: 'rest' }, actions: [{ id: 'go', label: 'Go' }] } }] },
       { id: 'some', name: 'Some', features: [{ name: 'C', automation: { modifiers: [{ stat: 'evasion', value: 1 }] } },
-        { name: 'D', automation: { companion: { name: 'Pet' } } }, { name: 'E', automation: v2() }] },
+        { name: 'D', automation: { beastformFree: true } }, { name: 'E', automation: v2() }] },
     ]);
     const loaded = loadCompendiumFile(input, 'classes', { convert: true });
     expect(loaded.sources.map(source => [source.name, source.status, source.route])).toEqual([

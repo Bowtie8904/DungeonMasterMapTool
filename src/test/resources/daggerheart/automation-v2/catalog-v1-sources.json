@@ -3342,6 +3342,221 @@
      ]
     }
    },
+   "ranger-beastbound-foundation": {
+    "/features/name=Companion/automation": {
+     "companion": {
+      "evasion": 10,
+      "stress": 3,
+      "maxStress": 6,
+      "damage": "d6",
+      "range": "Melee",
+      "dice": [
+       "d6",
+       "d8",
+       "d10",
+       "d12"
+      ],
+      "ranges": [
+       "Melee",
+       "Very Close",
+       "Close",
+       "Far",
+       "Very Far"
+      ],
+      "options": [
+       {
+        "id": "intelligent",
+        "name": "Intelligent",
+        "max": 3,
+        "choose": "experience",
+        "text": "Permanently increase one companion Experience by +1."
+       },
+       {
+        "id": "light-in-the-dark",
+        "name": "Light in the Dark",
+        "max": 1,
+        "stat": "hope",
+        "value": 1,
+        "text": "Your character has one additional Hope slot."
+       },
+       {
+        "id": "creature-comfort",
+        "name": "Creature Comfort",
+        "max": 1,
+        "text": "Once per rest, in a quiet moment with your companion, gain one Hope or both clear one Stress.",
+        "automation": {
+         "uses": {
+          "max": 1,
+          "per": "rest"
+         },
+         "actions": [
+          {
+           "id": "hope",
+           "label": "Gain Hope",
+           "texts": {
+            "button": "Gain Hope",
+            "chatButton": "Gain Hope",
+            "roll": "Gain Hope"
+           },
+           "companion": "comfortHope",
+           "confirm": "Confirm you have a quiet moment to give your companion love and attention."
+          },
+          {
+           "id": "stress",
+           "label": "Both clear Stress",
+           "texts": {
+            "button": "Both clear Stress",
+            "chatButton": "Both clear Stress",
+            "roll": "Both clear Stress"
+           },
+           "companion": "comfortStress",
+           "confirm": "Confirm you have a quiet moment to give your companion love and attention."
+          }
+         ]
+        }
+       },
+       {
+        "id": "armored",
+        "name": "Armored",
+        "max": 1,
+        "text": "When your companion takes damage, you may mark one owner Armor Slot instead of companion Stress."
+       },
+       {
+        "id": "vicious",
+        "name": "Vicious",
+        "max": 3,
+        "choose": "attack",
+        "text": "Increase the companion damage die or attack range by one step."
+       },
+       {
+        "id": "resilient",
+        "name": "Resilient",
+        "max": 3,
+        "stat": "stress",
+        "value": 1,
+        "text": "Gain one additional companion Stress slot."
+       },
+       {
+        "id": "bonded",
+        "name": "Bonded",
+        "max": 1,
+        "text": "When you mark your last HP, roll one d6 per unmarked companion Stress slot and mark those slots. Any 6 clears your last HP and returns you to the scene."
+       },
+       {
+        "id": "aware",
+        "name": "Aware",
+        "max": 3,
+        "stat": "evasion",
+        "value": 2,
+        "text": "Permanently increase companion Evasion by +2."
+       }
+      ]
+     },
+     "rollTriggers": [
+      {
+       "id": "build-on-companion",
+       "label": "Build on companion success",
+       "texts": {
+        "chatButton": "Build on companion success"
+       },
+       "on": "companion",
+       "rollSection": "feature",
+       "when": "hope",
+       "description": "Confirm the companion command succeeded with Hope. Only use the advantage if your next action builds on that success.",
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Build on companion success",
+          "kind": "buff",
+          "until": "manual",
+          "unique": true,
+          "text": "Advantage only on your next action if it builds on the companion's successful Hope command. Remove if the next action does not build on it.",
+          "rollOptions": [
+           {
+            "id": "companion-advantage",
+            "label": "Build on companion success",
+            "roll": "action",
+            "advantage": "advantage",
+            "endEffect": "Build on companion success",
+            "description": "Only your next action, if it builds on the companion's successful Hope command.",
+            "texts": {
+             "name": "Companion",
+             "option": "Advantage on an action that builds on its success"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "ranger-beastbound-mastery": {
+    "/features/name=Advanced Training/automation": {
+     "companionTraining": 2
+    },
+    "/features/name=Loyal Friend/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Loyal Friend",
+       "texts": {
+        "button": "Loyal Friend",
+        "chatButton": "Loyal Friend",
+        "roll": "Loyal Friend"
+       },
+       "requiresCompanion": true
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "loyal-friend",
+       "label": "Loyal Friend: companion intercepts",
+       "description": "Once per long rest; attack damage that would mark your last HP within Close range of your companion. Companion marks one Stress.",
+       "companionIntercept": true,
+       "when": {
+        "lastHp": true
+       },
+       "replaceHp": true,
+       "insteadOfArmor": true,
+       "uses": "source",
+       "texts": {
+        "option": "Companion takes the damage instead"
+       }
+      },
+      {
+       "id": "loyal-friend-armored",
+       "label": "Loyal Friend: Armored companion intercepts",
+       "description": "Once per long rest; attack damage that would mark your last HP within Close range. Marks one of your Armor Slots instead of companion Stress.",
+       "companionIntercept": true,
+       "companionArmored": true,
+       "cost": {
+        "armor": 1
+       },
+       "when": {
+        "lastHp": true
+       },
+       "replaceHp": true,
+       "insteadOfArmor": true,
+       "uses": "source",
+       "texts": {
+        "option": "Armored companion takes the damage"
+       }
+      }
+     ]
+    }
+   },
+   "ranger-beastbound-specialization": {
+    "/features/name=Expert Training/automation": {
+     "companionTraining": 1
+    }
+   },
    "ranger-wayfinder-foundation": {
     "/features/name=Ruthless Predator/automation": {
      "actions": [

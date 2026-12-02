@@ -5714,8 +5714,12 @@ public final class OnlineSessionServer {
                 || companion.path("stress").path("slots").asInt() <= companion.path("stress").path("on").asInt()) return false;
         boolean granted = false;
         for (JsonNode feature : sheet.path("features")) {
-            JsonNode auto = v1Automation("feat:" + feature.path("name").asText(), feature.path("name").asText(), feature.path("automation"));
-            if (auto.path("companion").isObject()) granted = true;
+            // Task J2: the catalog's or the stored copy's companion declaration, v1 `companion` or a v2 `companion` step.
+            String name = feature.path("name").asText();
+            SourceAutomation source = sourceAutomation("feat:" + name, name, feature.path("automation"));
+            JsonNode declared = source.isV1() ? source.v1().path("companion") : source.isV2() && source.validate("classes", name).valid()
+                    ? dmmt.online.automation.CompanionDeclarations.of(source.v2("classes", name).raw()) : null;
+            if (declared != null && declared.isObject()) granted = true;
         }
         return granted && List.of(roll.path("source").asText("").split(",")).contains("companion")
                 && (companion.path("name").asText() + ": " + companion.path("attack").asText()).equals(roll.path("weapon").asText())

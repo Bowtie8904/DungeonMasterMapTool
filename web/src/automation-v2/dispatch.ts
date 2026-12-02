@@ -6,6 +6,7 @@
 import { AUTOMATION_STATE_VERSION, automationMigrationProblems, MAX_STATE_ITEMS, MAX_STATE_STRING, readAutomationState, sourceInstances,
   type SourceInstance } from '../daggerheart/automation-state';
 import { activeCardSources } from '../daggerheart/copycat';
+import { companionAvailable, companionRules } from '../daggerheart/companion';
 import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
 import { activeWeapons, automationSources, derivedStat, derivedStats, evalValue, gmFearValue, hasFeature, traitTotal, withDerivedValues, type ResourceDef } from '../daggerheart/engine';
 import { automationKind } from './catalog';
@@ -291,6 +292,12 @@ function savedCount(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
+/** Task J2: the companion's Stress track (marked, slots) while a source declares a companion and the companion exists. */
+function companionStress(c: CharacterSheet): { marked: number; max: number } | undefined {
+  const stress = c.companion?.stress;
+  return companionRules(c) && stress ? { marked: stress.on, max: stress.slots } : undefined;
+}
+
 /** Task I7: the active weapon of a slot, as `weaponDie` finds it (an effect's replacement weapon counts). */
 function slotWeapon(c: CharacterSheet, slot: 'primary' | 'secondary') {
   return activeWeapons(c).find(weapon => weapon.slot.toLowerCase() === slot);
@@ -319,6 +326,8 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
       ...savedCount(c.permanentHp) !== undefined && { permanentHp: { marked: savedCount(c.permanentHp)!, max: c.hp.slots } },
       // Gold (task N2): the character's coins, an amount without a maximum.
       ...savedCount(c.gold) !== undefined && { gold: { current: savedCount(c.gold)! } },
+      // Task J2: the companion's Stress while an active source declares a companion and the companion exists.
+      ...companionStress(c) && { companionStress: companionStress(c)! },
     },
     effects: c.effects.map(effect => {
       const key = (effect as { key?: unknown }).key;
@@ -391,6 +400,9 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
           domain: card.domain, permanent: card.permanentlyVaulted === true, own: card.instanceId === rowKey });
         return { loadout: c.loadout.map(view), vault: c.vault.map(view), fixed: c.testingCharacter === true };
       },
+      // Task J2: the companion lifecycle's availability and training picks (v1 companionAvailable, hasCompanionTraining).
+      companionAvailable: () => companionAvailable(c),
+      companionTraining: id => companionRules(c) && c.companion ? c.companion.training.filter(training => training.id === id).length : 0,
       loadoutCount: domain => c.loadout.filter(card => sameDomain(card.domain, domain)).length,
       cardCount: domain => cards().filter(card => sameDomain(card.domain, domain)).length,
       // Task G3h: a v1 resource definition or an active v2 shared pool (the keys group rooms count, `groupMembers`).

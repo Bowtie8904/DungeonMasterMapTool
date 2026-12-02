@@ -216,7 +216,7 @@ public final class Expressions {
                             "majorThreshold", NUMBER, "severeThreshold", NUMBER, "traits", TRAITS),
                     "tracks", object("hp", MARKED_TRACK, "stress", MARKED_TRACK, "armor", MARKED_TRACK,
                             "hope", object("current", NUMBER, "max", NUMBER), "scars", MARKED_TRACK, "permanentHp", MARKED_TRACK,
-                            "gold", object("current", NUMBER))),
+                            "gold", object("current", NUMBER), "companionStress", MARKED_TRACK)),
             "roll", rollResult(),
             "entity", object("id", STRING, "kind", STRING, "name", STRING),
             "effect", object("id", STRING, "key", STRING),
@@ -363,6 +363,17 @@ public final class Expressions {
                     check(node.args().get(0), STRING);
                     return BOOLEAN;
                 }
+                case "companionAvailable" -> {
+                    // Task J2: whether the character's companion can act (declared, created, available, an unmarked Stress slot).
+                    arity(node, 0, 0);
+                    return BOOLEAN;
+                }
+                case "companionTraining" -> {
+                    // Task J2: how many times the companion was trained in the option with this ID.
+                    arity(node, 1, 1);
+                    check(node.args().get(0), STRING);
+                    return NUMBER;
+                }
                 case "hasEffect" -> {
                     arity(node, 1, 2);
                     check(node.args().get(0), STRING);
@@ -395,7 +406,7 @@ public final class Expressions {
                     arity(node, 1, 1);
                     String key = literal(node, 0);
                     if (name.equals("track")) {
-                        if (!List.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold").contains(key)) throw error(node, "Unknown core track \"" + key + "\"");
+                        if (!List.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold", "companionStress").contains(key)) throw error(node, "Unknown core track \"" + key + "\"");
                     } else if (!(scope.get("resources") instanceof ObjectType resources) || !resources.fields().containsKey(key)) {
                         throw error(node, "Undeclared source resource \"" + key + "\"");
                     }

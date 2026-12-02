@@ -93,8 +93,10 @@ interface Context {
 const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
   'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax',
-  'entityPool']);
+  'entityPool', 'companion', 'companionTraining']);
 export const ENTITY_POOL_CONTEXT = 'entityPool must be directly in an unconditional passive rule';
+/** Task J2: the companion declarations, read by the code-owned companion lifecycle without running the rule. */
+export const COMPANION_CONTEXT = 'companion and companionTraining must be directly in an unconditional passive rule';
 export const SUMMON_CONTEXT = 'summonEntities requires an action rule';
 export const SUMMON_REQUESTED_ROLL = 'summonEntities cannot run in a rule that requests a roll';
 export const BORROW_CONTEXT = 'borrowCard must be directly in an action rule';
@@ -319,6 +321,8 @@ class Validator {
     const declared = declarations();
     const ids = new Set<string>();
     let generatedWeapon = false;
+    /** Task J2: at most one companion and one companionTraining declaration per source. */
+    const companionSteps = new Set<string>();
     /** Task J0: entity pools by resource, checked against the resource declarations once every rule was read. */
     const entityPools: { resource: string; path: string }[] = [];
     for (const [i, rule] of automation.rules.entries()) {
@@ -340,6 +344,12 @@ class Validator {
           reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`, 'context', 'Token light and movement markers require an unconditional passive rule');
         if (step.type === 'counterMax' && rule.condition !== undefined)
           reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`, 'context', COUNTER_MAX_CONTEXT);
+        if (step.type === 'companion' || step.type === 'companionTraining') {
+          const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
+          if (rule.trigger.type !== 'passive' || rule.condition !== undefined) reject(at, 'context', COMPANION_CONTEXT);
+          if (companionSteps.has(step.type)) reject(at, 'duplicate', `A source declares at most one ${step.type} step`);
+          companionSteps.add(step.type);
+        }
         if (step.type === 'entityPool') {
           const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
           if (rule.trigger.type !== 'passive' || rule.condition !== undefined) reject(at, 'context', ENTITY_POOL_CONTEXT);
@@ -735,7 +745,7 @@ class Validator {
       if (AFTER_ROLL_DICE.has(step.operation) && trigger.phase !== 'after')
         reject(`${path}/operation`, 'context', `${step.operation} requires an after-roll trigger`);
     }
-    if ((step.type === 'adjustDamage' || step.type === 'damageGate' || step.type === 'damageDice')
+    if ((step.type === 'adjustDamage' || step.type === 'damageGate' || step.type === 'damageDice' || step.type === 'companionIntercept')
         && (trigger.type !== 'event' || trigger.event !== 'damage.before'))
       reject(path, 'context', `${step.type} requires the damage.before event`);
   }
@@ -1139,6 +1149,27 @@ class Validator {
           break;
         case 'entityPool':
           if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', ENTITY_POOL_CONTEXT);
+          break;
+        case 'companion': {
+          // Task J2: the companion's rules; each option's automation is its own source while the option is trained.
+          if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', COMPANION_CONTEXT);
+          const optionIds = new Set<string>();
+          step.options.forEach((option, k) => {
+            const optionPath = `${at}/options/${k}`;
+            if (optionIds.has(option.id)) reject(`${optionPath}/id`, 'duplicate', `Duplicate companion option "${option.id}"`);
+            optionIds.add(option.id);
+            if ((option.stat === undefined) !== (option.value === undefined))
+              reject(`${optionPath}/${option.stat === undefined ? 'value' : 'stat'}`, 'value', 'A companion option stat and its value go together');
+            if (option.automation) this.automation(option.automation, `${optionPath}/automation`, false);
+          });
+          break;
+        }
+        case 'companionTraining':
+          if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', COMPANION_CONTEXT);
+          break;
+        case 'companionIntercept':
+          if (steps.some((other, k) => k < i && other.type === 'companionIntercept'))
+            reject(at, 'duplicate', 'A rule declares at most one companionIntercept step');
           break;
         case 'summonEntities':
           this.value(step.count, `${at}/count`, context, 'number');

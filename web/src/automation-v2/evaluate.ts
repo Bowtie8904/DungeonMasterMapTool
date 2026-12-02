@@ -83,10 +83,11 @@ export interface ActorSnapshot {
   /**
    * `scars` (marked = scars, max = the Hope total before scars) and `permanentHp` (marked = permanently marked HP,
    * max = the HP slots) are the ownerless core pools; a snapshot without them fails any read of them. `gold` (task N2,
-   * the character's coins; `current` only, gold has no maximum) is an ownerless core pool too.
+   * the character's coins; `current` only, gold has no maximum) is an ownerless core pool too. `companionStress` (task J2:
+   * marked = the companion's marked Stress, max = its Stress slots) is present only while the character has a companion.
    */
   tracks: { hp: MarkedTrack; stress: MarkedTrack; armor: MarkedTrack; hope: { current: number; max: number };
-    scars?: MarkedTrack; permanentHp?: MarkedTrack; gold?: { current: number } };
+    scars?: MarkedTrack; permanentHp?: MarkedTrack; gold?: { current: number }; companionStress?: MarkedTrack };
   /** Active effects by explicit key; `source` is the applying source instance key when known. */
   effects: { id: string; key: string; source?: string; /** DM-managed: never replaced by a stacking rule. */ protected?: boolean;
     /** The effect's named group (task I3, `Effect.group`; v1 `EffectDef.group`). */ group?: string;
@@ -137,6 +138,16 @@ export interface CharacterQueries {
   weaponName?(slot: 'primary' | 'secondary'): string | undefined;
   /** Task I7: the range text of the active weapon in the slot, as saved, or undefined when the slot is empty. */
   weaponRange?(slot: 'primary' | 'secondary'): string | undefined;
+  /**
+   * Task J2: whether the character's companion can act: an active source declares a companion, the companion exists, it is not
+   * unavailable and it has an unmarked Stress slot (v1 `companionAvailable`). Optional like `hasPool`.
+   */
+  companionAvailable?(): boolean;
+  /**
+   * Task J2: how many times the companion was trained in the option `id` (its saved training picks of that ID), or 0 while no
+   * active source declares a companion (v1 `hasCompanionTraining` is this above 0). Optional like `hasPool`.
+   */
+  companionTraining?(id: string): number;
 }
 
 /**
@@ -194,7 +205,7 @@ export function describe(value: RuntimeValue | undefined): string {
 }
 
 /** A core pool track the snapshot must carry when an expression reads it; never defaulted. */
-export function optionalTrack(actor: ActorSnapshot, track: 'scars' | 'permanentHp'): MarkedTrack {
+export function optionalTrack(actor: ActorSnapshot, track: 'scars' | 'permanentHp' | 'companionStress'): MarkedTrack {
   const value = actor.tracks[track];
   if (!value) throw new EvaluationError('reference', `The ${track} track of actor "${actor.id}" is not available`);
   return value;
@@ -228,7 +239,8 @@ export function actorRecord(actor: ActorSnapshot): RuntimeRecord {
     tracks: lazyFields({ hp: () => marked(actor.tracks.hp), stress: () => marked(actor.tracks.stress), armor: () => marked(actor.tracks.armor),
       hope: () => record({ current: actor.tracks.hope.current, max: actor.tracks.hope.max }),
       scars: () => marked(optionalTrack(actor, 'scars')), permanentHp: () => marked(optionalTrack(actor, 'permanentHp')),
-      gold: () => record({ current: optionalGold(actor).current }) }),
+      gold: () => record({ current: optionalGold(actor).current }),
+      companionStress: () => marked(optionalTrack(actor, 'companionStress')) }),
   });
 }
 
@@ -442,6 +454,14 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
           arity(1);
           const tag = string(args[0]);
           return env.queries.hasEffectTag ? env.queries.hasEffectTag(tag) : fail('reference', 'hasEffectTag is not available here');
+        }
+        case 'companionAvailable':
+          arity(0);
+          return env.queries.companionAvailable ? env.queries.companionAvailable() : fail('reference', 'companionAvailable is not available here');
+        case 'companionTraining': {
+          arity(1);
+          const id = string(args[0]);
+          return env.queries.companionTraining ? env.queries.companionTraining(id) : fail('reference', 'companionTraining is not available here');
         }
         case 'cardCount': arity(1); return env.queries.cardCount(string(args[0]));
         case 'optionTag': {

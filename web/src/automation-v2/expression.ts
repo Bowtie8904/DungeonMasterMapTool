@@ -155,7 +155,7 @@ const SHAPES: Readonly<Record<string, ValueType>> = {
       majorThreshold: 'number', severeThreshold: 'number', traits } },
     tracks: { object: { hp: markedTrack, stress: markedTrack, armor: markedTrack,
       hope: { object: { current: 'number', max: 'number' } }, scars: markedTrack, permanentHp: markedTrack,
-      gold: { object: { current: 'number' } } } },
+      gold: { object: { current: 'number' } }, companionStress: markedTrack } },
   } },
   roll: ROLL_RESULT,
   entity: { object: { id: 'string', kind: 'string', name: 'string' } },
@@ -311,6 +311,16 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         // Task I7: whether the actor holds an effect carrying the tag (Effect.tags).
         arity(1); check(node.args[0], 'string');
         return 'boolean';
+      }
+      if (node.name === 'companionAvailable') {
+        // Task J2: whether the character's companion can act (declared, created, available, an unmarked Stress slot).
+        arity(0);
+        return 'boolean';
+      }
+      if (node.name === 'companionTraining') {
+        // Task J2: how many times the companion was trained in the option with this ID.
+        arity(1); check(node.args[0], 'string');
+        return 'number';
       }
       if (node.name === 'hasEffect') {
         arity(1, 2); check(node.args[0], 'string');

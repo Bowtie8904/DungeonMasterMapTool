@@ -36,7 +36,9 @@ final class AutomationValidator {
     private static final Set<String> CURRENT_TRACKS = Set.of("hope", "gold");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement",
-            "counterMax", "entityPool");
+            "counterMax", "entityPool", "companion", "companionTraining");
+    /** Task J2: the context message of a misplaced companion declaration. */
+    static final String COMPANION_CONTEXT = "companion and companionTraining must be directly in an unconditional passive rule";
     /** The context message of a misplaced counter maximum (task G3h). */
     static final String COUNTER_MAX_CONTEXT = "counterMax must be directly in an unconditional passive rule";
     /** Task J0: the context messages of a misplaced entity pool declaration and summon step. */
@@ -334,6 +336,8 @@ final class AutomationValidator {
         Set<String> ids = new HashSet<>();
         List<JsonNode> rules = list(automation, "rules");
         boolean generatedWeapon = false;
+        // Task J2: at most one companion and one companionTraining declaration per source.
+        Set<String> companionSteps = new HashSet<>();
         // Task J0: entity pools by resource (resource, path), checked against the declarations once every rule was read.
         List<String[]> entityPools = new ArrayList<>();
         for (int i = 0; i < rules.size(); i++) {
@@ -363,6 +367,12 @@ final class AutomationValidator {
                             "Token light and movement markers require an unconditional passive rule");
                 if ("counterMax".equals(kind) && present(rule, "condition"))
                     throw reject((singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j, "context", COUNTER_MAX_CONTEXT);
+                if ("companion".equals(kind) || "companionTraining".equals(kind)) {
+                    String at = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
+                    if (!"passive".equals(type(rule.get("trigger"))) || present(rule, "condition"))
+                        throw reject(at, "context", COMPANION_CONTEXT);
+                    if (!companionSteps.add(kind)) throw reject(at, "duplicate", "A source declares at most one " + kind + " step");
+                }
                 if ("entityPool".equals(kind)) {
                     String at = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
                     if (!"passive".equals(type(rule.get("trigger"))) || present(rule, "condition"))
@@ -911,7 +921,7 @@ final class AutomationValidator {
             if (AFTER_ROLL_DICE.contains(operation) && !"after".equals(phase))
                 throw reject(path + "/operation", "context", operation + " requires an after-roll trigger");
         }
-        if (("adjustDamage".equals(type) || "damageGate".equals(type) || "damageDice".equals(type))
+        if (("adjustDamage".equals(type) || "damageGate".equals(type) || "damageDice".equals(type) || "companionIntercept".equals(type))
                 && (!"event".equals(triggerType) || !"damage.before".equals(text(trigger, "event"))))
             throw reject(path, "context", type + " requires the damage.before event");
     }
@@ -1356,6 +1366,30 @@ final class AutomationValidator {
                 }
                 case "entityPool" -> {
                     if (!topLevel || !"passive".equals(type(context.trigger()))) throw reject(at, "context", ENTITY_POOL_CONTEXT);
+                }
+                case "companion" -> {
+                    // Task J2: the companion's rules; each option's automation is its own source while the option is trained.
+                    if (!topLevel || !"passive".equals(type(context.trigger()))) throw reject(at, "context", COMPANION_CONTEXT);
+                    Set<String> optionIds = new HashSet<>();
+                    List<JsonNode> options = list(step, "options");
+                    for (int k = 0; k < options.size(); k++) {
+                        JsonNode option = options.get(k);
+                        String optionPath = at + "/options/" + k;
+                        if (!optionIds.add(text(option, "id")))
+                            throw reject(optionPath + "/id", "duplicate", "Duplicate companion option \"" + text(option, "id") + "\"");
+                        if (present(option, "stat") != present(option, "value"))
+                            throw reject(optionPath + "/" + (present(option, "stat") ? "stat" : "value"), "value",
+                                    "A companion option stat and its value go together");
+                        if (present(option, "automation")) automation(option.get("automation"), optionPath + "/automation", false, Map.of(), null);
+                    }
+                }
+                case "companionTraining" -> {
+                    if (!topLevel || !"passive".equals(type(context.trigger()))) throw reject(at, "context", COMPANION_CONTEXT);
+                }
+                case "companionIntercept" -> {
+                    for (int k = 0; k < i; k++)
+                        if ("companionIntercept".equals(type(steps.get(k))))
+                            throw reject(at, "duplicate", "A rule declares at most one companionIntercept step");
                 }
                 case "summonEntities" -> value(step.get("count"), at + "/count", context, NUMBER);
                 case "borrowCard" -> {

@@ -169,7 +169,8 @@ final class ChatCards {
         JsonNode pet = sheet.path("companion");
         boolean granted = false;
         for (JsonNode feature : sheet.path("features"))
-            if (feature.path("automation").path("companion").isObject()) granted = true;
+            if (dmmt.online.automation.CompanionDeclarations.of(feature.get("automation")) instanceof JsonNode rules && rules.isObject())
+                granted = true; // Task J2: a v1 or v2 companion declaration.
         if (!granted || !pet.isObject()) return null;
         String trait = "Agility";
         for (JsonNode candidate : sheet.path("traits"))

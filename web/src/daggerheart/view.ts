@@ -40,7 +40,7 @@ import { isPermanentEffect, removePermanentEffect } from './permanent-effect';
 import { openDemiplaneImport } from './demiplane-view';
 
 import { openCompanionMancer, openLevelUp, openMancer, openTransformation } from './mancer';
-import { companionAvailable, companionFeatures, companionRules, companionWeapon, hasCompanionTraining, markCompanionDamage, resolveBonded } from './companion';
+import { companionAvailable, companionFeatures, companionRules, companionWeapon, armoredTraining, companionHopeTraining, markCompanionDamage, resolveBonded } from './companion';
 import { inline, rich } from './rich';
 import { MAX_LEVEL, replaceAncestry, shortSubclass } from './rules';
 import { chooseAncestryFeature } from './ancestry-choice';
@@ -1864,12 +1864,14 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
 
   function hopePips(compact = false): HTMLElement {
     const track = pips(c.hope, 'hope', 'var(--hope)', true, render, c.scars, 0, 0, undefined, !compact || opts.readOnly?.() !== true, compact);
-    if (hasCompanionTraining(c, 'light-in-the-dark')) {
-      const slot = track.children[c.hope.slots - 1] as HTMLElement | undefined;
+    // Task J2: the Hope slots trained companion options give (v1 Light in the Dark: the last slot).
+    let index = c.hope.slots;
+    for (const option of companionHopeTraining(c)) for (let n = 0; n < option.slots; n++) {
+      const slot = track.children[--index] as HTMLElement | undefined;
       if (slot) {
         slot.classList.add('companion-hope');
         slot.textContent = '\u2726';
-        slot.title = `Light in the Dark - ${c.companion!.name}${slot.classList.contains('scarred') ? ' (crossed out by a scar)' : ''}`;
+        slot.title = `${option.name} - ${c.companion!.name}${slot.classList.contains('scarred') ? ' (crossed out by a scar)' : ''}`;
         slot.setAttribute('aria-label', slot.title);
       }
     }
@@ -2096,7 +2098,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: 'Companion damage' });
     const amount = el('input', { type: 'number', min: '1', step: '1', value: '1', ariaLabel: 'Damage taken' });
     const type = el('select', { ariaLabel: 'Damage type' }, el('option', { value: 'physical' }, 'Physical'), el('option', { value: 'magic' }, 'Magic'));
-    const armored = el('input', { type: 'checkbox', disabled: !hasCompanionTraining(c, 'armored') || c.armorTrack.on >= c.armorTrack.slots });
+    const armoredName = armoredTraining(c);
+    const armored = el('input', { type: 'checkbox', disabled: !armoredName || c.armorTrack.on >= c.armorTrack.slots });
     const error = el('div', { class: 'error', role: 'alert' });
     const apply = el('button', { type: 'button', class: 'primary' }, 'Apply');
     const cancel = el('button', { type: 'button' }, 'Cancel');
@@ -2114,7 +2117,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
     dialog.append(el('h4', {}, 'Companion takes damage'),
       el('label', {}, 'Damage taken', amount), type,
-      el('label', { class: 'dh-roll-option' }, armored, el('span', {}, 'Armored: mark one owner Armor Slot instead of Stress')),
+      el('label', { class: 'dh-roll-option' }, armored, el('span', {}, `${armoredName ?? 'Armored'}: mark one owner Armor Slot instead of Stress`)),
       error, el('div', { class: 'acts' }, cancel, apply));
     document.body.append(dialog);
     dialog.showModal();

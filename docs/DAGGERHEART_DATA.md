@@ -794,6 +794,16 @@ Chat sharing reconstructs the companion weapon from that same saved state for id
 the generated attack is not transferable inventory.
 No new required messages, settings or compatibility-version changes.
 
+In v2 (task J2) the Beastbound entries ship as v2: `companion` becomes a `companion` declaration (the same fields, in an
+unconditional passive rule; each option's `automation` is a v2 block run while the option is trained), and the behaviour v1
+attached to three option IDs is declared on the option instead: `stat: "hope", value: N` (N extra owner Hope slots, Light in the
+Dark), `armored: true` (an owner Armor Slot may replace companion Stress) and `rescue: true` (Bonded's last-HP rescue).
+`companionTraining: N` becomes a `companionTraining {count}` declaration; `requiresCompanion` a `require` of `companionAvailable()`
+(an effect's `while`); `comfortHope`/`comfortStress` a Hope gain and clears of `stress` and the `companionStress` track; `on:
+"companion"` the roll target `source:companion` with a `companionAvailable()` condition; Loyal Friend's intercepts `require` steps
+(`companionAvailable()`, `companionTraining("armored") > 0`) plus a `companionIntercept {armored?}` declaration. A differently named
+companion only needs its own `companion` declaration. See "Companion lifecycle (J2)" in `AUTOMATION_V2_SCHEMA.md`.
+
 Rules reference: [official SRD](https://www.daggerheart.com/srd/), Ranger/companion sections, and
 [official character sheets](https://www.daggerheart.com/downloads/), Ranger Companion sheet.
 

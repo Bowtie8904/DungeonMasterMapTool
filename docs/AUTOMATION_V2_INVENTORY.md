@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 497 fields in 20 interfaces; 417 primitive, 70 handler, 10 core; 350 convert today, 147 do not (owners: G3, I, J, K, L, L2).
+Totals: 497 fields in 20 interfaces; 440 primitive, 47 handler, 10 core; 373 convert today, 124 do not (owners: G3, I, J, K, L, L2).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -79,7 +79,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `endOnDealtDamage` | primitive | effect.ends + event:damage.dealt | A2 (converted in G3) | yes | Ends on damage.dealt, which the host produces when the holder's damage roll is posted; a preserving option of the effect becomes ends.unlessOption. |
 | `partyDowntimeGrant` | handler | handler:party-grant | K | no |  |
 | `dicePool` | primitive | expr:state | L | no | References the pool of Automation.dicePool by id; faces persist as number-array state pool-&lt;id&gt; on the declaring source. Reassigned from N to L2c (N2 review): each rolled die becomes an effect whose ally/any after-roll trigger spends it with endEffect (G2b) and whose mitigation reduces incoming damage with requiresEffect/endEffect (L1, L2a). |
-| `requiresCompanion` | handler | handler:companion-lifecycle | J | no |  |
+| `requiresCompanion` | primitive | effect.while + expr:companionAvailable | A2 (converted in J) | yes | Delivered by J2: the effect lasts while companionAvailable() (v1 syncEffectDependencies removes it while the companion is unavailable); the host lifecycle evaluates it too. |
 | `counter` | primitive | step:state + effect.automation | A2 (converted in D2) | yes | Persisted as effect-owned number state counter (initial = the v1 value); the derived maximum, with its level thresholds, is the state step max and is never saved. |
 | `earthAuraGrant` | handler | handler:linked-grant | K | no | Druid Earth aura grant. Never authored in a catalog: the host (DruidEffects.synchronizeEarth) gives every saved player-owned sheet of the campaign, offline actors and the caster included, an "Elemental Aura: Earth - Strength" effect with an unchecked +1 Strength option while a druid holds both Elemental Aura: Earth and Channeling: Earth, and removes it when that druid's effects end. Blocked (I3): a cross-actor grant whose lifetime follows another actor's effects, applied to offline sheets without a workflow, is the linked-grant handler (K2: exclusiveSource, witchLinked, requiresSourceEffect); the aura that drives it converts (ActionDef.aura, task I7) and keeps the effect names synchronizeEarth reads. K2 delivered the primitive: the Earth aura feature could carry a host-applied watch rule on hasEffect("Elemental Aura: Earth") && hasEffect("Channeling: Earth") that applies (enter) and removes (exit) a grant effect whose effect.linked {to: party} is the Earth - Strength effect, which LinkedGrants gives every party sheet. Blocked: that is new catalog content beside synchronizeEarth, which already serves the v2 aura and channel effects by name and would grant twice; it converts when synchronizeEarth is retired for v2 druid effects (task M's host v1 removal) together with that catalog change. |
 | `group` | primitive | effect.group | A2 (converted in I) | yes | Task I3: v2 Effect.group, a named group of mutually exclusive effects: applying one first removes the holder's other effects of that group (v1 and v2, any name or source; DM-managed effects stay), as v1's addEffect, then its stacking applies. The runtime emits the removals as removeEffect operations and the host batch refuses a group member that is still held (stale, 409); host watch rules remove the group too (EffectLifecycle.removeGroup), and v1's addEffect also replaces a stored v2 instance of its group. v1's host ignores the group of a host-run action's effect, so such an effect is rejected (v1-host-stacking). |
@@ -191,9 +191,9 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `chooseEffects` | primitive | step:choose + step:branch + step:applyEffect + step:report | A2 (converted in J) | yes | Delivered by J4 (Sorcerer Transcendence, sorcerer.ts): a `choose` of exactly `count` different options, then for each option in order a `branch` on its choice that applies its effect and reports v1's line "Gained &lt;effect&gt;: &lt;benefit&gt;." (`presentation.explicitReport`). An option with `chooseTrait` also asks for a trait (a nested `choose`) and applies one effect per trait with `@choice` replaced in its modifiers and the trait appended to its name; only one option may ask for a trait (v1 shares one choice). v1 asked benefits and trait in one dialog; v2 asks the trait after the benefits and does not show v1's "They last until your next rest." sentence. |
 | `rollDicePool` | primitive | step:roll + step:setState | L | no | Rolls the persisted dice pool (Prayer Dice). Reassigned from N to L2c (N2 review): each rolled die becomes an effect whose ally/any after-roll trigger spends it with endEffect (G2b) and whose mitigation reduces incoming damage with requiresEffect/endEffect (L1, L2a). |
 | `weaponRanges` | primitive | rule.condition + expr:event + expr:lower | A2 | yes | Only roll options (any selected weapon, not spell damage) and triggers (own active weapons only) read it, case-insensitively against event.roll.weaponRange; plain actions reject it as inert. |
-| `requiresCompanion` | handler | handler:companion-lifecycle | J | no |  |
+| `requiresCompanion` | primitive | step:require + expr:companionAvailable | A2 (converted in J) | yes | Delivered by J2: a leading require "Your companion is unavailable", ranked after the Hope minimum and before the Druid aura as in v1's actionBlocker; on roll options and triggers the same row blocker. |
 | `confirm` | primitive | rule.presentation.confirm | A2 (converted in D2) | yes |  |
-| `companion` | handler | handler:companion-lifecycle | J | no | comfortHope / comfortStress companion actions. |
+| `companion` | primitive | step:require + step:change + expr:companionAvailable | A2 (converted in J) | yes | Delivered by J2 for sheet actions: the companion availability blocker, then (after cost and uses, before the steps, as v1 runAction) comfortHope gains one Hope and comfortStress clears one owner Stress and one companionStress (track) with v1's single report line (explicitReport; only fields v1 reports before it may sit beside it). v1 also runs it from roll options and local roll triggers (commitRollOptions, the chat card) but not on its host trigger path; those rows stay open (no catalog user). |
 | `beastform` | handler | handler:wildshape-transformation | J | no |  |
 | `assumeBeastform` | handler | handler:wildshape-transformation | J | no | Item transformation into a fixed Beastform category. |
 | `evolution` | handler | handler:wildshape-transformation | J | no |  |
@@ -328,6 +328,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `patronDice` | primitive | step:requestAmount + step:spend + step:roll + step:forEach + step:change + step:report | I | no | (Inherited override.) v1's host resolves Patron Dice only for a sheet action; the converter rejects it on a roll option. |
 | `spendFavor` | primitive | step:requestAmount + step:spend + step:report | I | no | (Inherited override.) v1's host resolves a Favor spend only for a sheet action or a roll trigger; the converter rejects it on a roll option. |
 | `summon` | primitive | step:entityPool + step:summonEntities + event:entities.summoned | J | no | (Inherited override.) v1 summons only from a sheet action; on a roll option summon only blocks the row while the Entity limit is reached, and the converter rejects it there. |
+| `companion` | handler | handler:companion-lifecycle | J | no | (Inherited override.) v1 runs a roll option's companion action when the roll commits (commitRollOptions); the converter rejects it there (no maintained catalog uses it). |
 
 ## RollTrigger
 
@@ -395,6 +396,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `sendRoll` | primitive | step:requestChatRoll | A2 (converted in G2) | yes | (Inherited override.) Delivered by G2c. v1's host rolls a trigger's sendRoll (only @total_proficiency is substituted; Evasion is not added) with the trigger's label and the featureAction tag, and shows "+N Evasion against this attack." (base evasion) or its report lines under the source's name on the roll's card: a requestChatRoll with that consequence (`{result}` is the total the host rolled) before the spends, with the roll's claim and no report. Report amount sources and fields that add more host lines (steps, selectAmount, spendHopeAmount, tokenGain, choices, addDice, posted-roll changes) beside it reject. |
 | `patronDice` | primitive | step:requestAmount + step:spend + step:roll + step:forEach + step:change + step:report | I | no | (Inherited override.) v1's host resolves Patron Dice only for a sheet action; the converter rejects it on a roll trigger. |
 | `summon` | primitive | step:entityPool + step:summonEntities + event:entities.summoned | J | no | (Inherited override.) v1 summons only from a sheet action; on a roll trigger summon only blocks the row while the Entity limit is reached, and the converter rejects it there. |
+| `companion` | handler | handler:companion-lifecycle | J | no | (Inherited override.) v1 runs a roll trigger's companion action on its local chat card path but not on its host path; the converter rejects it there (no maintained catalog uses it). |
 
 ## Automation
 
@@ -429,8 +431,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `elementChoice` | primitive | step:state + automation.presentation.stateFields | A2 (converted in I) | yes | Task I3 (Sorcerer Elementalist, not Druid): the optional enum state element (the reserved legacy slot of the sheet's element field, which seeds it) and a set-once "Element" choice field on the source row (presentation.stateFields once). The creation wizard and its validation read the choices from the state declaration (stateChoices), as they read v1 elementChoice. Class and subclass features only; each element is an ID. |
 | `dicePool` | primitive | step:roll + step:setState | L | no | Persisted pool of rolled dice (Prayer Dice). Reassigned from N to L2c (N2 review): each rolled die becomes an effect whose ally/any after-roll trigger spends it with endEffect (G2b) and whose mitigation reduces incoming damage with requiresEffect/endEffect (L1, L2a). |
 | `hopeReward` | primitive | trigger:roll + step:changeFear + step:change | I | no | Blocked (I2, no existing primitive): an alternative reward that REPLACES the roll's Hope claim. v1 shows a second button on the roll card ("Gain a Favor instead of Hope", "Remove 1 Fear instead", "Gain a Slayer Die instead of Hope") that grants the reward and marks the roll's one claim used (`/api/roll-reward` reward "favor" \| "removeFear" \| "slayer", host `rewardClaimed`), so Hope can no longer be claimed; it needs a successful roll with Hope (Slayer: not critical; a known difficulty must be met except for Slayer). v2's `rollReward` only adds to the standard claim, and a manual after-roll rule that changes Favor or Fear cannot close the claim, so converting would let one roll pay both (lossy). Proposed reusable extension: an alternative claim rule, `rollReward {instead: true}` in an after-roll rule that is not automatic (audience self, a label and `texts.chatButton` for the button), whose other steps (`change`, `changeFear`) are the reward: the roll card paints it beside the claim button, the batch names the rule in the claim request (`/api/roll-reward` `alternative: {source, rule}`), and the host applies the rule's batch in the same transaction that sets `rewardClaimed`, refusing it on a claimed roll, a critical roll or a roll without Hope (the rule's condition decides the rest). It would replace the three v1 reads (`hopeReward` in OnlineSessionServer.handleRollReward, rollbuttons.ts, engine.ts) and the Slayer, Warlock and Seraph entries convert with no feature name in shared code. |
-| `companion` | handler | handler:companion-lifecycle | J | no |  |
-| `companionTraining` | handler | handler:companion-lifecycle | J | no |  |
+| `companion` | primitive | step:companion | A2 (converted in J) | yes | Delivered by J2 with a declaration (no registered handler): the source's companion step, which companion.ts and the host's CompanionDeclarations read where they read v1 automation.companion (creation, level-up training, the companion weapon and page, sheet sources of trained options, stat folds). |
+| `companionTraining` | primitive | step:companionTraining | A2 (converted in J) | yes | Delivered by J2: a companionTraining declaration of the extra picks (0 converts to nothing, as v1 adds nothing). |
 | `effectCounters` | primitive | automation.presentation.effectCounters | A2 (converted in D2) | yes | Read-only "value / dMax" or "Inactive" of the first active effect with that name, on the source row and (unless cardOnly) the sheet header. |
 | `beastforms` | handler | handler:wildshape-transformation | J | no |  |
 | `beastformFree` | handler | handler:wildshape-transformation | J | no |  |
@@ -556,7 +558,9 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `channelRawPower` | primitive | step:moveCard + step:choose + step:branch + step:applyEffect + step:change | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `chooseEffects` | primitive | step:choose + step:branch + step:applyEffect + step:report | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `weaponRanges` | primitive | rule.condition + expr:event + expr:lower | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `requiresCompanion` | primitive | step:require + expr:companionAvailable | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `confirm` | primitive | rule.presentation.confirm | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `companion` | primitive | step:require + step:change + expr:companionAvailable | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `channel` | primitive | step:applyEffect + effect.group + effect.tags | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `aura` | primitive | step:require + step:use + step:applyEffect + effect.group + effect.tags + expr:hasEffectTag | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `report` | primitive | step:report | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
@@ -646,8 +650,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `preserveEffect` | primitive | step:spend + step:removeEffect | L | no | Open (L2a blocker): every catalog user is an effect's own option (EffectDef.mitigation, rejected until L2c). Proposed: the effect's hp.marked end names the option in unlessOption (extended to the effect's damage.before rules), applyDamage passes the applied options' tags as rollTags, and a damageGate with v1's "No HP will be marked; the effect is already maintained". An option naming another source's effect needs a cross-source lifecycle binding (as the G3a roll option). |
 | `preserveAfterIncomingDamage` | primitive | step:spend + step:removeEffect | L | no | Open (L2a blocker): as preserveEffect, on the damage.after end, with a damageGate for v1's "No damage is being taken; the effect is already maintained"; its only user (Conjure Swarm) is an effect's own option (EffectDef.mitigation, L2c). |
 | `patronDice` | primitive | step:adjustDamage + step:resource | L | no | Warlock Patron Dice (vengeance); a mitigation option, so L owns it with the other mitigation primitives. |
-| `companionIntercept` | handler | handler:companion-lifecycle | J | no |  |
-| `companionArmored` | handler | handler:companion-lifecycle | J | no |  |
+| `companionIntercept` | primitive | step:require + step:companionIntercept + expr:companionAvailable | A2 (converted in J) | yes | Delivered by J2 on L1's damage.before interface: a require "Your companion is unavailable" before the use (v1 blocker order) and a companionIntercept declaration the dialog reads as v1's option (one intercept at a time; the companion marks one Stress on apply). |
+| `companionArmored` | primitive | step:require + step:companionIntercept + expr:companionTraining | A2 (converted in J) | yes | Delivered by J2: a require companionTraining("armored") &gt; 0 "Your companion has not learned Armored" (v1 reads the option ID), and companionIntercept.armored beside an intercept (the option's own cost marks the owner Armor Slot; the report names the trained Armored option and the source). |
 | `markedHpOnly` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: with hp, adjustDamage markedHp (added after the HP cap); without hp v1 ignores it. |
 | `reflectHp` | primitive | step:adjustDamage | L | no | Uncertain: reflects the marked HP. |
 | `finalSevere` | primitive | step:damageGate | A2 (converted in L) | yes | Delivered by L1: damageGate finalSevere (only on Severe or worse final damage that is not negated). |
@@ -693,24 +697,24 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 
 | Field | Maps to | v2 target | Owner | Converts | Note |
 |---|---|---|---|---|---|
-| `evasion` | handler | handler:companion-lifecycle | J | no |  |
-| `stress` | handler | handler:companion-lifecycle | J | no |  |
-| `maxStress` | handler | handler:companion-lifecycle | J | no |  |
-| `damage` | handler | handler:companion-lifecycle | J | no |  |
-| `range` | handler | handler:companion-lifecycle | J | no |  |
-| `dice` | handler | handler:companion-lifecycle | J | no |  |
-| `ranges` | handler | handler:companion-lifecycle | J | no |  |
-| `options` | handler | handler:companion-lifecycle | J | no |  |
+| `evasion` | primitive | step:companion | A2 (converted in J) | yes |  |
+| `stress` | primitive | step:companion | A2 (converted in J) | yes |  |
+| `maxStress` | primitive | step:companion | A2 (converted in J) | yes |  |
+| `damage` | primitive | step:companion | A2 (converted in J) | yes |  |
+| `range` | primitive | step:companion | A2 (converted in J) | yes |  |
+| `dice` | primitive | step:companion | A2 (converted in J) | yes | A ladder of 1-32 distinct steps; a repeated step rejects (v1 steps up from its first position only). |
+| `ranges` | primitive | step:companion | A2 (converted in J) | yes | A ladder of 1-32 distinct steps, as dice. |
+| `options` | primitive | step:companion | A2 (converted in J) | yes |  |
 
 ## CompanionOption
 
 | Field | Maps to | v2 target | Owner | Converts | Note |
 |---|---|---|---|---|---|
-| `id` | handler | handler:companion-lifecycle | J | no |  |
-| `name` | handler | handler:companion-lifecycle | J | no |  |
-| `text` | handler | handler:companion-lifecycle | J | no |  |
-| `max` | handler | handler:companion-lifecycle | J | no |  |
-| `choose` | handler | handler:companion-lifecycle | J | no |  |
-| `stat` | handler | handler:companion-lifecycle | J | no |  |
-| `value` | handler | handler:companion-lifecycle | J | no |  |
-| `automation` | handler | handler:companion-lifecycle | J | no |  |
+| `id` | primitive | step:companion | A2 (converted in J) | yes | The IDs v1 hard-coded become the option's declared capabilities: light-in-the-dark stat hope value 1, armored the armored flag, bonded the rescue flag (companion.ts optionCapabilities keeps the ID reading for v1 rules only). |
+| `name` | primitive | step:companion | A2 (converted in J) | yes |  |
+| `text` | primitive | step:companion | A2 (converted in J) | yes |  |
+| `max` | primitive | step:companion | A2 (converted in J) | yes |  |
+| `choose` | primitive | step:companion | A2 (converted in J) | yes |  |
+| `stat` | primitive | step:companion | A2 (converted in J) | yes | stress (default value 1) and evasion (default 0) as v1; hope only on light-in-the-dark (v1 ignores it elsewhere and adds Light in the Dark's Hope slot beside any other stat, both rejected). |
+| `value` | primitive | step:companion | A2 (converted in J) | yes |  |
+| `automation` | primitive | step:companion | A2 (converted in J) | yes | The option's automation converts as its own source (kind training, category classes), run while the option is trained. |

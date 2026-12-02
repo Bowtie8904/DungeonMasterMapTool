@@ -19,7 +19,9 @@ const WINDOWS = ['shortRest', 'longRest', 'rest', 'scene', 'session'] as const;
 const CORE = ['hp', 'stress', 'hope', 'armor'] as const;
 /** v1 effect lifecycle fields the converter maps to `ends`, `while` and `onlineCondition` (task G3a). */
 const LIFECYCLE_FIELDS = ['endOnDamage', 'endAfterIncomingDamage', 'endOnMarkedHp', 'endOnMarkedHpCount', 'endOnDealtDamage',
-  'endOnAttack', 'endOnAction', 'maintainOnAction', 'tokenResource', 'requiresEffect', 'onlineCondition', 'endOnSourceSevere'] as const;
+  'endOnAttack', 'endOnAction', 'maintainOnAction', 'tokenResource', 'requiresEffect', 'onlineCondition', 'endOnSourceSevere',
+  // Task J2: v1 keeps the effect only while the companion is available (syncEffectDependencies).
+  'requiresCompanion'] as const;
 
 /** Roll tags of damage rolls; v1 applies only one of several otherwise identical modifiers on these (engine.ts damageModifiers). */
 const DAMAGE_TAGS = ['damage', 'spelldamage', 'magicdamage', 'physicaldamage'] as const;
@@ -263,7 +265,7 @@ class SourceConverter {
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
       'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'actionBenefits', 'usesOverrides',
       'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice', 'channelBenefit', 'entity',
-      'mitigation', 'conditionalMitigation']);
+      'mitigation', 'conditionalMitigation', 'companion', 'companionTraining']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -511,6 +513,14 @@ class SourceConverter {
         valueType: { array: 'string', maxItems: 1000 }, initial: [] }] });
     }
     if (input.entity !== undefined) result.rules.push(...this.entity(input.entity, `${path}/entity`));
+    if (input.companion !== undefined) result.rules.push(this.companion(input.companion, `${path}/companion`));
+    if (input.companionTraining !== undefined) {
+      // Task J2: extra companion training picks; v1 adds the number (0 adds nothing).
+      const at = `${path}/companionTraining`;
+      const count = numeric(input.companionTraining, at);
+      if (!Number.isInteger(count) || count < 0 || count > 100) reject(at, 'v1-bounds', 'companionTraining must be a whole number from 0 to 100');
+      if (count > 0) result.rules.push({ id: 'companion-training', trigger: { type: 'passive' }, steps: [{ type: 'companionTraining', count }] });
+    }
     if (input.unarmedWeapon !== undefined) result.rules.push(unarmedWeapon(input.unarmedWeapon, `${path}/unarmedWeapon`));
     if (input.criticalMelee !== undefined) result.rules.push(...criticalMelee(input.criticalMelee, `${path}/criticalMelee`));
     this.attackRoll = ['actions', 'conditionalActions'].some(key => Array.isArray(input[key]) && (input[key] as unknown[]).some(action =>
@@ -577,6 +587,78 @@ class SourceConverter {
       steps: [...this.bindings].map(([id, access]) => ({ type: 'bindPool', id, pool: id, access })) });
     if (this.counters.length) result.rules.unshift({ id: 'limits', trigger: { type: 'passive' }, steps: this.counters });
     return result;
+  }
+
+  /**
+   * Task J2: v1 `Automation.companion` (CompanionRules) becomes a `companion` declaration the code-owned companion lifecycle reads
+   * (companion.ts). v1 gave three options their behaviour by ID; the v2 option names it: `light-in-the-dark` gives one Hope slot
+   * whatever its `value` (`stat: "hope", value: 1`), `armored` lets an owner Armor Slot replace companion Stress (`armored`) and
+   * `bonded` is the last-HP rescue (`rescue`). v1 ignores `stat: "hope"` on any other option and applies `stat` beside Light in the
+   * Dark's Hope slot, which no single v2 option expresses, so both reject. A `stress` stat defaults to 1 and an `evasion` stat to
+   * 0, as v1 reads them. Each option's automation converts as its own source (kind `training`, category classes).
+   */
+  private companion(value: unknown, path: string): Rule {
+    const input = object(value, path, ['evasion', 'stress', 'maxStress', 'damage', 'range', 'dice', 'ranges', 'options']);
+    const whole = (key: 'evasion' | 'stress' | 'maxStress') => {
+      const n = numeric(input[key], `${path}/${key}`);
+      if (!Number.isInteger(n) || n < 0 || n > 100) reject(`${path}/${key}`, 'v1-bounds', `${key} must be a whole number from 0 to 100`);
+      return n;
+    };
+    const label = (item: unknown, at: string) => {
+      const out = text(item, at);
+      if (out.length > 240) reject(at, 'v1-bounds', 'Companion dice, ranges and names are at most 240 characters');
+      return out;
+    };
+    const ladder = (key: 'dice' | 'ranges') => {
+      const items = array(input[key], `${path}/${key}`).map((item, i) => label(item, `${path}/${key}/${i}`));
+      if (!items.length || items.length > 32) reject(`${path}/${key}`, 'v1-bounds', `${key} needs 1-32 steps`);
+      items.forEach((item, i) => {
+        if (items.indexOf(item) !== i) reject(`${path}/${key}/${i}`, 'v1-ambiguous', `"${item}" is listed twice; v1 steps up from its first position only`);
+      });
+      return items;
+    };
+    const step: Extract<Step, { type: 'companion' }> = { type: 'companion', evasion: whole('evasion'), stress: whole('stress'),
+      maxStress: whole('maxStress'), damage: label(input.damage, `${path}/damage`), range: label(input.range, `${path}/range`),
+      dice: ladder('dice'), ranges: ladder('ranges'), options: [] };
+    const options = array(input.options, `${path}/options`);
+    if (options.length > 64) reject(`${path}/options`, 'v1-bounds', 'A companion has at most 64 training options');
+    const ids = new Set<string>();
+    options.forEach((value, i) => {
+      const at = `${path}/options/${i}`;
+      const option = object(value, at, ['id', 'name', 'text', 'max', 'choose', 'stat', 'value', 'automation']);
+      const id = identifier(option.id, `${at}/id`);
+      if (ids.has(id)) reject(`${at}/id`, 'v1-ambiguous', `Companion option "${id}" is listed twice; v1 trains only the first`);
+      ids.add(id);
+      const max = numeric(option.max, `${at}/max`);
+      if (!Number.isInteger(max) || max < 1 || max > 100) reject(`${at}/max`, 'v1-bounds', 'max must be a whole number from 1 to 100');
+      const out: Extract<Step, { type: 'companion' }>['options'][number] = { id, name: label(option.name, `${at}/name`),
+        text: text(option.text, `${at}/text`, true), max };
+      if (option.choose !== undefined) out.choose = oneOf(option.choose, ['experience', 'attack'], `${at}/choose`);
+      const stat = option.stat === undefined ? undefined : oneOf(option.stat, ['hope', 'stress', 'evasion'], `${at}/stat`);
+      let amount: number | undefined;
+      if (option.value !== undefined) {
+        amount = numeric(option.value, `${at}/value`);
+        if (!Number.isInteger(amount) || amount < -100 || amount > 100) reject(`${at}/value`, 'v1-bounds', 'value must be a whole number from -100 to 100');
+      }
+      if (id === 'light-in-the-dark') {
+        if (stat !== undefined && stat !== 'hope')
+          reject(`${at}/stat`, 'v1-ambiguous', 'v1 gives this option a Hope slot by its ID beside its stat; one v2 option has one stat');
+        if (amount !== undefined && amount !== 1)
+          reject(`${at}/value`, 'v1-ambiguous', 'v1 gives this option one Hope slot whatever its value; set value 1');
+        out.stat = 'hope';
+        out.value = 1;
+      } else if (stat === 'hope') {
+        reject(`${at}/stat`, 'v1-ambiguous', 'v1 ignores a Hope stat on any option but light-in-the-dark; remove it');
+      } else if (stat !== undefined) {
+        out.stat = stat;
+        out.value = amount ?? (stat === 'stress' ? 1 : 0);
+      } else if (amount !== undefined) reject(`${at}/value`, 'v1-ambiguous', 'v1 reads value only with a stat; remove it');
+      if (id === 'armored') out.armored = true;
+      if (id === 'bonded') out.rescue = true;
+      if (option.automation !== undefined) out.automation = new SourceConverter('classes').convert(option.automation, `${at}/automation`);
+      step.options.push(out);
+    });
+    return { id: 'companion', trigger: { type: 'passive' }, steps: [step] };
   }
 
   /**
@@ -832,6 +914,9 @@ class SourceConverter {
     // that field (it is rejected as unsupported), so that exemption can never apply here.
     if (input.timing !== undefined && oneOf(input.timing, ['action', 'downtime', 'rest'], `${path}/timing`) !== 'action')
       blockers.push({ rank: 90, step: { type: 'require', when: false, unavailable: 'Choose this move in the rest dialog' } });
+    // Task J2: v1's actionBlocker checks the companion after the Hope minimum (rank 40), before the Druid aura (45).
+    if (input.requiresCompanion !== undefined && flag(input.requiresCompanion, `${path}/requiresCompanion`))
+      blockers.push({ rank: 44, step: { type: 'require', when: formula('companionAvailable()'), unavailable: 'Your companion is unavailable' } });
     return blockers;
   }
 
@@ -956,7 +1041,9 @@ class SourceConverter {
       'reduce', 'negate', 'halve', 'double', 'thresholds', 'severity', 'hp', 'replaceHp', 'armorSlots', 'armorSeverity', 'armorCost',
       'armorBlocked', 'saveArmor', 'insteadOfArmor', 'markedHpOnly', 'finalSevere',
       // Task L2a.
-      'requiresEffect', 'excludesEffect', 'roll', 'effect', 'storeDamage', 'endEffect', 'followUp']);
+      'requiresEffect', 'excludesEffect', 'roll', 'effect', 'storeDamage', 'endEffect', 'followUp',
+      // Task J2.
+      'companionIntercept', 'companionArmored']);
     const id = `mitigation-${identifier(input.id, `${path}/id`)}`;
     const isSet = (key: string, at = path, from: LegacyObject = input) => from[key] !== undefined && flag(from[key], `${at}/${key}`);
     const passive = isSet('passive');
@@ -967,6 +1054,11 @@ class SourceConverter {
     if (input.description !== undefined) rule.description = text(input.description, `${path}/description`, true);
     if (input.texts !== undefined) rule.texts = texts(input.texts, `${path}/texts`);
     const steps = rule.steps;
+    // Task J2: v1 checks the companion before the use limit (mitigationBlocker).
+    const intercept = isSet('companionIntercept');
+    const armored = isSet('companionArmored');
+    if (intercept) steps.push({ type: 'require', when: formula('companionAvailable()'), unavailable: 'Your companion is unavailable' });
+    if (armored) steps.push({ type: 'require', when: formula('companionTraining("armored") > 0'), unavailable: 'Your companion has not learned Armored' });
     // Task L2a: v1 lists the option only while the required effect is active (availableMitigations), as a false rule condition hides
     // the row. v1's hasEffect reads every effect of that name, DM-managed ones too.
     const required = input.requiresEffect === undefined ? undefined
@@ -1059,6 +1151,8 @@ class SourceConverter {
       if (typeof value === 'number' && value < 0) reject(pointer(`${path}/armorCost`, key), 'v1-cost', 'Costs cannot be negative');
       steps.push({ type: 'adjustDamage', operation: 'armorCost', resource: this.resource(key, pointer(`${path}/armorCost`, key), true), amount: value });
     }
+    // Task J2: the companion takes the hit (it marks one Stress on apply); v1 reads companionArmored there only beside the intercept.
+    if (intercept) steps.push({ type: 'companionIntercept', ...armored && { armored: true as const } });
     // 5. Task L2a: consequences applied after the damage, in v1's order (applyDamage): the effect, the stored damage, the ended effect
     // and the follow-up roll.
     const literal = (value: string) => value.replace(/[{}]/g, brace => brace + brace);
@@ -1184,6 +1278,8 @@ class SourceConverter {
     const simple = ['any', 'duality', 'trait', 'action', 'reaction', 'attack', 'damage', 'spellcast'] as const;
     for (const entry of simple) if (target === entry) return entry;
     for (const trait of TRAITS) if (target === `trait:${trait}`) return `trait:${trait}`;
+    // Task J2: v1 matches the `companion` tag of a companion command or attack roll, as any roll tag.
+    if (target === 'companion') return 'source:companion';
     // Task K6: the damage-type roll tags v1 matches by tag (engine.ts rollBonus) select the roll by that exact tag.
     if ((DAMAGE_TAGS as readonly string[]).includes(target) && target !== 'damage') return `source:${target}`;
     if (/^(?:card:|feat:|featureAction:(?:card:|feat:))/.test(target) && target.length <= 505)
@@ -1622,6 +1718,7 @@ class SourceConverter {
       whiles.push(`resources[${JSON.stringify(id)}] > 0`);
     }
     if (input.requiresEffect !== undefined) whiles.push(`hasEffect(${JSON.stringify(text(input.requiresEffect, `${path}/requiresEffect`))})`);
+    if (input.requiresCompanion !== undefined && flag(input.requiresCompanion, `${path}/requiresCompanion`)) whiles.push('companionAvailable()');
     return { ends, while: whiles, ...tokenResource && { tokenResource } };
   }
 
@@ -1817,7 +1914,9 @@ class SourceConverter {
       // Task J3: Copycat's card borrowing.
       'copycat',
       // Task J4: card vaulting (the Codex swap, Channel Raw Power) and chosen effects (Transcendence).
-      'codexSwap', 'channelRawPower', 'chooseEffects']
+      'codexSwap', 'channelRawPower', 'chooseEffects',
+      // Task J2: companion actions and their availability check.
+      'requiresCompanion', 'companion']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -1828,6 +1927,8 @@ class SourceConverter {
         'keepItem', 'effect', 'matchingDice', 'requiresRollOutcome', 'hostOwned', 'expendOn', 'extraHopeDie', 'damage', 'endEffect',
         // Task I4b: dice of a pool (rollModifier.diceResource) and damage dice rerolled below a value (outgoingDamage.rerollBelow).
         'diceResource', 'rerollBelow', 'rerollBelowProficiency',
+        // Task J2: the companion's availability check (v1 actionBlocker).
+        'requiresCompanion',
         // Task G3a: read by the enclosing effect's lifecycle (`ends[].unlessOption`); the option itself is unchanged.
         ...this.effectContext ? ['preserveEffect'] : []]
         : ['timing', 'chatOnly', 'magicOnly', 'hopeDice', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
@@ -1846,7 +1947,9 @@ class SourceConverter {
           // Task I4b: picked dice of the posted roll (selectDice + editDice) and a pool's dice showing 1 (RollDie.resource).
           'damageDice', 'damageDiceBelow', 'rerollAnyDie', 'rerollResourceDice',
           // Task J4: the source's card goes to the vault after a roll (Counterspell).
-          'vaultSource'];
+          'vaultSource',
+          // Task J2: the companion's availability check (v1 actionBlocker).
+          'requiresCompanion'];
     // A host-owned action's sendRoll is rolled by v1's host instead of the sheet (task G2c, `hostSendRoll`).
     const hostSent = kind === 'action' && isObject(value) && value.hostOwned === true && value.actionRoll === undefined;
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
@@ -1911,6 +2014,8 @@ class SourceConverter {
     if (druid?.blocker) gateBlockers.push(druid.blocker);
     const reach = kind === 'action' ? this.menacingReach(input, path) : undefined;
     if (reach) gateBlockers.push(...reach.blockers);
+    const comfort = kind === 'action' ? this.companionAction(input, path) : undefined;
+    if (comfort) gateBlockers.push(comfort.blocker);
     const effectOption = kind === 'option' && !active && input.effect !== undefined ? this.optionEffect(input, path) : undefined;
     if (effectOption) gates.push(`!hasEffect(${JSON.stringify(effectOption.name)})`);
     if (active) gates.push(`hasEffect(${JSON.stringify(active.name)})`);
@@ -1926,6 +2031,8 @@ class SourceConverter {
         activation: automatic ? 'automatic' : required ? 'required' : 'optional',
         audience: input.audience === undefined ? 'self' : oneOf(input.audience, ['self', 'ally', 'any'], `${path}/audience`),
         scope: this.category === 'weapons' ? 'sourceWeapon' : 'any' };
+      // Task J2: v1 offers a trigger on a companion roll only while the companion is available (triggerApplies).
+      if (kind === 'trigger' && input.on === 'companion') gates.push('companionAvailable()');
       if (kind === 'option' && trigger.on === 'any')
         reject(`${path}/roll`, 'v1-unsupported', 'v1 options do not have an any-roll selector');
       if (kind === 'option' && input.weapon !== undefined) {
@@ -2366,6 +2473,11 @@ class SourceConverter {
     if (effectOption) actionSteps = [...actionSteps, effectOption.step];
     // Task I7: the channel effect carries its element's tags; an aura action then applies its aura request (see druidAction).
     if (druid) actionSteps = druid.finish(actionSteps);
+    // Task J2: v1's runAction applies the companion action after the cost, toggle and uses, before the action's steps.
+    if (comfort) {
+      actionSteps = [...comfort.steps, ...actionSteps];
+      if (comfort.explicit) rule.presentation = { ...rule.presentation, explicitReport: true };
+    }
     // v1's sheet runs endEffect after the steps (every effect of the name that is not DM-managed ends); its host removes it before
     // the steps (a roll trigger's too, `triggerInputs`), which is the order of a host-run action.
     const ended = kind === 'trigger' || input.endEffect === undefined ? undefined
@@ -2430,6 +2542,36 @@ class SourceConverter {
     if (kind !== 'option') this.chatInvite(input, path, rule);
     if (kind === 'option' && !active) this.optionConsequences(input, path, rule, legacyId);
     return rule;
+  }
+
+  /**
+   * Task J2: v1 `requiresCompanion` and `companion` on a sheet action. Both block the action with "Your companion is unavailable"
+   * (actionBlocker, after the Hope minimum). `comfortHope` gains one Hope (capped, "gained N Hope"); `comfortStress` clears one
+   * owner Stress and one companion Stress (the `companionStress` track) and reports v1's single line "cleared N owner Stress and
+   * M companion Stress" (`explicitReport`), so beside it only the fields whose report lines v1 also omits or puts first (the
+   * cost) may appear.
+   */
+  private companionAction(input: LegacyObject, path: string): { blocker: Gate; steps: Step[]; explicit: boolean } | undefined {
+    const requires = input.requiresCompanion !== undefined && flag(input.requiresCompanion, `${path}/requiresCompanion`);
+    const kind = input.companion === undefined ? undefined : oneOf(input.companion, ['comfortHope', 'comfortStress'], `${path}/companion`);
+    if (!requires && !kind) return undefined;
+    const blocker: Gate = { rank: 44, step: { type: 'require', when: formula('companionAvailable()'), unavailable: 'Your companion is unavailable' } };
+    if (kind === 'comfortHope')
+      return { blocker, explicit: false, steps: [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: 1 }] };
+    if (kind === 'comfortStress') {
+      const allowed = ['id', 'label', 'description', 'texts', 'uses', 'usesSource', 'cost', 'requiresResource', 'resourceEmpty',
+        'requiresEffect', 'excludesEffect', 'requiresFeature', 'excludesFeature', 'minimumHope', 'requiresZeroHope', 'loadoutDomain',
+        'confirm', 'timing', 'chatOnly', 'requiresCompanion', 'companion'];
+      for (const key of Object.keys(input)) if (!allowed.includes(key))
+        reject(pointer(path, key), 'v1-ambiguous', `v1 reports comfortStress as one line before the lines of ${key}; keep ${key} in another action`);
+      return { blocker, explicit: true, steps: [
+        { type: 'change', resource: { track: 'stress' }, operation: 'clear', amount: 1, as: 'ownerCleared' },
+        { type: 'change', resource: { track: 'companionStress' }, operation: 'clear', amount: 1, as: 'companionCleared' },
+        { type: 'report', text: 'cleared {owner} owner Stress and {companion} companion Stress',
+          values: { owner: formula('results.ownerCleared'), companion: formula('results.companionCleared') } },
+      ] };
+    }
+    return { blocker, explicit: false, steps: [] };
   }
 
   /**
