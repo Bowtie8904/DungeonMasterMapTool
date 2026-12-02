@@ -269,9 +269,10 @@ public final class DmEffectsDialog {
             try {
                 for (Recipient recipient : recipients) {
                     for (JsonNode effect : server.dmEffects(recipient.id())) {
+                        // v1 dmUsesRemaining or a v2 effect's use state (task K6), read by the host.
+                        Integer uses = server.dmEffectUsesRemaining(recipient.id(), effect.path("id").asText());
                         effects.getItems().add(new Existing(recipient.id(), recipient.name(), effect.path("id").asText(),
-                                effect.path("name").asText(), effect.path("until").asText(),
-                                effect.has("dmUsesRemaining") ? String.valueOf(effect.path("dmUsesRemaining").asInt()) : ""));
+                                effect.path("name").asText(), effect.path("until").asText(), uses == null ? "" : String.valueOf(uses)));
                     }
                 }
                 error.setText("");

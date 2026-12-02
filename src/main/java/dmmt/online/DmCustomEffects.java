@@ -4,9 +4,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.SourceAutomation;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 
 /** Builds the restricted effect definitions authored by the DM, never by a player. */
 public final class DmCustomEffects {
@@ -23,8 +26,17 @@ public final class DmCustomEffects {
 
     /** Mirrors the browser's capacity reconciliation so host-side apply, removal and expiry keep slots exact. */
     public static void reconcileCapacity(ObjectNode sheet) {
+        reconcileCapacity(sheet, kind -> 0);
+    }
+
+    /**
+     * {@link #reconcileCapacity(ObjectNode)} with the v2 slot grants of the sheet (task K6): {@code v2Grants} returns the summed
+     * source-lifetime {@code grant} of {@code hp} or {@code stress} of the sheet's v2 sources (the browser folds them into
+     * {@code hpSlots}/{@code stressSlots}, engine.ts V2_STATS).
+     */
+    public static void reconcileCapacity(ObjectNode sheet, ToIntFunction<String> v2Grants) {
         for (String kind : new String[]{"hp", "stress"}) {
-            int desired = 0;
+            int desired = v2Grants.applyAsInt(kind);
             for (JsonNode effect : sheet.path("effects"))
                 for (JsonNode modifier : effect.path("modifiers"))
                     if ((kind + "Slots").equals(modifier.path("stat").asText())) desired += modifier.path("value").asInt();
@@ -43,7 +55,207 @@ public final class DmCustomEffects {
         }
     }
 
+    /**
+     * The effect instance for a DM dialog definition (task K6): the typed v2 instance ({@link #toV2}) unless a preset needs a
+     * primitive v2 lacks ({@link #v2Blocker}), in which case the v1 instance ({@link #createV1}). Invalid definitions throw.
+     */
     public static ObjectNode create(JsonNode definition) {
+        ObjectNode legacy = createV1(definition);
+        return v2Blocker(legacy) == null ? toV2(legacy) : legacy;
+    }
+
+    /**
+     * Why a v1 DM effect instance cannot become a v2 instance yet, or null when it can: incoming-damage mitigation presets
+     * (task L converts {@code EffectDef.mitigation}), and penalty dice ({@code -1d6}: v2 {@code rollModifier} dice only add).
+     */
+    public static String v2Blocker(JsonNode effect) {
+        if (effect.has("mitigation")) return "damage mitigation presets stay on the v1 path until incoming-damage mitigation converts (task L)";
+        for (String field : List.of("modifiers", "rollOptions"))
+            for (JsonNode part : effect.path(field))
+                if (part.path("dice").asText("").startsWith("-"))
+                    return "penalty dice stay on the v1 path: a v2 roll modifier has no subtracted dice";
+        // v1 applies only the first of two damage modifiers that differ only in their damage tag (engine.ts damageModifiers);
+        // v2 would apply both, so convert-v1.ts rejects the pair (damageDuplicates) and the effect stays v1.
+        java.util.Map<JsonNode, String> seen = new java.util.HashMap<>();
+        for (JsonNode modifier : effect.path("modifiers")) {
+            String roll = modifier.path("roll").asText("");
+            if (!DAMAGE_TAGS.contains(roll)) continue;
+            ObjectNode rest = modifier.deepCopy();
+            rest.remove("roll");
+            String other = seen.putIfAbsent(rest, roll);
+            if (other != null && !other.equals(roll))
+                return "damage modifiers that differ only in their damage tag stay on the v1 path: v1 applies only the first of them";
+        }
+        return null;
+    }
+
+    /** The number state of a v2 DM effect's remaining uses (convert-v1.ts DM_USES_STATE). */
+    public static final String USES_STATE = "dmUses";
+    private static final Set<String> DAMAGE_TAGS = Set.of("damage", "physicaldamage", "magicdamage", "spelldamage");
+
+    /**
+     * Task K6: the v2 instance of a v1 DM effect instance built by {@link #createV1}, the same JSON that
+     * {@code convertV1DmEffect} (convert-v1.ts) produces for it (shared fixture {@code dm-custom-effects.json}). Its own presets
+     * become effect rules (stat modifiers {@code modify}, HP/Stress slots {@code grant}, roll modifiers automatic before-roll
+     * {@code rollModifier} rules, options optional before-roll rules, resource actions action rules); its uses become the
+     * number state {@value #USES_STATE} and {@code while: state.dmUses > 0}, spent by each option (one per roll) and action, or
+     * by an automatic after-roll rule on the expiring roll. {@code dmManaged} stays on the instance as its protection marker.
+     */
+    static ObjectNode toV2(JsonNode v1) {
+        String blocker = v2Blocker(v1);
+        if (blocker != null) throw new IllegalArgumentException("This DM effect cannot use v2 automation: " + blocker + ".");
+        ObjectNode effect = MAPPER.createObjectNode();
+        String name = v1.path("name").asText();
+        effect.put("key", name).put("name", name).put("kind", v1.path("kind").asText()).put("stacking", "stack");
+        if (v1.has("text")) effect.put("text", v1.path("text").asText());
+        boolean uses = v1.has("dmUsesRemaining");
+        boolean onRoll = v1.has("dmConsumeOnRoll");
+        ArrayNode rules = MAPPER.createArrayNode();
+        if (uses) {
+            ObjectNode state = passive(rules, "dm-uses").addObject().put("type", "state").put("id", USES_STATE).put("valueType", "number");
+            state.put("initial", v1.path("dmUsesRemaining").asInt()).put("max", v1.path("dmUsesMax").asInt(v1.path("dmUsesRemaining").asInt()));
+        }
+        JsonNode modifiers = v1.path("modifiers");
+        for (int i = 0; i < modifiers.size(); i++) {
+            JsonNode modifier = modifiers.get(i);
+            if (modifier.has("stat")) {
+                String stat = modifier.path("stat").asText();
+                ArrayNode steps = passive(rules, "modifiers-" + i);
+                if (stat.equals("hpSlots") || stat.equals("stressSlots"))
+                    steps.addObject().put("type", "grant").put("stat", stat.equals("hpSlots") ? "hp" : "stress")
+                            .put("amount", modifier.path("value").asInt()).put("lifetime", "source");
+                else steps.addObject().put("type", "modify").put("stat", stat).put("value", modifier.path("value").asInt());
+            } else {
+                ObjectNode rule = rules.addObject().put("id", "modifiers-" + i);
+                rule.putObject("trigger").put("type", "roll").put("phase", "before").put("on", rollTarget(modifier.path("roll").asText()))
+                        .put("activation", "automatic").put("scope", "any");
+                rollModifier(rule.putArray("steps"), modifier);
+            }
+        }
+        for (JsonNode action : v1.path("actions")) {
+            ObjectNode rule = rules.addObject().put("id", "action-" + action.path("id").asText()).put("label", action.path("label").asText());
+            rule.putObject("trigger").put("type", "action").put("timing", "action").put("visibility", "sheet");
+            ArrayNode steps = rule.putArray("steps");
+            if (uses && !onRoll) requireUse(steps);
+            spend(steps, action.path("cost"));
+            for (JsonNode step : action.path("steps"))
+                steps.addObject().put("type", "change").put("operation", step.path("op").asText())
+                        .put("amount", step.path("amount").asInt()).putObject("resource").put("track", step.path("resource").asText());
+            if (uses && !onRoll) spendUse(steps);
+        }
+        for (JsonNode option : v1.path("rollOptions")) {
+            String id = option.path("id").asText();
+            ObjectNode rule = rules.addObject().put("id", "option-" + id).put("label", option.path("label").asText());
+            ObjectNode trigger = rule.putObject("trigger").put("type", "roll").put("phase", "before")
+                    .put("on", rollTarget(option.path("roll").asText())).put("activation", "optional").put("audience", "self").put("scope", "any");
+            if (option.has("defaultOn")) trigger.put("defaultOn", option.path("defaultOn").asBoolean());
+            ArrayNode steps = rule.putArray("steps");
+            if (uses && !onRoll) requireUse(steps);
+            rollModifier(steps, option);
+            if (option.has("advantage")) steps.addObject().put("type", "dualityDice").put("operation", option.path("advantage").asText());
+            spend(steps, option.path("cost"));
+            if (uses && !onRoll) spendUse(steps);
+            ObjectNode presentation = rule.putObject("presentation").put("mergeRollModifier", true).put("optionId", id);
+            if (option.has("exclusive")) presentation.put("selectionGroup", option.path("exclusive").asText());
+        }
+        if (onRoll) {
+            String tag = v1.path("dmConsumeOnRoll").asText();
+            String matches = DAMAGE_TAGS.contains(tag)
+                    ? "!event.roll.hasDuality && " + tagged("damage") + ("damage".equals(tag) ? "" : " && " + tagged(tag))
+                    : "event.roll.hasDuality && " + tagged(tag);
+            ObjectNode rule = rules.addObject().put("id", "dm-use-on-roll")
+                    .put("description", "Expires after " + tag.replace("trait:", "") + " rolls");
+            rule.putObject("trigger").put("type", "roll").put("phase", "after").put("on", "any").put("activation", "automatic");
+            rule.putObject("condition").put("expr", "state." + USES_STATE + " > 0 && " + matches);
+            rule.putObject("presentation").put("noReport", true);
+            spendUse(rule.putArray("steps"));
+        }
+        if (!rules.isEmpty()) effect.putObject("automation").set("rules", rules);
+        if (uses) effect.putObject("while").put("expr", "state." + USES_STATE + " > 0");
+        effect.put("id", v1.path("id").asText()).put("until", v1.path("until").asText("manual")).put("dmManaged", true);
+        return effect;
+    }
+
+    private static ArrayNode passive(ArrayNode rules, String id) {
+        ObjectNode rule = rules.addObject().put("id", id);
+        rule.putObject("trigger").put("type", "passive");
+        return rule.putArray("steps");
+    }
+
+    /** v1 roll tags as v2 roll targets: damage-type tags select the roll by that exact tag (convert-v1.ts rollTarget). */
+    private static String rollTarget(String target) {
+        return DAMAGE_TAGS.contains(target) && !"damage".equals(target) ? "source:" + target : target;
+    }
+
+    private static String tagged(String tag) {
+        return "contains(event.roll.tags, \"" + tag + "\")";
+    }
+
+    private static void rollModifier(ArrayNode steps, JsonNode part) {
+        ObjectNode step = steps.addObject().put("type", "rollModifier").put("value", part.path("value").asInt());
+        String dice = part.path("dice").asText("");
+        if (!dice.isEmpty()) {
+            String[] pieces = dice.split("d");
+            step.putObject("dice").put("count", Integer.parseInt(pieces[0])).put("sides", Integer.parseInt(pieces[1]));
+        }
+    }
+
+    private static void spend(ArrayNode steps, JsonNode cost) {
+        for (String track : List.of("hope", "stress"))
+            if (cost.path(track).asInt() > 0)
+                steps.addObject().put("type", "spend").put("amount", cost.path(track).asInt()).putObject("resource").put("track", track);
+    }
+
+    private static void requireUse(ArrayNode steps) {
+        ObjectNode step = steps.addObject().put("type", "require");
+        step.putObject("when").put("expr", "state." + USES_STATE + " > 0");
+        step.put("unavailable", "This effect has no uses remaining.");
+    }
+
+    private static void spendUse(ArrayNode steps) {
+        ObjectNode step = steps.addObject().put("type", "setState").put("state", USES_STATE);
+        step.putObject("value").put("expr", "state." + USES_STATE + " - 1");
+    }
+
+    /**
+     * True for a v2 DM effect instance (task K6): it has a {@code key}, as every v2 instance, and its automation, if any, is v2
+     * (read through the P4 accessor). A v1 instance keeps its {@code EffectDef} fields on the effect object.
+     */
+    public static boolean isV2(JsonNode effect) {
+        return effect.path("key").isTextual() || SourceAutomation.of(effect.path("automation")).isV2();
+    }
+
+    /**
+     * The remaining uses of a DM effect, or null when it has no use limit: v1's {@code dmUsesRemaining}, or a v2 effect's saved
+     * {@value #USES_STATE} state (its declared initial value until a use is spent), read through the P4 accessor.
+     */
+    public static Integer usesRemaining(JsonNode sheet, JsonNode effect) {
+        if (!isV2(effect)) return effect.has("dmUsesRemaining") ? effect.path("dmUsesRemaining").asInt() : null;
+        SourceAutomation.Declaration declaration = declaredUses(effect);
+        if (declaration == null) return null;
+        JsonNode saved = sheet.path("automationState").path("sources").path("effect:" + effect.path("id").asText())
+                .path("state").path(USES_STATE);
+        return saved.isNumber() ? saved.asInt() : declaration.step().node().path("initial").asInt();
+    }
+
+    /** The total uses of a DM effect, or null when it has no use limit (v1 {@code dmUsesMax}, v2 the state's maximum). */
+    public static Integer usesMax(JsonNode effect) {
+        if (!isV2(effect)) return effect.has("dmUsesRemaining") ? effect.path("dmUsesMax").asInt(effect.path("dmUsesRemaining").asInt()) : null;
+        SourceAutomation.Declaration declaration = declaredUses(effect);
+        return declaration == null ? null : declaration.step().node().path("max").asInt();
+    }
+
+    private static SourceAutomation.Declaration declaredUses(JsonNode effect) {
+        String name = effect.path("name").asText("effect");
+        SourceAutomation automation = SourceAutomation.of(effect.path("automation"));
+        if (!automation.isV2()) return null;
+        for (SourceAutomation.Declaration state : automation.v2("classes", name.isBlank() ? "effect" : name).declarations().states())
+            if (USES_STATE.equals(state.id())) return state;
+        return null;
+    }
+
+    /** The v1 effect instance the DM dialog definition describes (the instance every DM effect was before task K6). */
+    public static ObjectNode createV1(JsonNode definition) {
         String name = definition.path("name").asText("").trim();
         String kind = definition.path("kind").asText();
         String until = definition.path("until").asText("manual");
@@ -168,6 +380,11 @@ public final class DmCustomEffects {
         }
     }
 
+    /**
+     * v1 DM effects only: spends one use of each named effect (removing it with its last use). A v2 DM effect (task K6) spends
+     * its uses through its own rules ({@code setState}) and ends through the effect lifecycle, so it is never named here: it has
+     * no {@code dmUsesRemaining}.
+     */
     static void consume(ObjectNode sheet, Set<String> effectIds) {
         ArrayNode effects = sheet.withArray("effects");
         for (String id : effectIds) {
@@ -186,6 +403,7 @@ public final class DmCustomEffects {
         }
     }
 
+    /** v1 DM effects only (a v2 one has no {@code dmConsumeOnRoll}: its after-roll rule spends the use, task K6). */
     static Set<String> matchingRolls(JsonNode sheet, java.util.List<String> tags, boolean duality) {
         Set<String> result = new java.util.HashSet<>();
         for (JsonNode effect : sheet.path("effects")) {

@@ -21,6 +21,13 @@ const CORE = ['hp', 'stress', 'hope', 'armor'] as const;
 const LIFECYCLE_FIELDS = ['endOnDamage', 'endAfterIncomingDamage', 'endOnMarkedHp', 'endOnMarkedHpCount', 'endOnDealtDamage',
   'endOnAttack', 'endOnAction', 'maintainOnAction', 'tokenResource', 'requiresEffect', 'onlineCondition'] as const;
 
+/** Roll tags of damage rolls; v1 applies only one of several otherwise identical modifiers on these (engine.ts damageModifiers). */
+const DAMAGE_TAGS = ['damage', 'spelldamage', 'magicdamage', 'physicaldamage'] as const;
+/** Task K6: the fields the host stamps on a DM-managed effect instance (DmCustomEffects.java); see convertV1DmEffect. */
+const DM_FIELDS = ['dmManaged', 'dmUsesRemaining', 'dmUsesMax', 'dmConsumeOnRoll'] as const;
+/** Task K6: the roll tags a DM effect can expire on (DmCustomEffects.ROLLS, plus the physical damage tag v1 also matches). */
+const DM_ROLLS = ['action', 'reaction', 'attack', 'spellcast', ...DAMAGE_TAGS, ...TRAITS.map(trait => `trait:${trait}`)] as const;
+
 /** True when a v1 effect declares the resource `id` among its own `resources`. */
 function declaresResource(effect: LegacyObject, id: string): boolean {
   return Array.isArray(effect.resources) && effect.resources.some(resource => isObject(resource) && resource.id === id);
@@ -451,6 +458,7 @@ class SourceConverter {
     if (input.usesOverrides !== undefined) result.rules.push(usesOverrides(input.usesOverrides, `${path}/usesOverrides`));
     if (input.equipEffect !== undefined) result.rules.push(...this.equipEffect(input.equipEffect, `${path}/equipEffect`));
     if (input.spellcastSuccessSteps !== undefined) result.rules.push(this.spellcastSuccess(input, path));
+    this.damageDuplicates(input, path);
     for (const key of ['modifiers', 'conditionalModifiers'] as const) {
       if (input[key] === undefined) continue;
       array(input[key], `${path}/${key}`).forEach((modifier, i) =>
@@ -876,11 +884,33 @@ class SourceConverter {
     return { conditions, blockers };
   }
 
+  /**
+   * v1 applies only the first of a source's damage modifiers that differ only in their damage tag (`damage`, `magicdamage`...)
+   * when a roll carries both tags (engine.ts damageModifiers); v2 would apply each, so such a pair is rejected.
+   */
+  private damageDuplicates(input: LegacyObject, path: string): void {
+    const seen = new Map<string, string>();
+    for (const key of ['modifiers', 'conditionalModifiers'] as const) {
+      if (!Array.isArray(input[key])) continue;
+      (input[key] as unknown[]).forEach((modifier, i) => {
+        if (!isObject(modifier) || typeof modifier.roll !== 'string' || !(DAMAGE_TAGS as readonly string[]).includes(modifier.roll)) return;
+        const { roll, ...rest } = modifier;
+        const signature = JSON.stringify(rest);
+        const other = seen.get(signature);
+        if (other !== undefined && other !== roll)
+          reject(`${path}/${key}/${i}/roll`, 'v1-ambiguous', `v1 applies only one of two damage modifiers that differ only in their roll tag ("${other}", "${roll}"); merge them`);
+        if (other === undefined) seen.set(signature, roll);
+      });
+    }
+  }
+
   private rollTarget(value: unknown, path: string): RollTarget {
     const target = text(value, path);
     const simple = ['any', 'duality', 'trait', 'action', 'reaction', 'attack', 'damage', 'spellcast'] as const;
     for (const entry of simple) if (target === entry) return entry;
     for (const trait of TRAITS) if (target === `trait:${trait}`) return `trait:${trait}`;
+    // Task K6: the damage-type roll tags v1 matches by tag (engine.ts rollBonus) select the roll by that exact tag.
+    if ((DAMAGE_TAGS as readonly string[]).includes(target) && target !== 'damage') return `source:${target}`;
     if (/^(?:card:|feat:|featureAction:(?:card:|feat:))/.test(target) && target.length <= 505)
       return `source:${target}`;
     // Roll-option selectors (task N2, the explicit identity mapping): the roll owner tags each applied option of a card or item,
@@ -953,9 +983,15 @@ class SourceConverter {
       if (input.dice !== undefined || input.diceByLevel !== undefined || input.weapon !== undefined)
         reject(path, 'v1-ambiguous', 'Stat modifiers cannot carry roll-only dice or weapon scope');
       const stat = text(input.stat, `${path}/stat`);
-      if (!STATS.includes(stat)) reject(`${path}/stat`, 'v1-stat', `Unknown stat "${stat}"`);
       trigger = { type: 'passive' };
-      step = { type: 'modify', stat: stat as Stat, value: amount };
+      // Task K6: HP/Stress slot modifiers change the track's capacity (v1 reconcileCapacity), which a source-lifetime grant
+      // folds into in the browser (engine.ts V2_STATS) and on the host (DmCustomEffects.reconcileCapacity).
+      if (stat === 'hpSlots' || stat === 'stressSlots')
+        step = { type: 'grant', stat: stat === 'hpSlots' ? 'hp' : 'stress', amount, lifetime: 'source' };
+      else {
+        if (!STATS.includes(stat)) reject(`${path}/stat`, 'v1-stat', `Unknown stat "${stat}"`);
+        step = { type: 'modify', stat: stat as Stat, value: amount };
+      }
     } else {
       const on = this.rollTarget(input.roll, `${path}/roll`);
       if (['any', 'trait', 'duality'].includes(on))
@@ -971,6 +1007,10 @@ class SourceConverter {
   }
 
   private effect(value: unknown, path: string): Effect {
+    // Task K6: only the host stamps these on a stored instance (convertV1DmEffect converts one); v1 refuses a player's save that
+    // adds a DM-managed effect (DmEffectProtection), so an effect a source applies can never carry them.
+    if (isObject(value)) for (const field of DM_FIELDS) if (value[field] !== undefined)
+      reject(pointer(path, field), 'v1-unsupported', `${field} is set by the host on a DM effect it creates; v1 refuses a sheet that applies one, so remove it`);
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
       'blocksMovement', 'surgeResource', ...LIFECYCLE_FIELDS]);
@@ -1275,7 +1315,8 @@ class SourceConverter {
         reject(`${at}/amount`, 'v1-ambiguous', `v1 reads "all" as 0 for ${input.resource}; use a number`);
       if ('track' in resource && !ownerless && op === 'gain' && resource.track !== 'hope')
         reject(`${at}/op`, 'v1-ambiguous', 'Use mark for HP/Stress/Armor and gain for Hope');
-      if ('track' in resource && resource.track === 'hope' && op !== 'gain')
+      // Task K6: v1's host clears Hope down to 0 for the actions it applies (applyFeatureSteps), as change clear does.
+      if ('track' in resource && resource.track === 'hope' && op !== 'gain' && !(op === 'clear' && this.hostRun))
         reject(`${at}/op`, 'v1-ambiguous', 'This subset gains Hope via steps and spends Hope via cost');
       const operation = ownerless && op === 'gain' ? 'mark' : op;
       let amount: NumberValue | 'all';
@@ -2941,6 +2982,86 @@ export function convertV1Effect(value: unknown, hostRun: boolean, path = '/effec
   const converter = new SourceConverter();
   (converter as unknown as { hostRun: boolean }).hostRun = hostRun;
   return (converter as unknown as { effect(value: unknown, path: string): Effect }).effect(value, path);
+}
+
+/** A stored v2 DM-managed effect instance (task K6): the effect without `duration`, plus the host-stamped `id`, `until` and `dmManaged`. */
+export type DmEffectInstance = Omit<Effect, 'duration'> & { id: string; until: Effect['duration']; dmManaged: true };
+
+/** The number state of a DM effect's remaining uses (task K6). */
+export const DM_USES_STATE = 'dmUses';
+/** The after-roll rule that spends a DM effect's use on a matching roll (task K6). */
+export const DM_USE_ON_ROLL_RULE = 'dm-use-on-roll';
+
+/**
+ * Task K6 (`dm-custom-effect`): converts a stored v1 DM-managed effect instance, as `DmCustomEffects.createV1` builds it, to the
+ * v2 instance `DmCustomEffects.create` builds. The effect's own fields convert as any effect's. The DM fields map to existing
+ * primitives:
+ * - `dmManaged` stays the host-stamped protection marker on the instance: the runtime reads it as a protected effect (never
+ *   replaced or removed by a rule, ignored by `hasEffect(key, false)`), the host batch refuses to remove or replace it, and the
+ *   host refuses a sheet save that changes it (DmEffectProtection), as in v1.
+ * - `dmUsesRemaining`/`dmUsesMax` become the effect's number state `dmUses` (initial the remaining uses, maximum the total)
+ *   and `while: state.dmUses > 0`; the host's effect lifecycle removes the effect when its last use is spent, as v1's
+ *   `DmCustomEffects.consume` did.
+ * - Without `dmConsumeOnRoll`, each roll option (one per roll: they share the effect's selection group) and action of the effect
+ *   requires a use and spends it (`setState`), as v1's host consumed one on each selected roll or action.
+ * - `dmConsumeOnRoll: <tag>` becomes an automatic after-roll rule of the effect that spends a use on the holder's own roll with
+ *   that tag, with v1's matching (a Duality roll for action tags, a non-Duality damage roll for damage tags), silently.
+ */
+export function convertV1DmEffect(value: unknown, path = '/effect'): DmEffectInstance {
+  try {
+    const input = object(value, path);
+    const { id, dmManaged, dmUsesRemaining, dmUsesMax, dmConsumeOnRoll, ...definition } = input;
+    if (dmManaged !== true) reject(`${path}/dmManaged`, 'v1-shape', 'Expected a DM-managed effect instance (dmManaged: true)');
+    const instanceId = identifier(id, `${path}/id`);
+    const { duration, ...effect } = convertV1Effect(definition, false, path);
+    effect.stacking = 'stack';
+    const whole = (field: string, entry: unknown, min: number): number => {
+      const amount = numeric(entry, `${path}/${field}`);
+      if (!Number.isInteger(amount) || amount < min || amount > 100)
+        reject(`${path}/${field}`, 'v1-bounds', `${field} must be a whole number from ${min} to 100`);
+      return amount;
+    };
+    if (dmUsesRemaining === undefined) {
+      const stray = dmUsesMax !== undefined ? 'dmUsesMax' : dmConsumeOnRoll !== undefined ? 'dmConsumeOnRoll' : undefined;
+      if (stray) reject(`${path}/${stray}`, 'v1-ambiguous', `v1 reads ${stray} only beside dmUsesRemaining; remove it`);
+      return { ...effect, id: instanceId, until: duration, dmManaged: true };
+    }
+    const remaining = whole('dmUsesRemaining', dmUsesRemaining, 1);
+    const max = dmUsesMax === undefined ? remaining : whole('dmUsesMax', dmUsesMax, remaining);
+    const automation = effect.automation ?? { rules: [] };
+    const spend: Step = { type: 'setState', state: DM_USES_STATE, value: formula(`state.${DM_USES_STATE} - 1`) };
+    if (dmConsumeOnRoll === undefined) {
+      const options = automation.rules.filter(rule => rule.trigger.type === 'roll' && rule.trigger.activation === 'optional');
+      const groups = new Set(options.map(rule => rule.presentation?.selectionGroup));
+      if (options.length > 1 && (groups.size > 1 || groups.has(undefined)))
+        reject(`${path}/rollOptions`, 'v1-ambiguous', 'v1 spends one use per roll however many options of the effect it selects; give the options one exclusive group');
+      for (const rule of automation.rules) {
+        if (!(rule.trigger.type === 'action' || options.includes(rule))) continue;
+        rule.steps.unshift({ type: 'require', when: formula(`state.${DM_USES_STATE} > 0`), unavailable: 'This effect has no uses remaining.' });
+        rule.steps.push(structuredClone(spend));
+      }
+    } else {
+      const tag = oneOf(dmConsumeOnRoll, DM_ROLLS, `${path}/dmConsumeOnRoll`);
+      const tagged = (name: string) => `contains(event.roll.tags, ${JSON.stringify(name)})`;
+      const matches = (DAMAGE_TAGS as readonly string[]).includes(tag)
+        ? `!event.roll.hasDuality && ${tagged('damage')}${tag === 'damage' ? '' : ` && ${tagged(tag)}`}`
+        : `event.roll.hasDuality && ${tagged(tag)}`;
+      automation.rules.push({ id: DM_USE_ON_ROLL_RULE, description: `Expires after ${tag.replace('trait:', '')} rolls`,
+        trigger: { type: 'roll', phase: 'after', on: 'any', activation: 'automatic' },
+        condition: formula(`state.${DM_USES_STATE} > 0 && ${matches}`), presentation: { noReport: true }, steps: [spend] });
+    }
+    automation.rules.unshift({ id: 'dm-uses', trigger: { type: 'passive' },
+      steps: [{ type: 'state', id: DM_USES_STATE, valueType: 'number', initial: remaining, max }] });
+    effect.automation = automation;
+    const uses = `state.${DM_USES_STATE} > 0`;
+    const current = effect.while;
+    effect.while = current === undefined ? formula(uses)
+      : formula(`(${typeof current === 'object' ? current.expr : String(current)}) && ${uses}`);
+    return { ...effect, id: instanceId, until: duration, dmManaged: true };
+  } catch (error) {
+    if (!(error instanceof CatalogValidationError)) throw error;
+    throw new CatalogValidationError(error.diagnostics, value);
+  }
 }
 
 /** Converts one legacy source while preserving the catalog-wide identity check for v1 pools. */

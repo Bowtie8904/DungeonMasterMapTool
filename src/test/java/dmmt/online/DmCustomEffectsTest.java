@@ -22,8 +22,10 @@ class DmCustomEffectsTest {
 
     @Test
     void buildsIndependentManagedInstancesAndConsumesOnlyTheSelectedInstance() {
-        ObjectNode first = DmCustomEffects.create(definition());
-        ObjectNode second = DmCustomEffects.create(definition());
+        // The v1 instance (still loaded from saves; the host creates v2 ones since task K6, DmCustomEffectsV2Test).
+        ObjectNode first = DmCustomEffects.createV1(definition());
+        ObjectNode second = DmCustomEffects.createV1(definition());
+        assertNotEquals(DmCustomEffects.create(definition()).path("id"), DmCustomEffects.create(definition()).path("id"));
         assertNotEquals(first.path("id"), second.path("id"));
         assertTrue(first.path("rollOptions").get(0).path("hostOwned").asBoolean());
         ObjectNode sheet = mapper.createObjectNode();
@@ -51,7 +53,7 @@ class DmCustomEffectsTest {
     void capacityEffectsAdjustSlotsAndRestoreThemWhenRemoved() {
         ObjectNode definition = mapper.createObjectNode().put("name", "Vigor").put("kind", "buff");
         definition.putArray("parts").addObject().put("type", "stat").put("target", "hpSlots").put("value", 2);
-        ObjectNode effect = DmCustomEffects.create(definition);
+        ObjectNode effect = DmCustomEffects.createV1(definition);
         ObjectNode sheet = mapper.createObjectNode();
         sheet.putObject("hp").put("total", 12).put("slots", 6).put("on", 6);
         sheet.putObject("stress").put("total", 12).put("slots", 6).put("on", 0);

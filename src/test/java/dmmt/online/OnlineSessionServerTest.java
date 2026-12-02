@@ -332,6 +332,48 @@ class OnlineSessionServerTest {
         }
     }
 
+    /** A v1 DM effect instance as saved before task K6 (the host now creates v2 ones); the host keeps its v1 rules for it. */
+    private void applyV1DmEffect(List<String> actorIds, ObjectNode definition) throws Exception {
+        for (String id : actorIds) {
+            ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), id));
+            sheet.withArray("effects").add(DmCustomEffects.createV1(definition));
+            store.saveSheet(campaign.getId(), id, sheet.toString());
+        }
+    }
+
+    /**
+     * Task K6: the DM dialog creates a typed v2 instance; the host reads its uses through its use state, a plain roll of a
+     * v2 DM effect's option is no longer refused as a v1 host-rolled option, and its options are not host options.
+     */
+    @Test
+    void dmEffectsAreCreatedAsV2InstancesWhoseOptionsCommitAfterTheRoll() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("blessed").name("Blessed").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "blessed", sageArcanaSheet("Flight").toString());
+        ObjectNode definition = MAPPER.createObjectNode().put("name", "Rally Die").put("kind", "buff").put("until", "scene").put("uses", 2);
+        definition.putArray("parts").addObject().put("type", "option").put("target", "action").put("value", 0).put("dice", "1d6");
+        server.applyDmEffect(List.of("blessed"), definition, false);
+        JsonNode effect = server.dmEffects("blessed").get(0);
+        assertEquals("Rally Die", effect.path("key").asText());
+        assertTrue(effect.path("automation").path("rules").isArray());
+        assertFalse(effect.has("dmUsesRemaining"));
+        assertEquals(2, server.dmEffectUsesRemaining("blessed", effect.path("id").asText()));
+        String cookie = cookie();
+        ObjectNode body = MAPPER.createObjectNode().put("actorId", "blessed");
+        ObjectNode roll = body.putObject("transactionalRoll").put("ref", "v2-rally").put("kind", "duality")
+                .put("expression", "2d12+1d6").put("source", "action");
+        roll.putArray("hostOptions").addObject().put("key", "effect:" + effect.path("id").asText()).put("id", "part-0");
+        assertEquals(400, featureHttp(cookie, body).statusCode(), "a v2 DM option is not a host-rolled v1 option");
+        Inbox inbox = new Inbox();
+        WebSocket socket = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            socket.sendText("{\"type\":\"roll\",\"actorId\":\"blessed\",\"kind\":\"duality\",\"expression\":\"2d12+1d6\",\"source\":\"action,option:effect:"
+                    + effect.path("id").asText() + ":part-0\"}", true).join();
+            inbox.next("roll");
+        } finally { socket.abort(); }
+        assertEquals(2, server.dmEffectUsesRemaining("blessed", effect.path("id").asText()), "the use is spent by the option's own batch");
+    }
+
     @Test
     void dmEffectRollUsesAreIndependentAndOnlyCommittedAfterAValidSelectedRoll() throws Exception {
         for (String id : List.of("rally-one", "rally-two")) {
@@ -342,7 +384,7 @@ class OnlineSessionServerTest {
                 .put("until", "scene").put("uses", 1);
         definition.putArray("parts").addObject().put("type", "option").put("target", "action")
                 .put("value", 0).put("dice", "1d6");
-        server.applyDmEffect(List.of("rally-one", "rally-two"), definition, false);
+        applyV1DmEffect(List.of("rally-one", "rally-two"), definition);
         JsonNode first = server.dmEffects("rally-one").get(0);
         JsonNode second = server.dmEffects("rally-two").get(0);
         assertFalse(first.path("id").equals(second.path("id")));
@@ -396,7 +438,7 @@ class OnlineSessionServerTest {
         ObjectNode definition = MAPPER.createObjectNode().put("name", "Reserve").put("kind", "buff").put("uses", 1);
         definition.putArray("parts").addObject().put("type", "action").put("target", "stress").put("operation", "clear")
                 .put("label", "Recover").put("value", 1).put("hopeCost", 1);
-        server.applyDmEffect(List.of("healer"), definition, false);
+        applyV1DmEffect(List.of("healer"), definition);
         String id = server.dmEffects("healer").get(0).path("id").asText();
         ObjectNode body = MAPPER.createObjectNode().put("actorId", "healer").put("key", "effect:" + id).put("actionId", "part-0");
         String cookie = cookie();
@@ -422,7 +464,7 @@ class OnlineSessionServerTest {
         ObjectNode definition = MAPPER.createObjectNode().put("name", "Fleeting Blessing").put("kind", "buff")
                 .put("uses", 2).put("consumeOn", "action");
         definition.putArray("parts").addObject().put("type", "option").put("target", "action").put("value", 1);
-        server.applyDmEffect(List.of("roller"), definition, false);
+        applyV1DmEffect(List.of("roller"), definition);
         String id = server.dmEffects("roller").get(0).path("id").asText();
         String cookie = cookie();
         Inbox inbox = new Inbox();
