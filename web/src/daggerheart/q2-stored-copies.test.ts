@@ -35,8 +35,8 @@ function catalog(): CatalogObject {
       base,
       copy,
       { id: 'rope', name: 'Rope', automation: drink } as unknown as CatalogObject,
-      { id: 'warded', name: 'Warded Potion', variantOf: 'potion', // A mitigation report (task L2b) does not convert yet (L1 converts the reduction itself).
-        automation: { mitigation: [{ id: 'm', label: 'Ward', reduce: 1, report: 'the attacker marks a Stress.' }] } } as unknown as CatalogObject,
+      { id: 'warded', name: 'Warded Potion', variantOf: 'potion', // An effect preserved by a mitigation (task L2c's effect options) does not convert yet (L1 converts the reduction itself).
+        automation: { mitigation: [{ id: 'm', label: 'Ward', reduce: 1, preserveEffect: 'Ward' }] } } as unknown as CatalogObject,
       { id: 'resting', name: 'Resting Potion', variantOf: 'potion',
         automation: { actions: [{ id: 'rest', label: 'Rest', timing: 'downtime' }] } } as unknown as CatalogObject,
       { id: 'blue', name: 'Blue Potion', variantOf: 'potion', automation: v2Of(drink) } as CatalogObject,

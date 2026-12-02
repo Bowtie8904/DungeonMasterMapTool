@@ -3,12 +3,12 @@
 // a converted option resolves through exactly the arithmetic of its v1 original. Contract: "Incoming damage and
 // mitigation (L1)" in docs/AUTOMATION_V2_SCHEMA.md.
 
-import type { CharacterSheet } from './data';
-import type { CountedRoll, MitigationOption, MitigationWhen } from './damage';
+import type { CharacterSheet, InventoryItem } from './data';
+import type { CountedRoll, ListedOption, MitigationWhen } from './damage';
 import { noUsesLeftText, syncEffectDependencies, type DiceRoll } from './engine';
 import { formatText } from './texts';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { counterUses, plainRoll, poolDeclarations, ruleBindings, ruleCondition, ruleReport, ruleValue, type RuntimeContext,
+import { counterUses, plainRoll, poolDeclarations, resolvePool, ruleBindings, ruleCollect, ruleCondition, ruleReport, ruleValue, type RuntimeContext,
   type RuntimeSource } from '../automation-v2/runtime';
 import type { RuntimeValue } from '../automation-v2/evaluate';
 import type { Automation, NumberValue, ResourceRef, Rule, Step } from '../automation-v2/schema';
@@ -55,9 +55,15 @@ export function v2SourceMitigations(scope: V2Scope, automation: Automation, name
   });
 }
 
-function number(scope: V2Scope, v2: V2Mitigation, value: NumberValue, index: number, field: string, damage: DamageEvent): number {
+type Results = Readonly<Record<string, RuntimeValue>>;
+
+function number(scope: V2Scope, v2: V2Mitigation, value: NumberValue, index: number, field: string, damage: DamageEvent, results?: Results): number {
+  return numberAt(scope, v2, value, `${pointer(v2)}/steps/${index}/${field}`, damage, results);
+}
+
+function numberAt(scope: V2Scope, v2: V2Mitigation, value: NumberValue, path: string, damage: DamageEvent, results?: Results): number {
   if (typeof value === 'number') return value;
-  const result = ruleValue(scope.ctx, v2.source!, v2.rule!, value, `${pointer(v2)}/steps/${index}/${field}`, 'number', eventData(damage));
+  const result = ruleValue(scope.ctx, v2.source!, v2.rule!, value, path, 'number', eventData(damage), results);
   if (!result.ok) throw new Error(result.diagnostic.message);
   return result.value as number;
 }
@@ -68,11 +74,13 @@ function pointer(v2: V2Mitigation): string {
 }
 
 /** The character-pool ID a resource reference of the rule's source names (a declared shared pool or a binding). */
-function resourceKey(source: RuntimeSource, ref: ResourceRef): string {
+function resourceKey(scope: V2Scope, source: RuntimeSource, ref: ResourceRef): string {
   if ('track' in ref) return ref.track;
   if ('resource' in ref) {
     const pools = poolDeclarations(source.automation);
-    return [...pools.shared, ...pools.bound].find(entry => entry.id === ref.resource)?.pool ?? ref.resource;
+    const pool = [...pools.shared, ...pools.bound].find(entry => entry.id === ref.resource)?.pool;
+    // A borrowed card's pools are stored under its prefix (the pool scope of the source).
+    return pool === undefined ? ref.resource : resolvePool(scope.sources, source, pool).key;
   }
   throw new Error('A mitigation cost needs a core track or a resource of its source, not an expression');
 }
@@ -81,19 +89,22 @@ type Adjust = Extract<Step, { type: 'adjustDamage' }>;
 
 /**
  * The option in v1's shape for the code-owned arithmetic of `computeDamage`: the stage gates (`damageGate`) and the
- * adjustments (`adjustDamage`) evaluated against `damage`. Costs are left out (see `v2Costs`). Throws an `Error` naming the
- * problem when a value cannot be evaluated or the rule declares an adjustment twice.
+ * adjustments (`adjustDamage`) evaluated against `damage`. Costs are left out (see `v2Costs`). Task L2b: the dialog controls
+ * (`requestAmount` is v1's `quantity`, `choose` its `recoveryChoice`), the dice flags (`hidden`, `post`), the Fear the host grants
+ * (`changeFear`) and the item to consume are read here too; `quantity` is the amount the player chose for a rule that asks for one.
+ * Throws an `Error` naming the problem when a value cannot be evaluated or the rule declares an adjustment twice.
  */
-export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent): MitigationOption {
+export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent, quantity = 1): ListedOption {
   const rule = v2.rule!;
   const trigger = rule.trigger.type === 'event' ? rule.trigger : undefined;
-  const option: MitigationOption = { id: rule.id, label: rule.label ?? rule.id,
+  const option: ListedOption = { id: rule.id, label: rule.label ?? rule.id,
     ...rule.description !== undefined && { description: rule.description },
     ...rule.texts !== undefined && { texts: rule.texts },
     ...trigger?.activation !== 'optional' && { passive: true },
     ...trigger?.defaultOn && { defaultOn: true } };
   const when: MitigationWhen = {};
   const seen = new Set<string>();
+  const results: Record<string, RuntimeValue> = {};
   const once = (what: string) => {
     if (seen.has(what)) throw new Error(`${option.label}: ${what} is declared twice`);
     seen.add(what);
@@ -108,15 +119,62 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent):
     }
     const unreadable = consequenceProblem(step);
     if (unreadable) throw new Error(`${option.label}: ${unreadable}`);
+    if (step.type === 'requestAmount') {
+      // Task L2b: v1 `quantity`. The player picks 1 to `max` uses; costs, reductions and dice scale with the amount.
+      once('requestAmount');
+      if (step.min !== 1 || typeof step.max !== 'number')
+        throw new Error(`${option.label}: the damage dialog asks for a quantity from 1 to a fixed maximum`);
+      option.quantity = true;
+      option.quantityLimit = step.max;
+      option.quantityPrompt = step.prompt;
+      option.quantityCostSuffix = step.costSuffix ?? '';
+      results[step.as] = quantity;
+      return;
+    }
+    if (step.type === 'choose') {
+      // Task L2b: v1 `recoveryChoice`. The dialog offers the options and passes the selection (`DamageInput.recovery`) on.
+      once('choose');
+      if (!step.options?.length || step.min !== 1 || step.max !== 1 || !step.inline)
+        throw new Error(`${option.label}: the damage dialog offers an inline choice of explicit options with exactly one selection`);
+      let defaultId: string | undefined;
+      const fallback = step.inline.default;
+      if (typeof fallback === 'string') defaultId = fallback;
+      else if (fallback !== undefined) {
+        const result = ruleValue(scope.ctx, v2.source!, v2.rule!, fallback, `${pointer(v2)}/steps/${index}/inline/default`, 'string', eventData(damage));
+        if (!result.ok) throw new Error(result.diagnostic.message);
+        defaultId = result.value as string;
+      }
+      option.recoveryChoice = true;
+      option.choice = { prompt: step.prompt, options: step.options.map(({ id, label }) => ({ id, label })),
+        ...step.inline.ariaLabel !== undefined && { ariaLabel: step.inline.ariaLabel }, ...defaultId !== undefined && { defaultId } };
+      return;
+    }
+    if (step.type === 'consumeItem') {
+      once('consumeItem');
+      if (step.amount !== 1) throw new Error(`${option.label}: the damage resolution consumes one item`);
+      option.consumeItem = true;
+      return;
+    }
+    if (step.type === 'changeFear') {
+      // The host grants the Fear with the damage (v1 `giveFear`); the browser only declares it.
+      once('changeFear');
+      const fear = number(scope, v2, step.amount, index, 'amount', damage, results);
+      if (step.operation !== 'gain' || !Number.isInteger(fear) || fear < 1)
+        throw new Error(`${option.label}: the damage resolution grants a whole number of Fear`);
+      option.giveFear = fear;
+      return;
+    }
     if (step.type === 'damageDice') {
       once('damageDice');
       // Task L2a: v1 `roll`. The resolution rolls the dice at its stage (computeDamage `hits`); the count is read there with the
       // HP that stage counts as `event.damage.markedHp` (v1 `count: "hp"`).
-      const count = (markedHp: number) => number(scope, v2, step.dice.count, index, 'dice/count', { ...damage, markedHp });
+      const count = (markedHp: number) => number(scope, v2, step.dice.count, index, 'dice/count', { ...damage, markedHp }, results);
       count(damage.markedHp);
-      const roll: CountedRoll = { sides: number(scope, v2, step.dice.sides, index, 'dice/sides', damage), countAt: count,
+      const roll: CountedRoll = { sides: number(scope, v2, step.dice.sides, index, 'dice/sides', damage, results), countAt: count,
         ...step.success !== undefined && { success: step.success }, ...step.each !== undefined && { each: step.each } };
       option.roll = roll;
+      if (step.hidden) option.hiddenRoll = true;
+      if (step.post) option.reportRoll = true;
       return;
     }
     if (step.type === 'damageGate') {
@@ -131,13 +189,14 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent):
         case 'avoidsAll': when.avoidsAll = true; break;
         case 'finalSevere': option.finalSevere = true; break;
         case 'noArmorSlot': option.insteadOfArmor = true; break;
+        case 'marksHp': option.marksHp = true; break;
       }
       return;
     }
     if (step.type !== 'adjustDamage' || step.operation === 'armorCost') return;
     const operation: Adjust['operation'] = step.operation;
     once(operation === 'markedHp' ? 'hp' : operation === 'anyArmorSlots' ? 'armorSlots' : operation);
-    const amount = () => number(scope, v2, step.amount!, index, 'amount', damage);
+    const amount = () => number(scope, v2, step.amount!, index, 'amount', damage, results);
     switch (operation) {
       case 'reduce': option.reduce = amount(); break;
       case 'halve': option.halve = true; break;
@@ -153,20 +212,26 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent):
       case 'armorSeverity': option.armorSeverity = amount(); break;
       case 'saveArmor': option.saveArmor = amount(); break;
       case 'blockArmor': option.armorBlocked = true; break;
+      case 'markStress': option.markStress = amount(); break;
     }
   });
   if (Object.keys(when).length) option.when = when;
   return option;
 }
 
-/** The step types the damage resolution reads (L1's declarations and L2a's dice), before the consequences below. */
-const DECLARATIONS = new Set<Step['type']>(['use', 'require', 'spend', 'damageGate', 'adjustDamage', 'damageDice', 'companionIntercept']);
+/**
+ * The step types the damage resolution reads as declarations at its stages (L1's, L2a's dice and L2b's dialog controls, Fear and
+ * item), before the consequences below.
+ */
+const DECLARATIONS = new Set<Step['type']>(['use', 'require', 'spend', 'damageGate', 'adjustDamage', 'damageDice', 'requestAmount',
+  'choose', 'changeFear', 'consumeItem', 'companionIntercept']);
 
 /**
  * Task L2a: why the damage resolution cannot read a step of a `damage.before` rule, or undefined. Besides the declarations, it
- * applies these consequences after the damage, in step order: `applyEffect` and `removeEffect` on the damaged character,
- * `change` gaining a pool, `roll` and `report`. Any other step, or one of these with a target, is listed as the option's
- * problem instead of being skipped.
+ * applies these consequences after the damage, in step order: `applyEffect` and `removeEffect` on the damaged character, `change`
+ * (Hope gained, Stress cleared, or a pool the source declares gained or cleared), `roll`, `report`, `branch` and (task L2b) a
+ * `forEach` that only collects values. Any other step, or one of these with a target, is listed as the option's problem instead of
+ * being skipped.
  */
 function consequenceProblem(step: Step): string | undefined {
   if (DECLARATIONS.has(step.type)) {
@@ -176,9 +241,16 @@ function consequenceProblem(step: Step): string | undefined {
   switch (step.type) {
     case 'applyEffect': return step.target === undefined ? undefined : 'the damage resolution applies effects only to the damaged character';
     case 'removeEffect': return step.target === undefined ? undefined : 'the damage resolution removes effects only from the damaged character';
-    case 'change': return step.operation === 'gain' && 'resource' in step.resource ? undefined
-      : 'the damage resolution can only gain a character pool the source declares';
+    case 'change': {
+      const track = 'track' in step.resource ? step.resource.track : undefined;
+      const ok = step.target === undefined && (track === undefined ? 'resource' in step.resource && step.operation !== 'set' && step.operation !== 'mark'
+        : track === 'hope' ? step.operation === 'gain' && step.amount !== 'all' : track === 'stress' && step.operation === 'clear');
+      return ok ? undefined : 'the damage resolution can only gain Hope or clear Stress of the character, or gain or clear a pool the source declares';
+    }
     case 'roll': case 'report': return undefined;
+    case 'forEach': return step.steps.length || step.collect === undefined || step.as === undefined
+      ? 'the damage resolution applies only a forEach that collects values and has no steps' : undefined;
+    case 'branch': return [...step.then, ...step.else ?? []].map(consequenceProblem).find(problem => problem !== undefined);
     default: return `the damage resolution cannot apply a ${step.type} step`;
   }
 }
@@ -188,21 +260,34 @@ export function hasV2Consequences(v2: V2Mitigation): boolean {
   return !!v2.rule?.steps.some(step => !DECLARATIONS.has(step.type));
 }
 
+/**
+ * Task L2b: whether the option changes something the host settles from the option's fields when it resolves the damage (v1
+ * `clearStress`: the host recomputes Stress and Hope), so the dialog commits through the host (see `MitigationRules.legacyOption`).
+ */
+export function v2ClearsStress(v2: V2Mitigation): boolean {
+  return !!v2.rule?.steps.some(step => step.type === 'change' && 'track' in step.resource && step.resource.track === 'stress');
+}
+
 /** What a mitigation's consequences see as the damage (`event.damage`) once it is resolved. */
 export interface AppliedDamage { amount: number; severity: number; markedHp: number; type: DamageEvent['type'];
   /** The faces the resolution counted for the option's `damageDice`, if it rolled them. */
-  faces?: readonly number[] }
+  faces?: readonly number[];
+  /** The amount the player chose for the option's `requestAmount` (1 without one) and the dialog's recovery selection. */
+  quantity?: number;
+  recovery?: string }
 
 /**
  * Task L2a: applies the consequence steps of an applied v2 mitigation to the sheet after the damage, in step order, and returns the
  * report lines (v1 applied `effect`, `storeRoll`, `storeDamage`, `endEffect` and `followUp` at the same point of `applyDamage`).
  * `event.damage` is the resolved damage: `amount` the damage entered, `severity` the final severity (0 when negated), `markedHp` the
- * HP the damage marks before replacements (v1 `@hp`). A `damageDice` step's `as` is the dice the resolution counted; a `roll` step
- * rolls with the dialog's dice. Throws an `Error` naming the problem when a value cannot be evaluated; `damage.ts` checks that on
+ * HP the damage marks (after replacements, as the `damage.after` event reads it; task L2b, v1's `hp`) and `type`. A `damageDice`
+ * step's `as` is the dice the resolution counted; a `roll` step rolls with the dialog's dice; `requestAmount` and `choose` bind the
+ * dialog's quantity and selection. Throws an `Error` naming the problem when a value cannot be evaluated; `damage.ts` checks that on
  * a copy of the sheet before it applies anything.
  */
 export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage: AppliedDamage, roll: DiceRoll): string[] {
   const rule = v2.rule!;
+  const label = rule.label ?? rule.id;
   const lines: string[] = [];
   const results: Record<string, RuntimeValue> = {};
   let scope: V2Scope | undefined;
@@ -217,20 +302,27 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
   };
   const changed = () => { scope = undefined; };
   const event = { damage: { amount: damage.amount, severity: damage.severity, markedHp: damage.markedHp, type: damage.type } };
-  const at = (index: number) => `${pointer(v2)}/steps/${index}`;
-  const problem = (result: { ok: false; diagnostic: { message: string } }) => new Error(`${rule.label ?? rule.id}: ${result.diagnostic.message}`);
+  const problem = (result: { ok: false; diagnostic: { message: string } }) => new Error(`${label}: ${result.diagnostic.message}`);
+  const num = (value: NumberValue, path: string): number => numberAt(current(), { source, rule }, value, path, event.damage, results);
   let rolls = 0;
-  rule.steps.forEach((step, index) => {
+  const run = (steps: readonly Step[], base: string): void => steps.forEach((step, index) => {
+    const at = `${base}/${index}`;
     switch (step.type) {
       case 'damageDice':
         if (step.as !== undefined) results[step.as] = plainRoll(`mitigation-${++rolls}`, damage.faces ?? [],
-          number(current(), { source, rule }, step.dice.sides, index, 'dice/sides', event.damage), source.name);
+          num(step.dice.sides, `${at}/dice/sides`), source.name);
+        return;
+      case 'requestAmount':
+        results[step.as] = damage.quantity ?? 1;
+        return;
+      case 'choose':
+        results[step.as] = Object.freeze([damage.recovery ?? step.options?.[0]?.id ?? '']);
         return;
       case 'applyEffect': {
         const { bindings: values, duration, ...definition } = structuredClone(step.effect);
         let params: Record<string, unknown> = {};
         if (values !== undefined) {
-          const result = ruleBindings(current().ctx, source, rule, values, `${at(index)}/effect/bindings`, event, results);
+          const result = ruleBindings(current().ctx, source, rule, values, `${at}/effect/bindings`, event, results);
           if (!result.ok) throw problem(result);
           params = result.value;
           if (definition.text !== undefined)
@@ -257,32 +349,73 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
         changed();
         return;
       case 'change': {
-        // v1 `storeDamage` added to a character pool without a maximum; a source-local resource or one with a maximum is not read.
-        const id = (step.resource as { resource: string }).resource;
-        const declared = source.automation.rules.flatMap(r => r.trigger.type === 'passive' ? r.steps : [])
-          .find(item => item.type === 'resource' && item.id === id);
-        if (declared?.type !== 'resource' || declared.pool === undefined || declared.max !== undefined)
-          throw new Error(`${rule.label ?? rule.id}: the damage resolution can only gain a character pool the source declares without a maximum`);
-        const key = resourceKey(source, step.resource);
-        if (step.amount === 'all') throw new Error(`${rule.label ?? rule.id}: a pool gains a number, not "all"`);
-        const amount = number(current(), { source, rule }, step.amount, index, 'amount', event.damage);
-        if (amount < 0 || !Number.isInteger(amount)) throw new Error(`${rule.label ?? rule.id}: a pool gains a whole number that is not negative`);
-        c.resources = { ...c.resources, [key]: (c.resources?.[key] ?? 0) + amount };
+        if (step.amount === 'all' && step.operation === 'gain') throw new Error(`${label}: a gain is a number, not "all"`);
+        const requested = step.amount === 'all' ? 'all' : num(step.amount, `${at}/amount`);
+        if (requested !== 'all' && (!Number.isInteger(requested) || requested < 0))
+          throw new Error(`${label}: a change is a whole number that is not negative`);
+        let actual: number;
+        if ('track' in step.resource) {
+          // v1 gained Hope up to the Hope slots and cleared at most the marked Stress.
+          if (step.resource.track === 'hope') {
+            actual = Math.min(requested as number, Math.max(0, c.hope.slots - c.hope.on));
+            c.hope.on += actual;
+          } else {
+            actual = requested === 'all' ? c.stress.on : Math.min(requested, c.stress.on);
+            c.stress.on -= actual;
+          }
+        } else {
+          // v1 `storeDamage`/`gainTokens`/`destroyResourceOnMax` changed a character pool the source declares (a bound or
+          // source-local resource is not read); a maximum clamps a gain as v1 clamped a gained token.
+          const id = (step.resource as { resource: string }).resource;
+          const declared = source.automation.rules.flatMap((item, ruleIndex) => item.trigger.type === 'passive'
+            ? item.steps.map((entry, stepIndex) => ({ item, entry, path: `/rules/${ruleIndex}/steps/${stepIndex}` })) : [])
+            .find(({ entry }) => entry.type === 'resource' && entry.id === id);
+          const resource = declared?.entry;
+          if (resource?.type !== 'resource' || resource.pool === undefined || resource.group !== undefined || resource.while !== undefined)
+            throw new Error(`${label}: the damage resolution can only change a character pool the source declares without a group`);
+          const key = resourceKey(current(), source, step.resource);
+          const before = c.resources?.[key] ?? 0;
+          let next: number;
+          if (step.operation === 'gain') {
+            let limit = Number.POSITIVE_INFINITY;
+            if (resource.max !== undefined) {
+              const max = ruleValue(current().ctx, source, declared!.item, resource.max, `${declared!.path}/max`, 'number');
+              if (!max.ok) throw problem(max);
+              limit = Math.max(0, max.value as number);
+            }
+            next = Math.min(limit, before + (requested as number));
+          } else next = requested === 'all' ? 0 : before - Math.min(requested as number, before);
+          c.resources = { ...c.resources, [key]: next };
+          actual = step.operation === 'gain' ? next - before : before - next;
+        }
+        if (step.as !== undefined) results[step.as] = actual;
         changed();
         return;
       }
       case 'roll': {
-        const count = number(current(), { source, rule }, step.dice.count, index, 'dice/count', event.damage);
-        const sides = number(current(), { source, rule }, step.dice.sides, index, 'dice/sides', event.damage);
-        const bonus = step.dice.bonus === undefined ? 0 : number(current(), { source, rule }, step.dice.bonus, index, 'dice/bonus', event.damage);
+        const count = num(step.dice.count, `${at}/dice/count`);
+        const sides = num(step.dice.sides, `${at}/dice/sides`);
+        const bonus = step.dice.bonus === undefined ? 0 : num(step.dice.bonus, `${at}/dice/bonus`);
         if (!Number.isInteger(count) || count < 0 || count > 1000 || !Number.isInteger(sides) || sides < 2 || sides > 1000)
-          throw new Error(`${rule.label ?? rule.id}: a roll needs 0-1000 dice of 2-1000 sides`);
+          throw new Error(`${label}: a roll needs 0-1000 dice of 2-1000 sides`);
         const faces = Array.from({ length: count }, () => roll(`1d${sides}`));
         results[step.as] = plainRoll(`mitigation-${++rolls}`, faces, sides, source.name, 'plain', 'dice', bonus);
         return;
       }
+      case 'forEach': {
+        const collected = ruleCollect(current().ctx, source, rule, step, at, event, results);
+        if (!collected.ok) throw problem(collected);
+        results[step.as!] = Object.freeze([...collected.value]);
+        return;
+      }
+      case 'branch': {
+        const condition = ruleValue(current().ctx, source, rule, step.condition, `${at}/condition`, 'boolean', event, results);
+        if (!condition.ok) throw problem(condition);
+        run(condition.value ? step.then : step.else ?? [], `${at}/${condition.value ? 'then' : 'else'}`);
+        return;
+      }
       case 'report': {
-        const result = ruleReport(current().ctx, source, rule, step, at(index), event, results);
+        const result = ruleReport(current().ctx, source, rule, step, at, event, results);
         if (!result.ok) throw problem(result);
         lines.push(result.value);
         return;
@@ -291,6 +424,7 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
         return;
     }
   });
+  run(rule.steps, `${pointer(v2)}/steps`);
   return lines;
 }
 
@@ -312,10 +446,10 @@ export function v2Costs(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent): 
   const armorCost: Record<string, number> = {};
   v2.rule!.steps.forEach((step, index) => {
     if (step.type === 'spend') {
-      const key = resourceKey(v2.source!, step.resource);
+      const key = resourceKey(scope, v2.source!, step.resource);
       cost[key] = (cost[key] ?? 0) + number(scope, v2, step.amount, index, 'amount', damage);
     } else if (step.type === 'adjustDamage' && step.operation === 'armorCost' && step.resource) {
-      const key = resourceKey(v2.source!, step.resource);
+      const key = resourceKey(scope, v2.source!, step.resource);
       armorCost[key] = (armorCost[key] ?? 0) + number(scope, v2, step.amount!, index, 'amount', damage);
     }
   });
@@ -337,7 +471,7 @@ export function v2Uses(scope: V2Scope, v2: V2Mitigation): { key: string; counter
  * exhausted `use`, a false `require` (its `unavailable` message) and a `spend` of a pool no active source defines. Its
  * `require` steps see the damage type and amount entered, with `severity` and `markedHp` 0.
  */
-export function v2Blocker(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent): string | null {
+export function v2Blocker(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent, item?: Pick<InventoryItem, 'qty'>): string | null {
   if (v2.problem) return v2.problem;
   try {
     for (const [index, step] of v2.rule!.steps.entries()) {
@@ -349,8 +483,11 @@ export function v2Blocker(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent)
         const result = ruleValue(scope.ctx, v2.source!, v2.rule!, step.when, `${pointer(v2)}/steps/${index}/when`, 'boolean', eventData(damage));
         if (!result.ok) return result.diagnostic.message;
         if (!result.value) return step.unavailable.replaceAll('{source}', v2.source!.name);
+      } else if (step.type === 'consumeItem') {
+        // Task L2b: v1 blocks the option without an item with quantity ("None left").
+        if (!item || item.qty <= 0) return 'None left';
       } else if (step.type === 'spend') {
-        const key = resourceKey(v2.source!, step.resource);
+        const key = resourceKey(scope, v2.source!, step.resource);
         if (!(CORE_COSTS as readonly string[]).includes(key) && !scope.ctx.queries?.hasPool?.(key)) return `Resource unavailable: ${key}`;
       }
     }

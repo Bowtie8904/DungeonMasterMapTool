@@ -218,8 +218,8 @@ describe('L1 mitigation framework: v2 damage.before rules resolve like their v1 
     };
     expect(fail({ mitigation: [{ id: 'a', label: 'A', halve: true }, { id: 'a', label: 'B', negate: true }] }))
       .toMatchObject({ code: 'v1-ambiguous', path: '/automation/mitigation/1/id' });
-    expect(fail({ mitigation: [{ id: 'a', label: 'A', gainHope: 1 }] }))
-      .toMatchObject({ code: 'v1-unsupported', path: '/automation/mitigation/0/gainHope' });
+    expect(fail({ mitigation: [{ id: 'a', label: 'A', protectionZone: true }] }))
+      .toMatchObject({ code: 'v1-unsupported', path: '/automation/mitigation/0/protectionZone' });
     expect(fail({ attach: { to: 'armor', automation: { mitigation: [{ id: 'a', label: 'A', halve: true }] } } }))
       .toMatchObject({ code: 'v1-attached-mitigation', path: '/automation/attach/automation/mitigation' });
     expect(fail({ mitigation: [{ id: 'a', label: 'A', cost: { hope: -1 } }] })).toMatchObject({ code: 'v1-cost' });

@@ -32,7 +32,7 @@ export const ARCHIVE_PATH = fileURLToPath(new URL('../../../src/test/resources/d
  * makes the next run rewrite the entry; adding one makes the next run restore its archived v1 form.
  */
 export const HELD_BACK: Readonly<Record<string, string>> = Object.fromEntries([
-  'summoner-necromancy-foundation', 'summoner-necromancy-specialization', 'summoner-theurgy-foundation', 'summoner-theurgy-mastery',
+  'summoner-necromancy-foundation', 'summoner-necromancy-specialization', 'summoner-necromancy-mastery', 'summoner-theurgy-foundation', 'summoner-theurgy-mastery',
   // Task K1: Heavenly Aid's help (and its flight) pays the Third Circle, for the same reason.
   'summoner-theurgy-specialization',
 ].map(id => [`classes.json :: ${id}`,

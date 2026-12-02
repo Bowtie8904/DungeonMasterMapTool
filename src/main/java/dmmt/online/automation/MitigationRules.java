@@ -20,6 +20,11 @@ public final class MitigationRules {
      * {@code markingHp}, {@code minMarkedHp}, {@code avoidsAll}, {@code severity}), {@code finalSevere}, {@code insteadOfArmor},
      * {@code cost} from its {@code spend} steps and {@code armorCost} from its {@code adjustDamage armorCost} steps, keyed by core
      * track or character pool ID. Its uses are counted in the source's saved v2 state, so the option has no v1 {@code uses}.
+     * Task L2b adds what the host's damage path reads of the other v1 fields: {@code quantity} ({@code requestAmount}),
+     * {@code giveFear} ({@code changeFear gain}), {@code clearStress} and {@code gainHope} (a {@code change} of the Stress track
+     * clearing or the Hope track gaining a whole number), {@code markStress} ({@code adjustDamage markStress}),
+     * {@code recoveryChoice} ({@code choose}; the Hope and Stress changes in its branches are the field's) and {@code hiddenRoll}
+     * ({@code damageDice} with {@code hidden}).
      *
      * @return the option, or null when the source has no such rule
      * @throws IllegalArgumentException when a cost amount is neither a whole number nor {@code event.damage.markedHp} (v1's
@@ -34,8 +39,34 @@ public final class MitigationRules {
             ObjectNode when = JsonNodeFactory.instance.objectNode();
             ObjectNode cost = JsonNodeFactory.instance.objectNode();
             ObjectNode armorCost = JsonNodeFactory.instance.objectNode();
+            boolean choice = false;
+            for (JsonNode step : rule.steps()) if ("choose".equals(step.path("type").asText())) choice = true;
+            int clearStress = 0, gainHope = 0;
             for (JsonNode step : rule.steps()) {
                 switch (step.path("type").asText()) {
+                    case "requestAmount" -> option.put("quantity", true);
+                    case "changeFear" -> {
+                        if (!"gain".equals(step.path("operation").asText())) throw unsupported();
+                        option.set("giveFear", whole(step.path("amount")));
+                    }
+                    case "choose" -> option.put("recoveryChoice", true);
+                    case "damageDice" -> {
+                        if (step.path("hidden").asBoolean()) option.put("hiddenRoll", true);
+                    }
+                    case "change" -> {
+                        JsonNode track = step.path("resource").path("track");
+                        if (track.isTextual()) {
+                            // The host recomputes Stress and Hope from these fields, so a change of them it cannot read is refused.
+                            boolean clear = "clear".equals(step.path("operation").asText());
+                            if ("stress".equals(track.textValue()) && clear) clearStress += whole(step.path("amount")).asInt();
+                            else if ("hope".equals(track.textValue()) && "gain".equals(step.path("operation").asText()))
+                                gainHope += whole(step.path("amount")).asInt();
+                            else throw unsupported();
+                        }
+                    }
+                    case "branch" -> {
+                        if (!choice && changesTracks(step)) throw unsupported();
+                    }
                     case "damageGate" -> {
                         switch (step.path("gate").asText()) {
                             case "armorMarked" -> when.put("armor", true);
@@ -54,6 +85,7 @@ public final class MitigationRules {
                     case "adjustDamage" -> {
                         if ("armorCost".equals(step.path("operation").asText()))
                             armorCost.set(resourceKey(automation, step.path("resource")), amount(step.path("amount")));
+                        else if ("markStress".equals(step.path("operation").asText())) option.set("markStress", whole(step.path("amount")));
                     }
                     default -> { }
                 }
@@ -61,6 +93,8 @@ public final class MitigationRules {
             if (!when.isEmpty()) option.set("when", when);
             if (!cost.isEmpty()) option.set("cost", cost);
             if (!armorCost.isEmpty()) option.set("armorCost", armorCost);
+            if (clearStress != 0) option.put("clearStress", clearStress);
+            if (gainHope != 0) option.put("gainHope", gainHope);
             return option;
         }
         return null;
@@ -76,6 +110,24 @@ public final class MitigationRules {
         for (SourceAutomation.Declaration declaration : automation.declarations().resources())
             if (id.equals(declaration.id()) && declaration.pool() != null) return declaration.pool();
         return id;
+    }
+
+    private static IllegalArgumentException unsupported() {
+        return new IllegalArgumentException("This mitigation uses a value the host cannot apply.");
+    }
+
+    /** A whole number the host reads as written (the amount of a field the host settles itself). */
+    private static JsonNode whole(JsonNode value) {
+        if (value.isIntegralNumber()) return value;
+        throw unsupported();
+    }
+
+    /** Whether a {@code branch} (or a step inside it) changes a core track, which the host cannot mirror from a branch. */
+    private static boolean changesTracks(JsonNode step) {
+        if ("change".equals(step.path("type").asText())) return step.path("resource").path("track").isTextual();
+        for (String field : new String[] {"then", "else"})
+            for (JsonNode inner : step.path(field)) if (changesTracks(inner)) return true;
+        return false;
     }
 
     private static JsonNode amount(JsonNode value) {

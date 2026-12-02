@@ -83,6 +83,8 @@ const HELP = 'step:helpAlly + step:helpDie + step:helpExperiences + step:helpEva
 const l1 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'L' });
 /** Marks a converting field delivered by backlog task L (stored rolls and effect-coupled mitigation, subtask L2a). */
 const l2a = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'L' });
+/** Marks a converting field delivered by backlog task L (the remaining mitigation fields, subtask L2b). */
+const l2b = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'L' });
 /** Marks a converting field delivered by backlog task Q (effect-instance data and the one-time data migration, subtask Q3). */
 const q3 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'Q' });
 const kid = (m: FieldMapping, type: string, shape: Shape = 'object', path?: string, ignore?: readonly string[]): FieldMapping => {
@@ -582,24 +584,24 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
 
   // ---- MitigationOption (damage.ts) -----------------------------------------------------------------------------
   'MitigationOption.texts': l1(p(true, 'rule.texts', 'L', 'Delivered by L1 (an L2b row taken early, since every option but a few has texts): the rule\'s texts, read by the damage dialog as v1 reads them (name, option, button).')),
-  'MitigationOption.protectionZone': p(false, 'step:adjustDamage + step:createEntity', 'L', 'Uncertain: creates a protection zone.'),
-  'MitigationOption.destroyResourceOnMax': p(false, 'step:adjustDamage + step:resource', 'L'),
-  'MitigationOption.reportRoll': p(false, 'step:report', 'L'),
-  'MitigationOption.giveFear': p(false, 'step:changeFear', 'L'),
-  'MitigationOption.clearStress': p(false, 'step:change', 'L'),
-  'MitigationOption.hiddenRoll': p(false, 'step:adjustDamage + step:roll', 'L'),
-  'MitigationOption.gainTokens': p(false, 'step:change', 'L', 'Inline {resource,perHp,amount}.'),
+  'MitigationOption.protectionZone': p(false, 'step:adjustDamage + step:createEntity', 'L', 'Open (L2b blocker, rejected with v1-unsupported): v1 advances the shared Zone of Protection value of every ally on the host (SplendorActions, K1\'s zone), and only host-generated effects carry it (no catalog source does). No damage declaration for a shared zone is defined; proposed: it converts with the zone entity handler of K1/L2c (an entity pool the host advances), not as a mitigation step of its own.'),
+  'MitigationOption.destroyResourceOnMax': l2b(p(true, 'step:branch + step:change + step:report + expr:contains', 'L', 'Delivered by L2b: a branch on contains(results.dice.faces, <sides>) around change clear all on the pool and v1\'s line; the damageDice binds its dice with as. The pool must be one of the automation\'s own resources without a group (v1-unsupported otherwise). Without a roll v1 never fires, so nothing is emitted.')),
+  'MitigationOption.reportRoll': l2b(p(true, 'step:damageDice', 'L', 'Delivered by L2b: damageDice post, after the damage the dialog posts the counted dice\'s total to the chat under the option\'s name. An option without a roll is rejected (v1 posts a total of 0).')),
+  'MitigationOption.giveFear': l2b(p(true, 'step:changeFear', 'L', 'Delivered by L2b: changeFear gain with the whole amount, which the dialog declares and the host grants with the damage (MitigationRules.legacyOption reads it as giveFear); 0 is a no-op as in v1.')),
+  'MitigationOption.clearStress': l2b(p(true, 'step:change + step:report + step:damageGate', 'L', 'Delivered by L2b: a damageGate marksHp (v1 drops the option when no HP is marked after replacements) and a change clear of the Stress track with v1\'s line; the dialog commits through the host, which reads the amount as clearStress.')),
+  'MitigationOption.hiddenRoll': l2b(p(true, 'step:damageDice', 'L', 'Delivered by L2b: damageDice hidden (no faces in the dialog; the host rolls the dice itself). Only the shape the host hard-codes converts: Proficiency d6, success 6, with saveArmor 1 (v1-unsupported otherwise).')),
+  'MitigationOption.gainTokens': l2b(p(true, 'step:branch + step:change + step:report', 'L', 'Delivered by L2b: a branch on event.damage.markedHp > 0 around change gain of the pool (amount, or markedHp x perHp) capped by its maximum as v1 capped it, with v1\'s line naming the source. The pool must be one of the automation\'s own resources without a group (v1-unsupported otherwise).')),
   'MitigationOption.endEffectIfNoHp': p(false, 'step:removeEffect + rule.condition', 'L', 'Open (L2a blocker): v1 ends the effect only when this option is what keeps every HP unmarked, a counterfactual resolution without the option. Proposed: a damage.before consequence-scope field (event.damage.markedHpWithout, the HP the damage would mark without this option) read by a branch around removeEffect. Its only user, Shield Aura, is an effect\'s own option (EffectDef.mitigation, L2c).'),
-  'MitigationOption.loadoutDomain': p(false, 'rule.condition + expr:loadoutCount', 'L'),
+  'MitigationOption.loadoutDomain': l2b(p(true, 'step:require + expr:loadoutCount', 'L', 'Delivered by L2b: the first require step, loadoutCount(domain) >= min with v1\'s blocker (the row stays listed and blocked, as in v1).')),
   'MitigationOption.preserveEffect': p(false, 'step:spend + step:removeEffect', 'L', 'Open (L2a blocker): every catalog user is an effect\'s own option (EffectDef.mitigation, rejected until L2c). Proposed: the effect\'s hp.marked end names the option in unlessOption (extended to the effect\'s damage.before rules), applyDamage passes the applied options\' tags as rollTags, and a damageGate with v1\'s "No HP will be marked; the effect is already maintained". An option naming another source\'s effect needs a cross-source lifecycle binding (as the G3a roll option).'),
   'MitigationOption.preserveAfterIncomingDamage': p(false, 'step:spend + step:removeEffect', 'L', 'Open (L2a blocker): as preserveEffect, on the damage.after end, with a damageGate for v1\'s "No damage is being taken; the effect is already maintained"; its only user (Conjure Swarm) is an effect\'s own option (EffectDef.mitigation, L2c).'),
-  'MitigationOption.patronDice': p(false, 'step:adjustDamage + step:resource', 'L', 'Warlock Patron Dice (vengeance); a mitigation option, so L owns it with the other mitigation primitives.'),
+  'MitigationOption.patronDice': l2b(p(true, 'step:roll + step:forEach + step:report + step:damageGate', 'L', 'Delivered by L2b (Deadly Vengeance): a damageGate marksHp and, after the damage, a roll of event.damage.markedHp Patron Dice (a d8 from level 5), collect-only forEach steps for the faces and the 4+ hits, and v1\'s line.')),
   'MitigationOption.companionIntercept': j2(p(true, 'step:require + step:companionIntercept + expr:companionAvailable', 'J', 'Delivered by J2 on L1\'s damage.before interface: a require "Your companion is unavailable" before the use (v1 blocker order) and a companionIntercept declaration the dialog reads as v1\'s option (one intercept at a time; the companion marks one Stress on apply).')),
   'MitigationOption.companionArmored': j2(p(true, 'step:require + step:companionIntercept + expr:companionTraining', 'J', 'Delivered by J2: a require companionTraining("armored") > 0 "Your companion has not learned Armored" (v1 reads the option ID), and companionIntercept.armored beside an intercept (the option\'s own cost marks the owner Armor Slot; the report names the trained Armored option and the source).')),
   'MitigationOption.markedHpOnly': l1(p(true, 'step:adjustDamage', 'L', 'Delivered by L1: with hp, adjustDamage markedHp (added after the HP cap); without hp v1 ignores it.')),
-  'MitigationOption.reflectHp': p(false, 'step:adjustDamage', 'L', 'Uncertain: reflects the marked HP.'),
+  'MitigationOption.reflectHp': l2b(p(true, 'step:report', 'L', 'Delivered by L2b: v1 only reports the HP marked, so the rule reports event.damage.markedHp.')),
   'MitigationOption.finalSevere': l1(p(true, 'step:damageGate', 'L', 'Delivered by L1: damageGate finalSevere (only on Severe or worse final damage that is not negated).')),
-  'MitigationOption.recoveryChoice': p(false, 'step:choose', 'L'),
+  'MitigationOption.recoveryChoice': l2b(p(true, 'step:choose + step:branch + step:change + step:report', 'L', 'Delivered by L2b: an inline choose (Gain 1 Hope or Clear 1 Stress, default by the Hope track) the damage dialog renders, with a branch gaining Hope or clearing Stress and v1\'s lines; the host reads the choose as recoveryChoice.')),
   'MitigationOption.insteadOfArmor': l1(p(true, 'step:damageGate', 'L', 'Delivered by L1: damageGate noArmorSlot (not together with the base Armor Slot).')),
   'MitigationOption.id': l1(p(true, 'rule.id', 'L', 'Delivered by L1: the rule mitigation-<id>; its own use counter has the same ID.')),
   'MitigationOption.label': l1(p(true, 'rule.label', 'L')),
@@ -611,8 +613,8 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'MitigationOption.when': kid(l1(p(true, 'step:require + step:damageGate', 'L', 'Delivered by L1: sheet conditions become require steps, stage conditions damageGate steps.')), 'MitigationWhen'),
   'MitigationOption.cost': l1(p(true, 'step:spend + expr:event', 'L', 'Delivered by L1: spend steps paid when the damage is applied; "@hp" is event.damage.markedHp (the HP the damage marks before replacements).')),
   'MitigationOption.uses': l1(p(true, 'step:use', 'L', 'Delivered by L1: the counter mitigation-<id>, or "source" for the source\'s uses (nothing when the source declares none, as in v1).')),
-  'MitigationOption.consumeItem': p(false, 'step:consumeItem', 'L'),
-  'MitigationOption.quantity': p(false, 'step:requestAmount', 'L'),
+  'MitigationOption.consumeItem': l2b(p(true, 'step:consumeItem', 'L', 'Delivered by L2b: a consumeItem step of 1 after the uses; the resolution blocks the row with "None left" without an item and removes one item when the damage is applied.')),
+  'MitigationOption.quantity': l2b(p(true, 'step:requestAmount', 'L', 'Delivered by L2b: an inline requestAmount (1 to 20) the dialog renders; costs, reductions and hits scale with the amount, and "quantity" dice counts read results.quantity. The host multiplies the costs by it.')),
   'MitigationOption.halve': l1(p(true, 'step:adjustDamage', 'L', 'Delivered by L1: operation halve.')),
   'MitigationOption.double': l1(p(true, 'step:adjustDamage', 'L', 'Delivered by L1: operation double.')),
   'MitigationOption.effect': kid(l2a(p(true, 'step:applyEffect', 'L', 'Delivered by L2a: an applyEffect consequence (stacking replaceKey, as v1 addEffect) the damage resolution applies to the damaged sheet after the damage.')), 'EffectDef'),
@@ -633,9 +635,9 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'MitigationOption.storeHalvedDamage': kid(p(false, 'step:applyEffect + step:setState', 'L', 'Channeling: stores the halved damage in the named effect. Open (L2a blocker): v1 adds the halved damage to the stored value of an effect of that name the character already holds, which no expression can read. Proposed: an expression effectParam(key, name, default) reading a held effect\'s params (browser, host evaluator and the evaluation conformance fixtures), bound into the replacing effect.'), 'EffectDef'),
   'MitigationOption.storeRoll': kid(p(false, 'step:damageDice + step:applyEffect + step:report', 'L', 'Capacitor: stores the rolled reduction as the stored roll option value. Open (L2a blocker): the target is damageDice {as: "dice"} and an applyEffect binding stored = results.dice.total, whose "stored" roll option adds params.stored (all available since L2a), but a held v2 effect instance\'s automation is validated without params (dispatch.ts validationProblem, the host\'s SourceAutomation.validate), so its option rule would be invalid. Proposed: validate an effect instance\'s automation with params typed from its saved params, in the browser and on the host, with conformance fixtures.'), 'EffectDef'),
   'MitigationOption.storeDamage': l2a(p(true, 'step:change + step:report', 'L', 'Delivered by L2a (Lightning Scarab): change gain event.damage.amount on the pool and v1\'s report line. The pool must be declared by the same automation without a max (v1 never clamps it).')),
-  'MitigationOption.gainHope': p(false, 'step:change', 'L'),
-  'MitigationOption.report': p(false, 'step:report', 'L'),
-  'MitigationOption.markStress': p(false, 'step:change', 'L', 'Stress that cannot be marked marks HP instead.'),
+  'MitigationOption.gainHope': l2b(p(true, 'step:change + step:report', 'L', 'Delivered by L2b: a change gain of the Hope track (capped at the Hope slots) with v1\'s line; the host reads the whole amount as gainHope.')),
+  'MitigationOption.report': l2b(p(true, 'step:report', 'L', 'Delivered by L2b: a report step of "<label>: <text>" (an empty text adds no line, as in v1).')),
+  'MitigationOption.markStress': l2b(p(true, 'step:adjustDamage', 'L', 'Delivered by L2b: adjustDamage markStress, resolved with the costs (Stress that cannot be marked marks HP instead); the host reads it as markStress.')),
 
   // ---- CompanionRules / CompanionOption (companion.ts) ----------------------------------------------------------
   'CompanionRules.evasion': j2(p(true, COMPANION_STEP, 'J')),

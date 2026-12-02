@@ -2235,7 +2235,8 @@ so v1's removal made the whole damage save fail; a permanent effect is removed o
 v2 instance (`key`, `sourceKey`, `params`). Ordering: the consequences run as one block where v1 applied the option's `effect`, in
 step order, which the converter emits in v1's field order (effect, stored damage, ended effect, follow-up); v1's per-option use
 count and item consumption, which fall between them in v1, add no report line, so the report and sheet are the same. The L2b
-fields v1 applies before `effect` (Hope, Stress, tokens…) will precede it as steps of the same block.
+fields v1 applies before `effect` (tokens, Stress, Patron Dice...) precede it as steps of the same block; see
+[Remaining mitigation options (L2b)](#remaining-mitigation-options-l2b).
 
 **Host claims of converted roll triggers.** The Werewolf now ships as v2: Wolf Form's "mark Stress" trigger is the after-roll rule
 `trigger-hope-stress`, claimed through the G1/G2b batch (`OnlineSessionServerTest.liveV2WolfFormClaimsItsStressTriggerOncePerRoll`:
@@ -2312,6 +2313,78 @@ action) with a "Familiar Bond" that grants training and intercepts.
 (v1 always one, and only for its ID). An `effect` requiring the companion also ends on the host (v1's host did not read the field).
 `OnlineSessionServer`'s weapon-range read of a v2 companion skips a source whose v2 automation is invalid. The v1 companion page,
 creation and level-up code stays (it now reads either declaration) until task M.
+### Remaining mitigation options (L2b)
+
+Built on L1's declarations and L2a's consequences: the damage resolution still reads a `damage.before` rule's steps itself, nothing
+runs it through `runRule`, and nothing reaches the host before the damage is applied (the Fear, Stress and hidden roll the host
+settles are read from the committed request, as in v1). Floor 857 (833 before L2b): 24 entries convert (the Resonant Aegis,
+Prismhide, Briarforged, Ruinwake, Brightnerv, Gravefaith, Banded (four tiers) and Godbound armors, Summoner Necromancy's mastery,
+Juggernaut's mastery and specialization, the Pact of the Wrathful foundation, Mirror of Marigold, Dark Army, Never Upstaged, Octarine
+Brace, Rise Up, Spellcharge, Splendor-Touched, Thorn Skin and Unyielding Armor); the Necromancy mastery stays v1 with the other
+Summoner subclass entries (`HELD_BACK`: it binds the circle pools only the v1 `summoner` entry shares), the other 23 ship as v2.
+
+**Dialog controls** (inline controls, which must precede every other step of the rule; the incoming-damage dialog renders them as
+the roll dialog renders those of a before-roll rule, and the validators now accept `inline` in a `damage.before` rule too):
+
+| Step | Meaning (v1 field) |
+|---|---|
+| `requestAmount {prompt, min: 1, max, as, inline, costSuffix?}` | `quantity`: the player picks 1 to `max` uses (also capped by what the costs allow). The rule's costs (`spend`) and reductions scale with the amount, the host multiplies the costs, and a dice count reads it as `results.<as>` (v1 `roll.count: "quantity"`); the converter emits `prompt` "How many to spend", `max` 20, `costSuffix` " each". |
+| `choose {prompt, options, min: 1, max: 1, as, inline: {default?, ariaLabel?}}` | `recoveryChoice`: a select offering the options, defaulted by `inline.default` (a string expression read when the dialog opens). One selection (`DamageInput.recovery`, which the host also reads) serves every applied rule that offers one, as in v1; the consequences read `results.<as>` (a one-item list). |
+
+**Declarations** the resolution reads at v1's stages:
+
+| Step | v1 field and stage |
+|---|---|
+| `damageGate marksHp` | The option is dropped (v1's "Requires marking at least one HP") when the damage marks no HP after replacements. v1 drops `clearStress` and Patron Dice options so, and the converter emits it for both; it differs from `markingHp`, which reads the HP before replacements. |
+| `adjustDamage markStress {amount}` | `markStress`: Stress marked with the damage, paid with the costs; Stress that cannot be marked marks HP instead (Bulky). 0 or less is no-op, as in v1. |
+| `damageDice {hidden}`, `{post}` | `hiddenRoll`: the dialog shows no faces and the host rolls the dice when the damage commits. Only the roll the host hard-codes converts (Proficiency d6, success 6, `saveArmor` 1; `v1-unsupported` otherwise). `reportRoll`: after the damage the dialog posts the counted dice's total to the chat (a rule without dice is `v1-unsupported`, v1 posts a total of 0). |
+| `changeFear {operation: gain, amount}` | `giveFear`: the browser only declares it; the dialog commits through the host, which grants the Fear with the damage (and reports it, as for v1). |
+| `consumeItem {amount: 1}` | `consumeItem`: the row is blocked with "None left" without an item with quantity (at v1's place after the uses), and one item is removed when the damage is applied. Only an inventory source (`items`, `consumables`) converts; v1 never offers the option of another source. |
+| `require` with `loadoutCount(domain) >= min` | `loadoutDomain`: v1's first blocker, "Requires more matching domain cards in the active loadout". |
+
+**Consequences** applied by `applyDamage` after the damage, in step order (the L2a block), now also: `change` of the Hope track
+(`gain`, capped at the Hope slots) or the Stress track (`clear`, at most the marked Stress), or of a character pool the source
+declares (`gain` clamped by its `max` as v1 clamped gained tokens, `clear`, `amount: "all"` allowed for a clear); `as` binds the
+amount that changed. `branch` (a `then`/`else` of consequences), `forEach` that only collects values (no body steps, `as` required)
+and the `damageDice` binding (`as`, with `contains(results.<as>.faces, n)`). `event.damage.markedHp` is now the HP the damage marks
+**after replacements** in the consequence scope (v1's `hp`, as the `damage.after` event reads it; L2a documented v1's `@hp`,
+which no consequence read). In reports, `{source}` is the name of the rule's source unless the step gives a value of that name
+(validators and runtime). A `report`, `change` or `roll` step the resolution cannot apply is still the option's problem.
+
+**v1 conversion** (`mitigation` in convert-v1.ts), in v1's order (the controls first, then `loadoutDomain`, `excludesEffect`,
+`requiresEffect`, the use limit, `consumeItem`, the damage conditions and costs, the stage gates including `marksHp`, the dice with
+their flags, the adjustments including `markStress`, `changeFear`, then the consequences):
+
+| v1 field | v2 |
+|---|---|
+| `destroyResourceOnMax: pool` | a `branch` on `contains(results.dice.faces, <sides>)` (the `damageDice` binds `dice`) around `change clear all` and v1's line "<label>: maximum Ward Die result; the trinket is destroyed after reducing this damage."; nothing without a roll (v1 never fires). The pool must be one of the automation's own resources without a group (`v1-unsupported` otherwise). |
+| `gainTokens {resource, perHp?, amount?}` | a `branch` on `event.damage.markedHp > 0` around `change gain` (`amount`, else `markedHp * perHp`) and "{source}: gained {tokens} <pool label>."; whole amounts from 0 to 1000, the same pool rule. |
+| `clearStress: n` | the `marksHp` gate, `change clear` of the Stress track and "{source}: cleared {cleared} Stress."; the host reads `clearStress`. 0 is no-op. |
+| `patronDice: "vengeance"` | the `marksHp` gate, a `roll` of `event.damage.markedHp` dice (a d8 from level 5), two collect-only `forEach` steps (the faces, the 4+ results) and v1's line "Deadly Vengeance: rolled ...". |
+| `reflectHp` | v1's line "Eye for an Eye: the adversary within Melee range marks {hp} HP." |
+| `recoveryChoice` | the `choose` control (default Hope unless the Hope track is full) and a `branch` clearing 1 Stress ("Not Done Yet: cleared {amount} Stress.") or gaining 1 Hope ("Not Done Yet: gained {amount} Hope."). |
+| `gainHope: n` | `change gain` of Hope and "<label>: gained {gained} Hope."; the host reads `gainHope`. |
+| `report` | a `report` step "<label>: <text>" (nothing for an empty text). |
+| `giveFear`, `markStress`, `hiddenRoll`, `reportRoll`, `quantity`, `consumeItem`, `loadoutDomain` | as the tables above. 0 amounts are no-ops; negative or fractional ones are `v1-bounds`. |
+| `protectionZone` | **Open, `v1-unsupported`**: v1 advances the shared Zone of Protection value of every ally on the host, and only host-generated effects carry it (no catalog source does). No damage declaration for a shared zone is defined; proposed: it converts with the zone entity handler (K1/L2c, an entity pool the host advances), not as a mitigation step. |
+
+**Host.** `MitigationRules.legacyOption` reads, besides L1's fields, what v1's `resolveBoneValorDamage` settles itself: `quantity`
+(`requestAmount`), `giveFear` (`changeFear gain`), `clearStress` and `gainHope` (a top-level `change` of the Stress track clearing
+or the Hope track gaining a whole number), `markStress`, `recoveryChoice` (`choose`; the Hope and Stress changes inside its
+branches are the field's) and `hiddenRoll` (`damageDice hidden`). A `change` of Hope or Stress it cannot mirror (an expression
+amount, another operation, one inside a branch of a rule without `choose`) or a Fear it cannot grant is refused with "This
+mitigation uses a value the host cannot apply.", since the host recomputes Stress and Hope and would drop it silently. The dialog
+commits through the host when an applied option gives Fear, hides its roll or clears Stress.
+
+**Parity.** `l2b-mitigation.test.ts` resolves every converting field (in combinations v1 resolves in different stages, with random
+pools, quantities, recovery choices, items and loadouts) and every converting catalog option through v1's `computeDamage`/`applyDamage`
+and through the converted rule: the arithmetic, dice, blockers, costs, pools, Hope, Stress, items and the report must match;
+`damage-view-l2b.test.ts` compares the dialog (quantity, recovery, host commit, posted roll); `MitigationRulesTest` and
+`OnlineSessionServerTest.boneValorIncomingDamageReadsV2L2bFieldsLikeTheirV1Options` the host.
+
+**Differences from v1.** None in resolution or report. The v1 `/api/roll-reward` claim tests of Pummeljoy (now v2 through the
+Juggernaut mastery) moved to the v1 catalogs (`V1_ENGINE_TESTS`), and `liveV2PummeljoyJoinsTheSingleClaimLikeV1` covers the live v2
+claim.
 
 ### Persisted automation state
 
@@ -3455,8 +3528,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **849/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **NNN/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, NNN after L2b). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

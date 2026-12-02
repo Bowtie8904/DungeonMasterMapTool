@@ -1745,6 +1745,21 @@ class Execution {
     return step.collect === undefined ? undefined : Object.freeze(collected);
   }
 
+  /**
+   * Task L2b: a `forEach` that only collects (no body steps) evaluated synchronously, for the code-owned pipelines that read a
+   * rule's steps as declarations (the damage resolution's consequences).
+   */
+  collectItems(frame: Frame, step: Extract<Step, { type: 'forEach' }>, path: string): readonly RuntimeValue[] {
+    const list = this.forEachItems(frame, step, path);
+    if (step.steps.length || step.collect === undefined)
+      this.fail(frame, path, 'collect', 'The damage resolution applies only a forEach that collects values and has no steps');
+    return list.map(item => {
+      const body = child(frame);
+      body.locals.set(step.item, item);
+      return this.value(body, step.collect!, `${path}/collect`);
+    });
+  }
+
   /** The checked collection of a `forEach`, shared by the workflow and passive-stat paths. */
   private forEachItems(frame: Frame, step: Extract<Step, { type: 'forEach' }>, path: string): readonly RuntimeValue[] {
     const items = this.value(frame, step.collection, `${path}/collection`);
@@ -2287,6 +2302,9 @@ class Execution {
         this.fail(frame, `${path}/values/${key}`, 'type', `Report values must be numbers, strings, booleans or arrays of them, got ${describe(result)}`);
       values[key] = String(result);
     }
+    // Task L2b: `{source}` is the name of the rule's source in report text, unless the step gives a value of that name.
+    if (textField === 'text' && !Object.hasOwn(values, 'source') && !keep.includes('source') && templatePlaceholders(template).includes('source'))
+      values.source = frame.source.name;
     const missing = templatePlaceholders(template).find(name => !Object.hasOwn(values, name) && !keep.includes(name));
     if (missing !== undefined) this.fail(frame, `${path}/${textField}`, 'text', `Missing report value "{${missing}}"`);
     // A kept placeholder stays as written; every other one is replaced.
@@ -2502,10 +2520,11 @@ export function ruleCondition(ctx: RuntimeContext, source: RuntimeSource, rule: 
  * resolution reads `damage.before` rules this way). The caller's state is read directly and never changed.
  */
 export function ruleValue(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, value: Value, path: string,
-  type: 'number' | 'boolean', event?: RuntimeEvent, results?: Readonly<Record<string, RuntimeValue>>):
-  { ok: true; value: number | boolean } | { ok: false; diagnostic: RuntimeDiagnostic } {
+  type: 'number' | 'boolean' | 'string', event?: RuntimeEvent, results?: Readonly<Record<string, RuntimeValue>>):
+  { ok: true; value: number | boolean | string } | { ok: false; diagnostic: RuntimeDiagnostic } {
   return ruleDeclaration(ctx, source, rule, event, results, (exec, frame) =>
-    type === 'number' ? exec.number(frame, value as NumberValue, path) : exec.boolean(frame, value, path));
+    type === 'number' ? exec.number(frame, value as NumberValue, path)
+      : type === 'string' ? exec.value(frame, value, path, 'string') as string : exec.boolean(frame, value, path));
 }
 
 /**
@@ -2518,6 +2537,13 @@ export function ruleBindings(ctx: RuntimeContext, source: RuntimeSource, rule: R
   { ok: true; value: Record<string, JsonValue> } | { ok: false; diagnostic: RuntimeDiagnostic } {
   return ruleDeclaration(ctx, source, rule, event, results, (exec, frame) => Object.fromEntries(Object.entries(bindings)
     .map(([key, value]) => [key, toJson(exec.value(frame, value, `${path}/${key}`))])));
+}
+
+/** Task L2b: the values a collect-only `forEach` produces (see `Execution.collectItems`), for the damage resolution. */
+export function ruleCollect(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, step: Extract<Step, { type: 'forEach' }>,
+  path: string, event?: RuntimeEvent, results?: Readonly<Record<string, RuntimeValue>>):
+  { ok: true; value: readonly RuntimeValue[] } | { ok: false; diagnostic: RuntimeDiagnostic } {
+  return ruleDeclaration(ctx, source, rule, event, results, (exec, frame) => exec.collectItems(frame, step, path));
 }
 
 export function ruleReport(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, step: Extract<Step, { type: 'report' }>,

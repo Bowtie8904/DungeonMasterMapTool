@@ -2405,6 +2405,10 @@ class OnlineSessionServerTest {
      * the live catalogs.
      */
     private static final java.util.Set<String> V1_ENGINE_TESTS = java.util.Set.of(
+            // Task L2b rewrote the Juggernaut mastery (Pummeljoy) as v2; these test v1's /api/roll-reward claim, where the client names no
+            // bonus. The live v2 claim is liveV2PummeljoyJoinsTheSingleClaimLikeV1 and convertedCriticalMeleeRewardJoinsTheSingleClaimLikeV1.
+            "pummeljoyCriticalMeleeRewardsAreAtomicCappedAndClaimedOnlyOnce",
+            "companionMeleeAttackInheritsOwnerCriticalBenefitsButNotWhenUnavailableOrOutOfRange",
             // Task L2a rewrote the Werewolf as v2 (its Wolf Form mitigation converted); its v1 host path stays for v1 sources.
             "wolfHopeStressRequiresActiveFormAcceptsCriticalAndRejectsFearOrDuplicate",
             // Task K1 rewrote the help sources as v2; v1's help request stays for v1 sources (stored copies, homebrew).
@@ -3721,11 +3725,12 @@ class OnlineSessionServerTest {
         next.withObject("/stress").put("on", 2);
         damage.set("sheet", next);
         ObjectNode input = damage.putObject("input").put("damage", 12).put("type", "physical").put("armor", true);
-        input.putArray("selected").add("card:Octarine Brace/octarine");
+        // Task L2b: both cards are v2 in the live catalog; a rule's ID is mitigation-<option id>.
+        input.putArray("selected").add("card:Octarine Brace/mitigation-octarine");
         ObjectNode result = damage.putObject("result").put("armorUsed", 1).put("armorMarked", 1).put("hp", 1).put("final", 1);
         var applied = result.putArray("applied");
-        applied.addObject().put("key", "card:Octarine Brace").put("id", "octarine");
-        applied.addObject().put("key", "card:Rise Up").put("id", "rise");
+        applied.addObject().put("key", "card:Octarine Brace").put("id", "mitigation-octarine");
+        applied.addObject().put("key", "card:Rise Up").put("id", "mitigation-rise");
         int fear = campaign.getFear();
         String cookie = cookie();
         assertTrue(MAPPER.writeValueAsBytes(body).length > 65536);
@@ -3781,7 +3786,7 @@ class OnlineSessionServerTest {
         input.putObject("quantities").put("feat:Mitigation/paid", 2);
         ObjectNode result = damage.putObject("result").put("armorUsed", 0).put("armorMarked", 0).put("hp", 3).put("final", 3);
         var applied = result.putArray("applied");
-        applied.addObject().put("key", "card:Rise Up").put("id", "rise");
+        applied.addObject().put("key", "card:Rise Up").put("id", "mitigation-rise");
         applied.addObject().put("key", "feat:Mitigation").put("id", "recover");
         applied.addObject().put("key", "feat:Mitigation").put("id", "paid");
         var response = featureHttp(cookie(), body);
@@ -3828,6 +3833,109 @@ class OnlineSessionServerTest {
         assertEquals(400, guardedDamageResponse("guarded-v1-unarmored", v1, false, "paid", "plate").statusCode());
     }
 
+    /**
+     * Task L2b: the host's incoming-damage path reads the options it settles itself (quantity, gained Hope, marked and cleared Stress,
+     * the recovery choice, Fear) from a v2 rule exactly as from the v1 option it was converted from.
+     */
+    @Test
+    void boneValorIncomingDamageReadsV2L2bFieldsLikeTheirV1Options() throws Exception {
+        String v1 = """
+                {"mitigation":[
+                  {"id":"paid","label":"Paid","quantity":true,"cost":{"hope":1},"gainHope":2,"markStress":1,"giveFear":1},
+                  {"id":"rec","label":"Rec","passive":true,"recoveryChoice":true},
+                  {"id":"clr","label":"Clr","passive":true,"when":{"markingHp":true},"clearStress":1}]}""";
+        // The converter's output for those options (l2b-mitigation.test.ts pins the converter).
+        String v2 = """
+                {"rules":[
+                 {"id":"mitigation-paid","trigger":{"type":"event","event":"damage.before","activation":"optional"},"label":"Paid","steps":[
+                  {"type":"requestAmount","prompt":"How many to spend","min":1,"max":20,"as":"quantity","inline":true,"costSuffix":" each"},
+                  {"type":"spend","resource":{"track":"hope"},"amount":1},
+                  {"type":"adjustDamage","operation":"markStress","amount":1},
+                  {"type":"changeFear","operation":"gain","amount":1},
+                  {"type":"change","resource":{"track":"hope"},"operation":"gain","amount":2,"as":"hopeGained"},
+                  {"type":"report","text":"Paid: gained {gained} Hope.","values":{"gained":{"expr":"results.hopeGained"}}}]},
+                 {"id":"mitigation-rec","trigger":{"type":"event","event":"damage.before","activation":"automatic"},"label":"Rec","steps":[
+                  {"type":"choose","prompt":"Not Done Yet (automatic on Severe damage)","min":1,"max":1,"as":"recovery",
+                   "options":[{"id":"hope","label":"Gain 1 Hope"},{"id":"stress","label":"Clear 1 Stress"}],
+                   "inline":{"default":{"expr":"actor.tracks.hope.current < actor.tracks.hope.max ? \\\"hope\\\" : \\\"stress\\\""},"ariaLabel":"Not Done Yet recovery"}},
+                  {"type":"branch","condition":{"expr":"contains(results.recovery, \\\"stress\\\")"},
+                   "then":[{"type":"change","resource":{"track":"stress"},"operation":"clear","amount":1,"as":"cleared"},
+                           {"type":"report","text":"Not Done Yet: cleared {amount} Stress.","values":{"amount":{"expr":"results.cleared"}}}],
+                   "else":[{"type":"change","resource":{"track":"hope"},"operation":"gain","amount":1,"as":"gained"},
+                           {"type":"report","text":"Not Done Yet: gained {amount} Hope.","values":{"amount":{"expr":"results.gained"}}}]}]},
+                 {"id":"mitigation-clr","trigger":{"type":"event","event":"damage.before","activation":"automatic"},"label":"Clr","steps":[
+                  {"type":"damageGate","gate":"markingHp"},{"type":"damageGate","gate":"marksHp"},
+                  {"type":"change","resource":{"track":"stress"},"operation":"clear","amount":1,"as":"stressCleared"},
+                  {"type":"report","text":"{source}: cleared {cleared} Stress.","values":{"cleared":{"expr":"results.stressCleared"}}}]}]}""";
+        int fear = campaign.getFear();
+        JsonNode one = l2bDamage("l2b-v1", v1, "");
+        assertEquals(fear + 1, campaign.getFear());
+        JsonNode two = l2bDamage("l2b-v2", v2, "mitigation-");
+        assertEquals(fear + 2, campaign.getFear());
+        for (String track : List.of("hp", "stress", "hope"))
+            assertEquals(one.path(track).path("on").asInt(), two.path(track).path("on").asInt(), track);
+        // Stress 3: +1 marked by Paid, -1 by Clr, -1 by the recovery choice; Hope 4: -2 for two of Paid, +2 gained.
+        assertEquals(2, one.path("stress").path("on").asInt());
+        assertEquals(4, one.path("hope").path("on").asInt());
+    }
+
+    private JsonNode l2bDamage(String actorId, String automation, String prefix) throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Guarded").ownerId(playerId()).build());
+        ObjectNode before = bloodSheet();
+        before.putObject("armorTrack").put("on", 0).put("slots", 6);
+        before.withObject("/stress").put("on", 3);
+        before.withObject("/hope").put("on", 4);
+        before.withArray("features").addObject().put("name", "Guard").set("automation", MAPPER.readTree(automation));
+        store.saveSheet(campaign.getId(), actorId, before.toString());
+        ObjectNode body = MAPPER.createObjectNode().put("actorId", actorId);
+        ObjectNode damage = body.putObject("incomingDamage").put("report", "Damage taken.");
+        ObjectNode next = before.deepCopy();
+        next.withObject("/hp").put("on", 2);
+        damage.set("sheet", next);
+        ObjectNode input = damage.putObject("input").put("damage", 20).put("type", "physical").put("recovery", "stress");
+        input.putArray("selected").add("feat:Guard/" + prefix + "paid");
+        input.putObject("quantities").put("feat:Guard/" + prefix + "paid", 2);
+        ObjectNode result = damage.putObject("result").put("armorUsed", 0).put("armorMarked", 0).put("hp", 2)
+                .put("hpBeforeReplace", 2).put("final", 2);
+        var applied = result.putArray("applied");
+        for (String id : List.of("paid", "rec", "clr")) applied.addObject().put("key", "feat:Guard").put("id", prefix + id);
+        if (guardedCookie == null) guardedCookie = cookie();
+        var response = featureHttp(guardedCookie, body);
+        assertEquals(200, response.statusCode(), response.body());
+        return MAPPER.readTree(store.loadSheet(campaign.getId(), actorId));
+    }
+
+    /**
+     * Task L2b: the Juggernaut mastery is v2 in the live catalog. The host reads Pummeljoy's reward rule from it (the catalog row, not
+     * a stored copy) and gives the same single claim as the v1 /api/roll-reward test, the client naming the applicable rule.
+     */
+    @Test
+    void liveV2PummeljoyJoinsTheSingleClaimLikeV1() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Brawler").ownerId(playerId()).build());
+        rewardSheet(2, 3);
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
+        // The live catalog's Pummeljoy (v2), as the browser stores it on the row.
+        ObjectNode feature = sheet.putArray("features").addObject().put("name", "Pummeljoy").put("instanceId", "feat-7");
+        for (JsonNode entry : MAPPER.readTree(LIVE.resolve("classes.json").toFile()).path("entries"))
+            if ("brawler-juggernaut-mastery".equals(entry.path("id").asText()))
+                for (JsonNode candidate : entry.path("features"))
+                    if ("Pummeljoy".equals(candidate.path("name").asText())) feature.set("automation", candidate.path("automation").deepCopy());
+        assertTrue(feature.path("automation").has("rules"), "the live Pummeljoy is v2");
+        sheet.putArray("activeWeapons").addObject().put("name", "Brawler's Strike").put("range", "Melee");
+        store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
+        String cookie = cookie();
+        ObjectNode roll = rewardRoll(5520, 7, 7);
+        roll.put("source", "attack,action").put("weapon", "Brawler's Strike");
+        store.replaceHistoryEntry(campaign.getId(), 5520, 1234, roll);
+        assertEquals(400, rewardHttp(cookie, "reward-actor", roll, "feat-9", "critical-melee-reward").statusCode());
+        var claimed = rewardHttp(cookie, "reward-actor", roll, "feat-7", "critical-melee-reward");
+        assertEquals(200, claimed.statusCode(), claimed.body());
+        JsonNode updated = MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
+        assertEquals(4, updated.path("hope").path("on").asInt());
+        assertEquals(1, updated.path("stress").path("on").asInt());
+        assertEquals(400, rewardHttp(cookie, "reward-actor", roll, "feat-7", "critical-melee-reward").statusCode());
+    }
+
     private JsonNode guardedDamage(String actorId, String automation, String paid, String plate) throws Exception {
         var response = guardedDamageResponse(actorId, automation, true, paid, plate);
         assertEquals(200, response.statusCode(), response.body());
@@ -3859,7 +3967,7 @@ class OnlineSessionServerTest {
         ObjectNode result = damage.putObject("result").put("armorUsed", armor ? 1 : 0).put("armorMarked", armor ? 1 : 0)
                 .put("hp", 2).put("hpBeforeReplace", 2).put("final", 2);
         var applied = result.putArray("applied");
-        applied.addObject().put("key", "card:Rise Up").put("id", "rise");
+        applied.addObject().put("key", "card:Rise Up").put("id", "mitigation-rise");
         applied.addObject().put("key", key).put("id", paid);
         applied.addObject().put("key", key).put("id", plate);
         if (guardedCookie == null) guardedCookie = cookie();
