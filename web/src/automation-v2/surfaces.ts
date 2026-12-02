@@ -676,11 +676,17 @@ export async function rollOptionViews(ctx: RuntimeContext, sources: readonly Run
 }
 
 /** Task F4: the roll reward bonuses that apply to a finished roll, and the rules that grant them (named in the reward claim). */
-export interface RollRewardBonus { hope: number; stress: number; rules: { source: string; rule: string }[] }
+export interface RollRewardBonus {
+  hope: number;
+  stress: number;
+  rules: { source: string; rule: string }[];
+  /** Rules whose condition could not be evaluated: they add nothing, and the roll owner tells the player once per source. */
+  problems?: { source: string; message: string }[];
+}
 
 /**
  * The roll reward bonus rules (`isRollRewardRule`) of `sources` whose trigger matches the roll and whose condition holds, in sheet
- * order, with their summed amounts. A condition that cannot be evaluated is thrown as an error naming the source.
+ * order, with their summed amounts. A rule whose condition cannot be evaluated adds nothing and is listed in `problems`.
  */
 export function rollRewardBonus(ctx: RuntimeContext, sources: readonly RuntimeSource[], roll: RollData, meta: RollMeta): RollRewardBonus {
   const bonus: RollRewardBonus = { hope: 0, stress: 0, rules: [] };
@@ -688,7 +694,10 @@ export function rollRewardBonus(ctx: RuntimeContext, sources: readonly RuntimeSo
     for (const rule of source.automation.rules) {
       if (!isRollRewardRule(rule) || !rollMatches(rule.trigger, roll, meta, ctx.actor, source.key)) continue;
       const condition = ruleCondition(ctx, source, rule, { roll });
-      if (!condition.ok) throw new Error(`${source.name}: ${condition.diagnostic.message}`);
+      if (!condition.ok) {
+        (bonus.problems ??= []).push({ source: source.key, message: `${source.name}: ${condition.diagnostic.message}` });
+        continue;
+      }
       if (!condition.value) continue;
       for (const step of rule.steps) if (step.type === 'rollReward') {
         bonus.hope += step.hope ?? 0;

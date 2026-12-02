@@ -522,6 +522,15 @@ function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElem
   return box;
 }
 
+/** Sources whose roll reward bonus could not be evaluated, already reported this session (task F4): a card repaints often. */
+const reportedRewardProblems = new Set<string>();
+
+function reportRewardProblem(host: RollButtonHost, key: string, message: string): void {
+  if (reportedRewardProblems.has(key)) return;
+  reportedRewardProblems.add(key);
+  host.toast(`Automation v2 roll rewards are unavailable: ${message}`);
+}
+
 export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost): HTMLElement | null {
   if ('text' in m) {
     const children = [reactionPromptButtons(m, host), benefitButtons(m, host), restButtons(m, host), chatDamageButtons(m, host), chatFollowUpButtons(m, host), incomingReactionButtons(m, host)].filter((node): node is HTMLElement => !!node);
@@ -548,7 +557,8 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
       // Task F4: v2 roll reward bonuses join the same claim; the host reads their amounts from the named rules.
       let bonus: RollRewardBonus = { hope: 0, stress: 0, rules: [] };
       try { bonus = rolledActor.sheet.bus.v2RollReward?.(m as RollMessage) ?? bonus; }
-      catch (error) { host.toast(`Automation v2 roll rewards are unavailable: ${(error as Error).message}`); }
+      catch (error) { reportRewardProblem(host, `sheet:${rolledActor.actorId}`, (error as Error).message); }
+      for (const problem of bonus.problems ?? []) reportRewardProblem(host, `${rolledActor.actorId}:${problem.source}`, problem.message);
       const hope = 1 + extra.hope + bonus.hope;
       const stressBonus = critical ? bonus.stress : 0;
       const reward = el('button', { class: 'small primary', type: 'button' },

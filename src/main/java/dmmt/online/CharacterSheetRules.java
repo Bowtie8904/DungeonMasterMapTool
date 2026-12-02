@@ -188,6 +188,14 @@ final class CharacterSheetRules {
         return new Totals(sheet, fear, disabledActors).fold.problems(stats);
     }
 
+    /**
+     * The v2 passive contribution to these stats (v2 stat names) on the host fold, for stats the host has no total of (Evasion);
+     * task F4's generated-weapon gate is tested through it.
+     */
+    static double v2StatContribution(JsonNode sheet, int fear, Set<String> disabledActors, List<String> stats) {
+        return new Totals(sheet, fear, disabledActors).fold.total(stats);
+    }
+
     private static List<String> traitStats(String name) {
         return List.of("trait." + name, "traits");
     }

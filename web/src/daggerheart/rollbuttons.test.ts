@@ -736,6 +736,25 @@ describe('cross-player roll buttons', () => {
     expect(box.queryAll('button').some(b => b.text === 'Gain 2 Hope / Clear 2 Stress')).toBe(true);
   });
 
+  it('reports a v2 roll reward bonus that cannot be evaluated once per source, not on every repaint (task F4)', async () => {
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    const c = character('Bob', undefined);
+    const bus = new SheetBus();
+    bus.v2RollReward = () => ({ hope: 0, stress: 0, rules: [], problems: [{ source: 'feat-f4', message: 'Crushing Joy: broken' }] });
+    const { host } = hostFor({ 'actor-b': c });
+    const toast = vi.fn();
+    const supported: RollButtonHost = { ...host, playerId: 'player-b', supportsRollRewards: () => true, toast,
+      sheet: async () => ({ character: c, bus, save: Object.assign(() => undefined, { flush: async () => undefined }) }) };
+    for (const id of [9101, 9102]) {
+      const box = rollButtons({ ...original, id, source: 'attack,action', rolls: [7, 7], rewardClaimed: false }, supported) as unknown as FakeElement;
+      await new Promise(resolve => setTimeout(resolve, 0));
+      // A repaint of the same card (the refresh event the chat sends).
+      for (const callback of (box as unknown as { listeners: Map<string, Array<() => unknown>> }).listeners.get('refresh-roll-actions') ?? []) await callback();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    expect(toast.mock.calls.filter(([text]) => String(text).includes('Crushing Joy: broken'))).toHaveLength(1);
+  });
+
   it('groups roll results, the rolling feature\'s effects and other features\' triggers into styled sections', async () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
     const c = character('Bob', { name: 'Luckbender', automation: {

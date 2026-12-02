@@ -14,6 +14,7 @@ import { emptyCharacter, type CharacterSheet, type TraitName, type Weapon } from
 import { derivedStats, statBreakdown, syncDerived, type Automation } from './engine';
 import type { RollMessage } from '../protocol';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { F4_HOST_FIXTURE, f4HostFixtureText } from './f4-host-fixture';
 
 type Entry = { id: string; features: Array<{ name: string; text: string; automation: Automation }> };
 const classes = (JSON.parse(readFileSync(fileURLToPath(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url)), 'utf8')) as
@@ -21,8 +22,7 @@ const classes = (JSON.parse(readFileSync(fileURLToPath(new URL('../../../dmmap-d
 const catalogFeature = (entry: string, name: string) =>
   structuredClone(classes.find(item => item.id === entry)!.features.find(feature => feature.name === name)!);
 const v2 = (auto: Automation): Automation => convertV1Automation(structuredClone(auto), 'classes', '/automation') as unknown as Automation;
-const hostFixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/generated-weapon-host.json',
-  import.meta.url)), 'utf8')) as { cases: Array<{ name: string; sheet: CharacterSheet; proficiency: number; evasion: number }> };
+const hostFixture = JSON.parse(readFileSync(F4_HOST_FIXTURE, 'utf8')) as { cases: Array<{ name: string; sheet: CharacterSheet; proficiency: number; evasion: number }> };
 
 function brawler(version: 1 | 2, setup: (c: CharacterSheet) => void = () => undefined): CharacterSheet {
   const c = emptyCharacter('Kai');
@@ -139,7 +139,14 @@ describe('F4 unarmedWeapon parity (I Am The Weapon)', () => {
     expect(await attack(brawler(2))).toBe(await attack(brawler(1)));
   });
 
-  it('reuse: a differently named generated weapon applies its own modifiers only while it is the only weapon (shared host fixture)', () => {
+  it('keeps the shared host fixture equal to the converter output of the real catalog entries', () => {
+    // A converter change must regenerate the fixture the host tests read (see f4-host-fixture.ts).
+    expect(readFileSync(F4_HOST_FIXTURE, 'utf8').replace(/\r\n/g, '\n')).toBe(f4HostFixtureText());
+  });
+
+  it('applies a generated weapon\'s own modifiers only while it is the only weapon, also when reused under another name (shared host fixture)', () => {
+    expect(hostFixture.cases.map(item => item.name)).toEqual(['I Am The Weapon: the generated weapon is active',
+      'I Am The Weapon: a real weapon is active', 'Swipe: the generated weapon is active', 'Swipe: a real weapon is active']);
     for (const item of hostFixture.cases) {
       const c = structuredClone(item.sheet);
       expect(derivedStats(c).proficiency, item.name).toBe(item.proficiency);

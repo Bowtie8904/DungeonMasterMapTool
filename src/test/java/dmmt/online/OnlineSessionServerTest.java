@@ -6650,11 +6650,12 @@ class OnlineSessionServerTest {
         campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Brawler").ownerId(playerId()).build());
         rewardSheet(2, 3);
         ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
+        // The converter output of the real Pummeljoy (written by the browser into the shared fixture), under another name so the
+        // catalog's v1 copy is not read, plus an action rule that is no reward rule.
         ObjectNode feature = sheet.putArray("features").addObject().put("name", "Crushing Joy").put("instanceId", "feat-7");
-        feature.set("automation", MAPPER.readTree("{\"rules\":[{\"id\":\"critical-melee-reward\",\"trigger\":{\"type\":\"roll\","
-                + "\"phase\":\"after\",\"on\":\"attack\",\"activation\":\"automatic\"},\"condition\":{\"expr\":"
-                + "\"event.roll.critical && lower(event.roll.weaponRange) == \\\"melee\\\"\"},\"steps\":[{\"type\":\"rollReward\",\"hope\":1,\"stress\":1}]},"
-                + "{\"id\":\"use\",\"label\":\"Use\",\"trigger\":{\"type\":\"action\"},\"steps\":[]}]}"));
+        ObjectNode automation = GeneratedWeaponHostTest.fixture().get("pummeljoy").deepCopy();
+        automation.withArray("rules").add(MAPPER.readTree("{\"id\":\"use\",\"label\":\"Use\",\"trigger\":{\"type\":\"action\"},\"steps\":[]}"));
+        feature.set("automation", automation);
         sheet.putArray("activeWeapons").addObject().put("name", "Brawler's Strike").put("range", "Melee");
         store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
         String cookie = cookie();
