@@ -216,6 +216,8 @@ public final class OnlineSessionServer {
     private volatile boolean paused;
     private volatile String audioJson;
     private Javalin app;
+    /** Serializes {@link #start()} and {@link #stop()}; taken before the server's own monitor. */
+    private final Object lifecycle = new Object();
     private final Map<String, MapChannel> channels = new java.util.LinkedHashMap<>();
     /** Explicit player map assignments; players without one (or whose map is not published) use {@link #defaultMapKey}. */
     private final Map<String, String> playerMapKeys = new java.util.HashMap<>();
@@ -302,7 +304,13 @@ public final class OnlineSessionServer {
 
     // ---- lifecycle ----
 
-    public synchronized void start() {
+    public void start() {
+        synchronized (lifecycle) {
+            startLocked();
+        }
+    }
+
+    private synchronized void startLocked() {
         if (app != null) {
             return;
         }
@@ -420,46 +428,69 @@ public final class OnlineSessionServer {
         }
     }
 
-    public synchronized void stop() {
-        if (app == null) {
-            return;
-        }
-        if (pinger != null) {
-            pinger.shutdownNow();
-            pinger = null;
-        }
-        broadcast("{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
-        for (Client client : new ArrayList<>(clients.values())) {
-            try {
-                closeAfterFlush(client.ctx, 1001, "Session ended");
-            } catch (RuntimeException ignored) {
-                // already closed
+    /**
+     * Stops the listener. The server's monitor is released while the send threads drain and while Jetty stops: Jetty's
+     * worker threads run {@link #onDisconnect} (synchronized) as the sockets close, and the thread pool's stop joins those
+     * workers, so holding the monitor across {@code app.stop()} made every stop with open sockets wait out the pool's
+     * stop timeout. {@link #lifecycle} keeps {@link #start()} and {@code stop()} from interleaving.
+     */
+    public void stop() {
+        synchronized (lifecycle) {
+            Javalin stopping;
+            java.util.concurrent.ExecutorService sender;
+            synchronized (this) {
+                if (app == null) {
+                    return;
+                }
+                stopping = app;
+                if (pinger != null) {
+                    pinger.shutdownNow();
+                    pinger = null;
+                }
+                broadcast("{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
+                for (Client client : new ArrayList<>(clients.values())) {
+                    try {
+                        closeAfterFlush(client.ctx, 1001, "Session ended");
+                    } catch (RuntimeException ignored) {
+                        // already closed
+                    }
+                }
+                clients.clear();
+                sender = sendExecutor;
+                sendExecutor = null;
+                if (sender != null) sender.shutdown();
+            }
+            if (sender != null) {
+                try {
+                    // Lets the session-ended notice and close frames reach the browsers before the listener stops.
+                    sender.awaitTermination(1, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            synchronized (this) {
+                outboxes.clear();
+                dmSheetGrants.clear();
+                sessions.clear();
+                loginClaims.clear();
+                sessionRolls.clear();
+            }
+            stopping.stop();
+            synchronized (this) {
+                app = null;
+                clients.clear();
+                outboxes.clear();
+                dmSheetGrants.clear();
+                sessions.clear();
+                loginClaims.clear();
+                sessionRolls.clear();
+                channels.clear();
+                playerMapKeys.clear();
+                defaultMapKey = null;
+                dmMapKey = null;
+                host.measurementsChanged();
             }
         }
-        clients.clear();
-        java.util.concurrent.ExecutorService sender = sendExecutor;
-        sendExecutor = null;
-        if (sender != null) {
-            sender.shutdown();
-            try {
-                // Lets the session-ended notice and close frames reach the browsers before the listener stops.
-                sender.awaitTermination(1, java.util.concurrent.TimeUnit.SECONDS);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
-        }
-        outboxes.clear();
-        dmSheetGrants.clear();
-        sessions.clear();
-        loginClaims.clear();
-        sessionRolls.clear();
-        app.stop();
-        app = null;
-        channels.clear();
-        playerMapKeys.clear();
-        defaultMapKey = null;
-        dmMapKey = null;
-        host.measurementsChanged();
     }
 
     public boolean isRunning() {
