@@ -291,7 +291,12 @@ export type Step =
   | { type: 'outgoingDamage'; proficiency?: number; damageDie?: number; multiplier?: 2; magic?: boolean; maximizeDie?: boolean;
       combo?: true; matchingDice?: true; linkedDamage?: NumberValue;
       /** Task F4: `proficiency` applies only to a critical damage roll (the damage dialog's critical hit is set). */
-      critical?: true }
+      critical?: true;
+      /**
+       * Task H1: the lowest Proficiency the damage roll scales by while this option is selected: 0 counts the character's
+       * unfloored Proficiency (never below 0) instead of the sheet's floor of 1 (v1 Deathrun's `deathrunProficiency`).
+       */
+      minimumProficiency?: 0 }
   /**
    * Task F4: a bonus on the claimed roll reward (the Hope, and on a critical the Stress, the player claims from a successful roll
    * with Hope). Only in a roll-reward rule (`isRollRewardRule`): it is folded into the roll's one reward claim, never run as a trigger.
@@ -307,6 +312,14 @@ export type Step =
       size?: number; value?: NumberValue; withAdvantage?: boolean; withDisadvantage?: boolean }
   | { type: 'editDice'; roll: Expression; operation: 'reroll' | 'double' | 'set' | 'remove';
       where: BooleanValue; value?: NumberValue; as?: string }
+  /**
+   * Task H1 (multi-target dice): after a roll, the player picks `count` of the event roll's kept dice that `where` selects, and
+   * the host posts the roll again as a new roll without them (no new faces; `label` replaces the roll's label, `consequence` is
+   * its feature line under the source's name). At least one selected die must remain. `as` binds the number of selected dice
+   * that remain in the new roll. See "Multi-target dice (H1)" in the schema reference.
+   */
+  | { type: 'repostRoll'; where: BooleanValue; count: number; prompt: string; label?: string; consequence?: string;
+      unavailable?: string; as?: string }
   | { type: 'damageRoll'; dice: Dice; proficiency?: boolean; damageType?: string; as?: string }
   | { type: 'damageRules'; extraDice?: NumberValue; dropLowest?: NumberValue; maximumOnes?: boolean;
       proficiencyOnly?: boolean; onesAs?: number; onesBonus?: number; explode?: 'once' | 'repeat';

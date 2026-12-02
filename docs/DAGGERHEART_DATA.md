@@ -449,15 +449,26 @@ without blocking connection. LAN compatibility version and settings contracts ar
   and excludes spell-damage contexts. `requiresRollOutcome: "hopeOrCritical"` restricts Forceful Push
   to damage opened from an eligible attack result.
 - Result triggers support `containsDie` (Redirect), `weaponDamage` (Breaking Blow), and
-  `deathrunResult` (End Run). Existing `criticalOnly`, `audience: "ally"`, `rerollDualityDie`,
+  `deathrunResult` (End Run, see Deathrun below). Existing `criticalOnly`, `audience: "ally"`, `rerollDualityDie`,
   `successIfKnown`, `chatBenefits` and `removeFear` place payments on the relevant results.
   Unknown attack success, proximity and narrative consequences remain table-confirmed.
 - `hostOwned` actions/options and `hostRollAction` casts use the existing feature endpoint for
   transactional payment, dice, effects and chat. Breaking Blow's host-owned damage option consumes
-  its prepared effect only when selected and committed. Deathrun effects retain `deathrunRoll`,
-  `deathrunRemaining` and a host-owned counter: each weapon pool gains +1 Proficiency,
-  later uses remove a chosen initial die from any pool without rerolling, and exhausting the dice ends the run
-  before another damage window. Saved result `deathrun` metadata identifies the activation for End Run.
+  its prepared effect only when selected and committed.
+- Deathrun (multi-target dice) is v2 since task H1. In the v1 form, an effect with `deathrun: true` and a `counter`
+  holds exactly one damage roll option with `deathrun: true` and `weapon: "any"`, and a `deathrunResult` trigger of the
+  same source names the effect in `endEffect`. The converter turns them into v2 rules of the effect: the run's first
+  weapon damage roll adds one Proficiency die (`outgoingDamage {proficiency: 1, minimumProficiency: 0}`, so a
+  Proficiency below 1 is not raised to 1 first) and carries the option's tag on its weapon dice; on a roll with the tag,
+  **Continue Deathrun** posts the roll again without one chosen weapon die (`repostRoll`: no new dice, the other
+  contributions are reused), **End Deathrun** ends the run, and the run ends by itself when a roll keeps one weapon
+  die. A die a feature maximized (Versatile Fighter) stays a removable die of the run, as in v1. The effect counter counts
+  the damage rolls. `deathrunRoll` and `deathrunRemaining` are written by v1's host on a stored effect and are rejected
+  in a definition. A source still in the v1 form (a homebrew catalog, a stored copy, an effect started before the update)
+  keeps v1's Deathrun: the host stores the first roll on the effect and each later damage window removes a chosen die
+  from it. Another feature reuses the behavior with its own v2 rules (a
+  `repostRoll` step with its own `count`, `label` and dice filter); see "Multi-target dice (H1)" in the
+  [schema reference](AUTOMATION_V2_SCHEMA.md).
 - Rest modifiers with `repairAllies` clear that many marked Armor Slots on eligible allies and
   name the recipients in chat. A rest passive with `chooseAlly` selects a recipient;
   Recovery pays Hope and grants an effect with `rest.longMovesInShort` and `consumeLongRestMove`.

@@ -242,6 +242,8 @@ class SourceConverter {
 
   /** Source roll triggers that advance an effect of this source (v1 `advanceEffect`); each moves into that effect's automation (task F3). */
   private readonly advancing = new Map<string, { trigger: unknown; path: string; consumed: boolean }[]>();
+  /** Source roll triggers on a Deathrun result (v1 `deathrunResult`); each moves into the run's effect (task H1, `deathrunRun`). */
+  private readonly runEnders: { trigger: unknown; path: string; consumed: boolean }[] = [];
 
   convert(value: unknown, path: string): Automation {
     const input = object(value, path, ['modifiers', 'conditionalModifiers', 'resources', 'uses', 'actions',
@@ -521,6 +523,12 @@ class SourceConverter {
         this.advancing.set(name, [...this.advancing.get(name) ?? [], { trigger, path: at, consumed: false }]);
       });
     }
+    // Task H1: v1 offers a `deathrunResult` trigger only on a roll of the run, so it is converted inside the run's effect, which
+    // owns the option tag that marks those rolls.
+    if (Array.isArray(input.rollTriggers)) input.rollTriggers.forEach((trigger, i) => {
+      if (isObject(trigger) && trigger.deathrunResult !== undefined && flag(trigger.deathrunResult, `${path}/rollTriggers/${i}/deathrunResult`))
+        this.runEnders.push({ trigger, path: `${path}/rollTriggers/${i}`, consumed: false });
+    });
     this.actionsInput = Array.isArray(input.actions) ? input.actions : [];
     for (const key of ['actions', 'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers'] as const) {
       if (input[key] === undefined) continue;
@@ -528,6 +536,7 @@ class SourceConverter {
         : key.endsWith('Options') ? 'option' : 'trigger';
       array(input[key], `${path}/${key}`).forEach((action, i) => {
         if (kind === 'trigger' && isObject(action) && action.advanceEffect !== undefined && action.advanceEffect !== this.effectContext?.name) return;
+        if (this.runEnders.some(entry => entry.trigger === action)) return;
         result.rules.push(this.action(action, `${path}/${key}/${i}`, kind));
         if (kind === 'option' && isObject(action) && action.effect !== undefined) {
           const applied = [...result.rules[result.rules.length - 1].steps].reverse().find(step => step.type === 'applyEffect');
@@ -541,6 +550,8 @@ class SourceConverter {
     this.claimStacking(result.rules, path);
     for (const [name, list] of this.advancing) for (const entry of list) if (!entry.consumed)
       reject(`${entry.path}/advanceEffect`, 'v1-reference', `Effect "${name}" with a counter is not defined by an action of this automation; v1 advances the counter of an effect of any source, which needs an explicit binding`);
+    for (const entry of this.runEnders) if (!entry.consumed)
+      reject(`${entry.path}/deathrunResult`, 'v1-reference', 'No Deathrun effect of this automation is named by endEffect; v1 offers the trigger only on that run\'s damage rolls');
     if (Array.isArray(input.actions) && input.actions.some(action => isObject(action)
         && isObject(action.actionRoll) && action.actionRoll.trait === 'spellcast'))
       result.presentation = { ...result.presentation, hideProseControls: true };
@@ -1032,9 +1043,12 @@ class SourceConverter {
     // adds a DM-managed effect (DmEffectProtection), so an effect a source applies can never carry them.
     if (isObject(value)) for (const field of DM_FIELDS) if (value[field] !== undefined)
       reject(pointer(path, field), 'v1-unsupported', `${field} is set by the host on a DM effect it creates; v1 refuses a sheet that applies one, so remove it`);
+    // Task H1: v1's host writes the pool of a Deathrun in progress onto the stored effect; a source never authors it.
+    if (isObject(value)) for (const field of ['deathrunRoll', 'deathrunRemaining']) if (value[field] !== undefined)
+      reject(pointer(path, field), 'v1-unsupported', `${field} is the pool of a run in progress that v1's host writes on a stored effect; a converted run keeps its dice in its chat rolls, so remove it`);
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
-      'blocksMovement', 'surgeResource', 'group', ...LIFECYCLE_FIELDS]);
+      'blocksMovement', 'surgeResource', 'group', 'deathrun', ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
@@ -1045,6 +1059,8 @@ class SourceConverter {
     // Task G3a: effect-owned resources share the character pool of their ID, as every v1 resource does.
     for (const key of ['modifiers', 'rollOptions', 'rollTriggers', 'actions', 'damage', 'damageTypeChoice', 'resources'] as const)
       if (input[key] !== undefined) automation[key] = input[key];
+    const multiTarget = input.deathrun !== undefined && flag(input.deathrun, `${path}/deathrun`)
+      ? this.deathrunRun(input, automation, path, name) : undefined;
     const prepared = this.preparedModifiers(input, automation, path, name);
     const lifecycle = this.lifecycle(input, path, name);
     if (lifecycle.ends.length) effect.ends = lifecycle.ends;
@@ -1084,6 +1100,7 @@ class SourceConverter {
     }
     if (converted && prepared.length) converted.rules.push(...prepared);
     if (converted && surge) converted.rules.push(...surge.rules);
+    if (converted && multiTarget) converted.rules.push(...multiTarget);
     if (lifecycle.while.length)
       effect.while = formula(lifecycle.while.length === 1 ? lifecycle.while[0] : lifecycle.while.map(part => `(${part})`).join(' && '));
     if (converted && counter) converted.rules.unshift({ id: 'effect-counter', trigger: { type: 'passive' }, steps: [counter] });
@@ -1122,6 +1139,90 @@ class SourceConverter {
       { id: 'surge-rest', trigger: { type: 'event', event: 'effect.expired' }, condition: formula('event.effect.cause == "duration"'),
         steps: consequence(`${name} ends at rest: mark an additional Stress.`) },
     ] };
+  }
+
+  /**
+   * Task H1: v1 `deathrun` (multi-target dice, Deathrun). v1's host rolls the first weapon damage roll of the run with one more
+   * Proficiency die (its Proficiency floored at 0, not 1), stores it on the effect, and every later damage roll of the run reuses
+   * it without a die the player removes, until one die is left; the effect counter counts the damage rolls. The `deathrun`
+   * option becomes an optional before-roll damage rule offered until the first roll (`state.counter == 0`) with
+   * `outgoingDamage {proficiency: 1, minimumProficiency: 0}`; its option tag marks that roll and the weapon dice it scales. The run
+   * then lives in the chat: a "Continue" after-roll rule on a roll carrying the tag posts it again without one chosen weapon die
+   * (`repostRoll`), an automatic rule ends a run whose roll has at most one weapon die, and the source's `deathrunResult`
+   * triggers (collected by `convert`) become "End" after-roll rules of the effect.
+   */
+  private deathrunRun(input: LegacyObject, automation: LegacyObject, path: string, name: string): Rule[] {
+    if (input.counter === undefined)
+      reject(`${path}/deathrun`, 'v1-ambiguous', 'v1 counts the damage rolls of a Deathrun on the effect counter; give the effect a counter');
+    const options = Array.isArray(input.rollOptions) ? input.rollOptions : [];
+    const runs = options.flatMap((option, i) => isObject(option) && option.deathrun !== undefined
+      && flag(option.deathrun, `${path}/rollOptions/${i}/deathrun`) ? [{ option, i }] : []);
+    if (runs.length !== 1)
+      reject(`${path}/deathrun`, 'v1-ambiguous', 'v1 runs a Deathrun through exactly one damage roll option with deathrun');
+    const at = `${path}/rollOptions/${runs[0].i}`;
+    const option = object(runs[0].option, at, ['id', 'label', 'texts', 'description', 'roll', 'weapon', 'defaultOn', 'deathrun', 'hostOwned']);
+    if (option.roll !== 'damage') reject(`${at}/roll`, 'v1-ambiguous', 'v1 reads a Deathrun option only on a damage roll');
+    if (option.weapon !== 'any') reject(`${at}/weapon`, 'v1-ambiguous', 'v1 runs a Deathrun with any equipped weapon; set weapon to "any"');
+    if (option.hostOwned !== undefined) flag(option.hostOwned, `${at}/hostOwned`);
+    const id = identifier(option.id, `${at}/id`);
+    automation.rollOptions = options.filter((_, i) => i !== runs[0].i);
+    if (!(automation.rollOptions as unknown[]).length) delete automation.rollOptions;
+    const tag = `optionTag(${JSON.stringify(id)})`;
+    const own = formula(`contains(event.roll.tags, ${tag})`);
+    const weaponDice = `locals.die.kept && locals.die.option == ${tag}`;
+    const end: Step = { type: 'removeEffect', key: name };
+    const rules: Rule[] = [{
+      id: `option-${id}`, label: text(option.label, `${at}/label`),
+      ...option.description !== undefined && { description: text(option.description, `${at}/description`, true) },
+      ...option.texts !== undefined && { texts: texts(option.texts, `${at}/texts`) },
+      trigger: { type: 'roll', phase: 'before', on: 'damage', activation: 'optional', audience: 'self', scope: 'any',
+        ...option.defaultOn !== undefined && { defaultOn: flag(option.defaultOn, `${at}/defaultOn`) } },
+      // v1 offers the run's first roll for any weapon damage roll that is not a spell's, while no damage roll used it yet.
+      condition: formula('state.counter == 0 && event.roll.weapon && !contains(event.roll.tags, "spelldamage")'),
+      presentation: { mergeRollModifier: true, optionId: id },
+      steps: [{ type: 'rollModifier', value: 0 }, { type: 'outgoingDamage', proficiency: 1, minimumProficiency: 0 },
+        { type: 'setState', state: 'counter', value: formula('state.counter + 1') }],
+    }, {
+      // v1 ends an exhausted run (one weapon die left) before the next weapon damage roll; v2 ends it with that roll.
+      id: `option-${id}-exhausted`, label: `End ${name}`,
+      trigger: { type: 'roll', phase: 'after', on: 'damage', activation: 'automatic', audience: 'self', repeatable: true },
+      condition: own,
+      presentation: { noReport: true },
+      steps: [
+        { type: 'forEach', collection: formula('event.roll.dice'), item: 'die', maxIterations: 1000, steps: [],
+          collect: formula(`${weaponDice} ? 1 : 0`), as: 'weaponDice' },
+        { type: 'branch', condition: formula('sum(results.weaponDice) <= 1'), then: [structuredClone(end)] },
+      ],
+    }, {
+      id: `option-${id}-continue`, label: `Continue ${name}`,
+      trigger: { type: 'roll', phase: 'after', on: 'damage', activation: 'optional', audience: 'self', section: 'feature' },
+      condition: structuredClone(own),
+      // The new roll in chat is the record, as v1's continued roll was.
+      presentation: { noReport: true },
+      steps: [
+        { type: 'repostRoll', where: formula('die.kept && die.option == ' + tag), count: 1,
+          prompt: 'Remove one die from the first damage roll',
+          consequence: 'Removed one chosen weapon die; reused the remaining first-roll damage.',
+          unavailable: 'That die was already removed or {source} has no more targets.', as: 'left' },
+        { type: 'setState', state: 'counter', value: formula('state.counter + 1') },
+        { type: 'branch', condition: formula('results.left <= 1'), then: [structuredClone(end)] },
+      ],
+    }];
+    for (const entry of this.runEnders) {
+      const trigger = object(entry.trigger, entry.path, ['id', 'label', 'texts', 'description', 'on', 'deathrunResult', 'endEffect', 'rollSection', 'hostOwned']);
+      if (text(trigger.endEffect, `${entry.path}/endEffect`) !== name) continue;
+      entry.consumed = true;
+      if (trigger.on !== 'damage') reject(`${entry.path}/on`, 'v1-ambiguous', 'v1 offers a Deathrun result trigger only on a damage roll');
+      if (trigger.hostOwned !== undefined) flag(trigger.hostOwned, `${entry.path}/hostOwned`);
+      const legacyId = identifier(trigger.id, `${entry.path}/id`);
+      rules.push({ id: `trigger-${legacyId}`, label: text(trigger.label, `${entry.path}/label`),
+        ...trigger.description !== undefined && { description: text(trigger.description, `${entry.path}/description`, true) },
+        ...trigger.texts !== undefined && { texts: texts(trigger.texts, `${entry.path}/texts`) },
+        trigger: { type: 'roll', phase: 'after', on: 'damage', activation: 'optional', audience: 'self',
+          ...trigger.rollSection !== undefined && { section: oneOf(trigger.rollSection, ['result', 'feature', 'other'], `${entry.path}/rollSection`) } },
+        condition: structuredClone(own), steps: [structuredClone(end)] });
+    }
+    return rules;
   }
 
   /**

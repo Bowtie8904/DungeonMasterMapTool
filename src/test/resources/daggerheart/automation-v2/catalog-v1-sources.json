@@ -10231,6 +10231,140 @@
      ]
     }
    },
+   "deathrun": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Deathrun",
+       "texts": {
+        "button": "Deathrun",
+        "chatButton": "Deathrun",
+        "roll": "Deathrun"
+       },
+       "hostOwned": true,
+       "excludesEffect": "Deathrun",
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Deathrun",
+          "kind": "buff",
+          "until": "manual",
+          "deathrun": true,
+          "counter": {
+           "value": 0,
+           "max": 100
+          },
+          "rollOptions": [
+           {
+            "id": "damage",
+            "label": "Deathrun damage",
+            "texts": {
+             "option": "Deal damage to each target in turn, removing a die each time",
+             "applied": "{source} - Deathrun damage"
+            },
+            "roll": "damage",
+            "weapon": "any",
+            "defaultOn": true,
+            "deathrun": true,
+            "hostOwned": true,
+            "description": "You can't target the same adversary twice."
+           }
+          ],
+          "actions": [
+           {
+            "id": "end",
+            "label": "End Deathrun",
+            "texts": {
+             "button": "End",
+             "chatButton": "End Deathrun",
+             "roll": "End Deathrun",
+             "reportTitle": "{source} - End Deathrun"
+            },
+            "hostOwned": true,
+            "endEffect": "Deathrun"
+           }
+          ]
+         }
+        }
+       ],
+       "cost": {
+        "hope": 3
+       }
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "run",
+       "label": "Deathrun",
+       "roll": "attack",
+       "weapon": "any",
+       "cost": {
+        "hope": 3
+       },
+       "hostOwned": true,
+       "excludesEffect": "Deathrun",
+       "effect": {
+        "name": "Deathrun",
+        "kind": "buff",
+        "until": "manual",
+        "deathrun": true,
+        "counter": {
+         "value": 0,
+         "max": 100
+        },
+        "rollOptions": [
+         {
+          "id": "damage",
+          "label": "Deathrun damage",
+          "texts": {
+           "option": "Deal damage to each target in turn, removing a die each time",
+           "applied": "{source} - Deathrun damage"
+          },
+          "roll": "damage",
+          "weapon": "any",
+          "defaultOn": true,
+          "deathrun": true,
+          "hostOwned": true,
+          "description": "You can't target the same adversary twice."
+         }
+        ],
+        "actions": [
+         {
+          "id": "end",
+          "label": "End Deathrun",
+          "texts": {
+           "button": "End",
+           "chatButton": "End Deathrun",
+           "roll": "End Deathrun",
+           "reportTitle": "{source} - End Deathrun"
+          },
+          "hostOwned": true,
+          "endEffect": "Deathrun"
+         }
+        ]
+       },
+       "texts": {
+        "option": "Run through the battlefield and attack every adversary in your path"
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "end",
+       "label": "End Deathrun",
+       "texts": {
+        "chatButton": "End Deathrun"
+       },
+       "on": "damage",
+       "deathrunResult": true,
+       "endEffect": "Deathrun",
+       "rollSection": "feature"
+      }
+     ]
+    }
+   },
    "deft-deceiver": {
     "/automation": {
      "rollOptions": [

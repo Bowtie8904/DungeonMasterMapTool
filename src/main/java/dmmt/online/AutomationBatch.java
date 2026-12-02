@@ -31,7 +31,7 @@ final class AutomationBatch {
     private static final Set<String> OPERATIONS = Set.of("spend", "change", "changeFear", "use", "consumeItem",
             "setState", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode",
             "clearMode", "report", "roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll",
-            "rollModifier", "rollOutcome", "dualityDice");
+            "rollModifier", "rollOutcome", "dualityDice", "repostRoll");
 
     static final class Rejection extends RuntimeException {
         private final int status;
@@ -47,11 +47,15 @@ final class AutomationBatch {
         String actorId() { return actorId; }
     }
 
+    /**
+     * {@code reposted}: new roll messages of {@code repostRoll} operations (task H1), without id and time, which the caller posts
+     * after the batch's own messages in the same store transaction.
+     */
     record Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged,
                   List<String> reports, ObjectNode postedRoll, List<Message> messages, List<List<String>> postedReports,
-                  List<int[]> inviterGains) {
+                  List<int[]> inviterGains, List<ObjectNode> reposted) {
         Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged, List<String> reports) {
-            this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()), List.of());
+            this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()), List.of(), List.of());
         }
     }
     /** A client-supplied action report; {@code rollSource} is null or a validated {name, text, source} object. */
@@ -258,6 +262,8 @@ final class AutomationBatch {
         List<List<String>> postedReports = new ArrayList<>();
         // Task G3c: {staged, applied} Hope of a claim's gain for the inviting character, when its live sheet capped it differently.
         List<int[]> inviterGains = new ArrayList<>();
+        // Task H1: rolls the batch posts again without some of their dice (repostRoll).
+        List<ObjectNode> reposted = new ArrayList<>();
         for (int r = 0; r < runs.size(); r++) postedReports.add(new ArrayList<>());
         Map<String, Double> sourceResources = new LinkedHashMap<>();
         // Step usage per (source, rule) across the whole batch: a rule repeated in several runs shares its allowances.
@@ -448,6 +454,7 @@ final class AutomationBatch {
                         if (!rollText.isEmpty()) reports.add(rollText);
                     }
                 }
+                case "repostRoll" -> reposted.add(repostRoll(op, posted, request, run, sourceMetadata, stepUses, actorId));
                 case "roll", "chatRoll", "damageRoll", "table", "requestRoll" -> {
                     validateRollOperation(op, type, actorId);
                     String rollText = summarizeRoll(op);
@@ -466,7 +473,8 @@ final class AutomationBatch {
         }
         if (!changed.contains(actorId)) changed.add(actorId);
         if (label.isBlank()) reject(400, "Workflow label cannot be blank.", actorId);
-        return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll(), messages, postedReports.stream().map(List::copyOf).toList(), inviterGains);
+        return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll(), messages, postedReports.stream().map(List::copyOf).toList(), inviterGains,
+                List.copyOf(reposted));
     }
 
     /** Rejects a batch whose version this host does not support; checked before any other field. */
@@ -1186,6 +1194,40 @@ final class AutomationBatch {
     }
 
     /**
+     * Task H1 (multi-target dice): the roll in chat the batch names, posted again as a new roll without the dice a
+     * {@code repostRoll} step of the run's after-roll rule chose ({@link RepostedRolls}). Authorized like a change of that roll: the
+     * rule must have a repostRoll step with that many dice and the same literal label and consequence. The client chose the dice
+     * (client-trusted, as roll operations are); the host builds the roll from its own stored copy and rolls nothing.
+     */
+    private static ObjectNode repostRoll(JsonNode op, PostedRoll posted, JsonNode request, Run run, Map<String, SourceMeta> metadata,
+                                         Map<JsonNode, Integer> stepUses, String actorId) {
+        if (!request.has("roll") || posted == null) reject(400, "A roll posted again must name the roll in chat it copies.", actorId);
+        closed(op, Set.of("type", "source", "from", "dice", "label", "consequence"), Set.of("type", "source", "from", "dice"));
+        String key = sourceKey(op, metadata, actorId);
+        if (!key.equals(run.source())) reject(400, "Only the run's own source can post its roll again.", actorId);
+        if (!"event-roll".equals(op.path("from").asText())) reject(400, "Only the roll that triggered the rule can be posted again.", actorId);
+        if (!op.path("dice").isArray() || op.path("dice").isEmpty() || op.path("dice").size() > 100)
+            reject(400, "Select dice of the roll in chat.", actorId);
+        // Maximized dice of an option-tagged entry are addressed after the faces (task H1, RepostedRolls).
+        int faces = posted.roll().path("rolls").size() + RepostedRolls.maximizedCount(posted.roll());
+        if (faces == 0) reject(400, "The roll in chat has no dice to remove.", actorId);
+        List<Integer> dice = new ArrayList<>();
+        for (JsonNode index : op.path("dice")) dice.add(boundedInt(index, "die index", 0, faces - 1, actorId));
+        String label = op.has("label") ? text(op.path("label"), "roll label", 1, 240) : null;
+        String consequence = op.has("consequence") ? text(op.path("consequence"), "roll consequence", 1, 1000) : null;
+        authorizingStep(op, "repostRoll", posted, key, request.path("source").path("key").asText(""), run.rule(), stepUses, actorId);
+        try {
+            ObjectNode copy = RepostedRolls.repost(posted.roll(), dice, label, consequence, metadata.get(key).name(), posted.maxDice());
+            if (copy.toString().length() > MAX_BATCH_BYTES) reject(400, "The roll posted again is too large.", actorId);
+            return copy;
+        } catch (ArithmeticException e) {
+            throw new Rejection(400, "The roll posted again is out of range.", actorId);
+        } catch (IllegalArgumentException e) {
+            throw new Rejection(400, e.getMessage(), actorId);
+        }
+    }
+
+    /**
      * Checks the roll reference of a batch once, before any of its changes: the roll in chat must still show the faces and total
      * the run read. All posted-roll changes of one interaction are one batch and apply in order to that roll.
      */
@@ -1338,6 +1380,8 @@ final class AutomationBatch {
                             || literal(step.path("dice").path("count"), op.path("dice").path("count"))
                             && literal(step.path("dice").path("sides"), op.path("dice").path("sides"))
                             && literal(step.path("dice").path("bonus"), op.path("dice").path("bonus")));
+                case "repostRoll" -> step.path("count").asInt() == op.path("dice").size()
+                        && step.path("label").equals(op.path("label")) && step.path("consequence").equals(op.path("consequence"));
                 default -> false;
             };
             if (matches) {

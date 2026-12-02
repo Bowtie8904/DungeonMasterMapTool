@@ -111,7 +111,7 @@ export interface RollRuleView {
 const PROBE_RULE = '__v2-ui-probe';
 const PROBE_RESULT = '__v2UiProbe';
 const STOPS = new Set<Step['type']>(['choose', 'requestAmount', 'selectTargets', 'selectEntities', 'requestRoll',
-  'branch', 'forEach', 'call', 'handler']);
+  'branch', 'forEach', 'call', 'handler', 'repostRoll']);
 const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', scars: 'Scar',
   permanentHp: 'permanent HP', gold: 'gold coins' };
 const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slots', hp: 'HP', scars: 'Scars',
@@ -1101,6 +1101,13 @@ export interface OutgoingDamageSetting {
   /** The option's source instance key and rule ID (set by the roll owner), which the host reads the setting from (task R2). */
   source?: string;
   rule?: string;
+  /** Task H1: 0 scales the damage by the unfloored Proficiency (never below 0) instead of the sheet's floor of 1. */
+  minimumProficiency?: 0;
+  /**
+   * Task H1: the option's `option:` roll tag when a rule of its source reads it (`optionTag`), set by the roll owner. A weapon
+   * damage roll carries it in its tags and, for a Proficiency option, on the weapon dice it scales (`event.roll.dice[].option`).
+   */
+  tag?: string;
 }
 
 export const emptyBeforeRollFold = (): BeforeRollFold => ({ ignoreDisadvantage: [], hopeD20: false, fearD20: false });
@@ -1112,7 +1119,8 @@ export function outgoingDamageSettings(rule: Rule, label: string): OutgoingDamag
     ...step.damageDie !== undefined && { damageDie: step.damageDie }, ...step.multiplier !== undefined && { multiplier: step.multiplier },
     ...step.magic !== undefined && { magic: step.magic }, ...step.maximizeDie !== undefined && { maximizeDie: step.maximizeDie },
     ...step.combo !== undefined && { combo: step.combo }, ...step.matchingDice !== undefined && { matchingDice: step.matchingDice },
-    ...step.critical !== undefined && { critical: step.critical } };
+    ...step.critical !== undefined && { critical: step.critical },
+    ...step.minimumProficiency !== undefined && { minimumProficiency: step.minimumProficiency } };
 }
 
 const cannotApply = (label: string, what: string) =>

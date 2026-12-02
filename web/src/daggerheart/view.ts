@@ -11,7 +11,7 @@ import {
 } from './data';
 import {
   ActionDef, ActiveEffect, Automation, RollBonus, StatSource, activeFeatures, activeWeapons, actionBlocker, actionCost, addEffect, asksSpellcastRoll, consumeBonus, costText,
-  availableRollOptions, commitRollOptions, configuredRollOption, criticalBonus, damageContributions, damageRollFormula, derivedStats, deathrunProficiency, evalValue, experienceModifier, experienceRefundResult, resourceDefinitions, rollBonus, rollOptionQuantityMax,
+  availableRollOptions, commitRollOptions, configuredRollOption, criticalBonus, damageContributions, damageRollFormula, derivedStats, deathrunProficiency, unflooredProficiency, evalValue, experienceModifier, experienceRefundResult, resourceDefinitions, rollBonus, rollOptionQuantityMax,
   damagePool, effectCounterMax, effectCounterText, effectiveAdvantage, maximizeDamageDie, maximizableDamageDice, poolDice, rollAdvantageDie, rollDisadvantageDie, rollLocal, rollOptionDice, rollOptionLabel, rollOptionSourceIndex, optionRowParts, actionButtonText, actionTextVars, blockedTitle, rollTargets, routeDeathAction, runActionDetailed, selectedRollBonus, selectionBlocker, setTrackSlots, sheetActions, signedDice, statBreakdown, syncDerived, withDerivedValues, traitContributions, traitTotal, usesLeft, usesMax,
 } from './engine';
 import { comboDie, criticalMeleeBonus, refocus, shiftStance } from './brawler';
@@ -3114,6 +3114,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
    * critical-only setting (task F4) applies while the dialog's critical hit is set.
    */
   const v2Outgoing = () => (v2Panel?.outgoing() ?? []).filter(setting => !setting.critical || crit.checked);
+  /** Task H1: option tags a weapon damage roll carries for the selected v2 outgoing-damage options whose source reads them. */
+  const damageOptionTags = () => [...new Set(v2Outgoing().flatMap(s => s.tag ? [s.tag] : []))];
   /** Selected options that start a Combo Strike, v1 and v2 alike: only one Combo cost can be chosen. */
   const combos = () => selected().filter(s => s.option.combo).length + v2Outgoing().filter(s => s.combo).length;
   const close = () => { if (!sending) { backdrop.remove(); document.removeEventListener('keydown', onKey); onClose?.(); } };
@@ -3218,6 +3220,10 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const blocker = () => {
     try { selected(); } catch (e) { return (e as Error).message; }
     if (combos() > 1) return 'Choose only one Combo Strike cost';
+    // Task H1: a half-Proficiency roll (Glancing Blow) cannot start a multi-target run: v1's host refused its Deathrun option there,
+    // and the run's tag and unfloored Proficiency do not survive the half-Proficiency damage path.
+    const halfRun = halfProficiency ? v2Outgoing().find(s => s.minimumProficiency === 0 || s.tag) : undefined;
+    if (halfRun) return `${halfRun.label} cannot be used on a half-Proficiency damage roll.`;
     const v2Blocker = v2Panel?.blocker(selected().flatMap(selection => selection.option.exclusive ?? []));
     if (v2Blocker) return v2Blocker;
     if (weapon && damagePool(c, weapon, v2Pools())?.dropLowest && !supportsKeptDice?.()) return 'This host does not support kept damage dice. Update the host to use this weapon feature.';
@@ -3275,7 +3281,9 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const baseProficiency = () => halfProficiency ? Math.ceil(derivedStats(c).proficiency / 2) : derivedStats(c).proficiency;
   const proficiencyExtra = () => (halfProficiency ? baseProficiency() - derivedStats(c).proficiency : proficiencyBonus) + criticalMeleeBonus(c, weapon?.name, crit.checked, weapon?.profile).proficiency
     + selected().reduce((n, s) => n + (s.option.deathrun ? deathrunProficiency(c, c.effects.find(e => s.key === `effect:${e.id}`)?.counter?.value ?? 0) - derivedStats(c).proficiency : s.option.proficiency ?? 0), 0)
-    + v2Outgoing().reduce((n, s) => n + (s.proficiency ?? 0), 0);
+    + v2Outgoing().reduce((n, s) => n + (s.proficiency ?? 0), 0)
+    // Task H1: an option with `minimumProficiency: 0` scales by the unfloored Proficiency (v1 Deathrun's floor of 0).
+    + (v2Outgoing().some(s => s.minimumProficiency === 0) ? unflooredProficiency(c) - derivedStats(c).proficiency : 0);
   const magicDamage = () => selected().some(s => s.option.magicDamage) || v2Outgoing().some(s => s.magic);
   const damageType = el('select', { ariaLabel: 'Otherworldly damage type' },
     el('option', { value: 'physical' }, 'Physical damage'), el('option', { value: 'magic' }, 'Magic damage'));
@@ -3295,7 +3303,11 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     return { base, extra, text: extra ? `${base}+${extra}` : base };
   };
   const damageParts = (b: RollBonus) => {
-    const contributions = [...damageContributions(c, weapon!, b, proficiencyExtra(), v2Pools()), ...(damageText(b).extra ? [{ label: 'Critical hit (maximum dice)', expression: String(damageText(b).extra) }] : [])];
+    const contributions: RollContribution[] = [...damageContributions(c, weapon!, b, proficiencyExtra(), v2Pools()), ...(damageText(b).extra ? [{ label: 'Critical hit (maximum dice)', expression: String(damageText(b).extra) }] : [])];
+    // Task H1: a v2 Proficiency option whose source reads its tag tags the weapon dice it scales (the first contribution), so the
+    // source's after-roll rules can tell those dice apart (`event.roll.dice[].option`).
+    const scaling = v2Outgoing().find(s => s.tag && s.proficiency);
+    if (scaling && contributions[0] && !contributions[0].option) contributions[0] = { ...contributions[0], option: scaling.tag };
     let expression = damageText(b).text;
     if (maximizing()) {
       const index = maximizedDie();
@@ -3304,8 +3316,11 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       for (const part of contributions) {
         const count = [...part.expression.matchAll(/(\d*)d\d+(?:kh\d+)?/gi)].reduce((n, match) => n + Number(match[1] || 1), 0);
         if (index >= offset && index < offset + count) {
+          const sides = maximizableDamageDice(part.expression).find(die => die.index === index - offset)?.sides;
           part.expression = maximizeDamageDie(part.expression, index - offset);
           part.notes = [...(part.notes ?? []), { label: 'Versatile Fighter', impact: 'One damage die maximized instead of rolled' }];
+          // Task H1: on dice an option tags, the maximized die stays a die of the roll (at its maximum), as v1's Deathrun kept it.
+          if (part.option && sides) part.maximized = [...part.maximized ?? [], sides];
           break;
         }
         offset += count;
@@ -3506,7 +3521,9 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         ?? rollSourceFor(c, ruleEffect ? `effect:${ruleEffect.id}` : `weapon:${weapon!.name}`) : undefined;
       const request: RollRequest = weapon ? {
         label: magicDamage() ? `${label} (magic)`.slice(0, 80) : otherworldly() ? `${label} (${damageType.value})`.slice(0, 80) : label,
-        ...(magicDamage() ? { source: ['damage', 'magicdamage', ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(weapon.profile ? [`weaponProfile:${weapon.profile}`] : []), ...(weapon.dieOverride ? [`damageDie:${weapon.dieOverride}`] : [])].join(',') } : {}),
+        ...(magicDamage() || damageOptionTags().length ? { source: ['damage', ...(magicDamage() || weapon.damageType === 'magic' ? ['magicdamage'] : []), ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(weapon.profile ? [`weaponProfile:${weapon.profile}`] : []), ...(weapon.dieOverride ? [`damageDie:${weapon.dieOverride}`] : []),
+          // Task H1: the tags of the selected v2 options whose source reads them (the weapon damage roll's tags are otherwise v1's).
+          ...damageOptionTags()].join(',') } : {}),
         ...(combos() > 0 || selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow || s.option.matchingDice) || v2Outgoing().some(s => s.matchingDice) || damagePool(c, weapon, pools)?.maximumOnes || weaponRules ? { damageRules: {
           ...(selected().some(s => s.option.matchingDice) || v2Outgoing().some(s => s.matchingDice) ? { matchingDice: true } : {}),
           ...(combos() > 0 ? { comboDie: comboDie(c) } : {}),

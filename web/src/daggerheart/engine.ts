@@ -944,6 +944,15 @@ export function derivedStats(c: CharacterSheet): DerivedStats {
   }));
 }
 
+/**
+ * The Proficiency without the sheet's floor of 1 (never below 0): base plus modifiers. A v2 damage option with `outgoingDamage
+ * minimumProficiency: 0` (task H1) scales by it; v1 Deathrun's `deathrunProficiency` adds one to it for the run's first roll.
+ */
+export function unflooredProficiency(c: CharacterSheet): number {
+  return Math.max(0, c.proficiency.on + withDerivedValues(c, () => statTotal(c, 'proficiency')));
+}
+
+/** v1 Deathrun (v1 sources only; a converted run uses the v2 rules of task H1). */
 export function deathrunProficiency(c: CharacterSheet, count: number): number {
   const run = c.effects.find(e => e.deathrun && e.deathrunRoll);
   if (run?.deathrunRemaining) return run.deathrunRemaining.length - 1;

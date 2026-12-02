@@ -1928,6 +1928,8 @@ class OnlineSessionServerTest {
             "anEffectAClaimAppliesReplacesTheSameCastersEffectAndKeepsAnotherCastersOne",
             "arcanaTouchedSwapRequiresFourActiveCardsAndSharesRestLimit",
             "assassinReactionsValidateRollKindsPayCostsAndPersistTheMark",
+            // Task H1: a v1-format Deathrun source keeps v1's host run until task M retires v1.
+            "boneValorDeathrunCommitsFirstDiceThenReusesAndRejectsStaleCounters", "deathrunWithBrawlersStrikeRemovesDiceFromEitherOriginalPool",
             "banishHostRollMatchesTheSharedParityFixture",
             "banishRollStoresHighestDieAndRejectsInactiveCardAndNonpositiveTrait",
             "blinkOutValidatesSuccessActiveCardAndHopeBeforeSpending",
@@ -3166,6 +3168,78 @@ class OnlineSessionServerTest {
         assertEquals("2d8+2d6", third.path("expression").asText());
         roll.put("ref", "mixed-stale");
         assertEquals(400, featureHttp(cookie, body).statusCode());
+    }
+
+    /**
+     * Task H1 end to end: an after-roll rule's repostRoll (v2 multi-target dice, Deathrun's continuation) makes the batch post
+     * the roll in chat again without the chosen dice. The new roll is the batch's own result (no host round trip before it),
+     * persisted with the claim on the original in one transaction, delivered to the roll's recipients, and a repeat on the same
+     * roll is rejected by the claim. The reused card is a differently named feature with other parameters (two dice, a label).
+     */
+    @Test
+    void repostRollPostsTheRollAgainWithoutTheChosenDiceInTheBatchTransaction() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("hero").name("Hero").ownerId(playerId()).build());
+        ObjectNode hero = communitySheet("Seaborne");
+        hero.putArray("loadout").add(claimsCard("Chain Lightning", "chain", MAPPER.readTree("""
+                {"rules":[{"id":"arc","label":"Arc to the next target","trigger":{"type":"roll","phase":"after","on":"damage","activation":"optional"},
+                  "presentation":{"noReport":true},
+                  "steps":[{"type":"repostRoll","where":{"expr":"die.kept"},"count":2,"prompt":"Remove two dice","label":"Chain Lightning arc",
+                    "consequence":"Arcs on with {result} damage.","as":"left"}]}]}""")));
+        store.saveSheet(campaign.getId(), "hero", hero.toString());
+        compendiumDir = null;
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            ws.sendText("""
+                    {"type":"roll","expression":"4d10+3","source":"damage","actorId":"hero","label":"Lightning damage",
+                    "contributions":[{"label":"Lightning","expression":"4d10"},{"label":"Bonus","expression":"3"}]}
+                    """, true).join();
+            JsonNode roll = inbox.next("roll");
+            java.util.function.Supplier<ObjectNode> batch = () -> {
+                ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "hero").put("rule", "arc")
+                        .put("label", "Arc to the next target");
+                request.putObject("source").put("key", "chain").put("name", "Chain Lightning");
+                request.putObject("sources").putObject("chain").putNull("expected").put("kind", "card").put("name", "Chain Lightning");
+                ObjectNode op = request.putArray("operations").addObject().put("type", "repostRoll").put("source", "chain")
+                        .put("from", "event-roll").put("label", "Chain Lightning arc").put("consequence", "Arcs on with {result} damage.");
+                op.putArray("dice").add(0).add(2);
+                request.putArray("reports");
+                ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+                reference.set("rolls", roll.path("rolls").deepCopy());
+                reference.set("total", roll.path("total").deepCopy());
+                return request;
+            };
+            var applied = automationBatchHttp(cookie, batch.get());
+            assertEquals(200, applied.statusCode(), applied.body());
+            JsonNode arc = inbox.next("roll");
+            int removed = roll.path("rolls").get(0).asInt() + roll.path("rolls").get(2).asInt();
+            assertEquals(roll.path("total").asInt() - removed, arc.path("total").asInt());
+            assertEquals("2d10+3", arc.path("expression").asText());
+            assertEquals(List.of(roll.path("rolls").get(1).asInt(), roll.path("rolls").get(3).asInt()),
+                    List.of(arc.path("rolls").get(0).asInt(), arc.path("rolls").get(1).asInt()));
+            assertEquals("Chain Lightning arc", arc.path("label").asText());
+            assertEquals("Arcs on with " + arc.path("total").asInt() + " damage.", arc.path("featureRoll").path("consequence").asText());
+            assertEquals("Chain Lightning", arc.path("featureRoll").path("name").asText());
+            assertEquals("damage", arc.path("source").asText());
+            assertEquals("hero", arc.path("actorId").asText());
+            assertTrue(arc.path("id").asLong() > roll.path("id").asLong());
+            assertEquals(arc.path("total"), savedRoll(arc).path("total"));
+            assertEquals("[\"hero:v2:chain:arc\"]", savedRoll(roll).path("featureUses").toString());
+            assertEquals(roll.path("total"), savedRoll(roll).path("total"));
+            // The claim keeps the same roll from being continued twice.
+            assertEquals(409, automationBatchHttp(cookie, batch.get()).statusCode());
+            // The reposted roll can be continued in turn, from its own faces.
+            ObjectNode next = batch.get();
+            ((ObjectNode) next.path("roll")).put("id", arc.path("id").asLong()).put("ts", arc.path("ts").asLong())
+                    .set("rolls", arc.path("rolls").deepCopy());
+            ((ObjectNode) next.path("roll")).set("total", arc.path("total").deepCopy());
+            ((com.fasterxml.jackson.databind.node.ArrayNode) next.path("operations").get(0).path("dice")).set(1, 1);
+            var last = automationBatchHttp(cookie, next);
+            assertEquals(400, last.statusCode(), "removing both remaining dice leaves the entry without dice: " + last.body());
+        } finally {
+            ws.abort();
+        }
     }
 
     @Test

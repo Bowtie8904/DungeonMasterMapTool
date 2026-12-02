@@ -129,7 +129,7 @@ function mapOperation(operation: Operation, options: BatchOptions, result: Compl
   }
   if (mapped.type === 'applyEffect' && mapped.params)
     mapped.params = mapActorHandles(mapped.params, options);
-  if (mapped.type === 'editDice' && mapped.from === 'event-roll') {
+  if ((mapped.type === 'editDice' || mapped.type === 'repostRoll') && mapped.from === 'event-roll') {
     // The run selected `event.roll.dice` entries; the host addresses the faces of the roll message.
     const positions = options.roll?.dice ?? [];
     mapped.dice = (Array.isArray(mapped.dice) ? mapped.dice : []).map(index => {
@@ -169,7 +169,8 @@ export function buildBatch(before: WorkflowState, result: Completed, options: Ba
   }
   if (result.operations.some(operation => operation.type === 'dualityDice' && operation.operation === 'repeat'))
     throw new Error('A repeated roll is posted by the roll owner after the commit; remove it from the batch operations.');
-  const posted = result.operations.some(isPostedRollChange);
+  // A repost (task H1) is made from the roll in chat too, so it names that roll like a change of it.
+  const posted = result.operations.some(operation => isPostedRollChange(operation) || operation.type === 'repostRoll');
   if (posted && !options.roll) throw new Error('Changes to a roll in chat need the roll they change.');
   const operations = result.operations.map(operation => mapOperation(operation, options, result));
   const batch: AutomationBatch = {
