@@ -29,7 +29,7 @@ import { sourceInstances } from './automation-state';
 import { characterFeatureGroups } from './feature-groups';
 import { isManualOverride, removeManualOverride, setManualStat } from './engine';
 import { weaponAttackBlocker, weaponDamageRules, weaponProfiles, weaponWithProfile } from './engine';
-import { rerollRequestFor } from './rollbuttons';
+import { rerollRequestFor, v2WeaponTag } from './rollbuttons';
 import { useConsumableUnit, withSelectedAmount } from './engine';
 import { resourceGroupRoom, summonCircles, summonEntities, summonLimits, summonProblem } from './engine';
 import { attachmentDef, attachItem, attachTargets, detachItem } from './attachments';
@@ -65,7 +65,7 @@ import type { RollData } from '../automation-v2/evaluate';
 import type { NestedRuns, PartyMember, RollRequest as V2RollRequest } from '../automation-v2/runtime';
 import type { RollGate } from '../automation-v2/interactions';
 import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
-  requestedRollTrait, requestedRollTags, v2RunAction, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
+  requestedRollTrait, requestedRollTags, v2DamageRule, v2RunAction, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
 export interface RollRequest {
@@ -85,6 +85,8 @@ export interface RollRequest {
   rollSource?: RollSource;
   /** A line the host shows on the roll's card under the source's name; `{result}` becomes the total (automation v2, G2c). */
   consequence?: string;
+  /** Chat recipient (a player ID or `dm`); absent posts to everyone. */
+  toId?: string;
   /** Hints echoed by the host so the roller's chat card can offer Damage and reroll buttons. */
   ref?: string;
   actorId?: string;
@@ -107,7 +109,7 @@ export class SheetBus {
     if (this.sent.size > 60) this.sent.delete(this.sent.keys().next().value!);
   }
   /** Opens the damage dialog for an equipped weapon; set by the rendered sheet. */
-  damage?: (weapon: string, critical?: boolean, attackFear?: number, proficiencyBonus?: number, linkedBonus?: number, action?: WeaponDamageAction, outcome?: 'hope' | 'fear' | 'critical', attack?: { profile?: string; damageDie?: number }, linkedSource?: RollSource) => boolean;
+  damage?: (weapon: string, critical?: boolean, attackFear?: number, proficiencyBonus?: number, linkedBonus?: number, action?: WeaponDamageAction, outcome?: 'hope' | 'fear' | 'critical', attack?: { profile?: string; damageDie?: number; v2Weapon?: { source: string; rule: string } }, linkedSource?: RollSource) => boolean;
   /** Opens the damage dialog for a spell; onSent runs once the roll was sent. */
   spellDamage?: (label: string, spec: NonNullable<ActionDef['damage']>, critical: boolean, onSent: () => void, rollSource?: RollSource, pendingAction?: PendingAction) => boolean;
   subscribe(fn: (save?: boolean) => void): void { this.listeners.push(fn); }
@@ -675,7 +677,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       const after = () => { sent = true; };
       // The dialog closes before it reports a sent roll, so settle once that report had its turn.
       // A v2 half-Proficiency roll is an ordinary damage roll (no host-side Glancing Blow resolution), so the host context is left out.
-      const halfProficiency: WeaponDamageAction = { submit: async ({ weaponDamage: _context, ...roll }) => await opts.onRoll(roll) };
+      const halfProficiency: WeaponDamageAction = { submit: async ({ weaponDamage: _context, ...roll }) =>
+        await opts.onRoll({ ...roll, ...request.recipient !== undefined && { toId: request.recipient } }) };
       if (equipped) openWeaponDamage(equipped, request.critical === true, ['damage'], after, undefined, undefined, request.attackFear, 0, 0,
         request.halfProficiency ? halfProficiency : undefined, undefined, undefined, hooks);
       else openWeaponDamage(featureWeapon(sourceLabel ?? rollSource?.name ?? 'Damage', spec), request.critical === true,
@@ -736,6 +739,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const weapon = request.weapon !== undefined && request.origin
       ? v2FeatureWeapon(request.origin.source, request.weapon, sourceName ?? requestedBy?.name ?? title) : undefined;
     if (request.weapon !== undefined && !weapon) return Promise.reject(new Error('The damage of this attack is no longer available.'));
+    // The roll names the damage rule by source instance key, so its chat Damage button runs exactly that rule (G2c).
+    if (weapon && request.origin && request.weapon !== undefined) targets.push(v2WeaponTag(request.origin.source, request.weapon));
     const v2 = v2Roll({ ...(weapon && { weapon }), ...(requestedBy && { rollSource: requestedBy }) }, tags => tags, nested);
     const bonus = rollBonus(c, targets, weapon, false, v2.rollInput(targets));
     return new Promise(resolve => {
@@ -865,21 +870,25 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (w) openWeaponDamage(w, critical, ['damage'], undefined, undefined, undefined, attackFear, proficiencyBonus, linkedBonus, action, outcome, linkedSource);
     else {
       if (action) return false;
-      // A v2 source's attack carries the feature weapon of one of its damage rules (G2c, `requestRoll.weapon`), named after the
-      // source: the chat Damage button runs that rule as the attack's damage, with its critical and Fear die.
-      const instances = sourceInstances(c);
-      for (const source of sheetSources(c).sources) {
-        if (instances.find(instance => instance.key === source.key)?.name !== name) continue;
-        const ruleId = source.automation.rules.flatMap(rule => rule.steps)
-          .find((step): step is Extract<typeof step, { type: 'requestRoll' }> => step.type === 'requestRoll' && step.weapon !== undefined)?.weapon;
-        if (ruleId === undefined) continue;
-        void v2RunAction(c, v2Options, { sourceKey: source.key, ruleId, changed: name, rowLabel: name,
+      // A v2 source's attack carries the feature weapon of one of its damage rules (G2c, `requestRoll.weapon`): the chat Damage
+      // button runs that rule as the attack's damage, with its critical and Fear die. The roll names the rule by source key; a roll
+      // without that tag is resolved by the weapon's name after every v1 source of that name.
+      const runV2 = (found: { sourceKey: string; ruleId: string }) => {
+        void v2RunAction(c, v2Options, { ...found, changed: name, rowLabel: name,
           damage: { critical: critical === true, ...attackFear !== undefined && { attackFear } } })
           .then(message => { if (message) void noticeDialog(message, name); }, (error: Error) => { void noticeDialog(error.message, name); });
         return true;
+      };
+      if (attack?.v2Weapon) {
+        const found = v2DamageRule(c, name, attack.v2Weapon);
+        return found ? runV2(found) : false;
       }
       const feature = [...activeFeatures(c), ...c.heritage].find((f) => f.name === name);
       const featureAction = feature?.automation?.actions?.find((a) => a.damage);
+      const v1Named = !!featureAction || c.effects.some(e => (e.source === name || e.source?.startsWith(`${name} - `)) && e.actions?.some(a => a.damage))
+        || c.inventory.some(i => !i.custom && i.name === name && i.qty > 0 && i.type !== 'consumable' && i.automation?.actions?.some(a => a.damage));
+      const byName = v1Named ? undefined : v2DamageRule(c, name);
+      if (byName) return runV2(byName);
       if (!feature || !featureAction) {
         // Thrown consumables leave a pending-damage effect; reusable gear (Ice Gloves) keeps its own Damage action.
         const pending = c.effects.find(e => (e.source === name || e.source?.startsWith(`${name} - `)) && e.actions?.some(a => a.damage));

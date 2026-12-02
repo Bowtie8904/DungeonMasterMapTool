@@ -139,7 +139,9 @@ export interface ChatRollRequest { label: string; count: number; sides?: number;
  */
 export interface DamageRequest { dice?: { count: number; sides: number; bonus?: number }; damageType?: 'physical' | 'magic'; fixed?: boolean;
   extraDice?: number; spellcastCount?: boolean; origin: { source: string; rule?: string };
-  critical?: boolean; spell?: boolean; weapon?: string; halfProficiency?: boolean; attackFear?: number }
+  critical?: boolean; spell?: boolean; weapon?: string; halfProficiency?: boolean; attackFear?: number;
+  /** Set by the roll owner, never by a rule: the chat recipient of the attack whose weapon damage this is (whispered stays private). */
+  recipient?: string }
 export interface RollRequest { trait?: string; attack: boolean; reaction: boolean; difficulty?: number;
   origin?: { source: string; rule?: string; action?: string };
   /** The ID of the source's action rule whose `requestDamage` is the roll's weapon (task G2c). */

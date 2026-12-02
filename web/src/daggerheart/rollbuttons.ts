@@ -171,11 +171,24 @@ function openHopeAmount(t: AvailableRollTrigger, c: CharacterSheet, submit: (amo
 }
 
 /** Attack-linked damage changes carried by source tags (Versatile profile, Devastating d20). */
-export function attackDamageContext(m: Pick<RollMessage, 'source'>): { profile?: string; damageDie?: number } | undefined {
+export function attackDamageContext(m: Pick<RollMessage, 'source'>): { profile?: string; damageDie?: number; v2Weapon?: { source: string; rule: string } } | undefined {
   const tags = m.source?.split(',') ?? [];
   const profile = tags.find(tag => tag.startsWith('weaponProfile:'))?.slice('weaponProfile:'.length);
   const die = Number(tags.find(tag => /^damageDie:\d+$/.test(tag))?.split(':')[1] ?? 0);
-  return profile || die ? { ...(profile ? { profile } : {}), ...(die ? { damageDie: die } : {}) } : undefined;
+  const v2Weapon = parseV2WeaponTag(tags);
+  return profile || die || v2Weapon ? { ...(profile ? { profile } : {}), ...(die ? { damageDie: die } : {}), ...v2Weapon && { v2Weapon } } : undefined;
+}
+
+/** The roll tag naming the v2 damage rule (`requestRoll.weapon`) a requested attack carries as its weapon, by source instance key (G2c). */
+export function v2WeaponTag(source: string, rule: string): string {
+  return `v2weapon:${source}:${rule}`;
+}
+
+function parseV2WeaponTag(tags: readonly string[]): { source: string; rule: string } | undefined {
+  const tag = tags.find(item => item.startsWith('v2weapon:'));
+  const body = tag?.slice('v2weapon:'.length) ?? '';
+  const split = body.lastIndexOf(':');
+  return split > 0 && split < body.length - 1 ? { source: body.slice(0, split), rule: body.slice(split + 1) } : undefined;
 }
 
 /**

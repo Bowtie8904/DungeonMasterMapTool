@@ -6,16 +6,20 @@
 // Tongue), Glancing Blow's half-Proficiency weapon damage, Mutual Suffering's deferred use and the heal amount of Siphon Essence.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { CANCELLED, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type RollRequest } from '../automation-v2/runtime';
 import type { Automation as V2Automation, Category, Rule } from '../automation-v2/schema';
+import type { V2CommitRequest } from '../automation-v2/surfaces';
+import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { actionBlocker, derivedStats, traitTotal, usesLeft, type Automation } from './engine';
-import { postedRoll } from './v2-sheet';
+import { attackDamageContext, v2WeaponTag } from './rollbuttons';
+import { postedRoll, v2DamageRule } from './v2-sheet';
+import { renderSheetView, SheetBus, type RollRequest as SheetRollRequest } from './view';
 
 const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
 type Entry = { id: string; name: string; domain?: string; text?: string; automation?: Automation; features?: { name: string; automation?: Automation }[] };
@@ -215,7 +219,112 @@ describe('G2c attack damage and Glancing Blow', () => {
   });
 });
 
+const backdrop = (body: FakeElement) => body.querySelector('div.dh-rolldlg-backdrop');
+
+describe('G2c chat damage on the rendered sheet', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('the attack names its v2 damage rule by source key, so a v1 source of the same name is never run instead', async () => {
+    const tongue = entry('ancestries.json', 'ribbet').features!.find(feature => feature.name === 'Long Tongue')!;
+    const v2 = convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'items', entries: [{ id: 'tongue', name: 'Long Tongue',
+      automation: { actions: [tongue.automation!.actions![0], { ...tongue.automation!.actions![1], damage: { dice: 'd4', type: 'physical' } }] } }] })
+      .entries[0].automation as unknown as Automation;
+    for (const tagged of [true, false]) {
+      const { body } = installFakeDom();
+      const c = sheet();
+      // A v1 heritage feature and a v2 item, both named "Long Tongue": the v1 one rolls d12, the v2 one d4.
+      c.heritage = [{ source: 'Ancestry', name: 'Long Tongue', text: '', automation: tongue.automation }] as CharacterSheet['heritage'];
+      c.inventory = [{ name: 'Long Tongue', qty: 1, type: 'gear', automation: v2 } as CharacterSheet['inventory'][number]];
+      expect(syncAutomationState(c)).toBeUndefined();
+      const item = sheetSources(c).sources[0];
+      const tag = v2WeaponTag(item.key, 'action-damage');
+      expect(attackDamageContext({ source: `attack,${tag}` })).toEqual({ v2Weapon: { source: item.key, rule: 'action-damage' } });
+      const rolls: SheetRollRequest[] = [];
+      const bus = new SheetBus();
+      renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onV2Commit: async () => true });
+      await settle();
+      expect(bus.damage!('Long Tongue', false, 4, 0, undefined, undefined, 'fear', tagged ? attackDamageContext({ source: `attack,${tag}` }) : undefined)).toBe(true);
+      await settle();
+      await backdrop(body)!.buttons('Roll to chat')[0].click();
+      await settle();
+      // Tagged: exactly the v2 item's rule (d4); an untagged roll keeps v1's lookup, which finds the v1 feature (d12) first.
+      expect(rolls[0].expression).toMatch(tagged ? /d4/ : /d12/);
+    }
+    // Two v2 sources of one name: the key picks the second, the name alone the first.
+    const c = sheet();
+    c.inventory = [{ name: 'Long Tongue', qty: 1, type: 'gear', automation: v2 }, { name: 'Long Tongue', qty: 1, type: 'gear', automation: structuredClone(v2), note: 'x' }] as CharacterSheet['inventory'];
+    expect(syncAutomationState(c)).toBeUndefined();
+    const [first, second] = sheetSources(c).sources;
+    expect(v2DamageRule(c, 'Long Tongue', { source: second.key, rule: 'action-damage' })).toEqual({ sourceKey: second.key, ruleId: 'action-damage' });
+    expect(v2DamageRule(c, 'Long Tongue')).toEqual({ sourceKey: first.key, ruleId: 'action-damage' });
+    expect(v2DamageRule(c, 'Long Tongue', { source: second.key, rule: 'action-use' })).toBeUndefined();
+  });
+
+  it('Glancing Blow damage goes to the attack\'s recipient, as v1\'s host posted it, and pays a Stress after the send', async () => {
+    const card = convertEntry('domain-cards.json', 'glancing-blow', 'domain-cards');
+    for (const toId of ['dm', undefined]) {
+      const { body } = installFakeDom();
+      const c = sheet();
+      c.activeWeapons = [{ name: 'Longsword', slot: 'Primary', trait: 'Agility', range: 'Melee', damage: 'd10+3', damageType: 'phys', hands: 2, tier: 1 }] as CharacterSheet['activeWeapons'];
+      loadout(c, card);
+      expect(syncAutomationState(c)).toBeUndefined();
+      const rolls: SheetRollRequest[] = [];
+      const commit = vi.fn(async (_request: V2CommitRequest) => true);
+      const bus = new SheetBus();
+      renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onV2Commit: commit, actorId: 'hero' });
+      await settle();
+      const attack = message({ label: 'Longsword', source: 'attack,trait:Agility,action', weapon: 'Longsword', rolls: [3, 9], total: 14, difficulty: 15,
+        ...toId && { toId } });
+      const [action] = await bus.v2RollActions!(attack);
+      // The run waits in the damage dialog, so the click settles only after the send.
+      const clicked = (action.element as unknown as FakeElement).buttons()[0].click();
+      await settle();
+      expect(commit).not.toHaveBeenCalled();
+      await backdrop(body)!.buttons('Roll to chat')[0].click();
+      await settle();
+      await clicked;
+      expect(rolls).toHaveLength(1);
+      expect(rolls[0].toId).toBe(toId);
+      expect(rolls[0].weapon).toBe('Longsword');
+      expect(rolls[0]).not.toHaveProperty('weaponDamage');
+      expect(commit).toHaveBeenCalledTimes(1);
+      expect(commit.mock.calls[0][0]).toMatchObject({ rollSent: true, reports: [], runs: [{ result: { operations: [{ type: 'spend', amount: 1 }] } }] });
+    }
+  });
+});
+
 describe('G2c spellcast success steps', () => {
+  /** v1's host (OnlineSessionServer.applyDomainSuccess): a Spellcast action roll of the card, not a reaction, succeeds when its Hope and
+   * Fear dice match or its total reaches the card's spellcastDifficulty. */
+  const v1Applies = (m: RollMessage, difficulty: number) => {
+    const tags = m.source!.split(',');
+    const [hope, fear] = m.rolls as number[];
+    return m.kind === 'duality' && tags.includes('spellcast') && !tags.includes('reaction') && (hope === fear || m.total >= difficulty);
+  };
+
+  it('runs the success steps exactly on the rolls v1\'s host applied them to', async () => {
+    const catalog = convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards', entries: [{ id: 'gift', name: 'Gift', domain: 'Arcana',
+      automation: { spellcastDifficulty: 13, spellcastSuccessSteps: [{ op: 'gain', resource: 'hope', amount: 1 }] } }] });
+    const card = catalog.entries[0] as unknown as Entry;
+    const rolls = [
+      message({ rolls: [9, 4], total: 15, source: 'card:Gift,spellcast,action,trait:Instinct' }),
+      message({ rolls: [5, 4], total: 11, source: 'card:Gift,spellcast,action,trait:Instinct' }),
+      message({ rolls: [2, 2], total: 6, source: 'card:Gift,spellcast,action,trait:Instinct' }),
+      message({ rolls: [9, 4], total: 15, source: 'card:Gift,spellcast,reaction,trait:Instinct' }),
+      message({ rolls: [8, 5], total: 13, source: 'card:Gift,spellcast,action,trait:Instinct' }),
+    ];
+    for (const m of rolls) {
+      const c = sheet();
+      c.hope.on = 2;
+      loadout(c, card);
+      const { result } = await run(c, 'spellcast-success', m);
+      const applied = result.status === 'completed';
+      expect(applied, JSON.stringify(m.rolls) + m.source).toBe(v1Applies(m, 13));
+      if (applied) expect(result.state.actors[sheetContext(c, {}).actor].tracks.hope.current).toBe(3);
+      else expect(result.status).toBe('skipped');
+    }
+  });
+
   it('converts Automation.spellcastSuccessSteps to an automatic after-roll rule of the card on its own successful Spellcast roll', () => {
     const automation = convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards', entries: [{ id: 'gift', name: 'Gift',
       automation: { spellcastDifficulty: 13, spellcastSuccessSteps: [{ op: 'gain', resource: 'hope', amount: 1 }] } }] }).entries[0].automation as V2Automation;

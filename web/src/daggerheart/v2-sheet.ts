@@ -268,6 +268,30 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
   return { element: row, ready: refresh() };
 }
 
+/**
+ * The v2 damage rule a requested attack carried as its weapon (task G2c, `requestRoll.weapon`). With `weapon` (the roll's
+ * `v2weapon:` tag) it is exactly that source instance's rule, if it still has it; without (a roll made before the tag existed) it
+ * is the first v2 source named like the weapon whose requested roll names a damage rule.
+ */
+export function v2DamageRule(c: CharacterSheet, name: string, weapon?: { source: string; rule: string }): { sourceKey: string; ruleId: string } | undefined {
+  const sources = sheetSources(c).sources;
+  const names = (rule: Rule) => rule.steps.some(step => step.type === 'requestRoll' && step.weapon !== undefined);
+  if (weapon) {
+    const source = sources.find(item => item.key === weapon.source);
+    const damage = source?.automation.rules.find(rule => rule.id === weapon.rule);
+    return source && damage && source.automation.rules.some(rule => rule.steps.some(step => step.type === 'requestRoll' && step.weapon === weapon.rule))
+      ? { sourceKey: source.key, ruleId: weapon.rule } : undefined;
+  }
+  const instances = sourceInstances(c);
+  for (const source of sources) {
+    if (instances.find(instance => instance.key === source.key)?.name !== name) continue;
+    const ruleId = source.automation.rules.filter(names).flatMap(rule => rule.steps)
+      .find((step): step is Extract<Step, { type: 'requestRoll' }> => step.type === 'requestRoll' && step.weapon !== undefined)?.weapon;
+    if (ruleId !== undefined) return { sourceKey: source.key, ruleId };
+  }
+  return undefined;
+}
+
 /** A sheet action of a v2 source to run (`v2RunAction`). */
 export interface V2ActionRun {
   sourceKey: string;
@@ -1227,7 +1251,9 @@ function afterRollRolls(c: CharacterSheet, opts: V2SheetOptions, posted: PostedR
       posts.posted = true;
       resolve(true);
     };
-    Promise.resolve(provided.requestDamage!(request, nested)).then(answer => { if (!sent) resolve(answer); },
+    // The weapon damage of an attack goes to the attack's recipient, as v1's host posted Glancing Blow damage (putRecipient).
+    const recipient = request.weapon !== undefined && posted.message.toId ? { recipient: posted.message.toId } : {};
+    Promise.resolve(provided.requestDamage!({ ...request, ...recipient }, nested)).then(answer => { if (!sent) resolve(answer); },
       error => { if (!sent) reject(error); });
   }) } };
   const commit = (inner: V2Commit): V2Commit => async request => {
