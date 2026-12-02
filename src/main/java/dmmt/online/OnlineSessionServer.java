@@ -551,8 +551,15 @@ public final class OnlineSessionServer {
      * catalog copy. Two differing v1 copies are left as they are (pre-R2 behaviour: v1 totals do not change), and custom
      * inventory rows keep their own automation.
      */
-    private void preferCatalogCopies(ObjectNode sheet) {
-        preferCatalogCopies(sheet, (key, name) -> catalogAutomation(key, name, null));
+    /** {@code snapshot}: the hydration's one catalog snapshot (outside a sheet operation each catalogs() call reads every file). */
+    private static void preferCatalogCopies(ObjectNode sheet, HostCatalog.Snapshot snapshot) {
+        preferCatalogCopies(sheet, (key, name) -> {
+            try {
+                return snapshot.automation(key, name, null);
+            } catch (IOException e) {
+                throw new IllegalArgumentException(catalogError(e));
+            }
+        });
     }
 
     /** {@link #preferCatalogCopies(ObjectNode)} with the catalog lookup ({@code (usage key, name) -> copy or null}) supplied. */
@@ -580,8 +587,9 @@ public final class OnlineSessionServer {
             SheetReferences.resolve(sheet, List.of());
             return;
         }
-        catalogs().refresh(sheet, previous);
-        preferCatalogCopies(sheet);
+        HostCatalog.Snapshot snapshot = catalogs();
+        snapshot.refresh(sheet, previous);
+        preferCatalogCopies(sheet, snapshot);
         for (String location : List.of("loadout", "vault"))
             for (JsonNode node : sheet.path(location)) {
                 if (!(node instanceof ObjectNode card) || !"Copycat".equals(card.path("name").asText())
@@ -2042,16 +2050,31 @@ public final class OnlineSessionServer {
         }
     }
 
-    /**
-     * The sheet's v1 death-move sources. Task R2 (P4 carried item 3): each source is resolved through the P4 accessor by its
-     * usage key, so the catalog copy wins whatever the versions (a catalog v2 copy beside a stored v1 copy, or the reverse,
-     * reads the catalog's), and a name the catalog does not index reads the stored copy. {@code deathMove} is not converted
-     * (task L2), so only a v1 source can define one.
-     */
     private List<DeathMoves.Source> deathSources(ObjectNode sheet) throws IOException {
-        List<DeathMoves.Source> sources = new ArrayList<>();
         java.nio.file.Path directory = host.compendiumDirectory();
-        if (directory != null) catalogs().requireReadable();
+        HostCatalog.Snapshot catalogs = directory == null ? null : catalogs();
+        if (catalogs != null) catalogs.requireReadable();
+        List<DeathMoves.Source> sources = deathSources(sheet, catalogs == null ? null : catalogs::automation);
+        JsonNode copycat = CopycatCards.activeCard(sheet, "Copycat");
+        if (copycat != null && copycat.path("borrowedCard").isObject()) {
+            String name = copycat.path("borrowedCard").path("card").path("name").asText();
+            String key = "card:Copycat/" + name;
+            JsonNode borrowed = storedV1(featureSource(sheet, key).path("automation"));
+            if (borrowed.path("deathMove").isObject())
+                sources.add(new DeathMoves.Source(key, name, borrowed, copycat));
+        }
+        return sources;
+    }
+
+    /**
+     * The sheet's death-move sources other than Copycat's borrowed card, read as before R2 (P4 carried item 3): with a
+     * compendium folder only the catalog copy counts, found by name in file order ({@code catalogByName}, null without a
+     * folder, when the stored copy is read), so a hand-added row's stored {@code deathMove} does not count. The copy is read
+     * through the P4 accessor: {@code deathMove} is not converted (task L2), so a v2 copy, which wins over a stored v1 copy
+     * as any catalog copy does, defines no death move.
+     */
+    static List<DeathMoves.Source> deathSources(JsonNode sheet, java.util.function.Function<String, JsonNode> catalogByName) {
+        List<DeathMoves.Source> sources = new ArrayList<>();
         for (String field : List.of("features", "heritage", "loadout", "activeArmor", "inventory")) {
             JsonNode values = sheet.path(field);
             Iterable<JsonNode> entries = values.isArray() ? values : values.isObject() ? List.of(values) : List.of();
@@ -2060,18 +2083,10 @@ public final class OnlineSessionServer {
                 String name = entry.path("name").asText();
                 String kind = "loadout".equals(field) ? "card" : "activeArmor".equals(field) ? "armor"
                         : "inventory".equals(field) ? "item" : "feat";
-                JsonNode automation = v1Automation(kind + ":" + name, name, entry.path("automation"));
+                JsonNode automation = storedV1(catalogByName == null ? entry.path("automation") : catalogByName.apply(name));
                 if (automation.path("deathMove").isObject())
                     sources.add(new DeathMoves.Source(kind + ":" + name, name, automation, entry));
             }
-        }
-        JsonNode copycat = CopycatCards.activeCard(sheet, "Copycat");
-        if (copycat != null && copycat.path("borrowedCard").isObject()) {
-            String name = copycat.path("borrowedCard").path("card").path("name").asText();
-            String key = "card:Copycat/" + name;
-            JsonNode borrowed = storedV1(featureSource(sheet, key).path("automation"));
-            if (borrowed.path("deathMove").isObject())
-                sources.add(new DeathMoves.Source(key, name, borrowed, copycat));
         }
         return sources;
     }
@@ -5186,9 +5201,13 @@ public final class OnlineSessionServer {
         try {
             return catalogs().automation(key, name, fallback);
         } catch (IOException e) {
-            throw new IllegalArgumentException("The host's Daggerheart catalogs cannot be read, so the rules of " + name
-                    + " are unavailable: " + e.getMessage());
+            throw new IllegalArgumentException(catalogError(e));
         }
+    }
+
+    /** The request error of a Daggerheart catalog file that cannot be read (task R2). */
+    private static String catalogError(IOException error) {
+        return "A Daggerheart catalog file on the host cannot be read, so catalog rules are unavailable. " + error.getMessage();
     }
 
     /** The P4 accessor for an action-scope read of a source identified by its usage key and name (task R2). */
@@ -7960,7 +7979,8 @@ public final class OnlineSessionServer {
             String stored = roller == null || !client.playerId.equals(roller.getOwnerId()) ? null
                     : store.loadSheet(campaign.getId(), roller.getId());
             if (stored != null) out.set("rollIdentity", RollIdentity.derive(hydrateSheet(roller.getId(), stored), out, CharacterSheetRules.disabledActors(campaign), campaign.getFear()));
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
+            // An unreadable catalog file fails hydration with IllegalArgumentException (task R2); the roll is not posted.
             sendTo(client.ctx, error("Could not read the character sheet for this roll: " + e.getMessage()));
             return;
         }

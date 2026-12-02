@@ -89,6 +89,22 @@ class R2CatalogCopiesTest {
     }
 
     @Test
+    void deathSourcesKeepThePreR2CatalogOnlyRule() {
+        ObjectNode sheet = json("""
+                {"features":[{"name":"Hand Added","automation":{"deathMove":{"kind":"bonus","bonus":1}}},
+                             {"name":"Migrated","automation":{"deathMove":{"kind":"bonus","bonus":1}}},
+                             {"name":"Catalog Only","automation":{}}]}""");
+        Map<String, JsonNode> catalog = Map.<String, JsonNode>of("Migrated", json(V2), "Catalog Only", json("{\"deathMove\":{\"kind\":\"bonus\",\"bonus\":2}}"));
+        // With a compendium folder only the catalog copy counts, by name: a hand-added row's stored deathMove does not, a
+        // catalog v2 copy (no deathMove: not converted) wins over the stored v1 copy.
+        List<String> names = OnlineSessionServer.deathSources(sheet, catalog::get).stream().map(DeathMoves.Source::name).toList();
+        assertEquals(List.of("Catalog Only"), names);
+        // Without a folder the stored copies are read.
+        assertEquals(List.of("Hand Added", "Migrated"),
+                OnlineSessionServer.deathSources(sheet, null).stream().map(DeathMoves.Source::name).toList());
+    }
+
+    @Test
     void totalsAndActionsReadTheSameCatalogCopyAfterHydration() {
         // A feature migrated to v2 in the catalog: before hydration the stored v1 copy would give +1 Proficiency to totals
         // while actions read the catalog's v2 copy (+2); after it both read the catalog copy.

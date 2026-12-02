@@ -79,7 +79,13 @@ class HostCatalogTest {
         // Task R2 (P4 item 1): an unreadable catalog fails the lookup instead of falling back to the stored copy.
         IOException unreadable = assertThrows(IOException.class, () -> broken.automation("item:Torch", "Torch", MAPPER.nullNode()));
         assertTrue(unreadable.getMessage().startsWith("items.json is not valid JSON"), unreadable.getMessage());
-        assertThrows(IOException.class, () -> broken.automation("Torch"));
+        // An unreadable file that is not a category catalog (notes.json) keeps the pre-R2 rule: the stored copy is used.
+        Files.writeString(file, items().toString());
+        Files.writeString(directory.resolve("notes.json"), "{broken");
+        assertTrue(cache.snapshot(directory).automation("item:Lantern", "Lantern", MAPPER.nullNode()).isNull());
+        assertEquals("old", cache.snapshot(directory).automation("item:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
+        Files.delete(directory.resolve("notes.json"));
+        Files.writeString(file, "{broken");
         IOException error = assertThrows(IOException.class, () -> broken.refresh(MAPPER.createObjectNode()));
         assertTrue(error.getMessage().startsWith("items.json is not valid JSON at line 1, column "), error.getMessage());
         assertTrue(error.getMessage().endsWith("Fix the file, then reload."), error.getMessage());

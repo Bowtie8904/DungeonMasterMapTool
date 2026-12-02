@@ -101,17 +101,19 @@ class HostWeaponRulesTest {
     }
 
     @Test
-    void aV2WeaponThatCannotRunFailsVisibly() {
+    void aV2WeaponThatCannotRunContributesNothingAsInTheBrowser() {
+        // No instance ID yet: no reload check and no profiles, so the attack proceeds (collectPassive drops the source).
         ObjectNode sheet = sheet(V2, false);
         JsonNode weapon = sheet.path("activeWeapons").get(0);
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-                () -> HostWeaponRules.reloading(SourceAutomation.of(weapon.get("automation")), weapon, fold(sheet)));
-        assertTrue(error.getMessage().startsWith("Crossbow: This v2 source has no instance ID yet"), error.getMessage());
-        // A catalog v2 copy beside a stale stored v1 copy asks for a reload instead of reading the stale copy.
+        assertNull(HostWeaponRules.reloading(SourceAutomation.of(weapon.get("automation")), weapon, fold(sheet)));
+        assertEquals(List.of(), HostWeaponRules.profiles(SourceAutomation.of(weapon.get("automation")), weapon, fold(sheet)));
+        // A catalog v2 copy beside a stale stored v1 copy reads neither copy's rule.
         ObjectNode stale = sheet(V1, true);
         JsonNode staleWeapon = stale.path("activeWeapons").get(0);
-        error = assertThrows(IllegalArgumentException.class,
-                () -> HostWeaponRules.reloading(SourceAutomation.resolve(json(V2), staleWeapon.get("automation")), staleWeapon, fold(stale)));
-        assertTrue(error.getMessage().contains("Reload the sheet"), error.getMessage());
+        assertNull(HostWeaponRules.reloading(SourceAutomation.resolve(json(V2), staleWeapon.get("automation")), staleWeapon, fold(stale)));
+        // An invalid v2 weapon is dropped too.
+        ObjectNode invalid = sheet("{\"rules\":[{\"id\":\"r\",\"trigger\":{\"type\":\"passive\"},\"steps\":[{\"type\":\"reloading\",\"dice\":\"1d6\",\"fail\":1}]}]}", true);
+        JsonNode invalidWeapon = invalid.path("activeWeapons").get(0);
+        assertNull(HostWeaponRules.reloading(SourceAutomation.of(invalidWeapon.get("automation")), invalidWeapon, fold(invalid)));
     }
 }

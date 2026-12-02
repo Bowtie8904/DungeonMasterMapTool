@@ -183,10 +183,11 @@ final class HostCatalog {
         /**
          * The catalog copy of a source's automation by its usage key and name (the action-scope read of
          * {@code SourceAutomation.resolve}), or {@code fallback} when no catalog indexes the name. Task R2 (P4 carried
-         * item 1): a catalog file that cannot be read fails the lookup instead of silently falling back to the stored
-         * copy, since the unreadable file may hold a newer (v2) copy of the source.
+         * item 1): a category catalog file (one {@link #refresh} reads, {@code CatalogFiles.CATEGORIES}) that cannot be read
+         * fails the lookup instead of silently falling back to the stored copy, since it may hold a newer (v2) copy of the
+         * source. Any other unreadable {@code *.json} file in the folder keeps the pre-R2 rule (the stored copy is used).
          *
-         * @throws IOException naming the unreadable catalog file
+         * @throws IOException naming the unreadable category catalog file
          */
         JsonNode automation(String key, String name, JsonNode fallback) throws IOException {
             if (key.startsWith("card:Copycat/") || name.isBlank()) return fallback;
@@ -198,7 +199,10 @@ final class HostCatalog {
             if (ordered.remove(preferred)) ordered.addFirst(preferred);
             for (String category : ordered) {
                 Document document = documents.get(category);
-                document.readable();
+                if (document.error != null) {
+                    if (CatalogFiles.CATEGORIES.contains(category.substring(0, category.length() - 5))) document.readable();
+                    return fallback;
+                }
                 if (key.startsWith("card:") && key.contains("/") && category.equals(preferred)) {
                     JsonNode spell = document.spells.get(key.substring(5));
                     if (spell != null) return spell.deepCopy();
@@ -213,10 +217,9 @@ final class HostCatalog {
             for (Document document : documents.values()) document.readable();
         }
 
-        /** The first catalog copy of {@code name} in file order; fails when a catalog file cannot be read. */
-        JsonNode automation(String name) throws IOException {
+        /** The first catalog copy of {@code name} in file order (callers check {@link #requireReadable} first). */
+        JsonNode automation(String name) {
             for (Document document : documents.values()) {
-                document.readable();
                 JsonNode automation = document.automation.get(name);
                 if (automation != null) return automation.deepCopy();
             }

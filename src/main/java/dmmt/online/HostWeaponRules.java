@@ -61,7 +61,9 @@ final class HostWeaponRules {
             return out;
         }
         if (!automation.isV2()) return out;
-        for (SourceAutomation.Step step : automation.v2("weapons", name).steps("roll", "outgoingDamage"))
+        SourceAutomation.Validation validation = automation.validate("weapons", name);
+        if (!validation.valid()) return out; // an invalid v2 weapon declares nothing, as in the browser
+        for (SourceAutomation.Step step : validation.automation().steps("roll", "outgoingDamage"))
             if (step.node().has("damageDie")) out.add(step.node().path("damageDie").asText());
         return out;
     }
@@ -92,14 +94,13 @@ final class HostWeaponRules {
     private static List<PassiveStatFold.PassiveOperation> weaponOperations(SourceAutomation automation, JsonNode weapon,
                                                                              PassiveStatFold fold, String type) {
         if (!automation.isV2()) return List.of();
-        String name = weapon.path("name").asText("weapon");
-        // Validates the v2 copy the host resolved (an invalid source fails visibly), then reads the sheet row's runnable source.
-        automation.v2("weapons", name);
+        // As collectPassive in the browser, a weapon whose v2 source cannot run (invalid, no instance ID yet, a stale stored
+        // copy beside a v2 catalog copy) contributes nothing: the attack proceeds without its reload check or profiles.
         JsonNode stored = weapon.get("automation");
-        if (!SourceAutomation.of(stored).isV2())
-            throw new IllegalArgumentException(name + " uses automation v2 in the catalog, but the saved sheet has an older copy. Reload the sheet.");
-        fold.requireRunnable(stored, name);
+        if (!automation.validate("weapons", weapon.path("name").asText("weapon")).valid() || !SourceAutomation.of(stored).isV2())
+            return List.of();
         String key = fold.sourceKey(stored);
+        if (key == null) return List.of();
         return fold.passiveOperations(type, (source, kind) -> source.equals(key));
     }
 

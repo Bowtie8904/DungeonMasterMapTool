@@ -1312,8 +1312,10 @@ this way, and R2 ports A2's fields.
 The catalog index keeps v2 blocks (P1), so a source migrated to v2 in the catalog wins over a stale v1 copy on the
 sheet. Pass `catalogAutomation(key, name, null)` as `catalogCopy`: with a `null` fallback it returns null exactly
 when the stored copy is used (no compendium folder, a Copycat key, or a name the catalog does not index), and `resolve`
-then reads the stored copy. Since R2 a catalog file that cannot be read fails the request with a visible error instead
-of falling back, since it may hold a newer (v2) copy. Passing the stored copy as the fallback instead would
+then reads the stored copy. Since R2 a category catalog file (one `refresh` reads) that cannot be read fails the request
+with a visible error instead of falling back, since it may hold a newer (v2) copy; other unreadable `*.json` files keep
+the pre-R2 fallback. Death moves keep their pre-R2 rule (with a compendium folder, only the catalog copy by name).
+A v2 weapon source that cannot run contributes no reload check, profiles or damage pools, as `collectPassive` drops it. Passing the stored copy as the fallback instead would
 give the same automation but report `origin() == CATALOG` for what is really the stored copy. The accessor never falls back from a v2 copy to a v1 copy and never converts: v2 state is keyed by the source
 instance key (see [Persisted automation state](#persisted-automation-state)), which the caller derives as before.
 
