@@ -1380,8 +1380,7 @@ in the sheet's `element` field.
   handler (owner K).
 - `ActionDef.channelRawPower`: converted by task J4 (see [Card vaulting (J4)](#card-vaulting-j4)).
 - `ActionDef.menacingReach`: converted by task I7 (below).
-- `EffectDef.features`: every catalog user is Beastform data (the form's temporary features, Cannonball's granted feature); effect
-  sources carrying named features are defined with the wildshape handler (J1, owner J).
+- `EffectDef.features`: converted by task J1 with the transformation forms (see [Transformations (J1)](#transformations-j1)).
 
 ### Multi-target dice (H1)
 
@@ -1771,6 +1770,105 @@ domain swaps with a vault card), "Mirror Ward" (a roll trigger vaults its card f
 `applyEffect`, one choice). Parity: `j4-card-vaulting.test.ts` runs v1's `channelRawPower` and `chooseActionEffects` and the v2 runtime on the same
 sheets; `AutomationBatchJ4Test` replays the pinned batches (`j4-card-batches.json`) on the host and compares Vitality with v1's
 `SpecialCardActions`. The Counterspell scenario applies its card move without the posted roll the real batch names.
+
+### Transformations (J1)
+
+Task J1 migrates v1's Wildshape (`Automation.beastforms`, `beastformFree`; `ActionDef.beastform`, `evolution`, `assumeBeastform`;
+every `BeastformDef` field; `EffectDef.beastform`, `weapon`, `features`) with **steps, not a registered handler**, as H1, J0 and K2
+did: the backlog's `wildshape-transformation` behavior is a form declaration and a transformation step whose family, label, forms,
+costs and durations are data, and the composed effect is an ordinary effect with three new fields. Nothing is keyed to the Druid,
+Beastform or a feature name in the runtime, the sheet or the host. Floor 835 (833 before J1, after L2a): Puddleduck's Fins and the Yeti Coat.
+The Druid class entry converts its Beastform and Evolution features but stays v1 for three categories whose features wait on other
+owners (Household Friend's `helpAllyDie`/`helpAlly`, K; Armored Sentry's Cannonball `featureAction`, G3, and Armored Shell's effect
+`mitigation`, L; Epic Aquatic Beast's Unyielding `mitigation.roll`, L). Deadly Raptor converts with the Mythic Aerial Hunter form.
+
+**`form {group, name, tier, examples?, trait?, bonus?, evasion?, damage?, range?, advantages?, features?, evolved?, hybrid?}`** (a
+declaration: directly in an unconditional passive rule, code `context`, message `form and formWaiver must be directly in an
+unconditional passive rule`; a source declares a name once per family, code `duplicate`) is one form of the family `group` that the
+source makes available. It is v1's `BeastformDef` field for field: `evolved {maxTier, damage, trait, evasion, increaseDie?}` builds on
+an ordinary form of at most `maxTier` the player picks; `hybrid {count, maxTier, advantages, features, stress}` combines `count`
+ordinary forms of at most `maxTier`, choosing that many of their advantages and features, for `stress` more Stress. Each feature
+(`FormFeature {name, text, automation?, ends?}`) is a nested source validated as its own automation; its `ends` are end conditions
+the composed effect gains while it holds the feature (holder events only, no `unlessOption`; codes `context`).
+
+**`formWaiver {group, forms}`** (the same declaration rule): while the source is active, a transformation of `group` into one of
+`forms` does not pay its waivable Stress.
+
+**`transform {group, label, evolution?, form?, catalog?, stress?, duration?}`** (action rules only, code `context`, `transform
+requires an action rule`; `catalog` needs `form` and `evolution` excludes `form`, code `value`):
+
+1. The forms are the `form` steps of `group` declared by the character's active sources in source order (the running source
+   included), or with `catalog` those of the served class catalog (`RuntimeContext.catalogForms`: the sheet reads the class
+   compendium, whose v2 class features declare `form` steps and whose v1 features' `beastforms` are converted one category at a
+   time; a category that does not convert yet is not offered). Without the provider the step fails `unavailable`.
+2. A fixed `form` must be an ordinary form (`The class catalog has no <form> <label>.` otherwise, code `unavailable`). Otherwise the
+   run asks the `transform` interaction (`TransformRequest {prompt (the rule label), label, evolution, tier, forms}`) for a
+   `TransformChoice {form, base?, categories?, advantages?, features?, trait?}`: v1's Beastform dialog (`chooseForm`,
+   druid-view.ts), which keeps itself open with the problem when the step would refuse the choice.
+3. The effect is composed as v1's `buildBeastform` composes it (`composeForm`, transform.ts), with v1's messages (the label in place
+   of "Beastform"; code `interaction`): key and name `<label>: <form>[ (<base>)]`, kind buff, `duration` (default manual), stacking
+   `replaceKey`, `group` the family (so it replaces the previous form), v1's text, the passive rules `modifiers-0..n` (the trait
+   bonus, the Evasion bonus, an evolved damage bonus as an automatic damage `rollModifier`, Evolution's +1 to the chosen trait),
+   `ends` from the chosen features, and:
+   - **`Effect.weapon {name, trait, damage, damageType, range, slot, hands, tier}`**: while held it replaces the holder's active
+     weapons (browser `activeWeapons`, host `BrowserStatRules`, `weaponDie`/`weaponName`/`weaponRange`). The host stores it with
+     `generated: "effect"` (not unequipped, no attachments, the character's own weapon in roll identity).
+   - **`Effect.features [{name, text, automation?}]`** (1-32): the form's advantages feature (`<label> Advantages`, v1's optional
+     Duality advantage option converted) and the chosen form features. Each is a nested source `effect:<id>/feature:<index>`
+     (kind `effectFeature`, already a source instance since task B) counted by `activeFeatures`, `hasFeature` and the host's feature
+     lookup. An effect an action rule of such a feature applies to its own character lasts only while the form does (its `while`
+     gains `hasEffect("<form key>")`, v1's `requiresEffect`), and the form keeps the damage rules of the first chosen feature that has
+     any (v1 copies one feature's `damage` onto the form effect; a v2 effect feature's passive `damageRules` apply as any source's).
+   - **`Effect.transformation {label}`**: the holder cannot cast domain-card spells (`Cannot cast domain spells in <label>`), the
+     sheet shows the effect on its own page named `label` with `Drop <label>`, and it ends when the last Hit Point is marked (browser
+     `syncEffectDependencies` and damage application, host `DruidEffects.normalize`), as v1's `beastform` flag. These readers treat a
+     v1 Beastform effect and a v2 transformation alike (`isTransformationEffect`).
+4. The waivable `stress` is paid after the choice, unless the transformation is neither Evolution nor fixed and an active source's
+   `formWaiver` (else a v1 item's `beastformFree`, `RuntimeContext.legacyFormWaivers`) covers the form; a hybrid's own Stress is
+   always added (one `spend`). The step applies the effect and reports v1's lines: `<waiver source>: no Stress marked for this
+   <label>.` and `Transformed into <form>[; Evolution: +1 <trait>].`, or for a fixed form `Transformed into <form>[ for the scene].`
+   The sheet shows the step's `stress` as the action's cost and blocks the row while it cannot be paid, before the dialog, as v1's
+   `actionBlocker` does whatever the waiver.
+
+The host checks the effect's shape only (`AutomationBatch.validateEffect`: the weapon's fields and damage dice, 1-32 features with a
+name, a text and an automation object, a transformation label), as for every client-composed effect; nothing is posted before a
+roll, and no host round trip precedes the dialog. Additive wire change: `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION`
+are unchanged.
+
+**Saved state.** v1 keys an effect-granted feature's usage by its name (`feat:<name>`). The saved record of a feature of an effect
+that is gone moves to the next v2 effect feature of that name (`syncAutomationState`), so a form's once-per-rest action (Bird's-Eye
+View) stays spent when the character transforms again, and records of replaced forms do not pile up.
+
+**v1 conversion.** `Automation.beastforms` (class and transformation features only) becomes the passive rule `beastforms` with one
+`form` per category, group `beastform`; numbers must be whole (v1 adds fractions unrounded), damage must be weapon damage dice and
+names and advantages unique (`v1-bounds`, `v1-shape`, `v1-ambiguous`). Each feature's automation converts as its own source; a
+feature named Fragile gets `ends: [{event: "damage.after", when: "event.damage.amount > 0 && event.damage.severity >= 2"}]`, which is
+v1's name-keyed `endOnDamage: 2` written as data. `damageTypeChoice` on a form feature is inert in v1 and rejects. `beastformFree`
+(items and consumables only) becomes `beastform-free` with one `formWaiver`. A `beastform` action becomes its common steps and a
+trailing `transform {group: "beastform", label: "Beastform", stress}` whose `stress` is the action's Stress cost (a whole number;
+it is no longer a `spend`); an `evolution` action keeps its costs as spends and gets `transform {evolution: true}`;
+`assumeBeastform {form, until}` becomes `transform {form, catalog: true, duration: until}`. The fields v1's sheet handles on their
+own path instead (`actionRoll`, `damage`, `target`, `check`, `chatBenefits`, `selectAmount`, `hostOwned`, the Druid, Warlock, Brawler,
+summon and special-card fields...) reject beside them, as does `assumeBeastform` beside `beastform` or `evolution` (v1 takes the item
+path). Without steps of the action's own, the rule has `presentation.explicitReport` (v1 logs no line for the form effect it adds or
+replaces). An authored effect converts `beastform` to `transformation {label: "Beastform"}`, `weapon` (no automation; `generated` is
+dropped) and `features` (each its own source; their `damage`/`damageTypeChoice` reject, as v1 reads damage rules only from weapons
+and effects; on a Beastform effect, what a feature's action applies is linked to the effect as above). v1 sources keep running on
+druid.ts until task M; `freeBeastformItem` also reads a v2 item's `formWaiver`, and `catalogBeastforms` a v2 class catalog's forms.
+
+**Parity.** `j1-transform.test.ts` runs v1's `buildBeastform`, `transformBeastform`, `assumeBeastform`, `freeBeastformItem` and
+`actionBlocker` on the same Druid sheets: the composed effect equals `convertV1Effect` of v1's effect plus its converted weapon and
+features for every ordinary form that converts, the evolved and hybrid forms and Evolution compose v1's effect and Stress, every
+refusal has v1's message, the reports, costs, blockers and waivers match, and the sheet each leaves derives the same traits,
+Evasion, thresholds, Proficiency, weapon, features and spellcasting. The batches are pinned in `j1-transform-batches.json`;
+`AutomationBatchJ1Test` applies them on the host and compares the host's stat totals and last-HP drop with v1's sheet. Reuse fixture:
+"Elemental Form" (its own family, label, tiers, waiver, Stress and feature end) in the same test.
+
+**Differences from v1.** The run fails with the runtime's generic message when the Stress cannot be paid after the choice (v1:
+"Cannot pay the transformation cost."). The report's cost line merges the transformation's Stress with the action's other costs as
+v1 does, but the action's own step lines (a homebrew action with `steps`) come before it plus a `gained <form>` line. The form
+effect's feature cards show no source line (v1 named the form). A form effect needs the host to commit (Online Play), as every v2
+effect.
 
 ### Linked grants and source ends (K2)
 

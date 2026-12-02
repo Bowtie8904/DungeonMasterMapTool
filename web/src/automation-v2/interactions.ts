@@ -6,6 +6,8 @@ import { el } from '../login';
 import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type RollRequest } from './runtime';
 import type { CostPart, V2Commit } from './surfaces';
 import { amountDialog, diceSelectionDialog, reportView, selectionDialog, summonDialog } from './widgets';
+import { formDialog } from '../daggerheart/druid-view';
+import { composeForm } from './transform';
 
 export const BORROW_UNAVAILABLE = 'Borrowing a card is not available on this sheet. Nothing was applied.';
 export const ROLL_REQUEST_UNAVAILABLE = 'Rolls requested by automation v2 rules are not available yet. Nothing was applied.';
@@ -94,6 +96,10 @@ export function dialogInteractions(options: DialogInteractionOptions): Interacti
       }
       return await options.performBorrow(request, options.title) ?? CANCELLED;
     },
+    // Task J1: v1's Beastform dialog; a choice the step would refuse keeps it open with v1's message.
+    transform: async request => await formDialog(request, choice => {
+      composeForm(request.forms, choice, { group: '', label: request.label, tier: request.tier, evolution: request.evolution });
+    }) ?? CANCELLED,
     requestRoll: async (request, nested) => {
       if (!options.performRoll) {
         await noticeDialog(ROLL_REQUEST_UNAVAILABLE, options.title);

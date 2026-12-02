@@ -1,9 +1,17 @@
 import { CharacterSheet, Feature, TraitName, TRAIT_ORDER, Weapon, tierOf } from './data';
 import type { CompendiumFile } from './compendium';
 import {
-  ActionDef, Automation, BeastformDef, EffectDef, activeFeatures, addEffect, runActionDetailed,
+  ActionDef, Automation, BeastformDef, EffectDef, activeFeatures, addEffect, isTransformationEffect, runActionDetailed, transformationLabel,
   syncEffectDependencies,
 } from './engine';
+import { convertV1Automation } from '../automation-v2/convert-v1';
+import { CatalogValidationError } from '../automation-v2/diagnostics';
+import { formSteps } from '../automation-v2/runtime';
+import type { Automation as V2Automation, FormStep } from '../automation-v2/schema';
+import { V1_FORM_GROUP } from '../automation-v2/transform';
+
+const isV2 = (automation: unknown): automation is V2Automation =>
+  typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 
 export interface BeastformChoice {
   form: string;
@@ -92,9 +100,46 @@ export function buildBeastform(c: CharacterSheet, choice: BeastformChoice, evolu
   return { effect, stress: form.hybrid?.stress ?? 0 };
 }
 
-/** The inventory item that lets this Beastform category skip the Beastform Stress cost (Puddleduck's Fins). */
+/**
+ * The inventory item that lets this Beastform category skip the Beastform Stress cost (Puddleduck's Fins): its v1 `beastformFree`,
+ * or (task J1, a mixed sheet) its v2 `formWaiver` of the Beastform family.
+ */
 export function freeBeastformItem(c: CharacterSheet, form: string): string | undefined {
-  return c.inventory.find(i => i.qty > 0 && i.automation?.beastformFree?.includes(form))?.name;
+  return c.inventory.find(i => i.qty > 0 && (isV2(i.automation)
+    ? formSteps(i.automation, 'formWaiver').some(step => step.group === V1_FORM_GROUP && step.forms.includes(form))
+    : i.automation?.beastformFree?.includes(form)))?.name;
+}
+
+/**
+ * Task J1: the forms of `group` the class catalog declares, for a v2 `transform` with `catalog` (v1 `catalogBeastforms`): the `form`
+ * steps of v2 class features, and each v1 Beastform category converted on its own (a category whose features do not convert yet is
+ * not offered).
+ */
+export function catalogFormSteps(classes: CompendiumFile, group: string): FormStep[] {
+  return classes.entries.flatMap(e => (e.features ?? []).flatMap(f => {
+    const automation = f.automation as unknown;
+    if (isV2(automation)) return formSteps(automation, 'form').filter(step => step.group === group);
+    if (group !== V1_FORM_GROUP) return [];
+    return (f.automation?.beastforms ?? []).flatMap(form => structuredClone(convertedForm(form)));
+  }));
+}
+
+/** v1 Beastform categories converted once per definition (the sheet asks for the catalog's forms whenever it checks an item's row). */
+const convertedForms = new Map<string, FormStep[]>();
+function convertedForm(form: BeastformDef): FormStep[] {
+  const key = JSON.stringify(form);
+  let converted = convertedForms.get(key);
+  if (!converted) {
+    try {
+      converted = formSteps(convertV1Automation({ beastforms: [form] }, 'classes', '/automation'), 'form');
+    } catch (error) {
+      if (!(error instanceof CatalogValidationError)) throw error;
+      converted = [];
+    }
+    if (convertedForms.size >= 256) convertedForms.clear();
+    convertedForms.set(key, converted);
+  }
+  return converted;
 }
 
 export function transformBeastform(c: CharacterSheet, key: string, a: Automation, action: ActionDef, choice: BeastformChoice): string[] {
@@ -109,9 +154,15 @@ export function transformBeastform(c: CharacterSheet, key: string, a: Automation
     `Transformed into ${result.effect.name.slice('Beastform: '.length)}${action.evolution ? `; Evolution: +1 ${choice.trait}` : ''}.`];
 }
 
-/** Druid class Beastform categories from the class catalog, for items that transform any character (Yeti Coat). */
+/**
+ * Druid class Beastform categories from the class catalog, for items that transform any character (Yeti Coat). Task J1: a v2 class
+ * catalog declares them as `form` steps, which keep their v2 feature automation.
+ */
 export function catalogBeastforms(classes: CompendiumFile): BeastformDef[] {
-  return classes.entries.flatMap(e => (e.features ?? []).flatMap(f => f.automation?.beastforms ?? []));
+  return classes.entries.flatMap(e => (e.features ?? []).flatMap(f => isV2(f.automation)
+    ? formSteps(f.automation as unknown as V2Automation, 'form').filter(step => step.group === V1_FORM_GROUP)
+      .map(({ type: _type, group: _group, ...form }) => form as unknown as BeastformDef)
+    : f.automation?.beastforms ?? []));
 }
 
 export function assumeBeastform(c: CharacterSheet, key: string, a: Automation, action: ActionDef, catalog: BeastformDef[]): string[] {
@@ -151,6 +202,12 @@ export function activateAura(c: CharacterSheet, key: string, a: Automation, acti
   return [...log, `Gained ${effect.name}.`];
 }
 
+/** False while the character holds a transformation form (a v1 Beastform or, task J1, a v2 `transformation`). */
 export function canCastDomain(c: CharacterSheet): boolean {
-  return !c.effects.some(e => e.beastform);
+  return !c.effects.some(isTransformationEffect);
+}
+
+/** The blocker of a domain spell while transformed: "Cannot cast domain spells in <label>" (v1: "in Beastform"). */
+export function domainCastBlocker(c: CharacterSheet): string | null {
+  return canCastDomain(c) ? null : `Cannot cast domain spells in ${transformationLabel(c)}`;
 }

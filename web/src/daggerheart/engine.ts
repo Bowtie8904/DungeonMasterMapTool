@@ -548,6 +548,18 @@ export interface BeastformDef {
   hybrid?: { count: number; maxTier: number; advantages: number; features: number; stress: number };
 }
 
+/** A transformation form: a v1 Beastform effect or a v2 effect with `transformation` (task J1). */
+export function isTransformationEffect(e: Pick<EffectDef, 'beastform'>): boolean {
+  const transformation = (e as { transformation?: unknown }).transformation;
+  return !!e.beastform || typeof transformation === 'object' && transformation !== null;
+}
+
+/** The label of the character's transformation form ("Beastform" for a v1 Beastform effect), if any. */
+export function transformationLabel(c: CharacterSheet): string | undefined {
+  const form = c.effects.find(isTransformationEffect);
+  return form && ((form as { transformation?: { label?: string } }).transformation?.label ?? 'Beastform');
+}
+
 export function activeFeatures(c: CharacterSheet): Feature[] {
   return [...c.features, ...companionFeatures(c), ...c.effects.filter(e => actorAutomationAvailable(e.sourceActorId)).flatMap(e => e.features ?? [])];
 }
@@ -560,7 +572,7 @@ export function activeWeapons(c: CharacterSheet): Weapon[] {
 export function syncEffectDependencies(c: CharacterSheet): void {
   c.effects = c.effects.filter(e => !e.tokenResource || (c.resources?.[e.tokenResource] ?? 0) > 0);
   c.effects = c.effects.filter(e => !e.requiresCompanion || companionAvailable(c));
-  if (c.hp.slots > 0 && c.hp.on >= c.hp.slots) c.effects = c.effects.filter(e => !e.beastform);
+  if (c.hp.slots > 0 && c.hp.on >= c.hp.slots) c.effects = c.effects.filter(e => !isTransformationEffect(e));
   let count: number;
   do {
     count = c.effects.length;

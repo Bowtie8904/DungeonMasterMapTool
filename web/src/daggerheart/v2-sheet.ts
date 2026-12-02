@@ -27,7 +27,8 @@ import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../a
 import { formatActionReport, parseActionReport } from './action-summary';
 import { sourceInstances } from './automation-state';
 import { companionWeapon } from './companion';
-import { canCastDomain } from './druid';
+import { canCastDomain, catalogFormSteps, domainCastBlocker } from './druid';
+import { fetchCompendiumCategory } from './compendium';
 import type { CharacterSheet, TraitName } from './data';
 import { TRAIT_ORDER } from './data';
 import { activeWeapons, featureRollOrigin, rollOptionSourceIndex, traitTotal, weaponWithProfile, type ExperienceCost, type ExtraDamagePool } from './engine';
@@ -144,10 +145,12 @@ function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly Runt
   actors?: Record<string, ActorSnapshot>): RuntimeContext {
   return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions, party: opts.party?.(), ...actors && { actors } }),
     optionTag: (source, optionId) => v2OptionTag(c, source, optionId),
+    // Task J1: an item's fixed form reads the served class catalog (v1 assumeBeastform's catalogBeastforms).
+    catalogForms: async group => catalogFormSteps(await fetchCompendiumCategory('classes'), group),
     rollAvailability: request => {
       const instance = sourceInstances(c).find(source => source.key === request.origin?.source);
       if (request.trait === 'spellcast' && instance?.legacyKey.startsWith('card:') && !canCastDomain(c))
-        return 'Cannot cast domain spells in Beastform';
+        return domainCastBlocker(c)!;
       try { requestedRollTrait(c, request.trait); return undefined; }
       catch (error) { return (error as Error).message; }
     } };

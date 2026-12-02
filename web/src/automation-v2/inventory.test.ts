@@ -221,10 +221,12 @@ describe('v1 inventory vocabulary', () => {
     // D2, G2 and N2 (Banish difficulty) attribute the conversions they delivered.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy)
       .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I', 'H', 'J', 'L', 'Q'].includes(mapping.convertedBy!))).toBe(true);
-    // Task J0 (entities and summons) and J4 (card vaulting, chosen effects) rows.
+    // Task J0 (entities and summons), J1 (transformation forms) and J4 (card vaulting, chosen effects) rows.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'J').map(([key]) => key).sort())
-      .toEqual(['ActionDef.channelRawPower', 'ActionDef.chooseEffects', 'ActionDef.codexSwap', 'ActionDef.companion', 'ActionDef.copycat', 'ActionDef.requiresCompanion', 'ActionDef.summon', 'ActionDef.vaultSource', 'Automation.companion',
-        'Automation.companionTraining', 'Automation.entity', 'EffectDef.requiresCompanion',
+      .toEqual(['ActionDef.assumeBeastform', 'ActionDef.beastform', 'ActionDef.channelRawPower', 'ActionDef.chooseEffects', 'ActionDef.codexSwap', 'ActionDef.companion', 'ActionDef.copycat', 'ActionDef.evolution', 'ActionDef.requiresCompanion', 'ActionDef.summon', 'ActionDef.vaultSource', 'Automation.beastformFree', 'Automation.beastforms', 'Automation.companion',
+        'Automation.companionTraining', 'Automation.entity', 'EffectDef.beastform', 'EffectDef.features', 'EffectDef.requiresCompanion', 'EffectDef.weapon',
+        ...['advantages', 'bonus', 'damage', 'evasion', 'evolved', 'examples', 'features', 'hybrid', 'name', 'range', 'tier', 'trait']
+          .map(key => `BeastformDef.${key}`),
         // Task J2 (companion lifecycle) rows.
         ...['automation', 'choose', 'id', 'max', 'name', 'stat', 'text', 'value'].map(key => `CompanionOption.${key}`),
         ...['damage', 'dice', 'evasion', 'maxStress', 'options', 'range', 'ranges', 'stress'].map(key => `CompanionRules.${key}`),
@@ -277,7 +279,9 @@ describe('v1 inventory vocabulary', () => {
       && !key.startsWith('RollOption.') && !key.startsWith('RollTrigger.') && !key.startsWith('Automation.') && !key.startsWith('EffectDef.')
       // Task G3a converted the prepared-bonus modifier and the effect-bound resource; G3b2 the chat benefits; G3h the step fallback effect.
       && key !== 'Modifier.consume' && key !== 'ResourceDef.whileEffect' && !key.startsWith('ChatBenefit.')
-      && key !== 'Step.fallbackEffect' && !key.startsWith('Mitigation') && !key.startsWith('Companion'))).toEqual([]);
+      && key !== 'Step.fallbackEffect' && !key.startsWith('Mitigation') && !key.startsWith('Companion')
+      // Task J1 converted the Beastform categories.
+      && !key.startsWith('BeastformDef.'))).toEqual([]);
     expect(['RollOption.costConditions', 'RollOption.chatOnly', 'RollTrigger.chatOnly']
       .filter(key => OVERRIDES[key].convertedBy !== 'D')).toEqual([]);
     for (const key of ['RestBenefit.costConditions'])

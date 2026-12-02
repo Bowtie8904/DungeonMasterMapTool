@@ -448,6 +448,8 @@ final class AutomationBatch {
                         // A claimed benefit's effect comes from the inviting character, as v1's claim names its caster.
                         effect.put("sourceActorId", claim == null ? actorId : claim.sourceActorId());
                         effect.put("sourceKey", key);
+                        // Task J1: the replacement weapon is generated (no attachments, not unequipped, the character's own).
+                        if (effect.path("weapon") instanceof ObjectNode weapon) weapon.put("generated", "effect");
                         if (!op.path("params").isObject() || op.path("params").size() > 1000)
                             reject(400, "Effect parameters must be an object with at most 1000 entries.", actorId);
                         validateBoundedJson(op.path("params"), 0, actorId);
@@ -1680,8 +1682,43 @@ final class AutomationBatch {
     }
 
     private static void validateEffect(JsonNode effect, String actorId, boolean linkable) {
-        closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "group", "tags", "text", "ends", "while", "onlineCondition", "automation", "linked"),
+        closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "group", "tags", "text", "ends", "while", "onlineCondition", "automation", "linked",
+                        "weapon", "features", "transformation"),
                 Set.of("key", "name", "kind", "duration", "stacking"));
+        // Task J1: a transformation's replacement weapon, the features the effect grants and the transformation marker, as in the
+        // catalog schema (the v2 transform step composes them in the browser; the host checks their shape only, like every effect).
+        if (effect.has("weapon")) {
+            ObjectNode weapon = object(effect.path("weapon"), "effect weapon");
+            closed(weapon, Set.of("name", "trait", "damage", "damageType", "range", "slot", "hands", "tier"),
+                    Set.of("name", "trait", "damage", "damageType", "range", "slot", "hands", "tier"));
+            text(weapon.path("name"), "effect weapon name", 1, 240);
+            oneOf(weapon.path("trait"), "effect weapon trait", Set.of("Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge"), actorId);
+            if (!text(weapon.path("damage"), "effect weapon damage", 1, 64).matches("[0-9]{0,3}d[0-9]{1,4}(\\+[0-9]{0,3}d[0-9]{1,4})*([+-][0-9]{1,4})?"))
+                reject(400, "Effect weapon damage must be weapon damage dice such as d8+2.", actorId);
+            oneOf(weapon.path("damageType"), "effect weapon damage type", Set.of("phys", "magic"), actorId);
+            text(weapon.path("range"), "effect weapon range", 1, 240);
+            oneOf(weapon.path("slot"), "effect weapon slot", Set.of("Primary", "Secondary"), actorId);
+            boundedInt(weapon.path("hands"), "effect weapon hands", 1, 2, actorId);
+            boundedInt(weapon.path("tier"), "effect weapon tier", 1, 4, actorId);
+        }
+        if (effect.has("features")) {
+            if (!effect.path("features").isArray() || effect.path("features").isEmpty() || effect.path("features").size() > 32)
+                reject(400, "Effect features must be a list of 1 to 32 features.", actorId);
+            for (JsonNode feature : effect.path("features")) {
+                ObjectNode row = object(feature, "effect feature");
+                closed(row, Set.of("name", "text", "automation"), Set.of("name", "text"));
+                if (text(row.path("name"), "effect feature name", 1, 240).isBlank()) reject(400, "Effect feature name cannot be blank.", actorId);
+                text(row.path("text"), "effect feature text", 0, 16000);
+                if (row.has("automation") && !row.path("automation").isObject())
+                    reject(400, "Effect feature automation must be an object.", actorId);
+            }
+        }
+        if (effect.has("transformation")) {
+            ObjectNode transformation = object(effect.path("transformation"), "effect transformation");
+            closed(transformation, Set.of("label"), Set.of("label"));
+            if (text(transformation.path("label"), "transformation label", 1, 240).isBlank())
+                reject(400, "Transformation label cannot be blank.", actorId);
+        }
         // Task K2: a linked grant's effect, which LinkedGrants gives the party while this effect is held (one level only).
         if (effect.has("linked")) {
             if (!linkable) reject(400, "A linked effect cannot grant another.", actorId);

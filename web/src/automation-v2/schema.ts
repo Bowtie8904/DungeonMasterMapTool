@@ -220,6 +220,49 @@ export interface Effect {
    * and source ends (K2)".
    */
   linked?: EffectLink;
+  /**
+   * Task J1 (v1 `EffectDef.weapon`): while the holder carries the effect, this weapon replaces the holder's active weapons (a
+   * transformation's attack). The host stores it with `generated: "effect"`.
+   */
+  weapon?: EffectWeapon;
+  /**
+   * Task J1 (v1 `EffectDef.features`): features the holder has while carrying the effect. Each is a nested source
+   * (`effect:<id>/feature:<index>`) with its own automation, counted by `hasFeature` and the host's feature lookup.
+   */
+  features?: EffectFeature[];
+  /**
+   * Task J1 (v1 `EffectDef.beastform`): the effect is a transformation form. While it is held the holder cannot cast domain-card
+   * spells, the sheet shows it on its own page named `label`, and it ends when the holder's last Hit Point is marked.
+   */
+  transformation?: { label: string };
+}
+
+/** Task J1: the replacement weapon of an effect (`Effect.weapon`), in the shape of a sheet weapon. */
+export interface EffectWeapon {
+  name: string;
+  trait: Trait;
+  /** Weapon damage text (`d8+2`: every die scales with Proficiency). */
+  damage: string;
+  damageType: 'phys' | 'magic';
+  range: string;
+  slot: 'Primary' | 'Secondary';
+  hands: 1 | 2;
+  tier: number;
+}
+
+/** Task J1: a feature an effect grants (`Effect.features`). */
+export interface EffectFeature {
+  name: string;
+  text: string;
+  automation?: Automation;
+}
+
+/**
+ * Task J1: a feature of a transformation form (`form` step). While the composed form effect holds it, the feature is a nested source
+ * of the effect, and `ends` are added to the effect's own end conditions (v1 ends a Beastform holding "Fragile" on Major damage).
+ */
+export interface FormFeature extends EffectFeature {
+  ends?: EffectEnd[];
 }
 
 /** Task K2: the recipients and the effect of a linked grant (`Effect.linked`). */
@@ -302,6 +345,27 @@ export type Step =
    * with `armored` the option's own cost (the owner's Armor Slot) replaces that Stress. At most one per rule.
    */
   | { type: 'companionIntercept'; armored?: true }
+  /**
+   * Task J1: a transformation form of the form family `group` that this source makes available to the character (v1
+   * `BeastformDef`). An `evolved` form takes the statistics and features of an ordinary form of at most `maxTier` the player picks,
+   * plus its bonuses; a `hybrid` form combines `count` ordinary forms of at most `maxTier`, choosing `advantages` of their
+   * advantages and `features` of their features, for `stress` more Stress. A declaration: directly in an unconditional passive rule.
+   * See "Transformations (J1)" in the schema reference.
+   */
+  | FormStep
+  /**
+   * Task J1: while this source is active, a `transform` of `group` into one of `forms` does not pay its waivable Stress (v1
+   * `beastformFree`, Puddleduck's Fins). A declaration: directly in an unconditional passive rule.
+   */
+  | { type: 'formWaiver'; group: string; forms: string[] }
+  /**
+   * Task J1: the player picks a form of `group` (one the active sources declare, or with `catalog` one the served class catalog
+   * declares; `form` fixes it) and the run applies the composed form effect, named `<label>: <form>` (v1 `beastform`, `evolution`
+   * and `assumeBeastform` actions). `stress` is paid after the choice unless a `formWaiver` covers the form; a hybrid form adds its
+   * own Stress. `evolution` also raises a trait the player picks by 1 while the form lasts. Action rules only.
+   */
+  | { type: 'transform'; group: string; label: string; evolution?: true; form?: string; catalog?: true; stress?: number;
+      duration?: Duration }
   | { type: 'state'; id: string; valueType: StateType; initial?: Value; reset?: Reset;
       /**
        * A clearable number state (task N2): it may hold no value; it reads as an optional number. initial is then optional.
@@ -544,6 +608,24 @@ export type Step =
 
 /** The card a `moveCard` step binds. */
 export const MOVED_CARD: ValueType = { object: { name: 'string', level: 'number', domain: 'string' } };
+
+/** Task J1: a transformation form declaration (see the `form` step). */
+export interface FormStep {
+  type: 'form';
+  group: string;
+  name: string;
+  tier: number;
+  examples?: string;
+  trait?: Trait;
+  bonus?: number;
+  evasion?: number;
+  damage?: string;
+  range?: string;
+  advantages?: string[];
+  features?: FormFeature[];
+  evolved?: { maxTier: number; damage: number; trait: number; evasion: number; increaseDie?: true };
+  hybrid?: { count: number; maxTier: number; advantages: number; features: number; stress: number };
+}
 
 export interface AutomationPresentation {
   hideProseControls?: boolean;

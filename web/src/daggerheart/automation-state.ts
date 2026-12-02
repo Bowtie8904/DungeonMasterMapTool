@@ -736,15 +736,25 @@ export function syncAutomationState(c: CharacterSheet, options: { copyRows?: boo
   const add = (key: string, record: SourceState | undefined) => {
     if (record) { sources[key] = record; count++; }
   };
+  // Task J1: v1 keys an effect-granted feature's usage by its name (`feat:<name>`), so it survives the effect: the saved record of a
+  // feature of an effect that is gone moves to the next effect feature of that name (a form's once-per-rest action stays spent when
+  // the character transforms again).
+  const present = new Set(instances.map(instance => instance.key));
+  const orphans = new Map<string, string>();
+  for (const [key, record] of Object.entries(previous))
+    if (!present.has(key) && !record.legacy && record.source.kind === 'effectFeature' && !orphans.has(record.source.name))
+      orphans.set(record.source.name, key);
+  const moved = new Set<string>();
   for (const instance of instances) {
-    const existing = Object.hasOwn(previous, instance.key) ? previous[instance.key] : undefined;
+    let existing = Object.hasOwn(previous, instance.key) ? previous[instance.key] : undefined;
+    const orphan = !existing && instance.kind === 'effectFeature' && isV2(instance.automation) ? orphans.get(instance.name.slice(0, MAX_STATE_STRING)) : undefined;
+    if (orphan !== undefined && !moved.has(orphan)) { existing = previous[orphan]; moved.add(orphan); }
     const kept = existing && !existing.legacy ? existing : undefined;
     add(instance.key, isV2(instance.automation) ? seededRecord(instance, v2Slots(view, instance, declarations(instance.automation)), kept)
       : kept ?? legacyRecord(instance, v1Slots(view, instance)));
   }
-  const present = new Set(instances.map(instance => instance.key));
   for (const [key, record] of Object.entries(previous))
-    if (!present.has(key) && !record.legacy) add(key, record);
+    if (!present.has(key) && !record.legacy && !moved.has(key)) add(key, record);
   if (count > MAX_STATE_SOURCES)
     return `Automation state was not updated: ${count} sources need saved state, more than the limit of ${MAX_STATE_SOURCES}. `
       + 'The previously saved state is kept unchanged; remove unused features, cards, equipment, items or effects, then save again.';

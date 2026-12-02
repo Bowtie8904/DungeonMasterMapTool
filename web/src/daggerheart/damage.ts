@@ -3,7 +3,7 @@
 
 import type { CharacterSheet, InventoryItem } from './data';
 import {
-  Automation, DiceRoll, EffectDef, ModValue, Resource, activeFeatures, activeWeapons, addEffect, armorOverflowHope, derivedStats, evalValue, loadoutDomainMatches, resourceDefinitions, rollLocal, syncEffectDependencies, syncResources, usesLeft, noUsesLeftText,
+  Automation, DiceRoll, EffectDef, ModValue, Resource, activeFeatures, activeWeapons, addEffect, armorOverflowHope, derivedStats, evalValue, loadoutDomainMatches, resourceDefinitions, rollLocal, syncEffectDependencies, syncResources, usesLeft, noUsesLeftText, isTransformationEffect,
 } from './engine';
 import { formatDamageReport } from './damage-summary';
 import { syncDeathState } from './death';
@@ -562,7 +562,7 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
     && !(e.endOnDamage && !r.negated && r.final >= e.endOnDamage)
     && !(e.endAfterIncomingDamage && !r.negated && r.incoming > 0
       && !r.applied.some(m => m.option.preserveAfterIncomingDamage === e.name))
-    && !(e.beastform && c.hp.on >= c.hp.slots)
+    && !(isTransformationEffect(e) && c.hp.on >= c.hp.slots)
     && !(!r.negated && r.final >= 3 && e.endOnSourceSevere && !e.sourceActorId));
   // Task G3a: the v2 effect lifecycle's damage.after and hp.marked events (a negated hit reports amount 0 and severity 0).
   const lifecycle = [

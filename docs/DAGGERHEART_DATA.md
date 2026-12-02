@@ -1432,6 +1432,11 @@ on an equipped item skips the base Stress cost of transforming into that ordinar
 Evolution still pays. An action `assumeBeastform: { "form": "<Form>", "until": "scene" }` lets any character
 transform into that catalog form after paying the action cost (Yeti Coat → Powerful Beast); evolved and hybrid
 forms are rejected.
+In v2 (task J1) each category becomes a `form` declaration of the `beastform` family (a feature named Fragile carries the
+Major-damage end as its `ends`), `beastformFree` a `formWaiver {group, forms}`, and the actions a `transform {group, label,
+evolution?, form?, catalog?, stress?, duration?}` step; the composed effect carries `weapon`, `features` and
+`transformation {label}`. See "Transformations (J1)" in `AUTOMATION_V2_SCHEMA.md`. Puddleduck's Fins and the Yeti Coat are
+v2 in the catalog; the Druid class stays v1 until its Household Friend, Armored Sentry and Epic Aquatic Beast features convert.
 
 Effect `group` replaces other members of the group; `requiresEffect` expires a child when its named parent
 ends. `endOnDamage` is a minimum resolved severity (2 Major, 3 Severe), including mitigated damage whose actual

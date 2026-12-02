@@ -4,7 +4,7 @@ import { templatePlaceholders, validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, isObject, pointer, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
 import { BUILT_IN_TOKEN_CONDITIONS, CURRENT_TRACKS, HELP_DICE, MOVED_CARD, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
-  type Dice, type Effect, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
+  type Dice, type Effect, type FormStep, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
   type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
 
 export const NESTED_OPTION_TABLE = 'A roll option folds its steps before its first table step into the roll and rolls the table after the send, '
@@ -93,10 +93,13 @@ interface Context {
 const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
   'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax',
-  'entityPool', 'companion', 'companionTraining', 'helpDie', 'helpExperiences', 'helpEvasion']);
+  'entityPool', 'companion', 'companionTraining', 'helpDie', 'helpExperiences', 'helpEvasion', 'form', 'formWaiver']);
 /** Task K1: Help an Ally markers the host reads from the source without running a rule. */
 export const HELP_MARKER_CONTEXT = 'helpExperiences and helpEvasion must be directly in an unconditional passive rule';
 export const HELP_ALLY_CONTEXT = 'helpAlly must be directly in an action rule, at most once';
+/** Task J1: the context messages of a misplaced form declaration and transformation. */
+export const FORM_CONTEXT = 'form and formWaiver must be directly in an unconditional passive rule';
+export const TRANSFORM_CONTEXT = 'transform requires an action rule';
 export const ENTITY_POOL_CONTEXT = 'entityPool must be directly in an unconditional passive rule';
 /** Task J2: the companion declarations, read by the code-owned companion lifecycle without running the rule. */
 export const COMPANION_CONTEXT = 'companion and companionTraining must be directly in an unconditional passive rule';
@@ -328,6 +331,8 @@ class Validator {
     const companionSteps = new Set<string>();
     /** Task J0: entity pools by resource, checked against the resource declarations once every rule was read. */
     const entityPools: { resource: string; path: string }[] = [];
+    /** Task J1: the forms this source declares, as `<group>/<name>`. */
+    const forms = new Set<string>();
     for (const [i, rule] of automation.rules.entries()) {
       // Task F4: a generated weapon is source configuration the sheet reads without running the rule.
       for (const [j, step] of rule.steps.entries()) {
@@ -371,6 +376,16 @@ class Validator {
           if (entityPools.some(pool => pool.resource === step.resource))
             reject(`${at}/resource`, 'duplicate', `Resource "${step.resource}" already counts entities of this source`);
           entityPools.push({ resource: step.resource, path: `${at}/resource` });
+        }
+        if (step.type === 'form' || step.type === 'formWaiver') {
+          const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
+          if (rule.trigger.type !== 'passive' || rule.condition !== undefined) reject(at, 'context', FORM_CONTEXT);
+          // Task J1: a form is found by its name within its family, so a source declares each name once.
+          if (step.type === 'form') {
+            const key = `${step.group}/${step.name}`;
+            if (forms.has(key)) reject(`${at}/name`, 'duplicate', `Form "${step.name}" of "${step.group}" is already declared by this source`);
+            forms.add(key);
+          }
         }
         if (!(DECLARATIONS as readonly string[]).includes(step.type)) continue;
         const declarationPath = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
@@ -586,6 +601,25 @@ class Validator {
       if (!Object.hasOwn(values, name)) reject(textPath, 'text', `Missing report value "{${name}}"`);
   }
 
+  /**
+   * Task J1: a form declaration. Its features are nested sources (each validated as its own automation) whose `ends` are end
+   * conditions of the composed effect.
+   */
+  private form(step: FormStep, path: string, context: Context): void {
+    step.features?.forEach((feature, i) => {
+      const at = `${path}/features/${i}`;
+      if (feature.automation) this.automation(feature.automation, `${at}/automation`, false);
+      feature.ends?.forEach((end, j) => {
+        // The composed effect has no options of its own, and only its holder's events end it.
+        if (end.unlessOption !== undefined) reject(`${at}/ends/${j}/unlessOption`, 'context', 'A form feature end cannot keep the effect by an option');
+        if (end.actor !== undefined && end.actor !== 'holder') reject(`${at}/ends/${j}/actor`, 'context', 'A form feature end runs on the holder');
+        if (end.when === undefined) return;
+        const trigger: Trigger = { type: 'event', event: end.event };
+        this.value(end.when, `${at}/ends/${j}/when`, { ...context, scope: scopeFor(declarations(), {}, trigger), trigger }, 'boolean');
+      });
+    });
+  }
+
   private effect(effect: Effect, path: string, context: Context): void {
     // Task I5: only sheet edit mode removes a permanent effect, so nothing else may end it.
     if (effect.duration === 'permanent' && (effect.ends !== undefined || effect.while !== undefined))
@@ -616,6 +650,10 @@ class Validator {
     if (builtIn && condition!.iconId !== undefined && condition!.iconId !== builtIn.iconId)
       reject(`${path}/onlineCondition/iconId`, 'effect', `The "${condition!.id}" token condition uses the icon "${builtIn.iconId}"`);
     const declared = effect.automation ? this.automation(effect.automation, `${path}/automation`, false, bindings) : declarations();
+    // Task J1: each feature the effect grants is a nested source with its own automation.
+    effect.features?.forEach((feature, i) => {
+      if (feature.automation) this.automation(feature.automation, `${path}/features/${i}/automation`, false);
+    });
     if (effect.while !== undefined)
       this.value(effect.while, `${path}/while`, { ...context, scope: scopeFor(declared, bindings), declared, trigger: undefined }, 'boolean');
     // Task I7: an effect with bindings fills `{name}` placeholders of its text from them when it is applied.
@@ -750,6 +788,7 @@ class Validator {
     if (step.type === 'summonEntities' && trigger.type !== 'action') reject(path, 'context', SUMMON_CONTEXT);
     if (step.type === 'borrowCard' && trigger.type !== 'action') reject(path, 'context', BORROW_CONTEXT);
     if (step.type === 'helpAlly' && trigger.type !== 'action') reject(path, 'context', HELP_ALLY_CONTEXT);
+    if (step.type === 'transform' && trigger.type !== 'action') reject(path, 'context', TRANSFORM_CONTEXT);
     if (step.type === 'rollDifficulty' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
       reject(path, 'context', 'rollDifficulty requires a before-roll trigger');
     if (step.type === 'rollTrait' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
@@ -1208,6 +1247,18 @@ class Validator {
           if (!topLevel) reject(at, 'context', BORROW_CONTEXT);
           output = { object: { name: 'string', level: 'number', from: 'string' } };
           break;
+        case 'form':
+          if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', FORM_CONTEXT);
+          this.form(step, at, context);
+          break;
+        case 'formWaiver':
+          if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', FORM_CONTEXT);
+          break;
+        case 'transform':
+          // Task J1: a catalog form is always named (v1 assumeBeastform); evolution raises a trait of a form the player picks.
+          if (step.catalog && step.form === undefined) reject(`${at}/catalog`, 'value', 'A catalog transformation names its form');
+          if (step.evolution && step.form !== undefined) reject(`${at}/evolution`, 'value', 'Evolution raises a trait of a form the player picks; remove form or evolution');
+          break;
         case 'rollModifier':
           if (step.value !== undefined) this.value(step.value, `${at}/value`, context, 'number');
           if (step.dice) this.dice(step.dice, `${at}/dice`, context);
@@ -1385,6 +1436,22 @@ class Validator {
     return size;
   }
 
+  /** An effect's own automation and the automation of each feature it grants (task J1). */
+  private effectSize(effect: Effect, path: string, stack: string[]): { count: number; depth: number } {
+    const own = this.automationSize(effect.automation, `${path}/automation`, stack);
+    const features = this.featuresSize(effect.features, `${path}/features`, stack);
+    return { count: own.count + features.count, depth: Math.max(own.depth, features.depth) };
+  }
+
+  private featuresSize(features: readonly { automation?: Automation }[] | undefined, path: string, stack: string[]): { count: number; depth: number } {
+    let size = { count: 0, depth: 0 };
+    (features ?? []).forEach((feature, i) => {
+      const next = this.automationSize(feature.automation, `${path}/${i}/automation`, stack);
+      size = { count: size.count + next.count, depth: Math.max(size.depth, next.depth) };
+    });
+    return size;
+  }
+
   private automationSize(automation: Automation | undefined, path: string, stack: string[]): { count: number; depth: number } {
     let size = { count: 0, depth: 0 };
     for (const [j, rule] of (automation?.rules ?? []).entries()) {
@@ -1411,7 +1478,9 @@ class Validator {
         size = this.measure(step.steps, `${at}/steps`, stack);
         size = { ...size, count: size.count * step.maxIterations };
       } else if (step.type === 'applyEffect' || step.type === 'setMode')
-        size = this.automationSize(step.effect.automation, `${at}/effect/automation`, stack);
+        size = this.effectSize(step.effect, `${at}/effect`, stack);
+      else if (step.type === 'form')
+        size = this.featuresSize(step.features, `${at}/features`, stack);
       else if (step.type === 'attach') size = this.automationSize(step.automation, `${at}/automation`, stack);
       else if (step.type === 'handler' && Object.hasOwn(this.handlers, step.handler)) {
         for (const [name, type] of Object.entries(this.handlers[step.handler].parameters)) {
