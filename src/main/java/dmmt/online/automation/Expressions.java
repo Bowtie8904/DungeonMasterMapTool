@@ -349,6 +349,20 @@ public final class Expressions {
                         throw error(node, "weaponDie requires \"primary\" or \"secondary\", not \"" + slot + "\"");
                     return NUMBER;
                 }
+                case "weaponName", "weaponRange" -> {
+                    // Task I7: the name or range text of the active weapon in the slot, absent while the slot is empty.
+                    arity(node, 1, 1);
+                    String slot = literal(node, 0);
+                    if (!slot.equals("primary") && !slot.equals("secondary"))
+                        throw error(node, name + " requires \"primary\" or \"secondary\", not \"" + slot + "\"");
+                    return new OptionalType(STRING);
+                }
+                case "hasEffectTag" -> {
+                    // Task I7: whether the actor holds an effect carrying the tag (Effect.tags).
+                    arity(node, 1, 1);
+                    check(node.args().get(0), STRING);
+                    return BOOLEAN;
+                }
                 case "hasEffect" -> {
                     arity(node, 1, 2);
                     check(node.args().get(0), STRING);

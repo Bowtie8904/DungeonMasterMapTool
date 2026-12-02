@@ -459,7 +459,8 @@ export interface Automation {
   beastforms?: BeastformDef[];
   /** Beastform categories this item lets a druid assume without the Beastform Stress cost (Puddleduck's Fins). */
   beastformFree?: string[];
-  channelBenefit?: { element: string; effect: EffectDef };
+  /** `auraElement` (task I7): the element of an aura benefit (`element: "aura"`), read by the v2 converter; v1 ignores it. */
+  channelBenefit?: { element: string; effect: EffectDef; auraElement?: string };
   unarmedWeapon?: Omit<CharacterSheet['activeWeapons'][number], 'trait'>;
   stances?: Array<{ name: string; tier: number; effect: EffectDef; chooseTrait?: boolean }>;
   criticalMelee?: { hope: number; stress: number; proficiency: number };

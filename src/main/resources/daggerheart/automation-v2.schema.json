@@ -16,6 +16,7 @@
   "additionalProperties": true,
   "$defs": {
     "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$", "not": { "enum": ["__proto__", "prototype", "constructor"] } },
+    "effectTag": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}(:[A-Za-z0-9_-]{1,64})?$" },
     "binding": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$", "not": { "enum": ["__proto__", "prototype", "constructor"] } },
     "label": { "type": "string", "minLength": 1, "maxLength": 240, "pattern": "\\S" },
     "text": { "type": "string", "maxLength": 16000 },
@@ -282,6 +283,7 @@
         "key": { "$ref": "#/$defs/label" }, "name": { "$ref": "#/$defs/label" },
         "kind": { "enum": ["buff", "debuff"] }, "duration": { "$ref": "#/$defs/duration" },
         "stacking": { "enum": ["stack", "replaceSource", "replaceKey"] }, "group": { "$ref": "#/$defs/id" },
+        "tags": { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "$ref": "#/$defs/effectTag" } },
         "text": { "$ref": "#/$defs/text" }, "bindings": { "$ref": "#/$defs/arguments" },
         "ends": {
           "type": "array", "maxItems": 16,

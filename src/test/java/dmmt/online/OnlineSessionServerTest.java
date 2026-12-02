@@ -2129,7 +2129,12 @@ class OnlineSessionServerTest {
             "v2TriggerEntriesApplyTheSameStateAsV1",
             "viciousEntangleChatActionsRollDamageAndPayHopeWithoutBypassingTriggerValidation",
             "weaponTriggersApplyOnlyToTheirOwnWeaponAndRunSuccessCheckSteps",
-            "wildSurgeRejectsStaleBonusesAndItsSeventhTokenEndsTheFormWithStressAndChat");
+            "wildSurgeRejectsStaleBonusesAndItsSeventhTokenEndsTheFormWithStressAndChat",
+            // Task I7 rewrote the Pact of the Wrathful specialization (Menacing Reach, Diminish My Foes) as v2.
+            "warlockPatronActionsValidateSpendRollHealAndShareRestLimits",
+            "warlockV1HostAndV2BatchesLeaveTheSameFavorAndHp",
+            "warlockReachDiminishAndRepeatableRerollsValidateChatContextAndPersist",
+            "menacingReachV1HostMatchesTheI7Fixture");
     /** The catalog folder this test reads: the live one, or the pre-R3 v1 one for {@link #V1_ENGINE_TESTS}. */
     private Path catalogs = LIVE;
 
@@ -4085,6 +4090,38 @@ class OnlineSessionServerTest {
             // v1's real result, the restatement the browser test computed, and the v2 batch on the host all agree.
             assertEquals(scenario.path("expected").path("resources").path("favor").asInt(), saved.path("resources").path("favor").asInt(), name + ": v1 Favor");
             assertEquals(scenario.path("expected").path("hpOn").asInt(), saved.path("hp").path("on").asInt(), name + ": v1 marked HP");
+        }
+    }
+
+    /**
+     * Task I7: v1's real host path ({@code resolveWarlockAction}) on the Menacing Reach cases of {@code i7-parity.json}, whose browser
+     * test runs the converted v2 action on the same weapons: the same effect text, or v1's refusal for the v2 row blocker.
+     */
+    @Test
+    void menacingReachV1HostMatchesTheI7Fixture() throws Exception {
+        JsonNode cases = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/i7-parity.json").toFile()).path("menacingReach");
+        String cookie = cookie();
+        int n = 0;
+        for (JsonNode item : cases) {
+            String name = item.path("name").asText();
+            String id = "i7-" + n++;
+            campaign.getActors().add(Campaign.Actor.builder().id(id).name("Warlock").ownerId(playerId()).build());
+            ObjectNode sheet = warlockSheet(5);
+            sheet.set("activeWeapons", item.path("weapons").deepCopy());
+            if (item.path("active").asBoolean())
+                sheet.withArray("effects").addObject().put("id", "mr").put("name", "Menacing Reach").put("kind", "buff").put("until", "manual");
+            store.saveSheet(campaign.getId(), id, sheet.toString());
+            var response = featureHttp(cookie, MAPPER.createObjectNode().put("actorId", id).put("key", "feat:Menacing Reach").put("actionId", "use"));
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), id));
+            if (item.has("text")) {
+                assertEquals(200, response.statusCode(), name + ": " + response.body());
+                assertEquals(item.path("text").asText(), saved.path("effects").path(0).path("text").asText(), name);
+                assertEquals(11, saved.path("resources").path("favor").asInt(), name);
+            } else {
+                assertEquals(400, response.statusCode(), name);
+                assertTrue(response.body().contains(item.path("v1HostError").asText()), name + ": " + response.body());
+                assertEquals(12, saved.path("resources").path("favor").asInt(), name + ": nothing is paid");
+            }
         }
     }
 

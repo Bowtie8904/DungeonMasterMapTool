@@ -33,7 +33,10 @@
    "resource",
    "entityStat",
    "optionTag",
-   "hasPool"
+   "hasPool",
+   "hasEffectTag",
+   "weaponName",
+   "weaponRange"
   ],
   "excludedFunctions": [],
   "operators": [
@@ -1563,6 +1566,116 @@
        }
       ]
      }
+    }
+   ]
+  },
+  "druid": {
+   "name": "Druid",
+   "level": 1,
+   "className": "Druid",
+   "subclass": "Warden of the Elements",
+   "ancestry": "Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 0,
+     "marked": false
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Warhammer",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Strength",
+     "range": "Very Close",
+     "damage": "d12+3"
+    }
+   ],
+   "effects": [
+    {
+     "id": "v1-channel",
+     "name": "Channeling: Water",
+     "kind": "buff",
+     "until": "rest",
+     "group": "channel"
+    },
+    {
+     "id": "v2-aura",
+     "name": "Elemental Aura",
+     "key": "Elemental Aura",
+     "kind": "buff",
+     "until": "manual",
+     "group": "aura",
+     "tags": [
+      "aura",
+      "aura:request"
+     ]
+    },
+    {
+     "id": "v1-other",
+     "name": "Channeling: Fire",
+     "kind": "buff",
+     "until": "rest"
+    },
+    {
+     "id": "v2-untagged",
+     "name": "Channeling: Earth",
+     "key": "Channeling: Earth",
+     "kind": "buff",
+     "until": "rest",
+     "group": "channel"
     }
    ]
   }
@@ -5848,6 +5961,161 @@
    "name": "hasPool of a core track",
    "expr": "hasPool(\"hope\")",
    "sheet": "pools",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasEffectTag stored tag",
+   "expr": "hasEffectTag(\"aura\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffectTag stored pair tag",
+   "expr": "hasEffectTag(\"aura:request\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffectTag v1 channel effect",
+   "expr": "hasEffectTag(\"channel\") && hasEffectTag(\"channel:Water\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffectTag v1 effect outside the channel group",
+   "expr": "hasEffectTag(\"channel:Fire\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasEffectTag is case-sensitive",
+   "expr": "hasEffectTag(\"Aura\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasEffectTag untagged effects",
+   "expr": "hasEffectTag(\"channel\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasEffectTag type",
+   "expr": "hasEffectTag(1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got number 1 (column 14)"
+    }
+   }
+  },
+  {
+   "name": "hasEffectTag arity",
+   "expr": "hasEffectTag()",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "hasEffectTag expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "weaponName primary",
+   "expr": "weaponName(\"primary\")",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$present": "Longsword"
+    }
+   }
+  },
+  {
+   "name": "weaponRange secondary",
+   "expr": "weaponRange(\"secondary\")",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$present": "Melee"
+    }
+   }
+  },
+  {
+   "name": "weaponRange keeps the saved text",
+   "expr": "coalesce(weaponRange(\"primary\"), \"\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": "Very Close"
+   }
+  },
+  {
+   "name": "weaponName empty slot",
+   "expr": "weaponName(\"secondary\")",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "weaponName replacement weapon",
+   "expr": "present(weaponName(\"secondary\"))",
+   "sheet": "replacement",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "weaponName unknown slot",
+   "expr": "weaponName(\"tertiary\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "weaponName requires \"primary\" or \"secondary\", not \"tertiary\" (column 12)"
+    }
+   }
+  },
+  {
+   "name": "weaponRange arity",
+   "expr": "weaponRange()",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "weaponRange expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "hasEffectTag v2 channel effect without tags derives none",
+   "expr": "hasEffectTag(\"channel:Earth\")",
+   "sheet": "druid",
    "verified": "spec",
    "expect": {
     "value": false

@@ -63,6 +63,8 @@ final class HostEffectLifecycle {
      */
     static List<String> afterChange(ObjectNode sheet, JsonNode previous, String actorId, Campaign campaign, List<String> reports) {
         List<String> lines = new ArrayList<>();
+        // Task I7: a new v2 channel effect also links the benefits of v1 features, as v1's channelElement did.
+        DruidEffects.linkLegacyChannelBenefits(sheet, previous, () -> CharacterSheetRules.disabledActors(campaign));
         boolean watches = holdsWatchRule(sheet, 0) || previous != null && holdsWatchRule(previous, 0);
         if (!watches && !holdsLifecycleData(sheet)) return lines;
         List<String> consequences = new ArrayList<>();

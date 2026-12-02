@@ -9,7 +9,7 @@ import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } fr
 import { activeWeapons, automationSources, derivedStat, derivedStats, evalValue, gmFearValue, hasFeature, traitTotal, withDerivedValues, type ResourceDef } from '../daggerheart/engine';
 import { automationKind } from './catalog';
 import { CatalogValidationError } from './diagnostics';
-import type { ActorSnapshot, RollContextData } from './evaluate';
+import { effectTags, type ActorSnapshot, type RollContextData } from './evaluate';
 import { availableActions, collectPassiveRollModifiers, collectPassiveStats, groupMembers, isPassiveRollModifier, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
   type LegacyResource, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { CATEGORIES, TRAITS, type Automation, type Category, type Rule, type Template } from './schema';
@@ -262,6 +262,11 @@ function savedCount(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
+/** Task I7: the active weapon of a slot, as `weaponDie` finds it (an effect's replacement weapon counts). */
+function slotWeapon(c: CharacterSheet, slot: 'primary' | 'secondary') {
+  return activeWeapons(c).find(weapon => weapon.slot.toLowerCase() === slot);
+}
+
 function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stats']): ActorSnapshot {
   const spellcast = c.traits.find(trait => trait.spellcast)?.name;
   const base = (name: TraitName) => c.traits.find(trait => trait.name === name)?.mod ?? 0;
@@ -292,6 +297,8 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
         // A DM-managed effect, and (task I5) a permanent one that only sheet edit mode removes, is never replaced or removed by a rule.
         ...(effect.dmManaged || (effect.until as string | undefined) === 'permanent') && { protected: true },
         ...typeof effect.group === 'string' && effect.group && { group: effect.group },
+        // Task I7: the tags `hasEffectTag` reads in a run, through the same derivation as the committed sheet (`effectTags`).
+        ...effectTags(effect).length && { tags: effectTags(effect) },
         ...(typeof effect.sourceKey === 'string' ? { source: effect.sourceKey }
           : effect.source !== undefined ? { source: effect.source } : {}) };
     }),
@@ -343,7 +350,11 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
       equipped: (kind, id) => kind === 'weapons' ? c.activeWeapons.some(weapon => id === undefined || catalogId(weapon) === id)
         : kind === 'armor' ? !!c.activeArmor && (id === undefined || catalogId(c.activeArmor) === id)
         : c.inventory.some(item => item.qty > 0 && (id === undefined || catalogId(item) === id)),
-      weaponDie: slot => Number(/\d*d(\d+)/i.exec(activeWeapons(c).find(weapon => weapon.slot.toLowerCase() === slot)?.damage ?? '')?.[1] ?? 0),
+      weaponDie: slot => Number(/\d*d(\d+)/i.exec(slotWeapon(c, slot)?.damage ?? '')?.[1] ?? 0),
+      // Task I7: the weapon's name and saved range text (absent for an empty slot).
+      weaponName: slot => slotWeapon(c, slot)?.name,
+      weaponRange: slot => slotWeapon(c, slot)?.range,
+      hasEffectTag: tag => c.effects.some(effect => effectTags(effect).includes(tag)),
       loadoutCount: domain => c.loadout.filter(card => sameDomain(card.domain, domain)).length,
       cardCount: domain => cards().filter(card => sameDomain(card.domain, domain)).length,
       // Task G3h: a v1 resource definition or an active v2 shared pool (the keys group rooms count, `groupMembers`).

@@ -540,6 +540,13 @@ class Validator {
     const declared = effect.automation ? this.automation(effect.automation, `${path}/automation`, false, bindings) : declarations();
     if (effect.while !== undefined)
       this.value(effect.while, `${path}/while`, { ...context, scope: scopeFor(declared, bindings), declared, trigger: undefined }, 'boolean');
+    // Task I7: an effect with bindings fills `{name}` placeholders of its text from them when it is applied.
+    if (effect.bindings !== undefined && effect.text !== undefined)
+      for (const name of templatePlaceholders(effect.text)) {
+        if (!Object.hasOwn(bindings, name)) reject(`${path}/text`, 'text', `Missing effect binding "{${name}}"`);
+        if (!['number', 'string', 'boolean'].includes(bindings[name] as string))
+          reject(pointer(`${path}/bindings`, name), 'type', 'Effect text substitutions must be scalar values');
+      }
   }
 
   private value(value: Value, path: string, context: Context, expected?: ValueType): ValueType {

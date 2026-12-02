@@ -7,7 +7,8 @@ import { applyDamage, availableMitigations, computeDamage } from './damage';
 import { patronSides } from './warlock';
 import { updateCharacterAutomation } from './persist';
 
-// The v1 engine's Warlock automation: the restored v1 catalog (task I4b rewrote the Pact of the Wrathful mastery as v2).
+// v1 engine tests: the v1 originals of the sources R3 and later tasks rewrote as v2 (task I4b: the Pact of the Wrathful mastery;
+// task I7: the Pact of the Wrathful specialization).
 const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes.json'));
 
 function warlock(level = 3) {

@@ -1312,26 +1312,14 @@ the source's actions on its row (v1 placed the select before them); a choice mad
 in the sheet's `element` field.
 
 **Not converted (named blockers).**
-- `ActionDef.channel` and `Automation.channelBenefit`: after the channel action, v1 applies the `channelBenefit` effect of every active
-  feature whose `element` equals the action's `channel`, overriding its `requiresEffect` with the live channel effect's name. Those
-  benefits belong to other sources, linked only by the element string, so neither side converts alone (a v2 channel action would drop
-  the benefits of v1 Dominion features). Proposed reusable extension: effect tags (`Effect.tags`, the converter deriving
-  `channel:<element>` from the action's `channel`) and an expression `hasEffectTag(tag)` (evaluate.ts, the host evaluator, the
-  conformance fixtures); a benefit then becomes a host-applied watch rule (G3h) that enters on `hasEffectTag("channel:<element>")` and
-  applies the effect with `while: hasEffectTag("channel:<element>")`. The entries are also held by `grantsFeatures` (K4) and the Earth
-  Dominion mitigation (L).
-- `ActionDef.aura`: v1 picks the effect of the active feature named `Elemental Aura: <element>`, the element read from the channel
-  effect's name; no v2 primitive applies another source's effect, and none may select one by name. With the tag extension, each aura
-  feature's benefit becomes a watch rule entering on `hasEffectTag("aura") && hasEffectTag("channel:<element>")`, which needs a catalog
-  change naming each aura feature's element (today `element: "aura"`). Held by K4 too.
+- `ActionDef.channel`, `Automation.channelBenefit` and `ActionDef.aura`: converted by task I7 (see
+  [Effect tags and weapon expressions (I7)](#effect-tags-and-weapon-expressions-i7)).
 - `EffectDef.earthAuraGrant`: never authored; the host grants every saved player-owned sheet an Earth aura option while a druid holds
   both Earth effects (`DruidEffects.synchronizeEarth`). A cross-actor grant following another actor's effects is K2's linked-grant
   handler (owner K).
 - `ActionDef.channelRawPower`: choosing a loadout card and vaulting it is J4's card-vaulting handler (owner J); the Sorcerer entry is
   also held by `damageDice` (I4).
-- `ActionDef.menacingReach`: needs expression access to the primary weapon's name and range (proposed `weaponName(slot)`,
-  `weaponRange(slot)` beside `weaponDie`) and effect text filled from bindings (proposed `{param}` placeholders in `Effect.text`); the
-  Warlock entry is also held by `spendFavor` (I2).
+- `ActionDef.menacingReach`: converted by task I7 (below).
 - `EffectDef.features`: every catalog user is Beastform data (the form's temporary features, Cannonball's granted feature); effect
   sources carrying named features are defined with the wildshape handler (J1, owner J).
 
@@ -1424,6 +1412,99 @@ step of the run's own rule with equal literals, build the result on the host fro
 batch's store transaction. A step that needs a choice asks an existing interaction (`choose`) with options it computes.
 A registered handler (`options.handlers`) stays the last resort: it would also need registration in both live loaders,
 both validators' signatures and a host executor, none of which exist yet.
+
+### Effect tags and weapon expressions (I7)
+
+Task I7 adds `Effect.tags` with the expression `hasEffectTag(tag)`, the expressions `weaponName(slot)`/`weaponRange(slot)` and
+`{param}` placeholders in effect text, and converts `ActionDef.channel`, `Automation.channelBenefit`, `ActionDef.aura` and
+`ActionDef.menacingReach`. Floor 770 (769 before I7): the Pact of the Wrathful specialization (Menacing Reach, Diminish My Foes) is rewritten; the
+Warden of the Elements entries stay held by `grantsFeatures` (K4) and the Earth Dominion mitigation (L); the aura features themselves
+convert since the catalog names their element (below).
+
+**`Effect.tags`.** An effect may carry 1-16 distinct tags, each an ID or two IDs joined by `:` (`channel:Fire`; JSON Schema
+`effectTag`). The runtime keeps them on the holder's effect (the snapshot's `effects[].tags`, so an effect applied earlier in the run
+counts), the G1 batch stores them on the instance (`AutomationBatch.validateEffect`, 400 for a malformed or duplicate tag) and a host
+watch rule's `applyEffect` copies them. `hasEffectTag(tag)` (boolean; a string argument) is true while the actor holds an effect
+carrying the tag, DM-managed ones included: the runtime answers it from the staged actor effects, `dispatch.ts`'s queries and the
+host's `SheetQueries.hasEffectTag` from the sheet, all through one derivation (`effectTags` in evaluate.ts,
+`SheetQueries.effectTags`; the actor snapshot carries each held instance's derived tags, so a run reads them as the committed sheet
+does, and an untagged v2 channel effect carries none in either). A v2
+instance (it has a `key`) carries its stored `tags` only. A v1 instance has none except a channel effect: v1 (druid.ts) finds the live
+channel as the effect of group `channel` and reads its element from its name (`name.replace('Channeling: ', '')`, `activateAura`), so a
+v1 effect of group `channel` carries `channel` and `channel:<element>` read the same way (a v1-compatibility path only). That keeps v1 channel effects of live games working with v2 benefits and
+auras. It is in the host evaluation subset; shared cases in `evaluation-conformance.json` (the `druid` sheet) and
+`validation-conformance.json`.
+
+**`weaponName(slot)`, `weaponRange(slot)`.** The name and saved range text (not normalized) of the active weapon in the slot, found as
+`weaponDie` finds it (an effect's replacement weapon counts), as `optional string`, absent while the slot is empty. The slot is a
+literal `"primary"` or `"secondary"`. Host evaluation subset (`SheetQueries.weaponName`/`weaponRange`; a non-string name or range is
+a `value` error there).
+
+**`{param}` effect text.** When an effect has `bindings`, `{name}` placeholders in its `text` name bindings (validator code `text`,
+"Missing effect binding", for an unknown one; a substituted binding must be a number, string or boolean, code `type`) and the runtime
+fills them as the effect is applied (`formatText`; `{{` and `}}` are literal braces), so the holder stores the filled text and the
+binding values stay in `params`. Without `bindings` the text is literal, as before. The converter doubles the braces of a v1 text
+when the effect gets bindings (`die` effects).
+
+**Channel (v1 `ActionDef.channel`).** The channel action's steps must apply an effect of group `channel` (v1 fails "Channeling
+configuration is missing its effect." after paying otherwise: rejected, `v1-ambiguous`); that effect carries the tags `channel` and
+`channel:<element>`. View.ts reaches the channel and aura paths only after its other action paths, so those fields (`selectAmount`,
+`hostOwned`, `target`, `check`, `chatBenefits`, `actionRoll`, `damage`, `table`, the Warlock fields...) are rejected beside them, as is
+`aura` beside `channel`. v1 then applies the `channelBenefit` of every active feature of that element; in v2 each benefit is a rule of
+its own source (below). For a sheet whose benefits stay v1 (Dominion v1, channel v2), the host links them:
+`DruidEffects.linkLegacyChannelBenefits`, called first in `HostEffectLifecycle.afterChange` (every saved change and G1 batch), finds
+each effect with stored `channel:<element>` tags that the previous sheet did not hold (by ID) and adds the `channelBenefit.effect` of
+every v1 feature of that element (the sheet's features and effect-granted features, not of a disabled actor) with `requiresEffect` set
+to the channel effect's name, through v1's `addEffect` rules (the group's other effects and the first same-named effect go, DM-managed
+ones stay; `until` defaults to `manual`, `modifiers` to `[]`, `source` the feature name). A v1 channel effect is linked by v1's own
+browser path; a v1 channel beside v2 benefits enters their watch rules through its derived tags.
+
+**Channel benefits (v1 `Automation.channelBenefit {element, effect}`).** Class, heritage and transformation features only (else
+`v1-ambiguous`). A benefit of element `<E>` becomes the host-applied watch rule `channel-benefit` (G3h) entering on
+`hasEffectTag("channel:<E>")` whose `applyEffect` applies the effect (v1's `addEffect`: `replaceKey`) with `while:
+hasEffectTag("channel:<E>")` joined to its own `while`; v1 overrides the benefit's own `requiresEffect` with the live channel's name,
+so that field is dropped. A benefit effect with bindings (a v1 `die`) is rejected (`v1-benefit-bindings`): its watch rule would be
+browser-run, not host-applied; no catalog benefit has one. An aura benefit (`element: "aura"`) becomes `aura-benefit`, entering on `hasEffectTag("aura") &&
+hasEffectTag("channel:<A>")` and applying its effect in group `aura` (v1 forces the group) with `while: hasEffectTag("channel:<A>")`.
+v1 names the aura's element only in the feature name ("Elemental Aura: <A>", read by `activateAura`), so an aura benefit needs
+`channelBenefit.auraElement: "<A>"` (code `v1-aura-element` without it, owned by task I in the coverage report).
+
+**Aura (v1 `ActionDef.aura`).** A row blocker `hasEffectTag("channel")` ("Channel an element first", v1's `actionBlocker`), the
+action's use and steps, then the aura request: an effect named after the action label (key and name), group `aura`, tag `aura`,
+duration `manual`, `while: hasEffectTag("channel")`. The aura feature of the channeled element enters on the request in the same host
+transaction and applies its aura in group `aura`, which removes the request (group replacement), so the holder ends with v1's effects
+(the channel and "Elemental Aura: <A>"). Its aura has no `aura` tag, so a later channel switch does not re-enter: the Fire aura ends
+with the Fire channel (`while`), as v1's `requiresEffect` ends it.
+
+**Menacing Reach (v1 `ActionDef.menacingReach`, host `resolveWarlockAction`).** Host-run in v1 (stacking `replaceSource`). Row
+blockers in v1's order: `present(weaponName("primary"))` ("Equip a primary weapon first"), a known range ("The primary weapon has no
+supported range.": `Melee`, `Very Close`, `Close`, `Far`, `Very Far`, case-insensitive) and `!hasEffect("Menacing Reach")` ("Menacing
+Reach is already active"). After the cost and uses the action applies the manual effect "Menacing Reach" whose text is
+`{weapon} reach: {range} (normally {normal}). Ends after a successful attack with this weapon.` with the bindings
+`coalesce(weaponName("primary"), "")`, the next range (Very Far at most) and `coalesce(weaponRange("primary"), "")`, and reports the
+same line (`explicitReport`: "spent 1 Favor" and the line). Only a cost of exactly 1 Favor converts (v1 reports "Spent 1 Favor."
+whatever the cost); `steps`, `report`, `endEffect`, `toggleEffect`, `costConditions` and the other action paths are rejected beside it.
+
+**Parity.** `i7-tags-weapons.test.ts` compares the v2 runtime with v1's druid.ts and `actionBlocker` and pins
+`i7-parity.json` (converter output and v1's real results). `I7HostTest` runs the host watch rules, the lifecycle, the batch and
+`linkLegacyChannelBenefits` on it; `OnlineSessionServerTest.menacingReachV1HostMatchesTheI7Fixture` runs v1's real host on its
+Menacing Reach cases (the effect text, or the refusal). No rule runs before a visible roll: watch rules run on saved changes only.
+
+**Differences from v1.**
+- A benefit or aura watch rule reacts to the transition: a Dominion feature gained while channeling applies its benefit at once (v1
+  waited for the next channel); an effect removed by hand while channeling stays removed until the next channel, as in v1.
+- The benefits are applied by the host in the action's batch (and by the host on the next saved change for a v1 channel), not by
+  the browser; an offline sheet without a host applies none. The aura's source is the aura feature (v1: "Elemental Aura").
+- Aura: the report has no "Gained Elemental Aura: <A>." line (the aura is applied by the host after the run); without an aura
+  feature of the channeled element the request stays (until the channel ends) where v1 refused before using the aura.
+- Menacing Reach: the unknown-range refusal is a row blocker (v1's sheet sent the action and its host refused); the blockers' wording
+  is the sheet's (no trailing period on two of them); the effect's `source` is the feature name (v1: "Menacing Reach").
+
+**Catalog data change (approved by the user, task I7).** In `dmmap-daggerheart/classes.json`, entry
+`druid-warden-of-the-elements-specialization`, each aura feature's `channelBenefit` names its element beside `"element": "aura"`:
+"Elemental Aura: Fire" `"auraElement": "Fire"`, "Elemental Aura: Earth" `"auraElement": "Earth"`, "Elemental Aura: Water"
+`"auraElement": "Water"`, "Elemental Aura: Air" `"auraElement": "Air"`. v1 ignores the field (engine.ts's `Automation.channelBenefit`
+declares it optional; `i7-tags-weapons.test.ts` shows `activateAura` unchanged). The four features convert; the entry stays held by K4.
 
 ### Persisted automation state
 
@@ -1835,6 +1916,9 @@ Functions are `min`/`max` (2-16 numbers), `floor`/`ceil`/`abs` (one number), `cl
 `hasCard(id)`, `inLoadout(id)`, `hasFeature(name)`, `hasSheetFeature(name)` (only the sheet's own feature list: no heritage, companion training or effect-granted feature), `hasEffect(key[, includeProtected])` (`false` ignores DM-managed effects; default `true`), `loadoutCount(domain)`,
 `cardCount(domain)`, `hasPool(id)` (task G3h: an active source defines the character pool `id`, a v1 resource definition or an active v2 shared pool; core tracks are never pools), `weaponDie(slot)` and `lower(string)` (locale-independent lowercase, for case-insensitive comparisons).
 `weaponDie("primary" | "secondary")` is the number of sides of the first damage die of the active weapon in that slot (replacement weapons of effects included), or 0 when the slot is empty or its damage has no die; the slot must be a literal.
+Task I7: `weaponName(slot)` and `weaponRange(slot)` are the name and the saved range text of that same weapon, as optional
+strings (absent while the slot is empty; the slot is a literal as for `weaponDie`). `hasEffectTag(tag)` is true while the actor
+holds an effect carrying the tag (`Effect.tags`, see [Effect tags and weapon expressions (I7)](#effect-tags-and-weapon-expressions-i7)).
 `optionTag("<option ID>")` (task G2e) is the `option:` roll tag the roll owner writes for one of the running source's own
 before-roll options (its `presentation.optionId`, a literal): `option:<legacy key>[:roll:<id>]:<id>`, as in the roll's tags
 and `event.roll.dice[].option`. The run fails (`reference`) where no roll owner supplies the tag. It is outside the host
@@ -1872,7 +1956,8 @@ the transaction boundary in `AUTOMATION_V2.md`), so it supports a subset of the 
 - All literals and operators (`!`, unary `-`/`+`, `&&`, `||`, `==`, `!=`, `+`, `-`, `*`, `/`, `%`, `<`, `<=`, `>`,
   `>=`, `?:`) and the functions `min`, `max`, `floor`, `ceil`, `abs`, `clamp`, `lower`, `count`, `contains`, `sum`,
   `anyOf`, `allOf`, `minOf`, `maxOf`, `first`, `at`, `present`, `coalesce` and the sheet queries `hasFeature`, `hasSheetFeature`,
-  `hasEffect`, `hasCard`, `inLoadout`, `equipped`, `weaponDie`, `loadoutCount`, `cardCount`, `hasPool` (task G3h, `PassiveStatFold.poolKeys`).
+  `hasEffect`, `hasCard`, `inLoadout`, `equipped`, `weaponDie`, `loadoutCount`, `cardCount`, `hasPool` (task G3h, `PassiveStatFold.poolKeys`),
+  `hasEffectTag`, `weaponName` and `weaponRange` (task I7, `SheetQueries`).
 - The roots `actor` (field reads only), `source`, `gm`, `character`, `params`, `resources`, `state`, `modes`,
   `results` and `locals`. Values are numbers, booleans, strings, arrays, records and optionals; the caller supplies
   every root except `actor`, whose read model (`HostActor`) takes the derived `stats` from the caller.
@@ -2529,8 +2614,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **774/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **775/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

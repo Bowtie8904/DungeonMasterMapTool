@@ -152,6 +152,9 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
         if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-trigger-heal') && !owners.includes('G2')) owners.push('G2');
         // Task I5: `specialAction: "vitality"` converts but for its permanent card vaulting, which J (J4, handler:card-vaulting) owns.
         if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-card-vault') && !owners.includes('J')) owners.push('J');
+        // Task I7: an aura channel benefit needs its element named in the catalog data (`channelBenefit.auraElement`), a catalog
+        // change awaiting approval; task I owns it.
+        if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-aura-element') && !owners.includes('I')) owners.push('I');
         legacy.push({ ...identity, status: 'legacy', automation: structuredClone(automation),
           diagnostics: error.diagnostics, fields, owners: owners.length ? owners.sort() : ['A2'] });
         sources.push({ ...identity, status: 'legacy' });

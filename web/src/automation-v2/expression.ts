@@ -300,6 +300,18 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         if (!['primary', 'secondary'].includes(slot)) return error(`weaponDie requires "primary" or "secondary", not "${slot}"`);
         return 'number';
       }
+      if (node.name === 'weaponName' || node.name === 'weaponRange') {
+        // Task I7: the name or range text of the active weapon in the slot, absent while the slot is empty.
+        arity(1);
+        const slot = literal(0);
+        if (!['primary', 'secondary'].includes(slot)) return error(`${node.name} requires "primary" or "secondary", not "${slot}"`);
+        return { optional: 'string' };
+      }
+      if (node.name === 'hasEffectTag') {
+        // Task I7: whether the actor holds an effect carrying the tag (Effect.tags).
+        arity(1); check(node.args[0], 'string');
+        return 'boolean';
+      }
       if (node.name === 'hasEffect') {
         arity(1, 2); check(node.args[0], 'string');
         if (node.args.length > 1) check(node.args[1], 'boolean');

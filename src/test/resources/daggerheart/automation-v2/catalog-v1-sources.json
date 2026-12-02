@@ -2971,6 +2971,65 @@
      ]
     }
    },
+   "warlock-pact-of-the-wrathful-specialization": {
+    "/features/name=Menacing Reach/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Increase weapon range",
+       "texts": {
+        "button": "Increase weapon range",
+        "chatButton": "Increase weapon range",
+        "roll": "Increase weapon range"
+       },
+       "menacingReach": true,
+       "cost": {
+        "favor": 1
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "end",
+       "label": "Menacing Reach: end after successful attack",
+       "texts": {
+        "chatButton": "Menacing Reach: end after successful attack"
+       },
+       "on": "attack",
+       "primaryWeapon": true,
+       "requiresEffect": "Menacing Reach",
+       "endEffect": "Menacing Reach"
+      }
+     ]
+    },
+    "/features/name=Diminish My Foes/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Diminish My Foes",
+       "texts": {
+        "button": "Diminish My Foes",
+        "chatButton": "Diminish My Foes",
+        "roll": "Diminish My Foes"
+       },
+       "spendFavor": true
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "use",
+       "label": "Diminish My Foes",
+       "texts": {
+        "chatButton": "Diminish My Foes"
+       },
+       "on": "action",
+       "when": "hope",
+       "description": "Only after a successful action roll against a target.",
+       "spendFavor": true
+      }
+     ]
+    }
+   },
    "warrior-call-of-the-brave-foundation": {
     "/features/name=Courage/automation": {
      "rollTriggers": [

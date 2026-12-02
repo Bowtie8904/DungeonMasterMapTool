@@ -1,0 +1,386 @@
+{
+ "description": "Task I7 shared parity data, written by i7-tags-weapons.test.ts from the converter output and v1's real browser code (druid.ts channelElement/activateAura, engine.ts) and read by I7HostTest (host watch rules, DruidEffects.linkLegacyChannelBenefits, the lifecycle) and OnlineSessionServerTest.menacingReachV1HostMatchesTheI7Fixture (v1's real host resolveWarlockAction). Regenerate with I7_FIXTURE_OUT=<file>.",
+ "dominion": {
+  "v1Features": [
+   {
+    "name": "Elemental Dominion: Fire",
+    "text": "While Channeling Fire, gain +1 Proficiency for attacks and spells that deal damage.",
+    "type": "subclass",
+    "automation": {
+     "channelBenefit": {
+      "element": "Fire",
+      "effect": {
+       "name": "Elemental Dominion: Fire",
+       "kind": "buff",
+       "requiresEffect": "Channeling: Fire",
+       "text": "+1 Proficiency for attacks and spells that deal damage.",
+       "damage": {
+        "extraDice": 1,
+        "dropLowest": 0,
+        "proficiencyOnly": true
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "Elemental Dominion: Earth",
+    "text": "While Channeling Earth, when you would mark HP, roll a d6 per HP. Each 6 reduces HP marked by 1.",
+    "type": "subclass",
+    "automation": {
+     "channelBenefit": {
+      "element": "Earth",
+      "effect": {
+       "name": "Elemental Dominion: Earth",
+       "kind": "buff",
+       "requiresEffect": "Channeling: Earth",
+       "mitigation": [
+        {
+         "id": "earth",
+         "label": "Elemental Dominion: Earth",
+         "when": {
+          "markingHp": true
+         },
+         "hp": -1,
+         "markedHpOnly": true,
+         "roll": {
+          "count": "hp",
+          "sides": 6,
+          "success": 6,
+          "each": true
+         },
+         "texts": {
+          "option": "Roll a d6 per HP; each 6 reduces HP marked by 1"
+         },
+         "description": "Only while Channeling Earth."
+        }
+       ]
+      }
+     }
+    }
+   },
+   {
+    "name": "Elemental Dominion: Water",
+    "text": "While Channeling Water, when an attack against you succeeds, mark a Stress to make the attacker temporarily Vulnerable.",
+    "type": "subclass",
+    "automation": {
+     "channelBenefit": {
+      "element": "Water",
+      "effect": {
+       "name": "Elemental Dominion: Water",
+       "kind": "buff",
+       "requiresEffect": "Channeling: Water",
+       "text": "Mark a Stress when hit to make the attacker temporarily Vulnerable."
+      }
+     },
+     "actions": [
+      {
+       "id": "vulnerable",
+       "label": "Make attacker Vulnerable",
+       "texts": {
+        "button": "Make attacker Vulnerable",
+        "chatButton": "Make attacker Vulnerable",
+        "roll": "Make attacker Vulnerable"
+       },
+       "requiresEffect": "Elemental Dominion: Water",
+       "cost": {
+        "stress": 1
+       },
+       "report": {
+        "text": "The attacker is temporarily Vulnerable."
+       }
+      }
+     ]
+    }
+   },
+   {
+    "name": "Elemental Dominion: Air",
+    "text": "While Channeling Air, gain +1 Evasion and you can fly.",
+    "type": "subclass",
+    "automation": {
+     "channelBenefit": {
+      "element": "Air",
+      "effect": {
+       "name": "Elemental Dominion: Air",
+       "kind": "buff",
+       "requiresEffect": "Channeling: Air",
+       "text": "You can fly.",
+       "modifiers": [
+        {
+         "stat": "evasion",
+         "value": 1
+        }
+       ]
+      }
+     }
+    }
+   }
+  ],
+  "v2Fire": {
+   "rules": [
+    {
+     "id": "channel-benefit",
+     "trigger": {
+      "type": "watch",
+      "condition": {
+       "expr": "hasEffectTag(\"channel:Fire\")"
+      },
+      "edge": "enter"
+     },
+     "steps": [
+      {
+       "type": "applyEffect",
+       "effect": {
+        "key": "Elemental Dominion: Fire",
+        "name": "Elemental Dominion: Fire",
+        "kind": "buff",
+        "duration": "manual",
+        "stacking": "replaceKey",
+        "text": "+1 Proficiency for attacks and spells that deal damage.",
+        "automation": {
+         "rules": [
+          {
+           "id": "damage-rules",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "damageRules",
+             "extraDice": 1,
+             "dropLowest": 0,
+             "proficiencyOnly": true
+            }
+           ]
+          }
+         ]
+        },
+        "while": {
+         "expr": "hasEffectTag(\"channel:Fire\")"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "v2Channel": {
+   "key": "Channeling: Water",
+   "name": "Channeling: Water",
+   "kind": "buff",
+   "stacking": "replaceKey",
+   "group": "channel",
+   "text": "When you damage an adversary within Melee range, all other adversaries within Very Close range mark a Stress.",
+   "ends": [
+    {
+     "event": "damage.after",
+     "when": {
+      "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+     }
+    }
+   ],
+   "tags": [
+    "channel",
+    "channel:Water"
+   ],
+   "id": "new",
+   "until": "rest",
+   "source": "Elemental Incarnation: Water",
+   "sourceActorId": "a1",
+   "sourceKey": "feat:Elemental Incarnation: Water",
+   "params": {}
+  },
+  "v1LinkedBenefit": {
+   "name": "Elemental Dominion: Water",
+   "kind": "buff",
+   "requiresEffect": "Channeling: Water",
+   "text": "Mark a Stress when hit to make the attacker temporarily Vulnerable.",
+   "until": "manual",
+   "modifiers": [],
+   "source": "Elemental Dominion: Water"
+  },
+  "v1LinkedNames": [
+   "Channeling: Water",
+   "Elemental Dominion: Water"
+  ],
+  "v1Channel": {
+   "name": "Channeling: Fire",
+   "kind": "buff",
+   "group": "channel",
+   "until": "rest",
+   "endOnDamage": 3,
+   "text": "An adversary within Melee range that damages you takes 1d10 magic damage.",
+   "modifiers": [],
+   "source": "Channel Fire",
+   "id": "v1-channel"
+  },
+  "v1Names": [
+   "Channeling: Fire",
+   "Elemental Dominion: Fire"
+  ],
+  "v1NamesAfterChannelEnds": []
+ },
+ "aura": {
+  "v2Fire": {
+   "rules": [
+    {
+     "id": "aura-benefit",
+     "trigger": {
+      "type": "watch",
+      "condition": {
+       "expr": "hasEffectTag(\"aura\") && hasEffectTag(\"channel:Fire\")"
+      },
+      "edge": "enter"
+     },
+     "steps": [
+      {
+       "type": "applyEffect",
+       "effect": {
+        "key": "Elemental Aura: Fire",
+        "name": "Elemental Aura: Fire",
+        "kind": "buff",
+        "duration": "rest",
+        "stacking": "replaceKey",
+        "group": "aura",
+        "text": "Adversaries within Close range that mark HP must also mark a Stress.",
+        "while": {
+         "expr": "hasEffectTag(\"channel:Fire\")"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "request": {
+   "key": "Elemental Aura",
+   "name": "Elemental Aura",
+   "kind": "buff",
+   "stacking": "replaceKey",
+   "group": "aura",
+   "tags": [
+    "aura"
+   ],
+   "while": {
+    "expr": "hasEffectTag(\"channel\")"
+   },
+   "id": "new",
+   "until": "manual",
+   "source": "Elemental Aura",
+   "sourceActorId": "a1",
+   "sourceKey": "feat:Elemental Aura",
+   "params": {}
+  },
+  "v1Names": [
+   "Channeling: Fire",
+   "Elemental Aura: Fire"
+  ],
+  "v1Group": "aura",
+  "v1NamesAfterSwitchToEarth": [
+   "Channeling: Earth"
+  ],
+  "earthChannel": {
+   "name": "Channeling: Earth",
+   "kind": "buff",
+   "group": "channel",
+   "until": "rest",
+   "endOnDamage": 3,
+   "modifiers": [
+    {
+     "stat": "thresholds",
+     "value": "@proficiency"
+    }
+   ],
+   "source": "Channel Earth",
+   "id": "v1-earth"
+  }
+ },
+ "menacingReach": [
+  {
+   "name": "Melee to Very Close",
+   "weapons": [
+    {
+     "name": "Longsword",
+     "slot": "Primary",
+     "range": "Melee"
+    }
+   ],
+   "text": "Longsword reach: Very Close (normally Melee). Ends after a successful attack with this weapon."
+  },
+  {
+   "name": "Close to Far",
+   "weapons": [
+    {
+     "name": "Spear",
+     "slot": "Primary",
+     "range": "Close"
+    },
+    {
+     "name": "Dagger",
+     "slot": "Secondary",
+     "range": "Melee"
+    }
+   ],
+   "text": "Spear reach: Far (normally Close). Ends after a successful attack with this weapon."
+  },
+  {
+   "name": "Far to Very Far",
+   "weapons": [
+    {
+     "name": "Longbow",
+     "slot": "Primary",
+     "range": "Far"
+    }
+   ],
+   "text": "Longbow reach: Very Far (normally Far). Ends after a successful attack with this weapon."
+  },
+  {
+   "name": "Very Far stays, case-insensitive",
+   "weapons": [
+    {
+     "name": "Arcane Staff",
+     "slot": "Primary",
+     "range": "very far"
+    }
+   ],
+   "text": "Arcane Staff reach: Very Far (normally very far). Ends after a successful attack with this weapon."
+  },
+  {
+   "name": "no primary weapon",
+   "weapons": [
+    {
+     "name": "Dagger",
+     "slot": "Secondary",
+     "range": "Melee"
+    }
+   ],
+   "v2Blocker": "Equip a primary weapon first",
+   "v1HostError": "Equip a primary weapon first."
+  },
+  {
+   "name": "unknown range",
+   "weapons": [
+    {
+     "name": "Whip",
+     "slot": "Primary",
+     "range": "Touch"
+    }
+   ],
+   "v2Blocker": "The primary weapon has no supported range.",
+   "v1HostError": "The primary weapon has no supported range."
+  },
+  {
+   "name": "already active",
+   "weapons": [
+    {
+     "name": "Longsword",
+     "slot": "Primary",
+     "range": "Melee"
+    }
+   ],
+   "active": true,
+   "v2Blocker": "Menacing Reach is already active",
+   "v1HostError": "Menacing Reach is already active."
+  }
+ ]
+}
