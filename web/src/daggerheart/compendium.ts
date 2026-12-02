@@ -291,6 +291,24 @@ export function addToSheet(c: CharacterSheet, category: string, e: CompendiumEnt
   return null;
 }
 
+/**
+ * Task G3g: whether a sheet weapon's v1 automation holds nothing the v2 catalog automation does not already say, so replacing it
+ * loses no data: it is absent or empty, or holds only the v1 light keys that the catalog's tokenLight step repeats (an explicit
+ * override that differs from the step stays, as v1 kept it).
+ */
+function carriesOnlyCatalogLight(row: Automation | undefined, catalog: Automation): boolean {
+  // Not an object (absent, a string, a list): nothing a v1 row could mean, as on the host.
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return true;
+  const keys = Object.keys(row);
+  if (!keys.length) return true;
+  if (keys.some(key => key !== 'tokenLight' && key !== 'tokenLightSettings')) return false;
+  const rules = (catalog as unknown as { rules: Array<{ trigger?: { type?: string }; steps?: Array<Record<string, unknown>> }> }).rules;
+  const light = rules.filter(rule => rule.trigger?.type === 'passive').flatMap(rule => rule.steps ?? []).find(step => step.type === 'tokenLight');
+  if (!light) return false;
+  if (row.tokenLight !== undefined && row.tokenLight !== light.preset) return false;
+  return Object.entries(row.tokenLightSettings ?? {}).every(([key, value]) => JSON.stringify(light[key]) === JSON.stringify(value));
+}
+
 /** Each inventory unit has one weapon; compare both surfaces before repairing a legacy sheet. */
 export function syncPairedEquipment(c: CharacterSheet, previous?: Pick<CharacterSheet, 'inventory' | 'activeWeapons' | 'carriedWeapons'>, files?: CompendiumFile[]): void {
   const cache = currentInventoryCache();
@@ -326,6 +344,11 @@ export function syncPairedEquipment(c: CharacterSheet, previous?: Pick<Character
       weapon.pairedItem = itemEntry.id;
       // The v1 keys belong only in a v1 row: a v2 row keeps its own rules (a top-level key would invalidate it).
       if (weapon.automation && Object.hasOwn(weapon.automation, "rules")) continue;
+      // Task G3g: a v2 catalog weapon carries its own rules (including the tokenLight rule), never the v1 keys.
+      if (weaponEntry.automation && Object.hasOwn(weaponEntry.automation, "rules")) {
+        if (carriesOnlyCatalogLight(weapon.automation, weaponEntry.automation)) weapon.automation = structuredClone(weaponEntry.automation);
+        continue;
+      }
       if (weaponEntry.automation?.tokenLight && !weapon.automation?.tokenLight) {
         weapon.automation ??= {};
         weapon.automation.tokenLight = weaponEntry.automation.tokenLight;

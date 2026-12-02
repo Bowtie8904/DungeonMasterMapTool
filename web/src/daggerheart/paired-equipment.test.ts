@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { convertV1Automation } from '../automation-v2/convert-v1';
 import { addToSheet, fetchCompendiumCategory, fetchCompendiumIndex, invalidateCompendium, syncPairedEquipment, weaponFrom, type CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
 import { updateCharacterAutomation } from './persist';
@@ -123,5 +124,83 @@ describe('paired torches', () => {
     ];
     sync(c);
     expect(c.carriedWeapons).toHaveLength(0);
+  });
+});
+
+// Task G3g: once the Torch catalog weapon is v2, pairing carries its v2 automation (the tokenLight rule), never the v1 keys.
+describe('paired torches with a v2 catalog weapon', () => {
+  const fixture = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/paired-torch-v2.json', import.meta.url), 'utf8'));
+  const v2Files = (): CompendiumFile[] => {
+    const copy = structuredClone(files);
+    copy[1].entries.find(entry => entry.id === 'torch')!.automation = structuredClone(fixture.automation);
+    return copy;
+  };
+  const syncV2 = (c: ReturnType<typeof emptyCharacter>, previous?: ReturnType<typeof emptyCharacter>) => syncPairedEquipment(c, previous, v2Files());
+
+  it('uses the converter output of the catalog weapon as the shared host fixture', () => {
+    expect(convertV1Automation(torch.automation, 'weapons', '/automation')).toEqual(fixture.automation);
+  });
+
+  it('gives every new unit the v2 automation and no v1 light keys', () => {
+    const c = emptyCharacter('Hero');
+    c.inventory = [{ name: 'Torch', type: 'gear', qty: 2 }];
+    syncV2(c);
+    expect(c.carriedWeapons).toHaveLength(2);
+    for (const weapon of c.carriedWeapons) {
+      expect(weapon.automation).toEqual(fixture.automation);
+      expect(Object.hasOwn(weapon.automation!, 'tokenLight')).toBe(false);
+    }
+    expect(c.carriedWeapons[0].automation).not.toBe(c.carriedWeapons[1].automation);
+  });
+
+  it('repairs v1 rows that hold nothing but the catalog light, and keeps an explicit override', () => {
+    const c = emptyCharacter('Hero');
+    const bare = weaponFrom(torch), light = weaponFrom(torch), custom = weaponFrom(torch), other = weaponFrom(torch);
+    delete bare.automation;
+    light.automation = { tokenLight: 'torch', tokenLightSettings: structuredClone(torch.automation!.tokenLightSettings!) };
+    custom.automation = { tokenLight: 'torch', tokenLightSettings: { rangeTiles: 12 } };
+    other.automation = { tokenLight: 'torch', notes: 'kept' } as never;
+    c.activeWeapons = [bare, light];
+    c.carriedWeapons = [custom, other];
+    syncV2(c);
+    expect(bare.automation).toEqual(fixture.automation);
+    expect(light.automation).toEqual(fixture.automation);
+    expect(custom.automation).toEqual({ tokenLight: 'torch', tokenLightSettings: { rangeTiles: 12 } });
+    expect(other.automation).toEqual({ tokenLight: 'torch', notes: 'kept' });
+    expect(c.inventory[0].qty).toBe(4);
+  });
+
+  it('replaces a row whose automation is not an object, as the host does', () => {
+    const c = emptyCharacter('Hero');
+    const text = weaponFrom(torch), list = weaponFrom(torch);
+    text.automation = 'x' as never;
+    list.automation = [1] as never;
+    c.activeWeapons = [text, list];
+    syncV2(c);
+    expect(text.automation).toEqual(fixture.automation);
+    expect(list.automation).toEqual(fixture.automation);
+  });
+
+  it('keeps a v1 light row when the v2 catalog weapon has no tokenLight step', () => {
+    const copy = v2Files();
+    copy[1].entries.find(entry => entry.id === 'torch')!.automation = { rules: [{ id: 'other', trigger: { type: 'passive' }, steps: [] }] } as never;
+    const c = emptyCharacter('Hero');
+    const light = weaponFrom(torch), bare = weaponFrom(torch);
+    light.automation = { tokenLight: 'torch' };
+    delete bare.automation;
+    c.activeWeapons = [light, bare];
+    syncPairedEquipment(c, undefined, copy);
+    expect(light.automation).toEqual({ tokenLight: 'torch' });
+    expect(bare.automation).toEqual({ rules: [{ id: 'other', trigger: { type: 'passive' }, steps: [] }] });
+  });
+
+  it('never writes into a v2 row and is idempotent', () => {
+    const c = emptyCharacter('Hero');
+    const row = weaponFrom(torch);
+    row.automation = { rules: [{ id: 'mine', trigger: { type: 'passive' }, steps: [] }] } as never;
+    c.activeWeapons = [row];
+    syncV2(c);
+    syncV2(c);
+    expect(row.automation).toEqual({ rules: [{ id: 'mine', trigger: { type: 'passive' }, steps: [] }] });
   });
 });
