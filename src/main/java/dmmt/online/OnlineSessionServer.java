@@ -2645,7 +2645,7 @@ public final class OnlineSessionServer {
                 throw new AutomationBatch.Rejection(409, "No benefit available: already at maximum Hope or nothing to clear.", actorId);
             List<String> deathReports = normalizeDeathChanges(changedSheets);
             for (ObjectNode sheet : changedSheets.values()) {
-                DmCustomEffects.reconcileCapacity(sheet);
+                reconcileCapacity(sheet);
                 DeathMoves.sync(sheet);
                 sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
                 if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
@@ -5111,7 +5111,8 @@ public final class OnlineSessionServer {
                 source.putObject("automation").set("rollOptions", effect.path("rollOptions").deepCopy());
                 return source;
             }
-            if (effect.path("dmManaged").asBoolean()) {
+            // A v1 DM effect's options and actions (task K6: a v2 one runs its own rules through automation batches).
+            if (effect.path("dmManaged").asBoolean() && !DmCustomEffects.isV2(effect)) {
                 ObjectNode source = MAPPER.createObjectNode().put("name", effect.path("name").asText()).put("dmManaged", true);
                 if (effect.has("dmConsumeOnRoll")) source.set("dmConsumeOnRoll", effect.get("dmConsumeOnRoll"));
                 ObjectNode automation = source.putObject("automation");
@@ -6245,7 +6246,7 @@ public final class OnlineSessionServer {
             if (entry.getValue().path("inventoryRevision").asLong() != storedSheet(entry.getKey()).path("inventoryRevision").asLong())
                 stockChanges.add(entry.getKey());
         for (ObjectNode sheet : changedSheets.values()) {
-            DmCustomEffects.reconcileCapacity(sheet);
+            reconcileCapacity(sheet);
             DeathMoves.sync(sheet);
             sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
             if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
@@ -6480,6 +6481,21 @@ public final class OnlineSessionServer {
         for (JsonNode effect : storedSheet(actorId).path("effects"))
             if (effect.path("dmManaged").asBoolean()) result.add(effect.deepCopy());
         return result;
+    }
+
+    /**
+     * The remaining uses of the character's DM effect, or null when it has no use limit or is gone: v1 {@code dmUsesRemaining},
+     * or the use state of a v2 DM effect (task K6, {@link DmCustomEffects#usesRemaining}).
+     */
+    public synchronized Integer dmEffectUsesRemaining(String actorId, String effectId) throws IOException {
+        if (!isRunning()) throw new IllegalStateException("Start an online session first.");
+        Campaign.Actor actor = campaign.actor(actorId);
+        if (actor == null || !hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
+        ObjectNode sheet = storedSheet(actorId);
+        for (JsonNode effect : sheet.path("effects"))
+            if (effect.path("dmManaged").asBoolean() && effectId.equals(effect.path("id").asText()))
+                return DmCustomEffects.usesRemaining(sheet, effect);
+        return null;
     }
 
     public synchronized void removeDmEffect(String actorId, String effectId) throws IOException {
@@ -7681,7 +7697,8 @@ public final class OnlineSessionServer {
                         for (JsonNode effect : rollerSheet.path("effects")) {
                             String prefix = "option:effect:" + effect.path("id").asText() + ":";
                             Campaign.Actor source = campaign.actor(effect.path("sourceActorId").asText());
-                            if (tag.startsWith(prefix) && effect.path("dmManaged").asBoolean())
+                            // A v1 DM effect's options are host-rolled; a v2 one's commit after the send (task K6).
+                            if (tag.startsWith(prefix) && effect.path("dmManaged").asBoolean() && !DmCustomEffects.isV2(effect))
                                 throw new IllegalArgumentException("DM effect options require a transactional roll.");
                             if (tag.startsWith(prefix) && source != null && source.isDisabled())
                                 throw new IllegalArgumentException("The selected effect's source actor is disabled.");
@@ -8327,6 +8344,15 @@ public final class OnlineSessionServer {
         else if (option.startsWith(source + " (") || option.startsWith(source + ":") || option.startsWith(source + " - ")) label = option;
         else label = source + " - " + option;
         return label.length() > 120 ? label.substring(0, 120) : label;
+    }
+
+    /**
+     * HP/Stress capacity from v1 {@code hpSlots}/{@code stressSlots} effect modifiers and, since task K6, the v2 slot grants of
+     * the sheet's sources ({@code grant} of {@code hp}/{@code stress}, as the browser folds them), read through the stat fold.
+     */
+    private void reconcileCapacity(ObjectNode sheet) {
+        dmmt.online.automation.PassiveStatFold fold = weaponFold(sheet);
+        DmCustomEffects.reconcileCapacity(sheet, kind -> (int) fold.total(List.of(kind)));
     }
 
     /** The sheet's passive fold (v2 passive operations of its runnable sources), for host reads of converted weapon fields. */

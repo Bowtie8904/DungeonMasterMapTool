@@ -541,7 +541,9 @@ The effect lifecycle ends v2 effects a character holds and keeps resources bound
 the rest of G3, K and L build on. It runs on stored effect instances: an `applyEffect` the host committed is stored on the
 holder's sheet as the effect definition without `duration`, plus `id`, `until` (the duration), `source`, `sourceActorId`,
 `sourceKey` and `params` (`AutomationBatch.apply`). A v2 instance has a `key`; v1 instances have none and keep their v1 rules.
-DM-managed (`dmManaged`) effects never end through the lifecycle.
+DM-managed (`dmManaged`) effects end only through the host's lifecycle, by their own `ends` and `while` (task K6, see
+[DM custom effects](#dm-custom-effects-k6)); the browser's lifecycle leaves them to the host, since a player's save cannot
+remove one.
 
 **Effect data.**
 
@@ -653,6 +655,45 @@ Fear removal is shown unavailable while there is no Fear (v1 failed on the click
 express (it always asks). Proposed reusable extension: a host-resolved target set for an action (`party`, `allActors`, or one
 chosen ally from the identities the sheet already has) applied by the host batch, plus a `selectTargets` mode that offers
 identities without snapshots; K's host-linked actor data is the snapshot half.
+
+### DM custom effects (K6)
+
+The DM effects dialog (`DmEffectsDialog`) builds an effect from typed presets; the host (`DmCustomEffects.create`) stores it on
+each selected character as a **typed v2 instance** on existing primitives. `DmCustomEffects.createV1` still builds the v1
+instance (kept for saved effects and for the presets below that stay v1), and `DmCustomEffects.toV2` turns it into the v2 instance;
+`convertV1DmEffect` (`convert-v1.ts`) builds the same JSON from a stored v1 instance (shared fixture
+`src/test/resources/daggerheart/automation-v2/dm-custom-effects.json`, asserted by `DmCustomEffectsV2Test` and `k6-dm-effect.test.ts`).
+
+| v1 | v2 instance |
+|---|---|
+| `name`, `kind`, `until`, `text`, `id` | `key` and `name` (the name), `kind`, `until`, `text`, `id`; `stacking: "stack"` (the DM's **Replace** option replaces by name, as v1) |
+| `dmManaged: true` | kept on the instance as its protection marker (host-stamped, never authored; the converter rejects it on an effect a source applies) |
+| `modifiers` (stat, roll) | effect rules `modifiers-<i>`: passive `modify`, `hpSlots`/`stressSlots` a source-lifetime `grant` of `hp`/`stress` (folded into the track capacity by the browser and `DmCustomEffects.reconcileCapacity`), roll modifiers automatic before-roll `rollModifier` rules (`magicdamage`/`spelldamage` select the roll by that exact tag, `source:<tag>`) |
+| `rollOptions` (host-owned) | optional before-roll rules `option-<id>` (`rollModifier`, `dualityDice` advantage/disadvantage, `spend` costs, `defaultOn`, the effect's `selectionGroup`) that commit after the send like any option |
+| `actions` (host-owned resource actions) | action rules `action-<id>`: `spend` costs, then `change` (`clear`/`mark`/`gain`, Hope cleared down to 0 as v1's host) |
+| `dmUsesRemaining`, `dmUsesMax` | the number state `dmUses` (`initial` the remaining uses, `max` the total) and `while: state.dmUses > 0` |
+| uses spent by the selected option or action (no `dmConsumeOnRoll`) | each option and action rule starts with `require state.dmUses > 0` ("This effect has no uses remaining.") and ends with `setState dmUses = state.dmUses - 1`; the options share one selection group, so a roll spends one use, as v1 |
+| `dmConsumeOnRoll: <tag>` | an automatic after-roll rule `dm-use-on-roll` (`presentation.noReport`, description "Expires after <roll> rolls") whose condition is v1's matching (`event.roll.hasDuality` and the tag, or for a damage tag a non-Duality roll tagged `damage` and the tag); options and actions then spend no use |
+
+**Lifecycle and protection.** The use state is written by the option, action or after-roll rule's own batch (the instance is
+unchanged, so `DmEffectProtection` accepts it); the host's effect lifecycle settles `while` after the batch and removes the effect
+with its last use, as v1's `DmCustomEffects.consume`. Every v1 protection holds: the runtime reads `dmManaged` as a protected
+effect (`hasEffect(key, false)` ignores it, stacking and `removeEffect` keep it), the batch refuses to remove or replace it (403),
+and a saved sheet that adds, changes or drops it is refused except at its rest expiry; scene/session expiry and DM removal are
+unchanged. Host reads go through the P4 accessor: `DmCustomEffects.isV2`, `usesRemaining` (the saved `dmUses`, else its declared
+initial value) and `usesMax`, which the DM dialog shows. The v1 host paths (host-rolled DM options in `resolveCardOptionRoll`,
+`DmCustomEffects.consume`/`matchingRolls`, the plain-roll refusal of a DM option tag) apply only to v1 instances.
+
+**Stays v1 (named blockers).** A definition with a damage **mitigation** preset (incoming-damage mitigation is task L) or a
+**penalty die** (`-1d6`: a v2 `rollModifier` has no subtracted dice; proposed reusable extension: `rollModifier.dice.subtract:
+true`, or a negative `count`, rendered and rolled as subtracted dice in the roll dialog and on the host) is created as a v1
+instance (`DmCustomEffects.v2Blocker`), and `convertV1DmEffect` rejects it.
+
+**Differences from v1.** A v1 DM option was rolled by the host (`hostOptions`), which checked the option's contribution; a v2 one
+is part of the player's ordinary roll and its use and costs commit after the send (no host round trip before the roll). Roll
+expiry runs in the holder's browser after the roll is visible (v1's host spent it while posting the roll), so a roll posted while
+the sheet is closed spends nothing. The roll that spends the last use no longer removes the effect in the same message: the
+lifecycle removes it when the spend commits.
 
 ### Chat follow-ups, extra Duality dice and option dice (G2e)
 

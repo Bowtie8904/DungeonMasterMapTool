@@ -1,0 +1,958 @@
+{
+  "description": "Task K6: DM dialog definitions, the v1 instance DmCustomEffects.createV1 builds (id \"dm-fixture\"), and the v2 instance DmCustomEffects.create and convertV1DmEffect build from it (null with v2Blocker when a preset stays v1).",
+  "cases": [
+    {
+      "name": "uses spent by the selected option or action",
+      "definition": {
+        "name": "Blessing",
+        "kind": "buff",
+        "until": "scene",
+        "text": "Holy light.",
+        "uses": 2,
+        "parts": [
+          {
+            "type": "stat",
+            "target": "evasion",
+            "value": 1
+          },
+          {
+            "type": "roll",
+            "target": "attack",
+            "value": 1,
+            "dice": "1d4"
+          },
+          {
+            "type": "stat",
+            "target": "hpSlots",
+            "value": 1
+          },
+          {
+            "type": "option",
+            "target": "action",
+            "value": 2,
+            "dice": "d6",
+            "advantage": "advantage",
+            "hopeCost": 1,
+            "defaultOn": true
+          },
+          {
+            "type": "action",
+            "target": "stress",
+            "operation": "clear",
+            "label": "Recover",
+            "value": 1,
+            "hopeCost": 1
+          },
+          {
+            "type": "narrative",
+            "text": "Glows."
+          }
+        ]
+      },
+      "v1": {
+        "id": "dm-fixture",
+        "name": "Blessing",
+        "kind": "buff",
+        "until": "scene",
+        "dmManaged": true,
+        "text": "Holy light.\nGlows.",
+        "dmUsesRemaining": 2,
+        "dmUsesMax": 2,
+        "modifiers": [
+          {
+            "stat": "evasion",
+            "value": 1
+          },
+          {
+            "roll": "attack",
+            "value": 1,
+            "dice": "1d4"
+          },
+          {
+            "stat": "hpSlots",
+            "value": 1
+          }
+        ],
+        "rollOptions": [
+          {
+            "id": "part-3",
+            "label": "Blessing",
+            "roll": "action",
+            "value": 2,
+            "hostOwned": true,
+            "dice": "1d6",
+            "advantage": "advantage",
+            "cost": {
+              "hope": 1
+            },
+            "defaultOn": true,
+            "exclusive": "dm-effect:dm-fixture"
+          }
+        ],
+        "actions": [
+          {
+            "id": "part-4",
+            "label": "Recover",
+            "hostOwned": true,
+            "cost": {
+              "hope": 1
+            },
+            "steps": [
+              {
+                "op": "clear",
+                "resource": "stress",
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      },
+      "v2": {
+        "key": "Blessing",
+        "name": "Blessing",
+        "kind": "buff",
+        "stacking": "stack",
+        "text": "Holy light.\nGlows.",
+        "automation": {
+          "rules": [
+            {
+              "id": "dm-uses",
+              "trigger": {
+                "type": "passive"
+              },
+              "steps": [
+                {
+                  "type": "state",
+                  "id": "dmUses",
+                  "valueType": "number",
+                  "initial": 2,
+                  "max": 2
+                }
+              ]
+            },
+            {
+              "id": "modifiers-0",
+              "trigger": {
+                "type": "passive"
+              },
+              "steps": [
+                {
+                  "type": "modify",
+                  "stat": "evasion",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "id": "modifiers-1",
+              "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "attack",
+                "activation": "automatic",
+                "scope": "any"
+              },
+              "steps": [
+                {
+                  "type": "rollModifier",
+                  "value": 1,
+                  "dice": {
+                    "count": 1,
+                    "sides": 4
+                  }
+                }
+              ]
+            },
+            {
+              "id": "modifiers-2",
+              "trigger": {
+                "type": "passive"
+              },
+              "steps": [
+                {
+                  "type": "grant",
+                  "stat": "hp",
+                  "amount": 1,
+                  "lifetime": "source"
+                }
+              ]
+            },
+            {
+              "id": "action-part-4",
+              "label": "Recover",
+              "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+              },
+              "steps": [
+                {
+                  "type": "require",
+                  "when": {
+                    "expr": "state.dmUses > 0"
+                  },
+                  "unavailable": "This effect has no uses remaining."
+                },
+                {
+                  "type": "spend",
+                  "resource": {
+                    "track": "hope"
+                  },
+                  "amount": 1
+                },
+                {
+                  "type": "change",
+                  "operation": "clear",
+                  "resource": {
+                    "track": "stress"
+                  },
+                  "amount": 1
+                },
+                {
+                  "type": "setState",
+                  "state": "dmUses",
+                  "value": {
+                    "expr": "state.dmUses - 1"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "option-part-3",
+              "label": "Blessing",
+              "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "action",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any",
+                "defaultOn": true
+              },
+              "steps": [
+                {
+                  "type": "require",
+                  "when": {
+                    "expr": "state.dmUses > 0"
+                  },
+                  "unavailable": "This effect has no uses remaining."
+                },
+                {
+                  "type": "rollModifier",
+                  "value": 2,
+                  "dice": {
+                    "count": 1,
+                    "sides": 6
+                  }
+                },
+                {
+                  "type": "dualityDice",
+                  "operation": "advantage"
+                },
+                {
+                  "type": "spend",
+                  "resource": {
+                    "track": "hope"
+                  },
+                  "amount": 1
+                },
+                {
+                  "type": "setState",
+                  "state": "dmUses",
+                  "value": {
+                    "expr": "state.dmUses - 1"
+                  }
+                }
+              ],
+              "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "part-3",
+                "selectionGroup": "dm-effect:dm-fixture"
+              }
+            }
+          ]
+        },
+        "while": {
+          "expr": "state.dmUses > 0"
+        },
+        "id": "dm-fixture",
+        "until": "scene",
+        "dmManaged": true
+      }
+    },
+    {
+      "name": "uses spent by matching action rolls",
+      "definition": {
+        "name": "Fleeting Blessing",
+        "kind": "buff",
+        "uses": 2,
+        "consumeOn": "action",
+        "parts": [
+          {
+            "type": "option",
+            "target": "action",
+            "value": 1,
+            "stressCost": 1
+          },
+          {
+            "type": "option",
+            "target": "reaction",
+            "value": 0,
+            "advantage": "disadvantage"
+          }
+        ]
+      },
+      "v1": {
+        "id": "dm-fixture",
+        "name": "Fleeting Blessing",
+        "kind": "buff",
+        "until": "manual",
+        "dmManaged": true,
+        "text": "",
+        "dmUsesRemaining": 2,
+        "dmUsesMax": 2,
+        "dmConsumeOnRoll": "action",
+        "rollOptions": [
+          {
+            "id": "part-0",
+            "label": "Fleeting Blessing",
+            "roll": "action",
+            "value": 1,
+            "hostOwned": true,
+            "cost": {
+              "stress": 1
+            },
+            "exclusive": "dm-effect:dm-fixture"
+          },
+          {
+            "id": "part-1",
+            "label": "Fleeting Blessing",
+            "roll": "reaction",
+            "value": 0,
+            "hostOwned": true,
+            "advantage": "disadvantage",
+            "exclusive": "dm-effect:dm-fixture"
+          }
+        ]
+      },
+      "v2": {
+        "key": "Fleeting Blessing",
+        "name": "Fleeting Blessing",
+        "kind": "buff",
+        "stacking": "stack",
+        "text": "",
+        "automation": {
+          "rules": [
+            {
+              "id": "dm-uses",
+              "trigger": {
+                "type": "passive"
+              },
+              "steps": [
+                {
+                  "type": "state",
+                  "id": "dmUses",
+                  "valueType": "number",
+                  "initial": 2,
+                  "max": 2
+                }
+              ]
+            },
+            {
+              "id": "option-part-0",
+              "label": "Fleeting Blessing",
+              "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "action",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+              },
+              "steps": [
+                {
+                  "type": "rollModifier",
+                  "value": 1
+                },
+                {
+                  "type": "spend",
+                  "resource": {
+                    "track": "stress"
+                  },
+                  "amount": 1
+                }
+              ],
+              "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "part-0",
+                "selectionGroup": "dm-effect:dm-fixture"
+              }
+            },
+            {
+              "id": "option-part-1",
+              "label": "Fleeting Blessing",
+              "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "reaction",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+              },
+              "steps": [
+                {
+                  "type": "rollModifier",
+                  "value": 0
+                },
+                {
+                  "type": "dualityDice",
+                  "operation": "disadvantage"
+                }
+              ],
+              "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "part-1",
+                "selectionGroup": "dm-effect:dm-fixture"
+              }
+            },
+            {
+              "id": "dm-use-on-roll",
+              "description": "Expires after action rolls",
+              "trigger": {
+                "type": "roll",
+                "phase": "after",
+                "on": "any",
+                "activation": "automatic"
+              },
+              "condition": {
+                "expr": "state.dmUses > 0 && event.roll.hasDuality && contains(event.roll.tags, \"action\")"
+              },
+              "presentation": {
+                "noReport": true
+              },
+              "steps": [
+                {
+                  "type": "setState",
+                  "state": "dmUses",
+                  "value": {
+                    "expr": "state.dmUses - 1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "while": {
+          "expr": "state.dmUses > 0"
+        },
+        "id": "dm-fixture",
+        "until": "manual",
+        "dmManaged": true
+      }
+    },
+    {
+      "name": "uses spent by matching magic damage rolls",
+      "definition": {
+        "name": "Hex",
+        "kind": "debuff",
+        "until": "longRest",
+        "uses": 1,
+        "consumeOn": "magicdamage",
+        "parts": [
+          {
+            "type": "roll",
+            "target": "spelldamage",
+            "value": -1
+          },
+          {
+            "type": "stat",
+            "target": "trait.Agility",
+            "value": -1
+          },
+          {
+            "type": "action",
+            "target": "hope",
+            "operation": "clear",
+            "label": "Drain",
+            "value": 1
+          }
+        ]
+      },
+      "v1": {
+        "id": "dm-fixture",
+        "name": "Hex",
+        "kind": "debuff",
+        "until": "longRest",
+        "dmManaged": true,
+        "text": "",
+        "dmUsesRemaining": 1,
+        "dmUsesMax": 1,
+        "dmConsumeOnRoll": "magicdamage",
+        "modifiers": [
+          {
+            "roll": "spelldamage",
+            "value": -1
+          },
+          {
+            "stat": "trait.Agility",
+            "value": -1
+          }
+        ],
+        "actions": [
+          {
+            "id": "part-2",
+            "label": "Drain",
+            "hostOwned": true,
+            "steps": [
+              {
+                "op": "clear",
+                "resource": "hope",
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      },
+      "v2": {
+        "key": "Hex",
+        "name": "Hex",
+        "kind": "debuff",
+        "stacking": "stack",
+        "text": "",
+        "automation": {
+          "rules": [
+            {
+              "id": "dm-uses",
+              "trigger": {
+                "type": "passive"
+              },
+              "steps": [
+                {
+                  "type": "state",
+                  "id": "dmUses",
+                  "valueType": "number",
+                  "initial": 1,
+                  "max": 1
+                }
+              ]
+            },
+            {
+              "id": "modifiers-0",
+              "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "source:spelldamage",
+                "activation": "automatic",
+                "scope": "any"
+              },
+              "steps": [
+                {
+                  "type": "rollModifier",
+                  "value": -1
+                }
+              ]
+            },
+            {
+              "id": "modifiers-1",
+              "trigger": {
+                "type": "passive"
+              },
+              "steps": [
+                {
+                  "type": "modify",
+                  "stat": "trait.Agility",
+                  "value": -1
+                }
+              ]
+            },
+            {
+              "id": "action-part-2",
+              "label": "Drain",
+              "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+              },
+              "steps": [
+                {
+                  "type": "change",
+                  "operation": "clear",
+                  "resource": {
+                    "track": "hope"
+                  },
+                  "amount": 1
+                }
+              ]
+            },
+            {
+              "id": "dm-use-on-roll",
+              "description": "Expires after magicdamage rolls",
+              "trigger": {
+                "type": "roll",
+                "phase": "after",
+                "on": "any",
+                "activation": "automatic"
+              },
+              "condition": {
+                "expr": "state.dmUses > 0 && !event.roll.hasDuality && contains(event.roll.tags, \"damage\") && contains(event.roll.tags, \"magicdamage\")"
+              },
+              "presentation": {
+                "noReport": true
+              },
+              "steps": [
+                {
+                  "type": "setState",
+                  "state": "dmUses",
+                  "value": {
+                    "expr": "state.dmUses - 1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "while": {
+          "expr": "state.dmUses > 0"
+        },
+        "id": "dm-fixture",
+        "until": "longRest",
+        "dmManaged": true
+      }
+    },
+    {
+      "name": "trait roll expiry without options",
+      "definition": {
+        "name": "Shaken",
+        "kind": "debuff",
+        "until": "session",
+        "uses": 3,
+        "consumeOn": "trait:Presence",
+        "parts": [
+          {
+            "type": "narrative",
+            "text": "Your voice wavers."
+          }
+        ]
+      },
+      "v1": {
+        "id": "dm-fixture",
+        "name": "Shaken",
+        "kind": "debuff",
+        "until": "session",
+        "dmManaged": true,
+        "text": "Your voice wavers.",
+        "dmUsesRemaining": 3,
+        "dmUsesMax": 3,
+        "dmConsumeOnRoll": "trait:Presence"
+      },
+      "v2": {
+        "key": "Shaken",
+        "name": "Shaken",
+        "kind": "debuff",
+        "stacking": "stack",
+        "text": "Your voice wavers.",
+        "automation": {
+          "rules": [
+            {
+              "id": "dm-uses",
+              "trigger": {
+                "type": "passive"
+              },
+              "steps": [
+                {
+                  "type": "state",
+                  "id": "dmUses",
+                  "valueType": "number",
+                  "initial": 3,
+                  "max": 3
+                }
+              ]
+            },
+            {
+              "id": "dm-use-on-roll",
+              "description": "Expires after Presence rolls",
+              "trigger": {
+                "type": "roll",
+                "phase": "after",
+                "on": "any",
+                "activation": "automatic"
+              },
+              "condition": {
+                "expr": "state.dmUses > 0 && event.roll.hasDuality && contains(event.roll.tags, \"trait:Presence\")"
+              },
+              "presentation": {
+                "noReport": true
+              },
+              "steps": [
+                {
+                  "type": "setState",
+                  "state": "dmUses",
+                  "value": {
+                    "expr": "state.dmUses - 1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "while": {
+          "expr": "state.dmUses > 0"
+        },
+        "id": "dm-fixture",
+        "until": "session",
+        "dmManaged": true
+      }
+    },
+    {
+      "name": "no use limit",
+      "definition": {
+        "name": "Fortified",
+        "kind": "buff",
+        "until": "rest",
+        "parts": [
+          {
+            "type": "stat",
+            "target": "stressSlots",
+            "value": 1
+          },
+          {
+            "type": "roll",
+            "target": "reaction",
+            "value": 0,
+            "dice": "d8"
+          },
+          {
+            "type": "action",
+            "target": "armor",
+            "operation": "mark",
+            "label": "Brace",
+            "value": 1,
+            "stressCost": 1
+          },
+          {
+            "type": "action",
+            "target": "hope",
+            "operation": "gain",
+            "label": "Rally",
+            "value": 2
+          }
+        ]
+      },
+      "v1": {
+        "id": "dm-fixture",
+        "name": "Fortified",
+        "kind": "buff",
+        "until": "rest",
+        "dmManaged": true,
+        "text": "",
+        "modifiers": [
+          {
+            "stat": "stressSlots",
+            "value": 1
+          },
+          {
+            "roll": "reaction",
+            "value": 0,
+            "dice": "1d8"
+          }
+        ],
+        "actions": [
+          {
+            "id": "part-2",
+            "label": "Brace",
+            "hostOwned": true,
+            "cost": {
+              "stress": 1
+            },
+            "steps": [
+              {
+                "op": "mark",
+                "resource": "armor",
+                "amount": 1
+              }
+            ]
+          },
+          {
+            "id": "part-3",
+            "label": "Rally",
+            "hostOwned": true,
+            "steps": [
+              {
+                "op": "gain",
+                "resource": "hope",
+                "amount": 2
+              }
+            ]
+          }
+        ]
+      },
+      "v2": {
+        "key": "Fortified",
+        "name": "Fortified",
+        "kind": "buff",
+        "stacking": "stack",
+        "text": "",
+        "automation": {
+          "rules": [
+            {
+              "id": "modifiers-0",
+              "trigger": {
+                "type": "passive"
+              },
+              "steps": [
+                {
+                  "type": "grant",
+                  "stat": "stress",
+                  "amount": 1,
+                  "lifetime": "source"
+                }
+              ]
+            },
+            {
+              "id": "modifiers-1",
+              "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "reaction",
+                "activation": "automatic",
+                "scope": "any"
+              },
+              "steps": [
+                {
+                  "type": "rollModifier",
+                  "value": 0,
+                  "dice": {
+                    "count": 1,
+                    "sides": 8
+                  }
+                }
+              ]
+            },
+            {
+              "id": "action-part-2",
+              "label": "Brace",
+              "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+              },
+              "steps": [
+                {
+                  "type": "spend",
+                  "resource": {
+                    "track": "stress"
+                  },
+                  "amount": 1
+                },
+                {
+                  "type": "change",
+                  "operation": "mark",
+                  "resource": {
+                    "track": "armor"
+                  },
+                  "amount": 1
+                }
+              ]
+            },
+            {
+              "id": "action-part-3",
+              "label": "Rally",
+              "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+              },
+              "steps": [
+                {
+                  "type": "change",
+                  "operation": "gain",
+                  "resource": {
+                    "track": "hope"
+                  },
+                  "amount": 2
+                }
+              ]
+            }
+          ]
+        },
+        "id": "dm-fixture",
+        "until": "rest",
+        "dmManaged": true
+      }
+    },
+    {
+      "name": "mitigation stays v1",
+      "definition": {
+        "name": "Aegis",
+        "kind": "buff",
+        "parts": [
+          {
+            "type": "mitigation",
+            "target": "magic",
+            "mode": "halve"
+          }
+        ]
+      },
+      "v1": {
+        "id": "dm-fixture",
+        "name": "Aegis",
+        "kind": "buff",
+        "until": "manual",
+        "dmManaged": true,
+        "text": "",
+        "mitigation": [
+          {
+            "id": "part-0",
+            "label": "Aegis",
+            "passive": true,
+            "when": {
+              "type": "magic"
+            },
+            "halve": true
+          }
+        ]
+      },
+      "v2Blocker": "damage mitigation presets stay on the v1 path until incoming-damage mitigation converts (task L)",
+      "v2": null
+    },
+    {
+      "name": "penalty dice stay v1",
+      "definition": {
+        "name": "Bane",
+        "kind": "debuff",
+        "uses": 1,
+        "parts": [
+          {
+            "type": "option",
+            "target": "action",
+            "value": 0,
+            "dice": "-d6"
+          }
+        ]
+      },
+      "v1": {
+        "id": "dm-fixture",
+        "name": "Bane",
+        "kind": "debuff",
+        "until": "manual",
+        "dmManaged": true,
+        "text": "",
+        "dmUsesRemaining": 1,
+        "dmUsesMax": 1,
+        "rollOptions": [
+          {
+            "id": "part-0",
+            "label": "Bane",
+            "roll": "action",
+            "value": 0,
+            "hostOwned": true,
+            "dice": "-1d6",
+            "exclusive": "dm-effect:dm-fixture"
+          }
+        ]
+      },
+      "v2Blocker": "penalty dice stay on the v1 path: a v2 roll modifier has no subtracted dice",
+      "v2": null
+    }
+  ]
+}

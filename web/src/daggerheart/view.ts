@@ -26,6 +26,7 @@ import { chooseWarlockAmount } from './warlock-view';
 import type { RollContribution, RollMessage, RollSource } from '../protocol';
 import { rollSourceFor } from './roll-source';
 import { sourceInstances } from './automation-state';
+import { dmEffectModifierTags, dmEffectUses } from './dm-effects';
 import { characterFeatureGroups } from './feature-groups';
 import { isManualOverride, removeManualOverride, setManualStat } from './engine';
 import { weaponAttackBlocker, weaponDamageRules, weaponProfiles, weaponWithProfile } from './engine';
@@ -2127,19 +2128,20 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         else c.effects.splice(c.effects.indexOf(e), 1);
         render();
       });
-      const mods = (e.modifiers ?? []).filter(m => !manual || m.stat !== 'armorScore').map((m) => {
+      const mods = [...(e.modifiers ?? []).filter(m => !manual || m.stat !== 'armorScore').map((m) => {
         const v = m.traitValue ? `${m.traitValue} (${signed(traitTotal(c, m.traitValue))})`
           : m.dice ? `${typeof m.value === 'number' && m.value ? signed(m.value) : ''}${signedDice(m.dice)}` : typeof m.value === 'number' ? signed(m.value) : String(m.value);
         return m.stat ? `${m.stat.replace('trait.', '')} ${v}` : `next ${(m.roll ?? '').replace('trait:', '')} roll ${v}`;
-      });
+      }), ...dmEffectModifierTags(e)];
+      const dmUses = dmEffectUses(c, e);
       return el(
         'div', { class: `feat${e.kind === 'buff' ? ' hope' : ''}`, style: e.kind === 'debuff' ? 'border-left:3px solid var(--hp, #c55)' : '' },
         el('div', { class: 'src' }, `${e.kind === 'buff' ? 'Buff' : 'Debuff'} - ${untilText(e)}${e.source ? ` - from ${manual ? 'sheet edit mode' : e.source}` : ''}`),
         el('div', { class: 'ft' }, e.name, el('span', { style: 'float:right' }, dismiss)),
         rich(mutagenEffectSource(c, e)?.text ?? e.text),
-        ...(e.dmManaged && e.dmUsesRemaining !== undefined
-          ? [el('div', { class: 'badges' }, tag(`${e.dmUsesRemaining} / ${e.dmUsesMax ?? e.dmUsesRemaining} uses remaining`),
-            ...(e.dmConsumeOnRoll ? [tag(`Expires after ${e.dmConsumeOnRoll.replace('trait:', '')} rolls`)] : []))] : []),
+        ...(dmUses
+          ? [el('div', { class: 'badges' }, tag(`${dmUses.remaining} / ${dmUses.max} uses remaining`),
+            ...(dmUses.expires ? [tag(dmUses.expires)] : []))] : []),
         ...(e.counter ? [el('div', { class: 'badges' }, tag(e.deathrun
           ? `Deathrun: ${e.counter.value} damage use${e.counter.value === 1 ? '' : 's'}${e.deathrunRemaining ? ` · ${e.deathrunRemaining.length} weapon dice remain` : ''}`
           : `Die: ${e.counter.value} / d${effectCounterMax(c, e)}`))] : []),

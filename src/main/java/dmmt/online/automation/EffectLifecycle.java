@@ -106,9 +106,14 @@ public final class EffectLifecycle {
         }
     }
 
-    /** A v2 effect instance (it has a {@code key}; v1 instances do not) that is not DM-managed. */
+    /**
+     * A v2 effect instance (it has a {@code key}; v1 instances do not). A DM-managed one is included (task K6): its {@code ends}
+     * and {@code while} are the DM's own (a v2 DM effect ends when its last use is spent, as v1's host consumed it), and only
+     * player rules are kept from removing it. The browser's lifecycle leaves DM-managed effects to the host, since a player's
+     * save cannot remove one. (G3h's watch rules still never remove a DM-managed effect: those are player rules.)
+     */
     private static boolean lifecycleEffect(JsonNode effect) {
-        return effect.isObject() && effect.path("key").isTextual() && !effect.path("dmManaged").asBoolean(false);
+        return effect.isObject() && effect.path("key").isTextual();
     }
 
     private static boolean preserved(JsonNode effect, String option, List<String> tags) {

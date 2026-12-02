@@ -48,6 +48,8 @@ const n2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'N' });
 const f2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'F' });
 /** Marks a converting field delivered by backlog task G3 (effect lifecycle, subtask G3a). */
 const g3 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'G3' });
+/** Marks a converting field delivered by backlog task K (DM custom effects, subtask K6). */
+const k = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'K' });
 const kid = (m: FieldMapping, type: string, shape: Shape = 'object', path?: string, ignore?: readonly string[]): FieldMapping => {
   const ref: ChildRef = { type, shape, ...(path ? { path } : {}), ...(ignore ? { ignore } : {}) };
   return m.child ? { ...m, more: [...(m.more ?? []), ref] } : { ...m, child: ref };
@@ -61,7 +63,6 @@ const LINKED = 'handler:linked-grant';
 const HOST_ROLL = 'handler:host-roll-modifier';
 const PARTY = 'handler:party-grant';
 const REACTIVE = 'handler:reactive-armor';
-const DM_EFFECT = 'handler:dm-custom-effect';
 const MULTI_DICE = 'handler:multi-target-dice';
 const SPLENDOR = 'handler:splendor-workflow';
 const MUTAGEN = 'handler:paired-mutagen';
@@ -103,10 +104,10 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   // ---- EffectDef ------------------------------------------------------------------------------------------------
   'EffectDef.helpAlly': h(false, HOST_ROLL, 'K', 'Host-owned roll modification for an ally (Help Ally).'),
   'EffectDef.disadvantageDie': p(true, 'effect.automation + step:dualityDice', 'A2'),
-  'EffectDef.dmManaged': h(false, DM_EFFECT, 'K'),
-  'EffectDef.dmUsesRemaining': h(false, DM_EFFECT, 'K'),
-  'EffectDef.dmUsesMax': h(false, DM_EFFECT, 'K'),
-  'EffectDef.dmConsumeOnRoll': h(false, DM_EFFECT, 'K'),
+  'EffectDef.dmManaged': k(p(true, 'expr:hasEffect + step:removeEffect + step:applyEffect', 'K', 'Delivered by K6 (convertV1DmEffect; the host builds the same v2 instance, DmCustomEffects.create). Host-stamped instance data, never authored: it stays on the stored v2 instance as its protection marker, which the runtime reads as a protected effect (never replaced or removed by a rule, ignored by hasEffect(key, false)), the host batch refuses to remove or replace (403), and the host refuses a saved sheet that adds, changes or drops it (DmEffectProtection), as v1. An effect a source applies cannot carry it (v1 refuses that save), so the converter rejects it there. A DM effect with damage mitigation (L) or penalty dice (no subtracted rollModifier dice) stays a v1 instance.')),
+  'EffectDef.dmUsesRemaining': k(p(true, 'step:state + effect.while', 'K', 'Delivered by K6: the effect\'s number state dmUses (initial the remaining uses) and while: state.dmUses > 0. Each option (one per roll: the options share the effect\'s selection group) and action of the effect requires and spends a use (setState), as v1\'s host consumed one; the host\'s effect lifecycle, which now runs a DM-managed effect\'s own while, removes it with its last use (the browser lifecycle leaves it to the host, since a player save cannot remove it).')),
+  'EffectDef.dmUsesMax': k(p(true, 'step:state', 'K', 'Delivered by K6: the maximum of the dmUses state, shown as "N / max uses remaining" (dm-effects.ts) and in the DM dialog (DmCustomEffects.usesMax).')),
+  'EffectDef.dmConsumeOnRoll': k(p(true, 'trigger:roll + step:setState', 'K', 'Delivered by K6: an automatic after-roll rule of the effect (dm-use-on-roll, no report, description "Expires after <roll> rolls") that spends a use on the holder\'s own roll with v1\'s matching: a Duality roll with the tag, or for a damage tag a non-Duality damage roll with it. It runs after the roll is visible and commits with the roll\'s other automatic triggers; options then spend no use, as v1.')),
   'EffectDef.unloadedWeapon': p(false, 'step:reloading + effect.automation', 'G3', 'Reloading creates/removes the Unloaded effect after a host-applied attack result; G owns that commit. G3h blocker (not trivial, no catalog user): only the host creates it (the reload debuff of a reloading weapon, OnlineSessionServer) and the browser attack blocker reads it by weapon name; converting it needs a generic weapon block read by both attack blockers (proposed: a passive weaponRestriction variant naming the blocked weapon), which nothing in the catalog would use.'),
   'EffectDef.endOnAction': g3(p(true, 'effect.ends + event:action.used', 'G3', 'Ends on action.used, which the host produces when the holder\'s action roll is posted (as v1\'s finishForms).')),
   'EffectDef.surgeResource': g3(p(true, 'effect.while + trigger:event + event:effect.expired + step:change + step:report', 'G3', 'Task G3h: the effect lasts while the pool is at most 6; its effect.expired consequences (applied by the effect lifecycle, browser and host) mark a Stress and set the pool to 0 when the pool passed 6 (cause lifecycle) or at a rest (cause duration), with v1\x27s lines.')),
