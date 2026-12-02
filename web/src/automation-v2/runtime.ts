@@ -232,6 +232,11 @@ export interface RuntimeContext {
    * snapshot in `state.actors` are offered; members known by identity alone are hidden until host-linked actor data exists (K).
    */
   party?: readonly PartyMember[];
+  /**
+   * Task F4: the name of the acting character's active generated weapon, when a generated weapon is its only active weapon. The
+   * `steps` of a `generatedWeapon` step of that name apply only then.
+   */
+  generatedWeapon?: string;
   rollAvailability?(request: RollRequest): string | undefined;
   /**
    * The `option:` roll tag the roll owner writes for a before-roll option of `source` (its `presentation.optionId`), which
@@ -376,7 +381,7 @@ export function cryptoDie(sides: number): number {
 }
 
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
-  'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement']);
+  'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement']);
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
   'disadvantageDie', 'replaceDie', 'extraDie']);
@@ -895,6 +900,19 @@ class Execution {
       case 'damageRules': this.emit({ ...structuredClone(step) as unknown as Operation, source,
         ...number('extraDice', step.extraDice), ...number('dropLowest', step.dropLowest) }); break;
       case 'weaponProfile': this.emit({ ...structuredClone(step) as unknown as Operation, source, damage: dice(step.damage, `${path}/damage`) }); break;
+      case 'generatedWeapon': {
+        const { steps, ...weapon } = step;
+        this.emit({ ...structuredClone(weapon) as unknown as Operation, source });
+        // Its own modifiers apply while it is the character's active weapon (task F4).
+        if (steps && this.ctx.generatedWeapon === step.name)
+          for (const [i, modify] of steps.entries()) {
+            if (modify.type !== 'modify') this.fail(frame, `${path}/steps/${i}`, 'context', 'A generated weapon applies only modify steps');
+            this.declarative(frame, modify, `${path}/steps/${i}`);
+          }
+        break;
+      }
+      case 'rollReward': this.emit({ type: 'rollReward', source, ...step.hope !== undefined && { hope: step.hope },
+        ...step.stress !== undefined && { stress: step.stress } }); break;
       case 'reloading': this.emit({ ...structuredClone(step) as unknown as Operation, source, dice: dice(step.dice, `${path}/dice`) }); break;
       case 'weaponRestriction': case 'attach': case 'restConfig': case 'deathMove': case 'tokenLight': case 'tokenMovement':
         this.emit({ ...structuredClone(step) as unknown as Operation, source }); break;
@@ -1531,6 +1549,14 @@ class Execution {
       case 'modify': case 'grant':
         if (stats.has(step.stat)) this.declarative(frame, step, path);
         return undefined;
+      // Task F4: a generated weapon's own modifiers apply while it is the character's active weapon.
+      case 'generatedWeapon':
+        if (this.ctx.generatedWeapon === step.name)
+          (step.steps ?? []).forEach((modify, i) => {
+            if (modify.type !== 'modify') this.fail(frame, `${path}/steps/${i}`, 'context', 'A generated weapon applies only modify steps');
+            if (stats.has(modify.stat)) this.declarative(frame, modify, `${path}/steps/${i}`);
+          });
+        return undefined;
       case 'let': return this.value(frame, step.value, `${path}/value`);
       case 'branch': {
         const condition = this.boolean(frame, step.condition, `${path}/condition`);
@@ -1944,6 +1970,7 @@ function touchesStats(steps: readonly Step[], stats: ReadonlySet<string>, templa
   return Array.isArray(steps) && steps.some(step => {
     if (typeof step !== 'object' || step === null) return false;
     if ((step.type === 'modify' || step.type === 'grant') && stats.has(step.stat)) return true;
+    if (step.type === 'generatedWeapon') return touchesStats(step.steps ?? [], stats, templates, seen);
     if (step.type === 'call') {
       const template = templates.get(step.template);
       if (!template || seen.has(template.id)) return !template;

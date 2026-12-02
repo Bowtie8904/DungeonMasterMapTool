@@ -4311,7 +4311,8 @@ public final class OnlineSessionServer {
         if (damage.path("contributions").findValuesAsText("label").stream().anyMatch(label -> label.equals("Critical hit (maximum dice)")))
             for (String field : List.of("features", "heritage"))
                 for (JsonNode feature : sheet.path(field))
-                    criticalBonus += feature.path("automation").path("criticalMelee").path("proficiency").asInt();
+                    criticalBonus += criticalProficiency(SourceAutomation.of(feature.path("automation")),
+                            field.equals("heritage") ? "ancestries" : "classes", feature.path("name").asText());
         if (!context.path("proficiencyBonus").isInt()
                 || context.path("proficiencyBonus").asInt() != bonus + criticalBonus
                 || context.path("multiplier").asInt() != (doubleDamage ? 2 : 1)
@@ -4339,6 +4340,27 @@ public final class OnlineSessionServer {
         if (!expected.equals(first.path("expression").asText())
                 || !expectedLabel.substring(0, Math.min(120, expectedLabel.length())).equals(first.path("label").asText()))
             throw new IllegalArgumentException("Weapon damage must use half current Proficiency rounded up.");
+    }
+
+    /**
+     * The critical-hit Proficiency a source adds to a manually marked critical (read through the P4 accessor): v1
+     * {@code criticalMelee.proficiency}, or v2 (task F4) the critical-only {@code outgoingDamage} Proficiency of its automatic
+     * before-roll damage rules. Like the v1 read, the weapon's range is not checked here.
+     */
+    static int criticalProficiency(SourceAutomation automation, String category, String name) {
+        if (automation.isV1()) return automation.v1().path("criticalMelee").path("proficiency").asInt();
+        if (!automation.isV2()) return 0;
+        int total = 0;
+        for (SourceAutomation.Rule source : automation.v2(category, name).rules("roll")) {
+            JsonNode rule = source.node();
+            JsonNode trigger = rule.path("trigger");
+            if (!"roll".equals(trigger.path("type").asText()) || !"before".equals(trigger.path("phase").asText())
+                    || !"damage".equals(trigger.path("on").asText()) || !"automatic".equals(trigger.path("activation").asText())) continue;
+            for (JsonNode step : rule.path("steps"))
+                if ("outgoingDamage".equals(step.path("type").asText()) && step.path("critical").asBoolean())
+                    total += step.path("proficiency").asInt();
+        }
+        return total;
     }
 
     private String maximizeWeaponDamageDie(String expression, int index) {
@@ -5030,11 +5052,13 @@ public final class OnlineSessionServer {
                 return;
             }
             JsonNode meleeReward = critical ? criticalMeleeReward(sheet, roll) : MAPPER.createObjectNode();
-            int gained = gainTrack(sheet, "hope", 1 + meleeReward.path("hope").asInt());
+            // Task F4: v2 roll reward bonuses the client found applicable join this one claim; amounts come from the host's copy.
+            int[] bonus = rollRewardBonuses(sheet, request.path("bonuses"));
+            int gained = gainTrack(sheet, "hope", 1 + meleeReward.path("hope").asInt() + bonus[0]);
             int cleared = 0;
             if (critical) {
                 ObjectNode stress = requireTrack(sheet, "stress");
-                cleared = Math.min(1 + meleeReward.path("stress").asInt(), Math.max(0, stress.path("on").asInt()));
+                cleared = Math.min(1 + meleeReward.path("stress").asInt() + bonus[1], Math.max(0, stress.path("on").asInt()));
                 stress.put("on", stress.path("on").asInt() - cleared);
             }
             if (gained <= 0 && cleared == 0)
@@ -5056,14 +5080,45 @@ public final class OnlineSessionServer {
         }
     }
 
+    /** v1 {@code criticalMelee} of the first feature that has it, read through the P4 accessor; v2 sources use {@code rollRewardBonuses}. */
     private JsonNode criticalMeleeReward(ObjectNode sheet, ObjectNode roll) {
         if (!List.of(roll.path("source").asText("").split(",")).contains("attack")) return MAPPER.createObjectNode();
         if (!matchingWeaponRange(sheet, roll, "Melee")) return MAPPER.createObjectNode();
         for (JsonNode feature : sheet.path("features")) {
-            JsonNode auto = catalogAutomation("feat:" + feature.path("name").asText(), feature.path("name").asText(), feature.path("automation"));
-            if (auto.path("criticalMelee").isObject()) return auto.path("criticalMelee");
+            String name = feature.path("name").asText();
+            SourceAutomation auto = SourceAutomation.resolve(catalogAutomation("feat:" + name, name, null), feature.path("automation"));
+            if (auto.isV1() && auto.v1().path("criticalMelee").isObject()) return auto.v1().path("criticalMelee");
         }
         return MAPPER.createObjectNode();
+    }
+
+    /**
+     * Task F4: the Hope and Stress of the v2 roll reward bonus rules a claim names ({@code [{source, rule}]}, the roller's own v2
+     * sources by instance key). The client decides which apply (their trigger and condition read the roll), as for posted-roll
+     * changes; the host reads each rule through the P4 accessor and takes its literal amounts. A named rule that is not a roll
+     * reward bonus of a v2 source of the sheet, or a repeated name, rejects the claim.
+     */
+    int[] rollRewardBonuses(ObjectNode sheet, JsonNode bonuses) {
+        int[] total = new int[2];
+        if (bonuses.isMissingNode() || bonuses.isNull()) return total;
+        if (!bonuses.isArray() || bonuses.size() > 64) throw new IllegalArgumentException("Invalid roll reward bonuses.");
+        Set<String> seen = new java.util.HashSet<>();
+        for (JsonNode named : bonuses) {
+            String key = named.path("source").asText("");
+            String id = named.path("rule").asText("");
+            if (key.isEmpty() || id.isEmpty() || !seen.add(key + "\u0000" + id)) throw new IllegalArgumentException("Invalid roll reward bonuses.");
+            SourceAutomation.V2 source = key.startsWith("effect:") ? null : batchSourceRules(sheet, key, "");
+            JsonNode rule = null;
+            if (source != null) for (SourceAutomation.Rule candidate : source.rules())
+                if (id.equals(candidate.node().path("id").asText())) rule = candidate.node();
+            if (rule == null || !SourceAutomation.isRollRewardRule(rule))
+                throw new IllegalArgumentException("A roll reward bonus is no longer available. Reload before claiming.");
+            for (JsonNode step : rule.path("steps")) {
+                total[0] += step.path("hope").asInt(0);
+                total[1] += step.path("stress").asInt(0);
+            }
+        }
+        return total;
     }
 
     private boolean matchingWeaponRange(ObjectNode sheet, ObjectNode roll, String range) {

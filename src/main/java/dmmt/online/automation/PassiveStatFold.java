@@ -68,7 +68,7 @@ public final class PassiveStatFold {
     private static final List<String> ROW_FIELDS = List.of("features", "heritage", "loadout", "vault", "activeWeapons",
             "carriedWeapons", "activeArmor", "carriedArmor", "inventory");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
-            "damageRules", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement");
+            "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement");
     private static final Set<String> PASSIVE_STEPS;
 
     static {
@@ -862,6 +862,16 @@ public final class PassiveStatFold {
         return out;
     }
 
+    /**
+     * {@code activeGeneratedWeapon} in data.ts (task F4): the name of the sheet's source-granted weapon (marked {@code generated:
+     * "brawler"}, a value kept from before F4) while it is the only active weapon, else null.
+     */
+    static String activeGeneratedWeapon(JsonNode sheet) {
+        JsonNode weapons = sheet.path("activeWeapons");
+        if (weapons.size() != 1 || !"brawler".equals(weapons.get(0).path("generated").asText(null))) return null;
+        return weapons.get(0).path("name").asText(null);
+    }
+
     /** {@code touchesStats}; the host has no templates, so a {@code call} always counts (and fails as unknown). */
     private static boolean touchesStats(JsonNode steps, Set<String> wanted) {
         if (steps == null || !steps.isArray()) return false;
@@ -870,6 +880,7 @@ public final class PassiveStatFold {
             String type = step.path("type").asText("");
             if ((type.equals("modify") || type.equals("grant")) && wanted.contains(step.path("stat").asText(null))) return true;
             if (type.equals("call")) return true;
+            if (type.equals("generatedWeapon") && touchesStats(step.get("steps"), wanted)) return true;
             for (JsonNode nested : SourceAutomation.nestedSteps(step)) if (touchesStats(nested, wanted)) return true;
         }
         return false;
@@ -1034,6 +1045,21 @@ public final class PassiveStatFold {
                     return forEach(frame, step, path, wanted);
                 }
                 case "call" -> throw fail(path + "/template", "reference", "Unknown template \"" + step.path("template").asText() + "\"");
+                // Task F4: a generated weapon's own modifiers apply while it is the character's active weapon.
+                case "generatedWeapon" -> {
+                    if (step.path("name").asText("").equals(activeGeneratedWeapon(sheet))) {
+                        JsonNode nested = step.path("steps");
+                        for (int i = 0; i < nested.size(); i++) {
+                            JsonNode modify = nested.get(i);
+                            String at = path + "/steps/" + i;
+                            if (!"modify".equals(modify.path("type").asText(null)))
+                                throw fail(at, "context", "A generated weapon applies only modify steps");
+                            if (wanted.contains(modify.path("stat").asText(null)))
+                                operations.add(new Operation("modify", modify.get("stat").textValue(), number(frame, modify.get("value"), at + "/value")));
+                        }
+                    }
+                    return null;
+                }
                 default -> {
                     if (PASSIVE_ONLY.contains(type)) return null;
                     throw fail(path, "context", type + " cannot run in a passive rule");

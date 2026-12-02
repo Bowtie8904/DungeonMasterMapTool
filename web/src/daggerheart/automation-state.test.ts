@@ -8,7 +8,7 @@ import {
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem, type Weapon } from './data';
 import { availableRollTriggers, runAction, type ActiveEffect, type Automation } from './engine';
 import { autosave, loadCharacter } from './persist';
-import { syncBrawler } from './brawler';
+import { syncGeneratedWeapon as syncBrawler } from './generated-weapon';
 import type { CompendiumEntry } from './compendium';
 import { replaceAncestry, setTransformation, type RulesData } from './rules';
 import { convertV1Automation } from '../automation-v2/convert-v1';

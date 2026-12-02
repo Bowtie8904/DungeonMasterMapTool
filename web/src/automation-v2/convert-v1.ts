@@ -104,6 +104,65 @@ function declaresEffectCounter(value: unknown, name: string): boolean {
 /** A v1 martial stance (`Automation.stances`, task F2); `at` is its JSON Pointer. */
 interface Stance { name: string; tier: number; effect: LegacyObject; chooseTrait: boolean; at: string }
 
+/**
+ * v1 `Automation.unarmedWeapon` (task F4): a weapon template (no trait) the source grants while the character has no other
+ * active weapon, with the player's trait choice (v1 default: the highest trait, kept once chosen) and v1's hard-coded +1 Evasion
+ * while it is active. It becomes a `generatedWeapon` step whose trait is the source state `unarmedTrait` (the reserved slot the
+ * sheet's legacy `brawlerTrait` migrates into, task B) and whose own modifier is that Evasion bonus.
+ */
+function unarmedWeapon(value: unknown, path: string): Rule {
+  const weapon = object(value, path, ['name', 'slot', 'damageType', 'range', 'damage', 'hands', 'tier']);
+  const damage = text(weapon.damage, `${path}/damage`);
+  if (!/^[0-9]{0,3}d[0-9]{1,4}(\+[0-9]{0,3}d[0-9]{1,4})*([+-][0-9]{1,4})?$/.test(damage) || damage.length > 64)
+    reject(`${path}/damage`, 'v1-shape', 'Expected weapon damage dice such as "d8+d6"');
+  if (weapon.hands !== 1 && weapon.hands !== 2) reject(`${path}/hands`, 'v1-shape', 'Expected 1 or 2 hands');
+  const hands = weapon.hands;
+  const tier = numeric(weapon.tier, `${path}/tier`);
+  if (!Number.isInteger(tier) || tier < 1 || tier > 4) reject(`${path}/tier`, 'v1-bounds', 'Tier must be a whole number from 1 to 4');
+  const total = (name: string) => `actor.stats.traits.${name}`;
+  // The highest total; a trait beats every earlier one strictly and every later one by at least a tie (v1's reduce).
+  const highest = TRAITS.slice(0, -1).reduceRight((otherwise, name, i) =>
+    `(${TRAITS.map((other, j) => j === i ? undefined : `${total(name)} ${j < i ? '>' : '>='} ${total(other)}`).filter(Boolean).join(' && ')}) ? ${JSON.stringify(name)} : (${otherwise})`,
+  JSON.stringify(TRAITS[TRAITS.length - 1]));
+  return { id: 'unarmed-weapon', trigger: { type: 'passive' }, steps: [
+    { type: 'state', id: 'unarmedTrait', valueType: 'string', initial: formula(highest) },
+    { type: 'generatedWeapon', name: text(weapon.name, `${path}/name`),
+      slot: oneOf(weapon.slot, ['Primary', 'Secondary'], `${path}/slot`),
+      range: text(weapon.range, `${path}/range`), damage,
+      damageType: oneOf(weapon.damageType, ['phys', 'magic'], `${path}/damageType`), hands, tier,
+      trait: { state: 'unarmedTrait' }, steps: [{ type: 'modify', stat: 'evasion', value: 1 }] },
+  ] };
+}
+
+/** True for the melee range of the roll's weapon, after a weapon profile (v1 compares `range.toLowerCase() === 'melee'`). */
+const MELEE = 'lower(event.roll.weaponRange) == "melee"';
+
+/**
+ * v1 `Automation.criticalMelee {hope, stress, proficiency}` (task F4): on a critical Melee weapon attack the roll's one reward claim
+ * gains extra Hope and clears extra Stress, and that attack's damage gains Proficiency. It becomes a roll reward bonus rule
+ * (`rollReward`, folded into the claim) and a hidden automatic damage rule whose `outgoingDamage` Proficiency is critical-only.
+ */
+function criticalMelee(value: unknown, path: string): Rule[] {
+  const input = object(value, path, ['hope', 'stress', 'proficiency']);
+  const amount = (key: 'hope' | 'stress' | 'proficiency') => {
+    if (input[key] === undefined) return 0;
+    const n = numeric(input[key], `${path}/${key}`);
+    if (!Number.isInteger(n) || n < 0 || n > 100) reject(`${path}/${key}`, 'v1-bounds', `${key} must be a whole number from 0 to 100`);
+    return n;
+  };
+  const hope = amount('hope'), stress = amount('stress'), proficiency = amount('proficiency');
+  const rules: Rule[] = [];
+  if (hope || stress) rules.push({ id: 'critical-melee-reward',
+    trigger: { type: 'roll', phase: 'after', on: 'attack', activation: 'automatic' },
+    condition: formula(`event.roll.critical && ${MELEE}`),
+    steps: [{ type: 'rollReward', ...hope && { hope }, ...stress && { stress } }] });
+  if (proficiency) rules.push({ id: 'critical-melee-damage',
+    trigger: { type: 'roll', phase: 'before', on: 'damage', activation: 'automatic' },
+    condition: formula(MELEE), presentation: { hidden: true },
+    steps: [{ type: 'outgoingDamage', proficiency, critical: true }] });
+  return rules;
+}
+
 /** A row blocker: a leading `require` step ordered by where v1's `actionBlocker` checks it. */
 interface Gate { rank: number; step: Step }
 
@@ -152,7 +211,7 @@ class SourceConverter {
       'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers',
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
-      'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings']);
+      'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -371,6 +430,8 @@ class SourceConverter {
       result.rules.push({ id: 'stances', trigger: { type: 'passive' }, steps: [{ type: 'state', id: 'knownStances',
         valueType: { array: 'string', maxItems: 1000 }, initial: [] }] });
     }
+    if (input.unarmedWeapon !== undefined) result.rules.push(unarmedWeapon(input.unarmedWeapon, `${path}/unarmedWeapon`));
+    if (input.criticalMelee !== undefined) result.rules.push(...criticalMelee(input.criticalMelee, `${path}/criticalMelee`));
     this.attackRoll = ['actions', 'conditionalActions'].some(key => Array.isArray(input[key]) && (input[key] as unknown[]).some(action =>
       isObject(action) && isObject(action.actionRoll) && action.actionRoll.attack === true));
     // v1 gives an attack action roll the feature weapon of the source's first damage action (view.ts actionButton), whose damage the

@@ -6641,6 +6641,53 @@ class OnlineSessionServerTest {
         assertEquals(0, updated.path("stress").path("on").asInt());
     }
 
+    /**
+     * Task F4: the converted Pummeljoy (a v2 roll reward bonus rule) gives the same single claim as the v1 test above. The client
+     * names the applicable rule; the host reads its amounts through the P4 accessor and rejects a name that is no reward rule.
+     */
+    @Test
+    void convertedCriticalMeleeRewardJoinsTheSingleClaimLikeV1() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Brawler").ownerId(playerId()).build());
+        rewardSheet(2, 3);
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
+        // The converter output of the real Pummeljoy (written by the browser into the shared fixture), under another name so the
+        // catalog's v1 copy is not read, plus an action rule that is no reward rule.
+        ObjectNode feature = sheet.putArray("features").addObject().put("name", "Crushing Joy").put("instanceId", "feat-7");
+        ObjectNode automation = GeneratedWeaponHostTest.fixture().get("pummeljoy").deepCopy();
+        automation.withArray("rules").add(MAPPER.readTree("{\"id\":\"use\",\"label\":\"Use\",\"trigger\":{\"type\":\"action\"},\"steps\":[]}"));
+        feature.set("automation", automation);
+        sheet.putArray("activeWeapons").addObject().put("name", "Brawler's Strike").put("range", "Melee");
+        store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
+        String cookie = cookie();
+        ObjectNode roll = rewardRoll(5510, 7, 7);
+        roll.put("source", "attack,action").put("weapon", "Brawler's Strike");
+        store.replaceHistoryEntry(campaign.getId(), 5510, 1234, roll);
+        assertEquals(400, rewardHttp(cookie, "reward-actor", roll, "feat-7", "use").statusCode());
+        assertEquals(400, rewardHttp(cookie, "reward-actor", roll, "feat-9", "critical-melee-reward").statusCode());
+        assertEquals(200, rewardHttp(cookie, "reward-actor", roll, "feat-7", "critical-melee-reward").statusCode());
+        JsonNode updated = MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
+        assertEquals(4, updated.path("hope").path("on").asInt());
+        assertEquals(1, updated.path("stress").path("on").asInt());
+        assertEquals(400, rewardHttp(cookie, "reward-actor", roll, "feat-7", "critical-melee-reward").statusCode());
+        // A ranged critical: the client names no bonus, so the claim is the standard one, as v1's.
+        ObjectNode ranged = rewardRoll(5511, 7, 7);
+        ranged.put("source", "attack,action").put("weapon", "Bow");
+        store.replaceHistoryEntry(campaign.getId(), 5511, 1234, ranged);
+        assertEquals(200, rewardHttp(cookie, "reward-actor", ranged).statusCode());
+        updated = MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
+        assertEquals(5, updated.path("hope").path("on").asInt());
+        assertEquals(0, updated.path("stress").path("on").asInt());
+    }
+
+    private HttpResponse<String> rewardHttp(String cookie, String actorId, JsonNode roll, String source, String rule) throws Exception {
+        ObjectNode body = MAPPER.createObjectNode().put("actorId", actorId);
+        body.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+        body.putArray("bonuses").addObject().put("source", source).put("rule", rule);
+        return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/roll-reward"))
+                .header("Cookie", cookie).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     private ObjectNode companionRewardSheet() throws Exception {
         compendiumDir = Path.of("dmmap-daggerheart");
         rewardSheet(1, 3);

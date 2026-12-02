@@ -12,6 +12,7 @@ import { applyCompanionTraining, buildCompanion, companionChoiceProblems, compan
 import type { CompanionRules } from './companion';
 import { syncBackgroundDetails } from './background';
 import { carryInstanceIds } from './automation-state';
+import { grantedWeaponName } from './generated-weapon';
 
 export interface RulesData {
   classes: CompendiumEntry[];
@@ -188,8 +189,13 @@ export const starterGear = (list: CompendiumEntry[]) => {
   return flagged.length ? flagged : tier1(list);
 };
 
-export function creationUnarmedWeapon(d: RulesData, ch: CreationChoices) {
-  return findClass(d, ch.className)?.features?.find(f => f.automation?.unarmedWeapon)?.automation?.unarmedWeapon;
+/** The weapon the class grants while no other weapon is active (v1 `unarmedWeapon` or v2 `generatedWeapon`, task F4). */
+export function creationUnarmedWeapon(d: RulesData, ch: CreationChoices): { name: string } | undefined {
+  for (const feature of findClass(d, ch.className)?.features ?? []) {
+    const name = grantedWeaponName(feature.automation);
+    if (name !== undefined) return { name };
+  }
+  return undefined;
 }
 
 export function experienceProblems(names: string[]): string[] {

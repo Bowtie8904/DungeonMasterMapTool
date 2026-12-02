@@ -5,7 +5,7 @@
 
 import { automationMigrationProblems, MAX_STATE_ITEMS, readAutomationState, sourceInstances, type SourceInstance } from '../daggerheart/automation-state';
 import { activeCardSources } from '../daggerheart/copycat';
-import { tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
+import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
 import { activeWeapons, automationSources, derivedStat, derivedStats, evalValue, gmFearValue, hasFeature, traitTotal, withDerivedValues, type ResourceDef } from '../daggerheart/engine';
 import { automationKind } from './catalog';
 import { CatalogValidationError } from './diagnostics';
@@ -340,6 +340,7 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
     rollDie: options.rollDie,
     createId: options.createId,
     ...options.party && { party: options.party },
+    ...activeGeneratedWeapon(c) !== undefined && { generatedWeapon: activeGeneratedWeapon(c) },
   };
 }
 

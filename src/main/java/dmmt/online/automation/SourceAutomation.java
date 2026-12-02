@@ -129,6 +129,24 @@ public final class SourceAutomation {
         return validation.automation();
     }
 
+    /**
+     * Task F4 ({@code isRollRewardRule} in validate.ts): an automatic after-roll rule for the roller's own roll, with no claims,
+     * chat section, label, description, texts or presentation, whose steps are all {@code rollReward}. Its amounts are added to
+     * the roll's one reward claim; it never runs as a trigger.
+     */
+    public static boolean isRollRewardRule(JsonNode rule) {
+        JsonNode trigger = rule.path("trigger");
+        if (!"roll".equals(trigger.path("type").asText(null)) || !"after".equals(trigger.path("phase").asText(null))
+                || !"automatic".equals(trigger.path("activation").asText(null))) return false;
+        if (trigger.has("audience") && !"self".equals(trigger.path("audience").asText(null))) return false;
+        for (String field : List.of("repeatable", "group", "groupScope", "section")) if (trigger.has(field)) return false;
+        for (String field : List.of("label", "description", "texts", "presentation")) if (rule.has(field)) return false;
+        JsonNode steps = rule.path("steps");
+        if (!steps.isArray() || steps.isEmpty()) return false;
+        for (JsonNode step : steps) if (!"rollReward".equals(step.path("type").asText(null))) return false;
+        return true;
+    }
+
     /** One rule of a v2 source, with its JSON Pointer inside the automation ({@code /rules/<index>}). */
     public record Rule(int index, JsonNode node) {
         public String path() { return "/rules/" + index; }

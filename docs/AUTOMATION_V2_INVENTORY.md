@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 497 fields in 20 interfaces; 400 primitive, 83 handler, 14 core; 237 convert today, 260 do not (owners: F, G3, H, I, J, K, L, L2, Q).
+Totals: 497 fields in 20 interfaces; 400 primitive, 83 handler, 14 core; 239 convert today, 258 do not (owners: G3, H, I, J, K, L, L2, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -428,9 +428,9 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `beastforms` | handler | handler:wildshape-transformation | J | no |  |
 | `beastformFree` | handler | handler:wildshape-transformation | J | no |  |
 | `channelBenefit` | primitive | step:applyEffect | I | no | Druid Channel element benefit. |
-| `unarmedWeapon` | primitive | step:weaponProfile | F | no | Brawler unarmed weapon row. |
+| `unarmedWeapon` | primitive | step:generatedWeapon + step:state | A2 (converted in F) | yes | Task F4: a generatedWeapon step (the active weapon while no other weapon is active) whose trait is the source state unarmedTrait (seeded from the legacy brawlerTrait; default the highest trait) and whose own modify step is v1's hard-coded +1 Evasion while it is active. |
 | `stances` | primitive | step:state + step:setMode | A2 (converted in F) | yes | Declares the known stances as state.knownStances (string array, seeded from the legacy knownStances list); the stances themselves are the choices and setMode effects of the source's shiftStance actions. A shiftStance action of a source without stances rejects (v1-reference). |
-| `criticalMelee` | primitive | trigger:roll + step:change + step:modify | F | no | Brawler critical melee Hope, Stress and Proficiency. |
+| `criticalMelee` | primitive | step:rollReward + step:outgoingDamage | A2 (converted in F) | yes | Task F4: a roll reward bonus rule (rollReward, folded into the roll's one reward claim) on a critical Melee attack, and a hidden automatic damage rule whose outgoingDamage Proficiency is critical-only. |
 | `grantsFeatures` | handler | handler:party-grant | K | no |  |
 | `groupGrantedFeatures` | handler | handler:party-grant | K | no |  |
 | `usesOverrides` | primitive | resource.max + expr:state | G3 | no | Cross-source use maxima modify host-persisted source state and must commit atomically; G owns it. |

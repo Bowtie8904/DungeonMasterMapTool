@@ -6,7 +6,7 @@ import type { AdvantageDie } from './data';
 import type { RollContribution, RollSource } from '../protocol';
 import type { MitigationOption } from './damage';
 import { hpHealingFloor, syncDeathState } from './death';
-import { syncBrawler } from './brawler';
+import { syncGeneratedWeapon } from './generated-weapon';
 import { clearCompanionStress, companionAvailable, companionFeatures, companionWeapon, returnCompanion, syncCompanion } from './companion';
 import type { CompanionRules } from './companion';
 import { activeCards, activeCardSources, actorAutomationAvailable, clearBorrowedCard } from './copycat';
@@ -1021,7 +1021,7 @@ export function syncDerived(c: CharacterSheet): DerivedStats {
   syncCompanion(c);
   syncEffectDependencies(c);
   syncDeathState(c);
-  syncBrawler(c);
+  syncGeneratedWeapon(c);
   const stances = automationSources(c).flatMap(a => a.stances ?? []);
   c.effects = c.effects.filter(e => !e.stance || c.hp.on < c.hp.slots
     && c.knownStances?.includes(e.name) && stances.some(s => s.name === e.name && s.tier <= tierOf(c.level)));
