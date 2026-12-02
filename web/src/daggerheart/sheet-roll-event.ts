@@ -19,6 +19,8 @@ export interface SheetRollInput {
   rollSource?: RollSource;
   /** Fear die from the attack that opened a weapon-damage roll. */
   attackFear?: number;
+  /** Outcome of the attack that opened a weapon-damage roll. */
+  attackOutcome?: 'hope' | 'fear' | 'critical';
 }
 
 const CARD_TAG = /^(?:featureAction:)?card:(?:Copycat\/)?([^/:]+)/;
@@ -48,7 +50,8 @@ export function sheetRollEvent(c: CharacterSheet, input: SheetRollInput, actor =
   const spell = spellCard(c, tags, input.rollSource);
   const selected = input.weapon && selectedWeapon(input.weapon);
   const roll = rollEventContext({ kind: rollKind(tags), tags, ...selected && { weapon: selected },
-    ...input.rollSource && { damageSource: input.rollSource.name }, ...spell && { spellCard: spell } });
+    ...input.rollSource && { damageSource: input.rollSource.name }, ...spell && { spellCard: spell },
+    ...input.attackOutcome && { attackOutcome: input.attackOutcome } });
   const weapon = input.weapon && selected?.own && !tags.includes('spelldamage')
     ? { slot: input.weapon.slot === 'Secondary' ? 'secondary' as const : 'primary' as const,
       ...input.weapon.instanceId && { source: input.weapon.instanceId } } : undefined;

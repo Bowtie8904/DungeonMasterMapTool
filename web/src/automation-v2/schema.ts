@@ -190,7 +190,7 @@ export type Step =
   | { type: 'rollTrait'; trait: Value }
   | { type: 'rollModifier'; value?: NumberValue; dice?: Dice }
   | { type: 'outgoingDamage'; proficiency?: number; damageDie?: number; multiplier?: 2; magic?: boolean; maximizeDie?: boolean;
-      combo?: true; linkedDamage?: NumberValue }
+      combo?: true; matchingDice?: true; linkedDamage?: NumberValue }
   | { type: 'rollOutcome'; outcome: 'hope' | 'fear' }
   /**
    * Before a roll: advantage and Duality die settings. After a roll, the host applies `swap`, `bonus` and `reroll` to the posted roll;

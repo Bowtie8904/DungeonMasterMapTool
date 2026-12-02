@@ -864,9 +864,11 @@ final class AutomationValidator {
                         throw reject(at + "/maximizeDie", "value", "maximizeDie must be true when present");
                     if (present(step, "combo") && !step.get("combo").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
                         throw reject(at + "/combo", "value", "combo must be true when present");
+                    if (present(step, "matchingDice") && !step.get("matchingDice").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
+                        throw reject(at + "/matchingDice", "value", "matchingDice must be true when present");
                     if (present(step, "linkedDamage")) value(step.get("linkedDamage"), at + "/linkedDamage", context, NUMBER);
                     boolean any = false;
-                    for (String field : List.of("proficiency", "damageDie", "multiplier", "magic", "maximizeDie", "combo", "linkedDamage")) any |= present(step, field);
+                    for (String field : List.of("proficiency", "damageDie", "multiplier", "magic", "maximizeDie", "combo", "matchingDice", "linkedDamage")) any |= present(step, field);
                     if (!any) throw reject(at, "value", "outgoingDamage requires at least one setting");
                 }
                 case "experienceRefund" -> {

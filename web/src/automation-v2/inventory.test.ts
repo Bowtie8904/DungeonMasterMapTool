@@ -236,9 +236,9 @@ describe('v1 inventory vocabulary', () => {
       expect(OVERRIDES[key].convertedBy, key).toBeUndefined();
   });
 
-  it('attributes the posted-roll conversions of G2a and the claim and trigger rows of G2b to G2', () => {
+  it('attributes the posted-roll conversions of G2a, the claim and trigger rows of G2b and the option rows of G2d to G2', () => {
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'G2').map(([key]) => key).sort()).toEqual([
-      'RollTrigger.actionRoll', 'RollTrigger.advantage', 'RollTrigger.choices', 'RollTrigger.confirm', 'RollTrigger.containsDie',
+      'RollOption.effect', 'RollOption.keepItem', 'RollOption.matchingDice', 'RollOption.requiresRollOutcome', 'RollTrigger.actionRoll', 'RollTrigger.advantage', 'RollTrigger.choices', 'RollTrigger.confirm', 'RollTrigger.containsDie',
       'RollTrigger.costConditions', 'RollTrigger.disadvantage', 'RollTrigger.dualityDieBonus', 'RollTrigger.endEffect',
       'RollTrigger.exclusiveRollGroup', 'RollTrigger.keepItem', 'RollTrigger.repeatable', 'RollTrigger.reroll', 'RollTrigger.rerollDualityDie',
       'RollTrigger.selectAmount', 'RollTrigger.spendHopeAmount', 'RollTrigger.swapDuality', 'RollTrigger.table', 'RollTrigger.tokenGain',

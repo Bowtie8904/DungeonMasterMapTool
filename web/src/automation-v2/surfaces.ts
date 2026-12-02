@@ -1022,6 +1022,8 @@ export interface OutgoingDamageSetting {
   maximizeDie?: boolean;
   /** The option starts a Combo Strike: a weapon damage roll carries the Combo die. */
   combo?: boolean;
+  /** The option doubles matching damage dice: a damage roll carries `damageRules.matchingDice`. */
+  matchingDice?: boolean;
   /** Index of the damage die the roll dialog's control selected (set by the roll owner, not by the rule). */
   maximize?: number;
 }
@@ -1034,7 +1036,7 @@ export function outgoingDamageSettings(rule: Rule, label: string): OutgoingDamag
   return step && { label, ...step.proficiency !== undefined && { proficiency: step.proficiency },
     ...step.damageDie !== undefined && { damageDie: step.damageDie }, ...step.multiplier !== undefined && { multiplier: step.multiplier },
     ...step.magic !== undefined && { magic: step.magic }, ...step.maximizeDie !== undefined && { maximizeDie: step.maximizeDie },
-    ...step.combo !== undefined && { combo: step.combo } };
+    ...step.combo !== undefined && { combo: step.combo }, ...step.matchingDice !== undefined && { matchingDice: step.matchingDice } };
 }
 
 const cannotApply = (label: string, what: string) =>

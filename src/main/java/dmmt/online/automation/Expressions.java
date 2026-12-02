@@ -192,7 +192,7 @@ public final class Expressions {
     public static ObjectType rollContext() {
         return object("kind", STRING, "tags", new ArrayType(STRING, 1000), "weapon", BOOLEAN, "magic", BOOLEAN,
                 "weaponName", STRING, "weaponRange", STRING, "ownWeapon", BOOLEAN, "damageSource", STRING,
-                "spellCard", STRING, "spellDomain", STRING);
+                "spellCard", STRING, "spellDomain", STRING, "attackOutcome", STRING);
     }
 
     public static ObjectType rollDie() {

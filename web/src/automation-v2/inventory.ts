@@ -299,7 +299,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollOption.expendOn': p(false, 'trigger:roll + step:branch + step:resource', 'G2', 'Emptying the resource after a host-resolved die face requires an atomic resource commit; G owns it.'),
   'RollOption.deathrun': h(false, MULTI_DICE, 'H'),
   'RollOption.traitChoices': d2(p(true, 'step:choose + step:rollModifier', 'A2', 'An inline "Damage bonus trait" select lists the allowed traits with their totals ("Finesse (+2)"), defaults to the highest total (the first listed trait wins a tie) and adds the chosen total as the option value. Totals include v1 and v2 passive modifiers. Rejects beside chooseTrait, resourceMultiplier or effectValue, which v1 resolves differently.')),
-  'RollOption.requiresRollOutcome': p(false, 'rule.condition + expr:event', 'G2', 'Eligibility depends on the just-posted attack outcome and requires the G2 posted-roll event contract.'),
+  'RollOption.requiresRollOutcome': g2(p(true, 'rule.condition + expr:event', 'G2', 'Delivered by G2d: the condition `event.roll.attackOutcome` is hope or critical. `attackOutcome` is a new identity field of event.roll (empty by default) that the roll owner sets on a weapon damage roll opened from the chat card of the attack it follows, as v1 passes the attack outcome to the damage dialog; every other roll, including a damage dialog opened without an attack, leaves the option unavailable, as in v1.')),
   'RollOption.chooseTrait': d2(p(true, 'step:choose + step:rollTrait', 'A2', `An inline "Weapon trait" select lists all six traits with their totals and defaults to the highest. The selected trait replaces the weapon attack roll's trait (rollTrait): the roll dialog swaps the trait contribution and recomputes the roll bonus for the chosen trait, as v1 does; the posted roll keeps its original trait tag. Offered on a weapon attack only.`)),
   'RollOption.maximizeDie': d2(p(true, 'step:outgoingDamage', 'D', 'The roll dialog lists the dice of the damage expression it is building in a Damage die control on the row; the chosen die is replaced by its maximum before sending. Offered on damage rolls with a weapon only, and blocked like v1 when no die remains or the host cannot keep zero dice.')),
   'RollOption.linkedDamageTrait': d2(p(true, 'step:outgoingDamage + expr:actor', 'D', 'An attack (or any other duality roll) carries the summed multiplier times the trait total as the linkedDamage:N source tag that its chat card hands to the damage dialog; v1 ignores it on a damage roll.')),
@@ -316,7 +316,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollOption.condition': kid(p(true, 'rule.condition + expr:actor', 'A2'), 'SheetCondition'),
   'RollOption.secondaryWeaponDie': d2(p(true, 'step:rollModifier + expr:weaponDie', 'D', 'Adds one die of the active Secondary weapon (first damage die, via weaponDie("secondary")) and is offered only while that weapon has a die; it replaces every other dice field in v1, so those reject beside it.')),
   'RollOption.diceResource': p(false, 'step:rollModifier + step:spend + expr:resource', 'I', 'Slayer Dice: dice come from the resource.'),
-  'RollOption.matchingDice': p(false, 'step:damageRules', 'G2', 'Matching displayed damage dice requires G2 to expose and authoritatively edit the posted damage result.'),
+  'RollOption.matchingDice': g2(p(true, 'step:outgoingDamage', 'G2', 'Delivered by G2d: the setting `matchingDice` of the option’s outgoingDamage step. v1 sends `damageRules.matchingDice` with the weapon damage request and the host doubles the matching dice when it rolls (it never edits a posted damage roll), so v2 carries the same flag on that request exactly as it does for `combo`, and blocks the roll on a host without Sacred Resonance. Offered on weapon damage rolls only.')),
   'RollOption.effectValue': d2(p(true, 'step:rollModifier + expr:state', 'D', 'Reads the effect-owned counter state as the option value (0 without a counter); inert and rejected outside effect-provided options.')),
   'RollOption.rerollBelowProficiency': p(false, 'step:editDice', 'I', 'Slayer Dice reroll.'),
   'RollOption.exclusive': d2(p(true, 'rule.presentation.selectionGroup', 'A2')),
@@ -334,7 +334,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollOption.description': p(true, 'rule.description', 'A2'),
   'RollOption.uses': p(true, 'step:use + resource.reset', 'A2'),
   'RollOption.consumeItem': p(true, 'step:consumeItem', 'A2'),
-  'RollOption.effect': kid(p(false, 'step:applyEffect + rule.condition + expr:hasEffect', 'G2', 'Selecting the option applies/persists an effect and changes later roll availability; G owns the commit.'), 'EffectDef'),
+  'RollOption.effect': kid(g2(p(true, 'step:applyEffect + rule.condition + expr:hasEffect', 'G2', 'Delivered by G2d as two rules with disjoint conditions: the option (while the effect is absent: its costs, uses and item, then `applyEffect`) and its active variant (while the effect is present: ticked by default, contribution steps only, "active - no cost"), as v1 skips the blocker, cost, steps and effect for an active selection. The effect commits with the roll’s other options in one batch. v1 matches the effect by name, v2 by `hasEffect` (key or name). Rejected beside quantity, input, table, check, selectAmount, resourceRoll, hopeDice, actionRoll, sendRoll, timing, damage, report, uses, usesSource and costConditions, which v1 would apply differently to the first selection and to an active one.')), 'EffectDef'),
   'RollOption.weapon': p(true, 'rule.condition + expr:equipped', 'A2'),
   'RollOption.defaultOn': p(true, 'trigger:roll', 'A2'),
   'RollOption.advantage': p(true, 'step:dualityDice', 'A2'),
@@ -620,7 +620,6 @@ export const UNDECLARED: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.description': p(true, 'rule.description', 'A2', 'Action tooltip text; catalog data only (RollOption and RollTrigger declare their own).'),
 };
 
-const HOST_ITEM = 'Preserving or consuming an inventory item is a host-applied inventory commit owned by G2 on roll options and triggers.';
 const withoutAttribution = ({ convertedBy: _, ...mapping }: FieldMapping): FieldMapping => mapping;
 
 /** Concrete blockers for inherited action-only fields, from v1 applyRollOptions/runAction and the chat trigger path. */
@@ -661,7 +660,8 @@ export const OVERRIDES: Readonly<Record<string, FieldMapping>> = (() => {
       else if (key === 'keepItem') result[`${type}.${key}`] = type === 'RollTrigger'
         ? g2({ ...withoutAttribution(INVENTORY[`ActionDef.${key}`]), converts: true, owner: 'A2',
           note: 'Documented no-op delivered by G2b: v1 consumes an item only after a sheet action (useConsumableUnit); its host never consumes one for a chat roll trigger, and the conversion adds no consumeItem step.' })
-        : { ...INVENTORY[`ActionDef.${key}`], converts: false, owner: 'G2', note: HOST_ITEM };
+        : g2({ ...withoutAttribution(INVENTORY[`ActionDef.${key}`]), converts: true, owner: 'A2',
+          note: 'Documented no-op delivered by G2d: v1 consumes an option’s item only through `consumeItem` (commitRollOptions) and reads `keepItem` only when a sheet action uses up a consumable (useConsumableUnit), so the flag changes nothing on a roll option and the conversion adds or omits no consumeItem step for it.' });
       else if (key === 'chatOnly') result[`${type}.${key}`] = d2({ ...INVENTORY[`ActionDef.${key}`], converts: true, owner: 'A2',
         note: 'Delivered by D2: v1 filters chat-only entries only from sheet action buttons, so the flag is a documented no-op on roll options and triggers.' });
       else result[`${type}.${key}`] = d2({ ...INVENTORY[`ActionDef.${key}`], converts: true, owner: 'A2',

@@ -3,6 +3,7 @@ import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type DomainCard, type Weapon } from '../daggerheart/data';
 import { rollSourceFor } from '../daggerheart/roll-source';
 import { selectedWeapon, sheetRollEvent } from '../daggerheart/v2-sheet';
+import { checkRollContext } from './evaluate';
 import { rollEventContext, rollEventData, rollKind } from './roll-event';
 
 const weapon = (overrides: Partial<Weapon> = {}): Weapon => ({ name: 'Longbow', slot: 'Primary', trait: 'Agility',
@@ -20,7 +21,17 @@ describe('roll-event producer', () => {
     expect(rollEventContext({ kind: 'action', tags: ['attack', 'action'], damageSource: 'Ignored',
       weapon: { name: 'Longbow', range: 'Very Far', damageType: 'phys', own: true } })).toEqual({
       kind: 'action', tags: ['attack', 'action'], weapon: true, magic: false, weaponName: 'Longbow', weaponRange: 'Very Far',
-      ownWeapon: true, damageSource: '', spellCard: '', spellDomain: '' });
+      ownWeapon: true, damageSource: '', spellCard: '', spellDomain: '', attackOutcome: '' });
+  });
+
+  it('carries the outcome of the attack a damage roll follows, and nothing on other rolls', () => {
+    const weapon = { name: 'Longbow', range: 'Very Far', damageType: 'phys', own: true };
+    expect(rollEventContext({ kind: 'damage', tags: ['damage'], weapon, attackOutcome: 'hope' }).attackOutcome).toBe('hope');
+    expect(rollEventContext({ kind: 'damage', tags: ['damage'], weapon, attackOutcome: 'critical' }).attackOutcome).toBe('critical');
+    expect(rollEventContext({ kind: 'damage', tags: ['damage'], weapon }).attackOutcome).toBe('');
+    expect(rollEventContext({ kind: 'action', tags: ['attack'], weapon, attackOutcome: 'hope' }).attackOutcome).toBe('');
+    expect(() => checkRollContext({ ...rollEventContext({ kind: 'plain', tags: [] }), attackOutcome: 'hope' }, 'roll')).toThrow(/damage roll/);
+    expect(() => checkRollContext({ ...rollEventContext({ kind: 'damage', tags: ['damage'] }), attackOutcome: 'maybe' }, 'roll')).toThrow(/hope, fear, critical/);
   });
 
   it('reports magic from magic tags or an own magic weapon, but not from a companion weapon', () => {
@@ -72,7 +83,7 @@ describe('sheet roll events', () => {
     const event = sheetRollEvent(c, { tags: ['damage', 'magicdamage', 'weaponProfile:Versatile'], weapon: profiled,
       rollSource: rollSourceFor(c, 'weapon:Versatile Spear') }, 'hero');
     expect(event.roll).toEqual({ kind: 'damage', tags: ['damage', 'magicdamage', 'weaponProfile:Versatile'], weapon: true, magic: true,
-      weaponName: 'Versatile Spear', weaponRange: 'Very Close', ownWeapon: true, damageSource: 'Versatile Spear', spellCard: '', spellDomain: '' });
+      weaponName: 'Versatile Spear', weaponRange: 'Very Close', ownWeapon: true, damageSource: 'Versatile Spear', spellCard: '', spellDomain: '', attackOutcome: '' });
     expect(event.meta).toEqual({ actor: 'hero', weapon: { slot: 'secondary', source: 'weapon-1' } });
   });
 

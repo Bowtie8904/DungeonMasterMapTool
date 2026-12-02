@@ -1158,7 +1158,7 @@ final class AutomationBatch {
         if (!roll.isObject()) reject(400, "Roll data must be an object.", actorId);
         closed(roll, Set.of("kind", "tags", "weapon", "magic", "weaponName", "weaponRange", "ownWeapon",
                         "damageSource", "spellCard", "spellDomain", "total", "hasDuality", "hope", "fear",
-                        "critical", "outcome", "successKnown", "success", "difficulty", "dice", "faces"),
+                        "critical", "outcome", "successKnown", "success", "difficulty", "dice", "faces", "attackOutcome"),
                 Set.of("kind", "tags", "weapon", "magic", "weaponName", "weaponRange", "ownWeapon",
                         "damageSource", "spellCard", "spellDomain", "total", "hasDuality", "hope", "fear",
                         "critical", "outcome", "successKnown", "success", "difficulty", "dice"));
@@ -1170,6 +1170,11 @@ final class AutomationBatch {
             if (!roll.path(field).isBoolean()) reject(400, "Roll field " + field + " must be boolean.", actorId);
         for (String field : List.of("weaponName", "weaponRange", "damageSource", "spellCard", "spellDomain", "outcome"))
             text(roll.path(field), "roll " + field, 0, 240);
+        if (roll.has("attackOutcome")) {
+            text(roll.path("attackOutcome"), "roll attackOutcome", 0, 240);
+            if (!List.of("", "hope", "fear", "critical").contains(roll.path("attackOutcome").asText()))
+                reject(400, "Roll attackOutcome must be hope, fear, critical or empty.", actorId);
+        }
         double total = finiteNumber(roll.path("total"), "roll total", actorId);
         if (Math.abs(total) > 1_000_000) reject(400, "Roll totals must be within +/-1000000.", actorId);
         for (String field : List.of("hope", "fear", "difficulty"))

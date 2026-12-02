@@ -24,6 +24,8 @@ export interface RollEventInput {
   damageSource?: string;
   /** Catalog ID and domain of the active domain card whose spellcast or spell damage produced the roll. */
   spellCard?: { id: string; domain: string };
+  /** Outcome of the attack roll this damage roll follows (a damage roll opened from that roll's chat card). Ignored for other rolls. */
+  attackOutcome?: 'hope' | 'fear' | 'critical';
 }
 
 /** Finished-roll values added to a roll context. */
@@ -61,6 +63,7 @@ export function rollEventContext(input: RollEventInput): RollContextData {
     damageSource: input.kind === 'damage' ? input.damageSource ?? '' : '',
     spellCard: card?.id ?? '',
     spellDomain: card?.domain ?? '',
+    attackOutcome: input.kind === 'damage' ? input.attackOutcome ?? '' : '',
   }, 'event.roll');
 }
 
