@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { v1CatalogText } from '../catalog-fixtures';
 import { emptyCharacter, normalizeSheet } from './data';
 import type { CompendiumFile } from './compendium';
 import { actionBlocker, applyRest, availableRollTriggers, sheetActions, syncDerived, usesLeft } from './engine';
@@ -7,7 +7,8 @@ import { applyDamage, availableMitigations, computeDamage } from './damage';
 import { patronSides } from './warlock';
 import { updateCharacterAutomation } from './persist';
 
-const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url), 'utf8'));
+// v1 engine tests: the v1 originals of the sources R3 and later tasks rewrote as v2 (task I7: the Pact of the Wrathful specialization).
+const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes.json'));
 
 function warlock(level = 3) {
   const c = emptyCharacter('Warlock');

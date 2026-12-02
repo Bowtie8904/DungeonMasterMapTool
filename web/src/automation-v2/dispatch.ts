@@ -262,6 +262,23 @@ function savedCount(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
+/**
+ * Task I7: the tags a held effect carries (`hasEffectTag`). A v2 instance stores its definition's `tags`. A v1 effect has none,
+ * except a channel effect: v1 (druid.ts) finds the live channel as the effect of group `channel` and reads its element from the
+ * name (`name.replace('Channeling: ', '')`, activateAura), so it carries `channel` and `channel:<element>` as the converted
+ * channel effect does. SheetQueries.effectTags on the host reads them the same way.
+ */
+export function effectTags(effect: { name?: unknown; group?: unknown; tags?: unknown }): string[] {
+  if (Array.isArray(effect.tags)) return effect.tags.filter((tag): tag is string => typeof tag === 'string');
+  if (effect.group === 'channel' && typeof effect.name === 'string') return ['channel', `channel:${effect.name.replace('Channeling: ', '')}`];
+  return [];
+}
+
+/** Task I7: the active weapon of a slot, as `weaponDie` finds it (an effect's replacement weapon counts). */
+function slotWeapon(c: CharacterSheet, slot: 'primary' | 'secondary') {
+  return activeWeapons(c).find(weapon => weapon.slot.toLowerCase() === slot);
+}
+
 function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stats']): ActorSnapshot {
   const spellcast = c.traits.find(trait => trait.spellcast)?.name;
   const base = (name: TraitName) => c.traits.find(trait => trait.name === name)?.mod ?? 0;
@@ -292,6 +309,7 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
         // A DM-managed effect, and (task I5) a permanent one that only sheet edit mode removes, is never replaced or removed by a rule.
         ...(effect.dmManaged || (effect.until as string | undefined) === 'permanent') && { protected: true },
         ...typeof effect.group === 'string' && effect.group && { group: effect.group },
+        ...effectTags(effect).length && { tags: effectTags(effect) },
         ...(typeof effect.sourceKey === 'string' ? { source: effect.sourceKey }
           : effect.source !== undefined ? { source: effect.source } : {}) };
     }),
@@ -343,7 +361,11 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
       equipped: (kind, id) => kind === 'weapons' ? c.activeWeapons.some(weapon => id === undefined || catalogId(weapon) === id)
         : kind === 'armor' ? !!c.activeArmor && (id === undefined || catalogId(c.activeArmor) === id)
         : c.inventory.some(item => item.qty > 0 && (id === undefined || catalogId(item) === id)),
-      weaponDie: slot => Number(/\d*d(\d+)/i.exec(activeWeapons(c).find(weapon => weapon.slot.toLowerCase() === slot)?.damage ?? '')?.[1] ?? 0),
+      weaponDie: slot => Number(/\d*d(\d+)/i.exec(slotWeapon(c, slot)?.damage ?? '')?.[1] ?? 0),
+      // Task I7: the weapon's name and saved range text (absent for an empty slot).
+      weaponName: slot => slotWeapon(c, slot)?.name,
+      weaponRange: slot => slotWeapon(c, slot)?.range,
+      hasEffectTag: tag => c.effects.some(effect => effectTags(effect).includes(tag)),
       loadoutCount: domain => c.loadout.filter(card => sameDomain(card.domain, domain)).length,
       cardCount: domain => cards().filter(card => sameDomain(card.domain, domain)).length,
       // Task G3h: a v1 resource definition or an active v2 shared pool (the keys group rooms count, `groupMembers`).

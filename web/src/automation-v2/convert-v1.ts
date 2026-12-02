@@ -28,6 +28,9 @@ const DM_FIELDS = ['dmManaged', 'dmUsesRemaining', 'dmUsesMax', 'dmConsumeOnRoll
 /** Task K6: the roll tags a DM effect can expire on (DmCustomEffects.ROLLS, plus the physical damage tag v1 also matches). */
 const DM_ROLLS = ['action', 'reaction', 'attack', 'spellcast', ...DAMAGE_TAGS, ...TRAITS.map(trait => `trait:${trait}`)] as const;
 
+/** Task I7: the effect v1's host stores for every `menacingReach` action (resolveWarlockAction names it so). */
+const MENACING_REACH = 'Menacing Reach';
+
 /** True when a v1 effect declares the resource `id` among its own `resources`. */
 function declaresResource(effect: LegacyObject, id: string): boolean {
   return Array.isArray(effect.resources) && effect.resources.some(resource => isObject(resource) && resource.id === id);
@@ -251,7 +254,7 @@ class SourceConverter {
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
       'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'actionBenefits', 'usesOverrides',
-      'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice']);
+      'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice', 'channelBenefit']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -478,6 +481,7 @@ class SourceConverter {
     }
     if (input.usesOverrides !== undefined) result.rules.push(usesOverrides(input.usesOverrides, `${path}/usesOverrides`));
     if (input.equipEffect !== undefined) result.rules.push(...this.equipEffect(input.equipEffect, `${path}/equipEffect`));
+    if (input.channelBenefit !== undefined) result.rules.push(this.channelBenefit(input.channelBenefit, `${path}/channelBenefit`));
     for (const key of ['armorHalfEffect', 'armorFullHeldEffect', 'armorFullEffect'] as const)
       if (input[key] !== undefined) result.rules.push(...this.armorStateEffect(key, input[key], `${path}/${key}`));
     if (input.spellcastSuccessSteps !== undefined) result.rules.push(this.spellcastSuccess(input, path));
@@ -1081,6 +1085,8 @@ class SourceConverter {
       })];
     }
     if (input.die !== undefined) effect.bindings =this.effectDie(input.die, `${path}/die`);
+    // Task I7: the text of an effect with bindings is a template; v1's text is literal, so its braces are doubled.
+    if (effect.bindings && effect.text !== undefined) effect.text = effect.text.replace(/[{}]/g, brace => brace + brace);
     let converted: Automation | undefined;
     const effectConverter = () => {
       const converter = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined, name, counterMax: counter?.max });
@@ -1543,7 +1549,9 @@ class SourceConverter {
       // Task I2: the Warlock's Patron Dice and Favor spending.
       'patronDice', 'spendFavor',
       // Task I5: the special card actions v1's host resolves by kind.
-      'specialAction']
+      'specialAction',
+      // Task I7: the Druid's channel and aura actions and the Warlock's Menacing Reach.
+      'channel', 'aura', 'menacingReach']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -1598,13 +1606,20 @@ class SourceConverter {
     this.hostRun = kind === 'action' && (input.target !== undefined || input.check !== undefined
       || input.chatBenefits !== undefined && input.actionRoll === undefined || hostAction
       // Task I2: v1's host runs a Patron Dice or Favor action, steps included.
-      || input.patronDice !== undefined || input.spendFavor !== undefined);
+      || input.patronDice !== undefined || input.spendFavor !== undefined
+      // Task I7: and Menacing Reach (resolveWarlockAction).
+      || input.menacingReach !== undefined);
     const legacyId = identifier(input.id, `${path}/id`);
     const id = `${kind}-${legacyId}${active ? '-active' : ''}`;
     if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its action/option/trigger namespace in v2');
     if (this.ids.has(id)) reject(`${path}/id`, 'v1-ambiguous', `Duplicate ${kind} ID "${legacyId}", including conditional entries`);
     this.ids.add(id);
     const { conditions: gates, blockers: gateBlockers } = this.gates(input, path, kind);
+    // Task I7: the Druid's channel and aura actions and the Warlock's Menacing Reach (their availability checks are row blockers).
+    const druid = kind === 'action' ? this.druidAction(input, path) : undefined;
+    if (druid?.blocker) gateBlockers.push(druid.blocker);
+    const reach = kind === 'action' ? this.menacingReach(input, path) : undefined;
+    if (reach) gateBlockers.push(...reach.blockers);
     const effectOption = kind === 'option' && !active && input.effect !== undefined ? this.optionEffect(input, path) : undefined;
     if (effectOption) gates.push(`!hasEffect(${JSON.stringify(effectOption.name)})`);
     if (active) gates.push(`hasEffect(${JSON.stringify(active.name)})`);
@@ -1974,6 +1989,11 @@ class SourceConverter {
     if (hostRoll?.paid) rule.steps.push(...hostRoll.paid);
     // v1's host resolves the Patron Dice (or reports the Favor spent) after the cost and uses, before the action's own steps.
     if (favor) rule.steps.push(...favor.resolve);
+    // Task I7: v1's host resolves Menacing Reach after the cost and uses, as it does the Patron Dice.
+    if (reach) {
+      rule.steps.push(...reach.resolve);
+      rule.presentation = { ...rule.presentation, explicitReport: true };
+    }
     // v1's host reports a host-owned action's selected amount ("Selected N <resource>.") unless a roll it made replaces the report.
     if (hostAction && input.selectAmount !== undefined && !hostRoll)
       rule.steps.push({ type: 'report', text: `Selected {amount} ${hostAmount}.`, values: { amount: formula('results.amount') } });
@@ -2032,6 +2052,8 @@ class SourceConverter {
     // Night Terror's damage roll card carries its lines; only the branch without Fear stolen reports (task I5).
     if (special?.kind === 'nightTerror') rule.presentation = { ...rule.presentation, explicitReport: true };
     if (effectOption) actionSteps = [...actionSteps, effectOption.step];
+    // Task I7: the channel effect carries its element's tags; an aura action then applies its aura request (see druidAction).
+    if (druid) actionSteps = druid.finish(actionSteps);
     // v1's sheet runs endEffect after the steps (every effect of the name that is not DM-managed ends); its host removes it before
     // the steps (a roll trigger's too, `triggerInputs`), which is the order of a host-run action.
     const ended = kind === 'trigger' || input.endEffect === undefined ? undefined
@@ -2570,6 +2592,122 @@ class SourceConverter {
         values: { amount: formula('results.amount'), hits: formula('results.hits') } });
     }
     return { pays: !vengeance, ask, resolve };
+  }
+
+  /**
+   * Task I7: v1's Druid actions (druid.ts). Both run the action like any sheet action (`runActionDetailed`: cost, uses, steps);
+   * view.ts reaches them only after its other action paths, so those fields are rejected beside them.
+   * - `channel: <element>` (`channelElement`): the action's steps must apply the channel effect, an effect of group `channel`
+   *   (v1 fails "Channeling configuration is missing its effect." after paying otherwise). That effect carries the tags `channel`
+   *   and `channel:<element>`. v1 then applies the `channelBenefit` of every active feature of that element; v2 benefits are watch
+   *   rules of their own sources on the tag (see `channelBenefit`), and the host links v1 benefits to a v2 channel effect
+   *   (`DruidEffects.linkLegacyChannelBenefits`).
+   * - `aura: true` (`activateAura`): blocked "Channel an element first" without a channel effect (`hasEffectTag("channel")`), then
+   *   the action applies its aura request: an effect named after the action, in group `aura`, tagged `aura`, lasting while a
+   *   channel effect is held. The aura feature of the channeled element (its `channelBenefit` with `element: "aura"` and
+   *   `auraElement`) is a host watch rule entering on `hasEffectTag("aura") && hasEffectTag("channel:<element>")`; its aura effect
+   *   is in group `aura` too, so it replaces the request in the same host transaction.
+   */
+  private druidAction(input: LegacyObject, path: string): { blocker?: Gate; finish: (steps: Step[]) => Step[] } | undefined {
+    if (input.channel === undefined && input.aura === undefined) return undefined;
+    const field = input.channel !== undefined ? 'channel' : 'aura';
+    if (input.channel !== undefined && input.aura !== undefined)
+      reject(`${path}/aura`, 'v1-ambiguous', 'v1 channels the element and ignores aura beside channel; remove one of them');
+    for (const other of ['selectAmount', 'hostOwned', 'resourceRoll', 'hopeDice', 'patronDice', 'spendFavor', 'menacingReach', 'target',
+      'check', 'chatBenefits', 'actionRoll', 'damage', 'table', 'layerRoll', 'portions', 'shiftStance', 'refocus', 'chatDamage',
+      'followUpAction', 'selectedAmount', 'hostRollAction', 'deferSourceUse'])
+      if (input[other] !== undefined)
+        reject(pointer(path, other), 'v1-ambiguous', `v1 handles ${other} on its own path before it reaches ${field}; remove one of them`);
+    if (input.aura !== undefined) {
+      if (!flag(input.aura, `${path}/aura`)) reject(`${path}/aura`, 'v1-ambiguous', 'aura: false does nothing in v1; remove it');
+      const label = text(input.label, `${path}/label`);
+      const request: Effect = { key: label, name: label, kind: 'buff', duration: 'manual', stacking: 'replaceKey', group: 'aura',
+        tags: ['aura'], while: formula('hasEffectTag("channel")') };
+      return { blocker: { rank: 45, step: { type: 'require', when: formula('hasEffectTag("channel")'), unavailable: 'Channel an element first' } },
+        finish: steps => [...steps, { type: 'applyEffect', effect: request }] };
+    }
+    const element = identifier(input.channel, `${path}/channel`);
+    return { finish: steps => {
+      let found = false;
+      walkV2(steps, step => {
+        if (step.type !== 'applyEffect' || step.effect.group !== 'channel') return;
+        step.effect.tags = ['channel', `channel:${element}`];
+        found = true;
+      });
+      if (!found) reject(`${path}/channel`, 'v1-ambiguous', 'v1 fails "Channeling configuration is missing its effect." after paying when the action applies no effect of group "channel"; add that effect step');
+      return steps;
+    } };
+  }
+
+  /**
+   * Task I7: v1 `menacingReach` (Warlock, run by the host's `resolveWarlockAction` after the cost and uses): it refuses without an
+   * active Primary weapon ("Equip a primary weapon first"), with one of no known range ("The primary weapon has no supported
+   * range.", ranges Melee, Very Close, Close, Far, Very Far, case-insensitive) and while a "Menacing Reach" effect is held ("Menacing
+   * Reach is already active"); then it stores the manual effect "Menacing Reach" whose text names the weapon and its range one step
+   * further (Very Far at most) and reports "Spent 1 Favor." with that text. The checks are row blockers (v1's sheet shows the first
+   * and the last before sending); the effect's text is filled from its bindings (`weaponName`, `weaponRange`).
+   */
+  private menacingReach(input: LegacyObject, path: string): { blockers: Gate[]; resolve: Step[] } | undefined {
+    if (input.menacingReach === undefined) return undefined;
+    if (!flag(input.menacingReach, `${path}/menacingReach`))
+      reject(`${path}/menacingReach`, 'v1-ambiguous', 'menacingReach: false does nothing in v1; remove it');
+    for (const other of ['selectAmount', 'hostOwned', 'resourceRoll', 'hopeDice', 'patronDice', 'spendFavor', 'target', 'check',
+      'chatBenefits', 'actionRoll', 'damage', 'table', 'layerRoll', 'portions', 'shiftStance', 'refocus', 'chatDamage', 'followUpAction',
+      'selectedAmount', 'hostRollAction', 'deferSourceUse', 'steps', 'report', 'endEffect', 'toggleEffect', 'costConditions'])
+      if (input[other] !== undefined)
+        reject(pointer(path, other), 'v1-ambiguous', `v1's host resolves Menacing Reach on its own path beside ${other}; remove ${other}`);
+    if (!(isObject(input.cost) && input.cost.favor === 1 && Object.keys(input.cost).length === 1))
+      reject(`${path}/cost`, 'v1-ambiguous', 'v1 reports "Spent 1 Favor." whatever the cost; declare a cost of exactly 1 Favor');
+    const range = 'lower(coalesce(weaponRange("primary"), ""))';
+    const next = `${range} == "melee" ? "Very Close" : (${range} == "very close" ? "Close" : (${range} == "close" ? "Far"`
+      + ` : (${range} == "far" || ${range} == "very far" ? "Very Far" : "")))`;
+    const line = '{weapon} reach: {range} (normally {normal}). Ends after a successful attack with this weapon.';
+    const values = () => ({ weapon: formula('coalesce(weaponName("primary"), "")'), range: formula(next),
+      normal: formula('coalesce(weaponRange("primary"), "")') });
+    return {
+      blockers: [
+        { rank: 47, step: { type: 'require', when: formula('present(weaponName("primary"))'), unavailable: 'Equip a primary weapon first' } },
+        { rank: 48, step: { type: 'require', when: formula(`(${next}) != ""`), unavailable: 'The primary weapon has no supported range.' } },
+        { rank: 49, step: { type: 'require', when: formula(`!hasEffect(${JSON.stringify(MENACING_REACH)})`), unavailable: 'Menacing Reach is already active' } },
+      ],
+      resolve: [
+        { type: 'applyEffect', effect: { key: MENACING_REACH, name: MENACING_REACH, kind: 'buff', duration: 'manual',
+          stacking: this.stacking({}, path), text: line, bindings: values() } },
+        { type: 'report', text: line, values: values() },
+      ],
+    };
+  }
+
+  /**
+   * Task I7: v1 `Automation.channelBenefit {element, effect}` (druid.ts). v1 applies the effect, with `requiresEffect` overridden
+   * by the live channel effect's name, when a channel action of `element` runs (`channelElement`), or, for `element: "aura"`, when
+   * Elemental Aura runs while the channel is of the feature's element (`activateAura`, in group `aura`). It becomes a host watch
+   * rule (G3h) entering on `hasEffectTag("channel:<element>")` (an aura: `hasEffectTag("aura") && ...`, the aura request the aura
+   * action applies) that applies the effect (v1's `addEffect`: replaceKey) lasting `while` that tag is held. v1 names an aura
+   * feature's element only in the feature name ("Elemental Aura: <element>"), so an aura benefit needs `auraElement`.
+   */
+  private channelBenefit(value: unknown, path: string): Rule {
+    if (this.category !== undefined && !['classes', 'ancestries', 'communities', 'transformations'].includes(this.category))
+      reject(path, 'v1-ambiguous', 'v1 reads channel benefits from character features only; remove channelBenefit');
+    const input = object(value, path, ['element', 'effect', 'auraElement']);
+    const aura = text(input.element, `${path}/element`) === 'aura';
+    if (aura && input.auraElement === undefined)
+      reject(`${path}/element`, 'v1-aura-element', 'v1 picks an aura benefit by the feature name "Elemental Aura: <element>"; name its element with auraElement');
+    if (!aura && input.auraElement !== undefined)
+      reject(`${path}/auraElement`, 'v1-ambiguous', 'v1 reads auraElement only for an aura benefit (element "aura"); remove it');
+    const element = aura ? identifier(input.auraElement, `${path}/auraElement`) : identifier(input.element, `${path}/element`);
+    // v1 always overrides the benefit's own requiresEffect with the live channel effect's name, and an aura's group with "aura".
+    const { requiresEffect: _overridden, ...definition } = object(input.effect, `${path}/effect`);
+    const hostRun = this.hostRun;
+    this.hostRun = false;
+    const effect = this.effect(aura ? { ...definition, group: 'aura' } : definition, `${path}/effect`);
+    this.hostRun = hostRun;
+    const channel = `hasEffectTag(${JSON.stringify(`channel:${element}`)})`;
+    effect.while = formula(effect.while === undefined ? channel
+      : `(${typeof effect.while === 'object' ? effect.while.expr : String(effect.while)}) && ${channel}`);
+    return { id: aura ? 'aura-benefit' : 'channel-benefit',
+      trigger: { type: 'watch', condition: formula(aura ? `hasEffectTag("aura") && ${channel}` : channel), edge: 'enter' },
+      steps: [{ type: 'applyEffect', effect }] };
   }
 
   /**

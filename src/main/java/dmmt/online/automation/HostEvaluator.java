@@ -392,6 +392,19 @@ public final class HostEvaluator {
                         throw fail("value", "weaponDie requires \"primary\" or \"secondary\", not \"" + slot + "\"", args.get(0));
                     return queries.weaponDie(slot);
                 }
+                case "weaponName", "weaponRange" -> {
+                    // Task I7: the active weapon's name or range text, absent while the slot is empty.
+                    arity(node, 1, 1);
+                    String slot = string(args.get(0));
+                    if (!slot.equals("primary") && !slot.equals("secondary"))
+                        throw fail("value", node.name() + " requires \"primary\" or \"secondary\", not \"" + slot + "\"", args.get(0));
+                    String found = node.name().equals("weaponName") ? queries.weaponName(slot) : queries.weaponRange(slot);
+                    return found == null ? Opt.ABSENT : Opt.of(found);
+                }
+                case "hasEffectTag" -> {
+                    arity(node, 1, 1);
+                    return queries.hasEffectTag(string(args.get(0)));
+                }
                 case "cardCount" -> {
                     arity(node, 1, 1);
                     return queries.cardCount(string(args.get(0)));

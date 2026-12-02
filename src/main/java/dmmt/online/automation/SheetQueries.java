@@ -48,6 +48,37 @@ public interface SheetQueries {
      */
     boolean hasPool(String id);
 
+    /** Task I7 ({@code hasEffectTag} in dispatch.ts): whether the sheet holds an effect carrying the tag ({@link #effectTags}). */
+    boolean hasEffectTag(String tag);
+
+    /** Task I7: the name of the active weapon in the slot (as {@link #weaponDie} finds it), or null when the slot is empty. */
+    String weaponName(String slot);
+
+    /** Task I7: the saved range text of the active weapon in the slot, or null when the slot is empty. */
+    String weaponRange(String slot);
+
+    /**
+     * Task I7 ({@code effectTags} in dispatch.ts): a v2 instance's stored {@code tags}; a v1 effect of group {@code channel}
+     * carries {@code channel} and {@code channel:<element>}, the element read from its name as v1's druid.ts reads it
+     * ({@code name.replace('Channeling: ', '')}, first occurrence); any other effect carries none.
+     */
+    static List<String> effectTags(JsonNode effect) {
+        List<String> tags = new ArrayList<>();
+        JsonNode own = effect.get("tags");
+        if (own != null && own.isArray()) {
+            for (JsonNode tag : own) if (tag.isTextual()) tags.add(tag.textValue());
+            return tags;
+        }
+        JsonNode name = effect.get("name");
+        if ("channel".equals(effect.path("group").asText(null)) && name != null && name.isTextual()) {
+            String text = name.textValue();
+            int at = text.indexOf("Channeling: ");
+            tags.add("channel");
+            tags.add("channel:" + (at < 0 ? text : text.substring(0, at) + text.substring(at + "Channeling: ".length())));
+        }
+        return tags;
+    }
+
     Pattern DIE = Pattern.compile("\\d*d(\\d+)", Pattern.CASE_INSENSITIVE);
 
     /**
@@ -121,14 +152,37 @@ public interface SheetQueries {
 
             @Override
             public double weaponDie(String slot) {
-                for (JsonNode weapon : activeWeapons(sheet)) {
-                    if (!text(weapon.get("slot"), "activeWeapons[].slot").toLowerCase(Locale.ROOT).equals(slot)) continue;
-                    JsonNode damage = weapon.get("damage");
-                    String text = damage == null || damage.isNull() ? "" : text(damage, "activeWeapons[].damage");
-                    Matcher match = DIE.matcher(text);
-                    return match.find() ? Double.parseDouble(match.group(1)) : 0;
-                }
-                return 0;
+                JsonNode weapon = slotWeapon(slot);
+                if (weapon == null) return 0;
+                JsonNode damage = weapon.get("damage");
+                String text = damage == null || damage.isNull() ? "" : text(damage, "activeWeapons[].damage");
+                Matcher match = DIE.matcher(text);
+                return match.find() ? Double.parseDouble(match.group(1)) : 0;
+            }
+
+            /** The first active weapon of the slot, as {@code activeWeapons(c).find(...)} in dispatch.ts. */
+            private JsonNode slotWeapon(String slot) {
+                for (JsonNode weapon : activeWeapons(sheet))
+                    if (text(weapon.get("slot"), "activeWeapons[].slot").toLowerCase(Locale.ROOT).equals(slot)) return weapon;
+                return null;
+            }
+
+            @Override
+            public String weaponName(String slot) {
+                JsonNode weapon = slotWeapon(slot);
+                return weapon == null ? null : text(weapon.get("name"), "activeWeapons[].name");
+            }
+
+            @Override
+            public String weaponRange(String slot) {
+                JsonNode weapon = slotWeapon(slot);
+                return weapon == null ? null : text(weapon.get("range"), "activeWeapons[].range");
+            }
+
+            @Override
+            public boolean hasEffectTag(String tag) {
+                for (JsonNode effect : sheet.path("effects")) if (effectTags(effect).contains(tag)) return true;
+                return false;
             }
 
             @Override

@@ -87,7 +87,8 @@ export interface ActorSnapshot {
     scars?: MarkedTrack; permanentHp?: MarkedTrack; gold?: { current: number } };
   /** Active effects by explicit key; `source` is the applying source instance key when known. */
   effects: { id: string; key: string; source?: string; /** DM-managed: never replaced by a stacking rule. */ protected?: boolean;
-    /** The effect's named group (task I3, `Effect.group`; v1 `EffectDef.group`). */ group?: string }[];
+    /** The effect's named group (task I3, `Effect.group`; v1 `EffectDef.group`). */ group?: string;
+    /** The effect's tags (task I7, `Effect.tags`; see `effectTags` in dispatch.ts). */ tags?: readonly string[] }[];
   /** Whether the actor belongs to the connected party (for `selectTargets from: "connectedParty"`). */
   connected?: boolean;
 }
@@ -112,6 +113,15 @@ export interface CharacterQueries {
    * callers that build queries by hand; `hasPool` then fails with `reference`.
    */
   hasPool?(id: string): boolean;
+  /**
+   * Task I7: whether the actor holds an effect carrying the tag (`Effect.tags`; a v1 effect of group `channel` carries
+   * `channel` and `channel:<element>`, see `effectTags` in dispatch.ts). Optional like `hasPool`.
+   */
+  hasEffectTag?(tag: string): boolean;
+  /** Task I7: the name of the active weapon in the slot (as `weaponDie` finds it), or undefined when the slot is empty. */
+  weaponName?(slot: 'primary' | 'secondary'): string | undefined;
+  /** Task I7: the range text of the active weapon in the slot, as saved, or undefined when the slot is empty. */
+  weaponRange?(slot: 'primary' | 'secondary'): string | undefined;
 }
 
 export interface EvalEnv {
@@ -385,6 +395,22 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
           const slot = string(args[0]);
           return slot === 'primary' || slot === 'secondary' ? env.queries.weaponDie(slot)
             : fail('value', `weaponDie requires "primary" or "secondary", not "${slot}"`, args[0]);
+        }
+        case 'weaponName':
+        case 'weaponRange': {
+          arity(1);
+          const slot = string(args[0]);
+          if (slot !== 'primary' && slot !== 'secondary')
+            return fail('value', `${node.name} requires "primary" or "secondary", not "${slot}"`, args[0]);
+          const query = node.name === 'weaponName' ? env.queries.weaponName : env.queries.weaponRange;
+          if (!query) return fail('reference', `${node.name} is not available here`);
+          const found = query.call(env.queries, slot);
+          return found === undefined ? ABSENT : new Optional(true, found);
+        }
+        case 'hasEffectTag': {
+          arity(1);
+          const tag = string(args[0]);
+          return env.queries.hasEffectTag ? env.queries.hasEffectTag(tag) : fail('reference', 'hasEffectTag is not available here');
         }
         case 'cardCount': arity(1); return env.queries.cardCount(string(args[0]));
         case 'optionTag': {

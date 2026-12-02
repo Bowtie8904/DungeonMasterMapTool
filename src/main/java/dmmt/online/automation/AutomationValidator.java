@@ -682,6 +682,13 @@ final class AutomationValidator {
         if (present(effect, "while"))
             value(effect.get("while"), path + "/while", new Context(scopeFor(declared, bindings, null), declared, null,
                     context.inventory(), context.stats(), context.rules()), BOOLEAN);
+        // Task I7: an effect with bindings fills {name} placeholders of its text from them when it is applied.
+        if (values != null && present(effect, "text"))
+            for (String name : TextTemplates.placeholders(text(effect, "text"))) {
+                if (!bindings.containsKey(name)) throw reject(path + "/text", "text", "Missing effect binding \"{" + name + "}\"");
+                if (!(bindings.get(name) instanceof Scalar scalar) || !List.of("number", "string", "boolean").contains(scalar.name()))
+                    throw reject(Js.pointer(path + "/bindings", name), "type", "Effect text substitutions must be scalar values");
+            }
     }
 
     private ValueType value(JsonNode value, String path, Context context, ValueType expected) {

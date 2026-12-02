@@ -506,7 +506,9 @@ class Execution {
       root: name => this.root(frame, name),
       actor,
       entity: ref => this.entity(ref),
-      queries: { ...this.ctx.queries, hasEffect: (key, includeProtected = true) => actor(this.ctx.actor).effects.some(effect => effect.key === key && (includeProtected || !effect.protected)) },
+      queries: { ...this.ctx.queries, hasEffect: (key, includeProtected = true) => actor(this.ctx.actor).effects.some(effect => effect.key === key && (includeProtected || !effect.protected)),
+        // Task I7: answered from the staged actor effects too, so an effect applied earlier in the run counts.
+        hasEffectTag: tag => actor(this.ctx.actor).effects.some(effect => effect.tags?.includes(tag) ?? false) },
       track: (name: Track) => new ResourceHandle(this.ctx.actor, { track: name }),
       resource: id => {
         const binding = frame.declared?.bindings.get(id);
@@ -1735,7 +1737,7 @@ class Execution {
 
   // ---- effects, entities and modes ----
 
-  private effectsOf(frame: Frame, holder: string, path: string): { id: string; key: string; source?: string; protected?: boolean; group?: string }[] {
+  private effectsOf(frame: Frame, holder: string, path: string): { id: string; key: string; source?: string; protected?: boolean; group?: string; tags?: readonly string[] }[] {
     if (holder.startsWith('entity:')) {
       let list = this.entityEffects.get(holder);
       if (!list) { list = []; this.entityEffects.set(holder, list); }
@@ -1744,7 +1746,7 @@ class Execution {
     return this.actorSnapshot(frame, holder, path).effects;
   }
 
-  private removeEffects(holder: string, list: { id: string; key: string; source?: string; protected?: boolean; group?: string }[],
+  private removeEffects(holder: string, list: { id: string; key: string; source?: string; protected?: boolean; group?: string; tags?: readonly string[] }[],
     match: (effect: { id: string; key: string; source?: string }) => boolean, reason: string): void {
     for (let i = list.length - 1; i >= 0; i--) {
       if (!match(list[i])) continue;
@@ -1774,8 +1776,12 @@ class Execution {
         && !(other as { protected?: boolean }).protected, 'replaced');
     if (list.length >= MAX_RUNTIME_ITEMS) this.fail(frame, path, 'limit', `A holder carries at most ${MAX_RUNTIME_ITEMS} effects`);
     const id = this.newId(frame, path);
-    list.push({ id, key: effect.key, source: frame.source.key, ...effect.group !== undefined && { group: effect.group } });
+    list.push({ id, key: effect.key, source: frame.source.key, ...effect.group !== undefined && { group: effect.group },
+      ...effect.tags !== undefined && { tags: [...effect.tags] } });
     const { bindings: _unused, ...definition } = structuredClone(effect);
+    // Task I7: an effect with bindings carries its text with the placeholders filled from them (validated as scalars).
+    if (effect.bindings !== undefined && definition.text !== undefined)
+      definition.text = formatText(definition.text, Object.fromEntries(Object.entries(bindings).map(([key, value]) => [key, String(value)])));
     this.emit({ type: 'applyEffect', holder, id, source: frame.source.key, effect: definition as unknown as JsonValue, params: bindings });
     return new EffectRef(holder, id, effect.key);
   }

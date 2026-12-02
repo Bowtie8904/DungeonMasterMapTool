@@ -189,6 +189,15 @@ export interface Effect {
    * group the holder carries (any key or source; DM-managed effects stay), then its `stacking` applies (v1 `EffectDef.group`).
    */
   group?: string;
+  /**
+   * Task I7: tags the effect carries while it is held (each an ID, or two IDs joined by ":" such as `channel:Fire`), read by
+   * `hasEffectTag(tag)`. A rule of another source can key on a tag without naming the effect (Druid channel benefits and auras).
+   */
+  tags?: string[];
+  /**
+   * Task I7: when the effect has `bindings`, `{name}` placeholders in the text are filled from them as the effect is applied
+   * (`{{` and `}}` are literal braces) and the holder keeps the filled text; without bindings the text is literal.
+   */
   text?: string;
   bindings?: Record<string, Value>;
   ends?: EffectEnd[];

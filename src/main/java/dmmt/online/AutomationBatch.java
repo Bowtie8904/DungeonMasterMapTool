@@ -1568,8 +1568,17 @@ final class AutomationBatch {
     }
 
     private static void validateEffect(JsonNode effect, String actorId) {
-        closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "group", "text", "ends", "while", "onlineCondition", "automation"),
+        closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "group", "tags", "text", "ends", "while", "onlineCondition", "automation"),
                 Set.of("key", "name", "kind", "duration", "stacking"));
+        // Task I7: the effect's tags (hasEffectTag), as in the catalog schema.
+        if (effect.has("tags")) {
+            if (!effect.path("tags").isArray() || effect.path("tags").isEmpty() || effect.path("tags").size() > 16)
+                reject(400, "Effect tags must be a list of 1 to 16 tags.", actorId);
+            Set<String> tags = new java.util.HashSet<>();
+            for (JsonNode tag : effect.path("tags"))
+                if (!tag.isTextual() || !tag.textValue().matches("[A-Za-z0-9_-]{1,64}(:[A-Za-z0-9_-]{1,64})?") || !tags.add(tag.textValue()))
+                    reject(400, "Effect tags must be distinct IDs or ID:ID pairs.", actorId);
+        }
         // Task I3: a named effect group (v1 EffectDef.group), an ID as in the catalog schema.
         if (effect.has("group") && !text(effect.path("group"), "effect group", 1, 128).matches("[A-Za-z0-9_-]{1,128}"))
             reject(400, "Effect group must be an ID.", actorId);
