@@ -370,7 +370,7 @@ final class AutomationBatch {
         boolean pool = false;
         if (ref.has("track")) {
             closed(ref, Set.of("actor", "track"), Set.of("actor", "track"));
-            target = oneOf(ref.path("track"), "track", Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp"), actorId);
+            target = oneOf(ref.path("track"), "track", Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold"), actorId);
             track = true;
         } else if (ref.has("pool")) {
             // A shared pool (task N1): the character-level value in the sheet's resources map, keyed by pool ID or by
@@ -407,6 +407,11 @@ final class AutomationBatch {
             if (type.equals("spend")) reject(400, "Scars and permanently marked HP cannot pay a cost.", actorId);
             if (target.equals("permanentHp") && !"mark".equals(op.path("operation").asText()))
                 reject(400, "Permanently marked HP can only be marked.", actorId);
+        } else if (track && target.equals("gold")) {
+            // Gold (task N2): the character's coins, an amount without a maximum (absent or null is 0).
+            JsonNode value = sheet.path("gold");
+            current = value.isMissingNode() || value.isNull() ? 0 : finiteNumber(value, "gold value", actorId);
+            maximum = Double.POSITIVE_INFINITY;
         } else if (track) {
             String field = target.equals("armor") ? "armorTrack" : target;
             JsonNode value = sheet.path(field);
@@ -430,9 +435,10 @@ final class AutomationBatch {
         }
         if (Double.compare(current, before) != 0)
             reject(409, "The resource changed while this workflow was running. Reopen the action and try again.", actorId);
+        boolean amountTrack = track && (target.equals("hope") || target.equals("gold"));
         double next;
         if (type.equals("spend")) {
-            if (track && target.equals("hope") || !track) {
+            if (amountTrack || !track) {
                 if (amount > current) reject(409, "There is not enough of this resource to pay the cost.", actorId);
                 next = current - amount;
             } else {
@@ -441,11 +447,11 @@ final class AutomationBatch {
             }
         } else {
             String operation = oneOf(op.path("operation"), "resource operation", Set.of("gain", "clear", "mark", "set"), actorId);
-            if (operation.equals("gain") && track && !target.equals("hope")
-                    || operation.equals("mark") && track && target.equals("hope"))
+            if (operation.equals("gain") && track && !amountTrack
+                    || operation.equals("mark") && amountTrack)
                 reject(400, "That operation is not valid for this resource.", actorId);
             // As the browser runtime: marking a track (HP, Stress, Armor, scars, permanent HP) raises its marks; marking a
-            // source resource subtracts from it. (Hope cannot be marked, see above.)
+            // source resource subtracts from it. (Hope and gold cannot be marked, see above.)
             boolean lowers = operation.equals("clear") || operation.equals("mark") && !track;
             if (operation.equals("set")) {
                 if (amount > maximum) reject(400, "The resource value exceeds its maximum.", actorId);
@@ -459,7 +465,10 @@ final class AutomationBatch {
             if (target.equals("hp") && next < DeathMoves.hpHealingFloor(sheet))
                 reject(400, "This action cannot clear HP below the character's locked HP.", actorId);
             checkAfter(op.path("after"), next, "resource", actorId);
-            if (target.equals("scars")) {
+            if (target.equals("gold")) {
+                if (next > 1_000_000_000) reject(400, "Gold must be at most 1000000000 coins.", actorId);
+                sheet.put("gold", (long) next);
+            } else if (target.equals("scars")) {
                 sheet.put("scars", (int) next);
             } else if (target.equals("permanentHp")) {
                 // Permanently marking HP also marks that many HP, never beyond the HP slots.

@@ -110,6 +110,8 @@ interface Gate { rank: number; step: Step }
 class SourceConverter {
   private readonly resources = new Set<string>();
   private readonly resourceLabels = new Map<string, string>();
+  /** Pools this source references but does not declare, by ID, with the access its references need (task N2). */
+  private readonly bindings = new Map<string, 'read' | 'write'>();
   private readonly counters: Step[] = [];
   private readonly ids = new Set<string>();
   private sourceLimit = false;
@@ -175,8 +177,10 @@ class SourceConverter {
       });
       const steps: Step[] = definitions.map(({ definition, id, at }) => {
         const initial = this.amount(definition.initial, `${at}/initial`);
+        // v1 keeps every custom resource in the character's one resources map, keyed by ID, so the declaration shares the
+        // character pool of that ID (task N2): every other source that declares or references the ID reaches the same value.
         const step: Extract<Step, { type: 'resource' }> = { type: 'resource', id,
-          label: text(definition.label, `${at}/label`), initial: nonnegative(initial) };
+          label: text(definition.label, `${at}/label`), initial: nonnegative(initial), pool: id };
         if (definition.max !== undefined) {
           step.max = nonnegative(this.amount(definition.max, `${at}/max`));
           // v1 initializes through syncResources, which clamps to the declared cap.
@@ -296,6 +300,8 @@ class SourceConverter {
     if (Array.isArray(input.actions) && input.actions.some(action => isObject(action)
         && isObject(action.actionRoll) && action.actionRoll.trait === 'spellcast'))
       result.presentation = { ...result.presentation, hideProseControls: true };
+    if (this.bindings.size) result.rules.unshift({ id: 'pool-bindings', trigger: { type: 'passive' },
+      steps: [...this.bindings].map(([id, access]) => ({ type: 'bindPool', id, pool: id, access })) });
     if (this.counters.length) result.rules.unshift({ id: 'limits', trigger: { type: 'passive' }, steps: this.counters });
     return result;
   }
@@ -320,20 +326,41 @@ class SourceConverter {
     else if (trait) expr = `actor.${key.startsWith('total_') || report && input === `@${trait}` ? 'stats' : 'base'}.traits.${trait}`;
     else if (key.startsWith('cards_') && key.length > 6) expr = `cardCount(${JSON.stringify(key.slice(6))})`;
     else {
-      const id = [...this.resources].find(id => id === match[2])
+      let id = [...this.resources].find(id => id === match[2])
         ?? [...this.resources].find(id => id.toLowerCase() === key);
-      if (!id) reject(path, 'v1-reference', `Unknown @value "${match[2]}"; external resources require an explicit source binding before conversion`);
+      // v1 reads any other @value from the character's resources map (task N2: an external `@value` binding, read-only).
+      if (!id) {
+        id = match[2];
+        if (CORE.some(track => track === key) || ['scars', 'permanenthp', 'gold'].includes(key))
+          reject(path, 'v1-ambiguous', `v1 reads "@${id}" from the custom resources map, not the core track of that name; use an explicit core track value`);
+        this.bind(id, path, false);
+      }
       expr = `resources[${JSON.stringify(id)}]`;
     }
     return formula(match[1] === '-' ? `-(${expr})` : expr);
   }
 
-  private resource(value: unknown, path: string): ResourceRef {
+  /**
+   * A v1 resource reference. Core tracks map to `{track}`. Every other ID names a character-level pool (v1 keeps all custom
+   * resources in the sheet's one `resources` map, keyed by ID): the source's own declarations share it (`resource {pool}`), and
+   * an ID it does not declare is bound with `bindPool` (task N2), read-only unless `write` (a cost, a change). `scars`,
+   * `permanentHp` and `gold` are core tracks only where v1 reads them as such (`ownerless`): steps (scars, permanent HP) and
+   * costs (gold); elsewhere v1 reads them from the `resources` map like any other ID.
+   */
+  private resource(value: unknown, path: string, write = false, ownerless: readonly string[] = []): ResourceRef {
     const id = text(value, path);
     for (const track of CORE) if (id === track) return { track };
-    if (!this.resources.has(id))
-      reject(path, 'v1-reference', `Undeclared resource "${id}"; cross-source/global v1 pools cannot be silently made source-local`);
+    for (const track of ['scars', 'permanentHp', 'gold'] as const) if (id === track && ownerless.includes(id)) return { track };
+    if (!this.resources.has(id)) this.bind(id, path, write);
     return { resource: id };
+  }
+
+  /** Records a pool binding of an ID this source does not declare; `write` upgrades it to write access. */
+  private bind(id: string, path: string, write: boolean): void {
+    identifier(id, path);
+    if ([...this.resources, ...this.bindings.keys()].some(other => other !== id && other.toLowerCase() === id.toLowerCase()))
+      reject(path, 'v1-ambiguous', `Resource "${id}" differs only in case from another resource of this source; v1 reads them inconsistently`);
+    if (write || !this.bindings.has(id)) this.bindings.set(id, write || this.bindings.get(id) === 'write' ? 'write' : 'read');
   }
 
   private customResource(value: unknown, path: string): string {
@@ -383,6 +410,8 @@ class SourceConverter {
     if (resource === 'stress') return formula('actor.tracks.stress.max - actor.tracks.stress.marked');
     if (resource === 'armor') return formula('actor.tracks.armor.available');
     if (resource === 'hp') return formula('actor.tracks.hp.max - actor.tracks.hp.marked');
+    // v1's amountAvailable reads gold as the character's whole coins (task N2: the gold core track).
+    if (resource === 'gold') return formula('floor(actor.tracks.gold.current)');
     const id = this.customResource(resource, path);
     return formula(`resources[${JSON.stringify(id)}]`);
   }
@@ -390,6 +419,7 @@ class SourceConverter {
   private quantityAvailable(resource: string, path: string): NumberValue {
     if (resource === 'hope') return formula('actor.tracks.hope.current');
     if (resource === 'stress') return formula('actor.tracks.stress.max - actor.tracks.stress.marked');
+    if (resource === 'gold') return formula('floor(actor.tracks.gold.current)');
     const id = this.customResource(resource, path);
     return formula(`resources[${JSON.stringify(id)}]`);
   }
@@ -636,6 +666,12 @@ class SourceConverter {
     for (const trait of TRAITS) if (target === `trait:${trait}`) return `trait:${trait}`;
     if (/^(?:card:|feat:|featureAction:(?:card:|feat:))/.test(target) && target.length <= 505)
       return `source:${target}`;
+    // Roll-option selectors (task N2, the explicit identity mapping): the roll owner tags each applied option of a card or item,
+    // v1 or v2, `option:<legacy source key>[:roll:<option ID>]:<option ID>`, where the option ID is the v1 `id` (v2
+    // `presentation.optionId`) and `:roll:` marks an option with its own uses. The selector keeps that tag exactly.
+    const option = /^option:(?:card|item):[^,]+?(?::roll:([A-Za-z0-9_-]{1,128}))?:([A-Za-z0-9_-]{1,128})$/.exec(target);
+    if (option && target.length <= 505 && (option[1] === undefined || option[1] === option[2]))
+      return `source:${target}`;
     return reject(path, 'v1-reference', 'Source-tag roll selectors require an explicit identity mapping; only standard roll/trait targets convert automatically');
   }
 
@@ -816,11 +852,19 @@ class SourceConverter {
         return [{ type: 'applyEffect', effect: this.effect(input.effect, `${at}/effect`) }];
       }
       if (input.effect !== undefined) reject(`${at}/effect`, 'v1-ambiguous', 'Resource steps cannot also apply an effect');
-      const resource = this.resource(input.resource, `${at}/resource`);
-      if ('track' in resource && op === 'gain' && resource.track !== 'hope')
+      const resource = this.resource(input.resource, `${at}/resource`, true, ['scars', 'permanentHp']);
+      // v1 adds scars and permanently marked HP for both gain and mark (task N2: the core tracks, which are marked), heals
+      // scars on clear and ignores clearing permanent HP.
+      const ownerless = 'track' in resource && (resource.track === 'scars' || resource.track === 'permanentHp');
+      if (ownerless && op === 'clear' && 'track' in resource && resource.track === 'permanentHp')
+        reject(`${at}/op`, 'v1-ambiguous', 'v1 ignores clearing permanently marked HP; remove the step');
+      if (ownerless && input.amount === 'all')
+        reject(`${at}/amount`, 'v1-ambiguous', `v1 reads "all" as 0 for ${input.resource}; use a number`);
+      if ('track' in resource && !ownerless && op === 'gain' && resource.track !== 'hope')
         reject(`${at}/op`, 'v1-ambiguous', 'Use mark for HP/Stress/Armor and gain for Hope');
       if ('track' in resource && resource.track === 'hope' && op !== 'gain')
         reject(`${at}/op`, 'v1-ambiguous', 'This subset gains Hope via steps and spends Hope via cost');
+      const operation = ownerless && op === 'gain' ? 'mark' : op;
       let amount: NumberValue | 'all';
       const steps: Step[] = [];
       const minimum = input.minimumAmount === undefined ? 0 : Math.max(0, numeric(input.minimumAmount, `${at}/minimumAmount`));
@@ -832,7 +876,7 @@ class SourceConverter {
         steps.push({ type: 'roll', dice: this.dice(input.amount, `${at}/amount`), as });
         amount = nonnegative(formula(`results.${as}.total`), minimum);
       } else amount = nonnegative(input.amount === undefined ? 1 : this.amount(input.amount, `${at}/amount`, false, selectedAmount), minimum);
-      steps.push({ type: 'change', operation: op, resource, amount });
+      steps.push({ type: 'change', operation, resource, amount });
       return steps;
     });
   }
@@ -1165,7 +1209,7 @@ class SourceConverter {
     // v1 scales only the base cost by an option's quantity; a matched condition cost replaces it unscaled, and the roll
     // row keeps previewing the unscaled, unconditioned base cost (spend.preview).
     // v1 pays the chosen amount of the roll's resource in place of any cost it declares for that resource.
-    if (resourceRoll) costs.set(resourceRoll.resource, formula('results.amount'));
+    if (resourceRoll) costs.set(resourceRoll.resource, resourceRoll.cost);
     const scaled = kind === 'option' && isObject(input.quantity);
     const base = new Map(costs);
     if (scaled) for (const [key, value] of costs) costs.set(key, formula(`(${expression(value)}) * results.quantity`));
@@ -1190,7 +1234,8 @@ class SourceConverter {
         rule.steps.push({ type: 'let', as, value: amount });
         amount = formula(`results.${as}`);
       }
-      spends.push({ type: 'spend', resource: this.resource(key, pointer(`${path}/cost`, key)), amount,
+      // v1 pays a gold cost from the character's coins (task N2: the gold core track).
+      spends.push({ type: 'spend', resource: this.resource(key, pointer(`${path}/cost`, key), true, ['gold']), amount,
         ...(preview !== undefined && { preview }) });
     }
     rule.steps.push(...spends);
@@ -1253,7 +1298,7 @@ class SourceConverter {
    * (a damage roll when it has a type) and only then pays the amount in place of any cost of that resource. v1 logs no report
    * for it. Gold is no v2 resource, so a gold roll rejects as an undeclared (global) pool.
    */
-  private resourceRoll(input: LegacyObject, path: string): { resource: 'hope' | 'stress'; amount: Step; roll: Step } | undefined {
+  private resourceRoll(input: LegacyObject, path: string): { resource: 'hope' | 'stress' | 'gold'; amount: Step; roll: Step; cost: NumberValue } | undefined {
     const field = input.resourceRoll !== undefined ? 'resourceRoll' : input.hopeDice !== undefined ? 'hopeDice' : undefined;
     if (!field) return undefined;
     const at = `${path}/${field}`;
@@ -1263,8 +1308,6 @@ class SourceConverter {
       reject(at, 'v1-ambiguous', `v1 can open the ${field} dialog only for a domain card or an inventory item and reports an inactive card for anything else`);
     const spec = object(input[field], at, field === 'resourceRoll' ? ['resource', 'sides', 'bonusPerDie', 'type'] : ['sides', 'type']);
     const resource = field === 'hopeDice' ? 'hope' : oneOf(spec.resource, ['hope', 'stress', 'gold'], `${at}/resource`);
-    if (resource === 'gold') this.resource('gold', `${at}/resource`);
-    if (resource === 'gold') reject(`${at}/resource`, 'v1-reference', 'Gold is not a v2 resource');
     const sides = numeric(spec.sides, `${at}/sides`);
     if (!Number.isInteger(sides) || sides < 2 || sides > 1000) reject(`${at}/sides`, 'v1-dice', 'Dice require 2-1000 sides');
     let bonus = 0;
@@ -1275,14 +1318,18 @@ class SourceConverter {
     const type = spec.type === undefined ? undefined : oneOf(spec.type, ['magic', 'physical'], `${at}/type`);
     if (field === 'hopeDice' && type === undefined) reject(`${at}/type`, 'v1-shape', 'Expected "magic" or "physical"');
     const label = text(input.label, `${path}/label`);
-    const name = resource === 'hope' ? 'Hope' : 'Stress';
+    // A gold roll (task N2) chooses handfuls of 10 coins (the character's whole coins / 10) and pays 10 coins per handful.
+    const gold = resource === 'gold';
+    const name = resource === 'hope' ? 'Hope' : gold ? 'handfuls of gold' : 'Stress';
     return {
       resource,
-      amount: { type: 'requestAmount', prompt: `${name} to ${resource === 'stress' ? 'mark' : 'spend'}`, min: 1,
-        max: this.available(resource, `${at}/resource`), maxLimit: 1000, as: 'amount', unavailable: `Not enough ${resource}`,
+      amount: { type: 'requestAmount', prompt: `${gold ? 'Handfuls of gold' : name} to ${resource === 'stress' ? 'mark' : 'spend'}`, min: 1,
+        max: gold ? formula('floor(actor.tracks.gold.current / 10)') : this.available(resource, `${at}/resource`), maxLimit: 1000,
+        as: 'amount', unavailable: `Not enough ${resource}`,
         submit: `${resource === 'stress' ? 'Mark' : 'Spend'} ${name} and roll` },
       roll: { type: 'requestChatRoll', label, count: formula('results.amount'), sides, spent: name,
         ...type !== undefined && { damage: type }, ...bonus > 0 && { bonus: formula(`results.amount * ${bonus}`) } },
+      cost: formula(gold ? 'results.amount * 10' : 'results.amount'),
     };
   }
 

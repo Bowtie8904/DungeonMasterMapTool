@@ -343,7 +343,7 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
   it.each([
     [{ dice: 'd8', type: 'magic' }, { actionRoll: { trait: 'Agility' } }, /actionRoll/],
     [{ dice: 'd8', type: 'magic' }, { sendRoll: { dice: '1d6', label: 'A' } }, /sendRoll/],
-    [{ dice: '@nothing_hered8', type: 'physical' }, {}, /nothing_here/],
+    [{ dice: '@hpd8', type: 'physical' }, {}, /custom resources map/],
     [{ dice: '2d6+1+1', type: 'physical' }, {}, /dice/],
     [{ dice: 'd8', type: 'cold' }, {}, /type/],
     [{ dice: 'd8', count: 'tier' }, {}, /count/],

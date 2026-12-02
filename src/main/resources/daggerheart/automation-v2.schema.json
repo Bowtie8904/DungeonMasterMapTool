@@ -229,7 +229,7 @@
       "anyOf": [
         {
           "type": "object", "required": ["track"], "additionalProperties": false,
-          "properties": { "track": { "enum": ["hp", "stress", "hope", "armor", "scars", "permanentHp"] } }
+          "properties": { "track": { "enum": ["hp", "stress", "hope", "armor", "scars", "permanentHp", "gold"] } }
         },
         {
           "type": "object", "required": ["resource"], "additionalProperties": false,

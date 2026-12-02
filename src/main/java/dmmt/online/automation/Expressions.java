@@ -213,7 +213,8 @@ public final class Expressions {
                     "stats", object("proficiency", NUMBER, "spellcast", NUMBER, "evasion", NUMBER, "armorScore", NUMBER,
                             "majorThreshold", NUMBER, "severeThreshold", NUMBER, "traits", TRAITS),
                     "tracks", object("hp", MARKED_TRACK, "stress", MARKED_TRACK, "armor", MARKED_TRACK,
-                            "hope", object("current", NUMBER, "max", NUMBER), "scars", MARKED_TRACK, "permanentHp", MARKED_TRACK)),
+                            "hope", object("current", NUMBER, "max", NUMBER), "scars", MARKED_TRACK, "permanentHp", MARKED_TRACK,
+                            "gold", object("current", NUMBER))),
             "roll", rollResult(),
             "entity", object("id", STRING, "kind", STRING, "name", STRING),
             "effect", object("id", STRING, "key", STRING),
@@ -366,7 +367,7 @@ public final class Expressions {
                     arity(node, 1, 1);
                     String key = literal(node, 0);
                     if (name.equals("track")) {
-                        if (!List.of("hp", "stress", "hope", "armor", "scars", "permanentHp").contains(key)) throw error(node, "Unknown core track \"" + key + "\"");
+                        if (!List.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold").contains(key)) throw error(node, "Unknown core track \"" + key + "\"");
                     } else if (!(scope.get("resources") instanceof ObjectType resources) || !resources.fields().containsKey(key)) {
                         throw error(node, "Undeclared source resource \"" + key + "\"");
                     }

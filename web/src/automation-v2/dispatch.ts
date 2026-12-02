@@ -162,7 +162,9 @@ let materializing = false;
 /**
  * Stores the initial value of every shared pool that an active v2 source defines and the sheet does not hold yet, as
  * v1's `syncResources` stores its resources' initial values, so v1 readers (`@<pool>`, `requiresResource`...) see the
- * value v2 reads. A pool whose initial value cannot be evaluated is left absent; v2 runs report it.
+ * value v2 reads. As v1 clamps its own resources there, every defined pool is also re-clamped to 0 and its current
+ * maximum, then to its group's remaining `groupMax` room in v1's resource order (task N2), so a lowered maximum lowers
+ * the stored value. A pool whose values cannot be evaluated is left as it is; v2 runs report it.
  */
 export function materializeSharedPools(c: CharacterSheet): void {
   if (materializing) return;
@@ -245,6 +247,8 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
       // that is not a number leaves the track out, so reading it fails visibly (as on the host).
       ...savedCount(c.scars) !== undefined && { scars: { marked: savedCount(c.scars)!, max: hopeTotal(c) } },
       ...savedCount(c.permanentHp) !== undefined && { permanentHp: { marked: savedCount(c.permanentHp)!, max: c.hp.slots } },
+      // Gold (task N2): the character's coins, an amount without a maximum.
+      ...savedCount(c.gold) !== undefined && { gold: { current: savedCount(c.gold)! } },
     },
     effects: c.effects.map(effect => {
       const key = (effect as { key?: unknown }).key;

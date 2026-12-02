@@ -72,10 +72,11 @@ export interface ActorSnapshot {
     severeThreshold: number; traits: Record<Trait, number> };
   /**
    * `scars` (marked = scars, max = the Hope total before scars) and `permanentHp` (marked = permanently marked HP,
-   * max = the HP slots) are the ownerless core pools; a snapshot without them fails any read of them.
+   * max = the HP slots) are the ownerless core pools; a snapshot without them fails any read of them. `gold` (task N2,
+   * the character's coins; `current` only, gold has no maximum) is an ownerless core pool too.
    */
   tracks: { hp: MarkedTrack; stress: MarkedTrack; armor: MarkedTrack; hope: { current: number; max: number };
-    scars?: MarkedTrack; permanentHp?: MarkedTrack };
+    scars?: MarkedTrack; permanentHp?: MarkedTrack; gold?: { current: number } };
   /** Active effects by explicit key; `source` is the applying source instance key when known. */
   effects: { id: string; key: string; source?: string; /** DM-managed: never replaced by a stacking rule. */ protected?: boolean }[];
   /** Whether the actor belongs to the connected party (for `selectTargets from: "connectedParty"`). */
@@ -139,6 +140,13 @@ export function optionalTrack(actor: ActorSnapshot, track: 'scars' | 'permanentH
   return value;
 }
 
+/** The gold track (coins) the snapshot must carry when an expression reads it; never defaulted. */
+export function optionalGold(actor: ActorSnapshot): { current: number } {
+  const value = actor.tracks.gold;
+  if (!value) throw new EvaluationError('reference', `The gold track of actor "${actor.id}" is not available`);
+  return value;
+}
+
 const traitRecord = (traits: Record<Trait, number>) => record(Object.fromEntries(TRAITS.map(trait => [trait, traits[trait]])));
 const marked = (track: MarkedTrack) => record({ marked: track.marked, max: track.max, available: Math.max(0, track.max - track.marked) });
 
@@ -159,7 +167,8 @@ export function actorRecord(actor: ActorSnapshot): RuntimeRecord {
       traits: () => lazyFields(Object.fromEntries(TRAITS.map(trait => [trait, () => stats.traits[trait]]))) }),
     tracks: lazyFields({ hp: () => marked(actor.tracks.hp), stress: () => marked(actor.tracks.stress), armor: () => marked(actor.tracks.armor),
       hope: () => record({ current: actor.tracks.hope.current, max: actor.tracks.hope.max }),
-      scars: () => marked(optionalTrack(actor, 'scars')), permanentHp: () => marked(optionalTrack(actor, 'permanentHp')) }),
+      scars: () => marked(optionalTrack(actor, 'scars')), permanentHp: () => marked(optionalTrack(actor, 'permanentHp')),
+      gold: () => record({ current: optionalGold(actor).current }) }),
   });
 }
 

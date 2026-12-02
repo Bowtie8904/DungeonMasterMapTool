@@ -81,10 +81,11 @@ async function play(options: object[], version: 1 | 2, spec: Spec) {
   else {
     net = { stress: 0, pool: before.pool };
     for (const op of commit.mock.calls.flatMap(call => call[0].runs).flatMap(run => run.result.operations)) {
-      const ref = op.resource as { track?: string; resource?: { track?: string; resource?: string } } | undefined;
+      const ref = op.resource as { track?: string; resource?: { track?: string; resource?: string; pool?: string } } | undefined;
       const track = ref?.track ?? ref?.resource?.track;
       if (op.type === 'spend' && track === 'stress' && typeof op.amount === 'number') net.stress += op.amount;
-      if (ref?.resource?.resource === 'pool' && typeof op.after === 'number') net.pool = op.after;
+      // The converted resource is the character pool of its ID (task N2).
+      if (ref?.resource?.pool === 'pool' && typeof op.after === 'number') net.pool = op.after;
     }
   }
   const [request] = rolls;
@@ -215,7 +216,7 @@ describe('D2-c2 allResourceDice', () => {
     ['die sizes', { dieSizes: [4, 6] }, /instead of dieSizes/],
     ['Secondary weapon die', { secondaryWeaponDie: true }, /instead of secondaryWeaponDie/],
     ['too few sides', { allResourceDice: { resource: 'pool', sides: 1 } }, /2-1000 sides/],
-    ['an undeclared pool', { allResourceDice: { resource: 'gold', sides: 6 } }, /Undeclared resource/],
+    ['a core track', { allResourceDice: { resource: 'hp', sides: 6 } }, /reads a custom pool/],
   ])('rejects %s instead of approximating it', (_name, extra, message) => {
     expect(() => converted({ resources: [{ id: 'pool', label: 'Pool', initial: 0 }], rollOptions: [{ ...sigil, ...extra }] } as unknown as Automation))
       .toThrow(message);

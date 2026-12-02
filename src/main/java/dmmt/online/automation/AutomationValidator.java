@@ -30,6 +30,8 @@ final class AutomationValidator {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final List<String> DECLARATIONS = List.of("resource", "bindPool", "counter", "state");
     private static final Set<String> UNSPENDABLE_TRACKS = Set.of("scars", "permanentHp");
+    /** Tracks that hold an amount rather than marks (Hope and gold): gained, cleared or set, never marked. */
+    private static final Set<String> CURRENT_TRACKS = Set.of("hope", "gold");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove");
     private static final Set<String> PASSIVE_STEPS = union(PASSIVE_ONLY, Set.of("grant", "let", "branch", "forEach", "call"));
@@ -671,8 +673,8 @@ final class AutomationValidator {
                         throw reject(at + "/resource/track", "resource", "Scars and permanently marked HP cannot pay a cost");
                     if (change && resource.has("track") && "permanentHp".equals(text(resource, "track")) && !"mark".equals(operation))
                         throw reject(at + "/operation", "resource", "Permanently marked HP can only be marked");
-                    if (change && resource.has("track") && ("gain".equals(operation) && !"hope".equals(text(resource, "track"))
-                            || "mark".equals(operation) && "hope".equals(text(resource, "track"))))
+                    if (change && resource.has("track") && ("gain".equals(operation) && !CURRENT_TRACKS.contains(text(resource, "track"))
+                            || "mark".equals(operation) && CURRENT_TRACKS.contains(text(resource, "track"))))
                         throw reject(at + "/operation", "resource", "Gain Hope; mark HP, Stress or Armor. Use clear or set explicitly for other changes");
                     if (!change && present(step, "preview")) {
                         if (!topLevel || !"roll".equals(type(context.trigger())) || !"before".equals(text(context.trigger(), "phase")))

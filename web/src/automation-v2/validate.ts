@@ -3,7 +3,7 @@ import sharedSchema from '../../../src/main/resources/daggerheart/automation-v2.
 import { templatePlaceholders, validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, isObject, pointer, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
-import { UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
+import { CURRENT_TRACKS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
   type Dice, type Effect, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
   type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
 
@@ -524,7 +524,7 @@ class Validator {
           if (step.type === 'change' && 'track' in step.resource && step.resource.track === 'permanentHp' && step.operation !== 'mark')
             reject(`${at}/operation`, 'resource', 'Permanently marked HP can only be marked');
           if (step.type === 'change' && 'track' in step.resource
-              && (step.operation === 'gain' && step.resource.track !== 'hope' || step.operation === 'mark' && step.resource.track === 'hope'))
+              && (step.operation === 'gain') !== CURRENT_TRACKS.includes(step.resource.track) && step.operation !== 'clear' && step.operation !== 'set')
             reject(`${at}/operation`, 'resource', 'Gain Hope; mark HP, Stress or Armor. Use clear or set explicitly for other changes');
           if (step.type === 'spend' && step.preview !== undefined) {
             if (!topLevel || context.trigger?.type !== 'roll' || context.trigger.phase !== 'before')

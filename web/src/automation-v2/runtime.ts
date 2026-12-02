@@ -7,9 +7,9 @@ import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_ST
 import { formatText, templatePlaceholders } from '../daggerheart/texts';
 import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, dieRecord, EffectRef, EntityRef, isRecord,
   evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
-  optionalTrack, toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
+  optionalGold, optionalTrack, toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
-import { TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type NumberValue, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
+import { CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type NumberValue, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
 import { eventScope, MAX_EXPANDED_STEPS, MAX_WORKFLOW_DEPTH } from './validate';
 
@@ -486,9 +486,18 @@ class Execution {
 
   // ---- source state ----
 
+  /**
+   * The sources pools resolve against: the context's sources, plus the running source when the caller did not list it
+   * (a workflow's own source is always one of its candidates).
+   */
+  private poolSources(from?: RuntimeSource): RuntimeSource[] {
+    const sources = Object.values(this.ctx.sources ?? {});
+    return from && !sources.some(source => source.key === from.key) ? [...sources, from] : sources;
+  }
+
   /** Where `pool` is stored and which active source defines it, seen from `from` (see `resolvePool`). */
   resolve(from: RuntimeSource, pool: string): { key: string; definition?: PoolDefinition } {
-    return resolvePool(Object.values(this.ctx.sources ?? {}), from, pool);
+    return resolvePool(this.poolSources(from), from, pool);
   }
 
   poolKey(from: RuntimeSource, pool: string): string {
@@ -504,13 +513,55 @@ class Execution {
     return this.initialValue(definition.source, definition.resource);
   }
 
-  /** The value and maximum of the pool stored under `key`; changing a pool requires an active defining source. */
-  private poolByKey(key: string): { current: number; max?: number } {
-    const definition = poolDefinitionByKey(Object.values(this.ctx.sources ?? {}), key);
+  /**
+   * The value and capacity of the pool stored under `key`; changing a pool requires an active defining source. The
+   * capacity is its maximum, lowered by the room its `group` has left (task N2, see `groupRoom`).
+   */
+  private poolByKey(key: string, from?: RuntimeSource): { current: number; max?: number } {
+    const definition = poolDefinitionByKey(this.poolSources(from), key);
     if (!definition) throw poolUnavailable(key.slice(key.lastIndexOf('/') + 1));
     const stored = (this.evaluationState ?? this.staged).pools?.[key];
     return { current: stored ?? this.initialValue(definition.source, definition.resource),
-      max: this.resourceMax(definition.source, definition.resource) };
+      max: this.capacity(definition.source, definition.resource, key, from) };
+  }
+
+  /** The value a pool key holds: the stored value, else its defining source's initial value. */
+  private poolKeyValue(key: string, definition: PoolDefinition): number {
+    return (this.evaluationState ?? this.staged).pools?.[key] ?? this.initialValue(definition.source, definition.resource);
+  }
+
+  /**
+   * The highest value a resource may hold (v1 `resourceGroupRoom`): its own maximum and, when it declares `group` and
+   * `groupMax`, the group maximum minus what the other members hold. A shared pool's group members are the other pools
+   * that active sources define with the same group (character-level, as v1's one resources map); a local resource's are
+   * the same source's other local resources of that group. Undefined means uncapped.
+   */
+  private capacity(source: RuntimeSource, id: string, key?: string, from?: RuntimeSource): number | undefined {
+    const own = this.resourceMax(source, id);
+    const declaration = declarationsOf(source.automation).resources.get(id)!;
+    const { group, groupMax } = declaration.step;
+    if (group === undefined || groupMax === undefined) return own;
+    const cap = this.groupMax(source, id);
+    let others = 0;
+    if (key !== undefined) {
+      const sources = this.poolSources(from);
+      const keys = new Set<string>();
+      for (const candidate of sources) {
+        if (candidate.inactive) continue;
+        for (const shared of poolDeclarations(candidate.automation).shared) keys.add(`${candidate.poolScope ?? ''}${shared.pool}`);
+      }
+      for (const other of keys) {
+        if (other === key) continue;
+        const definition = poolDefinitionByKey(sources, other);
+        if (!definition || declarationsOf(definition.source.automation).resources.get(definition.resource)?.step.group !== group) continue;
+        others += this.poolKeyValue(other, definition);
+      }
+    } else {
+      for (const [other, entry] of declarationsOf(source.automation).resources)
+        if (other !== id && entry.step.pool === undefined && entry.step.group === group) others += this.resourceValue(source, other);
+    }
+    const room = Math.max(0, cap - others);
+    return own === undefined ? room : Math.min(own, room);
   }
 
   sourceOf(frame: Frame, key: string, path: string): RuntimeSource {
@@ -565,6 +616,16 @@ class Execution {
       if (max < 0) this.fail(frame, path, 'range', `Resource "${id}" has a negative maximum ${max}`);
       return max;
     });
+  }
+
+  /** The evaluated `groupMax` of a declared resource that has one. */
+  groupMax(source: RuntimeSource, id: string): number {
+    const declaration = declarationsOf(source.automation).resources.get(id);
+    if (declaration?.step.groupMax === undefined) throw new EvaluationError('reference', `Resource "${id}" declares no group maximum`);
+    const frame = this.sourceFrame(source);
+    const path = `${declaration.path}/groupMax`;
+    const groupMax = declaration.step.groupMax;
+    return this.guarded(`${source.key}/${id}/groupMax`, frame, path, () => this.number(frame, groupMax, path));
   }
 
   resourceValue(source: RuntimeSource, id: string): number {
@@ -801,6 +862,8 @@ class Execution {
     if ('track' in target) {
       const actor = this.actorSnapshot(frame, handle.actor, path);
       if (target.track === 'hope') return { current: actor.tracks.hope.current, max: actor.tracks.hope.max, marks: false };
+      // Gold (task N2) holds coins and has no maximum.
+      if (target.track === 'gold') return { current: this.at(frame, path, () => optionalGold(actor)).current, marks: false };
       const name = target.track;
       const track = name === 'scars' || name === 'permanentHp'
         ? this.at(frame, path, () => optionalTrack(actor, name)) : actor.tracks[name];
@@ -808,10 +871,10 @@ class Execution {
     }
     if (handle.actor !== this.ctx.actor)
       this.fail(frame, path, 'resource', 'Source-local resources of another actor cannot be changed by this workflow');
-    if ('pool' in target) return { ...this.at(frame, path, () => this.poolByKey(target.pool)), marks: false };
+    if ('pool' in target) return { ...this.at(frame, path, () => this.poolByKey(target.pool, frame.source)), marks: false };
     const source = this.sourceOf(frame, target.source, path);
     return this.at(frame, path, () => ({ current: this.resourceValue(source, target.resource),
-      max: this.resourceMax(source, target.resource), marks: false, source }));
+      max: this.capacity(source, target.resource), marks: false, source }));
   }
 
   private write(frame: Frame, handle: ResourceHandle, path: string, value: number, source?: RuntimeSource): void {
@@ -822,6 +885,7 @@ class Execution {
       const actor = this.staged.actors[handle.actor];
       const tracks = actor.tracks;
       if (target.track === 'hope') tracks.hope.current = value;
+      else if (target.track === 'gold') optionalGold(actor).current = value;
       else if (target.track === 'scars') {
         // Each scar crosses out one Hope slot (v1 syncDeathState): the Hope maximum shrinks and Hope above it is lost.
         const scars = optionalTrack(actor, 'scars');
@@ -863,7 +927,7 @@ class Execution {
     const pool = this.pool(frame, handle, `${path}/resource`);
     const track = 'track' in handle.target ? handle.target.track : undefined;
     const operation = step.operation;
-    if (operation === 'gain' && pool.marks || operation === 'mark' && track === 'hope')
+    if (operation === 'gain' && pool.marks || operation === 'mark' && track !== undefined && CURRENT_TRACKS.includes(track))
       this.fail(frame, `${path}/operation`, 'resource', 'Gain Hope or custom points; mark HP, Stress or Armor');
     if (track === 'permanentHp' && operation !== 'mark')
       this.fail(frame, `${path}/operation`, 'resource', 'Permanently marked HP can only be marked');
@@ -1761,25 +1825,49 @@ function touchesStats(steps: readonly Step[], stats: ReadonlySet<string>, templa
  * The caller's state is read directly and never changed; failures are returned as diagnostics.
  */
 /**
- * The initial value of every shared pool that an active source of `ctx.sources` defines and `ctx.state.pools` does not
- * hold, by pool key; a value that cannot be evaluated maps to its failure message. Used to store initial values where v1
- * reads them (see `materializeSharedPools` in dispatch.ts).
+ * The value every shared pool that an active source of `ctx.sources` defines should hold, by pool key, where it differs
+ * from `ctx.state.pools` (task N2, as v1's `syncResources`): an absent value becomes the defining source's initial value,
+ * and every value is clamped to 0 and its maximum, then, in v1's resource order (the definitions' `poolOrder`), to the room
+ * its `group` has left under the definition's `groupMax`. A value that cannot be evaluated maps to its failure message and
+ * leaves the stored value as it is. Used to store and re-clamp pool values where v1 reads them (`materializeSharedPools`).
  */
 export function sharedPoolInitials(ctx: RuntimeContext): Map<string, number | string> {
   const sources = Object.values(ctx.sources ?? {});
   const exec = new Execution({ ...ctx, interactions: undefined }, false);
   const out = new Map<string, number | string>();
-  for (const source of sources) {
-    if (source.inactive) continue;
+  const defined: { key: string; definition: PoolDefinition; value: number; rank: number }[] = [];
+  const seen = new Set<string>();
+  sources.forEach((source, index) => {
+    if (source.inactive) return;
     for (const { pool } of poolDeclarations(source.automation).shared) {
       const key = `${source.poolScope ?? ''}${pool}`;
-      if (out.has(key) || ctx.state.pools?.[key] !== undefined) continue;
+      if (seen.has(key)) continue;
+      seen.add(key);
       const definition = poolDefinitionByKey(sources, key)!;
-      try { out.set(key, exec.initialValue(definition.source, definition.resource)); }
-      catch (error) {
+      try {
+        const stored = ctx.state.pools?.[key];
+        const max = exec.resourceMax(definition.source, definition.resource);
+        const value = Math.max(0, Math.min(max ?? Infinity, stored ?? exec.initialValue(definition.source, definition.resource)));
+        defined.push({ key, definition, value, rank: definition.source.poolOrder ?? index });
+      } catch (error) {
         if (!(error instanceof RuntimeFailure) && !(error instanceof EvaluationError)) throw error;
         out.set(key, error.message);
       }
+    }
+  });
+  const used = new Map<string, number>();
+  for (const entry of defined.sort((a, b) => a.rank - b.rank)) {
+    try {
+      const step = declarationsOf(entry.definition.source.automation).resources.get(entry.definition.resource)!.step;
+      if (step.group !== undefined && step.groupMax !== undefined) {
+        const before = used.get(step.group) ?? 0;
+        entry.value = Math.max(0, Math.min(entry.value, exec.groupMax(entry.definition.source, entry.definition.resource) - before));
+        used.set(step.group, before + entry.value);
+      }
+      if (ctx.state.pools?.[entry.key] !== entry.value) out.set(entry.key, entry.value);
+    } catch (error) {
+      if (!(error instanceof RuntimeFailure) && !(error instanceof EvaluationError)) throw error;
+      out.set(entry.key, error.message);
     }
   }
   return out;

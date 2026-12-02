@@ -270,8 +270,22 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
         .toThrow(/never sends this roll/);
   });
 
+  it('plays a gold roll like v1: handfuls of 10 coins from the gold core track (task N2)', async () => {
+    const gold = action({ resourceRoll: { resource: 'gold', sides: 20, type: 'magic' } });
+    const v1 = await play(gold, 1, { setup: c => { c.gold = 35; }, amount: '2' });
+    const v2 = await play(gold, 2, { setup: c => { c.gold = 35; }, amount: '2' });
+    expect(v2.transcript).toEqual(v1.transcript);
+    expect(v1.transcript.dialog).toMatchObject({ text: 'RoarHandfuls of gold to spendCancelSpend handfuls of gold and roll',
+      input: ['number', 'Handfuls of gold to spend', '1', '3', '1', '1'] });
+    expect(v1.transcript.rolls).toEqual([expect.objectContaining({ source: 'damage,magicdamage,spelldamage', label: 'Roar damage',
+      expression: '2d20', contributions: [['2 handfuls of gold', '2d20', undefined]] })]);
+    expect(v1.c.gold).toBe(15);
+    const spends = v2.ui.commit.mock.calls.flatMap(call => call[0].runs).flatMap(run => run.result.operations)
+      .filter(op => op.type === 'spend');
+    expect(spends).toEqual([expect.objectContaining({ resource: { resource: { actor: 'self', track: 'gold' } }, amount: 20, before: 35, after: 15 })]);
+  });
+
   it.each([
-    ['gold', { resourceRoll: { resource: 'gold', sides: 20, type: 'magic' } }, /gold/i],
     ['an unknown resource', { resourceRoll: { resource: 'mana', sides: 6 } }, /mana|resource/i],
     ['too few sides', { resourceRoll: { resource: 'hope', sides: 1 } }, /2-1000/],
     ['a negative bonus', { resourceRoll: { resource: 'hope', sides: 6, bonusPerDie: -1 } }, /bonus per die/],

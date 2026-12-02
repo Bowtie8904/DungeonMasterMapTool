@@ -102,9 +102,9 @@ const PROBE_RESULT = '__v2UiProbe';
 const STOPS = new Set<Step['type']>(['choose', 'requestAmount', 'selectTargets', 'selectEntities', 'requestRoll',
   'branch', 'forEach', 'call', 'handler']);
 const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', scars: 'Scar',
-  permanentHp: 'permanent HP' };
+  permanentHp: 'permanent HP', gold: 'gold coins' };
 const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slots', hp: 'HP', scars: 'Scars',
-  permanentHp: 'permanent HP' };
+  permanentHp: 'permanent HP', gold: 'gold coins' };
 /**
  * Roll-pipeline operations the roll owner folds into the roll itself. A commit run lists them in `folded`
  * and never in `result.operations`, so a commit adapter does not send them as state changes.
@@ -309,8 +309,10 @@ export function costText(parts: readonly CostPart[]): string {
   return parts.filter(part => part.amount).map(part => `${part.amount} ${part.label}`).join(', ');
 }
 
-function unpayableText(ctx: RuntimeContext, pool: PoolId): string {
+function unpayableText(ctx: RuntimeContext, pool: PoolId, amount?: number): string {
   if (!('track' in pool)) return `Not enough ${poolLabel(ctx, pool, TRACK_COST)}`;
+  // v1's gold cost blocker names the coins the cost needs.
+  if (pool.track === 'gold') return amount === undefined ? 'Not enough gold' : `Not enough gold (${amount} coins needed)`;
   return pool.track === 'hope' ? 'Not enough Hope' : pool.track === 'armor' ? 'Not enough free Armor Slots'
     : `Not enough free ${pool.track.toUpperCase()}`;
 }
@@ -351,7 +353,7 @@ export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, ru
       available = ctx.state.pools?.[cost.pool.pool] ?? (definition
         ? number(await probe(ctx, definition.source, { expr: `resources[${JSON.stringify(definition.resource)}]` })) : undefined);
     } else available = number(await probe(ctx, source, { expr: `resources[${JSON.stringify(cost.pool.resource)}]` }));
-    if (available !== undefined && cost.amount > available) return unpayableText(ctx, cost.pool);
+    if (available !== undefined && cost.amount > available) return unpayableText(ctx, cost.pool, cost.amount);
   }
   const result = await runRule({ ...ctx, interactions: CANCEL_ALL, rollDie: () => 1 }, source, rule.id, event);
   if (result.status !== 'failed') return undefined;
@@ -363,7 +365,7 @@ export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, ru
   if (diagnostic.code === 'unavailable') return diagnostic.message;
   if (diagnostic.code === 'unpayable') {
     const pool = step?.type === 'spend' ? await resolvePool(ctx, source, step.resource, { trigger: rule.trigger, event }) : undefined;
-    return pool ? unpayableText(ctx, pool) : diagnostic.message;
+    return pool ? unpayableText(ctx, pool, Number(/^Cannot pay (\d+) /.exec(diagnostic.message)?.[1] ?? NaN) || undefined) : diagnostic.message;
   }
   if (diagnostic.code === 'exhausted')
     return noUsesLeftText(step?.type === 'use' ? counters.find(item => item.id === step.counter)?.per : undefined);

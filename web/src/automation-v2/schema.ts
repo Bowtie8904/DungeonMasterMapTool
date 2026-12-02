@@ -9,10 +9,13 @@ export type Trait = typeof TRAITS[number];
 /**
  * Core character tracks. `scars` (crossed-out Hope slots, at most the Hope total) and `permanentHp` (permanently marked
  * HP, at most the HP slots) are ownerless character pools modelled as core tracks (task N1); they stay first-class sheet
- * fields. See "Shared and cross-source pools" in docs/AUTOMATION_V2_SCHEMA.md.
+ * fields. `gold` (the character's coins; task N2) is an ownerless core pool like Hope, but without a maximum. See
+ * "Shared and cross-source pools" in docs/AUTOMATION_V2_SCHEMA.md.
  */
-export type Track = 'hp' | 'stress' | 'hope' | 'armor' | 'scars' | 'permanentHp';
-export const TRACKS = ['hp', 'stress', 'hope', 'armor', 'scars', 'permanentHp'] as const;
+export type Track = 'hp' | 'stress' | 'hope' | 'armor' | 'scars' | 'permanentHp' | 'gold';
+export const TRACKS = ['hp', 'stress', 'hope', 'armor', 'scars', 'permanentHp', 'gold'] as const;
+/** Tracks that hold an amount (`current`) rather than marks: they are gained, cleared or set, never marked. */
+export const CURRENT_TRACKS: readonly Track[] = ['hope', 'gold'];
 /** Tracks that can never pay a cost (`spend`). */
 export const UNSPENDABLE_TRACKS: readonly Track[] = ['scars', 'permanentHp'];
 export type Duration = 'manual' | 'rest' | 'shortRest' | 'longRest' | 'scene' | 'session';

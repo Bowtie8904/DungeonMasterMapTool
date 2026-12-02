@@ -190,7 +190,7 @@ describe('strict v2 workflow validation', () => {
     [{ type: 'spend', resource: { track: 'hope' }, amount: '1' }, '/amount'],
     [{ type: 'spend', resource: { track: 'hope' }, amount: -1 }, '/amount'],
     [{ type: 'spend', resource: { track: 'hope' }, amount: 1, cost: 2 }, '/cost'],
-    [{ type: 'spend', resource: { track: 'gold' }, amount: 1 }, '/resource/track'],
+    [{ type: 'spend', resource: { track: 'coins' }, amount: 1 }, '/resource/track'],
     [{ type: 'roll', as: 'roll', dice: { count: 1, sides: 1 } }, '/dice/sides'],
     [{ type: 'roll', as: 'roll', dice: { count: 1.5, sides: 6 } }, '/dice/count'],
     [{ type: 'roll', as: 'roll', dice: { count: 1001, sides: 6 } }, '/dice/count'],
@@ -449,7 +449,7 @@ describe('lossless v1 conversion boundaries', () => {
 
   it('does not infer caps or recharge rules and retains explicit stock-consumption behavior', () => {
     expect(rules(loadCatalog(legacy({ resources: [{ id: 'favor', label: 'Favor', initial: 3 }] })))[0].steps)
-      .toEqual([{ type: 'resource', id: 'favor', label: 'Favor', initial: 3 }]);
+      .toEqual([{ type: 'resource', id: 'favor', label: 'Favor', initial: 3, pool: 'favor' }]);
     expect(rules(loadCatalog(legacy({ actions: [{ id: 'use', label: 'Use', keepItem: true }] }, 'consumables')))[0].steps).toEqual([]);
     expect(rules(loadCatalog(legacy({ rollOptions: [{ id: 'use', label: 'Use', roll: 'action', value: 1 }] }, 'consumables')))[0].steps)
       .toEqual([{ type: 'rollModifier', value: 1 }]);
@@ -465,7 +465,7 @@ describe('lossless v1 conversion boundaries', () => {
     expect(rules(result)[0].steps).toEqual([{
       type: 'resource', id: 'circle', label: 'Circle',
       initial: { expr: 'min(1, max(0, actor.level))' }, max: { expr: 'max(0, actor.level)' },
-      reset: { per: 'shortRest' }, loss: 2, group: 'Summoning Circles', groupMax: 4, cardOnly: true,
+      reset: { per: 'shortRest' }, loss: 2, group: 'Summoning Circles', groupMax: 4, cardOnly: true, pool: 'circle',
     }]);
     invalid(legacy({ resources: [{ id: 'circle', label: 'Circle', initial: 1, longRestLoss: -1 }] }),
       '/entries/0/automation/resources/0/longRestLoss', 'v1-bounds');
@@ -491,9 +491,12 @@ describe('lossless v1 conversion boundaries', () => {
     [{ resources: [{ id: 'favor', label: 'Favor', initial: 0, session: true }] }, '/resources/0/session', 'v1-unsupported'],
     [{ resources: [{ id: 'hp', label: 'HP', initial: 0 }] }, '/resources/0/id', 'v1-ambiguous'],
     [{ modifiers: [{ stat: 'evasion', roll: 'action', value: 1 }] }, '/modifiers/0', 'v1-ambiguous'],
-    [{ modifiers: [{ stat: 'evasion', value: '@missing' }] }, '/modifiers/0/value', 'v1-reference'],
+    [{ modifiers: [{ stat: 'evasion', value: '@hp' }] }, '/modifiers/0/value', 'v1-ambiguous'],
     [{ modifiers: [{ stat: 'evasion', value: '@level + 1' }] }, '/modifiers/0/value', 'v1-expression'],
-    [{ actions: [{ id: 'a', label: 'A', cost: { unknown: 1 } }] }, '/actions/0/cost/unknown', 'v1-reference'],
+    [{ actions: [{ id: 'a', label: 'A', cost: { 'bad id': 1 } }] }, '/actions/0/cost/bad id', 'v1-id'],
+    [{ actions: [{ id: 'a', label: 'A', steps: [{ op: 'clear', resource: 'permanentHp', amount: 1 }] }] }, '/actions/0/steps/0/op', 'v1-ambiguous'],
+    [{ rollTriggers: [{ id: 'a', label: 'A', on: 'option:feat:Signature Move:signature' }] }, '/rollTriggers/0/on', 'v1-reference'],
+    [{ rollTriggers: [{ id: 'a', label: 'A', on: 'option:card:Move:roll:other:signature' }] }, '/rollTriggers/0/on', 'v1-reference'],
     [{ actions: [{ id: 'a', label: 'A', beastform: true }] }, '/actions/0/beastform', 'v1-unsupported'],
     [{ actions: [{ id: 'a', label: 'A', steps: [{ op: 'clear', resource: 'hp', amount: '1d4+1d6' }] }] }, '/actions/0/steps/0/amount', 'v1-dice'],
     [{ rollOptions: [{ id: 'a', label: 'A', roll: 'action', diceByLevel: { '5': 'd8' } }] }, '/rollOptions/0/dice', 'v1-ambiguous'],

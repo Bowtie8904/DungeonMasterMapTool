@@ -66,7 +66,7 @@ describe('v2 expression grammar and type checking (without an evaluator)', () =>
     'actor.stats.traits.Unknown', 'actor.tracks.hp.current', 'results.missing',
     'true + 1', '1 && true', '!1', '1 == "1"', 'true ? 1 : "text"',
     'floor()', 'clamp(1, 2)', 'min(1)', 'count(actor)', 'contains(results.choices, 1)',
-    'hasFeature(1)', 'resource("missing")', 'resource(params.threshold)', 'track("gold")',
+    'hasFeature(1)', 'resource("missing")', 'resource(params.threshold)', 'track("coins")',
     'equipped("armor", 1)', 'weaponDie("third")', 'weaponDie()', 'weaponDie(1)', 'weaponDie("primary", "x")', 'lower(1)', 'lower("a", "b")', 'lower(event.roll.weapon)', 'event.roll.ownWeapon + 1',
     'event.roll.weaponName == 1', 'event.roll.unknownField',
     '1 / 0', '1 % 0',
