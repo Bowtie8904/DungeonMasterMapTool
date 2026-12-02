@@ -1,4 +1,8 @@
-import { v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { rollEventContext, rollEventData } from '../automation-v2/roll-event';
+import { rollTriggerViews } from '../automation-v2/surfaces';
+import { syncAutomationState } from './automation-state';
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter, dualityExpression, normalizeSheet } from './data';
 import type { CompendiumFile } from './compendium';
@@ -198,5 +202,38 @@ describe('transformation automation', () => {
     expect(c.effects).toHaveLength(1);
     setTransformation(data, c, 'Shapeshifter', c.heritage.find((f) => f.name !== 'Retract')!.name);
     expect(c.effects).toHaveLength(0);
+  });
+});
+
+// Task L2a: the live Werewolf ships as v2; Wolf Form's "mark Stress" roll trigger is the after-roll rule trigger-hope-stress,
+// offered exactly where v1's trigger is (Wolf Form held, a Hope result or a critical).
+describe('live v2 Wolf Form roll trigger', () => {
+  const live = ['classes', 'ancestries', 'communities', 'weapons', 'armor', 'consumables', 'domain-cards', 'transformations', 'items']
+    .map((name): CompendiumFile => JSON.parse(liveCatalogText(name)));
+  const of = (name: string) => live.find((f) => f.category === name)!.entries;
+  const liveData: RulesData = { classes: of('classes'), ancestries: of('ancestries'), communities: of('communities'), weapons: of('weapons'),
+    armor: of('armor'), consumables: of('consumables'), cards: of('domain-cards'), transformations: of('transformations'), items: of('items') };
+  const sheetFor = (rules: RulesData, form: boolean) => {
+    const c = emptyCharacter('Werewolf');
+    c.ancestry = 'Human';
+    c.hp.slots = c.stress.slots = 6;
+    setTransformation(rules, c, 'Werewolf');
+    if (form) c.effects.push({ id: 'form', name: 'Wolf Form', kind: 'buff', until: 'rest', modifiers: [] } as never);
+    syncAutomationState(c);
+    syncResources(c);
+    return c;
+  };
+  it.each([
+    ['without Wolf Form', false, 9, 4], ['on Hope', true, 9, 4], ['on Fear', true, 4, 9], ['on a critical', true, 9, 9],
+  ] as const)('is offered %s exactly when v1 offers it', async (_name, form, hope, fear) => {
+    const v1 = availableRollTriggers(sheetFor(data, form), { source: 'action', hope, fear, total: hope + fear }).length;
+    const c2 = sheetFor(liveData, form);
+    expect(c2.heritage.find((f) => f.name === 'Wolf Form')!.automation).toHaveProperty('rules');
+    const { sources } = sheetSources(c2);
+    const posted = rollEventData(rollEventContext({ kind: 'action', tags: ['action'] }), { total: hope + fear, duality: { hope, fear } });
+    const views = (await rollTriggerViews(sheetContext(c2, { sources }), sources, posted, { actor: 'self' }, () => ({ actor: c2.name })))
+      .filter((view) => view.rule.id === 'trigger-hope-stress');
+    expect(views.length).toBe(v1);
+    expect(v1).toBe(form && hope >= fear ? 1 : 0);
   });
 });

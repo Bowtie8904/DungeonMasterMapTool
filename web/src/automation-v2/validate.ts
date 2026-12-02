@@ -735,7 +735,8 @@ class Validator {
       if (AFTER_ROLL_DICE.has(step.operation) && trigger.phase !== 'after')
         reject(`${path}/operation`, 'context', `${step.operation} requires an after-roll trigger`);
     }
-    if ((step.type === 'adjustDamage' || step.type === 'damageGate') && (trigger.type !== 'event' || trigger.event !== 'damage.before'))
+    if ((step.type === 'adjustDamage' || step.type === 'damageGate' || step.type === 'damageDice')
+        && (trigger.type !== 'event' || trigger.event !== 'damage.before'))
       reject(path, 'context', `${step.type} requires the damage.before event`);
   }
 
@@ -1095,6 +1096,12 @@ class Validator {
             reject(`${at}/severity`, 'value', step.gate === 'severity' ? 'The severity gate requires severity' : `${step.gate} does not accept severity`);
           if ((step.gate === 'minMarkedHp') !== (step.amount !== undefined))
             reject(`${at}/amount`, 'value', step.gate === 'minMarkedHp' ? 'minMarkedHp requires amount' : `${step.gate} does not accept amount`);
+          break;
+        case 'damageDice':
+          // Task L2a: `each` counts every hit, so it needs the success face that makes a die a hit.
+          if (step.each !== undefined && step.success === undefined) reject(`${at}/each`, 'value', 'each requires success');
+          this.dice(step.dice, `${at}/dice`, context);
+          output = 'roll';
           break;
         case 'weaponProfile': this.dice(step.damage, `${at}/damage`, context); break;
         case 'generatedWeapon':

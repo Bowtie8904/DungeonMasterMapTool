@@ -311,19 +311,34 @@
     "text": "Before you mark your last Armor Slot, roll a d6. On a result of 6, reduce the severity by one threshold without marking an Armor Slot."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "resilient",
+      "id": "mitigation-resilient",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
       "label": "Resilient",
-      "passive": true,
-      "when": {
-       "lastArmor": true
-      },
-      "roll": {
-       "sides": 6,
-       "success": 6
-      },
-      "saveArmor": 1,
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "lastArmor"
+       },
+       {
+        "type": "damageDice",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        },
+        "success": 6
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "saveArmor",
+        "amount": 1
+       }
+      ],
       "texts": {
        "name": "Resilient",
        "option": "Roll a d6 before marking your last Armor Slot; on a 6 reduce severity by one threshold"
@@ -4531,23 +4546,43 @@
     "text": "When you mark any number of Hit Points from an attack, roll a d4. On a result of 4, the attacker must mark an equal number of Stress."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "accursed",
+      "id": "mitigation-accursed",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
       "label": "Accursed",
-      "passive": true,
-      "when": {
-       "markingHp": true
-      },
-      "followUp": {
-       "dice": "1d4",
-       "text": "on a 4 the attacker marks Stress equal to the HP you marked"
-      },
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "markingHp"
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": 1,
+         "sides": 4
+        },
+        "as": "followUp"
+       },
+       {
+        "type": "report",
+        "text": "Accursed: rolled {total} (on a 4 the attacker marks Stress equal to the HP you marked)",
+        "values": {
+         "total": {
+          "expr": "results.followUp.total"
+         }
+        }
+       }
+      ],
+      "description": "When you mark Hit Points from an attack.",
       "texts": {
        "name": "Accursed",
        "option": "Roll a d4; on a 4 the attacker marks equal Stress"
-      },
-      "description": "When you mark Hit Points from an attack."
+      }
      }
     ]
    }

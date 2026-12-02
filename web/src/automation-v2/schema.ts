@@ -412,6 +412,14 @@ export type Step =
    * (`severity`: the listed incoming severities; `minMarkedHp`: at least `amount` HP marked).
    */
   | { type: 'damageGate'; gate: typeof DAMAGE_GATES[number]; severity?: (typeof DAMAGE_SEVERITIES[number])[]; amount?: number }
+  /**
+   * Task L2a: the dice the code-owned damage resolution rolls for the mitigation of a `damage.before` rule (v1 `MitigationRoll`).
+   * Without `success` their total reduces the damage, beside the damage reductions. With `success` each die at or above it is
+   * a hit: the rule's `severity`, `hp`/`markedHp` and `saveArmor` adjustments are multiplied by the hits (`each`), or by 1 when
+   * any die hits. `dice.count` sees `event.damage.markedHp` as the HP the damage marks at the stage that reads it (v1 `count:
+   * "hp"`). `as` binds the dice the resolution counted (a roll value) for the rule's consequence steps.
+   */
+  | { type: 'damageDice'; dice: Dice; success?: number; each?: boolean; as?: string }
   | { type: 'weaponProfile'; label: string; trait: Trait; range: string; damage: Dice; damageType?: 'phys' | 'magic' }
   /**
    * Task F4: the source grants this active weapon while the character has no other active weapon (the first such source in sheet

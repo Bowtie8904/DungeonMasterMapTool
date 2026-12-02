@@ -1,11 +1,19 @@
 package dmmt.online.automation;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Task L1: the host reads a v2 damage.before rule as the v1 mitigation option it was converted from. */
 class MitigationRulesTest {
@@ -37,6 +45,98 @@ class MitigationRulesTest {
         assertEquals(MAPPER.readTree("{\"id\":\"mitigation-plate\",\"label\":\"Plate\",\"passive\":true}"),
                 MitigationRules.legacyOption(v2, "mitigation-plate"));
         assertNull(MitigationRules.legacyOption(v2, "limits"));
+    }
+
+    /**
+     * Task L2a: dice and consequence steps (damageDice, applyEffect, removeEffect, change, roll, report) are applied by the browser;
+     * v1's host reads none of the fields they come from, so the host's option is unchanged by them.
+     */
+    @Test
+    void ignoresTheBrowserAppliedDiceAndConsequenceSteps() throws Exception {
+        SourceAutomation.V2 v2 = automation("""
+                {"rules":[
+                  {"id":"pools","trigger":{"type":"passive"},"steps":[{"type":"resource","id":"stored","label":"Stored","initial":0,"pool":"stored"}]},
+                  {"id":"mitigation-ward","label":"Ward","trigger":{"type":"event","event":"damage.before","activation":"optional"},
+                   "condition":{"expr":"hasEffect(\\"Shell\\")"},
+                   "steps":[{"type":"require","when":{"expr":"!hasEffect(\\"Form\\")"},"unavailable":"Effect is already active"},
+                     {"type":"spend","resource":{"track":"stress"},"amount":1},{"type":"damageGate","gate":"markingHp"},
+                     {"type":"damageDice","dice":{"count":1,"sides":8},"as":"dice"},
+                     {"type":"applyEffect","effect":{"key":"Form","name":"Form","kind":"buff","duration":"rest","stacking":"replaceKey",
+                       "bindings":{"stored":{"expr":"results.dice.total"}}}},
+                     {"type":"change","resource":{"resource":"stored"},"operation":"gain","amount":{"expr":"event.damage.amount"}},
+                     {"type":"removeEffect","key":"Shell"},{"type":"roll","dice":{"count":2,"sides":12},"as":"followUp"},
+                     {"type":"report","text":"Ward: rolled {total} (x)","values":{"total":{"expr":"results.followUp.total"}}}]}]}""");
+        assertEquals(MAPPER.readTree("""
+                {"id":"mitigation-ward","label":"Ward","when":{"markingHp":true},"cost":{"stress":1}}"""),
+                MitigationRules.legacyOption(v2, "mitigation-ward"));
+    }
+
+    /**
+     * Task L2a host parity: every damage.before rule of the maintained entries that ship with L2a fields reads as its archived v1
+     * option does on the host (the fields resolveBoneValorDamage reads: passive, the stage gates, costs and Armor Slot costs).
+     */
+    @Test
+    void readsTheConvertedL2aCatalogOptionsLikeTheirV1Originals() throws Exception {
+        JsonNode archive = MAPPER.readTree(Path.of("src", "test", "resources", "daggerheart", "automation-v2", "catalog-v1-sources.json").toFile())
+                .path("files");
+        Map<String, List<String>> entries = Map.of("ancestries.json", List.of("galapa"),
+                "armor.json", List.of("harrowbone-armor", "circle-forged-dreadplate"),
+                "classes.json", List.of("sorcerer-primal-origin-mastery", "rogue-syndicate-mastery"),
+                "domain-cards.json", List.of("shrug-it-off"), "items.json", List.of("lightning-scarab"),
+                "transformations.json", List.of("werewolf"));
+        int compared = 0;
+        for (var file : entries.entrySet()) {
+            JsonNode catalog = MAPPER.readTree(Path.of("dmmap-daggerheart", file.getKey()).toFile());
+            for (String id : file.getValue()) {
+                JsonNode entry = null;
+                for (JsonNode candidate : catalog.path("entries")) if (id.equals(candidate.path("id").asText())) entry = candidate;
+                assertNotNull(entry, id);
+                for (var sources = archive.path(file.getKey()).path(id).fields(); sources.hasNext();) {
+                    var source = sources.next();
+                    JsonNode original = source.getValue();
+                    JsonNode live = at(entry, source.getKey());
+                    assertTrue(live.has("rules"), id + source.getKey());
+                    SourceAutomation.V2 v2 = SourceAutomation.of(live).v2(file.getKey().replace(".json", ""), entry.path("name").asText());
+                    for (String list : List.of("mitigation", "conditionalMitigation"))
+                        for (JsonNode option : original.path(list)) {
+                            assertEquals(hostRead(option), MitigationRules.legacyOption(v2, "mitigation-" + option.path("id").asText()),
+                                    id + " " + option.path("id").asText());
+                            compared++;
+                        }
+                }
+            }
+        }
+        assertEquals(8, compared);
+    }
+
+    /** The v1 option as the host's incoming-damage path reads it, in the shape legacyOption returns. */
+    private static ObjectNode hostRead(JsonNode option) {
+        ObjectNode out = MAPPER.createObjectNode().put("id", "mitigation-" + option.path("id").asText()).put("label", option.path("label").asText());
+        if (option.path("passive").asBoolean()) out.put("passive", true);
+        ObjectNode when = MAPPER.createObjectNode();
+        for (String gate : List.of("armor", "lastArmor", "lastHp", "markingHp", "avoidsAll"))
+            if (option.path("when").path(gate).asBoolean()) when.put(gate, true);
+        if (option.path("when").path("minMarkedHp").asInt() > 0) when.set("minMarkedHp", option.path("when").path("minMarkedHp"));
+        if (option.path("when").path("severity").size() > 0) when.set("severity", option.path("when").path("severity"));
+        if (!when.isEmpty()) out.set("when", when);
+        if (option.path("finalSevere").asBoolean()) out.put("finalSevere", true);
+        if (option.path("insteadOfArmor").asBoolean()) out.put("insteadOfArmor", true);
+        for (String field : List.of("cost", "armorCost")) if (option.path(field).size() > 0) out.set(field, option.path(field));
+        return out;
+    }
+
+    /** The source an archive path names ({@code /features/name=X/automation}) inside a catalog entry. */
+    private static JsonNode at(JsonNode entry, String path) {
+        JsonNode node = entry;
+        for (String part : path.substring(1).split("/")) {
+            if (part.startsWith("name=")) {
+                JsonNode found = null;
+                for (JsonNode item : node) if (part.substring(5).equals(item.path("name").asText())) found = item;
+                node = found;
+            } else node = node.path(part);
+            assertNotNull(node, path);
+        }
+        return node;
     }
 
     @Test

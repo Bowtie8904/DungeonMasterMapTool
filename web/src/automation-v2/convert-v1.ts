@@ -924,10 +924,15 @@ class SourceConverter {
       // v1 merges an attachment's automation into its gear, whose damage dialog then offers the option under the gear's name; a v2
       // attachment does not carry damage.before rules into its gear yet.
       if (this.attached)
-        reject(`${path}/${key}`, 'v1-ambiguous', 'v1 offers an attachment\x27s mitigation as an option of the gear it is attached to, which a v2 attachment cannot carry yet');
+        // Task L2a: its own code, so the gap keeps its owner (L) once every field of the attached options converts (Valorstone).
+        reject(`${path}/${key}`, 'v1-attached-mitigation', 'v1 offers an attachment\x27s mitigation as an option of the gear it is attached to, which a v2 attachment cannot carry yet');
       array(input[key], `${path}/${key}`).forEach((value, i) => {
         const at = `${path}/${key}/${i}`;
-        const rule = this.mitigation(value, at);
+        // Task L2a: an option's effects apply on the damaged character's own sheet, as v1's addEffect (not a host-run action's stacking).
+        const hostRun = this.hostRun;
+        this.hostRun = false;
+        const rule = this.mitigation(value, at, input);
+        this.hostRun = hostRun;
         if (ids.has(rule.id)) reject(`${at}/id`, 'v1-ambiguous', `Mitigation "${rule.id.slice('mitigation-'.length)}" is listed twice; v1 shares one use counter and selection for both`);
         ids.add(rule.id);
         rules.push(rule);
@@ -946,10 +951,12 @@ class SourceConverter {
     return this.amount(value, path);
   }
 
-  private mitigation(value: unknown, path: string): Rule {
+  private mitigation(value: unknown, path: string, automation: LegacyObject): Rule {
     const input = object(value, path, ['id', 'label', 'description', 'texts', 'passive', 'defaultOn', 'when', 'cost', 'uses',
       'reduce', 'negate', 'halve', 'double', 'thresholds', 'severity', 'hp', 'replaceHp', 'armorSlots', 'armorSeverity', 'armorCost',
-      'armorBlocked', 'saveArmor', 'insteadOfArmor', 'markedHpOnly', 'finalSevere']);
+      'armorBlocked', 'saveArmor', 'insteadOfArmor', 'markedHpOnly', 'finalSevere',
+      // Task L2a.
+      'requiresEffect', 'excludesEffect', 'roll', 'effect', 'storeDamage', 'endEffect', 'followUp']);
     const id = `mitigation-${identifier(input.id, `${path}/id`)}`;
     const isSet = (key: string, at = path, from: LegacyObject = input) => from[key] !== undefined && flag(from[key], `${at}/${key}`);
     const passive = isSet('passive');
@@ -960,7 +967,17 @@ class SourceConverter {
     if (input.description !== undefined) rule.description = text(input.description, `${path}/description`, true);
     if (input.texts !== undefined) rule.texts = texts(input.texts, `${path}/texts`);
     const steps = rule.steps;
-    // 1. v1's static blocker order (mitigationBlocker): the use limit, then the damage type and the sheet conditions.
+    // Task L2a: v1 lists the option only while the required effect is active (availableMitigations), as a false rule condition hides
+    // the row. v1's hasEffect reads every effect of that name, DM-managed ones too.
+    const required = input.requiresEffect === undefined ? undefined
+      : formula(`hasEffect(${JSON.stringify(text(input.requiresEffect, `${path}/requiresEffect`))})`);
+    if (required) rule.condition = required;
+    // 1. v1's static blocker order (mitigationBlocker): an excluded effect, a required effect that ended since the options were
+    // listed, the use limit, then the damage type and the sheet conditions.
+    if (input.excludesEffect !== undefined)
+      steps.push({ type: 'require', when: formula(`!hasEffect(${JSON.stringify(text(input.excludesEffect, `${path}/excludesEffect`))})`),
+        unavailable: 'Effect is already active' });
+    if (required) steps.push({ type: 'require', when: required, unavailable: 'Required effect is no longer active' });
     if (input.uses === 'source') {
       // v1 counts a `source` option against the source's own uses, and has no limit when the source declares none.
       if (this.sourceLimit) steps.push({ type: 'use', counter: 'source' });
@@ -1015,6 +1032,8 @@ class SourceConverter {
     if (isSet('avoidsAll', at, when)) steps.push({ type: 'damageGate', gate: 'avoidsAll' });
     if (isSet('finalSevere')) steps.push({ type: 'damageGate', gate: 'finalSevere' });
     if (isSet('insteadOfArmor')) steps.push({ type: 'damageGate', gate: 'noArmorSlot' });
+    // Task L2a: the dice the resolution rolls (v1 `roll`).
+    if (input.roll !== undefined) steps.push(this.mitigationRoll(input.roll, `${path}/roll`));
     // 4. Adjustments, in the order v1 reads them in its stages.
     const adjust = (operation: Extract<Step, { type: 'adjustDamage' }>['operation'], amount?: NumberValue) =>
       steps.push({ type: 'adjustDamage', operation, ...amount !== undefined && { amount } });
@@ -1040,7 +1059,59 @@ class SourceConverter {
       if (typeof value === 'number' && value < 0) reject(pointer(`${path}/armorCost`, key), 'v1-cost', 'Costs cannot be negative');
       steps.push({ type: 'adjustDamage', operation: 'armorCost', resource: this.resource(key, pointer(`${path}/armorCost`, key), true), amount: value });
     }
+    // 5. Task L2a: consequences applied after the damage, in v1's order (applyDamage): the effect, the stored damage, the ended effect
+    // and the follow-up roll.
+    const literal = (value: string) => value.replace(/[{}]/g, brace => brace + brace);
+    if (input.effect !== undefined) {
+      const effect = this.effect(input.effect, `${path}/effect`);
+      // An applied effect's own rules cannot read its application-time bindings yet: a held instance's automation is validated
+      // without `params` (dispatch.ts, the host's SourceAutomation), so the instance would be invalid.
+      if (effect.bindings !== undefined)
+        reject(`${path}/effect/die`, 'v1-unsupported', 'The effect\'s rules would read its application-time die, which a held v2 effect instance cannot read yet');
+      steps.push({ type: 'applyEffect', effect });
+    }
+    if (input.storeDamage !== undefined) {
+      const at = `${path}/storeDamage`;
+      const pool = identifier(input.storeDamage, at);
+      const declared = (Array.isArray(automation.resources) ? automation.resources : []).find(item => isObject(item) && item.id === pool);
+      // v1 adds the damage to the character pool whatever its maximum (no clamp); a pool declared here without one keeps that exact.
+      if (!isObject(declared) || declared.max !== undefined)
+        reject(at, 'v1-unsupported', 'v1 adds the damage to the pool without its maximum; the pool must be declared by this automation without a max');
+      steps.push({ type: 'change', resource: { resource: pool }, operation: 'gain', amount: formula('event.damage.amount') },
+        { type: 'report', text: `${literal(rule.label!)}: stored {stored} damage ({total} total).`,
+          values: { stored: formula('event.damage.amount'), total: formula(`resources[${JSON.stringify(pool)}]`) } });
+    }
+    if (input.endEffect !== undefined) steps.push({ type: 'removeEffect', key: text(input.endEffect, `${path}/endEffect`) });
+    if (input.followUp !== undefined) {
+      const followUp = object(input.followUp, `${path}/followUp`, ['dice', 'text']);
+      steps.push({ type: 'roll', dice: this.dice(followUp.dice, `${path}/followUp/dice`), as: 'followUp' },
+        { type: 'report', text: `${literal(rule.label!)}: rolled {total} (${literal(text(followUp.text, `${path}/followUp/text`, true))})`,
+          values: { total: formula('results.followUp.total') } });
+    }
     return rule;
+  }
+
+  /**
+   * Task L2a: v1 `MitigationRoll` as the resolution's `damageDice`. `count` "hp" is the HP the stage counts, "quantity" is 1 (an
+   * option without `quantity`, which v1 then counts once), `@hp` 0 (v1 reads it as no HP there); `each` without `success` is inert.
+   */
+  private mitigationRoll(value: unknown, path: string): Extract<Step, { type: 'damageDice' }> {
+    const input = object(value, path, ['count', 'sides', 'success', 'each']);
+    let count: NumberValue = 1;
+    if (input.count === 'hp') count = formula('event.damage.markedHp');
+    else if (input.count === 'quantity') count = 1;
+    else if (typeof input.count === 'string' && input.count.trim().toLowerCase() === '@hp') count = 0;
+    else if (input.count !== undefined) count = this.mitigationAmount(input.count, `${path}/count`);
+    const sides = numeric(input.sides, `${path}/sides`);
+    if (!Number.isInteger(sides) || sides < 2 || sides > 1000) reject(`${path}/sides`, 'v1-bounds', 'Dice require 2-1000 sides');
+    const step: Extract<Step, { type: 'damageDice' }> = { type: 'damageDice', dice: { count, sides } };
+    if (input.success !== undefined) {
+      const success = numeric(input.success, `${path}/success`);
+      if (!Number.isInteger(success) || success < 1 || success > 1000) reject(`${path}/success`, 'v1-bounds', 'success must be a whole number from 1 to 1000');
+      step.success = success;
+      if (input.each !== undefined && flag(input.each, `${path}/each`)) step.each = true;
+    } else if (input.each !== undefined) flag(input.each, `${path}/each`);
+    return step;
   }
 
   /**

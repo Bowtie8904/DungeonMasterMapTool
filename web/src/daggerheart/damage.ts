@@ -12,8 +12,8 @@ import { vengeanceReport } from './warlock';
 import { activeCardSources, activeCards } from './copycat';
 import { endEffects } from '../automation-v2/lifecycle';
 import {
-  isV2Automation, spendV2Use, staticDamage, v2Blocker, v2Costs, v2Option, v2PoolLabel, v2Scope, v2SourceMitigations, v2Uses,
-  type V2Mitigation, type V2Scope,
+  applyV2Consequences, hasV2Consequences, isV2Automation, spendV2Use, staticDamage, v2Blocker, v2Costs, v2Option, v2PoolLabel, v2Scope,
+  v2SourceMitigations, v2Uses, type AppliedDamage, type V2Mitigation, type V2Scope,
 } from './mitigation-v2';
 
 export type DamageType = 'physical' | 'magic';
@@ -57,6 +57,12 @@ export interface MitigationRoll {
   /** Every hit applies the effect; otherwise any hit applies it once. */
   each?: boolean;
 }
+
+/**
+ * Task L2a: a v2 option's `damageDice` as the resolution reads it; `countAt` is the count read with the HP the stage counts (v1
+ * `count: "hp"`), and `count` is then unused. It throws when the count cannot be evaluated.
+ */
+export type CountedRoll = MitigationRoll & { countAt?: (markedHp: number) => number };
 
 export interface MitigationOption {
   texts?: import('./texts').ActionTexts;
@@ -343,10 +349,17 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
       return !why;
     });
   };
+  let diceProblem: string | null = null;
   const hits = (m: AvailableMitigation, hpCount = 0): number => {
-    const r = m.option.roll;
+    const r: CountedRoll | undefined = m.option.roll;
     if (!r) return 1;
-    const count = r.count === 'hp' ? hpCount : r.count === 'quantity' ? qty(m) : r.count === undefined ? 1 : value(r.count, c);
+    let count: number;
+    if (r.countAt) {
+      try { count = r.countAt(hpCount); } catch (error) {
+        diceProblem ??= `${m.source}: ${(error as Error).message}`;
+        count = 0;
+      }
+    } else count = r.count === 'hp' ? hpCount : r.count === 'quantity' ? qty(m) : r.count === undefined ? 1 : value(r.count, c);
     const faces = dice(rolls, m.id, Math.max(0, count), r.sides, roll);
     used[m.id] = faces;
     if (r.success === undefined) return faces.reduce((a, b) => a + b, 0);
@@ -456,8 +469,30 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
     input: Math.max(0, Math.floor(input.damage || 0)), damage: negated ? 0 : damage, major, severe, incoming, final, negated, hp, hpBeforeReplace,
     armorAllowed, armorUsed, armorMarked, armorBlocked, anyArmor, applied: active, inactive, costs, quantities, rolls, used, error: null,
   };
-  result.error = costProblem ?? damageBlocker(c, result, input.type, scope);
+  result.error = diceProblem ?? costProblem ?? consequenceProblem(c, result, input.type) ?? damageBlocker(c, result, input.type, scope);
   return result;
+}
+
+/** What a v2 option's consequences see as the resolved damage (`applyV2Consequences`). */
+function appliedDamage(r: DamageResult, m: AvailableMitigation, type: DamageType): AppliedDamage {
+  return { amount: r.input, severity: r.negated ? 0 : r.final, markedHp: r.hpBeforeReplace, type, ...r.used[m.id] && { faces: r.used[m.id] } };
+}
+
+/**
+ * Task L2a: a consequence of an applied v2 option that cannot be applied (a value that cannot be evaluated), found by applying
+ * the consequences to a copy of the sheet, so the dialog shows it before anything is applied.
+ */
+function consequenceProblem(c: CharacterSheet, r: DamageResult, type: DamageType): string | null {
+  const applied = r.applied.filter(m => m.v2 && hasV2Consequences(m.v2));
+  if (!applied.length) return null;
+  const copy = structuredClone(c);
+  try {
+    // Only whether every value can be evaluated matters on the copy, so its dice show their lowest faces.
+    for (const m of applied) applyV2Consequences(copy, m.v2!, appliedDamage(r, m, type), () => 1);
+  } catch (error) {
+    return (error as Error).message;
+  }
+  return null;
 }
 
 function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, scope?: V2Scope): string | null {
@@ -596,6 +631,8 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
       }
     }
     if (m.option.effect) addEffect(c, m.option.effect, m.source);
+    // Task L2a: a v2 option's consequence steps, where v1 applied its effect, stored rolls and damage, ended effects and follow-up.
+    if (m.v2 && hasV2Consequences(m.v2)) notes.push(...applyV2Consequences(c, m.v2, appliedDamage(r, m, type), roll));
     if (m.option.storeHalvedDamage && m.option.halve) {
       const stored = Math.max(0, Math.floor(r.input) - Math.ceil(Math.floor(r.input) / 2));
       const definition = m.option.storeHalvedDamage;

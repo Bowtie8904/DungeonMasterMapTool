@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 497 fields in 20 interfaces; 417 primitive, 70 handler, 10 core; 339 convert today, 158 do not (owners: G3, I, J, K, L, L2).
+Totals: 497 fields in 20 interfaces; 417 primitive, 70 handler, 10 core; 350 convert today, 147 do not (owners: G3, I, J, K, L, L2).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -624,10 +624,10 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 
 | Field | Maps to | v2 target | Owner | Converts | Note |
 |---|---|---|---|---|---|
-| `count` | primitive | step:adjustDamage + step:roll | L | no |  |
-| `sides` | primitive | step:adjustDamage + step:roll | L | no |  |
-| `success` | primitive | step:adjustDamage + step:roll | L | no |  |
-| `each` | primitive | step:adjustDamage + step:roll | L | no |  |
+| `count` | primitive | step:damageDice + expr:event | A2 (converted in L) | yes | Delivered by L2a: damageDice dice.count; "hp" is event.damage.markedHp read with the HP the stage counts, "quantity" 1 (an option without quantity), "@hp" 0 (v1 reads no HP there), default 1. |
+| `sides` | primitive | step:damageDice | A2 (converted in L) | yes | Delivered by L2a: damageDice dice.sides (2 to 1000). |
+| `success` | primitive | step:damageDice | A2 (converted in L) | yes | Delivered by L2a: damageDice success; without it the dice total is a damage reduction, with it the hits scale severity, hp and saveArmor. |
+| `each` | primitive | step:damageDice | A2 (converted in L) | yes | Delivered by L2a: damageDice each (every hit counts); without success v1 ignores it. |
 
 ## MitigationOption
 
@@ -641,10 +641,10 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `clearStress` | primitive | step:change | L | no |  |
 | `hiddenRoll` | primitive | step:adjustDamage + step:roll | L | no |  |
 | `gainTokens` | primitive | step:change | L | no | Inline {resource,perHp,amount}. |
-| `endEffectIfNoHp` | primitive | step:removeEffect + rule.condition | L | no |  |
+| `endEffectIfNoHp` | primitive | step:removeEffect + rule.condition | L | no | Open (L2a blocker): v1 ends the effect only when this option is what keeps every HP unmarked, a counterfactual resolution without the option. Proposed: a damage.before consequence-scope field (event.damage.markedHpWithout, the HP the damage would mark without this option) read by a branch around removeEffect. Its only user, Shield Aura, is an effect's own option (EffectDef.mitigation, L2c). |
 | `loadoutDomain` | primitive | rule.condition + expr:loadoutCount | L | no |  |
-| `preserveEffect` | primitive | step:spend + step:removeEffect | L | no |  |
-| `preserveAfterIncomingDamage` | primitive | step:spend + step:removeEffect | L | no |  |
+| `preserveEffect` | primitive | step:spend + step:removeEffect | L | no | Open (L2a blocker): every catalog user is an effect's own option (EffectDef.mitigation, rejected until L2c). Proposed: the effect's hp.marked end names the option in unlessOption (extended to the effect's damage.before rules), applyDamage passes the applied options' tags as rollTags, and a damageGate with v1's "No HP will be marked; the effect is already maintained". An option naming another source's effect needs a cross-source lifecycle binding (as the G3a roll option). |
+| `preserveAfterIncomingDamage` | primitive | step:spend + step:removeEffect | L | no | Open (L2a blocker): as preserveEffect, on the damage.after end, with a damageGate for v1's "No damage is being taken; the effect is already maintained"; its only user (Conjure Swarm) is an effect's own option (EffectDef.mitigation, L2c). |
 | `patronDice` | primitive | step:adjustDamage + step:resource | L | no | Warlock Patron Dice (vengeance); a mitigation option, so L owns it with the other mitigation primitives. |
 | `companionIntercept` | handler | handler:companion-lifecycle | J | no |  |
 | `companionArmored` | handler | handler:companion-lifecycle | J | no |  |
@@ -658,8 +658,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `description` | primitive | rule.description | A2 (converted in L) | yes |  |
 | `passive` | primitive | trigger:event | A2 (converted in L) | yes | Delivered by L1: damage.before activation automatic (else optional). |
 | `defaultOn` | primitive | trigger:event | A2 (converted in L) | yes | Delivered by L1: damage.before defaultOn of an optional rule; v1 ignores it on a passive option. |
-| `requiresEffect` | primitive | rule.condition + expr:hasEffect | L | no |  |
-| `endEffect` | primitive | step:removeEffect | L | no |  |
+| `requiresEffect` | primitive | rule.condition + step:require + expr:hasEffect | A2 (converted in L) | yes | Delivered by L2a: the rule condition hasEffect(&lt;name&gt;), which hides the row while the effect is not active, as v1 lists the option only then, and a require step with v1's "Required effect is no longer active" for an effect that ended after the options were listed. |
+| `endEffect` | primitive | step:removeEffect | A2 (converted in L) | yes | Delivered by L2a: a removeEffect consequence the damage resolution applies after the damage (DM-managed effects stay, as for every v2 removal since G3e). |
 | `when` | primitive | step:require + step:damageGate | A2 (converted in L) | yes | Delivered by L1: sheet conditions become require steps, stage conditions damageGate steps. |
 | `cost` | primitive | step:spend + expr:event | A2 (converted in L) | yes | Delivered by L1: spend steps paid when the damage is applied; "@hp" is event.damage.markedHp (the HP the damage marks before replacements). |
 | `uses` | primitive | step:use | A2 (converted in L) | yes | Delivered by L1: the counter mitigation-&lt;id&gt;, or "source" for the source's uses (nothing when the source declares none, as in v1). |
@@ -667,8 +667,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `quantity` | primitive | step:requestAmount | L | no |  |
 | `halve` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation halve. |
 | `double` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation double. |
-| `effect` | primitive | step:applyEffect | L | no |  |
-| `excludesEffect` | primitive | rule.condition + expr:hasEffect | L | no |  |
+| `effect` | primitive | step:applyEffect | A2 (converted in L) | yes | Delivered by L2a: an applyEffect consequence (stacking replaceKey, as v1 addEffect) the damage resolution applies to the damaged sheet after the damage. |
+| `excludesEffect` | primitive | step:require + expr:hasEffect | A2 (converted in L) | yes | Delivered by L2a: a leading require !hasEffect(&lt;name&gt;) with v1's "Effect is already active". |
 | `reduce` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation reduce ("@armorScore" is actor.stats.armorScore). |
 | `negate` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation negate. |
 | `thresholds` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation thresholds. |
@@ -680,11 +680,11 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `armorCost` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation armorCost with its resource, charged per Armor Slot the damage marks. |
 | `armorBlocked` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation blockArmor. |
 | `saveArmor` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation saveArmor. |
-| `roll` | primitive | step:adjustDamage + step:roll | L | no |  |
-| `followUp` | primitive | step:chatRoll | L | no | Inline {dice,text}. |
-| `storeHalvedDamage` | primitive | step:applyEffect + step:setState | L | no | Channeling: stores the halved damage in the named effect. |
-| `storeRoll` | primitive | step:applyEffect + step:setState | L | no | Capacitor: stores the rolled reduction as the stored roll option value. |
-| `storeDamage` | primitive | step:resource + expr:event | L | no | Lightning Scarab: adds the incoming damage to a custom pool. |
+| `roll` | primitive | step:damageDice | A2 (converted in L) | yes | Delivered by L2a: a damageDice declaration the resolution rolls at v1's stages (the dialog keeps and shows the dice as v1). |
+| `followUp` | primitive | step:roll + step:report | A2 (converted in L) | yes | Delivered by L2a: a roll (as followUp) and a report "&lt;label&gt;: rolled {total} (&lt;text&gt;)" on the damage report, after the damage. |
+| `storeHalvedDamage` | primitive | step:applyEffect + step:setState | L | no | Channeling: stores the halved damage in the named effect. Open (L2a blocker): v1 adds the halved damage to the stored value of an effect of that name the character already holds, which no expression can read. Proposed: an expression effectParam(key, name, default) reading a held effect's params (browser, host evaluator and the evaluation conformance fixtures), bound into the replacing effect. |
+| `storeRoll` | primitive | step:damageDice + step:applyEffect + step:report | L | no | Capacitor: stores the rolled reduction as the stored roll option value. Open (L2a blocker): the target is damageDice {as: "dice"} and an applyEffect binding stored = results.dice.total, whose "stored" roll option adds params.stored (all available since L2a), but a held v2 effect instance's automation is validated without params (dispatch.ts validationProblem, the host's SourceAutomation.validate), so its option rule would be invalid. Proposed: validate an effect instance's automation with params typed from its saved params, in the browser and on the host, with conformance fixtures. |
+| `storeDamage` | primitive | step:change + step:report | A2 (converted in L) | yes | Delivered by L2a (Lightning Scarab): change gain event.damage.amount on the pool and v1's report line. The pool must be declared by the same automation without a max (v1 never clamps it). |
 | `gainHope` | primitive | step:change | L | no |  |
 | `report` | primitive | step:report | L | no |  |
 | `markStress` | primitive | step:change | L | no | Stress that cannot be marked marks HP instead. |

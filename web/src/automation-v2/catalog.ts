@@ -155,6 +155,9 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
         // Task I7: an aura channel benefit needs its element named in the catalog data (`channelBenefit.auraElement`), a catalog
         // change awaiting approval; task I owns it.
         if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-aura-element') && !owners.includes('I')) owners.push('I');
+        // Task L2a: an attachment's mitigation options (Valorstone), which v1 merges into its gear's damage dialog, have no field of
+        // their own once their fields convert; task L (L2c, entry-level mitigation) owns carrying them into the gear.
+        if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-attached-mitigation') && !owners.includes('L')) owners.push('L');
         legacy.push({ ...identity, status: 'legacy', automation: structuredClone(automation),
           diagnostics: error.diagnostics, fields, owners: owners.length ? owners.sort() : ['A2'] });
         sources.push({ ...identity, status: 'legacy' });

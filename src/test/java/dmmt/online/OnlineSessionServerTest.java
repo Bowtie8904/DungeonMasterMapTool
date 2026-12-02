@@ -2065,6 +2065,8 @@ class OnlineSessionServerTest {
      * the live catalogs.
      */
     private static final java.util.Set<String> V1_ENGINE_TESTS = java.util.Set.of(
+            // Task L2a rewrote the Werewolf as v2 (its Wolf Form mitigation converted); its v1 host path stays for v1 sources.
+            "wolfHopeStressRequiresActiveFormAcceptsCriticalAndRejectsFearOrDuplicate",
             // Task I4b rewrote these entries as v2; their v1 host paths stay for v1 sources (stored copies, homebrew).
             "consumedLuckCharmResolvesCanonicalRerollAndEndsItsBuffOnActionDamageAndOrdinaryDice",
             "manipulateMagicSelectsOneActionBenefitAndPaysStressOnceWithoutChangingDualityDice",
@@ -7275,6 +7277,52 @@ class OnlineSessionServerTest {
                 assertEquals(6, MAPPER.readTree(new CampaignStore(store.root()).loadSheet(campaign.getId(), "vampire"))
                         .path("resources").path("feedTokens").asInt());
             }
+        } finally { ws.abort(); }
+    }
+
+    /**
+     * Task L2a: the live Werewolf is v2, so Wolf Form's "mark Stress" roll trigger is its after-roll rule trigger-hope-stress, claimed
+     * through the v2 batch. The host pays the Stress once per roll and rejects a duplicate, as v1. Its condition (Wolf Form held, a
+     * Hope result or a critical) is checked by the browser that offers the chat button; by the user's decision the host does not
+     * re-check v2 after-roll conditions (see the R3 note), so the v1 test above keeps pinning the v1 host path.
+     */
+    @Test
+    void liveV2WolfFormClaimsItsStressTriggerOncePerRoll() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("wolf").name("Wolf").ownerId(playerId()).build());
+        ObjectNode sheet = transformationSheet("Werewolf");
+        ObjectNode form = null;
+        for (JsonNode feature : sheet.path("heritage")) if ("Wolf Form".equals(feature.path("name").asText())) form = (ObjectNode) feature;
+        assertNotNull(form);
+        assertTrue(form.path("automation").has("rules"), "the live Werewolf ships as v2");
+        form.put("instanceId", "wolf-form");
+        sheet.withArray("effects").addObject().put("id", "form").put("name", "Wolf Form").put("kind", "buff").put("until", "rest");
+        store.saveSheet(campaign.getId(), "wolf", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12\",\"source\":\"action\",\"actorId\":\"wolf\"}", true).join();
+            JsonNode roll = inbox.next("roll");
+            int before = MAPPER.readTree(store.loadSheet(campaign.getId(), "wolf")).path("stress").path("on").asInt();
+            ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "wolf").put("rule", "trigger-hope-stress")
+                    .put("label", "Wolf Form");
+            request.putObject("source").put("key", "wolf-form").put("name", "Wolf Form");
+            request.putObject("sources").putObject("wolf-form").putNull("expected").put("kind", "heritage").put("name", "Wolf Form");
+            ObjectNode spend = request.putArray("operations").addObject().put("type", "spend");
+            spend.putObject("resource").putObject("resource").put("actor", "wolf").put("track", "stress");
+            spend.put("amount", 1).put("before", before).put("after", before + 1);
+            ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            reference.set("rolls", roll.path("rolls").deepCopy());
+            reference.set("total", roll.path("total").deepCopy());
+            var applied = automationBatchHttp(cookie, request);
+            assertEquals(200, applied.statusCode(), applied.body());
+            assertEquals(before + 1, MAPPER.readTree(store.loadSheet(campaign.getId(), "wolf")).path("stress").path("on").asInt());
+            assertEquals("[\"wolf:v2:wolf-form:trigger-hope-stress\"]", savedRoll(roll).path("featureUses").toString());
+            // A second claim of the same roll (v1: "This feature was already used on that roll.") changes nothing.
+            ((ObjectNode) request.path("operations").path(0)).put("before", before + 1).put("after", before + 2);
+            var duplicate = automationBatchHttp(cookie, request);
+            assertEquals(409, duplicate.statusCode(), duplicate.body());
+            assertEquals(before + 1, MAPPER.readTree(store.loadSheet(campaign.getId(), "wolf")).path("stress").path("on").asInt());
         } finally { ws.abort(); }
     }
 
