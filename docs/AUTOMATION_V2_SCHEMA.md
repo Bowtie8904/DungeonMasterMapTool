@@ -1477,7 +1477,7 @@ both validators' signatures and a host executor, none of which exist yet.
 Task I7 adds `Effect.tags` with the expression `hasEffectTag(tag)`, the expressions `weaponName(slot)`/`weaponRange(slot)` and
 `{param}` placeholders in effect text, and converts `ActionDef.channel`, `Automation.channelBenefit`, `ActionDef.aura` and
 `ActionDef.menacingReach`. Floor 770 (769 before I7): the Pact of the Wrathful specialization (Menacing Reach, Diminish My Foes) is rewritten; the
-Warden of the Elements entries stay held by `grantsFeatures` (K4) and the Earth Dominion mitigation (L); the aura features themselves
+Warden of the Elements entries stay held by `grantsFeatures` (K4, converted since) and the Earth Dominion mitigation (L); the aura features themselves
 convert since the catalog names their element (below).
 
 **`Effect.tags`.** An effect may carry 1-16 distinct tags, each an ID or two IDs joined by `:` (`channel:Fire`; JSON Schema
@@ -1645,6 +1645,31 @@ Reuse fixture: "Beast Caller" in `j0-entities.test.ts` (two local resources in a
 a conditional `entities.summoned` rule). Parity: `j0-entities.test.ts` runs v1's `summonCircles`, `summonLimits`, `summonProblem`,
 `actionBlocker` and `summonEntities` on the same Summoner sheets; `AutomationBatchJ0Test` replays the pinned batches
 (`j0-summon-batches.json`) on the host and checks v1's resulting circles, Stress and extra Hope dice.
+
+### Feature grants and party downtime (K4)
+
+Task K4 converts `Automation.grantsFeatures` and `Automation.groupGrantedFeatures` (floor 849, 846 before K4: the Elemental Aura, Elemental
+Incarnation and Troubadour foundation entries) with **no handler and no new rule or step**: both are catalog presentation, so
+they become two optional fields of `Automation.presentation` (JSON Schema, both validators through the shared schema, conformance fixtures):
+
+- `presentation.grantsFeatures` (1-64 distinct labels): the other features of the same source that the feature grants. A character
+  that holds the feature but not the named one gets a catalog copy on load, and a held copy's text refreshes (`updateCharacterAutomation`,
+  counters and usage are kept). Class, subclass and heritage features only (the converter rejects other categories, as v1 reads them there only).
+- `presentation.groupGrantedFeatures: true`: nests the unambiguously matched granted features under this feature on the sheet,
+  quick access, creation and the compendium. v1's `false` reads as absent.
+
+`feature-groups.ts` (`grantedFeatures`, `groupFeatures`) reads either form (v1 keys on the automation, or the v2 `presentation` of a
+block with `rules`), so a converted feature groups and hydrates exactly as before; a stored v1 copy keeps working. The host never
+reads either field. Parity: `k4-feature-grants.test.ts` compares v1 and v2 grouping and on-load hydration for every maintained source.
+
+**Still held, with their blockers.** `Automation.partyDowntime` and `EffectDef.partyDowntimeGrant` need RD1 (v2 downtime actions in the
+rest dialog): Martial Preparation is a `downtime` action that `WarriorAutomation.synchronizeDowntime` copies, as a host-written
+`partyDowntimeGrant` effect, onto every other party sheet, and `HOLD_BACK_RULES` holds any non-`action` timing until the dialog lists v2
+downtime actions. Plan after RD1: the feature declares the action as `downtime`, and the grant is a host-applied `Effect.linked
+{to: party}` (K2 `LinkedGrants`) whose effect carries the same rest-dialog action; `synchronizeDowntime` retires with v1 (M).
+The Troubadour songs run on the host as v2 (`OnlineSessionServerTest.v2SongsApplyOwnerBenefitsAndPersistOneClaimPerPlayerLikeV1`, `interruptedV2SongClaimRecoversTheSheetAndMarkerBeforeRetrying`: invitation, one claim per player, Virtuoso's second use, recovery of an interrupted claim); v1's host-run song tests are `V1_ENGINE_TESTS`. The Slayer
+mastery entry (I4b) stays on v1 until then. Stance Fighter (Brawler foundation) and the Earth Dominion entry (Warden mastery) still carry
+stance and channel-benefit `mitigation` (L), so their entries stay v1 though `grantsFeatures` no longer blocks them.
 
 ### Card borrowing (J3)
 
@@ -3430,8 +3455,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **846/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **849/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

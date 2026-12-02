@@ -286,7 +286,8 @@ class SourceConverter {
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
       'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'actionBenefits', 'usesOverrides',
       'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice', 'channelBenefit', 'entity',
-      'mitigation', 'conditionalMitigation', 'companion', 'companionTraining', 'helpAllyDie', 'helpAllyEvasion', 'helpAllyExperience', 'beastforms', 'beastformFree']);
+      'mitigation', 'conditionalMitigation', 'companion', 'companionTraining', 'helpAllyDie', 'helpAllyEvasion', 'helpAllyExperience', 'beastforms', 'beastformFree',
+      'grantsFeatures', 'groupGrantedFeatures']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -305,6 +306,24 @@ class SourceConverter {
         return { label: text(counter.label, `${at}/${i}/label`), effect,
           ...counter.cardOnly !== undefined && { cardOnly: flag(counter.cardOnly, `${at}/${i}/cardOnly`) } };
       }) };
+    }
+    if (input.grantsFeatures !== undefined || input.groupGrantedFeatures !== undefined) {
+      // Task K4: v1 names the features a feature grants (hydrated onto a sheet that holds the feature, text refreshed) and may
+      // nest them under it. Both are catalog presentation read from class, subclass and heritage features only.
+      const at = `${path}/grantsFeatures`;
+      if (this.category !== undefined && !['classes', 'ancestries', 'communities', 'transformations'].includes(this.category))
+        reject(at, 'v1-ambiguous', 'v1 reads granted features from class, subclass and heritage features only');
+      if (input.grantsFeatures !== undefined) {
+        const names = array(input.grantsFeatures, at).map((value, i) => text(value, `${at}/${i}`));
+        if (!names.length) reject(at, 'v1-shape', 'grantsFeatures needs at least one feature name');
+        if (names.length > 64) reject(at, 'v1-bounds', 'grantsFeatures names at most 64 features');
+        names.forEach((name, i) => {
+          if (names.indexOf(name) !== i) reject(`${at}/${i}`, 'v1-ambiguous', `Feature "${name}" is listed twice`);
+        });
+        result.presentation = { ...result.presentation, grantsFeatures: names };
+      }
+      if (input.groupGrantedFeatures !== undefined && flag(input.groupGrantedFeatures, `${path}/groupGrantedFeatures`))
+        result.presentation = { ...result.presentation, groupGrantedFeatures: true };
     }
     if (input.banishDifficulty !== undefined && flag(input.banishDifficulty, `${path}/banishDifficulty`)) {
       // v1 shows an editable "Banish difficulty" number on a domain card that a blank value clears (view.ts); the value is

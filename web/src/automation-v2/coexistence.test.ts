@@ -20,7 +20,7 @@ describe('incremental v1/v2 coexistence', () => {
     const mixed = v1Catalog([
       source('legacy-empty', {}),
       source('migrated', { rules: [{ id: 'new', trigger: { type: 'action' }, label: 'New', steps: [] }] }),
-      source('unsupported', { grantsFeatures: [] }),
+      source('unsupported', { partyDowntime: true }),
     ]);
     const result = loadCatalogSources(mixed);
     expect(result.catalog.version).toBe(2);
@@ -28,7 +28,7 @@ describe('incremental v1/v2 coexistence', () => {
     expect(result.sources.map(item => item.status)).toEqual(['converted', 'v2', 'legacy']);
     expect(result.legacy).toHaveLength(1);
     expect(result.legacy[0]).toMatchObject({
-      entryId: 'unsupported', automation: { grantsFeatures: [] }, owners: ['K'],
+      entryId: 'unsupported', automation: { partyDowntime: true }, owners: ['K'],
     });
     expect(() => loadCatalog(mixed)).toThrow(CatalogValidationError);
   });
@@ -36,7 +36,7 @@ describe('incremental v1/v2 coexistence', () => {
   it('supports migrating sources one at a time without requiring other sources to convert yet', () => {
     const result = loadCatalogSources(v1Catalog([
       source('first', { rules: [{ id: 'new', trigger: { type: 'action' }, label: 'New', steps: [] }] }),
-      source('second', { grantsFeatures: [] }),
+      source('second', { partyDowntime: true }),
     ]));
     expect(result.sources.map(item => item.status)).toEqual(['v2', 'legacy']);
     expect(result.catalog.entries[0].automation?.rules[0].id).toBe('new');
