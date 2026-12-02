@@ -192,7 +192,7 @@ All G3 subtasks touch the host effect path, so run at most two at once and merge
 
 | ID | Scope | Depends | Owned files | Model | Wave | Status |
 |---|---|---|---|---|---|---|
-| N1 | Schema, runtime and persisted state for resources declared by one source and used or reset by another (Warlock Favor, Summoner circles, Assassin poison). Ownerless character pools (`scars`, `permanentHp`) as core tracks or explicit owners. External `@value` bindings. Saved-value migration. Document the contract in the schema reference. | P4 | `schema.ts`, `runtime.ts`, `automation-state.ts`, `AUTOMATION_V2_SCHEMA.md` (pool section) | Opus | 5 | open |
+| N1 | Schema, runtime and persisted state for resources declared by one source and used or reset by another (Warlock Favor, Summoner circles, Assassin poison). Ownerless character pools (`scars`, `permanentHp`) as core tracks or explicit owners. External `@value` bindings. Saved-value migration. Document the contract in the schema reference. | P4 | `schema.ts`, `runtime.ts`, `automation-state.ts`, `AUTOMATION_V2_SCHEMA.md` (pool section) | Opus | 5 | merged |
 | N2 | Host validation of cross-source spends and resets. Source-tag roll selector identity (Signature Move). Rows `EffectDef.dicePool`, `ActionDef.rollDicePool`, `RollTrigger.banishDifficulty`, `Automation.banishDifficulty`, `dicePool`. Closes N. | N1 | `convert-v1.ts`, `inventory.ts`, host validation | Sonnet | 6 | open |
 
 ### H: multi-target dice pilot
