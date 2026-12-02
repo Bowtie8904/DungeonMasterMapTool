@@ -1577,8 +1577,20 @@ final class AutomationBatch {
     }
 
     private static void validateEffect(JsonNode effect, String actorId) {
-        closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "group", "tags", "text", "ends", "while", "onlineCondition", "automation"),
+        validateEffect(effect, actorId, true);
+    }
+
+    private static void validateEffect(JsonNode effect, String actorId, boolean linkable) {
+        closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "group", "tags", "text", "ends", "while", "onlineCondition", "automation", "linked"),
                 Set.of("key", "name", "kind", "duration", "stacking"));
+        // Task K2: a linked grant's effect, which LinkedGrants gives the party while this effect is held (one level only).
+        if (effect.has("linked")) {
+            if (!linkable) reject(400, "A linked effect cannot grant another.", actorId);
+            ObjectNode linked = object(effect.path("linked"), "linked grant");
+            closed(linked, Set.of("to", "effect"), Set.of("to", "effect"));
+            oneOf(linked.path("to"), "linked grant recipients", Set.of("party"), actorId);
+            validateEffect(object(linked.path("effect"), "linked effect"), actorId, false);
+        }
         // Task I7: the effect's tags (hasEffectTag), as in the catalog schema.
         if (effect.has("tags")) {
             if (!effect.path("tags").isArray() || effect.path("tags").isEmpty() || effect.path("tags").size() > 16)

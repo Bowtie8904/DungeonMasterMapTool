@@ -275,6 +275,14 @@ choice that is made once and kept (Elementalist) is an optional enum state shown
 `"presentation": { "stateFields": [{ "state": "element", "label": "Element", "once": true }] }`. The creation wizard asks
 for the state `element` (the saved character's `element`) from a foundation feature that declares it.
 
+An effect that grants the whole party another effect while it lasts (Circle of Power, Moonbeam) carries
+`"linked": { "to": "party", "effect": { ...an effect... } }`: the host gives every saved player character of the campaign
+that is not disabled, the holder included, one copy, ends every copy with the granting effect and does not give a copy
+again to a character who removed theirs. An effect that ends when the character who applied it takes Severe damage
+(Patron's Mantle) has the end
+`{ "event": "damage.after", "actor": "source", "when": { "expr": "event.damage.severity >= 3" } }`; an end on the applying
+actor reads only `event.damage.severity`.
+
 The full step, trigger, effect and expression reference, with every field's meaning and the validation errors, is the
 [schema reference](AUTOMATION_V2_SCHEMA.md). The quickest way to author a new v2 entry is often to write the v1 form,
 run it through the converter (the rewrite script does this for maintained entries) and adjust the result.

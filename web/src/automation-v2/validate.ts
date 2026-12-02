@@ -139,6 +139,8 @@ const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDi
 const AFTER_ROLL_DICE = new Set<string>(['bonus', 'swap', 'reroll', 'repeat']);
 const DAMAGE_AMOUNT = new Set<string>(['reduce', 'thresholds', 'severity', 'hp', 'armorSlots', 'armorSeverity', 'saveArmor']);
 const DAMAGE_SCOPE: ValueType = { object: { amount: 'number', severity: 'number', markedHp: 'number', type: 'string' } };
+/** Task K2: the event scope of an `actor: "source"` end: the applying actor's host damage notification carries the severity only. */
+const SOURCE_DAMAGE_SCOPE: ValueType = { object: { damage: { object: { severity: 'number' } } } };
 
 export function eventScope(event: string): ValueType | undefined {
   switch (event) {
@@ -568,10 +570,17 @@ class Validator {
       if (end.unlessOption !== undefined && !effect.automation?.rules.some(rule => rule.trigger.type === 'roll'
           && rule.trigger.phase === 'before' && rule.presentation?.optionId === end.unlessOption))
         reject(`${path}/ends/${i}/unlessOption`, 'reference', `The effect has no before-roll option "${end.unlessOption}"`);
+      // Task K2: the only event of the applying actor is its host damage notification (damage.after of a Severe or worse
+      // hit), which carries the severity alone and no roll.
+      if (end.actor === 'source' && end.event !== 'damage.after')
+        reject(`${path}/ends/${i}/event`, 'context', 'An end on the applying actor (actor "source") runs only on its damage.after');
+      if (end.actor === 'source' && end.unlessOption !== undefined)
+        reject(`${path}/ends/${i}/unlessOption`, 'context', 'The damage.after of the applying actor has no roll to select an option');
       if (end.when === undefined) return;
       const trigger: Trigger = { type: 'event', event: end.event };
-      this.value(end.when, `${path}/ends/${i}/when`,
-        { ...context, scope: scopeFor(declarations(), bindings, trigger), trigger }, 'boolean');
+      const scope = scopeFor(declarations(), bindings, trigger);
+      if (end.actor === 'source') scope.event = SOURCE_DAMAGE_SCOPE;
+      this.value(end.when, `${path}/ends/${i}/when`, { ...context, scope, trigger }, 'boolean');
     });
     const condition = effect.onlineCondition;
     const builtIn = condition && Object.hasOwn(BUILT_IN_TOKEN_CONDITIONS, condition.id) ? BUILT_IN_TOKEN_CONDITIONS[condition.id] : undefined;
@@ -589,6 +598,13 @@ class Validator {
         if (!['number', 'string', 'boolean'].includes(bindings[name] as string))
           reject(pointer(`${path}/bindings`, name), 'type', 'Effect text substitutions must be scalar values');
       }
+    // Task K2: the host gives the linked effect as it is stored (no bindings are evaluated for a recipient), and only one level.
+    if (effect.linked) {
+      const linked = effect.linked.effect;
+      if (linked.linked) reject(`${path}/linked/effect/linked`, 'context', 'A linked effect cannot grant another');
+      if (linked.bindings !== undefined) reject(`${path}/linked/effect/bindings`, 'context', 'The host gives a linked effect without evaluating bindings');
+      this.effect(linked, `${path}/linked/effect`, context);
+    }
   }
 
   private value(value: Value, path: string, context: Context, expected?: ValueType): ValueType {

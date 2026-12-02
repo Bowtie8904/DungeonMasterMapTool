@@ -412,7 +412,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `branch {condition, then, else?}` | Execute exactly one ordered branch; omitted `else` is empty. Both branches are validated. |
 | `forEach {collection, item, maxIterations, steps, collect?, as?}` | Iterate a finite typed collection. Optional `collect` plus `as` returns a bounded array from body scope; both are required together. If the collection exceeds its cap, fail rather than truncate. There is no `while`, recursive call or unbounded repeat. |
 | `call` / `handler` | Invoke the validated template/signature above. `as` is invalid when no output is declared. |
-| `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` | Apply/remove typed effects subject to core ownership/protection. An effect is `{key, name, kind, duration, stacking, text?, bindings?, ends?, while?, onlineCondition?, automation?}`. Each end condition has a lifecycle `event`, optional boolean `when`, optional `count`, optional `actor: "holder"|"source"` and optional `unlessOption`; the [effect lifecycle](#effect-lifecycle-g3a) runs them and `while`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. An optional `group` (an ID, task I3) first replaces the holder's other effects of that group, whatever their key or source ([Effect groups and element choice (I3)](#effect-groups-and-element-choice-i3)). |
+| `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` | Apply/remove typed effects subject to core ownership/protection. An effect is `{key, name, kind, duration, stacking, text?, bindings?, ends?, while?, onlineCondition?, automation?}`. Each end condition has a lifecycle `event`, optional boolean `when`, optional `count`, optional `actor: "holder"|"source"` and optional `unlessOption`; the [effect lifecycle](#effect-lifecycle-g3a) runs them and `while`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. An optional `group` (an ID, task I3) first replaces the holder's other effects of that group, whatever their key or source ([Effect groups and element choice (I3)](#effect-groups-and-element-choice-i3)). An optional `linked {to: "party", effect}` (task K2) gives the party a copy of `effect` while the holder carries this one ([Linked grants and source ends (K2)](#linked-grants-and-source-ends-k2)). |
 | `createEntity`, `selectEntities`, `updateEntity`, `removeEntity`, `setMode`, `clearMode` | Describe bounded source-owned entities and mutually exclusive named modes; entity stats are declared and validated per source. They persist in the source's `entities`/`modes` (see [Persisted automation state](#persisted-automation-state)); the sheet shows them on the source row and reports their changes (F2, [Entities (J0)](#entities-j0)). |
 | `entityPool {resource, name}` / `summonEntities {count, unavailable?}` | Task J0: counted entities in a resource pool, and the action step that adds them to the active sources' entity pools within their limits, running each pool's source's `entities.summoned` rules. See [Entities (J0)](#entities-j0). |
 | `report {text, values?}` | Format explicit scalar substitutions using the existing brace escaping. A value may also be a bounded array of scalars, which is listed as its items joined by ", " (task F2; for example the faces of a roll collected with `forEach`). Missing substitutions fail; report text never executes mechanics. |
@@ -741,7 +741,7 @@ remove one.
 
 | Field | Meaning |
 |---|---|
-| `ends: [{event, when?, count?, actor?, unlessOption?}]` | The effect ends on the `count`-th (default 1) `event` of its holder for which `when` holds (no `when`: every such event). Counts below `count` are kept on the instance as `endProgress {<end index>: n}`. `when` reads the event's scope (`eventScope` in `validate.ts`), the effect's `params` and the holder (`actor`), not the automation's declarations. `unlessOption` names a before-roll rule of the effect's own automation (by `presentation.optionId`, checked by the validator, code `reference`): the end does not count an event whose roll selected that option of this instance (its roll tag `option:effect:<instance id>:<option>`, or `option:effect:<instance id>:roll:<option>:<option>`). `actor: "source"` ends (an event of the actor that applied the effect) are not run yet; task K adds their producers (`endOnSourceSevere`). |
+| `ends: [{event, when?, count?, actor?, unlessOption?}]` | The effect ends on the `count`-th (default 1) `event` of its holder for which `when` holds (no `when`: every such event). Counts below `count` are kept on the instance as `endProgress {<end index>: n}`. `when` reads the event's scope (`eventScope` in `validate.ts`), the effect's `params` and the holder (`actor`), not the automation's declarations. `unlessOption` names a before-roll rule of the effect's own automation (by `presentation.optionId`, checked by the validator, code `reference`): the end does not count an event whose roll selected that option of this instance (its roll tag `option:effect:<instance id>:<option>`, or `option:effect:<instance id>:roll:<option>:<option>`). `actor: "source"` ends (an event of the actor that applied the effect, the instance's `sourceActorId`) are run by task K2's producer: only on `damage.after`, whose data is then `{damage: {severity}}` (see [Linked grants and source ends (K2)](#linked-grants-and-source-ends-k2)). |
 | `while` (boolean) | The effect lasts only while this holds. It reads the effect's own scope: the resources its automation declares or binds (`resources.<id>`), its state, `params`, `gm`, `character` and the holder; there is no `event`. |
 | `onlineCondition {id, iconId?}` | A map token condition shown while the effect lasts, as v1's `onlineCondition` (the host's `OnlineTokenConditions.actorConditions` reads the stored instance). `hidden`, `restrained` and `vulnerable` are built in: the effect must carry their name (`Hidden`...) and, if given, their icon (validator code `effect`; the batch rejects it too). |
 | resource step `while` (boolean) | The shared pool of the resource holds 0 while this is false (v1 `whileEffect`). Only a resource with `pool` may have it (code `resource`). |
@@ -846,7 +846,8 @@ Fear removal is shown unavailable while there is no Fear (v1 failed on the click
 (see "Remaining gaps and backlog owners"), and `party` / `allActors` target everyone without a prompt, which `selectTargets` cannot
 express (it always asks). Proposed reusable extension: a host-resolved target set for an action (`party`, `allActors`, or one
 chosen ally from the identities the sheet already has) applied by the host batch, plus a `selectTargets` mode that offers
-identities without snapshots; K's host-linked actor data is the snapshot half.
+identities without snapshots; K's host-linked actor data is the snapshot half (specified, not built, under
+[Linked grants and source ends (K2)](#linked-grants-and-source-ends-k2)).
 
 ### DM custom effects (K6)
 
@@ -1271,7 +1272,8 @@ Only the character whose report it is can be named (`Claim.sourceActorId`), othe
 for the claimant, `change mark` Stress and `change gain` Hope (`as: hope`) for the inviting character, and a `report` of v1's line
 ("Transferred N Stress from A to B; B gained H Hope."). v1 ignores a transferStress benefit's `steps`, so they are rejected.
 `transferHope` and `distributeHope` stay unconverted (blocked on K: choosing allies and staging their Hope needs host-linked
-party data; an action has no report to carry a snapshot as an invitation does).
+party data; an action has no report to carry a snapshot as an invitation does; K2 specifies that interface under
+[Linked grants and source ends (K2)](#linked-grants-and-source-ends-k2)).
 
 **Differences from v1.** The claim's chat report and its lines follow the v2 runtime's wording; a claimed effect's `source` is the
 source's name, not the benefit's label, and its `sourceKey` is `claim:<caster>:<key>` (v1 stored ""); the host refuses a claim
@@ -1588,6 +1590,90 @@ Reuse fixture: "Beast Caller" in `j0-entities.test.ts` (two local resources in a
 a conditional `entities.summoned` rule). Parity: `j0-entities.test.ts` runs v1's `summonCircles`, `summonLimits`, `summonProblem`,
 `actionBlocker` and `summonEntities` on the same Summoner sheets; `AutomationBatchJ0Test` replays the pinned batches
 (`j0-summon-batches.json`) on the host and checks v1's resulting circles, Stress and extra Hope dice.
+
+### Linked grants and source ends (K2)
+
+Task K2 owns the backlog's `linked-grant` rows (Witch, Invisibility, lunar phases). Like H1 it uses **primitives, not a
+registered handler**: an effect field the host reconciles across the party, and an end condition on the applying actor.
+Converted: `EffectDef.endOnSourceSevere` and the `circle`/`moonbeam` kinds of `EffectDef.witchGrant` (floor 783, 779 before K2: Patron's
+Mantle, Blood Maledict, Circle of Power and Moonbeam). The other K2 rows have named blockers (below).
+
+**`Effect.linked {to: "party", effect}`.** While a party sheet holds a v2 effect instance with `linked`, the host
+(`LinkedGrants.synchronize`, in `normalizeDeathChanges` after the effect lifecycle, so on every saved sheet change and
+every G1 batch) gives every party sheet one copy of `effect`: the holder's own and offline characters' included. The party
+is every campaign actor that is not disabled and has a saved player sheet (the map `normalizeDeathChanges` builds). A copy
+is stored as a G1 batch stores an effect (the definition without `duration`, plus `id` `linked-<holder>:<grant id>`, `until`,
+`source` = the grant's `source`, `sourceActorId` = the holder, `sourceKey` = the grant's `sourceKey`, empty `params`) and
+`linkedFrom: "<holder id>:<grant instance id>"`. The grant records its recipients in `linkedRecipients` (the host keeps the
+list its stored copy recorded, so a stale saved copy cannot reissue), and a recipient that removed its copy is not given it
+again; a new activation (a new grant instance, for example after `replaceKey` stacking) grants again. A copy whose grant is no
+longer held is removed. The copy lasts by its own `duration` and lifecycle like any instance. Validation (TS, Java, the shared
+conformance fixtures, and the batch's `validateEffect`): the linked effect is a full effect, validated in place, without
+`bindings` (nothing is evaluated for a recipient) and without its own `linked` (code `context`). A disabled holder's copies are
+kept by `restoreDisabledSourceEffects`, as v1's. v1 `witchGrant: "circle"|"moonbeam"` converts to a grant whose `effect` is the
+effect v1's `WitchEffects.linked` builds in code (Circle of Power benefits: +2 thresholds, +2 Evasion and an attack option +2 on
+by default, until rest; Moonbeam benefits: a Spellcast option +1 on by default, until scene), with the grant's duration forced
+to v1's (`rest`, `scene`) and circle's `tokenResource` required to be v1's fixed pool `circle-of-power`. Parity: the shared
+fixture `k2-linked-grants.json` (`k2-linked-grants.test.ts` compares the recipient's derived values and roll option rows with
+v1's linked effect through the v1 engine; `LinkedGrantsTest` checks the fixture's v1 effects against `WitchEffects` and the
+v2 copies' totals against them through `BrowserStatRules`). `WitchEffects` ignores v2 grants and `LinkedGrants` v1 markers.
+
+**Source ends (`ends[].actor: "source"`).** An end on the applying actor runs only on `damage.after` (validation code
+`context` for another event or an `unlessOption`) and its `when` reads `event.damage.severity` only. The producer is the
+host's damage notification of the applying actor (`/api/damage-taken`, which the browser sends after a hit of Severe or worse,
+and the Bone/Valor damage path), where v1 removes `endOnSourceSevere` effects: `HostEffectLifecycle.afterSourceDamage` runs
+`EffectLifecycle.endFromSource` on every active actor's stored sheet for the v2 effects whose `sourceActorId` is the damaged
+actor, the actor's own sheet included, then settles. The holder's own `damage.after` (browser `endEffects`, host `end`) never
+runs a source end. v1 `endOnSourceSevere: true` converts to `{event: "damage.after", actor: "source", when:
+"event.damage.severity >= 3"}`; on a host-run action it is rejected (`v1-host-stacking`: v1's host also removes the same
+caster's and source's effect from every character before applying it again, which is `exclusiveSource`'s replacement below).
+Parity: `LinkedGrantsTest` against v1's removal predicate (`OnlineSessionServer.v1EndsOnSourceSevere`) for every holder,
+applier and severity. Difference from v1: v1's browser also ended its own unsourced copy at once, offline too; a v2 instance
+always names its applier, so the host ends it when it hears of the damage (Online Play only, after the damage report).
+
+**Host-linked actor data (the interface for `ActionDef.target`, `transferHope`, `distributeHope`, `exclusiveSource` and
+`requiresSourceEffect`).** The host half exists: the party map of `normalizeDeathChanges` (current stored sheets, in the store
+transaction of the change) is what `LinkedGrants` reads. The browser half is specified here and not built:
+
+- *Data.* The host adds `linkedActors: [{id, name, connected, sheet, tracks?: {hp, stress, armor, hope}, effects?: [{id, key,
+  source, sourceActorId, group, protected}]}]` (every active campaign actor; `sheet: false` actors, such as NPC tokens, carry
+  identity only) to the feature state it already sends after each change and on joining, so the sheet always holds a current
+  copy and no host request precedes an action or a roll. The sheet turns each into an `ActorSnapshot` in `state.actors`
+  (other stats read 0, as `claimSourceSnapshot`) and its `connected` into `ctx.party`.
+- *Targets.* `selectTargets.from` gains `anyActor` (v1 `anyActor`: every active actor); `connectedParty` is v1 `actor` and
+  `allActors` v1 `allActors`. v1's prompt-free `party`/`allActors` modes need an actor-collection expression (proposed
+  `party(connectedOnly)`, in evaluate.ts, the host evaluator and the conformance fixtures) iterated by `forEach`.
+- *Batch.* An `applyEffect`/`removeEffect` whose holder, or a core-track `change` whose target, is another actor is accepted
+  when a step of the run's rule names an actor value and the actor is active; the host loads those sheets into the batch and,
+  as for G3c's inviting character, applies track changes to the live sheet with a recomputed `after` (a Hope gain that no longer
+  fits is refused with 409, where v1 answered 400).
+- *Stacking.* `exclusiveSource` becomes a stacking mode `replaceSourceEverywhere` (the host removes the same caster's and
+  source's effect of that key from every party sheet before applying), and `requiresSourceEffect` a `while` condition
+  `hasSourceEffect(key)` the host evaluates against the sheet of the effect's `sourceActorId`, the activation being the grant
+  instance id the claim recorded.
+- With these, `transferHope` is `selectTargets {from: connectedParty, includeSelf: false, max: 1}` + `requestAmount` (1 to the
+  smaller of the actor's Hope and the target's Hope room) + `change clear hope` + `change gain hope {target}`, and
+  `distributeHope` a `selectTargets` of up to N other connected characters with a `forEach` of `requestAmount` and `change gain`.
+
+**Not converted (named blockers).**
+- `witchGrant` `talisman`, `lifeblood`, `runeWard`, `sprites`, and `witchLinked`/`activationId`/`ActionDef.witchAction`
+  `talisman`/`lifeblood`: the linked effect goes to the holder of a transferable inventory item the host creates
+  (`witchTalisman`), or every recipient spends the caster's pool through a mirrored resource (`talisman-tokens:<key>`), and
+  every one of those effects carries incoming-damage mitigation (task L). Proposed after L: `linked.to: "itemHolder"` with a
+  host-created item row, and a recipient pool binding to the grant holder's pool.
+- `Automation.lunarPhases` and `witchAction` `lunarRoll`/`lunarAdvance`: express as `roll` 1d6 (or the face state + 1) +
+  `branch` per face + `applyEffect` (group `lunar-phases`, duration session) + a face state, but the only entry's face-1 effect
+  carries mitigation (L), and the row also carries the talisman forms.
+- `EffectDef.linkedTokenResource` (Invisibility): the recipient's action roll option spends the caster's pool in the roll
+  transaction (`InvisibilityEffects.spendSelected`), which needs the recipient pool binding above; its only user is also held by
+  `ActionDef.target` (a roll trigger choosing any actor).
+- `EffectDef.exclusiveSource`: every user is a host-run target action (held by `ActionDef.target`), see the interface above.
+- `EffectDef.requiresSourceEffect`: needs `hasSourceEffect` (above); its entries are also held by L (Vital Ward) and K3
+  (Conjured Steeds).
+- `EffectDef.earthAuraGrant` (never authored): a host-applied watch rule of the Earth aura feature could apply and remove a
+  grant whose `linked` is the Earth - Strength effect, but `DruidEffects.synchronizeEarth` already serves the v2 aura and
+  channel effects (I7) by name and would grant twice; it converts with that catalog change when the host's v1 reads are retired
+  (M).
 
 ### Persisted automation state
 
