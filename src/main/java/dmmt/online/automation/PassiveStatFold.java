@@ -207,6 +207,34 @@ public final class PassiveStatFold {
         }
     }
 
+    /**
+     * Checks a {@code setState} write (task N2): {@code sourceKey} must be the workflow's own source {@code runningSource}
+     * (an instance key), a runnable v2 source that declares {@code state}; {@code clear} needs an optional state, and a
+     * value must have the declared type ({@code adapt} as for saved state). The same running-source shape as
+     * {@link #poolWrite} lets a per-run source be passed later.
+     *
+     * @throws IllegalArgumentException naming why the write is refused
+     */
+    public void stateWrite(String sourceKey, String runningSource, String state, boolean clear, JsonNode value) {
+        if (!sourceKey.equals(runningSource))
+            throw new IllegalArgumentException("A workflow can only change the state of its own source.");
+        Source source = null;
+        for (Source candidate : prepare().ordered) if (candidate.key().equals(sourceKey)) { source = candidate; break; }
+        if (source == null) throw new IllegalArgumentException("The workflow source is not a runnable automation v2 source.");
+        Declaration declaration = declarationsOf(source).states().get(state);
+        if (declaration == null) throw new IllegalArgumentException("The workflow source declares no state \"" + state + "\".");
+        if (clear) {
+            if (!Js.truthy(declaration.step().get("optional")))
+                throw new IllegalArgumentException("Only an optional state can be cleared; \"" + state + "\" is not optional.");
+            return;
+        }
+        try {
+            adapt(HostValues.fromJson(value), declaration.step().get("valueType"), "State \"" + state + "\"");
+        } catch (EvaluationException | IllegalArgumentException error) {
+            throw new IllegalArgumentException("Invalid value for state \"" + state + "\": " + error.getMessage());
+        }
+    }
+
     private record Definition(Source source, String id) { }
 
     private static String pool(String key) {

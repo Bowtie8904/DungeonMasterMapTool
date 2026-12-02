@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -145,7 +146,10 @@ class AutomationBatchPoolsTest {
             + "{\"type\": \"resource\", \"id\": \"blue\", \"label\": \"Blue\", \"initial\": 0, \"group\": \"Circles\", \"groupMax\": 4, \"pool\": \"blue\"}]}]}";
     private static final String BIND = "{\"rules\": [{\"id\": \"pool-bindings\", \"trigger\": {\"type\": \"passive\"}, \"steps\": ["
             + "{\"type\": \"bindPool\", \"id\": \"favor\", \"pool\": \"favor\", \"access\": \"write\"},"
-            + "{\"type\": \"bindPool\", \"id\": \"ward\", \"pool\": \"ward\", \"access\": \"read\"}]}]}";
+            + "{\"type\": \"bindPool\", \"id\": \"ward\", \"pool\": \"ward\", \"access\": \"read\"}]},"
+            + "{\"id\": \"state\", \"trigger\": {\"type\": \"passive\"}, \"steps\": ["
+            + "{\"type\": \"state\", \"id\": \"banishDifficulty\", \"valueType\": \"number\", \"optional\": true},"
+            + "{\"type\": \"state\", \"id\": \"count\", \"valueType\": \"number\", \"initial\": 0}]}]}";
 
     /** Favor shares favor, red and blue (red and blue in one group of at most 4); Dark Aegis write-binds favor and read-binds ward; Focus is v1. */
     private static ObjectNode pooled() throws Exception {
@@ -316,6 +320,39 @@ class AutomationBatchPoolsTest {
         ObjectNode again = (ObjectNode) MAPPER.readTree(request(bad, false, sheet).toString()
                 .replace("\"feat-2\":{\"expected\":null", "\"feat-2\":{\"expected\":" + sheet.path("automationState").path("sources").path("feat-2")));
         assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(again, "pc-1", sheets(sheet), 0)).status());
+    }
+
+    /** A setState batch from Dark Aegis (feat-2) on the state record of {@code source}, with the expected records filled in. */
+    private static ObjectNode stateRequest(ObjectNode sheet, String source, String op) throws Exception {
+        ObjectNode request = request(op, false, sheet);
+        JsonNode saved = sheet.path("automationState").path("sources");
+        ObjectNode declared = (ObjectNode) request.path("sources");
+        declared.putObject("feat-2").put("kind", "feature").put("name", "Dark Aegis")
+                .set("expected", saved.has("feat-2") ? saved.get("feat-2").deepCopy() : com.fasterxml.jackson.databind.node.NullNode.getInstance());
+        if (!source.equals("feat-2"))
+            declared.putObject(source).put("kind", "feature").put("name", "Favor")
+                    .set("expected", saved.has(source) ? saved.get(source).deepCopy() : com.fasterxml.jackson.databind.node.NullNode.getInstance());
+        return request;
+    }
+
+    @Test
+    void stateWritesAreCheckedAgainstTheWorkflowSourcesDeclarations() throws Exception {
+        String clearCount = "{\"type\": \"setState\", \"source\": \"feat-2\", \"state\": \"count\", \"clear\": true}";
+        String otherSource = "{\"type\": \"setState\", \"source\": \"feat-1\", \"state\": \"count\", \"value\": 1}";
+        String undeclared = "{\"type\": \"setState\", \"source\": \"feat-2\", \"state\": \"mood\", \"value\": 1}";
+        String text = "{\"type\": \"setState\", \"source\": \"feat-2\", \"state\": \"count\", \"value\": \"lots\"}";
+        for (String[] item : new String[][] {{clearCount, "feat-2", "not optional"}, {otherSource, "feat-1", "its own source"},
+                {undeclared, "feat-2", "declares no state"}, {text, "feat-2", "Invalid value"}}) {
+            ObjectNode sheet = pooled();
+            AutomationBatch.Rejection rejection = assertThrows(AutomationBatch.Rejection.class,
+                    () -> AutomationBatch.apply(stateRequest(sheet, item[1], item[0]), "pc-1", sheets(sheet), 0));
+            assertEquals(400, rejection.status(), item[0]);
+            assertTrue(rejection.getMessage().contains(item[2]), rejection.getMessage());
+        }
+        ObjectNode sheet = pooled();
+        AutomationBatch.apply(stateRequest(sheet, "feat-2", "{\"type\": \"setState\", \"source\": \"feat-2\", \"state\": \"count\", \"value\": 3}"),
+                "pc-1", sheets(sheet), 0);
+        assertEquals(3, sheet.path("automationState").path("sources").path("feat-2").path("state").path("count").asInt());
     }
 
     @Test

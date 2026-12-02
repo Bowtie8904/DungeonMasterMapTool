@@ -44,6 +44,12 @@ final class CharacterSheetRules {
         return new Totals(sheet, fear, disabledActors).fold.poolWrite(key, runningSource);
     }
 
+    /** {@link PassiveStatFold#stateWrite}: a workflow's {@code setState} of its own source's declared v2 state (task N2). */
+    static void stateWrite(JsonNode sheet, int fear, Set<String> disabledActors, String sourceKey, String runningSource,
+                           String state, boolean clear, JsonNode value) {
+        new Totals(sheet, fear, disabledActors).fold.stateWrite(sourceKey, runningSource, state, clear, value);
+    }
+
     static String problem(JsonNode sheet, JsonNode previous, boolean testing, Campaign campaign) {
         return problem(sheet, previous, testing, campaign.getFear(), disabledActors(campaign));
     }

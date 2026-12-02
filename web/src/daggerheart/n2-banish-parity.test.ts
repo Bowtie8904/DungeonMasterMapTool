@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { buildBatch } from '../automation-v2/batch';
 import { runRule } from '../automation-v2/runtime';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { type FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
@@ -108,31 +109,35 @@ describe('N2 Banish difficulty field', () => {
   });
 });
 
-describe('N2 Banish difficulty roll trigger', () => {
-  /** v1's host feature action: Spellcast-total d20s, the highest stored and reported (OnlineSessionServer). */
-  const v1Host = (spellcast: number, faces: number[]) => spellcast < 1
-    ? { error: 'Banish requires a positive Spellcast trait to roll d20s.' }
-    : { stored: Math.max(...faces.slice(0, spellcast)), report: `Banish difficulty: ${Math.max(...faces.slice(0, spellcast))}.` };
+interface BanishCase { name: string; spellcast: number; faces: number[]; v2: { stored?: number; report?: string; error?: string } }
+const banishFixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/banish-parity.json',
+  import.meta.url)), 'utf8')) as { cases: BanishCase[] };
 
-  it.each([[2, [7, 18]], [3, [4, 4, 12]], [0, []]])('rolls %i d20s and stores the highest like v1 (%j)', async (spellcast, faces) => {
+describe('N2 Banish difficulty roll trigger (shared fixture with the v1 host branch, BanishParityTest)', () => {
+  it.each(banishFixture.cases.map(item => [item.name, item] as const))('%s', async (_name, item) => {
     const c = sheet(2);
-    c.traits.find(trait => trait.name === 'Knowledge')!.mod = spellcast;
+    c.traits.find(trait => trait.name === 'Knowledge')!.mod = item.spellcast;
     const sources = sheetSources(c).sources;
-    const banish = sources.find(item => item.name === 'Banish')!;
-    const rule = banish.automation.rules.find(item => item.trigger.type === 'roll')!;
+    const banish = sources.find(source => source.name === 'Banish')!;
+    const rule = banish.automation.rules.find(candidate => candidate.trigger.type === 'roll')!;
     expect(rule.trigger).toMatchObject({ phase: 'after', on: 'source:card:Banish', audience: 'self' });
     let i = 0;
-    const roll = { kind: 'action', tags: ['spellcast', 'action', 'card:Banish'], weapon: false, magic: false, weaponName: '', weaponRange: '',
+    const roll = { kind: 'action', tags: ['action', 'spellcast', 'card:Banish'], weapon: false, magic: false, weaponName: '', weaponRange: '',
       ownWeapon: false, damageSource: '', spellCard: 'Banish', spellDomain: 'Codex', total: 14, hasDuality: true, hope: 7, fear: 5,
       critical: false, outcome: 'hope', successKnown: false, success: false, difficulty: 0, dice: [] };
-    const result = await runRule({ ...sheetContext(c, { sources }), rollDie: () => faces[i++] ?? 1 }, banish, rule.id, { roll } as never);
-    const expected = v1Host(spellcast, faces);
-    if ('error' in expected) {
-      expect(result.status === 'failed' ? result.diagnostics[0].message : undefined).toBe(expected.error);
+    const ctx = { ...sheetContext(c, { sources }), rollDie: () => item.faces[i++] ?? 1 };
+    const result = await runRule(ctx, banish, rule.id, { roll } as never);
+    if (item.v2.error !== undefined) {
+      expect(result.status === 'failed' ? result.diagnostics[0].message : result.status).toBe(item.v2.error);
       return;
     }
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
-    expect(result.state.sources[banish.key].state?.banishDifficulty).toBe(expected.stored);
-    expect(result.reports).toEqual([expected.report]);
+    // What the host batch receives for the chat button's run: the staged d20s, the stored difficulty and the report.
+    const batch = buildBatch(ctx.state, result, { actor: 'self', actors: { self: 'caster' }, source: banish, sources, rule: rule.id });
+    const rolled = batch.operations.find(op => op.type === 'roll') as { roll: { roll: { dice: { face: number }[] } } };
+    expect(rolled.roll.roll.dice.map(die => die.face)).toEqual(item.faces);
+    expect(batch.operations.filter(op => op.type === 'setState')).toEqual([{ type: 'setState', source: banish.key, state: 'banishDifficulty',
+      value: item.v2.stored }]);
+    expect(batch.operations.filter(op => op.type === 'report').map(op => op.text)).toEqual([item.v2.report]);
   });
 });

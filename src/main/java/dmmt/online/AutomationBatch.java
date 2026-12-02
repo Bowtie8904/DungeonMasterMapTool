@@ -177,9 +177,16 @@ final class AutomationBatch {
                     ObjectNode sheet = sheetForSource(sheets, key, actorId);
                     ObjectNode record = sourceRecord(sheet, key, sourceMetadata, actorId);
                     ObjectNode states = map(record, "state", actorId);
+                    if (clear && (!op.path("clear").isBoolean() || !op.path("clear").booleanValue()))
+                        reject(400, "A state clear must be {\"clear\": true}.", actorId);
+                    // Task N2: only the workflow's own runnable v2 source writes its declared state, with the declared type;
+                    // clear only an optional state.
+                    try {
+                        CharacterSheetRules.stateWrite(sheet, nextFear, disabledActors, key, sourceKey, id, clear, op.path("value"));
+                    } catch (IllegalArgumentException e) {
+                        throw new Rejection(400, e.getMessage(), actorId);
+                    }
                     if (clear) {
-                        if (!op.path("clear").isBoolean() || !op.path("clear").booleanValue())
-                            reject(400, "A state clear must be {\"clear\": true}.", actorId);
                         states.remove(id);
                         changed.add(ownerActor(sheets, sheet));
                         continue;

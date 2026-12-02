@@ -214,6 +214,8 @@ class Validator {
     const ids = new Set<string>();
     for (const [i, rule] of automation.rules.entries()) {
       if (ids.has(rule.id)) reject(`${path}/rules/${i}/id`, 'duplicate', `Duplicate rule "${rule.id}"`);
+      // Task N2: state field edits run as a one-step rule with this ID (surfaces.ts stateFieldEdit).
+      if (rule.id === 'state-field') reject(`${path}/rules/${i}/id`, 'reserved', 'The rule ID "state-field" is reserved for state field edits');
       ids.add(rule.id);
       for (const [j, step] of rule.steps.entries()) {
         if (!(DECLARATIONS as readonly string[]).includes(step.type)) continue;

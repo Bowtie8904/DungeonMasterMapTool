@@ -585,7 +585,9 @@ source defines, as v1 `syncResources` would with all of them: the stored (or ini
 to the room its group has left, in v1's `resourceDefinitions` order: a pool keeps the position where its ID was first
 declared (source order, then declaration order) and takes its last definition's values. Only members that declare a `groupMax`
 take part in this sequential pass, as in v1. A pool whose values cannot be evaluated is left as it is. A key defined by both
-v1 and v2 takes the v2 definition's values. The host batch computes the same room (`PassiveStatFold.poolWrite`).
+v1 and v2 takes the v2 definition's values. The host batch computes the same room (`PassiveStatFold.poolWrite`). Transitional: v1's own
+`resourceGroupRoom` and `summonLimits` count only v1-defined members, so on a mixed sheet a v1 dialog can offer more than
+the group allows until the v2 re-clamp (the next `syncResources`) lowers it; this ends when the group's v1 sources convert.
 
 **Gold is a core track (task N2).** Gold has no declaring source either: it is the sheet's first-class `gold` field (coins),
 edited on the sheet, transferred between characters and imported from Demiplane by code-owned paths, and v1 already reads it
@@ -632,7 +634,10 @@ optional state; any other value that is not a whole number shows "Enter a whole 
 "Enter a whole number.") and changes nothing. An edit commits through the ordinary commit path as a one-step rule of the
 source (`stateFieldEdit`, rule ID `state-field`, the probe's pattern): a `setState` of the number, or `setState {clear: true}`;
 it logs no report, as v1's fields do not. Read-only sheets disable the field. The batch operation is `setState {source, state,
-value}` or `setState {source, state, clear: true}` (additive; the host removes the saved value). The browser and Java
+value}` or `setState {source, state, clear: true}` (additive; the host removes the saved value). The host accepts a state write
+only on the batch's workflow source, which must be a runnable v2 source declaring that state (`PassiveStatFold.stateWrite`,
+the same running-source shape as pool writes): `clear` only on an optional state, and a value of the declared type. The
+rule ID `state-field` is reserved (both validators reject it in a catalog). The browser and Java
 validators check the declarations, `clear` and the fields with the same messages (`validation-conformance.json`); the host
 fold reads an optional state as an optional value (`OptionalStateTest`).
 
@@ -642,7 +647,10 @@ field migrates into the state (task B's mapping). v1 `RollTrigger.banishDifficul
 d20s, the highest stored on the card, "Banish difficulty: N.") converts to a self after-roll trigger: `require
 actor.stats.spellcast >= 1` ("Banish requires a positive Spellcast trait to roll d20s."), a `roll` of that many d20s, a `forEach`
 collecting the faces, `setState banishDifficulty` to the highest and a report. A trigger without the state on the same source
-rejects. Minor differences, each tested (`n2-banish-parity.test.ts`): v2 rolls in the browser under the G1 roll trust boundary
+rejects. The trigger's parity is pinned by the shared fixture `banish-parity.json`, asserted against the real v1 host branch
+(`OnlineSessionServerTest.banishHostRollMatchesTheSharedParityFixture`) and the v2 run's batch (`n2-banish-parity.test.ts`):
+faces, stored difficulty, report and errors. Minor differences, each tested: above the host's `online.maxDice` (default 100)
+v1 refuses the roll while v2 rolls up to its own limit of 1000 dice; v2 rolls in the browser under the G1 roll trust boundary
 and disables the button with v1's error instead of failing on click, and the field's error names its label ("the banish
 difficulty" for v1's "the difficulty"). On the host, `handleFeature` reads the source through `SourceAutomation` (G2a's port) and refuses a
 v2 source explicitly (its actions apply through the batch), so the v1 Banish roll runs only for v1 copies;

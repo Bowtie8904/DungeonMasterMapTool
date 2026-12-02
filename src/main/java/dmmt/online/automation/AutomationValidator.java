@@ -293,6 +293,9 @@ final class AutomationValidator {
             JsonNode rule = rules.get(i);
             String id = text(rule, "id");
             if (ids.contains(id)) throw reject(path + "/rules/" + i + "/id", "duplicate", "Duplicate rule \"" + id + "\"");
+            // Task N2: state field edits run as a one-step rule with this ID (surfaces.ts stateFieldEdit).
+            if (id.equals("state-field"))
+                throw reject(path + "/rules/" + i + "/id", "reserved", "The rule ID \"state-field\" is reserved for state field edits");
             ids.add(id);
             List<JsonNode> steps = list(rule, "steps");
             for (int j = 0; j < steps.size(); j++) {
