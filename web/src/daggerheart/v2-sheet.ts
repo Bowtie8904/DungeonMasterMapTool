@@ -1021,7 +1021,8 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     },
     outgoing: () => selected().flatMap(row => {
       const setting = outgoingDamageSettings(row.view.rule, ruleAppliedLabel(row.view, sourceLabels(c, row.view.source)));
-      return setting ? [{ ...setting, ...row.maximize && { maximize: Number(row.maximize.value) } }] : [];
+      return setting ? [{ ...setting, source: row.view.source.key, rule: row.view.rule.id,
+        ...row.maximize && { maximize: Number(row.maximize.value) } }] : [];
     }),
     refreshMaximizable: dice => {
       for (const { maximize: select } of rows) {

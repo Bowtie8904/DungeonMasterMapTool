@@ -1086,6 +1086,9 @@ export interface OutgoingDamageSetting {
   critical?: boolean;
   /** Index of the damage die the roll dialog's control selected (set by the roll owner, not by the rule). */
   maximize?: number;
+  /** The option's source instance key and rule ID (set by the roll owner), which the host reads the setting from (task R2). */
+  source?: string;
+  rule?: string;
 }
 
 export const emptyBeforeRollFold = (): BeforeRollFold => ({ ignoreDisadvantage: [], hopeD20: false, fearD20: false });

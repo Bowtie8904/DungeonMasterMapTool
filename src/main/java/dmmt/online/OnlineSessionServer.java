@@ -543,6 +543,37 @@ public final class OnlineSessionServer {
         refreshCatalogSheet(sheet, null);
     }
 
+    /**
+     * Task R2 (P4 carried item 2): the catalog copy is the source of truth for every source the catalog indexes, so the
+     * sheet-scope reads (stat totals, save checks) and the action-scope reads ({@link #sourceAutomation}) of one source never
+     * see different versions. {@code CatalogSheets} already refreshes linked rows; a row it does not refresh (no catalog link,
+     * a renamed or hand-added row) whose stored copy differs from the catalog copy while either of them is v2 takes the
+     * catalog copy. Two differing v1 copies are left as they are (pre-R2 behaviour: v1 totals do not change), and custom
+     * inventory rows keep their own automation.
+     */
+    private void preferCatalogCopies(ObjectNode sheet) {
+        preferCatalogCopies(sheet, (key, name) -> catalogAutomation(key, name, null));
+    }
+
+    /** {@link #preferCatalogCopies(ObjectNode)} with the catalog lookup ({@code (usage key, name) -> copy or null}) supplied. */
+    static void preferCatalogCopies(ObjectNode sheet, java.util.function.BiFunction<String, String, JsonNode> catalogCopy) {
+        for (String[] row : new String[][] {{"features", "feat"}, {"heritage", "feat"}, {"loadout", "card"}, {"vault", "card"},
+                {"activeWeapons", "weapon"}, {"carriedWeapons", "weapon"}, {"activeArmor", "armor"}, {"carriedArmor", "armor"},
+                {"inventory", "item"}}) {
+            JsonNode values = sheet.path(row[0]);
+            for (JsonNode entry : values.isArray() ? values : values.isObject() ? List.of(values) : List.<JsonNode>of()) {
+                if (!(entry instanceof ObjectNode object) || object.path("custom").asBoolean() || object.has("generated")) continue;
+                String name = object.path("name").asText("");
+                JsonNode catalog = catalogCopy.apply(row[1] + ":" + name, name);
+                if (catalog == null || !catalog.isObject()) continue;
+                JsonNode stored = object.get("automation");
+                boolean v2 = SourceAutomation.of(catalog).isV2() || SourceAutomation.of(stored).isV2();
+                if (v2 && (stored == null || !dmmt.online.automation.Js.deepEqual(stored, catalog)))
+                    object.set("automation", catalog.deepCopy());
+            }
+        }
+    }
+
     private void refreshCatalogSheet(ObjectNode sheet, JsonNode previous) throws IOException {
         java.nio.file.Path directory = host.compendiumDirectory();
         if (directory == null || !java.nio.file.Files.isDirectory(directory)) {
@@ -550,6 +581,7 @@ public final class OnlineSessionServer {
             return;
         }
         catalogs().refresh(sheet, previous);
+        preferCatalogCopies(sheet);
         for (String location : List.of("loadout", "vault"))
             for (JsonNode node : sheet.path(location)) {
                 if (!(node instanceof ObjectNode card) || !"Copycat".equals(card.path("name").asText())
@@ -2010,11 +2042,16 @@ public final class OnlineSessionServer {
         }
     }
 
+    /**
+     * The sheet's v1 death-move sources. Task R2 (P4 carried item 3): each source is resolved through the P4 accessor by its
+     * usage key, so the catalog copy wins whatever the versions (a catalog v2 copy beside a stored v1 copy, or the reverse,
+     * reads the catalog's), and a name the catalog does not index reads the stored copy. {@code deathMove} is not converted
+     * (task L2), so only a v1 source can define one.
+     */
     private List<DeathMoves.Source> deathSources(ObjectNode sheet) throws IOException {
         List<DeathMoves.Source> sources = new ArrayList<>();
         java.nio.file.Path directory = host.compendiumDirectory();
-        HostCatalog.Snapshot catalogs = directory == null ? null : catalogs();
-        if (catalogs != null) catalogs.requireReadable();
+        if (directory != null) catalogs().requireReadable();
         for (String field : List.of("features", "heritage", "loadout", "activeArmor", "inventory")) {
             JsonNode values = sheet.path(field);
             Iterable<JsonNode> entries = values.isArray() ? values : values.isObject() ? List.of(values) : List.of();
@@ -2023,9 +2060,8 @@ public final class OnlineSessionServer {
                 String name = entry.path("name").asText();
                 String kind = "loadout".equals(field) ? "card" : "activeArmor".equals(field) ? "armor"
                         : "inventory".equals(field) ? "item" : "feat";
-                JsonNode automation = directory == null ? entry.path("automation") : null;
-                if (catalogs != null) automation = catalogs.automation(name);
-                if (automation != null && automation.path("deathMove").isObject())
+                JsonNode automation = v1Automation(kind + ":" + name, name, entry.path("automation"));
+                if (automation.path("deathMove").isObject())
                     sources.add(new DeathMoves.Source(kind + ":" + name, name, automation, entry));
             }
         }
@@ -2033,9 +2069,9 @@ public final class OnlineSessionServer {
         if (copycat != null && copycat.path("borrowedCard").isObject()) {
             String name = copycat.path("borrowedCard").path("card").path("name").asText();
             String key = "card:Copycat/" + name;
-            JsonNode borrowed = featureSource(sheet, key);
-            if (borrowed.path("automation").path("deathMove").isObject())
-                sources.add(new DeathMoves.Source(key, name, borrowed.path("automation"), copycat));
+            JsonNode borrowed = storedV1(featureSource(sheet, key).path("automation"));
+            if (borrowed.path("deathMove").isObject())
+                sources.add(new DeathMoves.Source(key, name, borrowed, copycat));
         }
         return sources;
     }
@@ -2209,6 +2245,7 @@ public final class OnlineSessionServer {
         if (catalog == null) throw new IllegalArgumentException("The copied card is no longer in the domain catalog.");
         int hope = CopycatCards.cost(catalog.path("level").asInt());
         applyFeatureCost(sheet, MAPPER.createObjectNode().put("hope", hope));
+        // `automation` is the v1 view of the source (handleFeature refuses a v2 source through the P4 accessor).
         JsonNode uses = definition.has("uses") ? definition.path("uses") : automation.path("uses");
         if (!uses.isObject() || uses.path("max").asInt() != 1 || !"longRest".equals(uses.path("per").asText()))
             throw new IllegalArgumentException("Copycat requires its once-per-long-rest catalog limit.");
@@ -2220,8 +2257,10 @@ public final class OnlineSessionServer {
         List<JsonNode> copiedSources = new ArrayList<>();
         copiedSources.add(embedded);
         embedded.path("spells").forEach(copiedSources::add);
+        // Task R2: v1 resources through the P4 accessor. A v2 copied card's pools need no seeding: the fold reads an absent
+        // `Copycat/<card>/<pool>` value as the declaring resource's initial value (PassiveStatFold.poolValue).
         for (JsonNode copiedSource : copiedSources)
-            for (JsonNode resource : copiedSource.path("automation").path("resources")) {
+            for (JsonNode resource : storedV1(copiedSource.path("automation")).path("resources")) {
                 String id = resource.path("id").asText();
                 int initial = Math.max(0, featureAmount(resource.path("initial"), sheet));
                 sheet.withObject("/resources").put(id, initial);
@@ -2323,8 +2362,10 @@ public final class OnlineSessionServer {
         try {
             String sourceKey = key.contains(":mitigation:") ? key.substring(0, key.indexOf(":mitigation:")) : key;
             JsonNode source = featureSource(sheet, sourceKey);
-            JsonNode automation = sourceKey.startsWith("effect:") ? source.path("automation")
-                    : catalogAutomation(sourceKey, source.path("name").asText(), source.path("automation"));
+            // Task R2: v1 uses through the P4 accessor. A v2 source keeps its counters in its saved automation state, not in
+            // `usage`, so a usage key never names one (Splendor's v2 counters belong to task K's splendorAction port).
+            JsonNode automation = sourceKey.startsWith("effect:") ? storedV1(source.path("automation"))
+                    : v1Automation(sourceKey, source.path("name").asText(), source.path("automation"));
             JsonNode uses = automation.path("uses");
             if (key.contains(":mitigation:")) {
                 uses = MAPPER.nullNode();
@@ -2713,7 +2754,7 @@ public final class OnlineSessionServer {
         if (roll.path("rollIdentity").isObject()) return roll.path("rollIdentity");
         Campaign.Actor rolled = campaign.actor(roll.path("actorId").asText(""));
         String stored = rolled == null ? null : store.loadSheet(campaign.getId(), rolled.getId());
-        return stored == null ? MAPPER.createObjectNode() : RollIdentity.derive(hydrateSheet(rolled.getId(), stored), roll, CharacterSheetRules.disabledActors(campaign));
+        return stored == null ? MAPPER.createObjectNode() : RollIdentity.derive(hydrateSheet(rolled.getId(), stored), roll, CharacterSheetRules.disabledActors(campaign), campaign.getFear());
     }
 
     /**
@@ -3492,7 +3533,7 @@ public final class OnlineSessionServer {
                 if (auto == null) throw new IllegalArgumentException("The selected mitigation effect is no longer active.");
             } else {
                 JsonNode source = featureSource(before, key);
-                auto = catalogAutomation(key, source.path("name").asText(), source.path("automation"));
+                auto = v1Automation(key, source.path("name").asText(), source.path("automation"));
             }
             JsonNode option = null;
             for (String field : List.of("mitigation", "conditionalMitigation"))
@@ -3577,7 +3618,7 @@ public final class OnlineSessionServer {
         }
         int armorBeforeRewards = before.path("armorTrack").path("on").asInt() + armorMarked;
         for (JsonNode card : before.path("loadout")) {
-            for (JsonNode reward : card.path("automation").path("conditionalDamageRewards")) {
+            for (JsonNode reward : storedV1(card.path("automation")).path("conditionalDamageRewards")) {
                 if (hp < Math.max(1, reward.path("minHp").asInt())
                         || reward.path("noArmorMarked").asBoolean() && armorMarked > 0) continue;
                 JsonNode gate = reward.path("loadoutDomain");
@@ -3590,7 +3631,7 @@ public final class OnlineSessionServer {
                 if (clear > 0) {
                     int cleared = Math.min(armorBeforeRewards, clear);
                     armorBeforeRewards -= cleared;
-                    if (clear > cleared) gainHope += Math.max(0, before.path("activeArmor").path("automation").path("overflowHope").asInt());
+                    if (clear > cleared) gainHope += Math.max(0, storedV1(before.path("activeArmor").path("automation")).path("overflowHope").asInt());
                 }
             }
         }
@@ -3670,7 +3711,7 @@ public final class OnlineSessionServer {
         ArrayNode experiences = MAPPER.createArrayNode();
         for (JsonNode card : sheet.path("loadout")) {
             String cardKey = "card:" + card.path("name").asText();
-            JsonNode auto = catalogAutomation(cardKey, card.path("name").asText(), card.path("automation"));
+            JsonNode auto = v1Automation(cardKey, card.path("name").asText(), card.path("automation"));
             if (auto.path("helpAllyExperience").asBoolean()) experiences.addAll((ArrayNode) sheet.withArray("experiences"));
         }
         ObjectNode helpRule = ((ObjectNode) rule).deepCopy();
@@ -3683,7 +3724,7 @@ public final class OnlineSessionServer {
                 + (hopeCost > 0 ? " (spent " + hopeCost + " Hope)." : " (no Hope spent)."));
         JsonNode armor = sheet.path("activeArmor");
         String armorKey = "armor:" + armor.path("name").asText();
-        JsonNode armorAuto = catalogAutomation(armorKey, armor.path("name").asText(), armor.path("automation"));
+        JsonNode armorAuto = v1Automation(armorKey, armor.path("name").asText(), armor.path("automation"));
         int evasion = armorAuto.path("helpAllyEvasion").asInt();
         int grantedEvasion = 0;
         if (hopeCost > 0 && evasion > 0 && (spentArmorUse || sheet.path("usage").path(armorKey).path("used").asInt() == 0)) {
@@ -3764,9 +3805,9 @@ public final class OnlineSessionServer {
         if (key.startsWith("feat:")) {
             // Granted Companion rules belong to the beastform, not the same-named Ranger feature.
             for (JsonNode effect : sheet.path("effects")) for (JsonNode feature : effect.path("features"))
-                if (feature == source) return feature.path("automation");
+                if (feature == source) return storedV1(feature.path("automation"));
         }
-        return catalogAutomation(key, source.path("name").asText(), source.path("automation"));
+        return v1Automation(key, source.path("name").asText(), source.path("automation"));
     }
 
     private synchronized void resolveCardOptionRoll(Campaign.Actor actor, JsonNode request) throws IOException {
@@ -3787,7 +3828,7 @@ public final class OnlineSessionServer {
             if (weaponName.equals(candidate.path("name").asText())) weapon = candidate;
         for (JsonNode effect : sheet.path("effects"))
             if (weaponName.equals(effect.path("weapon").path("name").asText())) weapon = effect.path("weapon");
-        if (weapon != null) weapon = profiledWeapon(weapon, tags);
+        if (weapon != null) weapon = profiledWeapon(sheet, weapon, tags);
         ObjectNode run = null;
         List<String> lines = new ArrayList<>();
         List<JsonNode> definitions = new ArrayList<>();
@@ -3800,8 +3841,9 @@ public final class OnlineSessionServer {
             String id = selection.path("id").asText();
             if (!selected.add(key + ":" + id)) throw new IllegalArgumentException("Duplicate card roll option.");
             JsonNode source = featureSource(sheet, key);
-            JsonNode automation = key.startsWith("effect:") ? source.path("automation")
-                    : catalogAutomation(key, source.path("name").asText(), source.path("automation"));
+            // Task R2: v1 roll options through the P4 accessor; a v2 source's options commit through its automation batch.
+            JsonNode automation = key.startsWith("effect:") ? storedV1(source.path("automation"))
+                    : v1Automation(key, source.path("name").asText(), source.path("automation"));
             JsonNode definition = null;
             for (JsonNode option : automation.path("rollOptions"))
                 if (id.equals(option.path("id").asText())) definition = option;
@@ -3830,7 +3872,8 @@ public final class OnlineSessionServer {
                 int proficiency = run.has("deathrunRoll") ? run.path("deathrunRemaining").size() - 1
                         : CharacterSheetRules.proficiencyTotal(sheet, campaign) + 1 - run.path("counter").path("value").asInt();
                 if (proficiency <= 0) throw new IllegalArgumentException("Deathrun is exhausted. End Run before rolling damage.");
-                if (!run.has("deathrunRoll")) BoneValorRules.validateWeaponDice(input, weapon, proficiency, sheet);
+                if (!run.has("deathrunRoll")) BoneValorRules.validateWeaponDice(input, weapon, proficiency, sheet,
+                        HostWeaponRules.v2DamagePools(weapon, weaponFold(sheet)));
             }
             if (definition.has("endEffect") && !DruidEffects.hasEffect(sheet, definition.path("endEffect").asText()))
                 throw new IllegalArgumentException("This prepared effect is no longer active.");
@@ -3959,7 +4002,8 @@ public final class OnlineSessionServer {
         if (run != null) {
             int count = run.path("counter").path("value").asInt();
             if (!run.has("deathrunRoll")) {
-                ObjectNode first = BoneValorRules.deathrunSnapshot(roll, input, weapon, deathrunProficiency, deathrunSheet);
+                ObjectNode first = BoneValorRules.deathrunSnapshot(roll, input, weapon, deathrunProficiency, deathrunSheet,
+                        HostWeaponRules.v2DamagePools(weapon, weaponFold(deathrunSheet)));
                 run.set("deathrunRoll", first);
                 ArrayNode remaining = run.putArray("deathrunRemaining");
                 for (int index : BoneValorRules.keptWeaponDice(first.path("breakdown").path(0))) remaining.add(index);
@@ -4048,7 +4092,7 @@ public final class OnlineSessionServer {
         report.add(request.path("report").asText("Completed rest."));
         for (JsonNode card : before.path("loadout")) {
             String key = "card:" + card.path("name").asText();
-            JsonNode automation = catalogAutomation(key, card.path("name").asText(), card.path("automation"));
+            JsonNode automation = v1Automation(key, card.path("name").asText(), card.path("automation"));
             for (JsonNode modifier : automation.path("rest").path("modifiers")) {
                 int repair = modifier.path("repairAllies").asInt();
                 if (repair <= 0) continue;
@@ -4086,7 +4130,7 @@ public final class OnlineSessionServer {
         message.put("actorId", actor.getId());
         for (JsonNode card : before.path("loadout")) {
             String key = "card:" + card.path("name").asText();
-            JsonNode automation = catalogAutomation(key, card.path("name").asText(), card.path("automation"));
+            JsonNode automation = v1Automation(key, card.path("name").asText(), card.path("automation"));
             for (JsonNode action : automation.path("actions")) {
                 if (!action.path("downtime").path("table").path("forage").asBoolean()) continue;
                 long picks = java.util.stream.StreamSupport.stream(request.path("picks").spliterator(), false)
@@ -4155,7 +4199,7 @@ public final class OnlineSessionServer {
             if (recipe.path("custom").asBoolean() || recipe.path("qty").asInt() < 1) continue;
             String name = recipe.path("name").asText();
             String key = "item:" + name;
-            JsonNode automation = catalogAutomation(key, name, recipe.path("automation"));
+            JsonNode automation = v1Automation(key, name, recipe.path("automation"));
             for (JsonNode action : automation.path("actions")) {
                 String craft = action.path("downtime").path("craft").asText("");
                 if (craft.isBlank()) continue;
@@ -4230,15 +4274,24 @@ public final class OnlineSessionServer {
         String expression = weapon.path("damage").asText().replaceAll("\\s", "");
         if (!expression.matches("(?i)(?:\\d*d\\d+\\+)*\\d*d\\d+(?:[+-]\\d+)?"))
             throw new IllegalArgumentException("The attack's weapon has no valid damage dice.");
-        int extra = weapon.path("automation").path("damage").path("extraDice").asInt();
-        int drop = weapon.path("automation").path("damage").path("dropLowest").asInt();
-        boolean maximumOnes = weapon.path("automation").path("damage").path("maximumOnes").asBoolean();
+        // Task R2: the weapon's and the effects' damage pools through the P4 accessor (v1 damage fields of the stored copies, as
+        // before, plus the v2 damageRules pools of the sheet's runnable sources, as the browser's damage dialog adds them).
+        JsonNode weaponPool = storedV1(weapon.path("automation")).path("damage");
+        int extra = weaponPool.path("extraDice").asInt();
+        int drop = weaponPool.path("dropLowest").asInt();
+        boolean maximumOnes = weaponPool.path("maximumOnes").asBoolean();
         for (JsonNode effect : sheet.path("effects")) {
-            JsonNode pool = effect.path("damage");
+            JsonNode pool = storedV1(effect).path("damage");
             if (pool.path("proficiencyOnly").asBoolean() && weapon.path("fixedDice").asBoolean()) continue;
             extra += pool.path("extraDice").asInt();
             drop += pool.path("dropLowest").asInt();
             maximumOnes |= pool.path("maximumOnes").asBoolean();
+        }
+        for (HostWeaponRules.Pool pool : HostWeaponRules.v2DamagePools(weapon, weaponFold(sheet))) {
+            if (pool.proficiencyOnly() && weapon.path("fixedDice").asBoolean()) continue;
+            extra += pool.extraDice();
+            drop += pool.dropLowest();
+            maximumOnes |= pool.maximumOnes();
         }
         var matcher = java.util.regex.Pattern.compile("(?i)(\\d*)d(\\d+)").matcher(expression);
         StringBuilder formula = new StringBuilder();
@@ -4313,7 +4366,7 @@ public final class OnlineSessionServer {
                     if (optionKey.equals("effect:" + effect.path("id").asText())) source = effect;
                 if (source == null) throw new IllegalArgumentException("The selected effect is no longer active.");
             } else source = featureSource(sheet, optionKey);
-            JsonNode auto = optionKey.startsWith("effect:") ? source : catalogAutomation(optionKey,
+            JsonNode auto = optionKey.startsWith("effect:") ? storedV1(source) : v1Automation(optionKey,
                     source.path("name").asText(), source.path("automation"));
             JsonNode chosen = null;
             for (String field : List.of("rollOptions", "conditionalRollOptions"))
@@ -4323,6 +4376,34 @@ public final class OnlineSessionServer {
             bonus += chosen.path("proficiency").asInt();
             maximize |= chosen.path("maximizeDie").asBoolean();
             doubleDamage |= chosen.path("multiplier").asInt() == 2;
+        }
+        // Task R2 (carried D2-c1): the selected v2 options ({source instance key, rule ID}), read through the P4 accessor: the
+        // outgoingDamage step of each before-roll damage rule adds its Proficiency, maximizeDie and multiplier as a v1 option
+        // does. A critical-only Proficiency is counted with the manually marked critical below, not here.
+        JsonNode v2Options = context.path("v2Options");
+        if (!v2Options.isMissingNode() && (!v2Options.isArray() || v2Options.size() > 64))
+            throw new IllegalArgumentException("Invalid damage options.");
+        for (JsonNode named : v2Options) {
+            String sourceKey = named.path("source").asText(""), ruleId = named.path("rule").asText("");
+            if (sourceKey.isEmpty() || ruleId.isEmpty() || !selected.add("v2\u0000" + sourceKey + "\u0000" + ruleId))
+                throw new IllegalArgumentException("Duplicate damage option.");
+            SourceAutomation.V2 rules = batchSourceRules(sheet, sourceKey, "");
+            JsonNode step = null;
+            boolean automatic = false;
+            if (rules != null) for (SourceAutomation.Rule rule : rules.rules("roll")) {
+                JsonNode trigger = rule.node().path("trigger");
+                if (!ruleId.equals(rule.id()) || !"before".equals(trigger.path("phase").asText())
+                        || !"damage".equals(trigger.path("on").asText())) continue;
+                automatic = "automatic".equals(trigger.path("activation").asText());
+                for (JsonNode candidate : rule.steps()) if ("outgoingDamage".equals(candidate.path("type").asText())) step = candidate;
+            }
+            if (step == null) throw new IllegalArgumentException("The selected damage option is no longer available.");
+            boolean criticalMarked = damage.path("contributions").findValuesAsText("label").stream()
+                    .anyMatch(label -> label.equals("Critical hit (maximum dice)"));
+            // An automatic critical-only rule of a feature is counted by criticalProficiency below.
+            if (!step.path("critical").asBoolean() || criticalMarked && !automatic) bonus += step.path("proficiency").asInt();
+            maximize |= step.path("maximizeDie").asBoolean();
+            doubleDamage |= step.path("multiplier").asInt() == 2;
         }
         // The normal dialog permits manually marking a critical, including critical-melee proficiency.
         int criticalBonus = 0;
@@ -4507,7 +4588,7 @@ public final class OnlineSessionServer {
         ObjectNode result = uses.deepCopy();
         int max = result.path("max").asInt();
         for (JsonNode feature : sheet.path("features")) {
-            JsonNode automation = catalogAutomation("feat:" + feature.path("name").asText(),
+            JsonNode automation = v1Automation("feat:" + feature.path("name").asText(),
                     feature.path("name").asText(), feature.path("automation"));
             max = Math.max(max, automation.path("usesOverrides").path(key).asInt());
         }
@@ -4984,7 +5065,7 @@ public final class OnlineSessionServer {
             if (effect.path("sourceKey").asText().startsWith("card:")) {
                 String cardKey = effect.path("sourceKey").asText();
                 JsonNode cardSource = featureSource(sheet, cardKey);
-                JsonNode auto = catalogAutomation(cardKey, cardSource.path("name").asText(), cardSource.path("automation"));
+                JsonNode auto = v1Automation(cardKey, cardSource.path("name").asText(), cardSource.path("automation"));
                 for (JsonNode definition : auto.findValues("effect")) {
                     if (!definition.path("name").asText().equals(effect.path("name").asText())) continue;
                     ObjectNode source = MAPPER.createObjectNode().put("name", effect.path("name").asText());
@@ -5000,7 +5081,7 @@ public final class OnlineSessionServer {
                     for (Campaign.Actor actor : campaign.getActors()) {
                         if (actor.isDisabled() || store.loadSheet(campaign.getId(), actor.getId()) == null) continue;
                         for (JsonNode feature : storedSheet(actor.getId()).path("features"))
-                            if (feature.path("automation").path("partyDowntime").asBoolean()
+                            if (storedV1(feature.path("automation")).path("partyDowntime").asBoolean()
                                     && effect.path("name").asText().equals(feature.path("name").asText()))
                                 activeSource = true;
                     }
@@ -5009,7 +5090,7 @@ public final class OnlineSessionServer {
             }
             for (String field : List.of("features", "heritage")) {
                 for (JsonNode feature : sheet.path(field)) {
-                    JsonNode auto = catalogAutomation("feat:" + feature.path("name").asText(),
+                    JsonNode auto = v1Automation("feat:" + feature.path("name").asText(),
                             feature.path("name").asText(), feature.path("automation"));
                     JsonNode pool = auto.path("dicePool");
                     if (pool.isObject() && pool.path("id").asText().equals(effect.path("dicePool").asText())) {
@@ -5039,7 +5120,7 @@ public final class OnlineSessionServer {
                 if (consumables != null) for (JsonNode item : consumables.path("entries")) {
                     String sourceKey = effect.path("sourceKey").asText();
                     if (!sourceKey.isBlank() && !sourceKey.equals("item:" + item.path("name").asText())) continue;
-                    for (JsonNode action : item.path("automation").path("actions"))
+                    for (JsonNode action : storedV1(item.path("automation")).path("actions"))
                         for (JsonNode step : action.path("steps")) {
                             JsonNode definition = step.path("effect");
                             if (effect.path("name").asText().equals(definition.path("name").asText())
@@ -5092,15 +5173,45 @@ public final class OnlineSessionServer {
         return null;
     }
 
+    /**
+     * The catalog copy of a source's automation (the action-scope copy rule of {@link SourceAutomation#resolve}), or
+     * {@code fallback} when there is no compendium folder, the key is a Copycat borrowed card or the catalog does not index
+     * the name. Task R2 (P4 carried item 1): a catalog that cannot be read fails the request with a visible error instead of
+     * silently using the stored copy, which could be a stale v1 copy of a source the unreadable catalog holds as v2.
+     */
     private JsonNode catalogAutomation(String key, String name, JsonNode fallback) {
         if (key.startsWith("card:Copycat/")) return fallback;
         java.nio.file.Path directory = host.compendiumDirectory();
         if (directory == null || name.isBlank()) return fallback;
         try {
             return catalogs().automation(key, name, fallback);
-        } catch (IOException | RuntimeException ignored) {
-            return fallback;
+        } catch (IOException e) {
+            throw new IllegalArgumentException("The host's Daggerheart catalogs cannot be read, so the rules of " + name
+                    + " are unavailable: " + e.getMessage());
         }
+    }
+
+    /** The P4 accessor for an action-scope read of a source identified by its usage key and name (task R2). */
+    private SourceAutomation sourceAutomation(String key, String name, JsonNode stored) {
+        return SourceAutomation.resolve(catalogAutomation(key, name, null), stored);
+    }
+
+    /**
+     * A host read of fields only v1 sources have, through the P4 accessor (task R2): the v1 automation, or a missing node
+     * for a v2 source (whose behaviour runs through its rules and the automation batch) or a source without automation.
+     */
+    private JsonNode v1Automation(String key, String name, JsonNode stored) {
+        return v1(sourceAutomation(key, name, stored));
+    }
+
+    /** {@link #v1Automation} for a copy read directly (an effect instance, a borrowed card, a stored row). */
+    static JsonNode v1(SourceAutomation automation) {
+        return automation.isV1() ? automation.v1() : com.fasterxml.jackson.databind.node.MissingNode.getInstance();
+    }
+
+    /** {@link #v1(SourceAutomation)} of a stored copy. */
+    static JsonNode storedV1(JsonNode stored) {
+        return v1(SourceAutomation.of(stored));
     }
 
     private ObjectNode findSessionRoll(JsonNode ref) throws IOException {
@@ -5162,7 +5273,7 @@ public final class OnlineSessionServer {
                 JsonNode slayerSource = null;
                 JsonNode reward = null;
                 for (JsonNode feature : sheet.path("features")) {
-                    JsonNode auto = catalogAutomation("feat:" + feature.path("name").asText(),
+                    JsonNode auto = v1Automation("feat:" + feature.path("name").asText(),
                             feature.path("name").asText(), feature.path("automation"));
                     JsonNode candidate = auto.path("hopeReward");
                     if ("slayer-dice".equals(candidate.path("resource").asText())
@@ -5197,7 +5308,7 @@ public final class OnlineSessionServer {
                 JsonNode favorSource = null;
                 JsonNode favorReward = null;
                 for (JsonNode feature : sheet.path("features")) {
-                    JsonNode auto = catalogAutomation("feat:" + feature.path("name").asText(),
+                    JsonNode auto = v1Automation("feat:" + feature.path("name").asText(),
                             feature.path("name").asText(), feature.path("automation"));
                     JsonNode reward = auto.path("hopeReward");
                     if (reward.path("favor").asInt() > 0
@@ -5232,7 +5343,7 @@ public final class OnlineSessionServer {
                 JsonNode alternative = null;
                 JsonNode alternativeSource = null;
                 for (JsonNode feature : sheet.path("features")) {
-                    JsonNode auto = catalogAutomation("feat:" + feature.path("name").asText(),
+                    JsonNode auto = v1Automation("feat:" + feature.path("name").asText(),
                             feature.path("name").asText(), feature.path("automation"));
                     JsonNode reward = auto.path("hopeReward");
                     if (reward.path("removeFear").asInt() > 0 && List.of(roll.path("source").asText("").split(",")).contains(reward.path("roll").asText())) {
@@ -5348,9 +5459,11 @@ public final class OnlineSessionServer {
             if (!weapon.path("name").asText().equals(roll.path("weapon").asText())) continue;
             String weaponRange = weapon.path("range").asText();
             if (profile != null) {
-                JsonNode automation = catalogAutomation("weapon:" + weapon.path("name").asText(), weapon.path("name").asText(), weapon.path("automation"));
-                for (JsonNode alternate : automation.path("alternateProfiles"))
-                    if (profile.equals(alternate.path("label").asText())) weaponRange = alternate.path("range").asText(weaponRange);
+                // Task R2: alternateProfiles through the P4 accessor (v2 weaponProfile steps).
+                SourceAutomation automation = sourceAutomation("weapon:" + weapon.path("name").asText(), weapon.path("name").asText(),
+                        weapon.path("automation"));
+                for (HostWeaponRules.Profile alternate : HostWeaponRules.profiles(automation, weapon, weaponFold(sheet)))
+                    if (profile.equals(alternate.label()) && alternate.range() != null) weaponRange = alternate.range();
             }
             if (range.equalsIgnoreCase(weaponRange)) return true;
         }
@@ -5359,7 +5472,7 @@ public final class OnlineSessionServer {
                 || companion.path("stress").path("slots").asInt() <= companion.path("stress").path("on").asInt()) return false;
         boolean granted = false;
         for (JsonNode feature : sheet.path("features")) {
-            JsonNode auto = catalogAutomation("feat:" + feature.path("name").asText(), feature.path("name").asText(), feature.path("automation"));
+            JsonNode auto = v1Automation("feat:" + feature.path("name").asText(), feature.path("name").asText(), feature.path("automation"));
             if (auto.path("companion").isObject()) granted = true;
         }
         return granted && List.of(roll.path("source").asText("").split(",")).contains("companion")
@@ -5685,7 +5798,7 @@ public final class OnlineSessionServer {
 
     /** Overflowing: an Armor clear that requests more slots than are marked gains Hope instead. */
     private static void armorOverflowHope(ObjectNode sheet, int requested, int cleared, String prefix, List<String> report) {
-        int gain = sheet.path("activeArmor").path("automation").path("overflowHope").asInt();
+        int gain = storedV1(sheet.path("activeArmor").path("automation")).path("overflowHope").asInt();
         if (gain <= 0 || requested <= cleared) return;
         ObjectNode hope = requireTrack(sheet, "hope");
         int before = hope.path("on").asInt();
@@ -7846,7 +7959,7 @@ public final class OnlineSessionServer {
             Campaign.Actor roller = campaign == null ? null : campaign.actor(out.path("actorId").asText(""));
             String stored = roller == null || !client.playerId.equals(roller.getOwnerId()) ? null
                     : store.loadSheet(campaign.getId(), roller.getId());
-            if (stored != null) out.set("rollIdentity", RollIdentity.derive(hydrateSheet(roller.getId(), stored), out, CharacterSheetRules.disabledActors(campaign)));
+            if (stored != null) out.set("rollIdentity", RollIdentity.derive(hydrateSheet(roller.getId(), stored), out, CharacterSheetRules.disabledActors(campaign), campaign.getFear()));
         } catch (IOException e) {
             sendTo(client.ctx, error("Could not read the character sheet for this roll: " + e.getMessage()));
             return;
@@ -7938,7 +8051,7 @@ public final class OnlineSessionServer {
             for (String tag : tags) {
                 if (!tag.startsWith("card:Copycat/")) continue;
                 JsonNode copiedSource = featureSource(sheet, tag);
-                JsonNode automation = copiedSource.path("automation");
+                JsonNode automation = storedV1(copiedSource.path("automation"));
                 if (!automation.path("automaticRestUse").asBoolean()) continue;
                 JsonNode difficulty = automation.path("spellcastDifficulty");
                 if (!difficulty.isInt() || !automation.path("uses").isObject())
@@ -7962,11 +8075,11 @@ public final class OnlineSessionServer {
                 if (present) continue;
                 JsonNode catalogCard = catalogDomainCard(bookName);
                 if (catalogCard == null) continue;
-                if (catalogCard.path("automation").path("automaticRestUse").asBoolean())
+                if (storedV1(catalogCard.path("automation")).path("automaticRestUse").asBoolean())
                     throw new IllegalArgumentException("This spell must be in your active loadout.");
                 for (JsonNode spell : catalogCard.path("spells"))
                     if (tags.contains("card:" + spell.path("name").asText())
-                            && spell.path("automation").path("automaticRestUse").asBoolean())
+                            && storedV1(spell.path("automation")).path("automaticRestUse").asBoolean())
                         throw new IllegalArgumentException("This spell must be in your active loadout.");
             }
             for (String location : List.of("loadout", "vault")) for (JsonNode card : sheet.path(location)) {
@@ -7980,7 +8093,8 @@ public final class OnlineSessionServer {
                 for (JsonNode spell : trackedSources) {
                     String spellName = spell.path("name").asText();
                     if (!tags.contains("card:" + spellName)) continue;
-                    JsonNode automation = spell.path("automation");
+                    // v1 automaticRestUse (task L2), with its uses and spellcastDifficulty, through the P4 accessor.
+                    JsonNode automation = storedV1(spell.path("automation"));
                     if (!automation.path("automaticRestUse").asBoolean()) continue;
                     if (!"loadout".equals(location))
                         throw new IllegalArgumentException("This spell must be in your active loadout.");
@@ -8059,23 +8173,24 @@ public final class OnlineSessionServer {
      * The weapon as used by a roll: its {@code weaponProfile:} alternate statistics and an attack-linked
      * {@code damageDie:} size, accepted only when the weapon's catalog automation declares them.
      */
-    private JsonNode profiledWeapon(JsonNode weapon, List<String> tags) {
+    private JsonNode profiledWeapon(ObjectNode sheet, JsonNode weapon, List<String> tags) {
         String name = weapon.path("name").asText();
-        JsonNode automation = catalogAutomation("weapon:" + name, name, weapon.path("automation"));
+        // Task R2: alternateProfiles and the roll options' damageDie through the P4 accessor (v2 weaponProfile and outgoingDamage).
+        SourceAutomation automation = sourceAutomation("weapon:" + name, name, weapon.path("automation"));
         ObjectNode result = null;
         for (String tag : tags) {
             if (tag.startsWith("weaponProfile:")) {
-                for (JsonNode profile : automation.path("alternateProfiles"))
-                    if (tag.substring("weaponProfile:".length()).equals(profile.path("label").asText())) {
+                for (HostWeaponRules.Profile profile : HostWeaponRules.profiles(automation, weapon, weaponFold(sheet)))
+                    if (tag.substring("weaponProfile:".length()).equals(profile.label())) {
                         if (result == null) result = weapon.deepCopy();
-                        result.put("damage", profile.path("damage").asText(result.path("damage").asText()));
-                        result.put("range", profile.path("range").asText(result.path("range").asText()));
+                        if (profile.damage() != null) result.put("damage", profile.damage());
+                        if (profile.range() != null) result.put("range", profile.range());
                     }
             } else if (tag.matches("damageDie:\\d+")) {
                 String sides = tag.substring("damageDie:".length());
                 boolean declared = false;
-                for (JsonNode option : automation.path("rollOptions"))
-                    if (sides.equals(option.path("damageDie").asText())) declared = true;
+                for (String die : HostWeaponRules.declaredDamageDice(automation, name))
+                    if (sides.equals(die)) declared = true;
                 if (!declared) continue;
                 if (result == null) result = weapon.deepCopy();
                 result.put("damage", result.path("damage").asText().replaceFirst("(?i)(\\d*)d\\d+", "$1d" + sides));
@@ -8096,7 +8211,8 @@ public final class OnlineSessionServer {
             String name = item.path("name").asText();
             String prefix = "option:item:" + name + ":";
             if (name.isBlank() || tags.stream().noneMatch(tag -> tag.startsWith(prefix))) continue;
-            JsonNode automation = catalogAutomation("item:" + name, name, item.path("automation"));
+            // Task R2: v1 expendOn through the P4 accessor; a v2 item expends through its after-roll rule (task G2e).
+            JsonNode automation = v1Automation("item:" + name, name, item.path("automation"));
             for (JsonNode option : automation.path("rollOptions")) {
                 int face = option.path("expendOn").asInt(0);
                 String resource = option.path("requiresResource").asText("");
@@ -8138,6 +8254,11 @@ public final class OnlineSessionServer {
         return label.length() > 120 ? label.substring(0, 120) : label;
     }
 
+    /** The sheet's passive fold (v2 passive operations of its runnable sources), for host reads of converted weapon fields. */
+    private dmmt.online.automation.PassiveStatFold weaponFold(JsonNode sheet) {
+        return CharacterSheetRules.lifecycleFold(sheet, campaign.getFear(), CharacterSheetRules.disabledActors(campaign));
+    }
+
     private boolean applyReloading(ObjectNode sheet, ObjectNode roll) {
         List<String> tags = List.of(roll.path("source").asText("").split(","));
         String weaponName = roll.path("weapon").asText("");
@@ -8146,14 +8267,16 @@ public final class OnlineSessionServer {
         for (JsonNode candidate : sheet.path("activeWeapons"))
             if (weaponName.equals(candidate.path("name").asText())) weapon = candidate;
         if (weapon == null) return false;
-        JsonNode reloading = catalogAutomation("weapon:" + weaponName, weaponName, weapon.path("automation")).path("reloading");
-        if (!reloading.isObject()) return false;
+        // Task R2: reloading through the P4 accessor (v1 reloading, or the weapon's v2 passive reloading step).
+        HostWeaponRules.Reloading reloading = HostWeaponRules.reloading(
+                sourceAutomation("weapon:" + weaponName, weaponName, weapon.path("automation")), weapon, weaponFold(sheet));
+        if (reloading == null) return false;
         for (JsonNode effect : sheet.path("effects"))
             if (weaponName.equals(effect.path("unloadedWeapon").asText()))
                 throw new IllegalArgumentException(weaponName + " is unloaded. Mark a Stress to reload it before attacking.");
-        DiceRoller.Result check = DiceRoller.roll(reloading.path("dice").asText("1d6"), config.maxDice(), diceRandom);
-        int fail = reloading.path("fail").asInt(1);
-        String die = reloading.path("dice").asText("1d6").replaceFirst("^1d", "d");
+        DiceRoller.Result check = DiceRoller.roll(reloading.dice(), config.maxDice(), diceRandom);
+        int fail = reloading.fail();
+        String die = reloading.dice().replaceFirst("^1d", "d");
         String effectName = weaponName + ": Unloaded";
         String consequence;
         if (check.total() == fail) {

@@ -36,22 +36,30 @@ final class BoneValorRules {
 
     private record WeaponPools(List<Pool> pools, int maximized) {}
 
-    private static WeaponPools weaponPools(JsonNode request, JsonNode weapon, int proficiency, ObjectNode sheet) {
+    private static WeaponPools weaponPools(JsonNode request, JsonNode weapon, int proficiency, ObjectNode sheet,
+                                           List<HostWeaponRules.Pool> v2Pools) {
         JsonNode base = request.path("contributions").path(0);
         String expression = base.path("expression").asText().replaceFirst("^\\((.*)\\)\\*2$", "$1").toLowerCase(java.util.Locale.ROOT);
         String damage = weapon.path("damage").asText().replaceAll("\\s", "");
         var weaponDie = Pattern.compile("(?i)(\\d*)d(\\d+)").matcher(damage);
         if (proficiency < 1 || !damage.matches("(?i)^(?:\\d*d\\d+\\+)*\\d*d\\d+(?:[+-]\\d+)?$"))
             throw new IllegalArgumentException("Deathrun must use the current remaining weapon dice.");
-        JsonNode weaponPool = weapon.path("automation").path("damage");
+        // Task R2: the damage pools through the P4 accessor: v1 Automation.damage and EffectDef.damage of the stored copies, plus
+        // the v2 damageRules pools of the sheet's runnable sources (the browser's damage dialog adds both).
+        JsonNode weaponPool = OnlineSessionServer.storedV1(weapon.path("automation")).path("damage");
         boolean skipWeaponPool = weaponPool.path("proficiencyOnly").asBoolean() && weapon.path("fixedDice").asBoolean();
         int extra = skipWeaponPool ? 0 : weaponPool.path("extraDice").asInt();
         int drop = skipWeaponPool ? 0 : weaponPool.path("dropLowest").asInt();
         for (JsonNode effect : sheet.path("effects")) {
-            JsonNode pool = effect.path("damage");
+            JsonNode pool = OnlineSessionServer.storedV1(effect).path("damage");
             if (pool.path("proficiencyOnly").asBoolean() && weapon.path("fixedDice").asBoolean()) continue;
             extra += pool.path("extraDice").asInt();
             drop += pool.path("dropLowest").asInt();
+        }
+        for (HostWeaponRules.Pool pool : v2Pools) {
+            if (pool.proficiencyOnly() && weapon.path("fixedDice").asBoolean()) continue;
+            extra += pool.extraDice();
+            drop += pool.dropLowest();
         }
         // Without a drop rule, the browser attributes extra dice as separate damage contributions.
         if (drop == 0) extra = 0;
@@ -72,15 +80,25 @@ final class BoneValorRules {
     }
 
     static void validateWeaponDice(JsonNode request, JsonNode weapon, int proficiency, ObjectNode sheet) {
-        weaponPools(request, weapon, proficiency, sheet);
+        validateWeaponDice(request, weapon, proficiency, sheet, List.of());
+    }
+
+    /** {@code v2Pools}: the v2 damage pools of the sheet ({@link HostWeaponRules#v2DamagePools}, task R2). */
+    static void validateWeaponDice(JsonNode request, JsonNode weapon, int proficiency, ObjectNode sheet, List<HostWeaponRules.Pool> v2Pools) {
+        weaponPools(request, weapon, proficiency, sheet, v2Pools);
     }
 
     static ObjectNode deathrunSnapshot(ObjectNode roll, JsonNode request, JsonNode weapon, int proficiency, ObjectNode sheet) {
+        return deathrunSnapshot(roll, request, weapon, proficiency, sheet, List.of());
+    }
+
+    static ObjectNode deathrunSnapshot(ObjectNode roll, JsonNode request, JsonNode weapon, int proficiency, ObjectNode sheet,
+                                       List<HostWeaponRules.Pool> v2Pools) {
         ObjectNode snapshot = roll.deepCopy();
         ObjectNode base = (ObjectNode) snapshot.path("breakdown").path(0);
         String expression = base.path("expression").asText();
         boolean doubled = expression.matches("^\\(.*\\)\\*2$");
-        WeaponPools parsed = weaponPools(request, weapon, proficiency, sheet);
+        WeaponPools parsed = weaponPools(request, weapon, proficiency, sheet, v2Pools);
         if (parsed.maximized() < 0) return snapshot;
         Pool pool = parsed.pools().get(parsed.maximized());
         int insertion = pool.count() - 1;

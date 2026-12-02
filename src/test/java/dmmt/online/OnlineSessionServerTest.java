@@ -2120,6 +2120,8 @@ class OnlineSessionServerTest {
 
     @Test
     void automationBatchCommitsAtomicallyAndTrustsOnlyStructurallyValidRolls() throws Exception {
+        // The v2 "Rally" below is a synthetic copy; the maintained catalog's v1 Rally would win over it (task R2, catalog wins).
+        compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         Campaign.Actor actor = Campaign.Actor.builder().id("batch-hero").name("Hero").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         ObjectNode sheet = communitySheet("Seaborne");
@@ -8221,6 +8223,60 @@ class OnlineSessionServerTest {
         } finally { if (!socket.isOutputClosed()) socket.sendClose(WebSocket.NORMAL_CLOSURE, "done").join(); }
     }
 
+    /**
+     * Task R2 (carried D2-c1): the half-Proficiency weapon-damage path reads the selected v2 options ({source, rule}) through the
+     * P4 accessor, so a v2 option's Proficiency, maximized die and multiplier are accepted as a v1 option's are.
+     */
+    @Test
+    void glancingBlowAcceptsV2DamageOptionsReadThroughTheAccessor() throws Exception {
+        ObjectNode fighter = communitySheet("Seaborne");
+        JsonNode card = java.util.stream.StreamSupport.stream(
+                MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile()).path("entries").spliterator(), false)
+                .filter(item -> "glancing-blow".equals(item.path("id").asText())).findFirst().orElseThrow();
+        fighter.withArray("loadout").add(card.deepCopy());
+        fighter.withObject("/proficiency").put("on", 5);
+        fighter.withObject("/stress").put("on", 0).put("slots", 6);
+        fighter.putArray("activeWeapons").addObject().put("name", "Blade").put("slot", "Primary")
+                .put("damage", "d8+2").put("damageType", "physical");
+        ObjectNode effect = fighter.withArray("effects").addObject().put("id", "empowered").put("name", "Empowered");
+        effect.set("automation", MAPPER.readTree("""
+                {"rules":[{"id":"double","label":"Double damage","trigger":{"type":"roll","phase":"before","on":"damage","activation":"optional"},
+                  "steps":[{"type":"outgoingDamage","multiplier":2,"maximizeDie":true,"proficiency":1}]}]}"""));
+        campaign.getActors().add(Campaign.Actor.builder().id("fighter").name("Fighter").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "fighter", fighter.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket socket = connect(cookie, inbox);
+        try {
+            diceSeed(0);
+            ObjectNode message = MAPPER.createObjectNode().put("type", "roll").put("kind", "duality")
+                    .put("actorId", "fighter").put("source", "action,attack").put("weapon", "Blade")
+                    .put("difficulty", 99).put("expression", "2d12").put("toId", "dm");
+            socket.sendText(message.toString(), true).join();
+            JsonNode attack = inbox.next("roll");
+            ObjectNode request = MAPPER.createObjectNode().put("actorId", "fighter").put("key", "card:Glancing Blow")
+                    .put("actionId", "use");
+            request.putObject("roll").put("id", attack.path("id").asLong()).put("ts", attack.path("ts").asLong());
+            ObjectNode damage = request.putObject("damage").put("expression", "(3d8+8+2)*2");
+            ObjectNode context = damage.putObject("weaponDamage").put("proficiency", 3)
+                    .put("proficiencyBonus", 1).put("multiplier", 2).put("maximizeDie", 0);
+            context.putArray("options");
+            var contributions = damage.putArray("contributions");
+            contributions.addObject().put("label", "Blade damage (Proficiency 4)").put("expression", "(3d8+8)*2");
+            contributions.addObject().put("label", "Blade damage bonus").put("expression", "(2)*2");
+            // Without the v2 option named, the multiplier, maximized die and extra Proficiency are refused as before.
+            assertEquals(400, featureHttp(cookie, request).statusCode());
+            context.putArray("v2Options").addObject().put("source", "effect:missing").put("rule", "double");
+            assertEquals(400, featureHttp(cookie, request).statusCode());
+            ((ObjectNode) context.path("v2Options").get(0)).put("source", "effect:empowered");
+            var response = featureHttp(cookie, request);
+            assertEquals(200, response.statusCode(), response.body());
+            JsonNode rolled = inbox.next("roll");
+            assertEquals("(3d8+8+2)*2", rolled.path("expression").asText());
+            assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "fighter")).path("stress").path("on").asInt());
+        } finally { socket.sendClose(WebSocket.NORMAL_CLOSURE, "done").join(); }
+    }
+
     @Test
     void notGoodEnoughRerollsOnlyEligibleDamageDiceAndPersistsTheUpdatedRoll() throws Exception {
         ObjectNode fighter = communitySheet("Seaborne");
@@ -9105,6 +9161,8 @@ class OnlineSessionServerTest {
     /** v2: the roll and the layer change commit together; the aura (an effect that lasts while the pool is above 0) ends with the last layer. */
     @Test
     void layerRollOfV2CommitsTheRollAndTheLayerChangeAndTheAuraEndsWithItsLastLayer() throws Exception {
+        // The converted copy stands in for the catalog's after task R3; until then the catalog's v1 copy would win (task R2).
+        compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         Campaign.Actor actor = Campaign.Actor.builder().id("aura-v2").name("Alice").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         JsonNode converted = MAPPER.readTree(G3D_FIXTURE.toFile()).path("confusing-aura");
@@ -9164,6 +9222,8 @@ class OnlineSessionServerTest {
     @Test
     void batchesOfTheV2RuntimeApplyOnTheHostAsTheRuntimeStagedThem() throws Exception {
         JsonNode scenarios = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/g3d-batches.json").toFile());
+        // The converted copies stand in for the catalog's after task R3; until then the catalog's v1 copies would win (task R2).
+        compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         String cookie = cookie();
         int n = 0;
         for (JsonNode raw : scenarios) {
@@ -9201,6 +9261,8 @@ class OnlineSessionServerTest {
     /** v2: the unit is used up, and the portion pool refilled, in the same batch that pays the last portion. */
     @Test
     void portionsOfV2RefillThePoolAndUseUpTheJarInOneBatchOnlyWhenThePoolIsEmpty() throws Exception {
+        // The converted copy stands in for the catalog's after task R3; until then the catalog's v1 copy would win (task R2).
+        compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         Campaign.Actor actor = Campaign.Actor.builder().id("jam-v2").name("Alice").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         JsonNode converted = MAPPER.readTree(G3D_FIXTURE.toFile()).path("boomberry-jam");

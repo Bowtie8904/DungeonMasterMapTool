@@ -290,6 +290,59 @@ public final class PassiveStatFold {
         return keys;
     }
 
+    // ---- passive operations other than stats (task R2) ----
+
+    /**
+     * One passive operation of a step type other than a stat ({@code damageRules}, {@code weaponProfile}, {@code reloading}),
+     * as {@code collectPassive} in runtime.ts emits it: the step's fields with every value evaluated in the source's scope
+     * ({@code type} kept). {@code source} is the source instance key and {@code path} the step's JSON Pointer.
+     */
+    public record PassiveOperation(String source, String name, String kind, String path, ObjectNode operation) { }
+
+    /**
+     * Task R2: the passive operations of {@code stepType} of the runnable v2 sources that {@code sources} accepts (by instance
+     * key and kind), in sheet and rule order, as {@code collectPassive} runs every passive rule: a rule whose condition is false
+     * emits nothing, steps inside {@code branch}, {@code forEach} and {@code let} run as in the stat fold, and a rule that
+     * fails (an evaluation error, a step that cannot run passively) emits nothing, as the browser drops it.
+     */
+    public List<PassiveOperation> passiveOperations(String stepType, java.util.function.BiPredicate<String, String> sources) {
+        List<PassiveOperation> out = new ArrayList<>();
+        for (Source source : prepare().ordered) {
+            if (!sources.test(source.key(), source.kind())) continue;
+            for (SourceAutomation.Rule rule : source.v2().rules("passive")) {
+                Exec exec = new Exec(source);
+                exec.collecting = stepType;
+                try {
+                    Frame frame = exec.frame();
+                    JsonNode condition = rule.condition();
+                    if (condition != null && !exec.bool(frame, condition, rule.path() + "/condition")) continue;
+                    exec.steps(frame, rule.steps(), rule.path() + "/steps", Set.of());
+                } catch (Failure | EvaluationException failed) {
+                    continue;
+                }
+                for (Map.Entry<String, ObjectNode> operation : exec.collected)
+                    out.add(new PassiveOperation(source.key(), source.name(), source.kind(), operation.getKey(), operation.getValue()));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Task R2: throws {@link IllegalArgumentException} with the browser's problem text when the v2 automation object
+     * {@code automation} (from this fold's sheet) is not a runnable source: no instance ID yet, invalid automation or saved
+     * state, or a replacement weapon carried on an effect.
+     */
+    public void requireRunnable(JsonNode automation, String name) {
+        if (prepare().byAutomation.containsKey(automation)) return;
+        throw new IllegalArgumentException((name == null || name.isBlank() ? "A v2 source" : name) + ": " + unrunnable(automation));
+    }
+
+    /** The runnable source instance key of the v2 automation object {@code automation} of this fold's sheet, or null. */
+    public String sourceKey(JsonNode automation) {
+        Source source = prepare().byAutomation.get(automation);
+        return source == null ? null : source.key();
+    }
+
     private record Definition(Source source, String id) { }
 
     private static String pool(String key) {
@@ -932,6 +985,9 @@ public final class PassiveStatFold {
     private final class Exec {
         final Source source;
         final List<Operation> operations = new ArrayList<>();
+        /** Task R2: a passive step type other than a stat to collect ({@link #passiveOperations}), by step path; else null. */
+        String collecting;
+        final List<Map.Entry<String, ObjectNode>> collected = new ArrayList<>();
         private int executed;
         /** Resources being computed, shared with the Execs of pool owners this one reads (TypeScript's one {@code computing} set). */
         private final Set<String> computing;
@@ -1017,6 +1073,14 @@ public final class PassiveStatFold {
 
         private Object step(Frame frame, JsonNode step, String path, Set<String> wanted) {
             String type = step.get("type").textValue();
+            if (type.equals(collecting)) {
+                ObjectNode operation = JsonNodeFactory.instance.objectNode();
+                for (String field : Js.keys(step))
+                    operation.set(field, field.equals("type") ? step.get(field)
+                            : HostValues.toJson(value(frame, step.get(field), path + "/" + field)));
+                collected.add(Map.entry(path, operation));
+                return null;
+            }
             switch (type) {
                 case "resource", "bindPool", "counter", "state" -> {
                     if (frame.depth != 1) throw fail(path, "declaration", "Declarations belong directly in an unconditional passive rule");

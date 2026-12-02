@@ -135,10 +135,10 @@ final class HostCatalog {
         }
 
         /**
-         * Indexes every {@code automation} object by its owner's name, v2 sources included. A v2 block has no v1
-         * fields, so the host's v1 reads find nothing in it; indexing it still matters because lookups fall back to
-         * the sheet's stored copy when a name is missing, and a source migrated to v2 must not revive that stale v1
-         * copy. R replaces these reads with the v1/v2 accessor.
+         * Indexes every {@code automation} object by its owner's name, v2 sources included (mixed loading, task R2):
+         * host reads resolve the catalog copy through {@code SourceAutomation.resolve}, so a source migrated to v2 in the
+         * catalog wins over a stale v1 copy stored on a sheet, and lookups fall back to the stored copy only for a name
+         * the catalog does not index.
          */
         private void indexAutomation(JsonNode node) {
             if (node == null) return;
@@ -180,7 +180,15 @@ final class HostCatalog {
             CatalogSheets.refresh(sheet, files, previous);
         }
 
-        JsonNode automation(String key, String name, JsonNode fallback) {
+        /**
+         * The catalog copy of a source's automation by its usage key and name (the action-scope read of
+         * {@code SourceAutomation.resolve}), or {@code fallback} when no catalog indexes the name. Task R2 (P4 carried
+         * item 1): a catalog file that cannot be read fails the lookup instead of silently falling back to the stored
+         * copy, since the unreadable file may hold a newer (v2) copy of the source.
+         *
+         * @throws IOException naming the unreadable catalog file
+         */
+        JsonNode automation(String key, String name, JsonNode fallback) throws IOException {
             if (key.startsWith("card:Copycat/") || name.isBlank()) return fallback;
             String preferred = key.startsWith("card:") ? "domain-cards.json"
                     : key.startsWith("item:") ? "items.json"
@@ -190,7 +198,7 @@ final class HostCatalog {
             if (ordered.remove(preferred)) ordered.addFirst(preferred);
             for (String category : ordered) {
                 Document document = documents.get(category);
-                if (document.error != null) return fallback;
+                document.readable();
                 if (key.startsWith("card:") && key.contains("/") && category.equals(preferred)) {
                     JsonNode spell = document.spells.get(key.substring(5));
                     if (spell != null) return spell.deepCopy();
@@ -205,8 +213,10 @@ final class HostCatalog {
             for (Document document : documents.values()) document.readable();
         }
 
-        JsonNode automation(String name) {
+        /** The first catalog copy of {@code name} in file order; fails when a catalog file cannot be read. */
+        JsonNode automation(String name) throws IOException {
             for (Document document : documents.values()) {
+                document.readable();
                 JsonNode automation = document.automation.get(name);
                 if (automation != null) return automation.deepCopy();
             }
