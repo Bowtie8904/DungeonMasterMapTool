@@ -577,6 +577,29 @@ variant naming the blocked weapon, read by the attack blocker), and no catalog e
 (apply an effect when the step's resource is undeclared): it needs an expression that tells whether a pool is defined
 (proposed: `hasPool("id")` in `evaluate.ts`, the host evaluator and the conformance fixtures).
 
+### Ended effects, effect toggles and Fear (G3e)
+
+These v1 fields convert onto existing steps; the host commit is the G1 batch (`removeEffect`, `applyEffect` and `changeFear`
+operations), so the host has no code of its own for them.
+
+| v1 field | v2 |
+|---|---|
+| `endEffect` on a sheet action, an effect's action or a roll option | a `removeEffect` of the effect's key (its name) after the rule's steps, as v1's `runAction`; an option's removal commits with the roll's other options after the send. On a host-run action (`hostOwned`, `chatBenefits`) it comes first, as v1's host removes it before applying the steps. DM-managed effects stay. A roll trigger's `endEffect` is G2b's. Rejected beside `check` (v1 never reaches it). The row of an option v1 shows as active (`RollOption.effect`) does not end it, as v1 skips the active selection. |
+| `toggleEffect` on a sheet action | a leading `branch hasEffect(<key>)`: `removeEffect` when active, else `applyEffect` (stacking `replaceKey`, as v1's `addEffect`); the cost is paid either way. |
+| `giveFear: 1` / `removeFear: 1` on a roll trigger | `changeFear gain 1` / `require gm.fear >= 1` ("There is no GM Fear to remove.") then `changeFear clear 1`, committed with the rest of the trigger's batch against the campaign's Fear (the host compares `before`). Any other amount, both fields together, and the fields on a sheet action or option (v1 ignores them) are rejected. |
+| `bloodAutomation` | nothing: v1's flag only made the client ask the host for its Blood capability; every v2 run is a host batch, which an older host refuses with its own "update the host" error. |
+
+**Differences from v1.** A removal of an effect that already ended is a no-op (v1's host rejected an option roll whose prepared
+effect had ended). A DM-managed effect of a toggled name makes v1 add a second effect and v2 end nothing (`hasEffect` sees it).
+Fear removal is shown unavailable while there is no Fear (v1 failed on the click). The report lines are the generic ones
+("gained 1 Fear", "cleared 1 Fear", "ended X", "gained X").
+
+**Not delivered: `ActionDef.target`.** The browser has no snapshots of other characters, so `selectTargets` offers nobody
+(see "Remaining gaps and backlog owners"), and `party` / `allActors` target everyone without a prompt, which `selectTargets` cannot
+express (it always asks). Proposed reusable extension: a host-resolved target set for an action (`party`, `allActors`, or one
+chosen ally from the identities the sheet already has) applied by the host batch, plus a `selectTargets` mode that offers
+identities without snapshots; K's host-linked actor data is the snapshot half.
+
 ### Chat follow-ups, extra Duality dice and option dice (G2e)
 
 **`Rule.followUp`.** An action or after-roll rule with a chat report may name another action rule of the same source that is

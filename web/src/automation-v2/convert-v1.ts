@@ -1217,7 +1217,7 @@ class SourceConverter {
   /** The option input of an active-effect variant: the contribution fields only (see `optionEffect`). */
   private activeVariant(input: LegacyObject): LegacyObject {
     const variant = { ...input };
-    for (const field of ['cost', 'consumeItem', 'steps', 'effect', 'requiresZeroHope', 'minimumHope', 'defaultOn'])
+    for (const field of ['cost', 'consumeItem', 'steps', 'effect', 'requiresZeroHope', 'minimumHope', 'defaultOn', 'endEffect'])
       delete variant[field];
     // v1 skips the source's uses for an active selection too.
     variant.usesSource = false;
@@ -1227,7 +1227,9 @@ class SourceConverter {
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger', active?: { name: string }): Rule {
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
       'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage', 'check',
-      'shiftStance', 'refocus', 'hostOwned', 'hostRollAction', 'deferSourceUse', 'followUpAction', 'chatDamage', 'portions', 'layerRoll', 'selectedAmount']
+      'shiftStance', 'refocus', 'hostOwned', 'hostRollAction', 'deferSourceUse', 'followUpAction', 'chatDamage', 'portions', 'layerRoll', 'selectedAmount',
+      // Task G3e: the sheet action's own effect end, effect toggle and the Blood host-capability flag.
+      'endEffect', 'toggleEffect', 'bloodAutomation']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -1235,7 +1237,7 @@ class SourceConverter {
         'timing', 'chatOnly', 'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'magicOnly',
         'proficiency', 'damageDie', 'multiplier', 'magicDamage', 'maximizeDie', 'secondaryWeaponDie', 'hopeDice',
         'linkedDamageTrait', 'linkedDamageMultiplier', 'allResourceDice', 'combo', 'resourceRoll', 'sendRoll', 'check',
-        'keepItem', 'effect', 'matchingDice', 'requiresRollOutcome', 'hostOwned', 'expendOn', 'extraHopeDie', 'damage',
+        'keepItem', 'effect', 'matchingDice', 'requiresRollOutcome', 'hostOwned', 'expendOn', 'extraHopeDie', 'damage', 'endEffect',
         // Task G3a: read by the enclosing effect's lifecycle (`ends[].unlessOption`); the option itself is unchanged.
         ...this.effectContext ? ['preserveEffect'] : []]
         : ['timing', 'chatOnly', 'magicOnly', 'hopeDice', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
@@ -1244,7 +1246,9 @@ class SourceConverter {
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain',
           'reroll', 'advantage', 'disadvantage', 'swapDuality', 'rerollDualityDie', 'dualityDieBonus', 'containsDie', 'weaponDamage', 'banishDifficulty',
           'exclusiveRollGroup', 'repeatable', 'spendHopeAmount', 'choices', 'tokenGain', 'endEffect', 'keepItem',
-          'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'check', 'advanceEffect', 'followUpAction', 'chatDamage'];
+          'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'check', 'advanceEffect', 'followUpAction', 'chatDamage',
+          // Task G3e: Fear a trigger gives or removes and the Blood host-capability flag.
+          'giveFear', 'removeFear', 'bloodAutomation'];
     // A host-owned action's sendRoll is rolled by v1's host instead of the sheet (task G2c, `hostSendRoll`).
     const hostSent = kind === 'action' && isObject(value) && value.hostOwned === true && value.actionRoll === undefined;
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
@@ -1694,6 +1698,19 @@ class SourceConverter {
     }
     let actionSteps = input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`, selectedAmount);
     if (effectOption) actionSteps = [...actionSteps, effectOption.step];
+    // v1's sheet runs endEffect after the steps (every effect of the name that is not DM-managed ends); its host removes it before
+    // the steps (a roll trigger's too, `triggerInputs`), which is the order of a host-run action.
+    const ended = kind === 'trigger' || input.endEffect === undefined ? undefined
+      : { type: 'removeEffect' as const, key: text(input.endEffect, `${path}/endEffect`) };
+    if (ended && input.check !== undefined)
+      reject(`${path}/endEffect`, 'v1-ambiguous', 'v1 resolves a check before it reaches endEffect and never ends the effect; remove endEffect');
+    if (ended && kind === 'action' && this.hostRun) actionSteps = [ended, ...actionSteps];
+    // v1's runAction toggles right after paying the cost: an active non-DM-managed effect of the name ends, otherwise it starts.
+    if (kind === 'action' && input.toggleEffect !== undefined) {
+      const toggled = this.effect(input.toggleEffect, `${path}/toggleEffect`);
+      actionSteps = [{ type: 'branch', condition: formula(`hasEffect(${JSON.stringify(toggled.key)})`),
+        then: [{ type: 'removeEffect', key: toggled.key }], else: [{ type: 'applyEffect', effect: toggled }] }, ...actionSteps];
+    }
     if (kind === 'trigger' && input.advanceEffect !== undefined) rule.steps.push(...this.advanceEffect(input, path));
     if (input.check !== undefined) {
       if (kind === 'option') this.checkSpec(input.check, `${path}/check`);
@@ -1703,6 +1720,9 @@ class SourceConverter {
       rule.steps.push(this.table(input.table, `${path}/table`, actionSteps, selectedAmount));
     else if (chosen) rule.steps.push(...chosen.effects(actionSteps));
     else rule.steps.push(...actionSteps);
+    if (ended && !(kind === 'action' && this.hostRun)) rule.steps.push(ended);
+    if (kind === 'trigger') this.triggerFear(input, path, rule);
+    if (input.bloodAutomation !== undefined) flag(input.bloodAutomation, `${path}/bloodAutomation`);
     if (report) rule.steps.push({ type: 'report', text: text(report.text, `${path}/report/text`, true),
       values: { amount: formula('max(0, results.reportAmount)') } });
     // v1 sends the reroll from the chat card once the host has paid for the trigger.
@@ -2508,6 +2528,29 @@ class SourceConverter {
         ...healed ?? [],
       ],
     };
+  }
+
+  /**
+   * v1 `giveFear` / `removeFear` of a roll trigger (task G3e): the host moves the GM's Fear by 1 together with the trigger's
+   * other effects and refuses a removal while there is none ("There is no GM Fear to remove."). The Fear change is a
+   * `changeFear` step, committed in the host batch with the rest of the run (the host checks its `before` value against the
+   * campaign's Fear); the refusal is a `require` that fails the run before anything commits. v1's sheet actions read neither
+   * field (their host path does, but no sheet action reaches it), so only triggers convert.
+   */
+  private triggerFear(input: LegacyObject, path: string, rule: Rule): void {
+    const amount = (field: 'giveFear' | 'removeFear'): number => {
+      if (input[field] === undefined) return 0;
+      const value = numeric(input[field], `${path}/${field}`);
+      if (value !== 0 && value !== 1) reject(`${path}/${field}`, 'v1-bounds', `${field} must be 0 or 1; the host refuses any other amount`);
+      return value;
+    };
+    const give = amount('giveFear'), remove = amount('removeFear');
+    if (give && remove)
+      reject(`${path}/removeFear`, 'v1-ambiguous', 'v1 nets giveFear and removeFear; keep one of them');
+    if (remove) rule.steps.push(
+      { type: 'require', when: formula('gm.fear >= 1'), unavailable: 'There is no GM Fear to remove.' },
+      { type: 'changeFear', operation: 'clear', amount: 1 });
+    if (give) rule.steps.push({ type: 'changeFear', operation: 'gain', amount: 1 });
   }
 
   /**
