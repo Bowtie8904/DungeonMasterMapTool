@@ -221,6 +221,8 @@ export interface FeatureSheetState {
   effects?: CharacterSheet['effects'];
   usage?: CharacterSheet['usage'];
   resources?: CharacterSheet['resources'];
+  /** v2 sources' saved state (their use counters among it), host-authoritative like `usage`. */
+  automationState?: CharacterSheet['automationState'];
 }
 
 export function applyFeatureState(c: CharacterSheet, update: FeatureSheetState): boolean {
@@ -242,6 +244,7 @@ export function applyFeatureState(c: CharacterSheet, update: FeatureSheetState):
   if (update.effects) c.effects = structuredClone(update.effects);
   if (update.usage) c.usage = structuredClone(update.usage);
   if (update.resources) c.resources = structuredClone(update.resources);
+  if (update.automationState) c.automationState = structuredClone(update.automationState);
   return true;
 }
 
@@ -558,7 +561,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
               applyInventory(c, e.sheet);
               applyFeatureState(c, { actorId, featureRevision: (e.sheet as { featureRevision?: number }).featureRevision ?? 0,
                 hp: e.sheet.hp, stress: e.sheet.stress, hope: e.sheet.hope, scars: e.sheet.scars, armorTrack: e.sheet.armorTrack,
-                effects: e.sheet.effects, usage: e.sheet.usage, resources: e.sheet.resources,
+                effects: e.sheet.effects, usage: e.sheet.usage, resources: e.sheet.resources, automationState: e.sheet.automationState,
                 permanentHp: e.sheet.permanentHp, longRestRevision: e.sheet.longRestRevision, spectralBlocked: e.sheet.spectralBlocked, deathNarrative: e.sheet.deathNarrative, pendingDeathRoll: e.sheet.pendingDeathRoll ?? null });
               document.dispatchEvent(new CustomEvent('dmmt-inventory-refreshed', { detail: actorId }));
             }

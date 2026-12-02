@@ -631,6 +631,48 @@ function seededRecord(instance: SourceInstance, slots: Slots, base: SourceState 
   return base || added ? ordered(record) : undefined;
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Period resets
+
+/** A moment at which limited uses refresh: a short or long rest, the DM's scene end or a new session. */
+export type ResetEvent = 'shortRest' | 'longRest' | 'scene' | 'session';
+
+/**
+ * The reset periods `event` refreshes, as v1 refreshes `usage`: a rest refreshes `rest`, `shortRest` and `scene` limits and a
+ * long rest also `longRest` ones (`applyRest`); a scene end refreshes `scene` limits and a new session `scene` and `session`
+ * ones (the host's `resetPeriod`).
+ */
+export function resetPeriods(event: ResetEvent): ReadonlySet<Reset> {
+  switch (event) {
+    case 'shortRest': return new Set<Reset>(['rest', 'shortRest', 'scene']);
+    case 'longRest': return new Set<Reset>(['rest', 'shortRest', 'longRest', 'scene']);
+    case 'scene': return new Set<Reset>(['scene']);
+    case 'session': return new Set<Reset>(['scene', 'session']);
+  }
+}
+
+/**
+ * Refreshes every saved v2 counter whose reset period is in `periods`, driven by the `per` each counter records: the counter
+ * is removed, as v1 removes its `usage` entry, so the source reads it as unused. Legacy mirror records are left to the
+ * following `syncAutomationState`, which rebuilds them from `usage`. Invalid or newer saved state is left unchanged. Returns
+ * the number of counters refreshed.
+ */
+export function resetAutomationCounters(c: Pick<CharacterSheet, 'automationState'>, periods: ReadonlySet<Reset>): number {
+  const state = readAutomationState(c);
+  if (!state) return 0;
+  let refreshed = 0;
+  for (const record of Object.values(state.sources)) {
+    if (record.legacy || !record.counters) continue;
+    for (const [id, counter] of Object.entries(record.counters)) {
+      if (!periods.has(counter.per)) continue;
+      delete record.counters[id];
+      if (counter.used > 0) refreshed++;
+    }
+    if (!Object.keys(record.counters).length) delete record.counters;
+  }
+  return refreshed;
+}
+
 /** A v2 source whose saved `resources` value cannot be used. */
 export interface MigrationProblem { source: string; name: string; message: string }
 

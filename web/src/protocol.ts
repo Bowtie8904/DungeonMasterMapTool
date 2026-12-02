@@ -352,6 +352,7 @@ export interface FeatureSheetMessage {
   effects?: import('./daggerheart/engine').ActiveEffect[];
   usage?: import('./daggerheart/data').CharacterSheet['usage'];
   resources?: Record<string, number>;
+  automationState?: import('./daggerheart/data').CharacterSheet['automationState'];
 }
 
 export interface Countdown {

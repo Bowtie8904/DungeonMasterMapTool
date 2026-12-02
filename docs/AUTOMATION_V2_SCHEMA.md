@@ -373,9 +373,9 @@ their captured types/values as the effect's `params`; the effect's own actor con
 |---|---|
 | `resource {id, label, initial, max?}` | Declare a numeric local pool with minimum zero. |
 | `resource {pool?}` / `bindPool {id, pool, access}` | Share the resource as the character pool `pool` (its value is the character's, stored in the sheet's `resources` map), or bind a shared pool under the local resource ID `id` with `access` `read` or `write`. See [Shared and cross-source pools](#shared-and-cross-source-pools). |
-| `resource {reset?, loss?, group?, groupMax?, cardOnly?, while?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. `while` (a shared pool only) holds the pool at 0 while it is false ([effect lifecycle](#effect-lifecycle-g3a)). |
+| `resource {reset?, loss?, group?, groupMax?, cardOnly?, while?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. Rests apply `reset` and `loss` by v1's `resetOn`/`longRestLoss` rules (see "Period resets" under [Persisted automation state](#persisted-automation-state)). `while` (a shared pool only) holds the pool at 0 while it is false ([effect lifecycle](#effect-lifecycle-g3a)). |
 | `counterMax {source, counter, max}` | Task G3h: while this source is active, the counter `counter` of the source whose usage key is `source` (`feat:`, `card:`, `weapon:`, `armor:` or `item:` and the name) allows at least `max` (a literal 1-1000000) uses. A host-read marker, directly in an unconditional passive rule (code `context`). See [Reusable G3 extensions](#reusable-g3-extensions-g3h). |
-| `counter {id, max, per}` / `use {counter, deferred?}` | Declare and consume a shared use limit. A `deferred: true` use (task G2c, v1 `deferSourceUse`) fails the run with `exhausted` when no use is left, which blocks the row like any use, but consumes nothing and emits no operation: a later rule of the source consumes it. `per` is `rest`, `shortRest`, `longRest`, `scene` or `session`. A long rest satisfies short-rest/rest limits; scene limits also reset on rests/new sessions; session limits only on new sessions. Reconnects reset nothing. |
+| `counter {id, max, per}` / `use {counter, deferred?}` | Declare and consume a shared use limit. A `deferred: true` use (task G2c, v1 `deferSourceUse`) fails the run with `exhausted` when no use is left, which blocks the row like any use, but consumes nothing and emits no operation: a later rule of the source consumes it. `per` is `rest`, `shortRest`, `longRest`, `scene` or `session`. A long rest satisfies short-rest/rest limits; scene limits also reset on rests/new sessions; session limits only on new sessions. Reconnects reset nothing. Where each reset runs: [Persisted automation state](#persisted-automation-state), "Period resets". |
 | `state {id, valueType, initial?, reset?, max?, optional?}` / `setState {state, value}` or `setState {state, clear: true}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). An `optional: true` state (task N2 for numbers; task I3 adds `string` and `enum` states) may hold no value: `initial` is then optional, the state reads as an optional value of its type (`present`, `coalesce`), `setState` stores a plain value and `clear: true` (optional states only) removes the saved value. `initial` is required otherwise. A `boolean` or array state cannot be optional (JSON Schema). See [Effect groups and element choice (I3)](#effect-groups-and-element-choice-i3). |
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
 | `grant {stat, amount, lifetime, record?}` | Capacity/stat grant. `lifetime: "source"` is passive and reversed on removal; `"permanent"` is an explicit non-passive grant. A permanent HP/Stress slot grant with a `record` (an effect handle of a `permanent` effect the run applied) is a host batch operation (task I5, see [Special card actions and permanent effects (I5)](#special-card-actions-and-permanent-effects-i5)); without one it declares intent only and the host refuses it. |
@@ -1709,8 +1709,35 @@ legacy shape fills `entities`. Remove a legacy field only after its owner reads 
 migration/compatibility tests cover the removal.
 
 The browser treats `automationState` as host-authoritative when merging save conflicts. Host partial
-feature-state messages do not carry it; the mirror catches up on the next browser normalize or save.
-The host stores it as part of the opaque sheet JSON; there is no Online Play or DM Link wire change.
+feature-state messages (`sheetFeature`) carry it beside `usage` and `resources`, and the browser applies it
+like them (`applyFeatureState`). The host otherwise stores it as part of the opaque sheet JSON.
+
+**Period resets.** Saved counters reset at exactly the moments v1 `usage` resets, driven only by the `per`
+each counter records (written from its declaration when a `use` spends it), never by a source's name:
+
+| Event | Where | Periods refreshed |
+|---|---|---|
+| short rest | browser `applyRest(c, "short")` | `rest`, `shortRest`, `scene` |
+| long rest | browser `applyRest(c, "long")` | `rest`, `shortRest`, `longRest`, `scene` |
+| scene end (DM) | host `OnlineSessionServer.endScene` | `scene` |
+| new session (DM) | host `OnlineSessionServer.newSession` | `scene`, `session` |
+| v1 `refreshUses` action | browser `runAction` | `shortRest`, `rest` (and `longRest` for `"long"`) |
+
+A refreshed counter is removed from its record (`resetAutomationCounters` in automation-state.ts, host
+`SavedAutomationState.resetCounters`), as v1 removes the `usage` entry, so a counter spent before this rule
+existed recovers at its next reset. Legacy mirror records are rebuilt from `usage` (the host refreshes them
+too); invalid or newer saved state is left unchanged. The host counts refreshed v2 counters in the scene/session
+chat report and sends the refreshed state in the `sheetFeature` message.
+
+On a rest, v2 `resource` declarations follow v1's rest rules for `resetOn` and `longRestLoss`
+(`periodResourceResets` in runtime.ts, applied by `applyPeriodResourceResets` in dispatch.ts): on a long rest
+each active source's resource with a `loss` first loses it (floored at 0), then every resource whose
+`reset.per` is among the rest's periods is set to `reset.to`, else its initial value, at least 0 and at most
+its maximum. Local resources of every source are reset (v1 also resets vaulted cards' resources); a shared
+pool is reset once per key by its defining active source, else by the last inactive source sharing it. A
+value that cannot be evaluated is left unchanged. The host's scene end and new session do not reset v2
+resources: v1 has no scene-reset resources, and v1's session resources (`ResourceDef.session`,
+`sessionReset`) do not convert, so a converted resource's `reset.per` is always a rest period.
 
 ### Shared and cross-source pools
 

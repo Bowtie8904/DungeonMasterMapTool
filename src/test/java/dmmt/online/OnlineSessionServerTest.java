@@ -9687,6 +9687,63 @@ class OnlineSessionServerTest {
     }
 
     @Test
+    void sceneEndAndNewSessionRefreshV2UseCountersByTheirRecordedPeriodLikeUsage() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("actor").name("Alice").ownerId(playerId()).build());
+        // A v2 source's counters of every period, beside the v1 usage of the same periods; v1 and v2 must refresh alike.
+        store.saveSheet(campaign.getId(), "actor", """
+                {"featureRevision":0,"usage":{"feat:A":{"used":1,"per":"scene"},"feat:B":{"used":1,"per":"session"},
+                "feat:C":{"used":1,"per":"rest"}},
+                "automationState":{"version":1,"sources":{
+                "feat-1":{"source":{"kind":"feature","name":"Luckbender"},"counters":{
+                  "source":{"used":1,"per":"session"},"action-a":{"used":1,"per":"scene"},"action-b":{"used":2,"per":"rest"},
+                  "action-c":{"used":1,"per":"shortRest"},"action-d":{"used":1,"per":"longRest"}}},
+                "feat-2":{"source":{"kind":"feature","name":"Heartsteel"},"counters":{"source":{"used":1,"per":"scene"}}}}}}
+                """);
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie(), inbox);
+        try {
+            inbox.next("hello");
+            assertNull(server.endScene());
+            JsonNode state = inbox.next("sheetFeature");
+            // The browser receives the refreshed counters with the usage.
+            JsonNode counters = state.path("automationState").path("sources").path("feat-1").path("counters");
+            assertFalse(counters.has("action-a"));
+            assertTrue(counters.has("source"));
+            assertFalse(state.path("automationState").path("sources").path("feat-2").has("counters"));
+            assertTrue(inbox.next("chat").path("text").asText().contains("3 uses refreshed"));
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "actor"));
+            counters = saved.path("automationState").path("sources").path("feat-1").path("counters");
+            assertEquals(List.of("action-b", "action-c", "action-d", "source"), dmmt.online.automation.Js.keys(counters).stream().sorted().toList());
+            assertFalse(saved.path("usage").has("feat:A"));
+            assertTrue(saved.path("usage").has("feat:B"));
+
+            assertNull(server.newSession());
+            saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "actor"));
+            counters = saved.path("automationState").path("sources").path("feat-1").path("counters");
+            assertEquals(List.of("action-b", "action-c", "action-d"), dmmt.online.automation.Js.keys(counters).stream().sorted().toList());
+            assertEquals(2, counters.path("action-b").path("used").asInt());
+            assertFalse(saved.path("usage").has("feat:B"));
+            assertTrue(saved.path("usage").has("feat:C"));
+            assertTrue(dmmt.online.automation.SavedAutomationState.valid(saved.path("automationState")));
+        } finally {
+            ws.abort();
+        }
+    }
+
+    @Test
+    void sceneEndLeavesInvalidSavedAutomationStateUnchanged() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("actor").name("Alice").ownerId(playerId()).build());
+        String invalid = "{\"version\":2,\"sources\":{\"feat-1\":{\"source\":{\"kind\":\"feature\",\"name\":\"X\"},"
+                + "\"counters\":{\"source\":{\"used\":1,\"per\":\"scene\"}}}}}";
+        store.saveSheet(campaign.getId(), "actor", "{\"featureRevision\":0,\"usage\":{\"feat:A\":{\"used\":1,\"per\":\"scene\"}},"
+                + "\"automationState\":" + invalid + "}");
+        assertNull(server.endScene());
+        JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "actor"));
+        assertEquals(MAPPER.readTree(invalid), saved.path("automationState"));
+        assertFalse(saved.path("usage").has("feat:A"));
+    }
+
+    @Test
     void chargeReactionsRollFixedDamageOnceForBothAncestries() throws Exception {
         JsonNode ancestries = MAPPER.readTree(catalogs.resolve("ancestries.json").toFile()).path("entries");
         String cookie = cookie();

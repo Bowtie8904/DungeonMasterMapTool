@@ -9,7 +9,7 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, die
   evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
   Optional, optionalGold, optionalTrack, toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
-import { CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type NumberValue, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
+import { CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
 import { CLAIM_STEPS, eventScope, isClaimSourceTarget, MAX_EXPANDED_STEPS, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL } from './validate';
 
@@ -828,6 +828,15 @@ class Execution {
       const max = this.resourceMax(source, id);
       return max === undefined ? initial : Math.min(initial, max);
     });
+  }
+
+  /** A number field (`loss`, `reset/to`) of a declared resource, evaluated in its source like its initial value. */
+  resourceNumber(source: RuntimeSource, id: string, field: string, value: NumberValue): number {
+    const declaration = declarationsOf(source.automation).resources.get(id);
+    if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no resource "${id}"`);
+    const frame = this.sourceFrame(source);
+    const path = `${declaration.path}/${field}`;
+    return this.guarded(`${source.key}/${id}/${field}`, frame, path, () => this.number(frame, value, path));
   }
 
   stateValue(source: RuntimeSource, id: string): RuntimeValue {
@@ -2439,6 +2448,76 @@ export function sharedPoolInitials(ctx: RuntimeContext): Map<string, number | st
       used.set(entry.member.group, before + entry.value);
     }
     if (ctx.state.pools?.[entry.key] !== entry.value) out.set(entry.key, entry.value);
+  }
+  return out;
+}
+
+/** New values of declared resources after a period reset: shared pools by resources-map key, local resources by source key. */
+export interface PeriodResourceResets { pools: Map<string, number>; resources: Map<string, Map<string, number>> }
+
+/**
+ * The values v2 `resource` declarations take at a reset event, by v1's rest rules (`applyRest`): on a long rest every active
+ * source's resource with a `loss` first loses it (v1 `longRestLoss`, floored at 0), then every resource whose `reset.per` is
+ * in `periods` is set to its `reset.to`, else its initial value (v1 `resetValue ?? initial`), at least 0 and at most its
+ * maximum. Local resources of every source are reset (v1 also resets the resources of vaulted cards); a shared pool is reset
+ * once per key by its defining active source, else by the last inactive source sharing it. A value that cannot be evaluated
+ * is left unchanged. Only the context's sources are considered.
+ */
+export function periodResourceResets(ctx: RuntimeContext, periods: ReadonlySet<Reset>, longRest: boolean): PeriodResourceResets {
+  const exec = new Execution({ ...ctx, interactions: undefined }, false);
+  const sources = Object.values(ctx.sources ?? {});
+  const out: PeriodResourceResets = { pools: new Map(), resources: new Map() };
+  const evaluated = (work: () => void) => {
+    try { work(); }
+    catch (error) { if (!(error instanceof RuntimeFailure) && !(error instanceof EvaluationError)) throw error; }
+  };
+  const setLocal = (source: RuntimeSource, id: string, value: number) => {
+    let map = out.resources.get(source.key);
+    if (!map) out.resources.set(source.key, map = new Map());
+    map.set(id, value);
+  };
+  const local = (source: RuntimeSource, id: string) => out.resources.get(source.key)?.get(id) ?? exec.resourceValue(source, id);
+  const pool = (key: string, definition: PoolDefinition) => out.pools.get(key)
+    ?? ctx.state.pools?.[key] ?? exec.initialValue(definition.source, definition.resource);
+  // Each pool key with the source and resource whose declaration rules it.
+  const pools = new Map<string, PoolDefinition>();
+  sources.forEach(source => {
+    for (const { id, pool: shared } of poolDeclarations(source.automation).shared) {
+      const key = resolvePool(sources, source, shared).key;
+      pools.set(key, poolDefinitionByKey(sources, key) ?? { source, resource: id });
+    }
+  });
+  if (longRest) {
+    for (const source of sources) {
+      if (source.inactive) continue;
+      for (const [id, { step }] of declarationsOf(source.automation).resources)
+        if (step.loss !== undefined && step.pool === undefined) evaluated(() => {
+          const loss = exec.resourceNumber(source, id, 'loss', step.loss!);
+          setLocal(source, id, Math.max(0, local(source, id) - loss));
+        });
+    }
+    for (const [key, definition] of pools) {
+      if (definition.source.inactive) continue;
+      const step = declarationsOf(definition.source.automation).resources.get(definition.resource)!.step;
+      if (step.loss !== undefined) evaluated(() => {
+        out.pools.set(key, Math.max(0, pool(key, definition) - exec.resourceNumber(definition.source, definition.resource, 'loss', step.loss!)));
+      });
+    }
+  }
+  const resetValue = (source: RuntimeSource, id: string, step: Extract<Step, { type: 'resource' }>) => {
+    if (step.reset!.to === undefined) return exec.initialValue(source, id);
+    const value = Math.max(0, exec.resourceNumber(source, id, 'reset/to', step.reset!.to));
+    const max = exec.resourceMax(source, id);
+    return max === undefined ? value : Math.min(value, max);
+  };
+  for (const source of sources)
+    for (const [id, { step }] of declarationsOf(source.automation).resources)
+      if (step.pool === undefined && step.reset && periods.has(step.reset.per))
+        evaluated(() => setLocal(source, id, resetValue(source, id, step)));
+  for (const [key, definition] of pools) {
+    const step = declarationsOf(definition.source.automation).resources.get(definition.resource)!.step;
+    if (step.reset && periods.has(step.reset.per))
+      evaluated(() => out.pools.set(key, resetValue(definition.source, definition.resource, step)));
   }
   return out;
 }
