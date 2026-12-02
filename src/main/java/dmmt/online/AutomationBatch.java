@@ -1174,6 +1174,8 @@ final class AutomationBatch {
             text(roll.path("attackOutcome"), "roll attackOutcome", 0, 240);
             if (!List.of("", "hope", "fear", "critical").contains(roll.path("attackOutcome").asText()))
                 reject(400, "Roll attackOutcome must be hope, fear, critical or empty.", actorId);
+            if (!roll.path("attackOutcome").asText().isEmpty() && !"damage".equals(roll.path("kind").asText()))
+                reject(400, "Roll attackOutcome requires a damage roll.", actorId);
         }
         double total = finiteNumber(roll.path("total"), "roll total", actorId);
         if (Math.abs(total) > 1_000_000) reject(400, "Roll totals must be within +/-1000000.", actorId);

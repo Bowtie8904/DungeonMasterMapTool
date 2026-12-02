@@ -967,6 +967,8 @@ class SourceConverter {
     const variant = { ...input };
     for (const field of ['cost', 'consumeItem', 'steps', 'effect', 'requiresZeroHope', 'minimumHope', 'defaultOn'])
       delete variant[field];
+    // v1 skips the source's uses for an active selection too.
+    variant.usesSource = false;
     return variant;
   }
 

@@ -30,13 +30,16 @@ interface Spec {
   /** Untick every row before sending. */
   untick?: boolean;
   qty?: number;
+  /** The source limits its uses to one until a rest; `used` marks that use as spent. */
+  uses?: boolean;
+  used?: boolean;
 }
 
 /** Plays one roll with the given options and records everything a player can observe. */
 async function play(options: object[], version: 1 | 2, spec: Spec) {
   const { body } = installFakeDom();
   const place = spec.place ?? 'card';
-  const automation = { rollOptions: options.map(option => ({ ...option })) } as unknown as Automation;
+  const automation = { ...(spec.uses && { uses: { max: 1, per: 'rest' } }), rollOptions: options.map(option => ({ ...option })) } as unknown as Automation;
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
   c.hope.on = spec.hope ?? 4; c.stress.on = spec.stress ?? 2; c.hope.slots = 6; c.stress.slots = 6;
@@ -48,6 +51,7 @@ async function play(options: object[], version: 1 | 2, spec: Spec) {
   c.activeWeapons.push({ ...SWORD });
   for (const name of spec.effects ?? [])
     c.effects.push({ id: `e-${name}`, name, kind: 'buff', until: 'scene', text: '', ...(version === 2 && { key: name }) } as never);
+  if (spec.used) c.usage[place === 'card' ? 'card:Ward' : 'item:Bulb'] = { used: 1, per: 'rest' } as never;
   expect(syncAutomationState(c)).toBeUndefined();
   const before = { stress: c.stress.on, hope: c.hope.on, qty: c.inventory[0]?.qty ?? 0, effects: c.effects.map(effect => effect.name) };
   const rolls: RollRequest[] = [];
@@ -148,6 +152,21 @@ describe('G2d RollOption.effect', () => {
     expect(v2.states[0][1]).toBe(false);
     expect({ ...v2, states: v2.states.map(row => [row[0], row[2], row[3]]) }).toEqual({ ...v1, states: v1.states.map(row => [row[0], row[2], row[3]]) });
     expect(v2.sent).toBe(1);
+  });
+
+  it('never charges or checks the source’s uses for an active selection', async () => {
+    const first = await same([ignition], { roll: 'damage', uses: true });
+    expect(first.net.applied).toEqual(['Ignition']);
+    // Same documented v1 refresh quirk as above (the active row is disabled again, still ticked, and shows "(0/1 left)").
+    const spec: Spec = { roll: 'damage', uses: true, used: true, effects: ['Ignition'] };
+    const v1 = await play([ignition], 1, spec);
+    const active = await play([ignition], 2, spec);
+    expect({ ...active, states: [] }).toEqual({ ...v1, states: [] });
+    expect(active.states[0].slice(1, 3)).toEqual([false, true]);
+    expect(active.net).toEqual({ stress: 0, hope: 0, qty: 0, applied: [] });
+    expect(active.request?.expression).toContain('1d6');
+    const exhausted = await same([ignition], { roll: 'damage', uses: true, used: true });
+    expect(exhausted.states[0][1]).toBe(true);
   });
 
   it('applies to an attack option with a flat bonus and a Hope cost', async () => {

@@ -4465,7 +4465,17 @@ class OnlineSessionServerTest {
             assertEquals(5, campaign.getFear());
             assertEquals(update.path("total"), savedRoll(roll).path("total"));
             assertEquals("[\"hero:v2:trick:bonus\"]", savedRoll(roll).path("featureUses").toString());
-            // A duplicate delivery changes nothing again: the roll is stale (and the rule claimed).
+            // A repeat built from the current state (roll, Hope, item and Fear as they are now) is stale in nothing but the claim.
+            ObjectNode repeat = batch.get();
+            ((ObjectNode) repeat.path("roll")).set("rolls", update.path("rolls").deepCopy());
+            ((ObjectNode) repeat.path("roll")).set("total", update.path("total").deepCopy());
+            ((ObjectNode) repeat.path("operations").get(0)).put("before", 4).put("after", 3);
+            ((ObjectNode) repeat.path("operations").get(2)).put("before", 2).put("after", 1);
+            ((ObjectNode) repeat.path("operations").get(3)).put("before", 5).put("after", 6);
+            var claimed = automationBatchHttp(cookie, repeat);
+            assertEquals(409, claimed.statusCode(), claimed.body());
+            assertTrue(claimed.body().contains("already used on that roll"), claimed.body());
+            // The original delivery is stale as well.
             assertEquals(409, automationBatchHttp(cookie, batch.get()).statusCode());
             assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "hero")).path("inventory").get(0).path("qty").asInt());
             assertEquals(5, campaign.getFear());
