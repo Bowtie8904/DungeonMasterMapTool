@@ -2130,10 +2130,8 @@ class OnlineSessionServerTest {
             "viciousEntangleChatActionsRollDamageAndPayHopeWithoutBypassingTriggerValidation",
             "weaponTriggersApplyOnlyToTheirOwnWeaponAndRunSuccessCheckSteps",
             "wildSurgeRejectsStaleBonusesAndItsSeventhTokenEndsTheFormWithStressAndChat",
-            // Task I7 rewrote the Pact of the Wrathful specialization (Menacing Reach, Diminish My Foes) as v2.
-            "warlockPatronActionsValidateSpendRollHealAndShareRestLimits",
-            "warlockV1HostAndV2BatchesLeaveTheSameFavorAndHp",
-            "warlockReachDiminishAndRepeatableRerollsValidateChatContextAndPersist",
+            // Task I7 rewrote the Pact of the Wrathful specialization (Menacing Reach, Diminish My Foes) as v2; the other Warlock
+            // tests are listed above (I4b).
             "menacingReachV1HostMatchesTheI7Fixture");
     /** The catalog folder this test reads: the live one, or the pre-R3 v1 one for {@link #V1_ENGINE_TESTS}. */
     private Path catalogs = LIVE;
