@@ -123,7 +123,7 @@ export interface Effect {
 export const DAMAGE_ADJUSTMENTS = ['reduce', 'halve', 'double', 'negate', 'thresholds', 'severity', 'hp',
   'replaceHp', 'armorSlots', 'anyArmorSlots', 'armorSeverity', 'saveArmor', 'blockArmor'] as const;
 export const DUALITY_OPERATIONS = ['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
-  'disadvantageDie', 'replaceDie', 'extraDie', 'bonus', 'swap', 'reroll'] as const;
+  'disadvantageDie', 'replaceDie', 'extraDie', 'bonus', 'swap', 'reroll', 'repeat'] as const;
 export const DEATH_MOVE_KINDS = ['hopeBonus', 'hopeSpend', 'mask', 'undying', 'spectral', 'egg',
   'battleHardened', 'lifeWard', 'unbreakable'] as const;
 export const ROLL_TRAITS = [...TRAITS, 'highest', 'spellcast', 'beastform'] as const;
@@ -175,8 +175,12 @@ export type Step =
   | { type: 'outgoingDamage'; proficiency?: number; damageDie?: number; multiplier?: 2; magic?: boolean; maximizeDie?: boolean;
       combo?: true; linkedDamage?: NumberValue }
   | { type: 'rollOutcome'; outcome: 'hope' | 'fear' }
+  /**
+   * Before a roll: advantage and Duality die settings. After a roll, the host applies `swap`, `bonus` and `reroll` to the posted roll;
+   * `repeat` makes the roll owner post the roll again as a new roll (`die: 'hope'` only a new Hope die).
+   */
   | { type: 'dualityDice'; operation: typeof DUALITY_OPERATIONS[number]; die?: 'hope' | 'fear' | 'duality';
-      size?: number; value?: NumberValue; withDisadvantage?: boolean }
+      size?: number; value?: NumberValue; withAdvantage?: boolean; withDisadvantage?: boolean }
   | { type: 'editDice'; roll: Expression; operation: 'reroll' | 'double' | 'set' | 'remove';
       where: BooleanValue; value?: NumberValue; as?: string }
   | { type: 'damageRoll'; dice: Dice; proficiency?: boolean; damageType?: string; as?: string }

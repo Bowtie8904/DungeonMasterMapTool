@@ -67,7 +67,7 @@ const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state'
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
   'disadvantageDie', 'replaceDie', 'extraDie']);
-const AFTER_ROLL_DICE = new Set<string>(['bonus', 'swap', 'reroll']);
+const AFTER_ROLL_DICE = new Set<string>(['bonus', 'swap', 'reroll', 'repeat']);
 const DAMAGE_AMOUNT = new Set<string>(['reduce', 'thresholds', 'severity', 'hp', 'armorSlots', 'armorSeverity', 'saveArmor']);
 const DAMAGE_SCOPE: ValueType = { object: { amount: 'number', severity: 'number', markedHp: 'number', type: 'string' } };
 
@@ -459,6 +459,11 @@ class Validator {
     const visit = (steps: Step[]) => {
       for (const step of steps) {
         this.allowed(step, trigger, path, inventory);
+        if (trigger?.type === 'roll' && trigger.phase === 'after' && (step.type === 'rollOutcome' || step.type === 'rollModifier'
+            || step.type === 'dualityDice' && step.operation !== 'repeat'))
+          reject(path, 'context', `${step.type} changes the roll in chat, which the host applies only from a rule's own steps, not from a template`);
+        if (trigger?.type === 'roll' && trigger.phase === 'after' && step.type === 'editDice' && /\bparams\b/.test(step.roll.expr))
+          reject(path, 'context', 'editDice of a roll passed into a template can change the roll in chat, which the host applies only from a rule\'s own steps');
         if (step.type === 'call') this.templateContext(step.template, trigger, path, inventory);
         nested(step).forEach(visit);
       }
@@ -667,10 +672,16 @@ class Validator {
           };
           needs('size', ['advantageDie', 'disadvantageDie', 'replaceDie', 'extraDie'].includes(operation));
           needs('value', operation === 'bonus');
-          needs('die', ['replaceDie', 'extraDie', 'bonus', 'reroll'].includes(operation));
-          if (step.die === 'duality' && operation !== 'reroll') reject(`${at}/die`, 'value', `${operation} requires the Hope or Fear die`);
-          if (step.withDisadvantage !== undefined && operation !== 'reroll')
-            reject(`${at}/withDisadvantage`, 'value', 'withDisadvantage only applies to reroll');
+          needs('die', ['replaceDie', 'extraDie', 'bonus', 'reroll', 'repeat'].includes(operation));
+          if (step.die === 'duality' && operation !== 'reroll' && operation !== 'repeat')
+            reject(`${at}/die`, 'value', `${operation} requires the Hope or Fear die`);
+          if (operation === 'repeat' && step.die === 'fear')
+            reject(`${at}/die`, 'value', 'repeat posts a new Hope die or the whole Duality roll again');
+          for (const field of ['withAdvantage', 'withDisadvantage'] as const)
+            if (step[field] !== undefined && (operation !== 'repeat' || step.die !== 'duality'))
+              reject(`${at}/${field}`, 'value', `${field} only applies to a repeat of the whole Duality roll`);
+          if (step.withAdvantage && step.withDisadvantage)
+            reject(`${at}/withDisadvantage`, 'value', 'A repeat cannot add both an advantage and a disadvantage die');
           if (step.value !== undefined) this.value(step.value, `${at}/value`, context, 'number');
           break;
         }

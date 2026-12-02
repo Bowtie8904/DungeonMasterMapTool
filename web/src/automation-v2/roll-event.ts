@@ -34,6 +34,8 @@ export interface RollOutcomeInput {
   /** Known difficulty; omitted when the roll's success is unknown. */
   difficulty?: number;
   dice?: readonly RollDie[];
+  /** Every face of the posted roll message in order (`event.roll.faces`); defaults to the dice faces. */
+  faces?: readonly number[];
   /** Host-authoritative Hope/Fear override of a Duality roll (dice and total unchanged). */
   outcome?: 'hope' | 'fear';
 }
@@ -79,5 +81,6 @@ export function rollEventData(context: RollContextData, result: RollOutcomeInput
     success: successKnown && (critical || result.total >= result.difficulty!),
     difficulty: result.difficulty ?? 0,
     dice: (result.dice ?? []).map(die => ({ ...die })),
+    ...result.faces && { faces: [...result.faces] },
   }, 'event.roll');
 }

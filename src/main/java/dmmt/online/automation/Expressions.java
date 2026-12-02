@@ -203,7 +203,7 @@ public final class Expressions {
         ObjectType type = rollContext();
         type.fields().putAll(object("total", NUMBER, "hasDuality", BOOLEAN, "hope", NUMBER, "fear", NUMBER,
                 "critical", BOOLEAN, "outcome", STRING, "successKnown", BOOLEAN, "success", BOOLEAN, "difficulty", NUMBER,
-                "dice", new ArrayType(rollDie(), 1000)).fields());
+                "dice", new ArrayType(rollDie(), 1000), "faces", new ArrayType(NUMBER, 1000)).fields());
         return type;
     }
 

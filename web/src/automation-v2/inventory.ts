@@ -41,6 +41,8 @@ const h = (converts: boolean, target: string, owner: Owner, note?: string) => ma
 const c = (converts: boolean, target: string, owner: Owner, note?: string) => make('core', converts, target, owner, note);
 /** Marks a converting field delivered by backlog task D2 rather than by A2's original converter work. */
 const d2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'D' });
+/** Marks a converting field delivered by backlog task G2 (posted-roll changes, subtask G2a). */
+const g2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'G2' });
 const kid = (m: FieldMapping, type: string, shape: Shape = 'object', path?: string, ignore?: readonly string[]): FieldMapping => {
   const ref: ChildRef = { type, shape, ...(path ? { path } : {}), ...(ignore ? { ignore } : {}) };
   return m.child ? { ...m, more: [...(m.more ?? []), ref] } : { ...m, child: ref };
@@ -346,14 +348,14 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
 
   // ---- RollTrigger (extends ActionDef) --------------------------------------------------------------------------
   'RollTrigger.damageSource': p(true, 'rule.condition + expr:event', 'A2', 'Exact match on event.roll.damageSource for damage rolls.'),
-  'RollTrigger.rerollAnyDie': p(false, 'step:editDice', 'G2', 'Rerolling an arbitrary displayed die requires G2 host-side editing of the posted roll.'),
+  'RollTrigger.rerollAnyDie': p(false, 'step:editDice', 'I', 'Converts with damageDice (I4): it only lets damageDice select exactly one die of any roll, Duality dice included. Target: G2a\'s host-applied editDice of event.roll, with the dice selection damageDice\'s conversion adds.'),
   'RollTrigger.spellDomain': p(true, 'rule.condition + expr:event', 'A2', 'Exact match on event.roll.spellDomain, the domain of the active card that made the roll.'),
-  'RollTrigger.weaponDamage': p(false, 'rule.condition + expr:event', 'G2', 'The trigger mutates a posted weapon damage result and requires the G2 host-side damage contract.'),
-  'RollTrigger.containsDie': p(false, 'step:editDice', 'G2', 'Testing/editing an individual displayed die requires G2 to expose and edit the posted roll dice.'),
+  'RollTrigger.weaponDamage': g2(p(true, 'rule.condition + expr:event', 'G2', 'Offered on a weapon damage roll: event.roll.kind is damage, event.roll.weapon is set and the tags have no spelldamage. v1 reads the message\'s weapon name; v2 reads the reconstructed weapon (active and companion weapons, or the sent request), so a weapon unequipped before the click no longer matches.')),
+  'RollTrigger.containsDie': g2(p(true, 'rule.condition + expr:event', 'G2', 'contains(event.roll.faces, N): every posted face in order, kept and dropped, as v1 tests the message\'s rolls.')),
   'RollTrigger.deathrunResult': h(false, MULTI_DICE, 'H'),
-  'RollTrigger.damageDiceBelow': p(false, 'step:editDice', 'G2', 'Filtering and editing posted damage dice by face requires the G2 host-side damage contract.'),
-  'RollTrigger.halfProficiencyDamage': p(false, 'step:damageRoll + step:editDice', 'G2', 'Glancing Blow changes the already-posted damage pool and requires G2 host-side damage editing.'),
-  'RollTrigger.rerollDualityDie': p(false, 'step:dualityDice', 'G2', 'Changing a resolved Hope/Fear die requires a host-applied roll commit; G owns it.'),
+  'RollTrigger.damageDiceBelow': p(false, 'step:editDice', 'I', 'Converts with damageDice (I4): it only limits the selectable damage dice to faces below N. Target: G2a\'s host-applied editDice of event.roll (where: die.face < N).'),
+  'RollTrigger.halfProficiencyDamage': p(false, 'step:requestDamage', 'G2', 'Glancing Blow opens the damage dialog of the attack\'s weapon with half Proficiency (rounded up), and the host validates and rolls it. Needs the weapon form of requestDamage from an after-roll rule that G2c proposes.'),
+  'RollTrigger.rerollDualityDie': g2(p(true, 'step:dualityDice', 'G2', 'After-roll dualityDice reroll of the Hope or Fear die; the host rolls the new face and applies it to the posted roll. A roll without Duality dice shows the row disabled with v1\'s host message.')),
   'RollTrigger.criticalOnly': p(true, 'rule.condition + expr:event', 'A2'),
   'RollTrigger.exclusiveRollGroup': p(false, 'rule.condition + expr:event', 'G2', 'Exclusivity is persisted per host roll through feature-use state; G owns that commit.'),
   'RollTrigger.successIfKnown': p(true, 'rule.condition + expr:event', 'A2'),
@@ -366,11 +368,11 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollTrigger.repeatable': p(false, 'rule.condition + expr:event', 'G2', 'Repeatable trigger usage is tracked in host feature-use state; G owns the commit.'),
   'RollTrigger.magicAction': p(true, 'rule.condition + expr:event + expr:contains', 'A2', 'A spellcast roll, or an attack roll whose event.roll.magic is true.'),
   'RollTrigger.damageDice': p(false, 'step:editDice', 'I', 'Reroll or double the damage dice (Slayer).'),
-  'RollTrigger.disadvantage': p(false, 'step:dualityDice', 'G2', 'Rebounding changes the posted Duality roll and requires G2 host-side roll modification.'),
+  'RollTrigger.disadvantage': g2(p(true, 'step:dualityDice', 'G2', 'withDisadvantage on the dualityDice repeat of reroll: duality; rejected without it.')),
   'RollTrigger.choices': kid(p(false, 'step:choose + step:applyEffect', 'G2', 'Post-roll choices require a host-validated claim and atomic result commit; G2 owns that interaction contract.'), 'Step', 'array', '[].steps'),
-  'RollTrigger.dualityDieBonus': p(false, 'step:dualityDice', 'G2', 'Changing a resolved Duality die requires a host-applied roll commit; G owns it.'),
+  'RollTrigger.dualityDieBonus': g2(p(true, 'step:dualityDice', 'G2', 'After-roll dualityDice bonus, applied by the host to the posted roll. v1\'s once-per-effect claim beside endEffect belongs to G2b\'s claims.')),
   'RollTrigger.advanceEffect': p(false, 'step:counter + step:removeEffect', 'F', 'Guardian advancement is the named Focus/stance behavior family piloted by F.'),
-  'RollTrigger.swapDuality': p(false, 'step:dualityDice', 'G2', 'Swapping resolved Duality dice requires a host-applied roll commit; G owns it.'),
+  'RollTrigger.swapDuality': g2(p(true, 'step:dualityDice', 'G2', 'After-roll dualityDice swap, applied by the host; offered only on a Duality roll with different Hope and Fear dice.')),
   'RollTrigger.addDice': p(true, 'step:rollModifier', 'A2'),
   'RollTrigger.on': p(true, 'trigger:roll', 'A2'),
   'RollTrigger.excludeRolls': p(true, 'rule.condition + expr:event', 'A2'),
@@ -378,8 +380,8 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollTrigger.difficulty': p(true, 'rule.condition + expr:event', 'A2'),
   'RollTrigger.die': p(true, 'rule.condition + expr:event', 'A2'),
   'RollTrigger.matchResource': p(true, 'rule.condition + expr:resource', 'A2'),
-  'RollTrigger.reroll': p(false, 'step:dualityDice', 'G2', 'A trigger reroll edits a posted roll and requires the G2 host-side roll contract.'),
-  'RollTrigger.advantage': p(false, 'step:dualityDice', 'G2', 'Trigger advantage changes the posted Duality dice and requires G2 host-side roll modification.'),
+  'RollTrigger.reroll': g2(p(true, 'step:dualityDice', 'G2', 'dualityDice repeat: after the commit the roller\'s client posts the roll again (die duality) or a new Hope die (die hope), as v1 does. reroll fear (v1 repeats the whole roll) and hostRollAction (G2c) reject.')),
+  'RollTrigger.advantage': g2(p(true, 'step:dualityDice', 'G2', 'withAdvantage on the dualityDice repeat of reroll: duality; rejected without it.')),
   'RollTrigger.requiresEffect': p(true, 'rule.condition + expr:hasEffect', 'A2'),
   'RollTrigger.endEffect': p(false, 'step:removeEffect', 'G2', HOST_COMMIT),
   'RollTrigger.description': p(true, 'rule.description', 'A2'),

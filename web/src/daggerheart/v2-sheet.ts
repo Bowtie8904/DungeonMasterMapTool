@@ -2,7 +2,7 @@
 // dispatch, builds `event.roll` from the roll dialog, adds v2 roll options to it, rebuilds a posted roll's
 // `event.roll` for after-roll triggers on its chat card, and performs rules' requested rolls through the sheet's
 // roll dialog. Staged results go to an injected commit callback; the default one shows an in-app notice and
-// applies nothing. Changes to a roll already in chat are blocked until the host can apply them.
+// applies nothing. Changes to a roll already in chat go to the commit with that roll, for the host to apply (G2a).
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Sheet UI surfaces".
 
 import { keptRolls } from '../chat';
@@ -13,12 +13,12 @@ import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { RollData, RollDie } from '../automation-v2/evaluate';
 import { dialogInteractions, unavailableCommit, type DamagePending } from '../automation-v2/interactions';
 import { rollEventData } from '../automation-v2/roll-event';
-import { collectPassive, cryptoDie, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
+import { collectPassive, cryptoDie, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type Operation, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
   type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, rollModifierParts, rollModifierValues,
   outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, sourceView,
   type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
-  type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun } from '../automation-v2/surfaces';
+  type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun } from '../automation-v2/surfaces';
 import type { Rule, Step } from '../automation-v2/schema';
 import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
 import { formatActionReport } from './action-summary';
@@ -29,6 +29,7 @@ import type { CharacterSheet, TraitName } from './data';
 import { TRAIT_ORDER } from './data';
 import { activeWeapons, featureRollOrigin, rollOptionSourceIndex, traitTotal, weaponWithProfile, type ExperienceCost, type ExtraDamagePool } from './engine';
 import { rollSourceFor } from './roll-source';
+import type { RerollSpec } from './rollbuttons';
 import { selectedWeapon, sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import type { RollRequest } from './view';
 
@@ -58,6 +59,11 @@ export interface V2SheetOptions {
   performDamage?: (request: DamageRequest, rollSource: RollSource | undefined, sourceLabel: string | undefined, pending: DamagePending) => Promise<boolean>;
   /** Read-only sheets render v2 controls disabled and never run them. */
   readOnly?: () => boolean;
+  /**
+   * Posts a roll trigger's repeat of the roll in chat `m` once its run was committed (`dualityDice repeat`, v1 `reroll`) and resolves
+   * whether it was sent. Without it, rules that repeat a roll are blocked.
+   */
+  repeatRoll?: (m: RollMessage, repeat: RerollSpec) => Promise<boolean>;
 }
 
 function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions): RuntimeContext {
@@ -604,6 +610,10 @@ export interface PostedRoll {
   /** After-roll `event.roll`. */
   roll: RollData;
   meta: RollMeta;
+  /** The message identity, faces and total that host-applied changes of this roll name (`V2CommitRun.roll`). */
+  ref: PostedRollRef;
+  /** The roll message, which a repeat of the roll posts again. */
+  message: RollMessage;
 }
 
 export interface SentSheetRoll {
@@ -611,29 +621,43 @@ export interface SentSheetRoll {
   input: SheetRollInput;
 }
 
-const DIE_TERMS = /(\d*)d(\d+)/gi;
+const DIE_TERMS = /([+-]?)(\d*)d(\d+)/gi;
 const DUALITY_POOLS = new Map([['Hope die', 'hope'], ['Fear die', 'fear']]);
 
 /**
- * Dice of a posted roll from its breakdown. Each dice term of a detail's expression claims its own faces in
- * order, with that term's sides and keep/drop rule (as the chat card shows them). Faces no term accounts for
- * are left out rather than given invented sides.
+ * Dice of a posted roll from its breakdown (a plain roll without one is its own single entry). Each dice term of a detail's
+ * expression claims its own faces in order, with that term's sides and keep/drop rule (as the chat card shows them). Faces
+ * no term accounts for are left out rather than given invented sides. `index` is each die's position among the message's
+ * faces (`rolls`), which the host's posted-roll edits address.
  */
-function postedDice(m: RollMessage, kind: string): RollDie[] {
-  return (m.breakdown ?? []).flatMap(detail => {
+function postedDice(m: RollMessage, kind: string): { dice: RollDie[]; index: number[] } {
+  const values = Array.isArray(m.rolls) ? m.rolls.filter((v): v is number => typeof v === 'number') : [];
+  const details = m.breakdown?.length ? m.breakdown
+    : m.kind === 'duality' ? [] : [{ label: m.label ?? 'Roll', expression: m.expression, rolls: values }];
+  const out: RollDie[] = [];
+  const index: number[] = [];
+  let offset = 0;
+  for (const detail of details) {
     const kept = keptRolls(detail.expression, detail.rolls);
-    const pool = (m.kind === 'duality' ? DUALITY_POOLS.get(detail.label) : undefined) ?? (kind === 'damage' ? 'damage' : 'dice');
-    const dice: RollDie[] = [];
+    // Help Ally stores which of its pooled advantage dice it dropped (HelpAllyRules.refreshPool).
+    const dropped = (detail as { dropped?: unknown }).dropped;
+    const pool = (m.kind === 'duality' ? DUALITY_POOLS.get(detail.label) : undefined)
+      ?? (detail.label.startsWith('Combo Strike') ? 'combo' : kind === 'damage' ? 'damage' : 'dice');
+    let claimed = 0;
     for (const term of detail.expression.matchAll(DIE_TERMS)) {
-      const sides = Number(term[2]);
-      const count = Math.min(Number(term[1] || 1), detail.rolls.length - dice.length);
+      const sides = Number(term[3]);
+      const count = Math.min(Number(term[2] || 1), detail.rolls.length - claimed);
       for (let n = 0; n < count; n++) {
-        const i = dice.length;
-        dice.push({ face: detail.rolls[i], sides, kept: kept[i], source: detail.label, pool });
+        const i = claimed++;
+        out.push({ face: detail.rolls[i], sides, kept: kept[i] && !(Array.isArray(dropped) && dropped.includes(i)), source: detail.label,
+          // A subtracted die (a disadvantage die) is not a die the host edits.
+          pool: term[1] === '-' ? 'subtracted' : pool });
+        index.push(offset + i);
       }
     }
-    return dice;
-  });
+    offset += detail.rolls.length;
+  }
+  return { dice: out, index };
 }
 
 /**
@@ -651,17 +675,61 @@ export function postedRoll(c: CharacterSheet, m: RollMessage, sent?: SentSheetRo
   const event = sheetRollEvent(c, { tags, ...weapon && { weapon }, ...rollSource && { rollSource } });
   const values = Array.isArray(m.rolls) ? m.rolls.filter((v): v is number => typeof v === 'number') : [];
   if (m.kind === 'duality' && values.length < 2) return undefined;
-  const dice = postedDice(m, event.roll.kind);
+  const { dice, index } = postedDice(m, event.roll.kind);
   const duality = m.kind === 'duality' ? { hope: values[0], fear: values[1] } : undefined;
   const fallback = duality && !dice.length ? (['hope', 'fear'] as const).map((pool, i) => ({ face: values[i],
     sides: Number(/d(\d+)/.exec(m.expression.split('+')[i] ?? '')?.[1] ?? 12), kept: true,
     source: pool === 'hope' ? 'Hope die' : 'Fear die', pool })) : dice;
+  const ref: PostedRollRef = { id: m.id, ts: m.ts, rolls: values, total: m.total, dice: duality && !dice.length ? [0, 1] : index };
   try {
-    return { key: `${m.id}:${m.ts}`, meta: event.meta, roll: rollEventData(event.roll, { total: m.total, dice: fallback,
+    return { key: `${m.id}:${m.ts}`, meta: event.meta, ref, message: m, roll: rollEventData(event.roll, { total: m.total, dice: fallback, faces: values,
       ...duality && { duality, ...m.difficulty !== undefined && { difficulty: m.difficulty }, ...m.outcome && { outcome: m.outcome } } }) };
   } catch {
     return undefined;
   }
+}
+
+const isRepeat = (op: Operation) => op.type === 'dualityDice' && op.operation === 'repeat';
+
+/** A rule that repeats the roll needs the sheet's roll owner to post the new roll, as v1's chat card does. */
+function repeatBlocker(opts: V2SheetOptions, operations: readonly Operation[], label: string): string | undefined {
+  return !opts.repeatRoll && operations.some(isRepeat)
+    ? `${label} posts this roll again, which needs the character's open sheet. Nothing was applied.` : undefined;
+}
+
+/**
+ * Advantage and disadvantage die sizes that v2 sources add to a repeat of `m`, as v1 reads them for its own: the advantage die of
+ * the v2 options selected on the roll (by their `option:` tag) and the disadvantage die of automatic, unconditional before-roll rules
+ * (an effect's converted `disadvantageDie`).
+ */
+function repeatDice(c: CharacterSheet, m: RollMessage): Pick<RerollSpec, 'advantageDie' | 'disadvantageDie'> {
+  const tags = m.source?.split(',') ?? [];
+  const instances = sourceInstances(c);
+  const selected: Rule[] = [];
+  const automatic: Rule[] = [];
+  for (const source of sheetSources(c).sources) {
+    const key = instances.find(instance => instance.key === source.key)?.legacyKey;
+    for (const rule of source.automation.rules) {
+      if (rule.trigger.type !== 'roll' || rule.trigger.phase !== 'before') continue;
+      const id = rule.presentation?.optionId;
+      if (key && id && tags.some(tag => tag === `option:${key}:${id}` || tag === `option:${key}:roll:${id}:${id}`)) selected.push(rule);
+      else if (rule.trigger.activation === 'automatic' && rule.trigger.on === 'any' && rule.condition === undefined) automatic.push(rule);
+    }
+  }
+  const advantageDie = rollVotes(selected).advantageDie;
+  const disadvantageDie = rollVotes(automatic).disadvantageDie;
+  return { ...advantageDie && { advantageDie }, ...disadvantageDie && { disadvantageDie } };
+}
+
+/** Posts the repeats committed after-roll runs folded, in order; returns v1's message when one could not be sent. */
+async function repeatRolls(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll, runs: readonly V2CommitRun[],
+  title: string): Promise<string | undefined> {
+  for (const run of runs) for (const op of run.folded.filter(isRepeat)) {
+    const sent = await opts.repeatRoll?.(posted.message, { title, source: run.source.name, die: op.die === 'hope' ? 'hope' : 'duality',
+      advantage: op.withAdvantage === true, disadvantage: op.withDisadvantage === true, ...repeatDice(c, posted.message) });
+    if (!sent) return 'Not connected. The reroll was not sent.';
+  }
+  return undefined;
 }
 
 /** An after-roll control for a roll's chat card, in its section. */
@@ -693,9 +761,9 @@ async function ownTriggerViews(c: CharacterSheet, opts: V2SheetOptions, posted: 
 
 /**
  * Buttons for the optional `self` after-roll triggers of the sheet's own roll in chat, placed by
- * the roller's client only. A run that would change the posted roll's dice, total, outcome or difficulty is
- * blocked with a message, because only the host can change a roll in chat; ordinary state changes go through
- * the single commit call. An applied button is claimed for that roll and removed.
+ * the roller's client only. Changes of the posted roll go through the single commit call with the roll they change,
+ * for the host to apply; a repeat of the roll is posted after the commit. An applied button is claimed for that roll
+ * and removed.
  */
 export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll): Promise<V2ChatAction[]> {
   const views = (await ownTriggerViews(c, opts, posted)).filter(view => view.activation !== 'automatic');
@@ -721,11 +789,14 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
         const outcome = await runAndCommit(context(c, opts, current,
           interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source))),
           current, source, rule, labels, opts.commit ?? unavailableCommit, { event: { roll: posted.roll }, phase: 'after',
-            confirm: text => confirmDialog(text, view.text), check: result => postedRollChange(result.operations, view.text) });
+            roll: posted.ref, confirm: text => confirmDialog(text, view.text),
+            check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text) });
         if (outcome.status === 'applied') {
           remember(claimed, key);
           wrapper.remove();
           opts.onLog?.(formatActionReport({ ...outcome.request.runs[0].report, character: c.name }), v2RollSource(c, source));
+          const unsent = await repeatRolls(c, opts, posted, outcome.request.runs, ruleRollTitle(source, rule, labels));
+          if (unsent) await noticeDialog(unsent, view.text);
         } else if (outcome.status === 'failed' || outcome.status === 'skipped' || outcome.status === 'blocked') show(outcome.message);
         else if (outcome.status === 'notApplied') show(`${view.text} was not applied.`);
       } finally {
@@ -766,15 +837,20 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
       const result = await runRule(ctx, source, rule.id, event);
       if (result.status === 'cancelled' || result.status === 'skipped') continue;
       if (result.status === 'failed') { problems.push(`Could not use ${view.text}: ${result.diagnostics[0]?.message ?? 'unknown error'}`); continue; }
-      const blocker = postedRollChange(result.operations, view.text);
+      const blocker = postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text);
       if (blocker) { problems.push(blocker); continue; }
-      runs.push(commitRun(ctx, source, rule, result, labels, { label: view.text, event, phase: 'after' }));
+      runs.push(commitRun(ctx, source, rule, result, labels, { label: view.text, event, phase: 'after', roll: posted.ref }));
       state = result.state;
     }
     if (!runs.length) return;
     const request: V2CommitRequest = { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs };
     if (needsCommit(request) && !await (opts.commit ?? unavailableCommit)(request)) return;
     for (const run of runs) opts.onLog?.(formatActionReport({ ...run.report, character: c.name }), v2RollSource(c, run.source));
+    for (const run of runs) {
+      const rule = run.source.automation.rules.find(item => item.id === run.rule);
+      const unsent = rule && await repeatRolls(c, opts, posted, [run], ruleRollTitle(run.source, rule, sourceLabels(c, run.source)));
+      if (unsent) problems.push(unsent);
+    }
   } catch (error) {
     problems.push(`Automatic roll triggers are unavailable: ${(error as Error).message}`);
   } finally {

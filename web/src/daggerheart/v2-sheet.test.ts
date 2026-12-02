@@ -811,19 +811,28 @@ describe('v2 after-roll triggers on chat cards', () => {
     expect(await bus.v2RollActions!(postedMessage())).toHaveLength(1);
   });
 
-  it('blocks a trigger that would change the posted roll, says why and changes nothing', async () => {
-    const { bus, commit, c } = await setup([after('boost', 'Boost', [spendCharge, { type: 'rollModifier', value: 2 }])]);
-    const before = structuredClone(c.automationState);
-    const [action] = await bus.v2RollActions!(postedMessage());
-    const wrapper = action.element as unknown as FakeElement;
-    await wrapper.buttons()[0].click();
+  it('hands a change of the posted roll to the commit with the roll it changes, for the host to apply (G2a)', async () => {
+    const { bus, commit } = await setup([after('boost', 'Boost', [spendCharge, { type: 'rollModifier', value: 2 }])]);
+    const message = postedMessage();
+    const [action] = await bus.v2RollActions!(message);
+    await (action.element as unknown as FakeElement).buttons()[0].click();
     await settle();
-    expect(commit).not.toHaveBeenCalled();
-    expect(c.automationState).toEqual(before);
-    const message = wrapper.querySelector('div.error')!;
-    expect([message.hidden, message.text()]).toEqual([false, 'Boost changes a roll that is already in chat (total). '
-      + 'Changing a posted roll needs the host, which automation v2 cannot do yet. Nothing was applied.']);
-    expect(wrapper.buttons()[0].disabled).toBe(false);
+    expect(commit).toHaveBeenCalledOnce();
+    const run = commit.mock.calls[0][0].runs[0];
+    expect(run.result.operations.map(op => op.type)).toEqual(['spend', 'rollModifier']);
+    expect(run.folded).toEqual([]);
+    expect(run.roll).toEqual({ id: message.id, ts: message.ts, rolls: [8, 4], total: 14, dice: [0, 1] });
+  });
+
+  it('posts a repeat of the roll after its run was committed, as v1 sends a trigger reroll', async () => {
+    const { bus, commit, rolls } = await setup([after('again', 'Again', [spendCharge, { type: 'dualityDice', operation: 'repeat', die: 'duality' }])]);
+    const [action] = await bus.v2RollActions!(postedMessage());
+    await (action.element as unknown as FakeElement).buttons()[0].click();
+    await settle();
+    expect(commit).toHaveBeenCalledOnce();
+    const run = commit.mock.calls[0][0].runs[0];
+    expect([run.result.operations.map(op => op.type), run.folded.map(op => op.operation), run.roll]).toEqual([['spend'], ['repeat'], undefined]);
+    expect(rolls.map(roll => [roll.label, roll.expression, roll.source])).toEqual([['Agility - Again', '1d12+1d12+2', 'trait:Agility,action,reroll']]);
   });
 
   it('runs automatic triggers once for the sheet\'s own sent roll and reports blocked changes', async () => {
@@ -846,10 +855,10 @@ describe('v2 after-roll triggers on chat cards', () => {
     bus.deliverRoll(message);
     await settle();
     expect(commit).toHaveBeenCalledOnce();
-    expect(commit.mock.calls[0][0].runs.map(run => [run.rule, run.phase])).toEqual([['auto', 'after']]);
-    expect(logs.at(-1)![0]).toContain('Auto spent.');
-    const notice = openDialog(body, 'Automatic roll triggers')!;
-    expect(notice.querySelector('p')!.text()).toContain('Auto boost changes a roll that is already in chat (total).');
+    const runs = commit.mock.calls[0][0].runs;
+    expect(runs.map(run => [run.rule, run.phase, run.roll?.total])).toEqual([['auto', 'after', undefined], ['autoBoost', 'after', 14]]);
+    expect(logs.some(([text]) => text.includes('Auto spent.'))).toBe(true);
+    expect(openDialog(body, 'Automatic roll triggers')).toBeUndefined();
   });
 
   it('runs hidden automatic triggers without a button, and does nothing when no automatic rule matches', async () => {

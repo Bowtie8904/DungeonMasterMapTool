@@ -29,6 +29,7 @@ import { sourceInstances } from './automation-state';
 import { characterFeatureGroups } from './feature-groups';
 import { isManualOverride, removeManualOverride, setManualStat } from './engine';
 import { weaponAttackBlocker, weaponDamageRules, weaponProfiles, weaponWithProfile } from './engine';
+import { rerollRequestFor } from './rollbuttons';
 import { useConsumableUnit, withSelectedAmount } from './engine';
 import { resourceGroupRoom, summonCircles, summonEntities, summonLimits, summonProblem } from './engine';
 import { attachmentDef, attachItem, attachTargets, detachItem } from './attachments';
@@ -705,6 +706,19 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     bus.v2RollActions = m => {
       const posted = postedRoll(c, m, m.ref ? bus.sent.get(m.ref) : undefined);
       return posted ? v2RollTriggers(c, v2Options, posted) : Promise.resolve([]);
+    };
+    /** v1's chat-card reroll of a roll trigger, posted for a v2 rule's `dualityDice repeat` once its run was committed. */
+    v2Options.repeatRoll = async (m, repeat) => {
+      const request = rerollRequestFor(m, repeat, undefined, c);
+      if (!request) return false;
+      const sent = await opts.onRoll(request);
+      if (sent && request.ref) {
+        const original = m.ref ? bus.sent.get(m.ref) : undefined;
+        const rollSource = request.rollSource ?? original?.input.rollSource;
+        bus.recordSent(request.ref, { request, input: { tags: request.source?.split(',').filter(Boolean) ?? [],
+          ...original?.input.weapon && { weapon: original.input.weapon }, ...rollSource && { rollSource } } });
+      }
+      return sent;
     };
     bus.v2RollPosted = m => {
       if (!m.ref || !bus.sent.has(m.ref)) return;

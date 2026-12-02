@@ -28,6 +28,8 @@ export interface RollContextData {
 export interface RollData extends RollContextData {
   total: number; hasDuality: boolean; hope: number; fear: number; critical: boolean; outcome: string;
   successKnown: boolean; success: boolean; difficulty: number; dice: RollDie[];
+  /** Every face of a posted roll in message order, including faces no expression term accounts for; defaults to the dice faces. */
+  faces?: number[];
 }
 /** A roll context without a weapon, damage source or casting card. */
 export const NO_ROLL_IDENTITY = Object.freeze({ weaponName: '', weaponRange: '', ownWeapon: false, damageSource: '',
@@ -174,7 +176,10 @@ export function dieRecord(die: RollDie): RuntimeRecord {
 export function rollRecord(roll: RollData): RuntimeRecord {
   return record({ ...rollContextRecord(roll), total: roll.total, hasDuality: roll.hasDuality, hope: roll.hope, fear: roll.fear,
     critical: roll.critical, outcome: roll.outcome, successKnown: roll.successKnown, success: roll.success,
-    difficulty: roll.difficulty, dice: Object.freeze(roll.dice.map(dieRecord)) });
+    difficulty: roll.difficulty, dice: Object.freeze(roll.dice.map(dieRecord)),
+    // Every face of the roll in order, kept and dropped, so conditions can test for a face with `contains`. A posted roll lists
+    // the message's faces, including faces no expression term accounts for, so `faces` and `dice` need not be index-aligned.
+    faces: Object.freeze(roll.faces ? [...roll.faces] : roll.dice.map(die => die.face)) });
 }
 
 function fieldsOf(value: RuntimeValue, env: EvalEnv): RuntimeRecord | undefined {
@@ -540,6 +545,9 @@ export function checkRollData(roll: unknown, where: string): RollData {
       fail(`dice[${i}] requires boolean kept and string source/pool`);
     return { face: d.face as number, sides: d.sides as number, kept: d.kept as boolean, source: d.source as string, pool: d.pool as string };
   });
+  if (data.faces !== undefined && (!Array.isArray(data.faces) || data.faces.length > MAX_RUNTIME_ITEMS
+      || data.faces.some(face => typeof face !== 'number' || !Number.isFinite(face))))
+    fail(`faces must be an array of at most ${MAX_RUNTIME_ITEMS} finite numbers`);
   if (!data.hasDuality && (data.hope !== 0 || data.fear !== 0 || data.critical !== false || data.outcome !== ''))
     fail('non-Duality rolls require zero Hope/Fear, critical false and an empty outcome');
   if (!data.successKnown && (data.success !== false || data.difficulty !== 0))
@@ -549,5 +557,6 @@ export function checkRollData(roll: unknown, where: string): RollData {
     total: data.total as number, hasDuality: data.hasDuality as boolean, hope: data.hope as number, fear: data.fear as number,
     critical: data.critical as boolean, outcome: data.outcome as string, successKnown: data.successKnown as boolean,
     success: data.success as boolean, difficulty: data.difficulty as number, dice,
+    ...data.faces !== undefined && { faces: [...data.faces as number[]] },
   };
 }

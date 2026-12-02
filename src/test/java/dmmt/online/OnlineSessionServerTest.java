@@ -4194,6 +4194,84 @@ class OnlineSessionServerTest {
         } finally { ws.abort(); }
     }
 
+    /**
+     * G2a end to end: the converted Nemesis (shared fixture, asserted against convert-v1.ts by g2a-entries-parity.test.ts) swaps a
+     * posted attack through the automation batch exactly as the v1 trigger does, persists and broadcasts the roll, rejects a stale
+     * or repeated change, and is never read as v1 by the feature endpoint.
+     */
+    @Test
+    void v2NemesisSwapsAPostedAttackThroughTheAutomationBatchLikeV1() throws Exception {
+        JsonNode fixture = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/posted-roll-parity.json").toFile())
+                .path("nemesis");
+        campaign.getActors().add(Campaign.Actor.builder().id("guardian").name("Guardian").ownerId(playerId()).build());
+        ObjectNode sheet = guardianSheet(10);
+        sheet.putArray("features").addObject().put("instanceId", "nemesis").put("name", "Nemesis")
+                .set("automation", fixture.path("automation").deepCopy());
+        sheet.putArray("effects").addObject().put("id", "prioritized").put("key", "Prioritized").put("name", "Prioritized")
+                .put("kind", "buff").put("until", "rest");
+        store.saveSheet(campaign.getId(), "guardian", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            JsonNode roll = null;
+            for (int i = 0; i < 20; i++) {
+                ws.sendText("""
+                        {"type":"roll","kind":"duality","expression":"2d12+2","source":"attack,action","actorId":"guardian",
+                        "contributions":[{"label":"Hope","expression":"1d12"},{"label":"Fear","expression":"1d12"},
+                        {"label":"Modifier","expression":"2"}]}
+                        """, true).join();
+                JsonNode candidate = inbox.next("roll");
+                if (candidate.path("rolls").path(0).asInt() != candidate.path("rolls").path(1).asInt()) { roll = candidate; break; }
+            }
+            assertNotNull(roll);
+            ObjectNode v1 = (ObjectNode) roll.deepCopy();
+            PostedRollEdits.swapDuality(v1, new ArrayList<>());
+
+            ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "guardian")
+                    .put("rule", fixture.path("batch").path("rule").asText()).put("label", "Nemesis: swap Hope and Fear");
+            request.putObject("source").put("key", "nemesis").put("name", "Nemesis");
+            request.putObject("sources").putObject("nemesis").putNull("expected").put("kind", "feature").put("name", "Nemesis");
+            request.set("operations", fixture.path("batch").path("operations").deepCopy());
+            ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            reference.set("rolls", roll.path("rolls").deepCopy());
+            reference.set("total", roll.path("total").deepCopy());
+
+            // The maintained catalog still indexes Nemesis as v1, and the catalog copy wins over the stored v2 copy: no v2 change.
+            compendiumDir = Path.of("dmmap-daggerheart");
+            var catalogV1 = automationBatchHttp(cookie, request);
+            assertEquals(403, catalogV1.statusCode(), catalogV1.body());
+            compendiumDir = null;
+
+            ObjectNode v1Request = MAPPER.createObjectNode().put("actorId", "guardian").put("key", "feat:Nemesis").put("actionId", "swap");
+            v1Request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            var v1Response = featureHttp(cookie, v1Request);
+            assertEquals(400, v1Response.statusCode());
+            assertTrue(v1Response.body().contains("uses automation v2"), v1Response.body());
+
+            var response = automationBatchHttp(cookie, request);
+            assertEquals(200, response.statusCode(), response.body());
+            JsonNode update = inbox.next("rollUpdate");
+            for (String field : List.of("rolls", "total", "outcome", "breakdown", "expression"))
+                assertEquals(v1.path(field), update.path(field), field);
+            JsonNode savedRoll = store.historyTail(campaign.getId(), 50).stream()
+                    .filter(entry -> entry.path("id").asLong() == update.path("id").asLong()
+                            && entry.path("ts").asLong() == update.path("ts").asLong()).findFirst().orElseThrow();
+            assertEquals(update.path("rolls"), savedRoll.path("rolls"));
+            assertTrue(dmMessages.stream().anyMatch(message -> message.path("text").asText().contains("Swapped the original Hope and Fear dice")));
+
+            var stale = automationBatchHttp(cookie, request);
+            assertEquals(409, stale.statusCode(), stale.body());
+            assertEquals(update.path("rolls"), store.historyTail(campaign.getId(), 50).stream()
+                    .filter(entry -> entry.path("id").asLong() == update.path("id").asLong()).findFirst().orElseThrow().path("rolls"));
+
+            ObjectNode other = (ObjectNode) request.deepCopy();
+            ((ObjectNode) other.path("roll")).set("rolls", update.path("rolls").deepCopy());
+            ((ObjectNode) other.path("operations").get(0)).put("operation", "reroll").put("die", "hope");
+            assertEquals(403, automationBatchHttp(cookie, other).statusCode());
+        } finally { ws.abort(); }
+    }
+
     @Test
     void shadowedGritRejectsReactionsButAllowsFearActionRolls() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("hunter").name("Hunter").ownerId(playerId()).build());

@@ -849,7 +849,8 @@ class SourceConverter {
         'linkedDamageTrait', 'linkedDamageMultiplier', 'allResourceDice', 'combo', 'resourceRoll', 'sendRoll']
         : ['timing', 'chatOnly', 'magicOnly', 'hopeDice', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
-          'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain'];
+          'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain',
+          'reroll', 'advantage', 'disadvantage', 'swapDuality', 'rerollDualityDie', 'dualityDieBonus', 'containsDie', 'weaponDamage'];
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
       const preempting = SEND_ROLL_PREEMPTED_BY.find(field => value[field] !== undefined);
       if (preempting)
@@ -921,6 +922,8 @@ class SourceConverter {
       }
     }
     const rule: Rule = { id, label: text(input.label, `${path}/label`), trigger, steps: [...rowBlockers, ...gateBlockers].sort((a, b) => a.rank - b.rank).map(item => item.step) };
+    const posted = kind === 'trigger' ? this.postedRollChanges(input, path, gates) : undefined;
+    if (posted) rule.steps.push(...posted.leading);
     if (input.description !== undefined) rule.description = text(input.description, `${path}/description`, true);
     if (input.texts !== undefined) rule.texts = texts(input.texts, `${path}/texts`);
     const selectedAmount = kind === 'action' && input.selectAmount !== undefined;
@@ -1203,6 +1206,7 @@ class SourceConverter {
       } else rule.steps.push({ type: 'let', as: 'reportAmount',
         value: report.amount === undefined ? 0 : this.amount(report.amount, `${path}/report/amount`, true) });
     }
+    if (posted) rule.steps.push(...posted.dice);
     if (input.addDice !== undefined) {
       const addDice = text(input.addDice, `${path}/addDice`);
       if (/d/i.test(addDice)) rule.steps.push({ type: 'rollModifier', dice: this.dice(addDice, `${path}/addDice`) });
@@ -1230,6 +1234,8 @@ class SourceConverter {
     else rule.steps.push(...actionSteps);
     if (report) rule.steps.push({ type: 'report', text: text(report.text, `${path}/report/text`, true),
       values: { amount: formula('max(0, results.reportAmount)') } });
+    // v1 sends the reroll from the chat card once the host has paid for the trigger.
+    if (posted?.repeat) rule.steps.push(posted.repeat);
     if (kind === 'option' && input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`)
         && this.category !== 'items' && this.category !== 'consumables')
       reject(`${path}/consumeItem`, 'v1-ambiguous', 'Only an inventory source can consume its own stock');
@@ -1395,6 +1401,59 @@ class SourceConverter {
       gates.push(`event.roll.kind == "damage" && event.roll.damageSource == ${literal(input.damageSource, `${path}/damageSource`)}`);
     if (kind === 'trigger' && input.spellDomain !== undefined)
       gates.push(`event.roll.spellDomain == ${literal(input.spellDomain, `${path}/spellDomain`)}`);
+  }
+
+  /**
+   * Posted-roll changes of a roll trigger (G2a). v1's host swaps, rerolls or raises the Duality dice of the posted roll and
+   * rejects a roll without them ("requires a Duality roll"), which v2 shows as a leading `require`; v1's chat card hides a
+   * swap of matching dice. A `reroll` is not an edit: v1 pays on the host, then the roller's client posts the roll again
+   * (`repeat`). `containsDie` and `weaponDamage` only select the rolls the trigger is offered on.
+   */
+  private postedRollChanges(input: LegacyObject, path: string, gates: string[]): { leading: Step[]; dice: Step[]; repeat?: Step } {
+    const leading: Step[] = [];
+    const dice: Step[] = [];
+    let repeat: Step | undefined;
+    const duality = (unavailable: string) => {
+      if (!leading.length) leading.push({ type: 'require', when: formula('event.roll.hasDuality'), unavailable });
+    };
+    if (input.containsDie !== undefined) {
+      const face = numeric(input.containsDie, `${path}/containsDie`);
+      if (!Number.isInteger(face) || face < 1 || face > 1000) reject(`${path}/containsDie`, 'v1-bounds', 'containsDie must be a whole number from 1 to 1000');
+      gates.push(`contains(event.roll.faces, ${face})`);
+    }
+    if (input.weaponDamage !== undefined && flag(input.weaponDamage, `${path}/weaponDamage`))
+      gates.push('event.roll.kind == "damage" && event.roll.weapon && !contains(event.roll.tags, "spelldamage")');
+    if (input.swapDuality !== undefined && flag(input.swapDuality, `${path}/swapDuality`)) {
+      gates.push('event.roll.hasDuality && event.roll.hope != event.roll.fear');
+      dice.push({ type: 'dualityDice', operation: 'swap' });
+    }
+    if (input.rerollDualityDie !== undefined) {
+      duality('Choose a Hope or Fear die from a Duality roll.');
+      dice.push({ type: 'dualityDice', operation: 'reroll', die: oneOf(input.rerollDualityDie, ['hope', 'fear'], `${path}/rerollDualityDie`) });
+    }
+    if (input.dualityDieBonus !== undefined) {
+      const at = `${path}/dualityDieBonus`;
+      const bonus = object(input.dualityDieBonus, at, ['die', 'value']);
+      const value = numeric(bonus.value, `${at}/value`);
+      if (!Number.isInteger(value) || value < 1 || value > 100) reject(`${at}/value`, 'v1-bounds', 'A Duality die bonus must be a whole number from 1 to 100');
+      duality('This feature requires a Duality roll.');
+      dice.push({ type: 'dualityDice', operation: 'bonus', die: oneOf(bonus.die, ['hope', 'fear'], `${at}/die`), value });
+    }
+    const advantage = input.advantage !== undefined && flag(input.advantage, `${path}/advantage`);
+    const disadvantage = input.disadvantage !== undefined && flag(input.disadvantage, `${path}/disadvantage`);
+    if (input.reroll !== undefined) {
+      const die = oneOf(input.reroll, ['hope', 'fear', 'duality'], `${path}/reroll`);
+      // v1's chat card rolls only the Hope die again for "hope"; any other value repeats the whole roll.
+      if (die === 'fear') reject(`${path}/reroll`, 'v1-ambiguous', 'v1 repeats the whole roll for reroll "fear"; write "duality"');
+      if (die === 'hope' && (advantage || disadvantage))
+        reject(`${path}/${advantage ? 'advantage' : 'disadvantage'}`, 'v1-ambiguous', 'v1 rolls only a new Hope die and ignores this; remove it');
+      if (advantage && disadvantage)
+        reject(`${path}/disadvantage`, 'v1-ambiguous', 'v1 rerolls with advantage and ignores disadvantage beside it; remove one of them');
+      duality('This feature requires a Duality roll.');
+      repeat = { type: 'dualityDice', operation: 'repeat', die, ...advantage && { withAdvantage: true }, ...disadvantage && { withDisadvantage: true } };
+    } else if (advantage || disadvantage)
+      reject(`${path}/${advantage ? 'advantage' : 'disadvantage'}`, 'v1-ambiguous', 'v1 reads this only beside reroll "duality"; remove it');
+    return { leading, dice, ...repeat && { repeat } };
   }
 
   private triggerGates(input: LegacyObject, path: string, gates: string[]): void {

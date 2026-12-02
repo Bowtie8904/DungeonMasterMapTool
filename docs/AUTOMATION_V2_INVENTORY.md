@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 181 convert today, 315 do not (owners: F, G2, G3, H, I, J, K, L, L2, N, Q).
+Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 189 convert today, 307 do not (owners: F, G2, G3, H, I, J, K, L, L2, N, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -330,14 +330,14 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | Field | Maps to | v2 target | Owner | Converts | Note |
 |---|---|---|---|---|---|
 | `damageSource` | primitive | rule.condition + expr:event | A2 | yes | Exact match on event.roll.damageSource for damage rolls. |
-| `rerollAnyDie` | primitive | step:editDice | G2 | no | Rerolling an arbitrary displayed die requires G2 host-side editing of the posted roll. |
+| `rerollAnyDie` | primitive | step:editDice | I | no | Converts with damageDice (I4): it only lets damageDice select exactly one die of any roll, Duality dice included. Target: G2a's host-applied editDice of event.roll, with the dice selection damageDice's conversion adds. |
 | `spellDomain` | primitive | rule.condition + expr:event | A2 | yes | Exact match on event.roll.spellDomain, the domain of the active card that made the roll. |
-| `weaponDamage` | primitive | rule.condition + expr:event | G2 | no | The trigger mutates a posted weapon damage result and requires the G2 host-side damage contract. |
-| `containsDie` | primitive | step:editDice | G2 | no | Testing/editing an individual displayed die requires G2 to expose and edit the posted roll dice. |
+| `weaponDamage` | primitive | rule.condition + expr:event | A2 (converted in G2) | yes | Offered on a weapon damage roll: event.roll.kind is damage, event.roll.weapon is set and the tags have no spelldamage. v1 reads the message's weapon name; v2 reads the reconstructed weapon (active and companion weapons, or the sent request), so a weapon unequipped before the click no longer matches. |
+| `containsDie` | primitive | rule.condition + expr:event | A2 (converted in G2) | yes | contains(event.roll.faces, N): every posted face in order, kept and dropped, as v1 tests the message's rolls. |
 | `deathrunResult` | handler | handler:multi-target-dice | H | no |  |
-| `damageDiceBelow` | primitive | step:editDice | G2 | no | Filtering and editing posted damage dice by face requires the G2 host-side damage contract. |
-| `halfProficiencyDamage` | primitive | step:damageRoll + step:editDice | G2 | no | Glancing Blow changes the already-posted damage pool and requires G2 host-side damage editing. |
-| `rerollDualityDie` | primitive | step:dualityDice | G2 | no | Changing a resolved Hope/Fear die requires a host-applied roll commit; G owns it. |
+| `damageDiceBelow` | primitive | step:editDice | I | no | Converts with damageDice (I4): it only limits the selectable damage dice to faces below N. Target: G2a's host-applied editDice of event.roll (where: die.face &lt; N). |
+| `halfProficiencyDamage` | primitive | step:requestDamage | G2 | no | Glancing Blow opens the damage dialog of the attack's weapon with half Proficiency (rounded up), and the host validates and rolls it. Needs the weapon form of requestDamage from an after-roll rule that G2c proposes. |
+| `rerollDualityDie` | primitive | step:dualityDice | A2 (converted in G2) | yes | After-roll dualityDice reroll of the Hope or Fear die; the host rolls the new face and applies it to the posted roll. A roll without Duality dice shows the row disabled with v1's host message. |
 | `criticalOnly` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `exclusiveRollGroup` | primitive | rule.condition + expr:event | G2 | no | Exclusivity is persisted per host roll through feature-use state; G owns that commit. |
 | `successIfKnown` | primitive | rule.condition + expr:event | A2 | yes |  |
@@ -350,11 +350,11 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `repeatable` | primitive | rule.condition + expr:event | G2 | no | Repeatable trigger usage is tracked in host feature-use state; G owns the commit. |
 | `magicAction` | primitive | rule.condition + expr:event + expr:contains | A2 | yes | A spellcast roll, or an attack roll whose event.roll.magic is true. |
 | `damageDice` | primitive | step:editDice | I | no | Reroll or double the damage dice (Slayer). |
-| `disadvantage` | primitive | step:dualityDice | G2 | no | Rebounding changes the posted Duality roll and requires G2 host-side roll modification. |
+| `disadvantage` | primitive | step:dualityDice | A2 (converted in G2) | yes | withDisadvantage on the dualityDice repeat of reroll: duality; rejected without it. |
 | `choices` | primitive | step:choose + step:applyEffect | G2 | no | Post-roll choices require a host-validated claim and atomic result commit; G2 owns that interaction contract. |
-| `dualityDieBonus` | primitive | step:dualityDice | G2 | no | Changing a resolved Duality die requires a host-applied roll commit; G owns it. |
+| `dualityDieBonus` | primitive | step:dualityDice | A2 (converted in G2) | yes | After-roll dualityDice bonus, applied by the host to the posted roll. v1's once-per-effect claim beside endEffect belongs to G2b's claims. |
 | `advanceEffect` | primitive | step:counter + step:removeEffect | F | no | Guardian advancement is the named Focus/stance behavior family piloted by F. |
-| `swapDuality` | primitive | step:dualityDice | G2 | no | Swapping resolved Duality dice requires a host-applied roll commit; G owns it. |
+| `swapDuality` | primitive | step:dualityDice | A2 (converted in G2) | yes | After-roll dualityDice swap, applied by the host; offered only on a Duality roll with different Hope and Fear dice. |
 | `addDice` | primitive | step:rollModifier | A2 | yes |  |
 | `on` | primitive | trigger:roll | A2 | yes |  |
 | `excludeRolls` | primitive | rule.condition + expr:event | A2 | yes |  |
@@ -362,8 +362,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `difficulty` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `die` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `matchResource` | primitive | rule.condition + expr:resource | A2 | yes |  |
-| `reroll` | primitive | step:dualityDice | G2 | no | A trigger reroll edits a posted roll and requires the G2 host-side roll contract. |
-| `advantage` | primitive | step:dualityDice | G2 | no | Trigger advantage changes the posted Duality dice and requires G2 host-side roll modification. |
+| `reroll` | primitive | step:dualityDice | A2 (converted in G2) | yes | dualityDice repeat: after the commit the roller's client posts the roll again (die duality) or a new Hope die (die hope), as v1 does. reroll fear (v1 repeats the whole roll) and hostRollAction (G2c) reject. |
+| `advantage` | primitive | step:dualityDice | A2 (converted in G2) | yes | withAdvantage on the dualityDice repeat of reroll: duality; rejected without it. |
 | `requiresEffect` | primitive | rule.condition + expr:hasEffect | A2 | yes |  |
 | `endEffect` | primitive | step:removeEffect | G2 | no | Parity requires the host to apply or remove effects/resources atomically; that transaction is owned by G2 (posted-roll paths) or G3 (effect and resource lifecycle). |
 | `description` | primitive | rule.description | A2 | yes |  |
