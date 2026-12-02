@@ -12,6 +12,7 @@ import { basicDeathOptions } from './daggerheart/death';
 import { INVENTORY_DRAG, postCard, postCompendiumCard, transferable, waitForInventoryDrag, type GrabQuantity, type SharedCard, type SharedEntry } from './shared-cards';
 import { SheetWindow, ToolWindow } from './daggerheart/window';
 import { SheetBus } from './daggerheart/view';
+import { v2HostSheetOptions } from './daggerheart/v2-host';
 import { cardPreferences } from './daggerheart/card-preferences';
 import { renderEffects } from './effects';
 import { renderCountdowns } from './countdowns';
@@ -1774,6 +1775,7 @@ export class App {
         changed();
         const win = new SheetWindow(
           {
+            ...v2HostSheetOptions(a.id, () => changed, () => this.store.state?.actors ?? [], playerId => this.connectedPlayers.has(playerId)),
             cardPreferences,
             character,
             readOnly,

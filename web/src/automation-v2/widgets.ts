@@ -5,18 +5,31 @@ import { el } from '../login';
 import type { ActionView, CounterView, EffectCounterView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
 import { signed } from '../daggerheart/data';
 
-export const RESOURCE_READ_ONLY = 'Adjusting automation v2 resources is not available yet';
+export const RESOURCE_READ_ONLY = 'Adjusting automation v2 resources is not available here';
 
 /** Remaining uses of a limited source or action, as "left/max per rest". */
 export function usageCounter(view: CounterView): HTMLElement {
   return el('span', { class: 'muted usage-counter', style: 'font-size:11.5px' }, view.text);
 }
 
-/** A declared source resource with its current value. Manual adjustment needs a commit path and is read-only for now. */
-export function resourceField(view: ResourceView): HTMLElement {
+/** Sets a resource by hand to the entered value; resolves once the change settled (applied or not). */
+export type ResourceAdjust = (resource: ResourceView, value: number) => Promise<void>;
+
+/**
+ * A declared source resource with its current value. With `adjust` the player can set it by hand, like a v1 resource input;
+ * otherwise it is read-only.
+ */
+export function resourceField(view: ResourceView, adjust?: ResourceAdjust): HTMLElement {
   const input = el('input', { type: 'number', min: '0', step: '1', value: String(view.value), ariaLabel: view.label,
-    readOnly: true, title: RESOURCE_READ_ONLY });
-  if (view.max !== undefined) input.max = String(view.max);
+    ...!adjust && { readOnly: true, title: RESOURCE_READ_ONLY } });
+  // Like the v1 input, the maximum is the room the resource's group leaves it.
+  const max = view.room ?? view.max;
+  if (max !== undefined) input.max = String(max);
+  if (adjust) input.addEventListener('change', async () => {
+    if (!Number.isFinite(input.valueAsNumber)) { input.value = String(view.value); return; }
+    input.disabled = true;
+    try { await adjust(view, input.valueAsNumber); } finally { input.disabled = false; }
+  });
   return el('label', { class: 'muted', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, view.label, input);
 }
 
@@ -72,18 +85,19 @@ export function actionButton(view: ActionView, run: (view: ActionView) => Promis
  */
 export function sourceRow(view: SourceView, label: string, run: (view: ActionView) => Promise<void>,
   row: HTMLElement = el('div', { class: 'row actions' }), part: 'all' | 'actions' | 'resources' = 'all',
-  editState?: (view: StateFieldView, value: number | undefined) => Promise<string | undefined>): HTMLElement | null {
+  editState?: (view: StateFieldView, value: number | undefined) => Promise<string | undefined>, adjust?: ResourceAdjust): HTMLElement | null {
   const { layout } = view;
   const resources = part === 'actions' ? [] : view.resources;
+  const field = (resource: ResourceView) => resourceField(resource, adjust);
   if (part === 'resources') {
     if (!resources.length) return null;
-    row.replaceChildren(...resources.map(resourceField));
+    row.replaceChildren(...resources.map(field));
     return row;
   }
   const fields = editState ? view.stateFields : [];
   if (!resources.length && !view.effectCounters.length && !layout.loose.length && !layout.groups.length && !layout.trailing.length
     && !fields.length) return null;
-  row.replaceChildren(...resources.map(resourceField), ...view.effectCounters.map(effectCounterField),
+  row.replaceChildren(...resources.map(field), ...view.effectCounters.map(effectCounterField),
     ...layout.loose.map(action => actionButton(action, run)));
   for (const group of layout.groups)
     row.append(el('span', { class: 'row actions', ariaLabel: `${label} limited actions` },

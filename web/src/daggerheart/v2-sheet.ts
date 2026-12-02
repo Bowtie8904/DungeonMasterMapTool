@@ -10,18 +10,19 @@ import { confirmDialog, noticeDialog } from '../dialogs';
 import { el } from '../login';
 import type { RollContribution, RollMessage, RollSource } from '../protocol';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import type { RollData, RollDie } from '../automation-v2/evaluate';
-import { dialogInteractions, unavailableCommit, type DamagePending } from '../automation-v2/interactions';
+import type { JsonValue, RollData, RollDie } from '../automation-v2/evaluate';
+import { dialogInteractions, unavailableCommit, type DamagePending, type RollGate } from '../automation-v2/interactions';
 import { rollEventData } from '../automation-v2/roll-event';
-import { collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type Operation, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
-  type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
-import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, rollModifierParts, rollModifierValues,
+import { CANCELLED, collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type Operation,
+  type PartyMember, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
+import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
   outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, stateFieldEdit, type StateFieldView, sourceView,
-  type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
-  type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun } from '../automation-v2/surfaces';
+  walkSteps, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
+  type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun, type V2Report } from '../automation-v2/surfaces';
 import type { Rule, Step } from '../automation-v2/schema';
+import { NESTED_OPTION_TABLE } from '../automation-v2/validate';
 import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
-import { formatActionReport } from './action-summary';
+import { formatActionReport, parseActionReport } from './action-summary';
 import { sourceInstances } from './automation-state';
 import { companionWeapon } from './companion';
 import { canCastDomain } from './druid';
@@ -40,23 +41,38 @@ export interface V2SheetOptions {
   gmFear?: () => number;
   /** Applies staged results. Defaults to an in-app notice that applying is not available yet. */
   commit?: V2Commit;
+  /**
+   * The commit callback posts each request's `reports` itself, atomically with the commit (the host batch does). The sheet then
+   * logs a report only for a run it applied without calling the callback.
+   */
+  commitReports?: boolean;
+  /** The party `selectTargets` offers beside the acting character. */
+  party?: () => readonly PartyMember[];
   /** Interaction providers for a run titled `title`. Defaults to themed in-app dialogs. */
   interactions?: (title: string, rollTitle?: string, rollSource?: RollSource) => Interactions;
   /**
    * Makes a rule's requested roll titled `title` through the roll dialog and resolves the roll as posted, or
-   * undefined when the player cancels. Without it, requested rolls show a notice and cancel the run.
+   * undefined when the player cancels. Roll options selected in the dialog join the requesting run through `nested`.
+   * Without it, requested rolls show a notice and cancel the run.
    */
-  performRoll?: (request: V2RollRequest, title: string, rollSource?: RollSource) => Promise<RollData | undefined>;
+  performRoll?: (request: V2RollRequest, title: string, rollSource?: RollSource, nested?: RollGate) => Promise<RollData | undefined>;
   /**
    * Posts a rule's plain chat roll for the roll owner and resolves whether it was sent; `sourceLabel` is the source's row
-   * label. Without it, such rolls show a notice and cancel the run.
+   * label. `paid` means the run's cost was already committed, so a failed post must not say nothing was spent. Without it,
+   * such rolls show a notice and cancel the run.
    */
-  performChatRoll?: (request: ChatRollRequest, rollSource?: RollSource, sourceLabel?: string) => Promise<boolean>;
+  performChatRoll?: (request: ChatRollRequest, rollSource?: RollSource, sourceLabel?: string, paid?: boolean) => Promise<boolean>;
   /**
    * Opens the damage dialog of a rule's damage request and resolves whether the roll was sent; `pending` gives the rule's current cost
-   * and blocker. Without it, such requests show a notice and cancel the run.
+   * and blocker, the run its options join and the gate the dialog passes right before it sends. Without it, such requests show a
+   * notice and cancel the run.
    */
   performDamage?: (request: DamageRequest, rollSource: RollSource | undefined, sourceLabel: string | undefined, pending: DamagePending) => Promise<boolean>;
+  /**
+   * Why the sheet cannot post a roll right now (it is logged like v1's refusal). Checked before a run pays for a roll it
+   * posts through the host, which it does before posting.
+   */
+  rollBlocker?: () => string | undefined;
   /** Read-only sheets render v2 controls disabled and never run them. */
   readOnly?: () => boolean;
   /**
@@ -66,8 +82,11 @@ export interface V2SheetOptions {
   repeatRoll?: (m: RollMessage, repeat: RerollSpec) => Promise<boolean>;
 }
 
+const sheetRuntimeContext = (c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions) =>
+  context(c, opts, sources, interactions);
+
 function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions): RuntimeContext {
-  return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions }),
+  return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions, party: opts.party?.() }),
     rollAvailability: request => {
       const instance = sourceInstances(c).find(source => source.key === request.origin?.source);
       if (request.trait === 'spellcast' && instance?.legacyKey.startsWith('card:') && !canCastDomain(c))
@@ -128,6 +147,42 @@ export function v2RollSource(c: CharacterSheet, source: Pick<RuntimeSource, 'key
   return legacyKey ? rollSourceFor(c, legacyKey) : undefined;
 }
 
+/** A run's chat report for this character, with the "ACTION USED" length limit applied as the chat shows it. */
+function chatReport(c: CharacterSheet, report: { title: string; lines: string[] }, rollSource?: RollSource): V2Report {
+  const parsed = parseActionReport(formatActionReport({ ...report, character: c.name }));
+  return { title: parsed?.title ?? report.title, lines: parsed?.lines ?? report.lines, ...rollSource && { rollSource } };
+}
+
+/** Logs a run's report, unless the commit callback already posted it with the commit (`commitReports`). */
+function logReport(c: CharacterSheet, opts: V2SheetOptions, report: { title: string; lines: string[] }, rollSource: RollSource | undefined,
+  request: V2CommitRequest): void {
+  if (opts.commitReports && needsCommit(request)) return;
+  opts.onLog?.(formatActionReport({ ...report, character: c.name }), rollSource);
+}
+
+/** What a requested roll's paid prefix left behind, for messages about a later failure of the same run. */
+const PREFIX_PAID_PARTIAL = 'its costs up to the roll were already paid and the roll was posted.';
+const PREFIX_PAID = 'Its costs up to the roll were already paid and the roll was posted.';
+
+/** What a run does once its commit settled: post a deferred roll, or let a waiting damage dialog send (or close). */
+type AfterCommit = (applied: boolean) => Promise<void>;
+
+/**
+ * Sets a resource of a v2 source by hand, like the v1 sheet's resource input: one commit of the clamped value, with no chat
+ * report. Resolves true once applied; explains any other outcome to the player.
+ */
+export async function v2AdjustResource(c: CharacterSheet, opts: V2SheetOptions, sourceKey: string, id: string, value: number): Promise<boolean> {
+  if (opts.readOnly?.()) return false;
+  const sources = sheetSources(c).sources;
+  const source = sources.find(item => item.key === sourceKey);
+  if (!source) { await noticeDialog('This source changed. Try again.', 'Resource'); return false; }
+  const run = await resourceAdjustment(context(c, opts, sources), source, id, value, sourceLabels(c, source));
+  if (run === undefined) return true;
+  if (typeof run === 'string') { await noticeDialog(run, source.name); return false; }
+  const request: V2CommitRequest = { actor: context(c, opts, sources).actor, sources, label: run.label, runs: [run], reports: [] };
+  return !needsCommit(request) || await (opts.commit ?? unavailableCommit)(request);
+}
+
 export interface V2Row {
   element: HTMLElement;
   /** Settles once the row reflects the current sheet. */
@@ -141,7 +196,9 @@ export interface V2Row {
 export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { automation: unknown; label: string;
   rollSource?: RollSource; register?: (refresh: () => void) => void;
   /** `resources` shows only the resources; `actions` leaves them out of a `resourceLayout: 'card'` source. Default: everything. */
-  part?: 'resources' | 'actions' }): V2Row | null {
+  part?: 'resources' | 'actions';
+  /** Called after a resource was set by hand, so the rest of the sheet shows the new value. */
+  onAdjusted?: () => void }): V2Row | null {
   const { sources, problems } = sheetSources(c);
   const initial = sources.find(source => source.automation === input.automation);
   if (!initial) {
@@ -167,7 +224,10 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     const view = await sourceView(context(c, opts, all), source, sourceLabels(c, source));
     if (mine !== generation) return;
     const filled = sourceRow(view, input.label, action => run(action.rule), row,
-      input.part ?? (view.resourceLayout === 'card' ? 'actions' : 'all'), editState);
+      input.part ?? (view.resourceLayout === 'card' ? 'actions' : 'all'), editState, opts.commit && (async (resource, value) => {
+        if (await v2AdjustResource(c, opts, source.key, resource.id, value)) input.onAdjusted?.();
+        await refresh();
+      }));
     if (!filled) row.replaceChildren();
     if (opts.readOnly?.()) row.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input').forEach(control => { control.disabled = true; });
     if (!message.hidden) row.append(message);
@@ -182,8 +242,10 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     if (!current) return `${field.label} changed. Try again.`;
     const edit = stateFieldEdit(current, field, value);
     const sources = all.map(item => item.key === current.key ? edit.source : item);
+    // A state-field edit is silent like v1's (presentation.noReport): the host batch posts no "Workflow completed" message.
     const outcome = await runAndCommit(context(c, opts, sources), sources, edit.source, edit.rule, sourceLabels(c, current),
-      opts.commit ?? unavailableCommit);
+      opts.commit ?? unavailableCommit, { reports: run => edit.rule.presentation?.noReport ? []
+        : [chatReport(c, run.report, v2RollSource(c, current))] });
     await refresh();
     return outcome.status === 'failed' || outcome.status === 'blocked' ? outcome.message : undefined;
   };
@@ -208,17 +270,103 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
       return { cost: await ruleCost(ctx, now, rule, undefined, lets), blocker: await ruleBlocker(ctx, now, rule) };
     } };
     const amounts = new Map<string, number>();
-    const provided = interactionsFor(opts, label, ruleRollTitle(source, latest, labels), v2RollSource(c, source), input.label, pending);
+    const rollSource = v2RollSource(c, source);
+    const provided = interactionsFor(opts, label, ruleRollTitle(source, latest, labels), rollSource, input.label, pending);
+    // Rolls the run posts through the host are posted only after its cost is committed, so a posted roll is never left unpaid
+    // (v1 pays when it sends). A damage dialog waits at its send for that commit; a plain chat roll is posted after it.
+    const afterCommit: AfterCommit[] = [];
+    const commit = opts.commit ?? unavailableCommit;
+    const ctx = context(c, opts, all);
+    // A requested Duality roll must be posted before the run can go on with its result. So when the player sends it, the
+    // run's staged prefix (its operations so far, the options joined from the roll dialog included) commits first, and the
+    // roll is posted only once that applied; the rest of the run commits when it completes. A later cancel or failure then
+    // leaves what v1 leaves: the paid costs and the posted roll.
+    let prefix = { count: 0, state: ctx.state };
+    /** A requested roll of this run is in chat (independent of whether its prefix had anything to pay). */
+    let rollPosted = false;
+    const afterRoll = () => prefix.count ? PREFIX_PAID : 'The roll was already posted.';
+    let settle!: () => void;
+    const settled = new Promise<void>(resolve => { settle = resolve; });
+    const commitPrefix = async (nested: NestedRuns): Promise<boolean> => {
+      const blocked = opts.rollBlocker?.();
+      if (blocked) { opts.onLog?.(blocked); return false; }
+      const operations = nested.operations().filter(op => !FOLDED_OPERATIONS.has(op.type));
+      const state = nested.state();
+      const fresh = operations.slice(prefix.count);
+      if (fresh.length) {
+        const run: V2CommitRun = { source, rule: latest.id, label, before: prefix.state, folded: [], report: { title: label, lines: [] },
+          result: { status: 'completed', state, operations: fresh, reports: [], results: {} } };
+        if (!await commit({ actor: ctx.actor, sources: all, label, runs: [run], reports: [] })) return false;
+      }
+      prefix = { count: operations.length, state };
+      return true;
+    };
+    /** Commits what the run did after its last committed prefix, with the run's report. */
+    const commitRest: V2Commit = async request => {
+      if (!prefix.count) return commit(request);
+      const [whole] = request.runs;
+      const rest: V2CommitRun = { ...whole, before: prefix.state,
+        result: { ...whole.result, operations: whole.result.operations.slice(prefix.count) } };
+      const remainder: V2CommitRequest = { ...request, runs: [rest], partial: PREFIX_PAID_PARTIAL };
+      if (needsCommit(remainder)) return commit(remainder);
+      // Nothing is left to commit, so no batch carries the report: log it here, as the sheet does for runs without changes.
+      if (opts.commitReports) for (const report of request.reports ?? [])
+        opts.onLog?.(formatActionReport({ title: report.title, lines: report.lines, character: c.name }), report.rollSource);
+      return true;
+    };
+    const postChatRoll = opts.interactions ? provided.requestChatRoll && ((request: ChatRollRequest) => provided.requestChatRoll!(request))
+      : opts.performChatRoll && ((request: ChatRollRequest) => opts.performChatRoll!(request, rollSource, input.label, true));
     const interactions: Interactions = { ...provided, ...provided.requestAmount && { requestAmount: async request => {
       const answer = await provided.requestAmount!(request);
       if (typeof answer === 'number' && request.as) amounts.set(request.as, answer);
       return answer;
-    } } };
-    const outcome = await runAndCommit(context(c, opts, all, interactions), all, source, latest, labels,
-      opts.commit ?? unavailableCommit, { confirm: text => confirmDialog(text, label) });
+    } }, ...provided.requestRoll && { requestRoll: (request, nested) =>
+      provided.requestRoll!(request, nested && ({ ...nested, beforeSend: () => commitPrefix(nested), posted: () => { rollPosted = true; }, settled } satisfies RollGate as NestedRuns)) },
+    ...postChatRoll && { requestChatRoll: request => {
+      const blocked = opts.rollBlocker?.();
+      if (blocked) { opts.onLog?.(blocked); return CANCELLED; }
+      afterCommit.push(async applied => { if (applied) await postChatRoll(request); });
+      return true;
+    } }, ...provided.requestDamage && { requestDamage: (request, nested) => new Promise((resolve, reject) => {
+      let gated = false;
+      pending.nested = nested;
+      // The dialog calls this once the player sends: the run continues and commits, then the dialog sends only if it applied.
+      pending.beforeSend = () => new Promise<boolean>(gate => {
+        if (gated) { gate(true); return; }
+        const blocked = opts.rollBlocker?.();
+        if (blocked) { opts.onLog?.(blocked); gate(false); return; }
+        gated = true;
+        afterCommit.push(async applied => gate(applied));
+        resolve(true);
+      });
+      Promise.resolve(provided.requestDamage!(request, nested)).then(answer => { if (!gated) resolve(answer); },
+        error => { if (!gated) reject(error); });
+    }) } };
+    let outcome: Awaited<ReturnType<typeof runAndCommit>>;
+    try {
+      outcome = await runAndCommit({ ...ctx, interactions }, all, source, latest, labels,
+        commitRest, { confirm: text => confirmDialog(text, label),
+          reports: run => latest.presentation?.noReport ? [] : [chatReport(c, run.report, input.rollSource ?? rollSource)] });
+    } catch (error) {
+      settle();
+      for (const after of afterCommit.splice(0)) await after(false);
+      if (!rollPosted) throw error;
+      // The error is reported here, with what already happened, rather than thrown to a caller that cannot say it.
+      await noticeDialog(`Could not use ${label}: ${(error as Error).message}. ${afterRoll()}`, label);
+      await refresh();
+      return;
+    }
+    settle();
+    const applied = outcome.status === 'applied';
     if (outcome.status === 'applied' && !latest.presentation?.noReport)
-      opts.onLog?.(formatActionReport({ ...outcome.request.runs[0].report, character: c.name }), input.rollSource ?? v2RollSource(c, source));
-    else if (outcome.status === 'failed' || outcome.status === 'skipped' || outcome.status === 'blocked') show(outcome.message);
+      logReport(c, opts, outcome.request.runs[0].report, input.rollSource ?? rollSource, outcome.request);
+    // A run stopped after its roll was posted leaves that roll in chat (and its paid prefix), which the player must know: a
+    // notice instead of the row message, since the sheet may redraw the row once the payment arrives.
+    else if (outcome.status === 'failed' || outcome.status === 'skipped' || outcome.status === 'blocked') {
+      if (rollPosted) await noticeDialog(`${outcome.message} ${afterRoll()}`, label);
+      else show(outcome.message);
+    } else if (outcome.status === 'cancelled' && rollPosted) await noticeDialog(`${label} was stopped. ${afterRoll()}`, label);
+    for (const after of afterCommit.splice(0)) await after(applied);
     await refresh();
   };
   input.register?.(() => { void refresh(); });
@@ -250,8 +398,10 @@ export interface V2RollPanel {
   damagePools(): ExtraDamagePool[];
   /** Calls `listener` after the player toggles an option; `advantage` is true when the option votes on advantage. */
   onToggle(listener: (advantage: boolean) => void): void;
-  /** True once a stage was committed; its rows are locked and later stages reuse it. */
+  /** True once a stage was committed (or joined); its rows are locked and later stages reuse it. */
   committed(): boolean;
+  /** True when that stage joined the requesting workflow instead of committing: nothing is paid until the workflow commits. */
+  joined(): boolean;
   /**
    * Runs the selected options and the hidden automatic or required rules in order, each from the previous run's
    * staged state, and folds their roll changes. Commits nothing. Resolves `""` when the player cancelled,
@@ -260,13 +410,21 @@ export interface V2RollPanel {
   stage(): Promise<V2RollStage | string>;
   /**
    * Commits every run of a stage in one request, and only when it has state changes. Resolves null once applied
-   * and otherwise the error to show; a failed or declined commit applies nothing.
+   * and otherwise the error to show; a failed or declined commit applies nothing. Inside a requested roll the runs
+   * join the requesting workflow instead, which commits them with its own changes as one batch.
    *
    * The roll owner commits before it sends the roll, unlike v1 options that are paid after sending: a roll in
    * chat cannot be withdrawn, while a commit can be declined or fail, so the commit gates the send. A committed
    * stage is kept, so retrying a send that failed reuses it and never spends twice.
    */
   commit(stage: V2RollStage): Promise<string | null>;
+  /**
+   * Runs the stage's post-send options (those that roll a table) once the roll was sent, as v1 does, and commits them
+   * (or joins the requesting workflow). Their table faces are the ones staging drew, so nothing is revealed before the
+   * send and a retry never rolls again. A declined or failed commit can be retried with the same result. Resolves once
+   * settled; problems are shown to the player, since the roll is already in chat.
+   */
+  afterSend(stage: V2RollStage): Promise<void>;
 }
 
 export interface V2ExperienceReplacement extends ExperienceCost { source: string; rule: string }
@@ -286,8 +444,38 @@ export interface V2RollStage {
   options: V2SelectedOption[];
   /** Linked damage of the staged options (`outgoingDamage.linkedDamage`), carried by a duality roll as its `linkedDamage:N` tag. */
   linkedDamage?: number;
-  /** One run per applied rule. */
+  /** One run per applied rule, before the send. */
   request: V2CommitRequest;
+  /** Selected options that roll a table: run after a successful send (`afterSend`), in selection order. */
+  postSend: V2PostSendOption[];
+  /** The pre-payment roll snapshot the options' modifiers read. */
+  rollSnapshot: WorkflowState;
+}
+
+/**
+ * A selected option that runs after the send, with the inline answers it was staged with. `split`: only its steps from the
+ * table onward run after the send (the steps before were committed with the stage), seeing `results` that those bound.
+ */
+export interface V2PostSendOption { source: string; rule: string; text: string; amount?: { binding: string; value: number }; choices: [string, string][];
+  split?: boolean; results?: Record<string, JsonValue> }
+
+/** Options that roll a table run (from the table onward) after the send, like v1 rolls an option table only once the roll was sent. */
+const runsAfterSend = (rule: Rule) => [...walkSteps(rule.steps)].some(step => step.type === 'table');
+
+/** A rule cut before its first top-level `table` step; undefined when it has none. */
+function splitAtTable(rule: Rule): { prefix: Rule; suffix: Rule } | undefined {
+  const index = rule.steps.findIndex(step => step.type === 'table');
+  return index < 0 ? undefined : { prefix: { ...rule, steps: rule.steps.slice(0, index) }, suffix: { ...rule, steps: rule.steps.slice(index) } };
+}
+
+/**
+ * `let` steps that rebind a prefix run's results for the suffix run. Only literal values carry over (numbers, strings,
+ * booleans and arrays of them); a handle result is not rebound, so a suffix that reads one fails visibly.
+ */
+function carriedResults(results: Readonly<Record<string, JsonValue>>): Step[] {
+  const literal = (value: JsonValue): boolean => ['number', 'string', 'boolean'].includes(typeof value);
+  return Object.entries(results).flatMap(([as, value]) => literal(value) || Array.isArray(value) && value.every(literal)
+    ? [{ type: 'let', as, value } as Step] : []);
 }
 
 const OPTION_CHANGED = 'A selected bonus changed. Reopen this roll dialog.';
@@ -298,9 +486,21 @@ export function addRollParts(request: { expression: string; contributions?: Roll
   if (parts.length) request.contributions = [...request.contributions ?? [], ...parts];
 }
 
-/** v2 roll options for a roll about to be made, or undefined when the sheet has no v2 sources. */
-export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: SheetRollInput, requested = false): V2RollPanel | undefined {
+/**
+ * v2 roll options for a roll about to be made, or undefined when the sheet has no v2 sources. `nested` is the workflow that
+ * requested the roll: options are previewed and staged from its staged state and join it instead of committing separately.
+ */
+export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: SheetRollInput, nested?: NestedRuns): V2RollPanel | undefined {
   if (!sheetSources(c).sources.length) return undefined;
+  /**
+   * A context on the state the options start from: the requesting workflow's staged state while it waits for this roll, otherwise
+   * the sheet's (a damage dialog's workflow commits before the roll is posted, so its post-send options start from the sheet).
+   */
+  const context = (sheet: CharacterSheet, options: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions) => {
+    const ctx = sheetRuntimeContext(sheet, options, sources, interactions);
+    if (nested?.pending()) ctx.state = nested.state();
+    return ctx;
+  };
   const event = sheetRollEvent(c, input);
   const duality = event.roll.kind === 'action' || event.roll.kind === 'reaction';
   const element = el('div', { class: 'v2-roll-options' });
@@ -312,6 +512,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
   let refunds: V2ExperienceRefund[] = [];
   let resourceValues = new Map<string, number>();
   let committed: V2RollStage | undefined;
+  let joined = false;
   /**
    * Dice rolled by staged option runs, per row and in roll order. v1 rolls an option table once, after the send; v2 rolls it
    * while staging, so every re-stage in this dialog (a declined or failed commit, a retried send) replays the first faces and a
@@ -479,6 +680,57 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     }
     return undefined;
   };
+  /**
+   * Runs one selected option on `state` (or the starting state) with its inline answers. Its dice replay the faces this dialog
+   * drew for it first, so a re-stage, a retried send or the post-send run never gets a new result. Resolves the error to show,
+   * or "" when the player cancelled.
+   */
+  const runOption = async (sources: readonly RuntimeSource[], option: V2PostSendOption, state: WorkflowState | undefined,
+    rollSnapshot: WorkflowState, part: 'all' | 'prefix' | 'suffix' = 'all'): Promise<string | { source: RuntimeSource; rule: Rule;
+      labels: SurfaceLabels; ctx: RuntimeContext; result: Extract<Awaited<ReturnType<typeof runRule>>, { status: 'completed' }> }> => {
+    const source = sources.find(item => item.key === option.source);
+    const rule = source?.automation.rules.find(item => item.id === option.rule);
+    if (!source || !rule) return OPTION_CHANGED;
+    const split = part === 'all' ? undefined : splitAtTable(rule);
+    if (part !== 'all' && !split) return OPTION_CHANGED;
+    // The part after the table sees what the part before it bound, as one run would.
+    const ranRule: Rule = !split ? rule : part === 'prefix' ? split.prefix
+      : { ...split.suffix, steps: [...carriedResults(option.results ?? {}), ...split.suffix.steps] };
+    const ranSource: RuntimeSource = ranRule === rule ? source
+      : { ...source, automation: { ...source.automation, rules: source.automation.rules.map(item => item === rule ? ranRule : item) } };
+    const labels = sourceLabels(c, source);
+    const ctx = context(c, opts, sources, interactionsFor(opts, option.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source)));
+    ctx.rollSnapshot = rollSnapshot;
+    const key = `${source.key}\n${rule.id}\n${part}`;
+    const faces = stagedDice.get(key) ?? [];
+    stagedDice.set(key, faces);
+    let rolled = 0;
+    ctx.rollDie = sides => {
+      const known = faces[rolled];
+      if (known?.[0] === sides) { rolled++; return known[1]; }
+      const face = cryptoDie(sides);
+      faces.length = rolled;
+      faces.push([sides, face]);
+      rolled++;
+      return face;
+    };
+    const choices = new Map(option.choices);
+    // An option that runs after the send asks nothing beyond its inline answers: a prompt would reveal its table result first.
+    const provider = part === 'suffix' || part === 'all' && runsAfterSend(rule) ? undefined : ctx.interactions;
+    if (option.amount || choices.size || !provider) {
+      ctx.interactions = { ...provider,
+        requestAmount: request => option.amount && request.binding === option.amount.binding ? option.amount.value
+          : provider?.requestAmount?.(request) ?? Promise.reject(new Error('Amount interaction is unavailable')),
+        choose: request => request.binding && choices.has(request.binding) ? [choices.get(request.binding)!]
+          : provider?.choose?.(request) ?? Promise.reject(new Error('Choice interaction is unavailable')) };
+    }
+    if (state) ctx.state = state;
+    const result = await runRule(ctx, ranSource, rule.id, { roll: event.roll });
+    if (result.status === 'cancelled') return '';
+    if (result.status === 'skipped') return OPTION_CHANGED;
+    if (result.status === 'failed') return `Could not use ${option.text}: ${result.diagnostics[0]?.message ?? 'unknown error'}`;
+    return { source, rule, labels, ctx, result };
+  };
   return {
     element,
     ready,
@@ -524,6 +776,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     damagePools: () => pools,
     onToggle: listener => { listeners.push(listener); },
     committed: () => !!committed,
+    joined: () => !!committed && joined,
     async stage() {
       await ready;
       await pendingPreview;
@@ -541,47 +794,33 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       if (selectionProblem) return selectionProblem;
       let state: WorkflowState | undefined;
       const rollSnapshot = context(c, opts, sources).state;
+      const postSend: V2PostSendOption[] = [];
       for (const { view, amount, choices } of selected()) {
-        const source = sources.find(item => item.key === view.source.key);
-        const rule = source?.automation.rules.find(item => item.id === view.rule.id);
-        if (!source || !rule) return OPTION_CHANGED;
-        if (requested && rule.steps.some(step => step.type === 'table'))
-          return `${view.text} changes state inside a requested roll. State-changing roll options are blocked here to avoid a stale outer batch. Nothing was applied.`;
-        const labels = sourceLabels(c, source);
+        const option: V2PostSendOption = { source: view.source.key, rule: view.rule.id, text: view.text,
+          ...view.amount && amount && { amount: { binding: view.amount.binding, value: amount.valueAsNumber } },
+          choices: [...choices ?? []].map(([binding, select]) => [binding, select.value]) };
+        const current = sources.find(item => item.key === option.source)?.automation.rules.find(item => item.id === option.rule);
+        const afterSend = !!current && runsAfterSend(current);
+        // A table option pays before the send like any option (the steps before its table), and only the table onward runs
+        // after the send. Validation requires that table to be a top-level step, so the rule can always be cut there.
+        const split = afterSend && !!splitAtTable(current!);
+        if (afterSend && !split) return `Could not use ${view.text}: ${NESTED_OPTION_TABLE}.`;
+        const ran = await runOption(sources, option, state, rollSnapshot, split ? 'prefix' : 'all');
+        if (typeof ran === 'string') return ran;
+        let tail: typeof ran | undefined;
+        if (split) {
+          option.results = ran.result.results;
+          const after = await runOption(sources, option, ran.result.state, rollSnapshot, 'suffix');
+          if (typeof after === 'string') return after;
+          tail = after;
+        }
+        const { source, rule, labels, ctx } = ran;
+        // Roll changes come from the whole option; the part staged before the send is what commits (or joins) with the stage.
+        const staged = ran.result;
+        const result = tail ? { ...staged, operations: [...staged.operations, ...tail.result.operations] } : staged;
         if (rule.presentation?.optionId)
           options.push({ source, rule: rule.id, optionId: rule.presentation.optionId,
             ownUses: !!rule.presentation.optionOwnUses });
-        const ctx = context(c, opts, sources, interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source)));
-        ctx.rollSnapshot = rollSnapshot;
-        const faces = stagedDice.get(`${source.key}
-${rule.id}`) ?? [];
-        stagedDice.set(`${source.key}
-${rule.id}`, faces);
-        let rolled = 0;
-        ctx.rollDie = sides => {
-          const known = faces[rolled];
-          if (known?.[0] === sides) { rolled++; return known[1]; }
-          const face = cryptoDie(sides);
-          faces.length = rolled;
-          faces.push([sides, face]);
-          rolled++;
-          return face;
-        };
-        if (view.amount && amount || choices?.size) {
-          const provider = ctx.interactions;
-          ctx.interactions = { ...provider,
-            requestAmount: request => view.amount && amount && request.binding === view.amount.binding
-              ? amount.valueAsNumber : provider?.requestAmount?.(request) ?? Promise.reject(new Error('Amount interaction is unavailable')),
-            choose: request => request.binding && choices?.has(request.binding) ? [choices.get(request.binding)!.value]
-              : provider?.choose?.(request) ?? Promise.reject(new Error('Choice interaction is unavailable')) };
-        }
-        if (state) ctx.state = state;
-        const result = await runRule(ctx, source, rule.id, { roll: event.roll });
-        if (result.status === 'cancelled') return '';
-        if (result.status === 'skipped') return OPTION_CHANGED;
-        if (result.status === 'failed') return `Could not use ${view.text}: ${result.diagnostics[0]?.message ?? 'unknown error'}`;
-        if (requested && result.operations.some(operation => !FOLDED_OPERATIONS.has(operation.type)))
-          return `${view.text} changes state inside a requested roll. State-changing roll options are blocked here to avoid a stale outer batch. Nothing was applied.`;
         const problem = foldBeforeRoll(fold, result.operations, view.text, duality);
         if (problem) return problem;
         for (const operation of result.operations)
@@ -593,7 +832,10 @@ ${rule.id}`, faces);
               return `${view.text} has an invalid Experience cost replacement.`;
             experiences.push({ source: source.key, rule: rule.id, resource: operation.resource, multiplier: operation.multiplier });
           }
-        runs.push(commitRun(ctx, source, rule, result, labels, { label: view.text, event: { roll: event.roll }, phase: 'before' }));
+        // The table part runs again after the send with the same faces.
+        if (afterSend) postSend.push({ ...option, split });
+        if (!afterSend || split)
+          runs.push(commitRun(ctx, source, rule, staged, labels, { label: view.text, event: { roll: event.roll }, phase: 'before' }));
         const rollSource = v2RollSource(c, source);
         const contributions = rollModifierParts({ source, rule }, result.operations, labels)
           .map(part => ({ ...part, ...rollSource && { rollSource } }));
@@ -606,23 +848,63 @@ ${rule.id}`, faces);
             modifier.merged.push({ source, rule: rule.id, contribution: contributions[index++],
               dice: rollModifierValues([operation]).dice });
         } else modifier.separate.push(...contributions);
-        state = result.state;
+        if (!afterSend || split) state = staged.state;
       }
       if (fold.trait !== selected().find(row => row.trait !== undefined)?.trait) return OPTION_CHANGED;
       const expected = selected().flatMap(({ view }) => view.rule.steps.flatMap(step => step.type === 'experienceCost'
         ? [{ source: view.source.key, rule: view.rule.id, resource: step.resource, multiplier: step.multiplier }] : []));
       if (JSON.stringify(experiences) !== JSON.stringify(expected)) return OPTION_CHANGED;
-      return { fold, parts, modifier, experiences, options, ...linkedDamage !== undefined && { linkedDamage },
-        request: { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs } };
+      // v1 options post no report of their own: the roll's breakdown is their record.
+      return { fold, parts, modifier, experiences, options, ...linkedDamage !== undefined && { linkedDamage }, postSend, rollSnapshot,
+        request: { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs, reports: [] } };
     },
     async commit(stage) {
-      if (stage === committed || !needsCommit(stage.request)) return null;
-      if (!await (opts.commit ?? unavailableCommit)(stage.request)) return `The roll was not sent because ${stage.request.label} was not applied.`;
+      if (stage === committed) return null;
+      if (nested?.pending()) {
+        const last = stage.request.runs.at(-1);
+        if (last && needsCommit(stage.request)) {
+          try { nested.join(last.result.state, stage.request.runs.flatMap(run => run.result.operations)); }
+          catch (error) { return `The roll was not sent because ${stage.request.label} could not join the action: ${(error as Error).message}`; }
+          joined = true;
+        }
+      } else if (needsCommit(stage.request) && !await (opts.commit ?? unavailableCommit)(stage.request))
+        return `The roll was not sent because ${stage.request.label} was not applied.`;
+      if (!needsCommit(stage.request)) return null;
       committed = stage;
       for (const row of rows) if (row.input) row.input.disabled = true;
       for (const row of rows) if (row.amount) row.amount.disabled = true;
       for (const row of rows) row.choices?.forEach(choice => { choice.disabled = true; });
       return null;
+    },
+    async afterSend(stage) {
+      if (!stage.postSend.length) return;
+      const title = stage.postSend.map(option => option.text).join(', ');
+      for (;;) {
+        const sources = sheetSources(c).sources;
+        const runs: V2CommitRun[] = [];
+        let state: WorkflowState | undefined;
+        for (const option of stage.postSend) {
+          const ran = await runOption(sources, option, state, stage.rollSnapshot, option.split ? 'suffix' : 'all');
+          if (typeof ran === 'string') {
+            await noticeDialog(`${ran || `${option.text} was cancelled.`} The roll was already sent; ${title} was not applied.`, title);
+            return;
+          }
+          runs.push(commitRun(ran.ctx, ran.source, ran.rule, ran.result, ran.labels, { label: option.text, event: { roll: event.roll }, phase: 'before' }));
+          state = ran.result.state;
+        }
+        const request: V2CommitRequest = { actor: context(c, opts, sources).actor, sources, label: title, runs, reports: [] };
+        if (!needsCommit(request)) return;
+        // Inside a requested roll the workflow still waits for the roll, so the options join it; once it committed (a damage
+        // dialog's workflow pays before the post) they commit on their own, after the send, as v1 applies them.
+        if (nested?.pending()) {
+          try { nested.join(runs.at(-1)!.result.state, runs.flatMap(run => run.result.operations)); }
+          catch (error) { await noticeDialog(`${title} could not join the action: ${(error as Error).message}`, title); }
+          return;
+        }
+        if (await (opts.commit ?? unavailableCommit)(request)) return;
+        if (!await confirmDialog(`${title} was not applied, but the roll was already sent. Try again with the same result?`, title, 'Try again'))
+          return;
+      }
     },
   };
 }
@@ -814,11 +1096,12 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
           interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source))),
           current, source, rule, labels, opts.commit ?? unavailableCommit, { event: { roll: posted.roll }, phase: 'after',
             roll: posted.ref, confirm: text => confirmDialog(text, view.text),
-            check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text) });
+            check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text),
+            reports: run => [chatReport(c, run.report, v2RollSource(c, source))] });
         if (outcome.status === 'applied') {
           remember(claimed, key);
           wrapper.remove();
-          opts.onLog?.(formatActionReport({ ...outcome.request.runs[0].report, character: c.name }), v2RollSource(c, source));
+          logReport(c, opts, outcome.request.runs[0].report, v2RollSource(c, source), outcome.request);
           const unsent = await repeatRolls(c, opts, posted, outcome.request.runs, ruleRollTitle(source, rule, labels));
           if (unsent) await noticeDialog(unsent, view.text);
         } else if (outcome.status === 'failed' || outcome.status === 'skipped' || outcome.status === 'blocked') show(outcome.message);
@@ -867,9 +1150,10 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
       state = result.state;
     }
     if (!runs.length) return;
-    const request: V2CommitRequest = { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs };
+    const request: V2CommitRequest = { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs,
+      reports: runs.map(run => chatReport(c, run.report, v2RollSource(c, run.source))) };
     if (needsCommit(request) && !await (opts.commit ?? unavailableCommit)(request)) return;
-    for (const run of runs) opts.onLog?.(formatActionReport({ ...run.report, character: c.name }), v2RollSource(c, run.source));
+    for (const run of runs) logReport(c, opts, run.report, v2RollSource(c, run.source), request);
     for (const run of runs) {
       const rule = run.source.automation.rules.find(item => item.id === run.rule);
       const unsent = rule && await repeatRolls(c, opts, posted, [run], ruleRollTitle(run.source, rule, sourceLabels(c, run.source)));

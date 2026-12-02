@@ -6,6 +6,8 @@ import type { Automation } from './engine';
 import { renderSheetView, SheetBus, type RollRequest, type SheetViewOptions } from './view';
 import { postedRoll, type SentSheetRoll } from './v2-sheet';
 import { COMMIT_UNAVAILABLE } from '../automation-v2/interactions';
+import { hostCommit, type AutomationBatch } from '../automation-v2/batch';
+import { sheetSources } from '../automation-v2/dispatch';
 import type { Rule, Step } from '../automation-v2/schema';
 import { FOLDED_OPERATIONS, type V2CommitRequest } from '../automation-v2/surfaces';
 import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v2/test-dom';
@@ -614,23 +616,39 @@ describe('v2 requested rolls', () => {
     return { ...sheet, c, body, bus, commit, dialog };
   }
 
-  it('opens the roll dialog titled by texts.roll and resolves with the roller\'s own posted roll', async () => {
+  /** Order of commits and posts: each commit notes how many rolls were posted before it. */
+  const ordered = (commit: ReturnType<typeof applyingCommit>, rolls: RollRequest[]) => {
+    const order: string[] = [];
+    const apply = commit.getMockImplementation()!;
+    commit.mockImplementation(async request => { order.push(`commit after ${rolls.length} roll(s)`); return apply(request); });
+    return order;
+  };
+  const charge = (c: CharacterSheet) => c.automationState!.sources[c.features[0].instanceId!]?.resources?.charge;
+
+  it('pays the staged prefix before posting the requested roll, and commits the rest with the report after it (F1)', async () => {
     const { dialog, rolls, bus, commit, logs, c } = await start();
+    const order = ordered(commit, rolls);
     expect(dialog.text()).toContain('Scout the ridge');
     expect(dialog.buttons().some(button => button.text().includes('Reaction roll'))).toBe(false);
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
     expect(rolls).toHaveLength(1);
     expect([rolls[0].source!.split(',').sort(), rolls[0].difficulty, typeof rolls[0].ref]).toEqual([['action', 'feat:Drills', 'trait:Agility'], 12, 'string']);
+    expect(order).toEqual(['commit after 0 roll(s)']);
+    const prefix = commit.mock.calls[0][0];
+    expect([prefix.reports, prefix.runs[0].result.operations.map(op => [op.type, op.before, op.after])]).toEqual([[], [['spend', 3, 2]]]);
+    expect(charge(c)).toBe(2);
 
     bus.deliverRoll(postedMessage({ ref: 'someone-else' }));
     await settle();
-    expect(commit).not.toHaveBeenCalled();
+    expect(commit).toHaveBeenCalledOnce();
     bus.deliverRoll(postedMessage({ ref: rolls[0].ref, total: 15 }));
     await settle();
-    expect(commit).toHaveBeenCalledOnce();
-    expect(commit.mock.calls[0][0].runs[0].report.lines).toEqual(['spent 1 Charge', 'Rolled 15 with hope.']);
-    expect(c.automationState!.sources).toBeDefined();
+    expect(commit).toHaveBeenCalledTimes(2);
+    const rest = commit.mock.calls[1][0];
+    expect(rest.runs[0].result.operations.map(op => op.type)).toEqual(['requestRoll', 'report']);
+    expect(rest.runs[0].before).toEqual(prefix.runs[0].result.state);
+    expect(rest.runs[0].report.lines).toEqual(['spent 1 Charge', 'Rolled 15 with hope.']);
     expect(logs.at(-1)![0]).toContain('Rolled 15 with hope.');
     expect(rolls[0].rollSource).toBeDefined();
   });
@@ -645,8 +663,8 @@ describe('v2 requested rolls', () => {
     expect(c.automationState).toEqual(before);
   });
 
-  it('cancels the run when the connection closes before the roll arrives', async () => {
-    const { dialog, rolls, bus, commit } = await start();
+  it('keeps the paid prefix and the posted roll, like v1, when the connection closes before the roll arrives', async () => {
+    const { dialog, rolls, bus, commit, c } = await start();
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
     bus.deliverRoll(null);
@@ -654,7 +672,8 @@ describe('v2 requested rolls', () => {
     bus.deliverRoll(postedMessage({ ref: rolls[0].ref }));
     await settle();
     expect(rolls).toHaveLength(1);
-    expect(commit).not.toHaveBeenCalled();
+    expect(commit).toHaveBeenCalledOnce();
+    expect(charge(c)).toBe(2);
   });
 
   it('locks the requested reaction setting in the roll dialog', async () => {
@@ -668,19 +687,81 @@ describe('v2 requested rolls', () => {
     expect(dialog.parentElement).toBeNull();
   });
 
-  it('blocks state-changing roll options inside a requested roll without committing either batch', async () => {
+  it('pays the options joined in the requested roll with the run\'s prefix, in one batch, before the roll is posted', async () => {
+    const option = beforeAction('pay', 'Pay option', [spendCharge, { type: 'rollModifier', value: 1 }]);
+    const { dialog, rolls, bus, commit, c } = await start(scout, [option]);
+    const order = ordered(commit, rolls);
+    const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Pay option'))!;
+    // Previews and costs start from the requesting run's staged state: one Charge is already spent by Scout.
+    await row.querySelector('input')!.toggle(true);
+    await settle();
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    expect(rolls).toHaveLength(1);
+    expect(rolls[0].expression).toMatch(/\+1$/);
+    expect(order).toEqual(['commit after 0 roll(s)']);
+    const prefix = commit.mock.calls[0][0].runs[0].result.operations;
+    expect(prefix.filter(op => op.type === 'spend').map(op => [op.before, op.after])).toEqual([[3, 2], [2, 1]]);
+    expect(prefix.some(op => FOLDED_OPERATIONS.has(op.type))).toBe(false);
+    bus.deliverRoll(postedMessage({ ref: rolls[0].ref, total: 15 }));
+    await settle();
+    expect(commit).toHaveBeenCalledTimes(2);
+    expect(commit.mock.calls[1][0].runs[0].report.lines).toEqual(['spent 2 Charge', 'Rolled 15 with hope.']);
+    expect(charge(c)).toBe(1);
+  });
+
+  it('posts nothing and applies nothing when the prefix commit is declined', async () => {
     const option = beforeAction('pay', 'Pay option', [spendCharge]);
-    const { dialog, rolls, commit } = await start(scout, [option]);
+    const { dialog, rolls, commit, c } = await start(scout, [option]);
+    commit.mockImplementationOnce(async () => false);
+    const before = structuredClone(c.automationState);
     const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Pay option'))!;
     await row.querySelector('input')!.toggle(true);
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
+    expect(commit).toHaveBeenCalledOnce();
+    expect(commit.mock.calls[0][0].runs[0].result.operations.filter(op => op.type === 'spend')).toHaveLength(2);
     expect(rolls).toEqual([]);
-    expect(commit).not.toHaveBeenCalled();
-    expect(dialog.querySelector('[role="alert"]')!.text()).toContain('State-changing roll options are blocked');
+    expect(c.automationState).toEqual(before);
+    expect(dialog.parentElement).toBeNull();
   });
 
-  it('cancels and reports a requested roll that receives no matching post before timeout', async () => {
+  it.each([
+    ['a cancelled prompt', { type: 'choose', prompt: 'Which?', options: [{ id: 'a', label: 'A' }], min: 1, max: 1, as: 'pick' } as Step],
+    ['a failing step', { type: 'spend', resource: { resource: 'charge' }, amount: 99 } as Step],
+  ])('leaves the paid prefix and the posted roll, and commits nothing more, after %s following the roll', async (_name, later) => {
+    const rule: Rule = { ...scout, steps: [spendCharge, { type: 'requestRoll', trait: 'Agility', as: 'r' }, later] };
+    const { dialog, rolls, bus, commit, c, body, root } = await start(rule);
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    bus.deliverRoll(postedMessage({ ref: rolls[0].ref }));
+    await settle();
+    const prompt = openDialog(body, 'Scout');
+    if (later.type === 'choose') { await prompt!.buttons('Cancel')[0].click(); await settle(); }
+    expect(rolls).toHaveLength(1);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(charge(c)).toBe(2);
+    // The player is told that the costs up to the roll stay paid, once (a notice, not also the row's message).
+    expect(openDialog(body)?.text()).toContain('Its costs up to the roll were already paid and the roll was posted.');
+    expect(root.text()).not.toContain('Could not use');
+  });
+
+  it('tells the player the roll was posted when a later step fails, even if nothing before the roll was paid', async () => {
+    const rule: Rule = { ...scout, steps: [{ type: 'requestRoll', trait: 'Agility', as: 'r' },
+      { type: 'spend', resource: { resource: 'charge' }, amount: 99 }] };
+    const { dialog, rolls, bus, commit, body, root } = await start(rule);
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    bus.deliverRoll(postedMessage({ ref: rolls[0].ref }));
+    await settle();
+    expect(commit).not.toHaveBeenCalled();
+    const notice = openDialog(body)!.text();
+    expect(notice).toContain('The roll was already posted.');
+    expect(notice).not.toContain('already paid');
+    expect(root.text()).not.toContain('Could not use');
+  });
+
+  it('keeps the paid prefix and reports it when no matching post arrives before the timeout', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { dialog, rolls, bus, commit, body } = await start();
     await dialog.buttons('Roll to chat')[0].click();
@@ -688,20 +769,78 @@ describe('v2 requested rolls', () => {
     expect(rolls).toHaveLength(1);
     vi.advanceTimersByTime(30000);
     await settle();
-    expect(commit).not.toHaveBeenCalled();
-    expect(openDialog(body, 'Scout the ridge')?.text()).toContain('timeout');
+    expect(commit).toHaveBeenCalledOnce();
+    expect(openDialog(body, 'Scout the ridge')?.text()).toContain('costs up to the roll were already paid');
     bus.deliverRoll(postedMessage({ ref: rolls[0].ref }));
     await settle();
-    expect(commit).not.toHaveBeenCalled();
+    expect(commit).toHaveBeenCalledOnce();
   });
 
-  it('closes and cancels when the host rejects the requested roll', async () => {
+  it('offers to post the paid roll again when the host refuses it, and cancels the rest when declined', async () => {
     const { dialog, body, commit } = await start(scout, [], { onRoll: () => false });
-    await dialog.buttons('Roll to chat')[0].click();
+    void dialog.buttons('Roll to chat')[0].click();
     await settle();
-    expect(commit).not.toHaveBeenCalled();
+    expect(commit).toHaveBeenCalledOnce();
+    const retry = openDialog(body, 'Scout the ridge')!;
+    expect(retry.text()).toContain('costs were already paid and are not paid again');
+    await retry.buttons('Cancel')[0].click();
+    await settle();
     expect(dialog.parentElement).toBeNull();
-    expect(openDialog(body, 'Scout the ridge')?.text()).toContain('rejected');
+    expect(openDialog(body, 'Scout the ridge')?.text()).toContain('already paid');
+    expect(commit).toHaveBeenCalledOnce();
+  });
+
+  describe('through the host batch', () => {
+    const ok = () => new Response(JSON.stringify({ ok: true }), { status: 200 });
+    const conflict = () => new Response(JSON.stringify({ error: 'The resource changed while this workflow was running. Reopen the action and try again.' }), { status: 409 });
+    const lost = () => { throw new TypeError('Failed to fetch'); };
+    async function hosted(replies: Array<() => Response>, confirm?: () => Promise<boolean>) {
+      const transport = vi.fn(async (_url: string, _init?: RequestInit) => replies.shift()!());
+      const notify = vi.fn();
+      const commit = hostCommit({ actors: () => ({ self: 'hero' }), notify, transport, ...confirm && { confirm } });
+      const started = await start(scout, [], { onV2Commit: commit, v2CommitReports: true });
+      const batches = () => transport.mock.calls.map(call => JSON.parse(String(call[1]!.body)) as AutomationBatch);
+      return { ...started, transport, notify, batches };
+    }
+
+    it('posts nothing when the prefix batch is stale or its answer is lost', async () => {
+      for (const reply of [conflict, lost]) {
+        const { dialog, rolls, notify, transport } = await hosted([reply]);
+        await dialog.buttons('Roll to chat')[0].click();
+        await settle();
+        expect(transport).toHaveBeenCalledOnce();
+        expect(rolls).toEqual([]);
+        expect(notify.mock.calls[0][0]).toMatch(reply === conflict ? /Nothing was applied/ : /not known whether/);
+      }
+    });
+
+    it('resends the same prefix request after a lost answer and then posts the roll', async () => {
+      const { dialog, rolls, batches } = await hosted([lost, ok], async () => true);
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(batches()).toHaveLength(2);
+      expect(batches()[1].requestId).toBe(batches()[0].requestId);
+      expect(rolls).toHaveLength(1);
+    });
+
+    it('keeps the paid prefix and the posted roll when the rest is stale or lost', async () => {
+      for (const reply of [conflict, lost]) {
+        const { dialog, rolls, bus, notify, batches } = await hosted([ok, reply]);
+        await dialog.buttons('Roll to chat')[0].click();
+        await settle();
+        bus.deliverRoll(postedMessage({ ref: rolls[0].ref, total: 15 }));
+        await settle();
+        expect(rolls).toHaveLength(1);
+        expect(batches().map(batch => batch.operations.map(op => op.type))).toEqual([['spend'], ['requestRoll', 'report']]);
+        expect(batches()[1].reports).toEqual([expect.objectContaining({ lines: ['spent 1 Charge', 'Rolled 15 with hope.'] })]);
+        expect(batches()[1].sources[Object.keys(batches()[1].sources)[0]].expected).toMatchObject({ resources: { charge: 2 } });
+        expect(notify).toHaveBeenCalledOnce();
+        // The prefix applied, so a rejected rest never claims that nothing was applied.
+        expect(notify.mock.calls[0][0]).not.toContain('Nothing was applied');
+        if (reply === conflict)
+          expect(notify.mock.calls[0][0]).toContain('Nothing more was applied, but its costs up to the roll were already paid and the roll was posted.');
+      }
+    });
   });
 });
 
@@ -902,5 +1041,337 @@ describe('v2 after-roll triggers on chat cards', () => {
     bus.deliverRoll(postedMessage({ ref: rolls[0].ref, kind: 'plain', source: 'damage', rolls: [] }));
     await settle();
     expect(commit).toHaveBeenCalledOnce();
+  });
+});
+
+describe('F1: the sheet commit path', () => {
+  const host = (replies: Array<() => Response>) => {
+    const transport = vi.fn(async (_url: string, _init?: RequestInit) => replies.shift()!());
+    const notify = vi.fn();
+    return { transport, notify, commit: hostCommit({ actors: () => ({ self: 'hero' }), notify, transport }),
+      batches: () => transport.mock.calls.map(call => JSON.parse(String(call[1]!.body)) as AutomationBatch) };
+  };
+  const ok = () => new Response(JSON.stringify({ ok: true }), { status: 200 });
+  const stale = () => new Response(JSON.stringify({ error: 'The automation source "Drills" changed while this workflow was running. Reopen the action and try again.' }), { status: 409 });
+
+  it('commits several selected roll options as one host batch, and sends nothing when the host rejects it as stale', async () => {
+    const { body } = installFakeDom();
+    const c = customSheet([chargePool, beforeAction('first', 'First', [{ type: 'rollModifier', value: 1 }, spendCharge]),
+      beforeAction('second', 'Second', [{ type: 'rollModifier', value: 2 }, spendCharge])]);
+    const before = structuredClone(c.automationState);
+    const { transport, notify, commit, batches } = host([stale, ok]);
+    const v2 = render(c, { onV2Commit: commit, v2CommitReports: true });
+    await settle();
+    await v2.root.querySelector('div.trait')!.click();
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) await row.querySelector('input')!.toggle(true);
+    await settle();
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    expect(transport).toHaveBeenCalledOnce();
+    expect(batches()[0]).toMatchObject({ actorId: 'hero', rule: 'first', label: 'First, Second', reports: [] });
+    expect(batches()[0].operations.map(op => [op.type, op.before, op.after])).toEqual([['spend', 3, 2], ['spend', 2, 1]]);
+    expect(v2.rolls).toEqual([]);
+    expect(c.automationState).toEqual(before);
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining('Nothing was applied.'), 'First, Second');
+    expect(dialog.querySelector('[role="alert"]')!.text()).toContain('was not applied');
+
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(v2.rolls).toHaveLength(1);
+  });
+
+  it('hands the run report to a commit that posts it, and logs it itself otherwise', async () => {
+    const mend: Rule = { id: 'mend', label: 'Mend', trigger: { type: 'action' }, steps: [spendCharge, { type: 'report', text: 'Mended.' }] };
+    for (const posts of [true, false]) {
+      installFakeDom();
+      const c = customSheet([chargePool, mend]);
+      const commit = applyingCommit(c);
+      const v2 = render(c, { onV2Commit: commit, v2CommitReports: posts });
+      await settle();
+      await v2.root.buttons().find(button => button.text().startsWith('Mend'))!.click();
+      await settle();
+      expect(commit.mock.calls[0][0].reports!.map(report => [report.title, report.lines])).toEqual([['Class - Drills - Mend', ['spent 1 Charge', 'Mended.']]]);
+      expect(v2.logs).toHaveLength(posts ? 0 : 1);
+      if (!posts) expect(v2.logs[0][0]).toBe('ACTION USED\nClass - Drills - Mend\nHero\n• spent 1 Charge\n• Mended.');
+    }
+  });
+
+  it('sets a v2 resource by hand through the commit path, clamped like the v1 input to its maximum and group room, with no report', async () => {
+    const { body: _body } = installFakeDom();
+    const pools: Rule = { id: 'pools', trigger: { type: 'passive' }, steps: [
+      { type: 'resource', id: 'first', label: 'First', initial: 2, max: 4, group: 'Charges', groupMax: 4 },
+      { type: 'resource', id: 'second', label: 'Second', initial: 1, max: 3, group: 'Charges' }] };
+    const c = customSheet([pools]);
+    const commit = applyingCommit(c);
+    const v2 = render(c, { onV2Commit: commit });
+    await settle();
+    const input = v2.root.querySelector('.v2-header-resources')!.querySelectorAll('input')[0];
+    expect(input.readOnly).toBe(false);
+    // Like v1: the room First's own groupMax (4) leaves beside Second (1); Second declares no groupMax, so only its maximum counts.
+    expect(v2.root.querySelector('.v2-header-resources')!.querySelectorAll('input').map(item => item.max)).toEqual(['3', '3']);
+    input.value = '9';
+    await input.dispatch('change');
+    await settle();
+    expect(commit).toHaveBeenCalledOnce();
+    const [request] = commit.mock.calls[0];
+    expect(request.reports).toEqual([]);
+    expect(request.runs[0].result.operations).toEqual([expect.objectContaining({ type: 'change', operation: 'set', amount: 1, before: 2, after: 3 })]);
+    expect(c.automationState!.sources[c.features[0].instanceId!].resources).toMatchObject({ first: 3 });
+    expect(v2.logs).toEqual([]);
+    await settle();
+    const second = v2.root.querySelector('.v2-header-resources')!.querySelectorAll('input')[1];
+    second.value = '9';
+    await second.dispatch('change');
+    await settle();
+    expect(commit.mock.calls[1][0].runs[0].result.operations).toEqual([expect.objectContaining({ operation: 'set', before: 1, after: 3 })]);
+
+    // A local resource's group is its own source's local resources (the runtime's capacity rule, task N2): another
+    // source's local resource of the same group name is not a member.
+    const shared = customSheet([pools], sheet => {
+      sheet.heritage = [{ source: 'Ancestry', name: 'Kin', text: '', automation: { rules: [{ id: 'kin', trigger: { type: 'passive' },
+        steps: [{ type: 'resource', id: 'third', label: 'Third', initial: 2, group: 'Charges' }] }] } as unknown as Automation }];
+    });
+    const sharedCommit = applyingCommit(shared);
+    const other = render(shared, { onV2Commit: sharedCommit });
+    await settle();
+    const firstShared = other.root.querySelector('.v2-header-resources')!.querySelectorAll('input')[0];
+    expect(firstShared.max).toBe('3');
+    firstShared.value = '4';
+    await firstShared.dispatch('change');
+    await settle();
+    expect(sharedCommit.mock.calls[0][0].runs[0].result.operations).toEqual([expect.objectContaining({ operation: 'set', before: 2, after: 3 })]);
+
+    const readOnly = render(customSheet([pools]), { onV2Commit: commit, readOnly: () => true });
+    await settle();
+    expect(readOnly.root.querySelector('.v2-header-resources')!.querySelectorAll('input').map(item => item.readOnly)).toEqual([true, true]);
+  });
+
+  it('joins the damage dialog\'s v2 options to its damage action and commits both as one batch before the roll is posted', async () => {
+    const { body } = installFakeDom();
+    // Hope costs: the damage dialog checks the action's own cost through the v1 option blocker, which sees core tracks.
+    const spendHope: Step = { type: 'spend', resource: { track: 'hope' }, amount: 1 };
+    const strike: Rule = { id: 'strike', label: 'Strike', trigger: { type: 'action' }, presentation: { noReport: true },
+      steps: [spendHope, { type: 'requestDamage', dice: { count: 1, sides: 8 } }] };
+    const boost: Rule = { id: 'boost', label: 'Boost', trigger: { type: 'roll', phase: 'before', on: 'damage', activation: 'optional' },
+      steps: [spendHope, { type: 'rollModifier', value: 2 }] };
+    const c = customSheet([strike, boost], sheet => { sheet.hope.on = 4; });
+    const order: string[] = [];
+    const rolls: RollRequest[] = [];
+    const commit = vi.fn(async (request: V2CommitRequest) => { order.push(`commit after ${rolls.length} roll(s)`); return applyingCommit(c)(request); });
+    const root = renderSheetView({ character: c, bus: new SheetBus(), onV2Commit: commit,
+      onRoll: request => { order.push('roll'); rolls.push(request); return true; } }) as unknown as FakeElement;
+    await settle();
+    void root.buttons().find(button => button.text().startsWith('Strike'))!.click();
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    await dialog.querySelectorAll('div.dh-roll-option-row').find(row => row.text().includes('Boost'))!.querySelector('input')!.toggle(true);
+    await settle();
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    expect(order).toEqual(['commit after 0 roll(s)', 'roll']);
+    const [request] = commit.mock.calls[0];
+    expect(request.runs).toHaveLength(1);
+    expect(request.runs[0].result.operations.filter(op => op.type === 'spend').map(op => [op.before, op.after])).toEqual([[4, 3], [3, 2]]);
+    expect(request.reports).toEqual([]);
+    expect(rolls[0].expression).toMatch(/\+2$/);
+  });
+
+  it('commits a table option of a damage action\'s dialog on its own after the post, since the action paid before it', async () => {
+    const { body } = installFakeDom();
+    const strike: Rule = { id: 'strike', label: 'Strike', trigger: { type: 'action' }, presentation: { noReport: true },
+      steps: [{ type: 'spend', resource: { track: 'hope' }, amount: 1 }, { type: 'requestDamage', dice: { count: 1, sides: 8 } }] };
+    const omen: Rule = { id: 'omen', label: 'Omen', trigger: { type: 'roll', phase: 'before', on: 'damage', activation: 'optional' },
+      steps: [{ type: 'spend', resource: { track: 'hope' }, amount: 1 }, { type: 'table', dice: { count: 1, sides: 2 }, outcomes: [{ min: 1, max: 2, text: 'Calm',
+        steps: [{ type: 'change', resource: { track: 'stress' }, operation: 'clear', amount: 1 }] }] }] };
+    const c = customSheet([strike, omen], sheet => { sheet.hope.on = 4; sheet.stress.on = 2; });
+    const order: string[] = [];
+    const rolls: RollRequest[] = [];
+    const commit = vi.fn(async (request: V2CommitRequest) => { order.push(`${request.runs[0].rule} after ${rolls.length} roll(s)`); return true; });
+    const root = renderSheetView({ character: c, bus: new SheetBus(), onV2Commit: commit,
+      onRoll: request => { order.push('roll'); rolls.push(request); return true; } }) as unknown as FakeElement;
+    await settle();
+    void root.buttons().find(button => button.text().startsWith('Strike'))!.click();
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    await dialog.querySelectorAll('div.dh-roll-option-row').find(row => row.text().includes('Omen'))!.querySelector('input')!.toggle(true);
+    await settle();
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    expect(order).toEqual(['strike after 0 roll(s)', 'roll', 'omen after 1 roll(s)']);
+    // The option's cost joined the action and was paid before the post; only its table runs after it.
+    expect(commit.mock.calls[0][0].runs[0].result.operations.filter(op => op.type === 'spend').map(op => [op.before, op.after]))
+      .toEqual([[4, 3], [3, 2]]);
+    expect(commit.mock.calls[1][0].runs[0].result.operations.map(op => op.type)).toEqual(['table', 'change']);
+    expect(commit.mock.calls[1][0].reports).toEqual([]);
+  });
+});
+
+describe('F1: gated requested rolls, trigger order and group room', () => {
+  it('rejects requestRoll outside action rules, so roll options and after-roll triggers never post an unpaid roll', () => {
+    for (const trigger of [{ type: 'roll', phase: 'before', on: 'action', activation: 'optional' },
+      { type: 'roll', phase: 'after', on: 'action', activation: 'optional' }]) {
+      const c = emptyCharacter('Hero');
+      c.mancer = { done: true };
+      c.features = [{ source: 'Class', name: 'Drills', text: '', automation: { rules: [{ id: 'ask', label: 'Ask', trigger,
+        steps: [{ type: 'requestRoll', trait: 'Agility', as: 'r' }] }] } as unknown as Automation }];
+      syncAutomationState(c);
+      const { sources, problems } = sheetSources(c);
+      expect(sources).toEqual([]);
+      expect(problems.map(problem => problem.message).join(' ')).toContain('requestRoll can only run in an action rule');
+    }
+  });
+
+  it('commits the requesting run\'s rest before the roll\'s automatic triggers, so neither batch is stale', async () => {
+    const { body } = installFakeDom();
+    const scout: Rule = { id: 'scout', label: 'Scout', trigger: { type: 'action' }, steps: [spendCharge,
+      { type: 'requestRoll', trait: 'Agility', as: 'r' }, spendCharge] };
+    const auto: Rule = { id: 'auto', label: 'Auto', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'automatic' },
+      steps: [spendCharge] };
+    const c = customSheet([chargePool, scout, auto]);
+    const commit = applyingCommit(c);
+    const bus = new SheetBus();
+    const sheet = render(c, { bus, onV2Commit: commit });
+    await settle();
+    void sheet.root.querySelectorAll('button').find(button => button.text().startsWith('Scout'))!.click();
+    await settle();
+    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await settle();
+    const message = postedMessage({ ref: sheet.rolls[0].ref });
+    // The host delivers the roll to the bus's watchers and to the posted-roll hook at the same time.
+    bus.deliverRoll(message);
+    bus.v2RollPosted?.(message);
+    await settle();
+    const spends = commit.mock.calls.map(call => [call[0].runs[0].rule, ...call[0].runs[0].result.operations
+      .filter(op => op.type === 'spend').map(op => `${op.before}->${op.after}`)]);
+    expect(spends).toEqual([['scout', '3->2'], ['scout', '2->1'], ['auto', '1->0']]);
+    expect(c.automationState!.sources[c.features[0].instanceId!].resources).toEqual({ charge: 0 });
+  });
+
+  it('uses the runtime\'s group room for a shared pool: v1 resources of the group counted, a pool shared twice counted once', async () => {
+    installFakeDom();
+    const pools: Rule = { id: 'pools', trigger: { type: 'passive' }, steps: [
+      { type: 'resource', id: 'first', label: 'First', initial: 1, max: 6, group: 'Charges', groupMax: 5, pool: 'first' } as Step,
+      { type: 'resource', id: 'second', label: 'Second', initial: 1, group: 'Charges', pool: 'second' } as Step] };
+    const c = customSheet([pools], sheet => {
+      sheet.heritage = [{ source: 'Ancestry', name: 'Kin', text: '', automation: { rules: [{ id: 'kin', trigger: { type: 'passive' }, steps: [
+        { type: 'resource', id: 'second', label: 'Second', initial: 1, group: 'Charges', pool: 'second' }] }] } as unknown as Automation }];
+    });
+    c.features.push({ source: 'Class', name: 'Old', text: '', automation: { resources: [{ id: 'old', label: 'Old', initial: 2, group: 'Charges' }] } as unknown as Automation });
+    c.resources = { ...c.resources, old: 2 };
+    syncAutomationState(c);
+    const v2 = render(c, { onV2Commit: applyingCommit(c) });
+    await settle();
+    const header = v2.root.querySelector('.v2-header-resources')!;
+    // 5 - Old (2) - Second (1, shared by two sources but one value).
+    const input = header.querySelectorAll('input').find(item => item.ariaLabel === 'First')!;
+    expect(input.max).toBe('2');
+  });
+});
+
+describe('F1 with G2a and N1: posted-roll changes and shared pools through the host batch', () => {
+  const ok = () => new Response(JSON.stringify({ ok: true }), { status: 200 });
+  const stale = () => new Response(JSON.stringify({ error: 'The roll changed in chat. Reopen the action and try again.' }), { status: 409 });
+  const afterRule = (id: string, label: string, steps: Step[], activation = 'optional'): Rule =>
+    ({ id, label, trigger: { type: 'roll', phase: 'after', on: 'action', activation }, steps } as Rule);
+  function hosted(replies: Array<() => Response>) {
+    const transport = vi.fn(async (_url: string, _init?: RequestInit) => replies.shift()!());
+    const notify = vi.fn();
+    return { transport, notify, commit: hostCommit({ actors: () => ({ self: 'hero' }), notify, transport }),
+      batches: () => transport.mock.calls.map(call => JSON.parse(String(call[1]!.body)) as AutomationBatch) };
+  }
+
+  it('sends an after-roll trigger\'s change of the posted roll with the roll reference, its report and a request ID', async () => {
+    for (const reply of [ok, stale]) {
+      installFakeDom();
+      const c = customSheet([chargePool, afterRule('boost', 'Boost', [spendCharge, { type: 'rollModifier', value: 2 }])]);
+      const host = hosted([reply]);
+      const bus = new SheetBus();
+      const sheet = render(c, { bus, onV2Commit: host.commit, v2CommitReports: true });
+      await settle();
+      const message = postedMessage();
+      const [action] = await bus.v2RollActions!(message);
+      await (action.element as unknown as FakeElement).buttons()[0].click();
+      await settle();
+      const [batch] = host.batches();
+      expect(batch.roll).toEqual({ id: message.id, ts: message.ts, rolls: [8, 4], total: 14 });
+      expect(batch.operations.map(op => op.type)).toEqual(['spend', 'rollModifier']);
+      expect(batch.reports).toHaveLength(1);
+      expect(batch.requestId).toMatch(/^[A-Za-z0-9_-]{8,128}$/);
+      expect(batch.runs).toBeUndefined();
+      expect(sheet.logs).toEqual([]);
+      if (reply === stale) expect(host.notify.mock.calls[0][0]).toMatch(/roll changed in chat.*Nothing was applied/);
+    }
+  });
+
+  it('commits two automatic triggers changing the same roll as one batch, with one run per rule', async () => {
+    const { body } = installFakeDom();
+    const c = customSheet([chargePool, afterRule('autoBoost', 'Auto boost', [spendCharge, { type: 'rollModifier', value: 1 }], 'automatic')]);
+    c.features.push({ source: 'Class', name: 'Ward', text: '', automation: { rules: [
+      afterRule('autoSwap', 'Auto swap', [{ type: 'dualityDice', operation: 'swap' }], 'automatic')] } as unknown as Automation });
+    expect(syncAutomationState(c)).toBeUndefined();
+    const host = hosted([ok]);
+    const bus = new SheetBus();
+    const sheet = render(c, { bus, onV2Commit: host.commit, v2CommitReports: true });
+    await settle();
+    await sheet.root.querySelector('div.trait')!.click();
+    await settle();
+    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await settle();
+    bus.deliverRoll(postedMessage({ ref: sheet.rolls[0].ref }));
+    await settle();
+    expect(host.transport).toHaveBeenCalledOnce();
+    const [batch] = host.batches();
+    expect(batch.roll).toMatchObject({ rolls: [8, 4], total: 14 });
+    expect(batch.operations.map(op => op.type)).toEqual(['spend', 'rollModifier', 'dualityDice']);
+    expect(batch.runs).toEqual([
+      { source: c.features[0].instanceId, rule: 'autoBoost', operations: 2, label: 'Auto boost' },
+      { source: c.features[1].instanceId, rule: 'autoSwap', operations: 1, label: 'Auto swap' }]);
+    expect(batch.reports).toHaveLength(2);
+  });
+
+  it('pays a shared-pool cost in the prefix and continues the rest from the paid pool value', async () => {
+    const { body } = installFakeDom();
+    const pool: Rule = { id: 'pool', trigger: { type: 'passive' },
+      steps: [{ type: 'resource', id: 'favor', label: 'Favor', initial: 3, max: 5, pool: 'favor' } as Step] };
+    const spendFavor: Step = { type: 'spend', resource: { resource: 'favor' }, amount: 1 };
+    const scout: Rule = { id: 'scout', label: 'Scout', trigger: { type: 'action' }, steps: [spendFavor,
+      { type: 'requestRoll', trait: 'Agility', as: 'r' }, spendFavor] };
+    const c = customSheet([pool, scout]);
+    const host = hosted([ok, ok]);
+    const bus = new SheetBus();
+    const sheet = render(c, { bus, onV2Commit: host.commit, v2CommitReports: true });
+    await settle();
+    void sheet.root.querySelectorAll('button').find(button => button.text().startsWith('Scout'))!.click();
+    await settle();
+    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await settle();
+    bus.deliverRoll(postedMessage({ ref: sheet.rolls[0].ref }));
+    await settle();
+    const [prefix, rest] = host.batches();
+    const favor = (batch: AutomationBatch) => batch.operations.filter(op => op.type === 'spend')
+      .map(op => [(op.resource as { resource: { pool?: string } }).resource.pool, op.before, op.after]);
+    expect(favor(prefix)).toEqual([['favor', 3, 2]]);
+    expect(favor(rest)).toEqual([['favor', 2, 1]]);
+    expect(rest.operations.map(op => op.type)).toEqual(['requestRoll', 'spend']);
+  });
+  it('sets a shared pool by hand through the host batch', async () => {
+    installFakeDom();
+    const pool: Rule = { id: 'pool', trigger: { type: 'passive' },
+      steps: [{ type: 'resource', id: 'favor', label: 'Favor', initial: 3, max: 5, pool: 'favor' } as Step] };
+    const c = customSheet([pool]);
+    const host = hosted([ok]);
+    const sheet = render(c, { onV2Commit: host.commit, v2CommitReports: true });
+    await settle();
+    const input = sheet.root.querySelector('.v2-header-resources')!.querySelectorAll('input').find(item => item.ariaLabel === 'Favor')!;
+    input.value = '5';
+    await input.dispatch('change');
+    await settle();
+    const [batch] = host.batches();
+    expect(batch.operations).toEqual([expect.objectContaining({ type: 'change', operation: 'set', before: 3, after: 5,
+      resource: { resource: { actor: 'hero', pool: 'favor' } } })]);
+    expect(batch.reports).toEqual([]);
   });
 });

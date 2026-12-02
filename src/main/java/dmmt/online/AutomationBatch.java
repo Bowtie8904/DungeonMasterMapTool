@@ -48,18 +48,74 @@ final class AutomationBatch {
     }
 
     record Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged,
-                  List<String> reports, ObjectNode postedRoll) {
+                  List<String> reports, ObjectNode postedRoll, List<Message> messages, List<List<String>> postedReports) {
         Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged, List<String> reports) {
-            this(fear, fearChanged, changedActors, stockChanged, reports, null);
+            this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()));
         }
     }
+    /** A client-supplied action report; {@code rollSource} is null or a validated {name, text, source} object. */
+    record Message(String title, List<String> lines, ObjectNode rollSource) { }
+    static final int MAX_MESSAGES = 20;
+    static final int MAX_MESSAGE_LINES = 100;
 
     /**
      * The roll already in chat that a batch changes (its {@code roll} reference), resolved by the caller: {@code roll} is a
      * copy of the stored roll message, which this class edits; {@code rules} is the validated v2 automation of the
      * workflow source, or null when that source is not v2 (which rejects every posted-roll change).
      */
-    record PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random) { }
+    record PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
+                      java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> others,
+                      Map<String, java.util.Optional<dmmt.online.automation.SourceAutomation.V2>> read) {
+        PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random) {
+            this(roll, rules, maxDice, random, key -> null);
+        }
+
+        PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
+                   java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> others) {
+            this(roll, rules, maxDice, random, others, new java.util.HashMap<>());
+        }
+
+        /**
+         * The validated v2 automation of a run's source: the workflow source's, or another declared source's, read once per
+         * batch (its step nodes are what the batch counts step usage by).
+         */
+        dmmt.online.automation.SourceAutomation.V2 rulesOf(String source, String workflowSource) {
+            if (source.equals(workflowSource)) return rules;
+            return read.computeIfAbsent(source, key -> java.util.Optional.ofNullable(others.apply(key))).orElse(null);
+        }
+    }
+
+    /**
+     * One rule run of a batch (`runs`): its source, rule, label and number of consecutive operations. A batch without
+     * `runs` is one run of the workflow source and rule.
+     */
+    record Run(String source, String rule, String label, int operations) { }
+    static final int MAX_RUNS = 100;
+
+    private static List<Run> runs(JsonNode request, int operations, String workflowSource, String workflowRule, String label,
+                                  Map<String, SourceMeta> metadata, String actorId) {
+        if (!request.has("runs")) return List.of(new Run(workflowSource, workflowRule, label, operations));
+        JsonNode value = request.path("runs");
+        if (!value.isArray() || value.isEmpty() || value.size() > MAX_RUNS)
+            reject(400, "Automation batch runs must be a list of 1 to " + MAX_RUNS + " entries.", actorId);
+        List<Run> out = new ArrayList<>();
+        int total = 0;
+        for (JsonNode item : value) {
+            ObjectNode node = object(item, "run");
+            closed(node, Set.of("source", "rule", "operations", "label"), Set.of("source", "rule", "operations"));
+            String source = text(node.path("source"), "run source", 1, 300);
+            if (!metadata.containsKey(source)) reject(400, "A run names a source missing from the batch snapshot.", actorId);
+            String rule = localId(node.path("rule"), "run rule ID", actorId);
+            int count = boundedInt(node.path("operations"), "run operations", 0, MAX_OPERATIONS, actorId);
+            String runLabel = node.has("label") ? text(node.path("label"), "run label", 1, 240) : label;
+            total += count;
+            out.add(new Run(source, rule, runLabel, count));
+        }
+        if (total != operations) reject(400, "The batch runs must cover its operations exactly.", actorId);
+        if (!out.getFirst().source().equals(workflowSource) || !out.getFirst().rule().equals(workflowRule))
+            reject(400, "The first run must be the workflow source and rule.", actorId);
+        return List.copyOf(out);
+    }
     private record SourceMeta(String kind, String name) { }
 
     private AutomationBatch() { }
@@ -69,6 +125,9 @@ final class AutomationBatch {
         return apply(request, actorId, sheets, fear, null, Set.of());
     }
 
+    /** Whether the catalog indexes the spell of a domain card by their names ({@code card:<card>/<spell>}). */
+    interface CatalogSpells { boolean indexes(String card, String spell); }
+
     /**
      * @param posted         the roll already in chat that the batch changes, or null
      * @param disabledActors the session's disabled actor IDs ({@link CharacterSheetRules#disabledActors}), which decide
@@ -76,10 +135,17 @@ final class AutomationBatch {
      */
     static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted,
                         Set<String> disabledActors) {
-        closed(request, Set.of("version", "actorId", "source", "rule", "sources", "operations", "label", "roll"),
+        return apply(request, actorId, sheets, fear, posted, disabledActors, (card, spell) -> false);
+    }
+
+    /** @param catalogSpells whether the catalog indexes an unstored domain-card spell a source declaration names (F1) */
+    static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted,
+                        Set<String> disabledActors, CatalogSpells catalogSpells) {
+        closed(request, Set.of("version", "actorId", "source", "rule", "sources", "operations", "label", "roll", "reports", "requestId", "runs"),
                 Set.of("version", "actorId", "source", "rule", "sources", "operations"));
-        if (integer(request.path("version"), "version") != 1)
-            reject(400, "Unsupported automation batch version.", actorId);
+        checkVersion(request, actorId);
+        requestId(request, actorId);
+        List<Message> messages = request.has("reports") ? messages(request.path("reports"), actorId) : null;
         if (!text(request.path("actorId"), "actorId", 1, 200).equals(actorId))
             reject(400, "Automation batch actor does not match the authorized character.", actorId);
         ObjectNode sourceInfo = object(request.path("source"), "source");
@@ -93,28 +159,43 @@ final class AutomationBatch {
         ObjectNode actingSheet = sheets.get(actorId);
         Map<String, ObjectNode> originals = new LinkedHashMap<>();
         sheets.forEach((id, sheet) -> originals.put(id, sheet.deepCopy()));
-        Map<String, SourceMeta> sourceMetadata = validateSources(request.path("sources"), actingSheet, sourceKey, actorId);
+        Map<String, SourceMeta> sourceMetadata = validateSources(request.path("sources"), actingSheet, sourceKey, actorId, catalogSpells);
         JsonNode operations = request.path("operations");
         if (!operations.isArray()) reject(400, "Automation batch operations must be an array.", actorId);
         if (operations.size() > MAX_OPERATIONS)
             reject(413, "Automation batch contains more than " + MAX_OPERATIONS + " operations.", actorId);
         if (request.has("roll")) checkRollReference(request, posted, actorId);
+        List<Run> runs = runs(request, operations.size(), sourceKey, ruleId, label, sourceMetadata, actorId);
 
         Set<String> changed = new java.util.LinkedHashSet<>();
         Set<String> stockChanged = new java.util.LinkedHashSet<>();
         List<String> reports = new ArrayList<>();
+        List<List<String>> postedReports = new ArrayList<>();
+        for (int r = 0; r < runs.size(); r++) postedReports.add(new ArrayList<>());
         Map<String, Double> sourceResources = new LinkedHashMap<>();
-        Map<JsonNode, Integer> stepUses = new java.util.IdentityHashMap<>();
+        // Step usage per (source, rule) across the whole batch: a rule repeated in several runs shares its allowances.
+        Map<String, Map<JsonNode, Integer>> stepUsesByRule = new java.util.HashMap<>();
         int nextFear = fear;
+        int runIndex = 0;
+        int runEnd = runs.getFirst().operations();
         for (int i = 0; i < operations.size(); i++) {
             JsonNode op = operations.get(i);
+            // Each run's posted-roll changes are authorized by its own source and rule, with its own step allowances.
+            while (i >= runEnd) {
+                runEnd += runs.get(++runIndex).operations();
+            }
+            Run run = runs.get(runIndex);
+            Map<JsonNode, Integer> stepUses = stepUsesByRule.computeIfAbsent(run.source() + "\n" + run.rule(),
+                    key -> new java.util.IdentityHashMap<>());
+            List<String> runPosted = postedReports.get(runIndex);
             if (!op.isObject()) reject(400, "Operation " + i + " must be an object.", actorId);
             String type = text(op.path("type"), "operations/" + i + "/type", 1, 80);
             if (!OPERATIONS.contains(type))
                 reject(400, "Automation operation \"" + type + "\" is not supported by this host.", actorId);
             switch (type) {
                 case "spend", "change" -> {
-                    validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId, nextFear, disabledActors, sourceKey);
+                    // Pool and state writes are checked from the running source of the operation's own run (F1 multi-run batches).
+                    validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId, nextFear, disabledActors, run.source());
                 }
                 case "changeFear" -> {
                     closed(op, Set.of("type", "operation", "requested", "before", "after"),
@@ -182,7 +263,7 @@ final class AutomationBatch {
                     // Task N2: only the workflow's own runnable v2 source writes its declared state, with the declared type;
                     // clear only an optional state.
                     try {
-                        CharacterSheetRules.stateWrite(sheet, nextFear, disabledActors, key, sourceKey, id, clear, op.path("value"));
+                        CharacterSheetRules.stateWrite(sheet, nextFear, disabledActors, key, run.source(), id, clear, op.path("value"));
                     } catch (IllegalArgumentException e) {
                         throw new Rejection(400, e.getMessage(), actorId);
                     }
@@ -217,7 +298,11 @@ final class AutomationBatch {
                         effect.put("id", id);
                         effect.put("until", definition.path("duration").asText());
                         effect.remove("duration");
-                        effect.put("source", text(sourceInfo.path("name"), "source.name", 1, 1024));
+                        // A batch can hold runs of several sources: each effect is named after its own source.
+                        String effectSource = key.equals(sourceKey) ? sourceName : sourceMetadata.get(key).name();
+                        if (effectSource.isBlank())
+                            reject(400, "An effect's source must be declared with a name.", actorId);
+                        effect.put("source", effectSource);
                         effect.put("sourceActorId", actorId);
                         effect.put("sourceKey", key);
                         if (!op.path("params").isObject() || op.path("params").size() > 1000)
@@ -254,10 +339,17 @@ final class AutomationBatch {
                     sourceKey(op, sourceMetadata, actorId);
                     reports.add(text(op.path("text"), "report text", 0, 1000));
                 }
-                case "rollModifier", "rollOutcome", "dualityDice" -> postedRoll(op, type, posted, request, sourceKey, ruleId, label, sourceMetadata, stepUses, reports, actorId);
+                case "rollModifier", "rollOutcome", "dualityDice" -> {
+                    int from = runPosted.size();
+                    postedRoll(op, type, posted, request, run.source(), run.rule(), run.label(), sourceMetadata, stepUses, runPosted, actorId);
+                    reports.addAll(runPosted.subList(from, runPosted.size()));
+                }
                 case "editDice" -> {
-                    if (op.has("source") || "event-roll".equals(op.path("from").asText()))
-                        postedRoll(op, type, posted, request, sourceKey, ruleId, label, sourceMetadata, stepUses, reports, actorId);
+                    if (op.has("source") || "event-roll".equals(op.path("from").asText())) {
+                        int from = runPosted.size();
+                        postedRoll(op, type, posted, request, run.source(), run.rule(), run.label(), sourceMetadata, stepUses, runPosted, actorId);
+                        reports.addAll(runPosted.subList(from, runPosted.size()));
+                    }
                     else {
                         validateRollOperation(op, type, actorId);
                         String rollText = summarizeRoll(op);
@@ -280,10 +372,58 @@ final class AutomationBatch {
         if (label.isBlank()) reject(400, "Workflow label cannot be blank.", actorId);
         if (request.has("roll") && !postedChanges(operations))
             reject(400, "A batch names a posted roll only when it changes that roll.", actorId);
-        return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll());
+        return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll(), messages, postedReports.stream().map(List::copyOf).toList());
     }
 
-    private static Map<String, SourceMeta> validateSources(JsonNode sources, ObjectNode acting, String workflowSource, String actorId) {
+    /** Rejects a batch whose version this host does not support; checked before any other field. */
+    static void checkVersion(JsonNode request, String actorId) {
+        if (integer(request.path("version"), "version") != 1)
+            reject(400, "Unsupported automation batch version.", actorId);
+    }
+
+    /**
+     * The batch's client-generated request ID, or null when absent: 8-128 of A-Z, a-z, 0-9, '_' and '-'. The server applies an
+     * ID at most once per session (see {@code OnlineSessionServer}).
+     */
+    static String requestId(JsonNode request, String actorId) {
+        if (!request.has("requestId")) return null;
+        JsonNode value = request.path("requestId");
+        if (!value.isTextual() || !value.asText().matches("[A-Za-z0-9_-]{8,128}"))
+            reject(400, "The automation batch request ID must be 8-128 letters, digits, '_' or '-'.", actorId);
+        return value.asText();
+    }
+
+    private static List<Message> messages(JsonNode value, String actorId) {
+        if (!value.isArray() || value.size() > MAX_MESSAGES)
+            reject(400, "Automation batch reports must be a list of at most " + MAX_MESSAGES + " entries.", actorId);
+        List<Message> out = new ArrayList<>();
+        for (JsonNode report : value) {
+            ObjectNode node = object(report, "report");
+            closed(node, Set.of("title", "lines", "rollSource"), Set.of("title", "lines"));
+            String title = text(node.path("title"), "report title", 1, 240);
+            if (title.isBlank()) reject(400, "Report title cannot be blank.", actorId);
+            JsonNode lines = node.path("lines");
+            if (!lines.isArray() || lines.size() > MAX_MESSAGE_LINES)
+                reject(400, "A report holds at most " + MAX_MESSAGE_LINES + " lines.", actorId);
+            List<String> content = new ArrayList<>();
+            for (JsonNode line : lines) content.add(text(line, "report line", 0, 1000));
+            ObjectNode rollSource = null;
+            if (node.has("rollSource")) {
+                ObjectNode source = object(node.path("rollSource"), "report roll source");
+                closed(source, Set.of("name", "text", "source"), Set.of("name", "text", "source"));
+                String name = text(source.path("name"), "report roll source name", 1, 240);
+                if (name.isBlank()) reject(400, "Report roll source name cannot be blank.", actorId);
+                rollSource = MAPPER.createObjectNode().put("name", name)
+                        .put("text", text(source.path("text"), "report roll source text", 0, 16_000))
+                        .put("source", text(source.path("source"), "report roll source key", 0, 240));
+            }
+            out.add(new Message(title, List.copyOf(content), rollSource));
+        }
+        return List.copyOf(out);
+    }
+
+    private static Map<String, SourceMeta> validateSources(JsonNode sources, ObjectNode acting, String workflowSource, String actorId,
+                                                           CatalogSpells catalogSpells) {
         if (!sources.isObject()) reject(400, "Automation batch sources must be an object.", actorId);
         JsonNode savedState = acting.path("automationState");
         if (savedState.isObject() && savedState.path("version").asInt(-1) != 1)
@@ -303,7 +443,7 @@ final class AutomationBatch {
             closed(declaration, Set.of("expected", "kind", "name"), Set.of("expected", "kind", "name"));
             String kind = oneOf(declaration.path("kind"), "source kind", SOURCE_KINDS, actorId);
             String name = text(declaration.path("name"), "source name", 0, 1024);
-            validateSourceOwnerForDeclaration(acting, key, kind, name, actorId);
+            validateSourceOwnerForDeclaration(acting, key, kind, name, actorId, true, catalogSpells);
             metadata.put(key, new SourceMeta(kind, name));
             JsonNode expected = declaration.path("expected");
             JsonNode current = savedSources.path(key);
@@ -317,7 +457,14 @@ final class AutomationBatch {
         return metadata;
     }
 
-    private static void validateSourceOwnerForDeclaration(ObjectNode sheet, String key, String kind, String name, String actorId) {
+
+    /**
+     * Checks that a source key names a row of the sheet, of the declared kind and name. `nestedNames` also compares the name of
+     * a nested source (a spell, a borrowed card, an effect feature) with the sheet: declarations do; writes, which only know
+     * the root row's name, rely on that declaration and check the owner and kind only.
+     */
+    private static void validateSourceOwnerForDeclaration(ObjectNode sheet, String key, String kind, String name, String actorId,
+                                                          boolean nestedNames, CatalogSpells catalogSpells) {
         String root = key.split("/", 2)[0];
         if (key.startsWith("effect:")) {
             String id = key.substring("effect:".length()).split("/", 2)[0];
@@ -327,6 +474,14 @@ final class AutomationBatch {
                     present = true;
                     if (key.equals("effect:" + id) && !name.equals(effect.path("name").asText()))
                         reject(400, "The declared source name does not match the character sheet.", actorId);
+                    // An effect-granted feature is named by the sheet, never by the client.
+                    var feature = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote("effect:" + id) + "/feature:([0-9]{1,3})").matcher(key);
+                    if (nestedNames && feature.matches()) {
+                        JsonNode row = effect.path("features").path(Integer.parseInt(feature.group(1)));
+                        if (!row.isObject()) reject(400, "The automation effect feature is no longer on the character sheet.", actorId);
+                        if (!name.equals(row.path("name").asText()))
+                            reject(400, "The declared source name does not match the character sheet.", actorId);
+                    }
                     break;
                 }
             if (!present) reject(400, "The automation effect source is no longer on the character sheet.", actorId);
@@ -349,6 +504,37 @@ final class AutomationBatch {
         if (!key.equals(root) && !key.matches(java.util.regex.Pattern.quote(root)
                 + "(?:/spell:[^/]{1,240}|/borrowed|/training:[A-Za-z0-9_-]{1,128}|/feature:[0-9]{1,3})+"))
             reject(400, "Invalid nested automation source key.", actorId);
+        if (nestedNames && !key.equals(root)) {
+            // A nested source (a spell, a borrowed card) is named by the sheet row it reaches, never by the client.
+            JsonNode owner = row;
+            String nested = key.substring(root.length());
+            var segments = java.util.regex.Pattern.compile("/(spell:[^/]{1,240}|borrowed|training:[A-Za-z0-9_-]{1,128}|feature:[0-9]{1,3})")
+                    .matcher(nested);
+            while (owner != null && segments.find()) {
+                String segment = segments.group(1);
+                if (segment.equals("borrowed")) owner = owner.path("borrowedCard").path("card");
+                else if (segment.startsWith("spell:")) {
+                    // A stored card may lack its spells (a legacy unlinked card gets them from the catalog on load). Exactly as
+                    // the host reads such a spell's rules (batchSourceRules), an unstored spell is accepted only directly under
+                    // a domain card row, by the name in its key, when the catalog indexes that card's spell.
+                    String spell = segment.substring("spell:".length());
+                    JsonNode found = null;
+                    for (JsonNode candidate : owner.path("spells")) if (spell.equals(candidate.path("name").asText())) found = candidate;
+                    if (found == null) {
+                        boolean direct = segments.start() == 0 && segments.end() == nested.length() && "card".equals(rowKind(sheet, root));
+                        if (!direct || !catalogSpells.indexes(row.path("name").asText(), spell))
+                            reject(400, "The automation spell source is no longer on the character sheet.", actorId);
+                        if (!name.equals(spell)) reject(400, "The declared source name does not match the character sheet.", actorId);
+                        return;
+                    }
+                    owner = found;
+                } else owner = null; // Companion training and other nested forms are named by rules outside the row.
+                if (owner != null && !owner.isObject())
+                    reject(400, "The automation source is no longer on the character sheet.", actorId);
+            }
+            if (owner != null && !name.equals(owner.path("name").asText()))
+                reject(400, "The declared source name does not match the character sheet.", actorId);
+        }
     }
 
     private static String rowKind(ObjectNode sheet, String id) {
@@ -644,8 +830,8 @@ final class AutomationBatch {
             reject(400, "Changes to a roll in chat must name that roll.", actorId);
         ObjectNode roll = posted.roll();
         String key = sourceKey(op, metadata, actorId);
-        if (!key.equals(workflowSource)) reject(400, "Only the workflow source can change its roll.", actorId);
-        authorizingStep(op, type, posted, ruleId, stepUses, actorId);
+        if (!key.equals(workflowSource)) reject(400, "Only the run's own source can change its roll.", actorId);
+        authorizingStep(op, type, posted, key, request.path("source").path("key").asText(""), ruleId, stepUses, actorId);
         int before = roll.path("rolls").size();
         try {
         switch (type) {
@@ -783,11 +969,12 @@ final class AutomationBatch {
      * The step of the workflow rule that allows this change of the roll in chat, counted against its allowance for this
      * batch; rejects when there is none left.
      */
-    private static JsonNode authorizingStep(JsonNode op, String type, PostedRoll posted, String ruleId, Map<JsonNode, Integer> stepUses,
-                                            String actorId) {
-        if (posted.rules() == null) reject(403, "Only an automation v2 rule can change a roll in chat this way.", actorId);
+    private static JsonNode authorizingStep(JsonNode op, String type, PostedRoll posted, String source, String workflowSource,
+                                            String ruleId, Map<JsonNode, Integer> stepUses, String actorId) {
+        dmmt.online.automation.SourceAutomation.V2 rules = posted.rulesOf(source, workflowSource);
+        if (rules == null) reject(403, "Only an automation v2 rule can change a roll in chat this way.", actorId);
         dmmt.online.automation.SourceAutomation.Rule rule = null;
-        for (dmmt.online.automation.SourceAutomation.Rule candidate : posted.rules().rules())
+        for (dmmt.online.automation.SourceAutomation.Rule candidate : rules.rules())
             if (candidate.id().equals(ruleId)) rule = candidate;
         JsonNode trigger = rule == null ? MAPPER.missingNode() : rule.node().path("trigger");
         if (rule == null || !"roll".equals(trigger.path("type").asText()) || !"after".equals(trigger.path("phase").asText()))
@@ -1106,7 +1293,7 @@ final class AutomationBatch {
             ObjectNode row = findRow(sheet, root);
             if (row != null) meta = new SourceMeta(kind, row.path("name").asText());
         }
-        validateSourceOwnerForDeclaration(sheet, key, kind, meta == null ? "" : meta.name(), actorId);
+        validateSourceOwnerForDeclaration(sheet, key, kind, meta == null ? "" : meta.name(), actorId, false, (card, spell) -> false);
         return sheet;
     }
 

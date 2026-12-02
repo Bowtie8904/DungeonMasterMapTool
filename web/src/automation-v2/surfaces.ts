@@ -7,8 +7,9 @@
 import { signed, TRAIT_ORDER, type AdvantageDie } from '../daggerheart/data';
 import { noUsesLeftText, signedDice, sourceActionLabel, type ExtraDamagePool } from '../daggerheart/engine';
 import { applyReportLines, formatText, type TextVars } from '../daggerheart/texts';
+import type { RollSource } from '../protocol';
 import type { JsonValue, RollContextData, RollData } from './evaluate';
-import { CANCELLED, collectPassive, isPassiveRollModifier, poolDeclarations, poolDefinitionByKey, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
+import { CANCELLED, collectPassive, isPassiveRollModifier, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
 
@@ -30,6 +31,8 @@ export interface ResourceView {
   label: string;
   value: number;
   max?: number;
+  /** Highest value it may hold now: its maximum minus what the rest of its group holds, when it declares a groupMax. */
+  room?: number;
   /** Shared header group of grouped resources. */
   group?: string;
   /** Shown only on its own row or card, never in the sheet header (`cardOnly` step or `presentation.cardOnly` rule). */
@@ -224,21 +227,66 @@ async function resolvePool(ctx: RuntimeContext, source: RuntimeSource, ref: Reso
   return poolOf(await probe(ctx, source, ref, options));
 }
 
-/** Current value and maximum of each declared resource of a source. */
+const resourceRead = async (ctx: RuntimeContext, source: RuntimeSource, id: string) =>
+  number(await probe(ctx, source, { expr: `resources[${JSON.stringify(id)}]` }));
+
+/**
+ * Highest value a declared resource may hold, like v1 `resourceGroupRoom`: the runtime's capacity rule (`resourceCapacity`,
+ * task N2), so the sheet's inputs and manual adjustment use the one computation every change step uses. It counts v1-defined
+ * resources (`RuntimeContext.legacyResources`) and each shared pool once. Throws when a limit cannot be read.
+ */
+export async function resourceRoom(ctx: RuntimeContext, source: RuntimeSource, step: ResourceStep): Promise<number> {
+  const room = resourceCapacity(ctx, source, step.id);
+  return room === undefined ? Number.POSITIVE_INFINITY : Math.max(0, room);
+}
+
+/** Current value and maximum of each declared resource of a source, and the room its group leaves (`room`). */
 export async function resourceViews(ctx: RuntimeContext, source: RuntimeSource): Promise<ResourceView[]> {
   const views: ResourceView[] = [];
   for (const rule of source.automation.rules) {
     if (rule.trigger.type !== 'passive' || rule.condition !== undefined) continue;
     for (const step of rule.steps) {
       if (step.type !== 'resource') continue;
-      const value = number(await probe(ctx, source, { expr: `resources[${JSON.stringify(step.id)}]` }));
+      const value = await resourceRead(ctx, source, step.id);
       if (value === undefined) continue;
       const max = step.max === undefined ? undefined : number(await probe(ctx, source, step.max));
-      views.push({ id: step.id, label: step.label, value, ...max !== undefined && { max }, ...step.group && { group: step.group },
-        ...(step.cardOnly || rule.presentation?.cardOnly) && { cardOnly: true } });
+      let room: number | undefined;
+      if (step.group !== undefined && step.groupMax !== undefined) {
+        try { room = await resourceRoom(ctx, source, step); } catch { room = undefined; }
+      }
+      views.push({ id: step.id, label: step.label, value, ...max !== undefined && { max }, ...room !== undefined && { room },
+        ...step.group && { group: step.group }, ...(step.cardOnly || rule.presentation?.cardOnly) && { cardOnly: true } });
     }
   }
   return views;
+}
+/** Rule ID of a manual resource adjustment; the host batch records it as the workflow rule. */
+export const ADJUST_RULE = 'manual-resource-adjust';
+
+/**
+ * Manual adjustment of a declared source resource (the v2 counterpart of the sheet's v1 resource input): a run that sets
+ * the resource to `value`, clamped like the v1 input to 0 and `resourceRoom`. Resolves undefined when the clamped value
+ * equals the current one, and an error message when the run fails.
+ */
+export async function resourceAdjustment(ctx: RuntimeContext, source: RuntimeSource, id: string, value: number,
+  labels: SurfaceLabels): Promise<V2CommitRun | string | undefined> {
+  const step = declarations(source.automation).resources.find(item => item.id === id);
+  if (!step) return `${source.name} has no resource "${id}".`;
+  if (!Number.isFinite(value)) return `${step.label}: enter a whole number.`;
+  const current = await resourceRead(ctx, source, id);
+  if (current === undefined) return `${step.label} cannot be read.`;
+  let limit: number;
+  try { limit = await resourceRoom(ctx, source, step); } catch (error) { return (error as Error).message; }
+  const next = Math.max(0, Math.min(limit, Math.floor(value)));
+  if (next === current) return undefined;
+  const rule: Rule = { id: ADJUST_RULE, label: step.label, trigger: { type: 'action' },
+    steps: [{ type: 'change', resource: { resource: id }, operation: 'set', amount: next }] };
+  const derived: RuntimeSource = { ...source, automation: { ...source.automation,
+    rules: [...source.automation.rules.filter(item => item.id !== ADJUST_RULE), rule] } };
+  const result = await runRule({ ...ctx, interactions: undefined }, derived, ADJUST_RULE);
+  if (result.status !== 'completed')
+    return `Could not adjust ${step.label}: ${result.status === 'failed' ? result.diagnostics[0]?.message ?? 'unknown error' : result.status}`;
+  return commitRun(ctx, source, rule, result, labels, { label: step.label });
 }
 
 /** An editable number state of a source (task N2): its value, or none for an optional state that holds none. */
@@ -782,7 +830,21 @@ export interface V2CommitRequest {
   /** What is being applied, for messages. */
   label: string;
   runs: V2CommitRun[];
+  /**
+   * The chat reports that record this request, in order (the sheet's "ACTION USED" cards). An adapter that records its
+   * commit in the chat (the host batch) posts exactly these, atomically with the commit; an empty list posts nothing.
+   * Undefined leaves the record to the adapter's default.
+   */
+  reports?: V2Report[];
+  /**
+   * What an earlier commit of the same interaction already applied (a requested roll's paid prefix and posted roll), so a
+   * failure of this one reports that rather than "Nothing was applied".
+   */
+  partial?: string;
 }
+
+/** One "ACTION USED" chat report: title and lines, posted for the acting character with an optional chat roll source. */
+export interface V2Report { title: string; lines: string[]; rollSource?: RollSource }
 
 /** Applies staged results. Resolves true once applied; false when nothing was applied (the callback informs the user). */
 export type V2Commit = (request: V2CommitRequest) => Promise<boolean>;
@@ -820,7 +882,9 @@ export type RunOutcome =
  */
 export async function runAndCommit(ctx: RuntimeContext, sources: readonly RuntimeSource[], source: RuntimeSource, rule: Rule,
   labels: SurfaceLabels, commit: V2Commit, options: { event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef;
-    confirm?: (text: string) => Promise<boolean>; check?: (result: Completed) => string | undefined } = {}): Promise<RunOutcome> {
+    confirm?: (text: string) => Promise<boolean>; check?: (result: Completed) => string | undefined;
+    /** The request's chat reports (`V2CommitRequest.reports`), derived from its run. */
+    reports?: (run: V2CommitRun) => V2Report[] } = {}): Promise<RunOutcome> {
   const label = rule.label ?? source.name;
   const blockerBefore = await ruleBlocker(ctx, source, rule, options.event);
   if (blockerBefore) return { status: 'blocked', message: blockerBefore };
@@ -842,8 +906,9 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   if (result.status === 'failed') return { status: 'failed', message: `Could not use ${label}: ${result.diagnostics[0]?.message ?? 'unknown error'}` };
   const blocker = options.check?.(result);
   if (blocker) return { status: 'blocked', message: blocker };
-  const request: V2CommitRequest = { actor: ctx.actor, sources, label,
-    runs: [commitRun(ctx, source, rule, result, labels, { event: options.event, phase: options.phase, roll: options.roll })] };
+  const run = commitRun(ctx, source, rule, result, labels, { event: options.event, phase: options.phase, roll: options.roll });
+  const request: V2CommitRequest = { actor: ctx.actor, sources, label, runs: [run],
+    ...options.reports && { reports: options.reports(run) } };
   if (!needsCommit(request)) return { status: 'applied', request };
   return await commit(request) ? { status: 'applied', request } : { status: 'notApplied', request };
 }

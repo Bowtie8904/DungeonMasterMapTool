@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { convertV1Catalog, withOptionTables } from '../automation-v2/convert-v1';
+import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { runRule } from '../automation-v2/runtime';
 import { rollTriggerViews, type V2CommitRequest } from '../automation-v2/surfaces';
@@ -15,9 +15,8 @@ import { postedRoll } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 function converted(automation: Automation, category: Category = 'classes'): Automation {
-  // Option tables stay behind withOptionTables until F1 routes them through the post-send commit path.
-  return withOptionTables(() => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
-    entries: [{ id: 'ward', name: 'Ward', automation }] })).entries[0].automation as unknown as Automation;
+  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
+    entries: [{ id: 'ward', name: 'Ward', automation }] }).entries[0].automation as unknown as Automation;
 }
 
 function character(automation: Automation, version: 1 | 2) {
@@ -1112,20 +1111,102 @@ describe('D2 real sheet and dialog parity', () => {
       return { ui, dialog };
     };
 
-    it('replays the first table result after a declined commit', async () => {
+    const omen = { rollOptions: [{ id: 'omen', label: 'Omen', roll: 'action', value: 1, table }] } as unknown as Automation;
+    const tableOutcomes = (commit: ReturnType<typeof render>['commit']) =>
+      commit.mock.calls.map(call => call[0].runs[0].result.operations.find(op => op.type === 'table')?.outcome);
+
+    it('commits nothing before the send and runs the table once after it, with no report (v1 order)', async () => {
       const secure = alternating();
-      const { ui, dialog } = await open({ rollOptions: [{ id: 'omen', label: 'Omen', roll: 'action', value: 1, table }] } as unknown as Automation);
-      ui.commit.mockResolvedValueOnce(false);
-      await dialog.buttons('Roll to chat')[0].click();
-      await settle();
-      expect(ui.rolls).toEqual([]);
+      const { ui, dialog } = await open(omen);
+      const order: string[] = [];
+      ui.commit.mockImplementation(async () => { order.push(`commit after ${ui.rolls.length} roll(s)`); return true; });
       await dialog.buttons('Roll to chat')[0].click();
       await settle();
       expect(ui.rolls).toHaveLength(1);
-      const outcomes = ui.commit.mock.calls.map(call => call[0].runs[0].result.operations.find(op => op.type === 'table')?.outcome);
-      expect(outcomes).toHaveLength(2);
-      expect(outcomes[1]).toBe(outcomes[0]);
+      expect(order).toEqual(['commit after 1 roll(s)']);
+      const request = ui.commit.mock.calls[0][0];
+      expect(request.reports).toEqual([]);
+      expect(request.runs.map(run => run.label)).toEqual([expect.stringContaining('Omen')]);
+      expect(ui.logs).toEqual([]);
       secure.mockRestore();
+    });
+
+    it('pays a costed table option before the send, so a rejected post-send commit leaves no unpaid bonus in chat', async () => {
+      const secure = alternating();
+      const { ui, dialog } = await open({ rollOptions: [{ id: 'omen', label: 'Omen', roll: 'action', value: 1, cost: { hope: 1 }, table }] } as unknown as Automation);
+      const order: string[] = [];
+      ui.commit.mockImplementationOnce(async () => { order.push(`pay after ${ui.rolls.length}`); return true; })
+        .mockImplementationOnce(async () => { order.push(`table after ${ui.rolls.length}`); return false; });
+      void dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(order).toEqual(['pay after 0', 'table after 1']);
+      expect(ui.rolls[0].expression).toMatch(/\+1$/);
+      const [paid, after] = ui.commit.mock.calls.map(call => call[0].runs[0].result.operations.map(op => op.type));
+      expect(paid).toEqual(['spend']);
+      expect(after).toEqual(expect.arrayContaining(['table']));
+      expect(after).not.toContain('spend');
+      const body = (globalThis as unknown as { document: { body: FakeElement } }).document.body;
+      await openDialog(body)!.buttons('Cancel')[0].click();
+      await settle();
+      expect(ui.commit).toHaveBeenCalledTimes(2);
+      secure.mockRestore();
+    });
+
+    it('replays the first table result when a declined post-send commit is retried, and gives up on cancel', async () => {
+      for (const retry of [true, false]) {
+        const secure = alternating();
+        const { ui, dialog } = await open(omen);
+        ui.commit.mockResolvedValueOnce(false);
+        void dialog.buttons('Roll to chat')[0].click();
+        await settle();
+        expect(ui.rolls).toHaveLength(1);
+        const body = (globalThis as unknown as { document: { body: FakeElement } }).document.body;
+        const prompt = openDialog(body)!;
+        expect(prompt.text()).toContain('the roll was already sent');
+        await prompt.buttons(retry ? 'Try again' : 'Cancel')[0].click();
+        await settle();
+        const outcomes = tableOutcomes(ui.commit);
+        expect(outcomes).toHaveLength(retry ? 2 : 1);
+        if (retry) expect(outcomes[1]).toBe(outcomes[0]);
+        expect(ui.rolls).toHaveLength(1);
+        secure.mockRestore();
+      }
+    });
+
+    it('runs the table only after a retried send succeeds, with the faces staging drew, and never on cancel', async () => {
+      const secure = alternating();
+      const { body } = installFakeDom();
+      const c = character(omen, 2);
+      c.hope.slots = 6;
+      c.stress.slots = 6;
+      const commit = vi.fn(async (_request: V2CommitRequest) => true);
+      let online = false;
+      const rolls: RollRequest[] = [];
+      const root = renderSheetView({ character: c, onRoll: request => { if (online) rolls.push(request); return online; },
+        onV2Commit: commit }) as unknown as FakeElement;
+      await settle();
+      await root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      await dialog.querySelectorAll('div.dh-roll-option-row')[0].querySelector('input[type="checkbox"]')!.toggle(true);
+      await settle();
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(dialog.text()).toContain('Not connected');
+      expect(commit).not.toHaveBeenCalled();
+      online = true;
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(rolls).toHaveLength(1);
+      expect(commit).toHaveBeenCalledOnce();
+      // The first staging drew the low face (alternating source starts low); the retry replayed it.
+      expect(tableOutcomes(commit)).toEqual([0]);
+      secure.mockRestore();
+
+      const cancelled = await open(omen);
+      await cancelled.dialog.buttons('Cancel')[0].click();
+      await settle();
+      expect(cancelled.ui.commit).not.toHaveBeenCalled();
     });
 
     it('replays a failing table outcome instead of letting a retry roll again', async () => {
@@ -1152,30 +1233,43 @@ describe('D2 real sheet and dialog parity', () => {
       secure.mockRestore();
     });
 
-    it('blocks a table option inside a requested roll before rolling it', async () => {
+    it('pays a table option\'s cost with the action before a requested roll, and commits its table with the rest after it', async () => {
       const secure = alternating();
       const { body } = installFakeDom();
-      const c = character({ actions: [{ id: 'cast', label: 'Cast Ward', actionRoll: { trait: 'Instinct' } }] }, 2);
+      const c = character({ actions: [{ id: 'cast', label: 'Cast Ward', cost: { hope: 1 }, actionRoll: { trait: 'Instinct' } }] }, 2);
       c.features.push({ source: 'Class', name: 'Omen', text: '', automation: converted({ rollOptions: [{ id: 'omen',
-        label: 'Omen', roll: 'action', value: 1, table }] } as unknown as Automation) });
+        label: 'Omen', roll: 'action', value: 1, cost: { hope: 1 }, table }] } as unknown as Automation) });
+      c.hope.slots = 6;
+      c.stress.slots = 6;
       expect(syncAutomationState(c)).toBeUndefined();
       const ui = render(c);
       await settle();
-      void ui.root.buttons('Cast Ward')[0].click();
+      void ui.root.buttons('Cast Ward (1 Hope)')[0].click();
       await settle();
       const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
       const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Omen'))!;
       await row.querySelector('input[type="checkbox"]')!.toggle(true);
       await settle();
-      const rolled = secure.mock.calls.length;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        await dialog.buttons('Roll to chat')[0].click();
-        await settle();
-        expect(dialog.text()).toContain('changes state inside a requested roll');
-      }
-      expect(secure.mock.calls.length).toBe(rolled);
-      expect(ui.rolls).toEqual([]);
-      expect(ui.commit).not.toHaveBeenCalled();
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      expect(ui.rolls).toHaveLength(1);
+      // Before the post: the action's cost and the option's cost (the steps before its table), in one batch, no table yet.
+      expect(ui.commit).toHaveBeenCalledOnce();
+      const paid = ui.commit.mock.calls[0][0].runs[0].result.operations;
+      expect(paid.filter(op => op.type === 'spend').map(op => [op.before, op.after])).toEqual([[4, 3], [3, 2]]);
+      expect(paid.some(op => op.type === 'table')).toBe(false);
+      ui.bus.deliverRoll({ id: 1, ts: 10, fromId: 'me', from: 'Hero', kind: 'duality', label: 'Instinct', expression: '1d12+1d12',
+        rolls: [8, 4], total: 12, source: ui.rolls[0].source, ref: ui.rolls[0].ref,
+        breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [8], total: 8 }, { label: 'Fear die', expression: '1d12', rolls: [4], total: 4 }] } as RollMessage);
+      await settle();
+      // After it: the table (joined once the roll was sent) and the rest of the action, starting from the paid state.
+      expect(ui.commit).toHaveBeenCalledTimes(2);
+      const rest = ui.commit.mock.calls[1][0].runs[0];
+      expect(rest.before).toEqual(ui.commit.mock.calls[0][0].runs[0].result.state);
+      const operations = rest.result.operations;
+      expect(operations.some(op => op.type === 'spend')).toBe(false);
+      expect(operations.map(op => op.type)).toEqual(expect.arrayContaining(['requestRoll', 'table']));
+      expect(operations.findIndex(op => op.type === 'table')).toBeLessThan(operations.findIndex(op => op.type === 'requestRoll'));
       secure.mockRestore();
     });
   });

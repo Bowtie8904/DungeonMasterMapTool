@@ -85,18 +85,6 @@ function texts(value: unknown, path: string): Texts {
   return result;
 }
 
-let optionTables = false;
-
-/**
- * Runs `fn` with roll-option `table` conversion enabled. The staged implementation is kept for subtask F1, which routes it
- * through the post-send commit path; until then conversion rejects option tables and only tests reach this.
- */
-export function withOptionTables<T>(fn: () => T): T {
-  const before = optionTables;
-  optionTables = true;
-  try { return fn(); } finally { optionTables = before; }
-}
-
 /** True when a nested v1 effect named `name` declares a counter (the effect an `effectCounters` entry displays). */
 function declaresEffectCounter(value: unknown, name: string): boolean {
   if (Array.isArray(value)) return value.some(item => declaresEffectCounter(item, name));
@@ -925,8 +913,6 @@ class SourceConverter {
     if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges', 'magicOnly'])
       if (input[key] !== undefined)
         reject(pointer(path, key), 'v1-ambiguous', `${key} is only read by roll options and triggers; v1 actions ignore it, so remove it`);
-    if (kind === 'option' && input.table !== undefined && !optionTables)
-      reject(`${path}/table`, 'v1-unsupported', 'v1 rolls a roll option table once after a successful send; v2 must roll it inside the post-send commit path (subtask F1) and reveal nothing before the send, so conversion rejects it until then');
     const rowBlockers: Gate[] = kind === 'action' ? [] : this.rollRowBlockers(input, path, kind);
     this.hostRun = kind === 'action' && (input.target !== undefined || input.check !== undefined
       || input.chatBenefits !== undefined && input.actionRoll === undefined);

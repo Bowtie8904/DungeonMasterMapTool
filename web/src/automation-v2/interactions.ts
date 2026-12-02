@@ -3,15 +3,41 @@
 
 import { noticeDialog } from '../dialogs';
 import { el } from '../login';
-import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type RollRequest } from './runtime';
+import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type RollRequest } from './runtime';
 import type { CostPart, V2Commit } from './surfaces';
 import { amountDialog, reportView, selectionDialog } from './widgets';
 
 export const ROLL_REQUEST_UNAVAILABLE = 'Rolls requested by automation v2 rules are not available yet. Nothing was applied.';
 export const COMMIT_UNAVAILABLE = 'Applying automation v2 results is not available yet. Nothing was applied or spent.';
 
+/**
+ * A requested roll's {@link NestedRuns} with the sheet's commit gate. The roll owner calls `beforeSend` when the player sends,
+ * after the dialog's options joined: the requesting run commits its staged prefix (its operations so far, joined options
+ * included) and this resolves whether it applied. The roll is posted only then, so a posted roll is never left unpaid.
+ */
+export type RollGate = NestedRuns & {
+  beforeSend?(): Promise<boolean>;
+  /** The roll owner calls this once the requested roll was sent to the chat. */
+  posted?(): void;
+  /**
+   * Settles once the requesting run committed the rest of its operations (or ended without). The roll owner holds the
+   * posted roll's automatic after-roll triggers until then, so they commit after the run and never stale its batch.
+   */
+  settled?: Promise<void>;
+};
+
 /** What a damage dialog needs to know about the action it belongs to, re-read on demand because the sheet changes while the dialog is open. */
-export interface DamagePending { check(): Promise<{ cost: CostPart[]; blocker?: string }> }
+export interface DamagePending {
+  check(): Promise<{ cost: CostPart[]; blocker?: string }>;
+  /** The requesting run: roll options selected in the dialog join it, so they commit with it as one batch. */
+  nested?: NestedRuns;
+  /**
+   * Called when the player sends, before the roll is posted: the requesting run continues and commits its cost, and this
+   * resolves whether it was applied. The dialog sends only then, and closes unsent otherwise; it calls this at most once per
+   * roll (a retried send after a lost connection skips it).
+   */
+  beforeSend?: () => Promise<boolean>;
+}
 
 export interface DialogInteractionOptions {
   /** Dialog title, usually the action label. */
@@ -22,7 +48,7 @@ export interface DialogInteractionOptions {
    * Makes a requested roll titled `title` and resolves its documented `event.roll` data, or undefined when the
    * player cancels. Without it, requested rolls show an in-app notice and cancel the run.
    */
-  performRoll?: (request: RollRequest, title: string, rollSource?: import('../protocol').RollSource) => Promise<unknown>;
+  performRoll?: (request: RollRequest, title: string, rollSource?: import('../protocol').RollSource, nested?: RollGate) => Promise<unknown>;
   /** Source of the rule requesting the roll. */
   rollSource?: import('../protocol').RollSource;
   /** Display name of the source's sheet row (the feature, card, item or weapon), used in the chat roll's breakdown. */
@@ -52,12 +78,12 @@ export function dialogInteractions(options: DialogInteractionOptions): Interacti
     selectEntities: request => select(request.prompt, request.candidates.map(item => ({ id: item.id, label: item.name, detail: item.kind })),
       request.min, request.max),
     requestAmount: async request => await amountDialog({ title: options.title, ...request }) ?? CANCELLED,
-    requestRoll: async request => {
+    requestRoll: async (request, nested) => {
       if (!options.performRoll) {
         await noticeDialog(ROLL_REQUEST_UNAVAILABLE, options.title);
         return CANCELLED;
       }
-      return await options.performRoll(request, options.rollTitle ?? options.title, options.rollSource) ?? CANCELLED;
+      return await options.performRoll(request, options.rollTitle ?? options.title, options.rollSource, nested) ?? CANCELLED;
     },
     requestChatRoll: async request => {
       if (!options.performChatRoll) {
@@ -66,11 +92,12 @@ export function dialogInteractions(options: DialogInteractionOptions): Interacti
       }
       return await options.performChatRoll(request, options.rollSource, options.sourceLabel) || CANCELLED;
     },
-    requestDamage: async request => {
+    requestDamage: async (request, nested) => {
       if (!options.performDamage || !options.pending) {
         await noticeDialog(ROLL_REQUEST_UNAVAILABLE, options.title);
         return CANCELLED;
       }
+      if (nested) options.pending.nested = nested;
       return await options.performDamage(request, options.rollSource, options.sourceLabel, options.pending) || CANCELLED;
     },
   };

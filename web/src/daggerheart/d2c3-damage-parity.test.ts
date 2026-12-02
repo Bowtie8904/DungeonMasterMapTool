@@ -183,25 +183,53 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
     }
   });
 
-  it('keeps the dialog open and pays nothing when the roll could not be sent, then pays once a retry is sent', async () => {
+  it('keeps the dialog open when the roll could not be sent, and pays exactly once across the retry', async () => {
+    // v1 pays when the roll is sent; v2 commits the cost before it posts (F1), so a posted roll is never left unpaid. Both keep
+    // the dialog open after a lost connection and end with the cost paid once when a retry is sent.
     const transcripts: unknown[] = [];
     for (const version of [1, 2] as const) {
       const { body } = installFakeDom();
       const c = character(action({ dice: 'd10', type: 'magic' }, { cost: { hope: 1 } }), version);
       const before = [c.hope.on, c.stress.on, c.armorTrack.on];
-      const ui = render(c, false);
+      let online = false;
+      const rolls: RollRequest[] = [];
+      const commit = vi.fn(async (_request: V2CommitRequest) => true);
+      const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { if (online) rolls.push(request); return online; },
+        onV2Commit: commit }) as unknown as FakeElement;
       await settle();
-      void strike(ui.root).click();
+      void strike(root).click();
       await settle();
       const dialog = backdrop(body)!;
       await dialog.buttons('Roll to chat')[0].click();
       await settle();
-      transcripts.push({ open: backdrop(body) !== null, error: dialog.querySelector('div.error')?.text(), rolls: ui.rolls.length,
-        net: netChange(c, before, ui.commit, version), logs: ui.logs, commits: ui.commit.mock.calls.length });
+      const failed = { open: backdrop(body) !== null, error: dialog.querySelector('div.error')?.text() ?? '', rolls: rolls.length,
+        commits: commit.mock.calls.length };
+      online = true;
+      await dialog.buttons('Roll to chat')[0].click();
+      await settle();
+      transcripts.push({ failed, open: backdrop(body) !== null, rolls: rolls.length, net: netChange(c, before, commit as never, version),
+        commits: commit.mock.calls.length });
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
-    expect((transcripts[1] as { net: number[] }).net).toEqual([0, 0, 0]);
-    expect((transcripts[1] as { error: string }).error).toContain('Not connected');
+    expect(transcripts[0]).toMatchObject({ failed: { open: true, rolls: 0, error: expect.stringContaining('no costs were paid') },
+      open: false, rolls: 1, net: [-1, 0, 0] });
+    expect(transcripts[1]).toMatchObject({ failed: { open: true, rolls: 0, commits: 1,
+      error: expect.stringContaining('already applied and are not paid again') }, open: false, rolls: 1, net: [-1, 0, 0], commits: 1 });
+  });
+
+  it('closes unsent and pays nothing when the commit before the post is rejected (stale or disconnected host)', async () => {
+    const { body } = installFakeDom();
+    const c = character(action({ dice: 'd10', type: 'magic' }, { cost: { hope: 1 } }), 2);
+    const ui = render(c);
+    ui.commit.mockResolvedValueOnce(false);
+    await settle();
+    void strike(ui.root).click();
+    await settle();
+    await backdrop(body)!.buttons('Roll to chat')[0].click();
+    await settle();
+    expect(ui.commit).toHaveBeenCalledOnce();
+    expect(ui.rolls).toEqual([]);
+    expect(backdrop(body)).toBeNull();
+    expect(ui.logs).toEqual([]);
   });
 
   it('disables the roll while Hope is missing, and re-checks the action when the sheet changes under the open dialog', async () => {

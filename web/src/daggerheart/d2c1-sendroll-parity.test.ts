@@ -114,21 +114,59 @@ describe('D2-c1 sendRoll sheet parity', () => {
     expect((transcripts[0] as { state: unknown[] }).state[1]).toBe(!spellcast);
   });
 
-  it('pays nothing and reports the connection problem when the roll could not be sent', async () => {
-    const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
-      installFakeDom();
-      const c = character(action({ dice: '1d4', base: 'evasion', label: 'Defend' }, { cost: { stress: 1 } }), version);
-      const before = [c.hope.on, c.stress.on, c.armorTrack.on];
-      const ui = render(c, false);
-      await settle();
-      await (ui.root.buttons('Roll It')[0] ?? ui.root.buttons().find(candidate => candidate.text().startsWith('Roll It'))!).click();
-      await settle();
-      transcripts.push({ rolls: ui.rolls.length, logs: ui.logs, net: netChange(c, before, ui.commit, version), commits: ui.commit.mock.calls.length });
-    }
-    expect((transcripts[1] as { net: number[]; logs: unknown[] })).toMatchObject({ net: [0, 0, 0], logs: (transcripts[0] as { logs: unknown[] }).logs });
-    expect((transcripts[0] as { logs: Array<[string]> }).logs[0][0]).toContain('The roll was not sent and nothing was spent');
-    expect((transcripts[1] as { commits: number }).commits).toBe(0);
+  it('pays nothing and reports the connection problem when the roll could not be sent (v1)', async () => {
+    installFakeDom();
+    const c = character(action({ dice: '1d4', base: 'evasion', label: 'Defend' }, { cost: { stress: 1 } }), 1);
+    const before = [c.hope.on, c.stress.on, c.armorTrack.on];
+    const ui = render(c, false);
+    await settle();
+    await (ui.root.buttons('Roll It')[0] ?? ui.root.buttons().find(candidate => candidate.text().startsWith('Roll It'))!).click();
+    await settle();
+    expect(netChange(c, before, ui.commit, 1)).toEqual([0, 0, 0]);
+    expect(ui.logs[0][0]).toContain('The roll was not sent and nothing was spent');
+  });
+
+  it('commits the cost before posting (F1): a rejected commit posts nothing, so a posted roll is never left unpaid', async () => {
+    installFakeDom();
+    const c = character(action({ dice: '1d4', base: 'evasion', label: 'Defend' }, { cost: { stress: 1 } }), 2);
+    const order: string[] = [];
+    const ui = render(c);
+    ui.commit.mockImplementationOnce(async () => { order.push(`commit after ${ui.rolls.length} roll(s)`); return false; });
+    await settle();
+    await ui.root.buttons().find(candidate => candidate.text().startsWith('Roll It'))!.click();
+    await settle();
+    expect(order).toEqual(['commit after 0 roll(s)']);
+    expect(ui.rolls).toEqual([]);
+    expect(ui.logs).toEqual([]);
+
+    ui.commit.mockImplementationOnce(async () => { order.push(`commit after ${ui.rolls.length} roll(s)`); return true; });
+    await ui.root.buttons().find(candidate => candidate.text().startsWith('Roll It'))!.click();
+    await settle();
+    expect(order).toEqual(['commit after 0 roll(s)', 'commit after 0 roll(s)']);
+    expect(ui.rolls).toHaveLength(1);
+  });
+
+  it('offers the paid roll again without paying twice when the post fails after the commit', async () => {
+    const { body } = installFakeDom();
+    const c = character(action({ dice: '1d4', base: 'evasion', label: 'Defend' }, { cost: { stress: 1 } }), 2);
+    const before = [c.hope.on, c.stress.on, c.armorTrack.on];
+    let online = false;
+    const rolls: RollRequest[] = [];
+    const commit = vi.fn(async (_request: V2CommitRequest) => true);
+    const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { if (online) rolls.push(request); return online; },
+      onV2Commit: commit }) as unknown as FakeElement;
+    await settle();
+    void root.buttons().find(candidate => candidate.text().startsWith('Roll It'))!.click();
+    await settle();
+    expect(commit).toHaveBeenCalledOnce();
+    const retry = openDialog(body)!;
+    expect(retry.text()).toContain('its cost was already paid');
+    online = true;
+    await retry.buttons('Try again')[0].click();
+    await settle();
+    expect(rolls).toHaveLength(1);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(netChange(c, before, commit as never, 2)).toEqual([0, 1, 0]);
   });
 
   it('refuses to roll while a Risk It All recovery is pending, like v1', async () => {
