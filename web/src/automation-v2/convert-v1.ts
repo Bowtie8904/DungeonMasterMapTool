@@ -27,6 +27,8 @@ const DAMAGE_TAGS = ['damage', 'spelldamage', 'magicdamage', 'physicaldamage'] a
 const DM_FIELDS = ['dmManaged', 'dmUsesRemaining', 'dmUsesMax', 'dmConsumeOnRoll'] as const;
 /** Task K6: the roll tags a DM effect can expire on (DmCustomEffects.ROLLS, plus the physical damage tag v1 also matches). */
 const DM_ROLLS = ['action', 'reaction', 'attack', 'spellcast', ...DAMAGE_TAGS, ...TRAITS.map(trait => `trait:${trait}`)] as const;
+/** Task Q3: effect-instance data (provenance and the Manual override's recorded deltas); see convertV1EffectInstance. */
+const INSTANCE_FIELDS = ['manualChanges', 'sourceActorId', 'sourceKey'] as const;
 
 /** Task I7: the effect v1's host stores for every `menacingReach` action (resolveWarlockAction names it so). */
 const MENACING_REACH = 'Menacing Reach';
@@ -1215,6 +1217,10 @@ class SourceConverter {
     // save that adds the effect ("Use Vitality's card action"), so an effect a source applies never carries them.
     if (isObject(value)) for (const field of ['vitality', 'vitalityTotalChanges']) if (value[field] !== undefined)
       reject(pointer(path, field), 'v1-unsupported', `${field} is written by the host on the effect Vitality's card action creates; v1 refuses a sheet that adds one, so remove it`);
+    // Task Q3: effect-instance data, written when an effect is applied (provenance) or by sheet edit mode (the Manual override's
+    // recorded deltas); never authored. A stored instance converts with convertV1EffectInstance.
+    if (isObject(value)) for (const field of INSTANCE_FIELDS) if (value[field] !== undefined)
+      reject(pointer(path, field), 'v1-unsupported', `${field} is effect-instance data written when the effect is applied or edited, never authored; remove it`);
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
       'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', ...LIFECYCLE_FIELDS]);
@@ -3897,6 +3903,98 @@ export function convertV1VitalityEffect(value: unknown, path = '/effect'): Perma
     // none marked) and the host's Vitality save checks keep recognizing it.
     return { ...effect, stacking: 'stack', id: instanceId, until: 'permanent',
       ...typeof input.source === 'string' && { source: input.source }, permanentGrants, vitality: true };
+  } catch (error) {
+    if (!(error instanceof CatalogValidationError)) throw error;
+    throw new CatalogValidationError(error.diagnostics, value);
+  }
+}
+
+/** The `source` of the sheet edit mode's Manual override effect (engine.ts `MANUAL_OVERRIDE_SOURCE`). */
+export const MANUAL_OVERRIDE_SOURCE = 'manual:armor-slots';
+/** The stats a Manual override records in `manualChanges` (engine.ts `ManualStat`). */
+const MANUAL_STATS = new Set(['hp', 'stress', 'proficiency', 'evasion', ...TRAITS.map(trait => `trait.${trait}`)]);
+
+/**
+ * A stored v2 effect instance (tasks G3a and Q3): the effect without `duration`, plus the instance data the host batch stores
+ * (`AutomationBatch.apply`): `id`, `until` (the duration), and the provenance `source` (the applying source's name),
+ * `sourceActorId` (the applying character) and `sourceKey` (the applying source's instance key). A Manual override keeps its
+ * recorded sheet-edit deltas (`manualChanges`); a map token condition keeps the token its host-written condition belongs to.
+ */
+export type EffectInstance = Omit<Effect, 'duration' | 'onlineCondition'> & { id: string; until: Effect['duration'] | 'permanent';
+  source?: string; sourceActorId?: string; sourceKey?: string; manualChanges?: Record<string, number>;
+  onlineCondition?: NonNullable<Effect['onlineCondition']> & { tokenId?: string }; appliedByFullStress?: true;
+  dmManaged?: true; permanentGrants?: PermanentGrant[]; vitality?: true };
+
+export interface EffectInstanceOptions {
+  /**
+   * Maps a v1 provenance key (`feat:<name>`, `card:<name>`, `card:<name>/<spell>`, `weapon:<name>`, `effect:<id>`...: the v1 source
+   * key of the applying source, on the sheet of `sourceActorId`, or of the holder when it is absent) to that source's v2 instance key
+   * (`sourceInstances` in automation-state.ts). Without a mapping the instance cannot convert: v2 reads `sourceKey` as an instance key.
+   */
+  sourceKey?: (v1Key: string, sourceActorId: string | undefined) => string | undefined;
+}
+
+/**
+ * Task Q3: converts one stored v1 effect instance (an entry of a sheet's `effects` without a `key`) to the v2 instance a host
+ * batch stores for the same effect. A DM-managed instance converts as K6's `convertV1DmEffect`, the Vitality effect as I5's
+ * `convertV1VitalityEffect`; any other instance's definition fields convert as any effect's (`convertV1Effect`, so every later
+ * converter extension applies), and its instance data maps as follows:
+ * - `id`, `until` and `source` stay (v1 `source` is already the applying source's name, as v2's).
+ * - `sourceActorId` stays: the character whose source applied the effect, as in v2.
+ * - `sourceKey` (v1: the applying source's v1 key) becomes that source's instance key through `options.sourceKey`; an unresolvable
+ *   key keeps the instance v1.
+ * - `manualChanges` is accepted only on the Manual override (`source: "manual:armor-slots"`) and kept verbatim: the deltas sheet
+ *   edit mode already applied to the base fields, recorded for display and reversal and never folded as modifiers. Its Armor
+ *   adjustment (an `armorScore` modifier) becomes a passive `modify` like any effect modifier.
+ * - A map token condition's `onlineCondition.tokenId` and `appliedByFullStress` (written by the host, OnlineTokenConditions) stay.
+ * Anything else the converter cannot represent rejects the instance, which then stays v1 unchanged.
+ */
+export function convertV1EffectInstance(value: unknown, options: EffectInstanceOptions = {}, path = '/effect'): EffectInstance {
+  try {
+    const input = object(value, path);
+    if (input.key !== undefined) reject(`${path}/key`, 'v1-shape', 'Already a v2 effect instance (it has a key)');
+    if (input.dmManaged !== undefined) return convertV1DmEffect(value, path);
+    if (input.vitality !== undefined) return convertV1VitalityEffect(value, path);
+    const { id, source, sourceActorId, sourceKey, manualChanges, onlineCondition, appliedByFullStress, ...definition } = input;
+    const instanceId = text(id, `${path}/id`);
+    if (instanceId.length > 300) reject(`${path}/id`, 'v1-bounds', 'An effect ID has at most 300 characters');
+    if (source !== undefined) text(source, `${path}/source`, true);
+    if (sourceActorId !== undefined) text(sourceActorId, `${path}/sourceActorId`);
+    let key: string | undefined;
+    if (sourceKey !== undefined) {
+      const v1Key = text(sourceKey, `${path}/sourceKey`);
+      key = options.sourceKey?.(v1Key, sourceActorId as string | undefined);
+      if (key === undefined) reject(`${path}/sourceKey`, 'v1-reference', `The applying source "${v1Key}"${sourceActorId === undefined ? ''
+        : ` of character ${String(sourceActorId)}`} does not identify exactly one source with a v2 instance key (it is gone, appears more than once, or has no instance ID); the effect stays v1`);
+    }
+    let changes: Record<string, number> | undefined;
+    if (manualChanges !== undefined) {
+      if (source !== MANUAL_OVERRIDE_SOURCE)
+        reject(`${path}/manualChanges`, 'v1-unsupported', `Only the Manual override (source "${MANUAL_OVERRIDE_SOURCE}") records manualChanges`);
+      changes = {};
+      for (const [stat, delta] of Object.entries(object(manualChanges, `${path}/manualChanges`))) {
+        if (!MANUAL_STATS.has(stat)) reject(pointer(`${path}/manualChanges`, stat), 'v1-unsupported', `Unknown manual stat "${stat}"`);
+        const amount = numeric(delta, pointer(`${path}/manualChanges`, stat));
+        if (!Number.isInteger(amount)) reject(pointer(`${path}/manualChanges`, stat), 'v1-bounds', 'A recorded change is a whole number');
+        changes[stat] = amount;
+      }
+    }
+    let tokenId: string | undefined;
+    if (onlineCondition !== undefined) {
+      const { tokenId: token, ...condition } = object(onlineCondition, `${path}/onlineCondition`);
+      if (token !== undefined) tokenId = text(token, `${path}/onlineCondition/tokenId`);
+      definition.onlineCondition = condition;
+    }
+    if (appliedByFullStress !== undefined && appliedByFullStress !== true)
+      reject(`${path}/appliedByFullStress`, 'v1-shape', 'Expected true');
+    const { duration, onlineCondition: condition, ...effect } = convertV1Effect(definition, false, path);
+    return { ...effect, id: instanceId, until: duration,
+      ...condition !== undefined && { onlineCondition: { ...condition, ...tokenId !== undefined && { tokenId } } },
+      ...source !== undefined && { source: source as string },
+      ...sourceActorId !== undefined && { sourceActorId: sourceActorId as string },
+      ...key !== undefined && { sourceKey: key },
+      ...changes !== undefined && { manualChanges: changes },
+      ...appliedByFullStress === true && { appliedByFullStress: true } };
   } catch (error) {
     if (!(error instanceof CatalogValidationError)) throw error;
     throw new CatalogValidationError(error.diagnostics, value);

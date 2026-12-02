@@ -220,7 +220,7 @@ describe('v1 inventory vocabulary', () => {
     const attributed = everyMapping.filter(([, mapping]) => mapping.convertedBy === 'D');
     // D2, G2 and N2 (Banish difficulty) attribute the conversions they delivered.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy)
-      .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I', 'H', 'J', 'L'].includes(mapping.convertedBy!))).toBe(true);
+      .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I', 'H', 'J', 'L', 'Q'].includes(mapping.convertedBy!))).toBe(true);
     // Task J0 (entities and summons) rows.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'J').map(([key]) => key).sort())
       .toEqual(['ActionDef.summon', 'Automation.entity']);
@@ -233,6 +233,10 @@ describe('v1 inventory vocabulary', () => {
         'severity', 'texts', 'thresholds', 'uses', 'when'].map(key => `MitigationOption.${key}`),
       ...['armor', 'armorFull', 'avoidsAll', 'hpUnmarkedMax', 'lastArmor', 'lastHp', 'markingHp', 'min', 'minMarkedHp', 'severity',
         'type'].map(key => `MitigationWhen.${key}`)].sort());
+    // Task Q3 (effect-instance data, converted by the one-time data migration): Q owns no row any more.
+    expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'Q').map(([key]) => key).sort())
+      .toEqual(['EffectDef.manualChanges', 'EffectDef.sourceActorId', 'EffectDef.sourceKey']);
+    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'Q').map(([key]) => key)).toEqual([]);
     // Tasks I3 (Druid and effect groups), I4b (dice selection, dice of a pool and damage rerolls), I5 (special card actions and
     // Vitality) and I7 (effect tags, weapon expressions).
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'I').map(([key]) => key).sort())

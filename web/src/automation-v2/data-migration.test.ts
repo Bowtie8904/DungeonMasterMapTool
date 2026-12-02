@@ -1,0 +1,551 @@
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { syncAutomationState } from '../daggerheart/automation-state';
+import { armorFrom, cardFrom, weaponFrom, type CompendiumEntry } from '../daggerheart/compendium';
+import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard } from '../daggerheart/data';
+import { derivedStats, isManualOverride, removeManualOverride, setManualStat, setTrackSlots, type ActiveEffect, type Automation } from '../daggerheart/engine';
+import { holdBackRuleReason } from './hold-back';
+import { CATALOG_DIRECTORY, replaceAutomationTexts } from './rewrite-catalogs';
+import { convertV1EffectInstance, MANUAL_OVERRIDE_SOURCE } from './convert-v1';
+import { differences, featureId, main, migrate, observe, planMigration, restore, type Finding, type MigrationOptions } from './data-migration';
+
+// Task Q3: the one-time migration of a user's saved data folder to v2 (data-migration.ts). The fixture is a realistic data folder:
+// two campaigns, four played characters (one stored in the host's compact form) and the DM's catalog folder with Customize copies,
+// covering every shape the migration converts and the cases it must leave v1 and report.
+
+const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
+const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'transformations', 'weapons'];
+type Entry = CompendiumEntry & Record<string, any>;
+const v1Entries = (category: string) => (JSON.parse(v1CatalogText(category)) as { entries: Entry[] }).entries;
+const liveEntries = (category: string) => (JSON.parse(liveCatalogText(category)) as { entries: Entry[] }).entries;
+const v1 = (category: string, id: string): Entry => structuredClone(v1Entries(category).find(entry => entry.id === id)!);
+const live = (category: string, id: string): Entry => liveEntries(category).find(entry => entry.id === id)!;
+/** An entry whose v1 automation converted (R3 wrote it as v2) and whose whole entry has no nested sources. */
+const rewritten = (category: string, skip: string[] = []) => v1Entries(category).find(entry => entry.automation && !entry.features && !entry.spells
+  && !entry.pairedItem && !entry.pairedWeapon && !skip.includes(entry.id) && isV2(live(category, entry.id).automation))!;
+/** A card whose v1 automation does not convert and is not held back (its live copy stayed v1). */
+const unconvertibleCard = v1Entries('domain-cards').find(entry => entry.automation && !entry.spells?.length
+  && !isV2(live('domain-cards', entry.id).automation) && !holdBackRuleReason({ automation: entry.automation }))!;
+/** An item whose v1 automation does not convert (for a Customize copy that stays v1). */
+const unconvertibleItem = v1Entries('items').find(entry => entry.automation && !isV2(live('items', entry.id).automation)
+  && !holdBackRuleReason({ automation: entry.automation }))!;
+
+const link = <T extends Record<string, any>>(row: T, category: string, id: string): T =>
+  ({ ...row, catalog: { category, id, values: structuredClone(row) } });
+
+function played(name: string, className: string): CharacterSheet {
+  const c = emptyCharacter(name);
+  c.mancer = { done: true };
+  c.className = className;
+  c.level = 3;
+  c.hp.slots = 6; c.hp.total = 12; c.stress.slots = 6; c.stress.on = 1; c.hope.on = 3;
+  return c;
+}
+
+/** Saved as the host saves it: instance IDs assigned and the legacy state mirrored (task B). */
+const saved = (c: CharacterSheet): Record<string, any> => {
+  expect(syncAutomationState(c)).toBeUndefined();
+  return JSON.parse(JSON.stringify(normalizeSheet(JSON.parse(JSON.stringify(c)), c.name)));
+};
+
+const surge = v1('domain-cards', 'full-surge');
+const gambeson = v1('armor', 'gambeson-armor');
+const staleWeapon = rewritten('weapons');
+const copyBase = rewritten('weapons', [staleWeapon.id]);
+const staleItem = rewritten('items');
+const potion = v1Entries('consumables').find(entry => entry.automation && isV2(live('consumables', entry.id).automation)
+  && !holdBackRuleReason({ automation: entry.automation }))!;
+const DM_EFFECT = (JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/q2-stored-dm-effects.json',
+  import.meta.url)), 'utf8')) as { cases: Array<{ v1: Record<string, any>; v2: unknown }> }).cases[0];
+
+/** Aria (Westmarch): a homebrew card, linked and stale equipment, an equipment override, the Manual override, Vitality and a DM effect. */
+function aria(): Record<string, any> {
+  const c = played('Aria', 'Wizard');
+  const card: DomainCard = { ...cardFrom(surge, c), name: 'Homebrew Surge' };
+  c.loadout.push(card, link(cardFrom(surge, c), 'domain-cards', 'full-surge'));
+  c.activeArmor = link(armorFrom(gambeson), 'armor', 'gambeson-armor');
+  c.activeWeapons = [weaponFrom(staleWeapon)];
+  delete c.activeWeapons[0].catalog;
+  const override = link(armorFrom(v1('armor', 'leather-armor')), 'armor', 'leather-armor');
+  override.automation = { modifiers: [{ stat: 'evasion', value: 1 }] } as Automation;
+  c.carriedArmor = [override];
+  c.inventory.push(link({ name: potion.name, type: 'consumable', qty: 2, note: potion.text, automation: potion.automation }, 'consumables', potion.id));
+  c.usage['card:Homebrew Surge'] = { used: 1, per: 'longRest' };
+  // Sheet edit mode already applied these to the base values.
+  c.evasion += 1;
+  c.hp.slots += 1;
+  c.effects.push({ id: 'manual-1', name: 'Manual override', kind: 'buff', until: 'manual', source: MANUAL_OVERRIDE_SOURCE,
+    text: 'Evasion: +1\nHP slots: +1\nArmor slots: +1', modifiers: [{ stat: 'armorScore', value: 1 }], manualChanges: { evasion: 1, hp: 1 } } as ActiveEffect);
+  c.vitalityBenefits = ['stress', 'thresholds'];
+  c.stress.slots += 1;
+  c.effects.push({ id: 'vitality-permanent', name: 'Vitality', kind: 'buff', until: 'manual', source: 'Vitality', vitality: true,
+    manualChanges: { stress: 1 }, vitalityTotalChanges: {}, text: 'Permanent benefits: +1 Stress slot, +2 to both damage thresholds.',
+    modifiers: [{ stat: 'thresholds', value: 2 }] } as ActiveEffect);
+  c.effects.push(structuredClone(DM_EFFECT.v1) as ActiveEffect);
+  return saved(c);
+}
+
+/** Bram (Westmarch): a buff Aria's card applied to him, a DM copy, an unconvertible card, a v1-source effect, a lost provenance. */
+function bram(ariaSheet: Record<string, any>): Record<string, any> {
+  const c = played('Bram', 'Guardian');
+  c.loadout.push({ ...cardFrom(unconvertibleCard, c), name: 'Homebrew Oddity' });
+  c.activeWeapons = [link(weaponFrom({ ...copyBase, id: 'dm-copy-blade', name: `${copyBase.name} of Embers` }), 'weapons', 'dm-copy-blade')];
+  const surgeRow = (ariaSheet.loadout as Array<Record<string, any>>).find(card => card.name === 'Homebrew Surge')!;
+  expect(surgeRow.instanceId).toBeTruthy();
+  c.effects.push({ id: 'given-1', name: 'Full Surge', kind: 'buff', until: 'rest', source: 'Homebrew Surge', sourceActorId: 'aria',
+    sourceKey: 'card:Homebrew Surge', modifiers: [{ stat: 'traits', value: 2 }] } as ActiveEffect);
+  c.effects.push({ id: 'oddity-1', name: 'Odd Glow', kind: 'buff', until: 'scene', source: 'Homebrew Oddity', modifiers: [{ stat: 'evasion', value: 1 }] } as ActiveEffect);
+  // The unconvertible case: provenance pointing at a character who is no longer in the campaign.
+  c.effects.push({ id: 'lost-1', name: 'Ward of the Lost', kind: 'buff', until: 'session', source: 'Ward', sourceActorId: 'gone',
+    sourceKey: 'card:Ward', modifiers: [{ stat: 'majorThreshold', value: 1 }] } as ActiveEffect);
+  return saved(c);
+}
+
+/** Cora (Westmarch): stored in the host's compact form (feature references), with a plain applied effect and a token condition. */
+function cora(): Record<string, any> {
+  const c = played('Cora', 'Warrior');
+  const warrior = v1('classes', 'warrior');
+  const index = warrior.features!.findIndex(feature => feature.automation);
+  const feature = warrior.features![index];
+  c.features.push({ source: 'Warrior class feature', name: feature.name, text: '', catalog: { category: 'classes', id: 'warrior',
+    featureId: featureId(live('classes', 'warrior'), live('classes', 'warrior').features![index], 'features', index), values: {} } } as never);
+  c.effects.push({ id: 'e-rally', name: 'Rallied', kind: 'buff', until: 'scene', source: 'Rally', counter: { value: 2, max: 3 },
+    modifiers: [{ stat: 'evasion', value: 1 }] } as ActiveEffect);
+  c.effects.push({ id: 'online-condition:tok-1:hidden', name: 'Hidden', kind: 'buff', text: 'Hidden.',
+    onlineCondition: { tokenId: 'tok-1', id: 'hidden', iconId: 'cond_hidden' } } as ActiveEffect);
+  const sheet = saved(c);
+  // The host stores catalog-backed feature content as a reference (SheetReferences.compact).
+  const row = (sheet.features as Array<Record<string, any>>).find(item => item.name === feature.name)!;
+  delete row.text; delete row.automation;
+  row.catalog._storedFields = ['text', 'automation'];
+  return sheet;
+}
+
+/** Dane (Northreach): nothing left to convert (already v2), so his file must stay byte for byte. */
+function dane(): Record<string, any> {
+  const c = played('Dane', 'Ranger');
+  c.loadout.push(cardFrom(live('domain-cards', 'full-surge'), c));
+  return saved(c);
+}
+
+const write = (path: string, value: unknown) => { mkdirSync(join(path, '..'), { recursive: true }); writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`); };
+
+interface Fixture { root: string; options: MigrationOptions; sheets: Record<string, string> }
+
+/** Writes the fixture data folder: `dmmap-campaigns` and `dmmap-daggerheart` (the shipped catalogs plus the DM's Customize copies). */
+function buildDataFolder(): Fixture {
+  const root = mkdtempSync(join(tmpdir(), 'dmmt-q3-'));
+  const catalogs = join(root, 'dmmap-daggerheart');
+  mkdirSync(catalogs, { recursive: true });
+  for (const category of CATEGORIES) cpSync(join(CATALOG_DIRECTORY, `${category}.json`), join(catalogs, `${category}.json`));
+  const addCopies = (category: string, copies: Entry[]) => {
+    const file = join(catalogs, `${category}.json`);
+    const text = readFileSync(file, 'utf8');
+    const json = JSON.parse(text) as { entries: Entry[] };
+    json.entries.push(...copies);
+    writeFileSync(file, JSON.stringify(json, null, 1));
+  };
+  addCopies('weapons', [{ ...copyBase, id: 'dm-copy-blade', name: `${copyBase.name} of Embers`, variantOf: copyBase.id }]);
+  addCopies('items', [{ ...structuredClone(unconvertibleItem), id: 'dm-copy-odd', name: `${unconvertibleItem.name} (Odd)`, variantOf: unconvertibleItem.id },
+    // The DM's own homebrew entry (no variantOf, unknown to the shipped catalogs).
+    { ...structuredClone(staleItem), id: 'homebrew-trinket', name: 'Homebrew Trinket' }]);
+  // An outdated copy of a maintained file: one entry still holds its pre-R3 v1 automation.
+  const items = join(catalogs, 'items.json');
+  const json = JSON.parse(readFileSync(items, 'utf8')) as { entries: Entry[] };
+  json.entries = json.entries.map(entry => entry.id === staleItem.id ? structuredClone(staleItem) : entry);
+  writeFileSync(items, JSON.stringify(json, null, 1));
+  const campaigns = join(root, 'dmmap-campaigns');
+  const ariaSheet = aria();
+  const sheets: Record<string, string> = {
+    [join(campaigns, 'westmarch', 'sheets', 'aria.json')]: JSON.stringify(ariaSheet, null, 2),
+    [join(campaigns, 'westmarch', 'sheets', 'bram.json')]: JSON.stringify(bram(ariaSheet), null, 2),
+    [join(campaigns, 'westmarch', 'sheets', 'cora.json')]: JSON.stringify(cora(), null, 2),
+    [join(campaigns, 'northreach', 'sheets', 'dane.json')]: JSON.stringify(dane(), null, 2),
+  };
+  write(join(campaigns, 'westmarch', 'campaign.json'), { id: 'westmarch', name: 'Westmarch', system: 'daggerheart',
+    actors: [{ id: 'aria', name: 'Aria' }, { id: 'bram', name: 'Bram' }, { id: 'cora', name: 'Cora' }], players: [] });
+  write(join(campaigns, 'northreach', 'campaign.json'), { id: 'northreach', name: 'Northreach', actors: [{ id: 'dane', name: 'Dane' }], players: [] });
+  for (const [path, text] of Object.entries(sheets)) { mkdirSync(join(path, '..'), { recursive: true }); writeFileSync(path, `${text}\n`); }
+  return { root, sheets, options: { campaigns, catalogs, backups: join(root, 'backups'), now: new Date('2026-12-02T12:00:00Z') } };
+}
+
+const roots: string[] = [];
+afterAll(() => { for (const root of roots) rmSync(root, { recursive: true, force: true }); });
+function fixture(): Fixture {
+  const built = buildDataFolder();
+  roots.push(built.root);
+  return built;
+}
+
+/** Every file of a folder, by relative path. */
+function snapshot(folder: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (dir: string, prefix: string) => {
+    for (const name of readdirSync(dir, { withFileTypes: true })) {
+      if (name.isDirectory()) walk(join(dir, name.name), `${prefix}${name.name}/`);
+      else out[`${prefix}${name.name}`] = readFileSync(join(dir, name.name), 'utf8');
+    }
+  };
+  walk(folder, '');
+  return out;
+}
+const dataFiles = (f: Fixture) => ({ ...snapshot(f.options.campaigns), ...Object.fromEntries(Object.entries(snapshot(f.options.catalogs))
+  .map(([name, text]) => [`catalogs/${name}`, text])) });
+
+const findings = (plan: { characters: Array<{ name: string; findings: Finding[] }>; catalogs: Array<{ file: string; findings: Finding[] }> }) =>
+  [...plan.catalogs.flatMap(item => item.findings), ...plan.characters.flatMap(item => item.findings)];
+const find = (all: Finding[], owner: string, where: string) => all.find(item => item.owner.includes(owner) && item.where.includes(where));
+
+// Each test converts and verifies a whole data folder against the full catalogs; give them room on a loaded machine.
+vi.setConfig({ testTimeout: 120_000 });
+
+describe('the dry run', () => {
+  it('reports per character and catalog what would change and what cannot, with reasons and owners, and writes nothing', () => {
+    const f = fixture();
+    const before = dataFiles(f);
+    const result = migrate({ ...f.options, dryRun: true });
+    expect(dataFiles(f)).toEqual(before);
+    expect(existsSync(f.options.backups)).toBe(false);
+    expect(result.blockers).toEqual([]);
+    const all = findings(result);
+    // Rows: task Q1 for an unnamed card; linked and stale equipment follow the v2 catalog copy; an override is reported.
+    expect(find(all, 'Aria', 'loadout "Homebrew Surge"')).toMatchObject({ status: 'converted' });
+    expect(find(all, 'Aria', 'activeArmor')).toMatchObject({ status: 'followed-catalog', reason: expect.stringMatching(/Unchanged linked copy/) });
+    expect(find(all, 'Aria', `activeWeapons "${staleWeapon.name}"`)).toMatchObject({ status: 'followed-catalog', reason: expect.stringMatching(/Stale/) });
+    expect(find(all, 'Aria', 'carriedArmor')).toMatchObject({ status: 'stays-v1', owners: ['M'], reason: expect.stringMatching(/Equipment override/) });
+    expect(find(all, 'Aria', `inventory "${potion.name}"`)).toMatchObject({ status: 'followed-catalog' });
+    // Effects: the Manual override (Q3), Vitality (I5) and a DM effect (K6/Q2).
+    expect(find(all, 'Aria', 'effects "Manual override"')).toMatchObject({ status: 'converted', reason: 'Effect instance (task Q3)' });
+    expect(find(all, 'Aria', 'effects "Vitality"')).toMatchObject({ status: 'converted', reason: 'Vitality effect (as task I5)' });
+    expect(find(all, 'Aria', `effects "${DM_EFFECT.v1.name}"`)).toMatchObject({ status: 'converted', reason: 'DM effect (as task K6/Q2)' });
+    // Bram: a cross-character provenance maps to Aria's card instance; the unconvertible cases stay v1 and are reported.
+    expect(find(all, 'Bram', 'effects "Full Surge"')).toMatchObject({ status: 'converted' });
+    expect(find(all, 'Bram', 'loadout "Homebrew Oddity"')).toMatchObject({ status: 'stays-v1' });
+    expect(find(all, 'Bram', 'loadout "Homebrew Oddity"')!.owners!.length).toBeGreaterThan(0);
+    expect(find(all, 'Bram', 'effects "Odd Glow"')).toMatchObject({ status: 'stays-v1', reason: expect.stringMatching(/Applied by "Homebrew Oddity", which is still v1/) });
+    expect(find(all, 'Bram', 'effects "Ward of the Lost"')).toMatchObject({ status: 'stays-v1', owners: ['Q'] });
+    expect(find(all, 'Bram', 'effects "Ward of the Lost"')!.diagnostics!.join('\n')).toMatch(/card:Ward.*character gone/);
+    expect(find(all, 'Bram', 'activeWeapons')).toMatchObject({ status: 'followed-catalog' });
+    // Cora (compact form): her effects convert; her referenced feature has no stored copy to convert.
+    expect(find(all, 'Cora', 'effects "Rallied"')).toMatchObject({ status: 'converted' });
+    expect(find(all, 'Cora', 'effects "Hidden"')).toMatchObject({ status: 'converted' });
+    // Catalogs: one Customize copy converts, one cannot.
+    expect(find(all, 'weapons.json', 'dm-copy-blade')).toMatchObject({ status: 'converted' });
+    expect(find(all, 'items.json', 'dm-copy-odd')).toMatchObject({ status: 'stays-v1', owners: ['L'] });
+    // Other v1 entries of the DM's folder are reported, never rewritten: an outdated maintained entry and the DM's homebrew entry.
+    expect(find(all, 'items.json', `(${staleItem.id})`)).toMatchObject({ status: 'stays-v1', reason: expect.stringMatching(/Outdated copy.*replace this catalog file/) });
+    expect(find(all, 'items.json', 'homebrew-trinket')).toMatchObject({ status: 'stays-v1', reason: expect.stringMatching(/shipped catalogs do not have/) });
+    // Every character verifies; Dane has nothing to change.
+    expect(result.characters.map(item => [item.name, item.verified, item.differences])).toEqual([
+      ['Dane', true, []], ['Aria', true, []], ['Bram', true, []], ['Cora', true, []]]);
+    expect(result.characters.find(item => item.name === 'Dane')!.after).toBeUndefined();
+    expect(result.report).toMatch(/Dry run: nothing was written\./);
+    expect(result.report).toMatch(/\[NOT CONVERTED\] effects "Ward of the Lost" \(lost-1\) - This effect instance cannot convert \(owner: Q\)/);
+  });
+});
+
+describe('the migration', () => {
+  it('backs up every file it changes, converts, verifies, and a second run changes nothing', () => {
+    const f = fixture();
+    const before = dataFiles(f);
+    const result = migrate(f.options);
+    expect(result.blockers).toEqual([]);
+    expect(result.backup).toBe(join(f.options.backups, 'automation-v2-2026-12-02T12-00-00-000Z'));
+    const changed = Object.keys(before).filter(name => dataFiles(f)[name] !== before[name]).sort();
+    expect(changed).toEqual(['catalogs/weapons.json', 'westmarch/sheets/aria.json', 'westmarch/sheets/bram.json', 'westmarch/sheets/cora.json']);
+    expect(result.written).toHaveLength(4);
+    // The backup holds the exact original bytes of every changed file, and a manifest and the report.
+    const manifest = JSON.parse(readFileSync(join(result.backup!, 'manifest.json'), 'utf8')) as { files: Array<{ target: string; backup: string }> };
+    expect(manifest.files).toHaveLength(4);
+    for (const file of manifest.files) {
+      const name = Object.keys(before).find(key => file.target.replace(/\\/g, '/').endsWith(key.replace(/^catalogs\//, 'dmmap-daggerheart/')))!;
+      expect(readFileSync(join(result.backup!, file.backup), 'utf8')).toBe(before[name]);
+    }
+    expect(readFileSync(join(result.backup!, 'report.txt'), 'utf8')).toBe(result.report);
+
+    const sheet = (name: string) => JSON.parse(dataFiles(f)[`westmarch/sheets/${name}.json`]) as Record<string, any>;
+    const aria = sheet('aria');
+    expect(isV2(aria.loadout[0].automation)).toBe(true);
+    expect(aria.activeArmor.automation).toEqual(live('armor', 'gambeson-armor').automation);
+    expect(aria.activeArmor.catalog.values.automation).toEqual(live('armor', 'gambeson-armor').automation);
+    expect(aria.activeWeapons[0].automation).toEqual(live('weapons', staleWeapon.id).automation);
+    expect(isV2(aria.carriedArmor[0].automation)).toBe(false);
+    const manual = aria.effects.find((effect: Record<string, any>) => effect.id === 'manual-1');
+    expect(manual).toMatchObject({ key: 'Manual override', source: MANUAL_OVERRIDE_SOURCE, manualChanges: { evasion: 1, hp: 1 } });
+    expect(manual.modifiers).toBeUndefined();
+    expect(aria.effects.find((effect: Record<string, any>) => effect.id === 'vitality-permanent'))
+      .toMatchObject({ until: 'permanent', vitality: true, permanentGrants: [{ stat: 'stress', slots: 1, total: 0 }] });
+    expect(aria.effects.find((effect: Record<string, any>) => effect.dmManaged)).toEqual(DM_EFFECT.v2);
+    // Saved state is untouched: the next load seeds the v2 state from it.
+    expect(aria.usage).toEqual(JSON.parse(before['westmarch/sheets/aria.json']).usage);
+    expect(aria.automationState).toEqual(JSON.parse(before['westmarch/sheets/aria.json']).automationState);
+    const bram = sheet('bram');
+    const ariaSurge = aria.loadout.find((card: Record<string, any>) => card.name === 'Homebrew Surge');
+    expect(bram.effects.find((effect: Record<string, any>) => effect.id === 'given-1'))
+      .toMatchObject({ key: 'Full Surge', sourceActorId: 'aria', sourceKey: ariaSurge.instanceId, source: 'Homebrew Surge' });
+    expect(bram.effects.find((effect: Record<string, any>) => effect.id === 'lost-1')).toEqual(JSON.parse(before['westmarch/sheets/bram.json']).effects[2]);
+    expect(isV2(bram.activeWeapons[0].automation)).toBe(true);
+    const cora = sheet('cora');
+    expect(cora.features[0].automation).toBeUndefined();
+    expect(cora.features[0].catalog._storedFields).toEqual(['text', 'automation']);
+    expect(cora.effects.find((effect: Record<string, any>) => effect.name === 'Hidden').onlineCondition).toEqual({ id: 'hidden', iconId: 'cond_hidden', tokenId: 'tok-1' });
+    const weapons = JSON.parse(dataFiles(f)['catalogs/weapons.json']) as { entries: Entry[] };
+    expect(isV2(weapons.entries.find(entry => entry.id === 'dm-copy-blade')!.automation)).toBe(true);
+    // Only the copy's automation text changed in the catalog file; every other byte is as it was.
+    const copyIndex = weapons.entries.findIndex(entry => entry.id === 'dm-copy-blade');
+    expect(dataFiles(f)['catalogs/weapons.json']).toBe(replaceAutomationTexts(before['catalogs/weapons.json'],
+      [{ pointer: `/entries/${copyIndex}/automation`, automation: weapons.entries[copyIndex].automation }]));
+    expect(weapons.entries[copyIndex].automation).toEqual(live('weapons', copyBase.id).automation);
+    expect(dataFiles(f)['catalogs/items.json']).toBe(before['catalogs/items.json']);
+
+    // Idempotent: a second run plans no change and writes nothing (not even a backup).
+    const after = dataFiles(f);
+    const again = migrate({ ...f.options, now: new Date('2026-12-02T13:00:00Z') });
+    expect(again.written).toEqual([]);
+    expect(again.backup).toBeUndefined();
+    expect(again.report).toMatch(/Nothing to change\./);
+    expect(dataFiles(f)).toEqual(after);
+    expect(findings(again).filter(item => item.status === 'converted' || item.status === 'followed-catalog')).toEqual([]);
+    expect(readdirSync(f.options.backups)).toHaveLength(1);
+  });
+
+  it('verifies every converted character with the browser engine: derived values, uses, pools and state are equal', () => {
+    const f = fixture();
+    const catalogsBefore = snapshot(f.options.catalogs);
+    const result = migrate(f.options);
+    for (const character of result.characters) {
+      expect(character.verified, character.name).toBe(true);
+      if (!character.after) continue;
+      const files = (texts: Record<string, string>) => Object.entries(texts).map(([name, text]) => {
+        const json = JSON.parse(text);
+        return { name, path: name, text, json, category: json.category as string };
+      });
+      const beforeObserved = observe(JSON.parse(character.before), files(catalogsBefore), character.name);
+      const afterObserved = observe(JSON.parse(character.after), files(snapshot(f.options.catalogs)), character.name);
+      expect(afterObserved, character.name).toEqual(beforeObserved);
+      expect(afterObserved.problems, character.name).toEqual([]);
+    }
+  });
+
+  it('catches a changed derived value, use, DM use or effect counter (the comparison it verifies with)', () => {
+    const f = fixture();
+    const plan = planMigration(f.options);
+    const files = Object.entries(snapshot(f.options.catalogs)).map(([name, text]) => {
+      const json = JSON.parse(text);
+      return { name, path: name, text, json, category: json.category as string };
+    });
+    const aria = plan.characters.find(item => item.name === 'Aria')!;
+    const cora = plan.characters.find(item => item.name === 'Cora')!;
+    const migrated = JSON.parse(aria.after!);
+    const base = observe(migrated, files, 'Aria');
+    expect(base.state).toMatchObject({ 'effect Rally Die (dm-q2-rally)': 'until scene; DM uses 1/3', 'effect Vitality (vitality-permanent)': 'until manual' });
+    expect(Object.values(base.state).some(value => value.startsWith('uses 1/longRest'))).toBe(true);
+    const tampered = structuredClone(migrated);
+    tampered.effects.find((effect: Record<string, any>) => effect.id === 'manual-1').automation.rules[0].steps[0].value = 2;
+    tampered.usage['card:Homebrew Surge'].used = 0;
+    tampered.automationState.sources[tampered.loadout.find((card: Record<string, any>) => card.name === 'Homebrew Surge').instanceId].counters = {};
+    const dm = tampered.effects.find((effect: Record<string, any>) => effect.dmManaged);
+    dm.automation.rules[0].steps[0].initial = 2;
+    const changes = differences(base, observe(tampered, files, 'Aria'));
+    expect(changes).toEqual(expect.arrayContaining([expect.stringMatching(/^armorScore: 4 before, 5 after/),
+      expect.stringMatching(/Homebrew Surge.*uses 1\/longRest.*before, uses 0\/longRest/), expect.stringMatching(/Rally Die.*DM uses 1\/3 before.*DM uses 2\/3 after/)]));
+    const coraSheet = JSON.parse(cora.after!);
+    const rally = coraSheet.effects.find((effect: Record<string, any>) => effect.id === 'e-rally');
+    expect(observe(coraSheet, files, 'Cora').state['effect Rallied (e-rally)']).toBe('until scene; counter 2');
+    rally.automation.rules[0].steps[0].initial = 1;
+    expect(differences(observe(JSON.parse(cora.after!), files, 'Cora'), observe(coraSheet, files, 'Cora')))
+      .toEqual(['effect Rallied (e-rally): until scene; counter 2 before, until scene; counter 1 after']);
+  });
+
+  it('restores the backup exactly, and refuses to overwrite a file changed since the migration', () => {
+    const f = fixture();
+    const before = dataFiles(f);
+    const result = migrate(f.options);
+    const bram = Object.keys(f.sheets).find(path => path.endsWith('bram.json'))!;
+    writeFileSync(bram, '{"edited": true}');
+    const partial = restore(result.backup!);
+    expect(partial.skipped).toEqual([bram]);
+    expect(partial.restored).toHaveLength(3);
+    const forced = restore(result.backup!, true);
+    expect(forced.skipped).toEqual([]);
+    expect(dataFiles(f)).toEqual(before);
+  });
+
+  it('leaves a character whose verification differs unchanged, and stops on an unfinished sheet transaction', () => {
+    const f = fixture();
+    // A sheet that cannot be verified (its compact reference names an entry no catalog has) is never written.
+    const cora = Object.keys(f.sheets).find(path => path.endsWith('cora.json'))!;
+    const sheet = JSON.parse(readFileSync(cora, 'utf8'));
+    sheet.features[0].catalog.id = 'no-such-class';
+    writeFileSync(cora, JSON.stringify(sheet));
+    const plan = planMigration(f.options);
+    const character = plan.characters.find(item => item.name === 'Cora')!;
+    expect(character.verified).toBe(false);
+    expect(character.after).toBeUndefined();
+    expect(character.differences[0]).toMatch(/cannot verify: Missing catalog reference classes\/no-such-class/);
+    // ...and it blocks the whole run: nothing is written, not even the catalog.
+    const before = dataFiles(f);
+    expect(plan.blockers.join(' | ')).toMatch(/Cora.*cannot be verified.*Missing catalog reference/);
+    const stopped = migrate(f.options);
+    expect(stopped.written).toEqual([]);
+    expect(dataFiles(f)).toEqual(before);
+    writeFileSync(join(f.options.campaigns, 'westmarch', 'sheet-transfer.json'), '{}');
+    const blocked = migrate(f.options);
+    expect(blocked.blockers.join(' | ')).toMatch(/unfinished sheet transaction/);
+    expect(blocked.written).toEqual([]);
+  });
+
+  it('blocks when no characters are found, or a campaign has sheets but no campaign.json', () => {
+    const none = fixture();
+    for (const path of Object.keys(none.sheets)) rmSync(path);
+    expect(planMigration(none.options).blockers.join(' | ')).toMatch(/No characters found/);
+    const orphan = fixture();
+    rmSync(join(orphan.options.campaigns, 'northreach', 'campaign.json'));
+    const result = migrate(orphan.options);
+    expect(result.blockers.join(' | ')).toMatch(/Campaign northreach has 1 character sheet\(s\) but no campaign\.json/);
+    expect(result.written).toEqual([]);
+  });
+
+  it('blocks on a duplicate entry id in a catalog file it would change', () => {
+    const f = fixture();
+    const file = join(f.options.catalogs, 'weapons.json');
+    const json = JSON.parse(readFileSync(file, 'utf8')) as { entries: Entry[] };
+    json.entries.push(structuredClone(json.entries.find(entry => entry.id === 'dm-copy-blade')!));
+    writeFileSync(file, JSON.stringify(json, null, 1));
+    const before = dataFiles(f);
+    const result = migrate(f.options);
+    expect(result.blockers.join(' | ')).toMatch(/weapons\.json: the entry id "dm-copy-blade" appears more than once/);
+    expect(dataFiles(f)).toEqual(before);
+  });
+
+  it('refuses a restore whose backup file no longer matches the manifest, and writes through a temporary file', () => {
+    const f = fixture();
+    const result = migrate(f.options);
+    const manifest = JSON.parse(readFileSync(join(result.backup!, 'manifest.json'), 'utf8')) as { files: Array<{ backup: string }> };
+    const after = dataFiles(f);
+    const backupFile = join(result.backup!, manifest.files[1].backup);
+    const original = readFileSync(backupFile, 'utf8');
+    writeFileSync(backupFile, `${original} `);
+    expect(() => restore(result.backup!, true)).toThrow(/does not match the manifest; nothing was restored/);
+    expect(dataFiles(f)).toEqual(after);
+    writeFileSync(backupFile, original);
+    restore(result.backup!);
+    expect(Object.keys(dataFiles(f)).filter(name => name.endsWith('.migration.tmp'))).toEqual([]);
+  });
+
+  it('names the backup folder and the restore command when a write fails, and leaves no temporary file', () => {
+    const f = fixture();
+    // A directory where the temporary file belongs makes the first write fail (as a file the host holds open would).
+    const first = Object.keys(f.sheets).find(path => path.endsWith('aria.json'))!;
+    const catalogs = join(f.options.catalogs, 'weapons.json');
+    mkdirSync(`${catalogs}.migration.tmp`);
+    const out: string[] = [];
+    expect(main([f.root], text => { out.push(text); })).toBe(1);
+    expect(out.join('')).toMatch(/Migration failed:.*already written\. The backup is in .*automation-v2-.*--restore ".*automation-v2-/s);
+    expect(readFileSync(first, 'utf8')).toBe(`${f.sheets[first]}${'\n'}`);
+    expect(existsSync(join(f.root, 'automation-v2-migration-backups'))).toBe(true);
+  });
+
+  it('keeps an effect v1 when any source of the applier name is v1, and reports an ambiguous key', () => {
+    const f = fixture();
+    const bramFile = Object.keys(f.sheets).find(path => path.endsWith('bram.json'))!;
+    const sheet = JSON.parse(readFileSync(bramFile, 'utf8')) as Record<string, any>;
+    const oddity = sheet.loadout.find((card: Record<string, any>) => card.name === 'Homebrew Oddity');
+    sheet.loadout.push({ ...structuredClone(oddity), instanceId: 'dup-oddity' });
+    sheet.effects.push({ id: 'dup-1', name: 'Odd Dup', kind: 'buff', until: 'scene', source: 'Homebrew Oddity', sourceKey: 'card:Homebrew Oddity',
+      modifiers: [{ stat: 'evasion', value: 1 }] });
+    writeFileSync(bramFile, JSON.stringify(sheet, null, 2));
+    const all = findings(planMigration(f.options));
+    expect(find(all, 'Bram', 'effects "Odd Dup"')).toMatchObject({ status: 'stays-v1', reason: expect.stringMatching(/still v1/) });
+  });
+
+  it('runs from the command line: a dry run first, then the migration and a restore', () => {
+    const f = fixture();
+    const out: string[] = [];
+    const log = (text: string) => { out.push(text); };
+    expect(main(['--', f.root, '--dry-run'], log)).toBe(0);
+    expect(out.join('')).toMatch(/Dry run: nothing was written\./);
+    expect(main([f.root], log)).toBe(0);
+    const backup = readdirSync(join(f.root, 'automation-v2-migration-backups'));
+    expect(backup).toHaveLength(1);
+    expect(main(['--restore', join(f.root, 'automation-v2-migration-backups', backup[0])], log)).toBe(0);
+    expect(main(['--bogus'], log)).toBe(2);
+  });
+});
+
+describe('convertV1EffectInstance (task Q3 rows)', () => {
+  it('keeps provenance, maps the v1 source key and keeps the Manual override\'s recorded changes', () => {
+    expect(convertV1EffectInstance({ id: 'e1', name: 'Bless', kind: 'buff', until: 'scene', source: 'Bless', sourceActorId: 'a2',
+      sourceKey: 'card:Bless', modifiers: [{ stat: 'evasion', value: 1 }] }, { sourceKey: key => key === 'card:Bless' ? 'card-3' : undefined }))
+      .toMatchObject({ key: 'Bless', id: 'e1', until: 'scene', source: 'Bless', sourceActorId: 'a2', sourceKey: 'card-3',
+        automation: { rules: [{ trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: 1 }] }] } });
+    expect(convertV1EffectInstance({ id: 'm', name: 'Manual override', kind: 'buff', until: 'manual', source: MANUAL_OVERRIDE_SOURCE,
+      modifiers: [], manualChanges: { 'trait.Agility': -1, proficiency: 1 } })).toMatchObject({ manualChanges: { 'trait.Agility': -1, proficiency: 1 } });
+  });
+
+  it('lets sheet edit mode keep editing a converted Manual override in its own v2 form, with the same values as v1', () => {
+    const v1Sheet = played('Edit', 'Wizard');
+    v1Sheet.activeArmor = armorFrom(live('armor', 'gambeson-armor'));
+    setManualStat(v1Sheet, 'evasion', v1Sheet.evasion + 1);
+    setTrackSlots(v1Sheet, 'armor', derivedStats(v1Sheet).armorSlots + 2);
+    const v2Sheet = structuredClone(v1Sheet);
+    const index = v2Sheet.effects.findIndex(isManualOverride);
+    v2Sheet.effects[index] = convertV1EffectInstance(v2Sheet.effects[index]) as unknown as ActiveEffect;
+    const values = (c: CharacterSheet) => ({ ...derivedStats(c), evasionBase: c.evasion, hp: c.hp.slots, text: c.effects.find(isManualOverride)?.text });
+    expect(values(v2Sheet)).toEqual(values(v1Sheet));
+    for (const c of [v1Sheet, v2Sheet]) {
+      setTrackSlots(c, 'armor', derivedStats(c).armorSlots - 1);
+      setTrackSlots(c, 'hp', c.hp.slots + 1);
+    }
+    expect(values(v2Sheet)).toEqual(values(v1Sheet));
+    const manual = v2Sheet.effects.find(isManualOverride)!;
+    expect(manual).toMatchObject({ key: 'Manual override', manualChanges: { evasion: 1, hp: 1 },
+      automation: { rules: [{ steps: [{ type: 'modify', stat: 'armorScore', value: 1 }] }] } });
+    expect(manual.modifiers).toBeUndefined();
+    setTrackSlots(v2Sheet, 'armor', derivedStats(v2Sheet).armorSlots - 1);
+    expect((manual as unknown as { automation: Automation & { rules: unknown[] } }).automation.rules).toEqual([]);
+    for (const c of [v1Sheet, v2Sheet]) removeManualOverride(c, c.effects.find(isManualOverride)!);
+    expect(v2Sheet.effects.some(isManualOverride)).toBe(false);
+    expect({ evasion: v2Sheet.evasion, hp: v2Sheet.hp.slots }).toEqual({ evasion: v1Sheet.evasion, hp: v1Sheet.hp.slots });
+  });
+
+  it('rejects what it cannot represent: an unmapped source key, recorded changes elsewhere, unknown stats and authored instance data', () => {
+    const code = (value: unknown) => { try { convertV1EffectInstance(value); return 'converted'; } catch (error) { return (error as { diagnostics: Array<{ path: string }> }).diagnostics[0].path; } };
+    expect(code({ id: 'e', name: 'X', kind: 'buff', sourceKey: 'feat:X' })).toBe('/effect/sourceKey');
+    expect(code({ id: 'e', name: 'X', kind: 'buff', manualChanges: { hp: 1 } })).toBe('/effect/manualChanges');
+    expect(code({ id: 'e', name: 'X', kind: 'buff', source: MANUAL_OVERRIDE_SOURCE, manualChanges: { luck: 1 } })).toBe('/effect/manualChanges/luck');
+    expect(code({ id: 'e', key: 'X', name: 'X', kind: 'buff' })).toBe('/effect/key');
+    expect(code({ id: 'e', name: 'X', kind: 'buff', hpMaintenance: 1 })).toBe('/effect/hpMaintenance');
+  });
+});
+
+// Shared with the host: Q3DataMigrationTest hydrates each character's stored and migrated sheets against the converted fixture
+// catalogs and checks that the host's totals are equal and match the browser's. Regenerate with
+// Q3_FIXTURE_OUT=1 npx vitest run src/automation-v2/data-migration.test.ts after a converter change.
+const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/q3-data-migration.json', import.meta.url));
+function fixtureContent() {
+  const f = fixture();
+  const result = migrate(f.options);
+  const catalogs = snapshot(f.options.catalogs);
+  const files = Object.entries(catalogs).map(([name, text]) => { const json = JSON.parse(text); return { name, path: name, text, json, category: json.category as string }; });
+  return {
+    description: 'Task Q3, written by web/src/automation-v2/data-migration.test.ts: each fixture character as stored (stored), as the one-time '
+      + 'migration wrote it (migrated), and the browser\'s derived values of the migrated sheet. The Customize copy the migration converted is '
+      + '"weaponCopy" (append it to weapons.json). Asserted by data-migration.test.ts and Q3DataMigrationTest.',
+    weaponCopy: (JSON.parse(catalogs['weapons.json']) as { entries: Entry[] }).entries.find(entry => entry.id === 'dm-copy-blade'),
+    characters: result.characters.filter(character => character.after).map(character => ({ name: character.name,
+      stored: JSON.parse(character.before), migrated: JSON.parse(character.after!),
+      browser: observe(JSON.parse(character.after!), files, character.name).stats })),
+  };
+}
+if (process.env.Q3_FIXTURE_OUT) writeFileSync(FIXTURE, `${JSON.stringify(fixtureContent(), null, 1)}\n`);
+
+describe('the host fixture', () => {
+  it('holds what the migration writes today', () => {
+    expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(fixtureContent())));
+  });
+});
