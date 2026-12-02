@@ -44,6 +44,8 @@ final class AutomationValidator {
     /** Steps a claim rule may run (task G3b2): only the claimant's own tracks and effects change. */
     public static final Set<String> CLAIM_STEPS = Set.of("spend", "change", "applyEffect", "removeEffect", "report", "roll", "let",
             "branch", "forEach", "call", "require", "requestAmount", "choose");
+    /** The inviting character's tracks a claim rule may change (task G3c). */
+    public static final Set<String> CLAIM_SOURCE_TRACKS = Set.of("hp", "stress", "armor", "hope");
     private static final Set<String> BEFORE_ROLL_DICE = Set.of("advantage", "disadvantage", "ignoreDisadvantage",
             "advantageDie", "disadvantageDie", "replaceDie");
     private static final Set<String> AFTER_ROLL_DICE = Set.of("bonus", "swap", "reroll", "repeat");
@@ -175,6 +177,8 @@ final class AutomationValidator {
         scope.put("locals", new ObjectType());
         if (trigger != null && "roll".equals(type(trigger)))
             scope.put("event", object("roll", "before".equals(text(trigger, "phase")) ? Expressions.rollContext() : ROLL));
+        // Task G3c: a claim rule reads the inviting character as event.claim.source.
+        if (trigger != null && "claim".equals(type(trigger))) scope.put("event", object("claim", object("source", ACTOR)));
         if (trigger != null && "event".equals(type(trigger))) {
             ValueType event = eventScope(text(trigger, "event"));
             if (event != null) scope.put("event", event);
@@ -716,6 +720,18 @@ final class AutomationValidator {
 
     // ---- steps ----
 
+    private static boolean claimSourceExpression(JsonNode target) {
+        return target != null && target.isObject() && "event.claim.source".equals(target.path("expr").asText(null));
+    }
+
+    private static boolean claimSourceTarget(JsonNode step) {
+        JsonNode resource = step.path("resource");
+        String operation = step.path("operation").asText("");
+        return claimSourceExpression(step.get("target")) && resource.has("track")
+                && CLAIM_SOURCE_TRACKS.contains(resource.path("track").asText())
+                && ("mark".equals(operation) || "gain".equals(operation));
+    }
+
     private static void allowed(JsonNode step, JsonNode trigger, String path, Boolean inventory) {
         String type = type(step);
         if ("consumeItem".equals(type) && Boolean.FALSE.equals(inventory))
@@ -728,7 +744,13 @@ final class AutomationValidator {
             if (!CLAIM_STEPS.contains(type)) throw reject(path, "context", type + " cannot run in a claim rule");
             if (("spend".equals(type) || "change".equals(type)) && !step.path("resource").has("track"))
                 throw reject(path + "/resource", "context", "A claim rule changes only the claimant's core tracks");
-            if (("change".equals(type) || "applyEffect".equals(type) || "removeEffect".equals(type)) && present(step, "target"))
+            // Task G3c: a change of a core track may name the inviting character (event.claim.source) as its target.
+            if ("change".equals(type) && present(step, "target") && !claimSourceTarget(step)) {
+                if (!claimSourceExpression(step.get("target")))
+                    throw reject(path + "/target", "context", "A claim rule changes only the claimant or the inviting character");
+                throw reject(path + "/resource", "context", "A claim rule marks hp, stress or armor and gains hope of the inviting character only");
+            }
+            if (("applyEffect".equals(type) || "removeEffect".equals(type)) && present(step, "target"))
                 throw reject(path + "/target", "context", "A claim rule changes only the claimant");
         }
         boolean passive = "passive".equals(triggerType);

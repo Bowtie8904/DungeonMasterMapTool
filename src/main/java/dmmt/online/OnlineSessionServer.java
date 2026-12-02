@@ -2682,7 +2682,7 @@ public final class OnlineSessionServer {
                     if (report.followUp() != null) message.set("actionFollowUp", report.followUp().deepCopy());
                     // Task G3b2: the claims the run's rule invites, resolved by the batch through the source's v2 automation,
                     // attached as v1's actionBenefits with the v2 source and rule each option runs.
-                    if (report.invite() != null) attachInvite(message, sourceActor, actingBefore, report.invite());
+                    if (report.invite() != null) attachInvite(message, sourceActor, actingBefore, report.invite(), acting);
                     messages.add(message);
                 }
                 // Without a client report (an empty list), the host's posted-roll lines and death results still get the default message.
@@ -4693,7 +4693,8 @@ public final class OnlineSessionServer {
      * then the claim rules other features of the character offer on reports of that source (v1 actionBenefits), with the
      * invitation's allowSourceOwner, maxClaims and excludeSourceActor, and the eligibility of v1's attachActionBenefits.
      */
-    private void attachInvite(ObjectNode message, Campaign.Actor actor, ObjectNode sheet, AutomationBatch.Invite invite) throws IOException {
+    private void attachInvite(ObjectNode message, Campaign.Actor actor, ObjectNode sheet, AutomationBatch.Invite invite,
+                              ObjectNode current) throws IOException {
         JsonNode spec = invite.invite();
         ArrayNode options = claimOptions(invite.source(), invite.name(), AutomationBatch.sourceKind(sheet, invite.source()),
                 sourceCategory(sheet, invite.source()), invite.claims());
@@ -4705,6 +4706,18 @@ public final class OnlineSessionServer {
         if (spec.has("maxClaims")) action.put("chatBenefitLimit", spec.path("maxClaims").asInt());
         if (spec.path("excludeSourceActor").asBoolean()) action.put("excludeSourceActor", true);
         attachActionBenefits(message, actor, sheet, action, options);
+        // Task G3c: a claim rule reads the inviting character's tracks as the report's posted them (event.claim.source); the host
+        // applies a claim's change of the character to its live sheet.
+        if (message.path("actionBenefits") instanceof ObjectNode claims) {
+            ObjectNode tracks = MAPPER.createObjectNode();
+            for (String track : List.of("hp", "stress", "armorTrack", "hope")) {
+                JsonNode value = current.path(track);
+                String name = "armorTrack".equals(track) ? "armor" : track;
+                if ("hope".equals(track)) tracks.putObject(name).put("current", value.path("on").asInt()).put("max", value.path("slots").asInt());
+                else tracks.putObject(name).put("marked", value.path("on").asInt()).put("max", value.path("slots").asInt());
+            }
+            claims.putObject("sourceActor").put("id", actor.getId()).put("name", actor.getName()).set("tracks", tracks);
+        }
         sessionRolls.add(rollKey(message.path("id").asLong(), message.path("ts").asLong()));
     }
 

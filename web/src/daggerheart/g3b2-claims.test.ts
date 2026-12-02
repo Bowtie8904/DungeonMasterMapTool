@@ -43,7 +43,7 @@ function convert(category: Category, value: Entry): Entry {
 }
 const rule = (automation: unknown, id: string): Rule => (automation as V2Automation).rules.find(item => item.id === id)!;
 
-/** The maintained entries whose only blocker was chat benefits (G3b2); share-the-burden's transfer belongs to G3c. */
+/** The maintained entries whose only blocker was chat benefits (G3b2); share-the-burden's transfer is G3c's. */
 const ROWS: [string, Category, string][] = [['classes.json', 'classes', 'bard-troubadour-specialization'], ['classes.json', 'classes', 'bard-wordsmith-foundation'],
   ['consumables.json', 'consumables', 'hopehold-flare'], ['consumables.json', 'consumables', 'bottled-song'], ['consumables.json', 'consumables', 'ciscan-fog-bottle'],
   ['domain-cards.json', 'domain-cards', 'battle-cry'], ['domain-cards.json', 'domain-cards', 'critical-inspiration'], ['domain-cards.json', 'domain-cards', 'healing-field'],
@@ -67,10 +67,7 @@ describe('G3b2 conversion', () => {
       const automation = item.feature ? converted.features!.find(feature => feature.name === item.feature)!.automation : converted.automation;
       expect(automation, item.id).toEqual(item.automation);
     }
-    // Share the Burden transfers Stress to the inviting character, which a claim rule cannot (task G3c).
-    const raw = JSON.parse(readFileSync(`${catalogDirectory}domain-cards.json`, 'utf8')) as Record<string, unknown>;
-    const { legacy } = loadCatalogSources({ ...raw, entries: [entry('domain-cards.json', 'share-the-burden')] });
-    expect(legacy[0].fields).toContain('automation.actions[].chatBenefits[].transferStress');
+    // Share the Burden's Stress transfer to the inviting character is G3c's (g3c-transfer.test.ts).
   });
 
   it('turns each benefit into a claim rule the inviting rule names, with v1\'s claim limits as trigger and invitation fields', () => {

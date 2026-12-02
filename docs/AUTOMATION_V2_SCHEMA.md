@@ -745,8 +745,9 @@ other one (v1 `exclusiveClaim`); `sourceOnly`: only the character whose rule pos
 offers it to that character (v1 `sourceOnly`); `invitedBy` (an exact source tag such as `feat:Rally`) offers the rule on the
 reports of that source of the same character (v1 `Automation.actionBenefits`). A claim rule runs for the claimant: it may use only
 `spend`, `change`, `applyEffect`, `removeEffect`, `report`, `roll`, `let`, `branch`, `forEach`, `call`, `require`,
-`requestAmount` and `choose`, its `spend`/`change` steps change core tracks only, and no step names a `target` (code `context`,
-checked again by the runtime). So a claim never writes the source's counters, state, pools or the posted roll.
+`requestAmount` and `choose`, its `spend`/`change` steps change core tracks only, and no step names a `target` except a `change`
+of the inviting character (G3c, below) (code `context`, checked again by the runtime). So a claim never writes the source's
+counters, state, pools or the posted roll.
 
 **Invitation.** The sheet adds `invite: {rule, source}` to the inviting run's report (`V2Report`, the batch's `reports[]`): the rule
 that invites and the run's source instance key. The host resolves it against that run through the source's v2 automation (P4) and
@@ -773,7 +774,7 @@ not claimed one, `maxClaims`, `excludeSourceActor`, the option, `sourceOnly`, an
 claim rule the batch runs, read (validated) from the claim rules the host stored with the report, whose kind and name the batch
 must declare. As v1 carries a benefit's steps in its report, the inviting character's current sheet is not read: a used-up
 consumable, or a card or item dropped since, still has its claims honoured. The claim's operations may change only the
-claimant's own tracks and effects (403 otherwise); an applied effect names the inviting character as `sourceActorId` and the
+claimant's own tracks and effects, and may mark or gain the inviting character's core tracks (G3c; 403 otherwise); an applied effect names the inviting character as `sourceActorId` and the
 source's key and name. A claim that leaves the claimant's sheet unchanged is refused as v1 refuses it ("No benefit available").
 `claimedBy` is written to the report in the same store transaction as the sheets and broadcast as a chat (or roll) update. v1's
 claim request refuses a v2 option.
@@ -787,12 +788,33 @@ from the run's report, which follows the roll (v1 shows them on the roll's own c
 is no recoverable HP to clear. No Stress was marked.", before the spends, so v1's refusal before paying holds; it is rejected when
 the clear is not the benefit's first step, its amount is not a fixed number, or the cost is HP. Rejected: a rule without a report,
 custom resources, `actionBenefits` outside class features, and an effect that both a claim rule and another rule of the source
-apply (v1 keeps them apart: carried item D2-b). `transferStress` (G3c) and `featureAction` stay unconverted.
+apply (v1 keeps them apart: carried item D2-b). `transferStress` converts as below (G3c); `featureAction` stays unconverted.
+
+**Changing the inviting character (G3c).** A claim rule's `change` step may carry `target: {expr: "event.claim.source"}` when it
+`mark`s `hp`, `stress` or `armor`, or `gain`s `hope` (a cost or a reward of the inviting character, never a clear, a set, scars,
+gold or a source resource; code `context` otherwise, in the TS and Java validators and the shared conformance fixtures).
+`event.claim.source` exists only in a claim rule and is the actor handle of the character that posted the report. The host
+attaches `sourceActor: {id, name, tracks: {hp, stress, armor, hope}}` to the report's `actionBenefits` (the character's core tracks as
+the report was posted, from the sheet after the batch), and the claimant's sheet (`v2Claim`) stages the inviting character from
+it (every other stat of that snapshot reads 0), so no host round trip is needed to claim. In the batch the inviting character's
+operations carry the staged `before`/`after`, but the host applies them to the character's live sheet (the report's snapshot goes
+stale as the character plays): `before` is not compared and `after` is recomputed; Hope is capped by its track as v1's `gainTrack`;
+a mark that does not fit the free slots is refused (409), not capped, because the claimant has paid for all of it (v1 answers 400).
+Only the character whose report it is can be named (`Claim.sourceActorId`), other characters' tracks stay 403.
+`transferStress` (Share the Burden) becomes `require` (some marked Stress and a free slot, "There is no Stress to transfer."),
+`requestAmount` (1 to the smaller of the claimant's marked Stress and the inviting character's free slots), `change clear` Stress
+for the claimant, `change mark` Stress and `change gain` Hope (`as: hope`) for the inviting character, and a `report` of v1's line
+("Transferred N Stress from A to B; B gained H Hope."). v1 ignores a transferStress benefit's `steps`, so they are rejected.
+`transferHope` and `distributeHope` stay unconverted (blocked on K: choosing allies and staging their Hope needs host-linked
+party data; an action has no report to carry a snapshot as an invitation does).
 
 **Differences from v1.** The claim's chat report and its lines follow the v2 runtime's wording; a claimed effect's `source` is the
 source's name, not the benefit's label, and its `sourceKey` is `claim:<caster>:<key>` (v1 stored ""); the host refuses a claim
 with 409 where v1 answered 400; an action roll's benefits are offered on the report that follows the roll, not on the roll's card. As v1, an inviting report without
-other lines says "Used <label>." The sheet and the host check the same limits; the host is authoritative.
+other lines says "Used <label>." The sheet and the host check the same limits; the host is authoritative. Share the Burden: the claim
+button is disabled (with "There is no Stress to transfer.") when v1's dialog would offer nothing, the amount prompt is the generic
+one, the Hope the report states comes from the report's snapshot (v1 reads the caster's sheet at the claim), and a mark that no
+longer fits is refused with 409 and a v2 message.
 
 **Wire and compatibility.** Additive: `invite` is a new optional report field and `claim` a new optional batch field (an older host
 rejects both with its error), `sources`, `source` and `rule` are new optional fields of `actionBenefits` (an older client shows a

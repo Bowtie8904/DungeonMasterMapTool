@@ -11,7 +11,7 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, die
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
 import { CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type NumberValue, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
-import { CLAIM_STEPS, eventScope, MAX_EXPANDED_STEPS, MAX_WORKFLOW_DEPTH } from './validate';
+import { CLAIM_STEPS, eventScope, isClaimSourceTarget, MAX_EXPANDED_STEPS, MAX_WORKFLOW_DEPTH } from './validate';
 
 /** Largest die count and die size a runtime roll accepts. */
 export const MAX_DICE = 1000;
@@ -395,7 +395,10 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
     if (!CLAIM_STEPS.has(step.type)) return `${step.type} cannot run in a claim rule`;
     if ((step.type === 'spend' || step.type === 'change') && !(typeof step.resource === 'object' && 'track' in step.resource))
       return 'A claim rule changes only the claimant\'s core tracks';
-    if ((step.type === 'change' || step.type === 'applyEffect' || step.type === 'removeEffect') && step.target !== undefined)
+    // Task G3c: a `change` of a core track may name the inviting character (`event.claim.source`).
+    if (step.type === 'change' && step.target !== undefined && !isClaimSourceTarget(step))
+      return 'A claim rule changes only the claimant or the inviting character';
+    if ((step.type === 'applyEffect' || step.type === 'removeEffect') && step.target !== undefined)
       return 'A claim rule changes only the claimant';
   }
   const passive = trigger.type === 'passive';
@@ -1832,6 +1835,14 @@ export function eventValue(trigger: Trigger, event: RuntimeEvent | undefined): R
     if (extra !== undefined) throw new EvaluationError('value', `Event: unknown field "${extra}"`);
     return record({ roll: trigger.phase === 'before' ? rollContextRecord(checkRollContext(event.roll, 'event.roll'))
       : new RollRef('event-roll', checkRollData(event.roll, 'event.roll')) });
+  }
+  // Task G3c: a claim rule reads the inviting character (`event.claim.source`) when the claimant's sheet names it; no event data
+  // leaves the scope without `event`, so a rule that reads it fails with a reference error.
+  if (trigger.type === 'claim' && event !== undefined) {
+    const extra = Object.keys(event).find(key => key !== 'source');
+    if (extra !== undefined) throw new EvaluationError('value', `Event: unknown field "${extra}"`);
+    if (typeof event.source !== 'string' || !event.source) throw new EvaluationError('value', 'Event: claim source must be an actor ID');
+    return record({ claim: record({ source: new ActorRef(event.source) }) });
   }
   const type = trigger.type === 'event' ? eventScope(trigger.event) : undefined;
   if (!type) {

@@ -70,9 +70,12 @@ final class AutomationBatch {
      * A claim batch (task G3b2): the acting character claims a benefit of another character's chat report. {@code sourceActorId}
      * is the inviting character; {@code rules}, {@code kind} and {@code name} are the claim rules the host stored with the report
      * (validated v2 automation) and their source's kind and name, which the batch's workflow source must declare. The batch may
-     * change only the claimant's own tracks and effects; effects it applies come from the inviting character.
+     * change the claimant's own tracks and effects and, beside them, hp, stress, armor and hope of the inviting character
+     * (task G3c); effects it applies come from the inviting character.
      */
     record Claim(String sourceActorId, dmmt.online.automation.SourceAutomation.V2 rules, String kind, String name) { }
+    /** The inviting character tracks a claim {@code change} may mark or gain (task G3c); the validator checks the same set. */
+    private static final Set<String> CLAIM_SOURCE_TRACKS = Set.of("hp", "stress", "armor", "hope");
     private static final Set<String> CLAIM_OPERATIONS = Set.of("spend", "change", "applyEffect", "removeEffect", "report", "roll");
     static final int MAX_MESSAGES = 20;
     static final int MAX_MESSAGE_LINES = 100;
@@ -225,7 +228,7 @@ final class AutomationBatch {
         if (!operations.isArray()) reject(400, "Automation batch operations must be an array.", actorId);
         if (operations.size() > MAX_OPERATIONS)
             reject(413, "Automation batch contains more than " + MAX_OPERATIONS + " operations.", actorId);
-        if (claim != null) checkClaimOperations(request, operations, actorId);
+        if (claim != null) checkClaimOperations(request, operations, actorId, claim.sourceActorId());
         if (request.has("roll")) checkRollReference(request, posted, actorId);
         List<Run> runs = runs(request, operations.size(), sourceKey, ruleId, label, sourceMetadata, actorId);
         if (messages != null) {
@@ -276,7 +279,8 @@ final class AutomationBatch {
             switch (type) {
                 case "spend", "change" -> {
                     // Pool and state writes are checked from the running source of the operation's own run (F1 multi-run batches).
-                    validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId, nextFear, disabledActors, run.source());
+                    validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId, nextFear, disabledActors, run.source(),
+                            claim == null ? null : claim.sourceActorId());
                 }
                 case "changeFear" -> {
                     closed(op, Set.of("type", "operation", "requested", "before", "after"),
@@ -641,15 +645,21 @@ final class AutomationBatch {
      * A claim batch (task G3b2) runs one claim rule for the claimant: it changes only the claimant's own core tracks and effects
      * (the operations a claim rule's steps produce), names no roll in chat and has no other runs.
      */
-    private static void checkClaimOperations(JsonNode request, JsonNode operations, String actorId) {
+    private static void checkClaimOperations(JsonNode request, JsonNode operations, String actorId, String sourceActorId) {
         if (request.has("roll") || request.has("runs")) reject(400, "A claim runs only the claimed benefit.", actorId);
         for (JsonNode op : operations) {
             String type = op.path("type").asText("");
             if (!CLAIM_OPERATIONS.contains(type)) reject(400, "A claim cannot run \"" + type + "\".", actorId);
             if (type.equals("spend") || type.equals("change")) {
                 JsonNode ref = op.path("resource").path("resource");
-                if (!ref.has("track") || !actorId.equals(ref.path("actor").asText()))
-                    reject(403, "A claim changes only the claimant's own tracks.", actorId);
+                boolean own = ref.has("track") && actorId.equals(ref.path("actor").asText());
+                // Task G3c: a claim's change may also mark or gain a track of the character that posted the report.
+                String operation = op.path("operation").asText("");
+                boolean inviter = type.equals("change") && ref.has("track") && !actorId.equals(sourceActorId)
+                        && sourceActorId.equals(ref.path("actor").asText()) && CLAIM_SOURCE_TRACKS.contains(ref.path("track").asText())
+                        && (operation.equals("mark") || operation.equals("gain"));
+                if (!own && !inviter)
+                    reject(403, "A claim changes only the claimant's own tracks, and marks hp, stress or armor and gains hope of the inviting character.", actorId);
             }
             if ((type.equals("applyEffect") || type.equals("removeEffect")) && !actorId.equals(op.path("holder").asText()))
                 reject(403, "A claim changes only the claimant's own effects.", actorId);
@@ -806,7 +816,7 @@ final class AutomationBatch {
     private static void validateResourceOp(JsonNode op, String type, Map<String, ObjectNode> sheets,
                                            Map<String, SourceMeta> metadata, Map<String, Double> sourceResources,
                                            Set<String> changed, String actorId, int fear, Set<String> disabledActors,
-                                           String workflowSource) {
+                                           String workflowSource, String claimSource) {
         if (type.equals("spend"))
             closed(op, Set.of("type", "resource", "amount", "before", "after"),
                     Set.of("type", "resource", "amount", "before", "after"));
@@ -892,7 +902,10 @@ final class AutomationBatch {
             if (Math.abs(current) > 1_000_000) reject(400, "Source resource values must be within +/-1000000.", actorId);
             maximum = Double.POSITIVE_INFINITY;
         }
-        if (Double.compare(current, before) != 0)
+        // Task G3c: a claim's change of the inviting character is applied to its live sheet (the claimant staged it from the
+        // invitation's snapshot, which later changes of the character leave behind), as v1's claim reads the caster's current sheet.
+        boolean foreign = claimSource != null && !targetActor.equals(actorId) && targetActor.equals(claimSource);
+        if (!foreign && Double.compare(current, before) != 0)
             reject(409, "The resource changed while this workflow was running. Reopen the action and try again.", actorId);
         boolean amountTrack = track && (target.equals("hope") || target.equals("gold"));
         double next;
@@ -918,15 +931,21 @@ final class AutomationBatch {
             } else if (operation.equals("gain") && !track && maximum != Double.POSITIVE_INFINITY) {
                 // As v1 and the browser runtime: a gain sets min(capacity, before + n), lowering a value above the capacity.
                 next = Math.min(maximum, current + amount);
-            } else next = lowers ? current - Math.min(amount, current)
-                    : current + Math.min(amount, Math.max(0, maximum - current));
+            } else {
+                // A mark that does not fit the inviting character's track is refused, not capped: the claimant has paid for all of it.
+                if (foreign && !lowers && !amountTrack && amount > Math.max(0, maximum - current))
+                    reject(409, "The inviting character has only " + (long) Math.max(0, maximum - current) + " free " + target
+                            + " to mark. Reopen the claim and try again.", actorId);
+                next = lowers ? current - Math.min(amount, current)
+                        : current + Math.min(amount, Math.max(0, maximum - current));
+            }
         }
         if (track) {
             if (!isWhole(before) || !isWhole(next) || next < 0 || next > maximum)
                 reject(400, "Track values must be whole numbers within the track bounds.", actorId);
             if (target.equals("hp") && next < DeathMoves.hpHealingFloor(sheet))
                 reject(400, "This action cannot clear HP below the character's locked HP.", actorId);
-            checkAfter(op.path("after"), next, "resource", actorId);
+            if (!foreign) checkAfter(op.path("after"), next, "resource", actorId);
             if (target.equals("gold")) {
                 if (next > 1_000_000_000) reject(400, "Gold must be at most 1000000000 coins.", actorId);
                 sheet.put("gold", (long) next);
