@@ -5643,6 +5643,60 @@ class OnlineSessionServerTest {
     }
 
     @Test
+    void v2ShareTheBurdenReportsTheHopeTheCasterReallyGainedAndRefusesWhatV1Refuses() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        String cookie = cookie();
+        campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        compendiumDir = null;
+        // The report is posted at Hope 5/6 (the claim is staged to gain 1); the caster then spends it all, so 2 are gained.
+        JsonNode item = g3cFixture().path("cases").path(1);
+        store.saveSheet(campaign.getId(), "caster", burdenCaster(item, true).toString());
+        store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3, 0).toString());
+        assertEquals(200, automationBatchHttp(cookie, burdenInvitation()).statusCode());
+        JsonNode report = lastInvitation();
+        ObjectNode caster = (ObjectNode) savedSheet("caster");
+        caster.withObject("/hope").put("on", 0);
+        store.saveSheet(campaign.getId(), "caster", caster.toString());
+        var applied = automationBatchHttp(allyCookie, burdenClaim(item, report, "ally"));
+        assertEquals(200, applied.statusCode(), applied.body());
+        assertEquals(2, savedSheet("caster").path("hope").path("on").asInt());
+        JsonNode said = dmMessages.stream().filter(m -> m.path("text").asText().contains("Transferred 2 Stress")).reduce((a, b) -> b).orElseThrow();
+        assertTrue(said.path("text").asText().contains("Caster gained 2 Hope."), said.path("text").asText());
+        assertTrue(said.path("text").asText().contains("Caster: gained 2 Hope"), said.path("text").asText());
+        assertFalse(said.path("text").asText().contains("gained 1 Hope"), said.path("text").asText());
+    }
+
+    @Test
+    void v2ShareTheBurdenCannotBeClaimedByTheCasterItselfOrOfADisabledCaster() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        String cookie = cookie();
+        campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        compendiumDir = null;
+        JsonNode item = g3cFixture().path("cases").path(0);
+        ObjectNode casterSheet = burdenCaster(item, true);
+        // The caster's own player may claim (allowSourceOwner), so v1's refusal of a transfer to oneself is what stops it.
+        ((ObjectNode) casterSheet.path("loadout").path(0).path("automation").path("rules").path(1).path("invite")).put("allowSourceOwner", true);
+        casterSheet.withObject("/stress").put("on", 4);
+        store.saveSheet(campaign.getId(), "caster", casterSheet.toString());
+        store.saveSheet(campaign.getId(), "ally", claimSheet(2, 3, 0).toString());
+        assertEquals(200, automationBatchHttp(cookie, burdenInvitation()).statusCode());
+        JsonNode report = lastInvitation();
+        var self = automationBatchHttp(cookie, burdenClaim(item, report, "caster"));
+        assertEquals(409, self.statusCode(), self.body());
+        assertTrue(self.body().contains("Choose another willing creature to transfer Stress."), self.body());
+        assertEquals(4, savedSheet("caster").path("stress").path("on").asInt());
+        assertEquals(1, savedSheet("caster").path("hope").path("on").asInt());
+        // A disabled caster is v1's "source actor is disabled" refusal, not a missing workflow target.
+        campaign.actor("caster").setDisabled(true);
+        var disabled = automationBatchHttp(allyCookie, burdenClaim(item, report, "ally"));
+        assertEquals(409, disabled.statusCode(), disabled.body());
+        assertTrue(disabled.body().contains("The source actor is disabled or no longer available."), disabled.body());
+        assertEquals(3, savedSheet("ally").path("stress").path("on").asInt());
+    }
+
+    @Test
     void v2ShareTheBurdenClaimsChangeOnlyTheClaimantAndTheCaster() throws Exception {
         String allyCookie = allyCookie("ally-player");
         String cookie = cookie();

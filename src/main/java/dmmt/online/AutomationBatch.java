@@ -48,9 +48,10 @@ final class AutomationBatch {
     }
 
     record Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged,
-                  List<String> reports, ObjectNode postedRoll, List<Message> messages, List<List<String>> postedReports) {
+                  List<String> reports, ObjectNode postedRoll, List<Message> messages, List<List<String>> postedReports,
+                  List<int[]> inviterGains) {
         Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged, List<String> reports) {
-            this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()));
+            this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()), List.of());
         }
     }
     /** A client-supplied action report; {@code rollSource} is null or a validated {name, text, source} object. */
@@ -255,6 +256,8 @@ final class AutomationBatch {
         List<Object[]> emptied = new ArrayList<>();
         List<String> reports = new ArrayList<>();
         List<List<String>> postedReports = new ArrayList<>();
+        // Task G3c: {staged, applied} Hope of a claim's gain for the inviting character, when its live sheet capped it differently.
+        List<int[]> inviterGains = new ArrayList<>();
         for (int r = 0; r < runs.size(); r++) postedReports.add(new ArrayList<>());
         Map<String, Double> sourceResources = new LinkedHashMap<>();
         // Step usage per (source, rule) across the whole batch: a rule repeated in several runs shares its allowances.
@@ -280,7 +283,7 @@ final class AutomationBatch {
                 case "spend", "change" -> {
                     // Pool and state writes are checked from the running source of the operation's own run (F1 multi-run batches).
                     validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId, nextFear, disabledActors, run.source(),
-                            claim == null ? null : claim.sourceActorId());
+                            claim == null ? null : claim.sourceActorId(), inviterGains);
                 }
                 case "changeFear" -> {
                     closed(op, Set.of("type", "operation", "requested", "before", "after"),
@@ -463,7 +466,7 @@ final class AutomationBatch {
         }
         if (!changed.contains(actorId)) changed.add(actorId);
         if (label.isBlank()) reject(400, "Workflow label cannot be blank.", actorId);
-        return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll(), messages, postedReports.stream().map(List::copyOf).toList());
+        return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll(), messages, postedReports.stream().map(List::copyOf).toList(), inviterGains);
     }
 
     /** Rejects a batch whose version this host does not support; checked before any other field. */
@@ -816,7 +819,7 @@ final class AutomationBatch {
     private static void validateResourceOp(JsonNode op, String type, Map<String, ObjectNode> sheets,
                                            Map<String, SourceMeta> metadata, Map<String, Double> sourceResources,
                                            Set<String> changed, String actorId, int fear, Set<String> disabledActors,
-                                           String workflowSource, String claimSource) {
+                                           String workflowSource, String claimSource, List<int[]> inviterGains) {
         if (type.equals("spend"))
             closed(op, Set.of("type", "resource", "amount", "before", "after"),
                     Set.of("type", "resource", "amount", "before", "after"));
@@ -946,6 +949,8 @@ final class AutomationBatch {
             if (target.equals("hp") && next < DeathMoves.hpHealingFloor(sheet))
                 reject(400, "This action cannot clear HP below the character's locked HP.", actorId);
             if (!foreign) checkAfter(op.path("after"), next, "resource", actorId);
+            else if (amountTrack && (int) (next - current) != (int) op.path("amount").asDouble())
+                inviterGains.add(new int[] {(int) op.path("amount").asDouble(), (int) (next - current)});
             if (target.equals("gold")) {
                 if (next > 1_000_000_000) reject(400, "Gold must be at most 1000000000 coins.", actorId);
                 sheet.put("gold", (long) next);
