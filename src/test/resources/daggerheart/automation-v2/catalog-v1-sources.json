@@ -747,6 +747,36 @@
      ]
     }
    },
+   "tidekin": {
+    "/features/name=Lifespring/automation": {
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Lifespring",
+       "texts": {
+        "button": "Lifespring",
+        "chatButton": "Lifespring",
+        "roll": "Lifespring"
+       },
+       "cost": {
+        "stress": 1
+       },
+       "target": "actor",
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "hp",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    }
+   },
    "ursusfolk": {
     "/features/name=Iron Skin/automation": {
      "actions": [
@@ -3607,6 +3637,53 @@
      ]
     }
    },
+   "druid-warden-of-renewal-foundation": {
+    "/features/name=Clarity of Nature/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Clarity of Nature",
+       "texts": {
+        "button": "Clarity of Nature",
+        "chatButton": "Clarity of Nature",
+        "roll": "Clarity of Nature"
+       },
+       "report": {
+        "amount": "@Instinct",
+        "text": "Clear {amount} Stress in total, distributed between you and your allies after resting in the space."
+       }
+      }
+     ]
+    },
+    "/features/name=Regeneration/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Regeneration",
+       "texts": {
+        "button": "Regeneration",
+        "chatButton": "Regeneration",
+        "roll": "Regeneration"
+       },
+       "target": "actor",
+       "cost": {
+        "hope": 3
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "hp",
+         "amount": "1d4"
+        }
+       ]
+      }
+     ]
+    }
+   },
    "druid-warden-of-renewal-mastery": {
     "/features/name=Defender/automation": {
      "actions": [
@@ -4650,6 +4727,71 @@
      ]
     }
    },
+   "seraph-divine-wielder-foundation": {
+    "/features/name=Spirit Weapon/automation": {
+     "rollTriggers": [
+      {
+       "id": "use",
+       "label": "Spirit Weapon: target an additional adversary",
+       "texts": {
+        "chatButton": "Spirit Weapon: target an additional adversary"
+       },
+       "on": "attack",
+       "weaponAttack": true,
+       "weaponRanges": [
+        "Melee",
+        "Very Close",
+        "Close"
+       ],
+       "cost": {
+        "stress": 1
+       }
+      }
+     ]
+    },
+    "/features/name=Sparing Touch/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "hp",
+       "label": "Clear 2 HP",
+       "texts": {
+        "button": "Clear 2 HP",
+        "chatButton": "Clear 2 HP",
+        "roll": "Clear 2 HP"
+       },
+       "target": "actor",
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "hp",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "id": "stress",
+       "label": "Clear 2 Stress",
+       "texts": {
+        "button": "Clear 2 Stress",
+        "chatButton": "Clear 2 Stress",
+        "roll": "Clear 2 Stress"
+       },
+       "target": "actor",
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": 2
+        }
+       ]
+      }
+     ]
+    }
+   },
    "seraph-divine-wielder-mastery": {
     "/features/name=Sacred Resonance/automation": {
      "rollOptions": [
@@ -5175,6 +5317,437 @@
        "audience": "ally",
        "swapDuality": true,
        "description": "Use only if you helped this ally's Spellcast roll. Independent of the d8 Help roll."
+      }
+     ]
+    }
+   },
+   "summoner": {
+    "/features/name=Aid of the Spirits/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Aid of the Spirits",
+       "cost": {
+        "hope": 3
+       },
+       "distributeHope": 2,
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": 1
+        }
+       ],
+       "report": {
+        "text": "Distributed 2 Hope among other PCs within Far range."
+       }
+      }
+     ]
+    },
+    "/features/name=Summon Entity/automation": {
+     "classResourceOnly": true,
+     "resources": [
+      {
+       "id": "summoner-circle-1",
+       "label": "First Circle",
+       "initial": 0,
+       "max": "@level",
+       "group": "Summoning circles",
+       "groupMax": "@level"
+      },
+      {
+       "id": "summoner-circle-2",
+       "label": "Second Circle",
+       "initial": 0,
+       "max": "@level",
+       "group": "Summoning circles",
+       "groupMax": "@level"
+      },
+      {
+       "id": "summoner-circle-3",
+       "label": "Third Circle",
+       "initial": 0,
+       "max": "@level",
+       "group": "Summoning circles",
+       "groupMax": "@level"
+      },
+      {
+       "id": "summoner-circle-4",
+       "label": "Fourth Circle",
+       "initial": 0,
+       "max": 1,
+       "group": "Summoning circles",
+       "groupMax": "@level"
+      }
+     ],
+     "actions": [
+      {
+       "id": "summon",
+       "label": "Summon Entities",
+       "cost": {
+        "stress": 1
+       },
+       "summon": {
+        "count": "@tier"
+       }
+      },
+      {
+       "id": "command",
+       "label": "Command entity",
+       "actionRoll": {
+        "trait": "spellcast"
+       }
+      }
+     ]
+    },
+    "/features/name=First Circle - Fate Spirit/automation": {
+     "entity": {
+      "resource": "summoner-circle-1",
+      "name": "Fate Spirit"
+     },
+     "actions": [
+      {
+       "id": "reroll",
+       "label": "Expend Fate Spirit",
+       "cost": {
+        "summoner-circle-1": 1
+       },
+       "report": {
+        "text": "An adversary within Very Close range rerolls its successful attack; resolve the adversary roll manually."
+       }
+      }
+     ]
+    }
+   },
+   "summoner-necromancy-foundation": {
+    "/features/name=Second Circle - Shambling Corpse/automation": {
+     "entity": {
+      "resource": "summoner-circle-2",
+      "name": "Shambling Corpse"
+     }
+    },
+    "/features/name=Hunger of the Grave/automation": {
+     "actions": [
+      {
+       "id": "roll",
+       "label": "Spellcast roll",
+       "actionRoll": {
+        "trait": "spellcast",
+        "attack": true
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "hit",
+       "label": "Hunger of the Grave: hit",
+       "on": "feat:Hunger of the Grave",
+       "when": "always",
+       "successIfKnown": true,
+       "cost": {
+        "summoner-circle-2": 1
+       },
+       "description": "Confirm success against a target within Far range; deal 5 physical damage per corpse before spending one.",
+       "report": {
+        "resource": "summoner-circle-2",
+        "per": 5,
+        "text": "Dealt {amount} physical damage. One Shambling Corpse removed."
+       }
+      }
+     ]
+    },
+    "/features/name=Grim Harvest/automation": {
+     "actions": [
+      {
+       "id": "harvest",
+       "label": "Grim Harvest",
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "summoner-circle-2",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "summoner-necromancy-mastery": {
+    "/features/name=Fourth Circle - Death Knight/automation": {
+     "entity": {
+      "resource": "summoner-circle-4",
+      "name": "Death Knight"
+     }
+    },
+    "/features/name=Deathly Warrior/automation": {
+     "rollTriggers": [
+      {
+       "id": "charge",
+       "label": "Deathly Warrior: succeed with Fear",
+       "on": "attack",
+       "when": "hope",
+       "successIfKnown": true,
+       "requiresResource": "summoner-circle-4",
+       "outcome": "fear",
+       "giveFear": 1,
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Deathly Warrior damage",
+          "kind": "buff",
+          "until": "manual",
+          "rollOptions": [
+           {
+            "id": "damage",
+            "label": "Extra damage",
+            "roll": "damage",
+            "dice": "2d12",
+            "defaultOn": true,
+            "endEffect": "Deathly Warrior damage",
+            "description": "Only for the attack whose Hope outcome was changed to Fear."
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "/features/name=Knightly Bulwark/automation": {
+     "mitigation": [
+      {
+       "id": "intercept",
+       "label": "Knightly Bulwark",
+       "when": {
+        "severity": [
+         "severe"
+        ]
+       },
+       "cost": {
+        "summoner-circle-4": 1
+       },
+       "hp": -1,
+       "report": "The Death Knight absorbs one HP and disappears."
+      }
+     ]
+    }
+   },
+   "summoner-necromancy-specialization": {
+    "/features/name=Third Circle - Ghosts/automation": {
+     "entity": {
+      "resource": "summoner-circle-3",
+      "name": "Ghost"
+     }
+    },
+    "/features/name=Ghostly Protectors/automation": {
+     "modifiers": [
+      {
+       "stat": "evasion",
+       "value": "@summoner-circle-3",
+       "max": 1
+      }
+     ]
+    },
+    "/features/name=Spectral Terror/automation": {
+     "actions": [
+      {
+       "id": "roll",
+       "label": "Spellcast roll",
+       "actionRoll": {
+        "trait": "spellcast"
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "hit",
+       "label": "Spectral Terror: target marks 1 Stress",
+       "on": "feat:Spectral Terror",
+       "when": "always",
+       "successIfKnown": true,
+       "cost": {
+        "summoner-circle-3": 1
+       },
+       "description": "Confirm success against a target within Far range.",
+       "report": {
+        "text": "The target marks 1 Stress"
+       }
+      }
+     ]
+    }
+   },
+   "summoner-theurgy-foundation": {
+    "/features/name=Second Circle - Angel/automation": {
+     "entity": {
+      "resource": "summoner-circle-2",
+      "name": "Angel"
+     }
+    },
+    "/features/name=Angelic Presence/automation": {
+     "rollOptions": [
+      {
+       "id": "influence",
+       "label": "Angelic Presence: influence others",
+       "roll": "trait:Presence",
+       "requiresResource": "summoner-circle-2",
+       "advantage": "advantage"
+      }
+     ]
+    },
+    "/features/name=Hopeful Strike/automation": {
+     "rollTriggers": [
+      {
+       "id": "strike",
+       "label": "Hopeful Strike: 1d10 magic",
+       "on": "attack",
+       "when": "hopeOrCritical",
+       "successIfKnown": true,
+       "exclusiveRollGroup": "summoner-hopeful-strike",
+       "resourceEmpty": "summoner-circle-3",
+       "cost": {
+        "summoner-circle-2": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Hopeful Strike damage",
+          "kind": "buff",
+          "until": "manual",
+          "rollOptions": [
+           {
+            "id": "damage",
+            "label": "Extra magic damage",
+            "roll": "damage",
+            "dice": "1d10",
+            "defaultOn": true,
+            "endEffect": "Hopeful Strike damage",
+            "description": "Extra magic damage from the commanded Angel; only for the attack that triggered it."
+           }
+          ]
+         }
+        }
+       ]
+      },
+      {
+       "id": "divine-strike",
+       "label": "Hopeful Strike: 1d12 magic",
+       "on": "attack",
+       "when": "hopeOrCritical",
+       "successIfKnown": true,
+       "exclusiveRollGroup": "summoner-hopeful-strike",
+       "requiresResource": "summoner-circle-3",
+       "cost": {
+        "summoner-circle-2": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Hopeful Strike damage",
+          "kind": "buff",
+          "until": "manual",
+          "rollOptions": [
+           {
+            "id": "damage",
+            "label": "Extra magic damage",
+            "roll": "damage",
+            "dice": "1d12",
+            "defaultOn": true,
+            "endEffect": "Hopeful Strike damage",
+            "description": "Extra magic damage from the commanded Angel; only for the attack that triggered it."
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "summoner-theurgy-mastery": {
+    "/features/name=Fourth Circle - Divine Manifestation/automation": {
+     "entity": {
+      "resource": "summoner-circle-4",
+      "name": "Divine Manifestation",
+      "steps": [
+       {
+        "op": "gain",
+        "resource": "summoner-hallowed-hope",
+        "amount": 3
+       }
+      ]
+     }
+    },
+    "/features/name=Hallowed Hope/automation": {
+     "resources": [
+      {
+       "id": "summoner-hallowed-hope",
+       "label": "Extra Hope dice",
+       "initial": 0,
+       "max": 3,
+       "cardOnly": true
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "hallowed-hope",
+       "label": "Hallowed Hope",
+       "roll": "duality",
+       "hostOwned": true,
+       "requiresResource": "summoner-hallowed-hope",
+       "cost": {
+        "summoner-hallowed-hope": 1
+       },
+       "extraHopeDie": {
+        "resource": "summoner-hallowed-hope",
+        "dismiss": "summoner-circle-4"
+       },
+       "texts": {
+        "option": "Roll and expend an extra Hope die; keep the higher Hope die"
+       },
+       "description": "Rolls the extra Hope die with your normal Hope die and keeps the highest result. The Divine Manifestation disappears when no dice are left."
+      }
+     ]
+    }
+   },
+   "summoner-theurgy-specialization": {
+    "/features/name=Third Circle - Archangel/automation": {
+     "entity": {
+      "resource": "summoner-circle-3",
+      "name": "Archangel"
+     }
+    },
+    "/features/name=Heavenly Aid/automation": {
+     "actions": [
+      {
+       "id": "fly",
+       "label": "Fly with Archangel",
+       "cost": {
+        "summoner-circle-3": 1
+       },
+       "report": {
+        "text": "Fly yourself or an ally within Very Close range to a location within Far range; move the recipient manually."
+       }
+      },
+      {
+       "id": "help",
+       "label": "Help an Ally",
+       "cost": {
+        "summoner-circle-3": 1
+       },
+       "helpAlly": {
+        "die": 6,
+        "description": "Command an Archangel to help an ally within Close range; the Archangel disappears."
+       },
+       "sendRoll": {
+        "dice": "1d6",
+        "label": "Heavenly Aid"
+       },
+       "report": {
+        "text": "Help an Ally within Close range without spending Hope; the ally uses this advantage die."
+       }
       }
      ]
     }
@@ -6089,6 +6662,27 @@
        "when": "fear",
        "description": "The GM does not gain Fear.",
        "outcome": "hope"
+      }
+     ]
+    }
+   },
+   "hearthborne": {
+    "/features/name=Close-Knit/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Close-Knit",
+       "texts": {
+        "button": "Close-Knit",
+        "chatButton": "Close-Knit",
+        "roll": "Close-Knit"
+       },
+       "target": "actor",
+       "transferHope": true
       }
      ]
     }
@@ -9740,6 +10334,58 @@
        },
        "report": {
         "text": "You discover the deepest fear of the next person you make eye contact with; when you do, the GM gains a Fear."
+       }
+      }
+     ]
+    }
+   },
+   "nursewood-sap": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "hp",
+       "label": "Rub on: clear 1d4 HP",
+       "texts": {
+        "button": "Rub on: clear 1d4 HP",
+        "chatButton": "Rub on: clear 1d4 HP",
+        "roll": "Rub on: clear 1d4 HP",
+        "reportTitle": "{source} - Rub on: clear 1d4 HP"
+       },
+       "target": "actor",
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "hp",
+         "amount": "1d4"
+        }
+       ]
+      },
+      {
+       "id": "stress",
+       "label": "Rub on: clear 1d4 Stress",
+       "texts": {
+        "button": "Rub on: clear 1d4 Stress",
+        "chatButton": "Rub on: clear 1d4 Stress",
+        "roll": "Rub on: clear 1d4 Stress",
+        "reportTitle": "{source} - Rub on: clear 1d4 Stress"
+       },
+       "target": "actor",
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": "1d4"
+        }
+       ]
+      },
+      {
+       "id": "other",
+       "label": "Rub on: clear one condition",
+       "texts": {
+        "button": "Rub on: clear one condition",
+        "chatButton": "Rub on: clear one condition",
+        "roll": "Rub on: clear one condition",
+        "reportTitle": "{source} - Rub on: clear one condition"
        }
       }
      ]
@@ -14438,6 +15084,130 @@
      ]
     }
    },
+   "healing-hands": {
+    "/automation": {
+     "spellcastDifficulty": 13,
+     "conditionalRollTriggers": [
+      {
+       "id": "hp",
+       "label": "Healing Hands: clear 2 HP",
+       "on": "card:Healing Hands",
+       "when": "success",
+       "difficulty": 13,
+       "splendorAction": "healingHands",
+       "hostOwned": true,
+       "excludeSourceActor": true,
+       "exclusiveRollGroup": "healing",
+       "target": "actor",
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "hp",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "id": "stress",
+       "label": "Healing Hands: clear 2 Stress",
+       "on": "card:Healing Hands",
+       "when": "success",
+       "difficulty": 13,
+       "splendorAction": "healingHands",
+       "hostOwned": true,
+       "excludeSourceActor": true,
+       "exclusiveRollGroup": "healing",
+       "target": "actor",
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "id": "failed-hp",
+       "label": "Healing Hands: clear 1 HP",
+       "on": "card:Healing Hands",
+       "when": "always",
+       "failedOnly": true,
+       "difficulty": 13,
+       "splendorAction": "healingHands",
+       "hostOwned": true,
+       "excludeSourceActor": true,
+       "exclusiveRollGroup": "healing",
+       "target": "actor",
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "hp",
+         "amount": 1
+        }
+       ]
+      },
+      {
+       "id": "failed-stress",
+       "label": "Healing Hands: clear 1 Stress",
+       "on": "card:Healing Hands",
+       "when": "always",
+       "failedOnly": true,
+       "difficulty": 13,
+       "splendorAction": "healingHands",
+       "hostOwned": true,
+       "excludeSourceActor": true,
+       "exclusiveRollGroup": "healing",
+       "target": "actor",
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "healing-strike": {
+    "/automation": {
+     "rollTriggers": [
+      {
+       "id": "use",
+       "label": "Healing Strike",
+       "texts": {
+        "chatButton": "Healing Strike"
+       },
+       "on": "damage",
+       "when": "always",
+       "excludeSourceActor": true,
+       "cost": {
+        "hope": 2
+       },
+       "target": "actor",
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "hp",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    }
+   },
    "hold-the-line": {
     "/automation": {
      "actions": [
@@ -14855,6 +15625,102 @@
        "cost": {
         "stress": 1
        }
+      }
+     ]
+    }
+   },
+   "mending-touch": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "hp",
+       "label": "Clear 1 HP",
+       "texts": {
+        "button": "Clear 1 HP",
+        "chatButton": "Clear 1 HP",
+        "roll": "Clear 1 HP",
+        "reportTitle": "{source} - Clear 1 HP"
+       },
+       "usesSource": false,
+       "target": "actor",
+       "cost": {
+        "hope": 2
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "hp",
+         "amount": 1
+        }
+       ]
+      },
+      {
+       "id": "stress",
+       "label": "Clear 1 Stress",
+       "texts": {
+        "button": "Clear 1 Stress",
+        "chatButton": "Clear 1 Stress",
+        "roll": "Clear 1 Stress",
+        "reportTitle": "{source} - Clear 1 Stress"
+       },
+       "usesSource": false,
+       "target": "actor",
+       "cost": {
+        "hope": 2
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": 1
+        }
+       ]
+      },
+      {
+       "id": "greater-hp",
+       "label": "Clear 2 HP (once per long rest)",
+       "texts": {
+        "button": "Clear 2 HP (once per long rest)",
+        "chatButton": "Clear 2 HP (once per long rest)",
+        "roll": "Clear 2 HP (once per long rest)",
+        "reportTitle": "{source} - Clear 2 HP (once per long rest)"
+       },
+       "target": "actor",
+       "cost": {
+        "hope": 2
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "hp",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "id": "greater-stress",
+       "label": "Clear 2 Stress (once per long rest)",
+       "texts": {
+        "button": "Clear 2 Stress (once per long rest)",
+        "chatButton": "Clear 2 Stress (once per long rest)",
+        "roll": "Clear 2 Stress (once per long rest)",
+        "reportTitle": "{source} - Clear 2 Stress (once per long rest)"
+       },
+       "target": "actor",
+       "cost": {
+        "hope": 2
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": 2
+        }
+       ]
       }
      ]
     }
@@ -15828,6 +16694,22 @@
      ]
     }
    },
+   "salvation-beam": {
+    "/automation": {
+     "spellcastDifficulty": 16,
+     "conditionalRollTriggers": [
+      {
+       "id": "heal",
+       "label": "Salvation Beam: allocate healing",
+       "on": "card:Salvation Beam",
+       "when": "success",
+       "difficulty": 16,
+       "splendorAction": "salvation",
+       "hostOwned": true
+      }
+     ]
+    }
+   },
    "sanguine-feast": {
     "/automation": {
      "conditionalRollTriggers": [
@@ -15959,6 +16841,40 @@
         "chatButton": "Scramble",
         "roll": "Scramble"
        }
+      }
+     ]
+    }
+   },
+   "second-wind": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Second Wind",
+       "texts": {
+        "button": "Second Wind",
+        "chatButton": "Second Wind",
+        "roll": "Second Wind"
+       },
+       "hostOwned": true,
+       "splendorAction": "secondWind"
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "use",
+       "label": "Second Wind",
+       "texts": {
+        "chatButton": "Second Wind"
+       },
+       "on": "attack",
+       "successIfKnown": true,
+       "hostOwned": true,
+       "splendorAction": "secondWind"
       }
      ]
     }
@@ -19472,6 +20388,34 @@
      ],
      "beastformFree": [
       "Aquatic Scout"
+     ]
+    }
+   },
+   "pure-crystal": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "session"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Restore 1 additional HP",
+       "texts": {
+        "button": "Restore 1 additional HP",
+        "chatButton": "Restore 1 additional HP",
+        "roll": "Restore 1 additional HP",
+        "reportTitle": "{source} - Restore 1 additional HP"
+       },
+       "target": "actor",
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "hp",
+         "amount": 1
+        }
+       ]
+      }
      ]
     }
    },

@@ -95,7 +95,8 @@ describe('K3 conversion', () => {
   it('keeps the other Splendor entries on v1, naming the blocker, and attributes them to K', () => {
     const { legacy } = loadCatalogSources(v1CatalogText('domain-cards'));
     const held = legacy.filter(item => /splendorAction/.test(JSON.stringify(item.automation)));
-    expect(held.map(item => item.name).sort()).toEqual(['Healing Hands', 'Invigoration', 'Resurrection', 'Salvation Beam', 'Second Wind', 'Zone of Protection']);
+    // Task K7 converts Healing Hands, Second Wind and Salvation Beam (host-linked actor data, k7-host-linked-actors.test.ts).
+    expect(held.map(item => item.name).sort()).toEqual(['Invigoration', 'Resurrection', 'Zone of Protection']);
     for (const item of held) {
       expect(item.owners, item.name).toContain('K');
     }
@@ -246,10 +247,8 @@ describe('K3 Copycat-borrowed Stunning Sunlight', () => {
 
 describe('K3 named blockers', () => {
   it.each([
-    ['healingHands', /ActionDef\.target/],
-    ['secondWind', /ActionDef\.target/],
-    ['salvation', /ActionDef\.target/],
-    ['invigoration', /ActionDef\.target/],
+    // Task K7: the healing kinds convert (k7-host-linked-actors.test.ts); Invigoration still needs a cross-actor use restore.
+    ['invigoration', /cross-actor use restore/],
     ['zone', /hasSourceEffect/],
     ['resurrection', /resurrectionVaulted/],
   ])('%s is rejected with the v1-splendor code and its blocker', (kind, blocker) => {

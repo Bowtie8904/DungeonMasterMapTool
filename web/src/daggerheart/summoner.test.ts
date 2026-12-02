@@ -1,3 +1,4 @@
+import { v1CatalogText } from '../catalog-fixtures';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
@@ -13,7 +14,7 @@ import {
 } from './rules';
 
 const load = (name: string): CompendiumFile =>
-  JSON.parse(readFileSync(new URL(`../../../dmmap-daggerheart/${name}.json`, import.meta.url), 'utf8'));
+  JSON.parse(v1CatalogText(name));
 const catalog = load('classes');
 const data: RulesData = {
   classes: catalog.entries, ancestries: load('ancestries').entries, communities: load('communities').entries,

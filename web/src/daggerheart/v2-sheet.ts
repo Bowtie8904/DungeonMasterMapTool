@@ -52,6 +52,8 @@ export interface V2SheetOptions {
   commitReports?: boolean;
   /** The party `selectTargets` offers beside the acting character. */
   party?: () => readonly PartyMember[];
+  /** Task K7: snapshots of the party members a workflow can act on (host-linked copies), by actor ID. */
+  actors?: () => Record<string, ActorSnapshot>;
   /** Interaction providers for a run titled `title`. Defaults to themed in-app dialogs. */
   interactions?: (title: string, rollTitle?: string, rollSource?: RollSource) => Interactions;
   /**
@@ -143,7 +145,10 @@ function contributionOptionTag(c: CharacterSheet, source: Pick<RuntimeSource, 'k
 
 function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions,
   actors?: Record<string, ActorSnapshot>): RuntimeContext {
-  return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions, party: opts.party?.(), ...actors && { actors } }),
+  // Task K7: the linked party members, beside any actor the caller stages (a claim's inviting character, as its report posted it).
+  const linked = opts.actors?.();
+  const all = linked || actors ? { ...linked, ...actors } : undefined;
+  return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions, party: opts.party?.(), ...all && { actors: all } }),
     optionTag: (source, optionId) => v2OptionTag(c, source, optionId),
     // Task J1: an item's fixed form reads the served class catalog (v1 assumeBeastform's catalogBeastforms).
     catalogForms: async group => catalogFormSteps(await fetchCompendiumCategory('classes'), group),

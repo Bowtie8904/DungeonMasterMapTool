@@ -1,3 +1,4 @@
+import { v1Catalog } from '../catalog-fixtures';
 // G3c: cross-actor transfers. Share the Burden (`ChatBenefit.transferStress`) converts to a claim rule whose steps also change the
 // inviting character (`event.claim.source`); `transferHope` and `distributeHope` stay unconverted until K supplies the party's
 // data. OnlineSessionServerTest replays the fixture's claim batches through the real host beside v1's claimActionBenefit.
@@ -77,13 +78,11 @@ describe('G3c Share the Burden conversion', () => {
       steps: [{ op: 'gain', resource: 'hope', amount: 1 }] }] }] })()).not.toThrow();
   });
 
-  it('keeps transferHope and distributeHope unconverted with a named blocker (K: party data)', () => {
-    const raw = JSON.parse(readFileSync(`${catalogDirectory}communities.json`, 'utf8')) as { entries: { name: string }[] } & Record<string, unknown>;
-    const hearth = loadCatalogSources({ ...raw, entries: raw.entries.filter(item => item.name === 'Hearthborne') }).legacy;
-    expect(hearth[0]?.fields).toContain('automation.actions[].transferHope');
-    const classes = JSON.parse(readFileSync(`${catalogDirectory}classes.json`, 'utf8')) as { entries: { features?: { name: string }[] }[] } & Record<string, unknown>;
-    const spirits = loadCatalogSources({ ...classes, entries: classes.entries.filter(item => item.features?.some(feature => feature.name === 'Aid of the Spirits')) }).legacy;
-    expect(spirits[0]?.fields).toContain('automation.actions[].distributeHope');
+  it('converts transferHope and distributeHope since task K7 (host-linked actor data)', () => {
+    const raw = v1Catalog<{ entries: { name: string }[] } & Record<string, unknown>>('communities');
+    expect(loadCatalogSources({ ...raw, entries: raw.entries.filter(item => item.name === 'Hearthborne') }).legacy).toEqual([]);
+    const classes = v1Catalog<{ entries: { features?: { name: string }[] }[] } & Record<string, unknown>>('classes');
+    expect(loadCatalogSources({ ...classes, entries: classes.entries.filter(item => item.features?.some(feature => feature.name === 'Aid of the Spirits')) }).legacy).toEqual([]);
   });
 });
 

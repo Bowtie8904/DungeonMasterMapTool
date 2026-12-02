@@ -85,7 +85,8 @@
    "hasSpellcast",
    "base",
    "stats",
-   "tracks"
+   "tracks",
+   "effectKeys"
   ]
  },
  "defaults": {
@@ -6487,6 +6488,27 @@
    "verified": "spec",
    "expect": {
     "value": 0
+   }
+  },
+  {
+   "name": "reference actor.effectKeys (task K7: a v1 effect's name, an empty key reads as the name)",
+   "expr": "actor.effectKeys",
+   "verified": "spec",
+   "expect": {
+    "value": [
+     "vulnerable",
+     "Shield",
+     "Gifted",
+     "Dm Boon"
+    ]
+   }
+  },
+  {
+   "name": "contains(actor.effectKeys, key) (task K7)",
+   "expr": "contains(actor.effectKeys, \"Shield\") && !contains(actor.effectKeys, \"Vulnerable Mark\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
    }
   },
   {

@@ -31,15 +31,10 @@ export const ARCHIVE_PATH = fileURLToPath(new URL('../../../src/test/resources/d
  * Converting entries kept on v1 on purpose, keyed `file :: entry id`, each with its named reason. Removing a key here
  * makes the next run rewrite the entry; adding one makes the next run restore its archived v1 form.
  */
-export const HELD_BACK: Readonly<Record<string, string>> = Object.fromEntries([
-  'summoner-necromancy-foundation', 'summoner-necromancy-specialization', 'summoner-necromancy-mastery', 'summoner-theurgy-foundation', 'summoner-theurgy-mastery',
-  // Task K1: Heavenly Aid's help (and its flight) pays the Third Circle, for the same reason.
-  'summoner-theurgy-specialization',
-].map(id => [`classes.json :: ${id}`,
-  // Task J0: these subclass entries convert, but they bind the summoning circle pools, which only the `summoner` class entry shares.
-  // That entry stays v1 (its distributeHope action is open, G3c/K), and a v2 binding of a pool no v2 source shares can read the
-  // stored value but never spend or gain it (N1), so their circle costs, gains and summons would fail live.
-  'binds the summoning circle pools, which only the summoner class entry shares, and that entry stays v1 until distributeHope converts (K): a v2 binder cannot spend or gain a pool no v2 source shares']));
+export const HELD_BACK: Readonly<Record<string, string>> = {
+  // Task K7 released the Summoner subclass entries and Heavenly Aid (held by J0 and K1): the `summoner` class entry, which shares the
+  // summoning circle pools they bind, converts now that its distributeHope does.
+};
 
 /**
  * Converting entries that cannot run live as v2 yet, by what their v1 automation uses (`hold-back.ts`, shared with the

@@ -234,6 +234,8 @@ export interface SheetViewOptions {
   v2CommitReports?: boolean;
   /** The party v2 `selectTargets` steps offer beside this character. */
   v2Party?: () => readonly PartyMember[];
+  /** Task K7: snapshots of the party members a v2 workflow can act on (their host-linked copies), by actor ID. */
+  v2Actors?: () => Record<string, import('../automation-v2/evaluate').ActorSnapshot>;
   /**
    * Task G3h: registers the listener the sheet's synchronizer calls after each saved local change with the sheet as it was before
    * (the sheet runs its browser-run watch rules from it, `v2WatchRules`). Without it no browser watch rule runs.
@@ -615,6 +617,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     ...opts.onV2Commit && { commit: opts.onV2Commit },
     ...opts.v2CommitReports && { commitReports: true },
     ...opts.v2Party && { party: opts.v2Party },
+    ...opts.v2Actors && { actors: opts.v2Actors },
     rollBlocker: () => c.pendingDeathRoll ? 'Resolve pending Risk It All recovery in chat before rolling.' : undefined,
     ...opts.actorId && { actorId: opts.actorId },
     // Task K1: a v2 help rule's button opens the core Help an Ally dialog with it selected.

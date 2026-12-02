@@ -1,7 +1,6 @@
+import { v1CatalogText } from '../catalog-fixtures';
 // Task N2: v1/v2 parity of group caps (groupMax) on the Summoner's real circle pools: v1 syncResources clamping and
 // resourceGroupRoom against v2's re-clamping (materializeSharedPools) and its runtime capacity, from the real catalog.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
@@ -11,7 +10,7 @@ import { emptyCharacter, type CharacterSheet } from './data';
 import { resourceDefinitions, resourceGroupRoom, runActionDetailed, syncResources, type Automation } from './engine';
 
 interface Feature { name: string; automation?: Automation }
-const classes = JSON.parse(readFileSync(fileURLToPath(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url)), 'utf8')) as
+const classes = JSON.parse(v1CatalogText('classes')) as
   { entries: Array<{ id: string; features?: Feature[] }> };
 const feature = (entry: string, name: string): Feature => classes.entries.find(item => item.id === entry)!.features!.find(item => item.name === name)!;
 

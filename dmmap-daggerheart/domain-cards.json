@@ -7983,99 +7983,323 @@
    "id": "healing-hands",
    "name": "Healing Hands",
    "automation": {
-    "spellcastDifficulty": 13,
-    "conditionalRollTriggers": [
+    "rules": [
      {
-      "id": "hp",
+      "id": "trigger-hp",
       "label": "Healing Hands: clear 2 HP",
-      "on": "card:Healing Hands",
-      "when": "success",
-      "difficulty": 13,
-      "splendorAction": "healingHands",
-      "hostOwned": true,
-      "excludeSourceActor": true,
-      "exclusiveRollGroup": "healing",
-      "target": "actor",
-      "cost": {
-       "stress": 1
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Healing Hands",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "group": "healing"
       },
       "steps": [
        {
-        "op": "clear",
-        "resource": "hp",
-        "amount": 2
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Target within Melee range",
+        "from": "allActors",
+        "includeSelf": false,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "!contains(locals.target.effectKeys, \"Healing Hands recovery\")"
+          },
+          "unavailable": "Healing Hands cannot heal this target again until their long rest."
+         },
+         {
+          "type": "applyEffect",
+          "target": {
+           "expr": "locals.target"
+          },
+          "effect": {
+           "key": "Healing Hands recovery",
+           "name": "Healing Hands recovery",
+           "kind": "debuff",
+           "duration": "longRest",
+           "stacking": "replaceKey",
+           "text": "Cannot receive Healing Hands again until this character's long rest."
+          }
+         },
+         {
+          "type": "change",
+          "resource": {
+           "track": "hp"
+          },
+          "operation": "clear",
+          "target": {
+           "expr": "locals.target"
+          },
+          "amount": {
+           "expr": "event.roll.critical || event.roll.total >= 13 ? 2 : 1"
+          }
+         }
+        ]
        }
-      ]
+      ],
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+      }
      },
      {
-      "id": "stress",
+      "id": "trigger-stress",
       "label": "Healing Hands: clear 2 Stress",
-      "on": "card:Healing Hands",
-      "when": "success",
-      "difficulty": 13,
-      "splendorAction": "healingHands",
-      "hostOwned": true,
-      "excludeSourceActor": true,
-      "exclusiveRollGroup": "healing",
-      "target": "actor",
-      "cost": {
-       "stress": 1
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Healing Hands",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "group": "healing"
       },
       "steps": [
        {
-        "op": "clear",
-        "resource": "stress",
-        "amount": 2
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Target within Melee range",
+        "from": "allActors",
+        "includeSelf": false,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "!contains(locals.target.effectKeys, \"Healing Hands recovery\")"
+          },
+          "unavailable": "Healing Hands cannot heal this target again until their long rest."
+         },
+         {
+          "type": "applyEffect",
+          "target": {
+           "expr": "locals.target"
+          },
+          "effect": {
+           "key": "Healing Hands recovery",
+           "name": "Healing Hands recovery",
+           "kind": "debuff",
+           "duration": "longRest",
+           "stacking": "replaceKey",
+           "text": "Cannot receive Healing Hands again until this character's long rest."
+          }
+         },
+         {
+          "type": "change",
+          "resource": {
+           "track": "stress"
+          },
+          "operation": "clear",
+          "target": {
+           "expr": "locals.target"
+          },
+          "amount": {
+           "expr": "event.roll.critical || event.roll.total >= 13 ? 2 : 1"
+          }
+         }
+        ]
        }
-      ]
+      ],
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+      }
      },
      {
-      "id": "failed-hp",
+      "id": "trigger-failed-hp",
       "label": "Healing Hands: clear 1 HP",
-      "on": "card:Healing Hands",
-      "when": "always",
-      "failedOnly": true,
-      "difficulty": 13,
-      "splendorAction": "healingHands",
-      "hostOwned": true,
-      "excludeSourceActor": true,
-      "exclusiveRollGroup": "healing",
-      "target": "actor",
-      "cost": {
-       "stress": 1
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Healing Hands",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "group": "healing"
       },
       "steps": [
        {
-        "op": "clear",
-        "resource": "hp",
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
         "amount": 1
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Target within Melee range",
+        "from": "allActors",
+        "includeSelf": false,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "!contains(locals.target.effectKeys, \"Healing Hands recovery\")"
+          },
+          "unavailable": "Healing Hands cannot heal this target again until their long rest."
+         },
+         {
+          "type": "applyEffect",
+          "target": {
+           "expr": "locals.target"
+          },
+          "effect": {
+           "key": "Healing Hands recovery",
+           "name": "Healing Hands recovery",
+           "kind": "debuff",
+           "duration": "longRest",
+           "stacking": "replaceKey",
+           "text": "Cannot receive Healing Hands again until this character's long rest."
+          }
+         },
+         {
+          "type": "change",
+          "resource": {
+           "track": "hp"
+          },
+          "operation": "clear",
+          "target": {
+           "expr": "locals.target"
+          },
+          "amount": {
+           "expr": "event.roll.critical || event.roll.total >= 13 ? 2 : 1"
+          }
+         }
+        ]
        }
-      ]
+      ],
+      "condition": {
+       "expr": "(!event.roll.critical && event.roll.total < 13) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+      }
      },
      {
-      "id": "failed-stress",
+      "id": "trigger-failed-stress",
       "label": "Healing Hands: clear 1 Stress",
-      "on": "card:Healing Hands",
-      "when": "always",
-      "failedOnly": true,
-      "difficulty": 13,
-      "splendorAction": "healingHands",
-      "hostOwned": true,
-      "excludeSourceActor": true,
-      "exclusiveRollGroup": "healing",
-      "target": "actor",
-      "cost": {
-       "stress": 1
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Healing Hands",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "group": "healing"
       },
       "steps": [
        {
-        "op": "clear",
-        "resource": "stress",
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
         "amount": 1
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Target within Melee range",
+        "from": "allActors",
+        "includeSelf": false,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "!contains(locals.target.effectKeys, \"Healing Hands recovery\")"
+          },
+          "unavailable": "Healing Hands cannot heal this target again until their long rest."
+         },
+         {
+          "type": "applyEffect",
+          "target": {
+           "expr": "locals.target"
+          },
+          "effect": {
+           "key": "Healing Hands recovery",
+           "name": "Healing Hands recovery",
+           "kind": "debuff",
+           "duration": "longRest",
+           "stacking": "replaceKey",
+           "text": "Cannot receive Healing Hands again until this character's long rest."
+          }
+         },
+         {
+          "type": "change",
+          "resource": {
+           "track": "stress"
+          },
+          "operation": "clear",
+          "target": {
+           "expr": "locals.target"
+          },
+          "amount": {
+           "expr": "event.roll.critical || event.roll.total >= 13 ? 2 : 1"
+          }
+         }
+        ]
        }
-      ]
+      ],
+      "condition": {
+       "expr": "(!event.roll.critical && event.roll.total < 13) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+      }
      }
-    ]
+    ],
+    "presentation": {
+     "spellcastDifficulty": 13
+    }
    },
    "cardType": "Spell",
    "domain": "Splendor",
@@ -8092,27 +8316,60 @@
    "recall": 1,
    "text": "When you deal damage to an adversary, you can **spend 2 Hope** to clear a Hit Point on an ally within Close range.",
    "automation": {
-    "rollTriggers": [
+    "rules": [
      {
-      "id": "use",
+      "id": "trigger-use",
       "label": "Healing Strike",
-      "texts": {
-       "chatButton": "Healing Strike"
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
-      "on": "damage",
-      "when": "always",
-      "excludeSourceActor": true,
-      "cost": {
-       "hope": 2
-      },
-      "target": "actor",
       "steps": [
        {
-        "op": "clear",
-        "resource": "hp",
-        "amount": 1
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": false,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": 1,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
        }
-      ]
+      ],
+      "texts": {
+       "chatButton": "Healing Strike"
+      }
      }
     ]
    }
@@ -9348,96 +9605,244 @@
    "recall": 1,
    "text": "You lay your hands upon a creature and channel healing magic to close their wounds. When you can take a few minutes to focus on the target you’re helping, you can **spend 2 Hope** to clear a Hit Point or a Stress on them.\n\nOnce per long rest, when you spend this healing time learning something new about them or revealing something about yourself, you can clear 2 Hit Points or 2 Stress on them instead.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "hp",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-hp",
       "label": "Clear 1 HP",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": 1,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
       "texts": {
        "button": "Clear 1 HP",
        "chatButton": "Clear 1 HP",
        "roll": "Clear 1 HP",
        "reportTitle": "{source} - Clear 1 HP"
-      },
-      "usesSource": false,
-      "target": "actor",
-      "cost": {
-       "hope": 2
+      }
+     },
+     {
+      "id": "action-stress",
+      "label": "Clear 1 Stress",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
       },
       "steps": [
        {
-        "op": "clear",
-        "resource": "hp",
-        "amount": 1
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
        }
-      ]
-     },
-     {
-      "id": "stress",
-      "label": "Clear 1 Stress",
+      ],
       "texts": {
        "button": "Clear 1 Stress",
        "chatButton": "Clear 1 Stress",
        "roll": "Clear 1 Stress",
        "reportTitle": "{source} - Clear 1 Stress"
-      },
-      "usesSource": false,
-      "target": "actor",
-      "cost": {
-       "hope": 2
+      }
+     },
+     {
+      "id": "action-greater-hp",
+      "label": "Clear 2 HP (once per long rest)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
       },
       "steps": [
        {
-        "op": "clear",
-        "resource": "stress",
-        "amount": 1
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": 2,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
        }
-      ]
-     },
-     {
-      "id": "greater-hp",
-      "label": "Clear 2 HP (once per long rest)",
+      ],
       "texts": {
        "button": "Clear 2 HP (once per long rest)",
        "chatButton": "Clear 2 HP (once per long rest)",
        "roll": "Clear 2 HP (once per long rest)",
        "reportTitle": "{source} - Clear 2 HP (once per long rest)"
-      },
-      "target": "actor",
-      "cost": {
-       "hope": 2
+      }
+     },
+     {
+      "id": "action-greater-stress",
+      "label": "Clear 2 Stress (once per long rest)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
       },
       "steps": [
        {
-        "op": "clear",
-        "resource": "hp",
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
         "amount": 2
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 2,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
        }
-      ]
-     },
-     {
-      "id": "greater-stress",
-      "label": "Clear 2 Stress (once per long rest)",
+      ],
       "texts": {
        "button": "Clear 2 Stress (once per long rest)",
        "chatButton": "Clear 2 Stress (once per long rest)",
        "roll": "Clear 2 Stress (once per long rest)",
        "reportTitle": "{source} - Clear 2 Stress (once per long rest)"
-      },
-      "target": "actor",
-      "cost": {
-       "hope": 2
-      },
-      "steps": [
-       {
-        "op": "clear",
-        "resource": "stress",
-        "amount": 2
-       }
-      ]
+      }
      }
     ]
    }
@@ -12229,18 +12634,91 @@
    "recall": 2,
    "text": "Make a **Spellcast Roll (16)**. On a success, **mark any number of Stress** to target a line of allies within Far range. You can clear Hit Points on the targets equal to the number of Stress marked, divided among them however you’d like.",
    "automation": {
-    "spellcastDifficulty": 16,
-    "conditionalRollTriggers": [
+    "rules": [
      {
-      "id": "heal",
+      "id": "trigger-heal",
       "label": "Salvation Beam: allocate healing",
-      "on": "card:Salvation Beam",
-      "when": "success",
-      "difficulty": 16,
-      "splendorAction": "salvation",
-      "hostOwned": true
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Salvation Beam",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "selectTargets",
+        "prompt": "Wounded allies to heal",
+        "from": "allActors",
+        "includeSelf": false,
+        "min": 1,
+        "max": 100,
+        "as": "allies",
+        "filter": {
+         "expr": "candidate.tracks.hp.marked > candidate.tracks.permanentHp.marked"
+        }
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.allies"
+        },
+        "item": "ally",
+        "maxIterations": 100,
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "actor.tracks.stress.available >= 1"
+          },
+          "unavailable": "Not enough unmarked Stress for this healing."
+         },
+         {
+          "type": "requestAmount",
+          "prompt": "HP to clear",
+          "min": 1,
+          "maxLimit": 1000,
+          "as": "healing",
+          "unavailable": "Not enough unmarked Stress for this healing.",
+          "max": {
+           "expr": "min(locals.ally.tracks.hp.marked - locals.ally.tracks.permanentHp.marked, actor.tracks.stress.available)"
+          }
+         },
+         {
+          "type": "change",
+          "resource": {
+           "track": "hp"
+          },
+          "operation": "clear",
+          "amount": {
+           "expr": "results.healing"
+          },
+          "target": {
+           "expr": "locals.ally"
+          },
+          "as": "healed"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": {
+           "expr": "results.healed"
+          }
+         }
+        ]
+       }
+      ],
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 16)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+      }
      }
-    ]
+    ],
+    "presentation": {
+     "spellcastDifficulty": 16
+    }
    }
   },
   {
@@ -12557,34 +13035,211 @@
    "recall": 2,
    "text": "Once per rest, when you succeed on an attack against an adversary, you can clear 3 Stress or a Hit Point. On a success with Hope, you also clear 3 Stress or a Hit Point on an ally within Close range of you.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Second Wind",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Benefit",
+        "min": 1,
+        "max": 1,
+        "as": "benefit",
+        "options": [
+         {
+          "id": "hp",
+          "label": "Clear 1 HP"
+         },
+         {
+          "id": "stress",
+          "label": "Clear 3 Stress"
+         }
+        ]
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefit, \"hp\")"
+        },
+        "then": [
+         {
+          "type": "change",
+          "resource": {
+           "track": "hp"
+          },
+          "operation": "clear",
+          "amount": 1
+         }
+        ],
+        "else": [
+         {
+          "type": "change",
+          "resource": {
+           "track": "stress"
+          },
+          "operation": "clear",
+          "amount": 3
+         }
+        ]
+       }
+      ],
       "texts": {
        "button": "Second Wind",
        "chatButton": "Second Wind",
        "roll": "Second Wind"
-      },
-      "hostOwned": true,
-      "splendorAction": "secondWind"
-     }
-    ],
-    "rollTriggers": [
+      }
+     },
      {
-      "id": "use",
+      "id": "trigger-use",
       "label": "Second Wind",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Benefit",
+        "min": 1,
+        "max": 1,
+        "as": "benefit",
+        "options": [
+         {
+          "id": "hp",
+          "label": "Clear 1 HP"
+         },
+         {
+          "id": "stress",
+          "label": "Clear 3 Stress"
+         }
+        ]
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "event.roll.critical || event.roll.hope > event.roll.fear"
+        },
+        "then": [
+         {
+          "type": "selectTargets",
+          "prompt": "Yourself or an ally within Close range",
+          "from": "allActors",
+          "includeSelf": true,
+          "min": 1,
+          "max": 1,
+          "as": "targets"
+         },
+         {
+          "type": "forEach",
+          "collection": {
+           "expr": "results.targets"
+          },
+          "item": "target",
+          "maxIterations": 1,
+          "steps": [
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "contains(results.benefit, \"hp\")"
+            },
+            "then": [
+             {
+              "type": "change",
+              "resource": {
+               "track": "hp"
+              },
+              "operation": "clear",
+              "amount": 1,
+              "target": {
+               "expr": "locals.target"
+              }
+             }
+            ],
+            "else": [
+             {
+              "type": "change",
+              "resource": {
+               "track": "stress"
+              },
+              "operation": "clear",
+              "amount": 3,
+              "target": {
+               "expr": "locals.target"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ],
+        "else": [
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefit, \"hp\")"
+          },
+          "then": [
+           {
+            "type": "change",
+            "resource": {
+             "track": "hp"
+            },
+            "operation": "clear",
+            "amount": 1
+           }
+          ],
+          "else": [
+           {
+            "type": "change",
+            "resource": {
+             "track": "stress"
+            },
+            "operation": "clear",
+            "amount": 3
+           }
+          ]
+         }
+        ]
+       }
+      ],
       "texts": {
        "chatButton": "Second Wind"
       },
-      "on": "attack",
-      "successIfKnown": true,
-      "hostOwned": true,
-      "splendorAction": "secondWind"
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      }
      }
     ]
    }

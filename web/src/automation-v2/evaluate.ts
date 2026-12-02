@@ -241,6 +241,7 @@ export function actorRecord(actor: ActorSnapshot): RuntimeRecord {
       scars: () => marked(optionalTrack(actor, 'scars')), permanentHp: () => marked(optionalTrack(actor, 'permanentHp')),
       gold: () => record({ current: optionalGold(actor).current }),
       companionStress: () => marked(optionalTrack(actor, 'companionStress')) }),
+    effectKeys: Object.freeze(actor.effects.map(effect => effect.key)),
   });
 }
 

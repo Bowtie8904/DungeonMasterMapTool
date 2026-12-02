@@ -380,8 +380,8 @@ describe('G3e coverage of the named catalog entries', () => {
     // Task G3b2 converts the chat benefits that were the other blocker of these two.
     for (const id of ['bloodbath', 'sanguine-feast'])
       expect(() => convertV1Automation(structuredClone(entry('domain-cards', id).automation!), 'domain-cards', '/automation'), id).not.toThrow();
-    expect(reject(() => convertV1Automation(structuredClone(entry('consumables', 'nursewood-sap').automation!), 'consumables', '/automation')).message)
-      .toContain('"target"');
+    // Task K7 converts the target action that was Nursewood Sap's blocker (host-linked actor data).
+    expect(() => convertV1Automation(structuredClone(entry('consumables', 'nursewood-sap').automation!), 'consumables', '/automation')).not.toThrow();
   });
 });
 

@@ -12,7 +12,7 @@ import { basicDeathOptions } from './daggerheart/death';
 import { INVENTORY_DRAG, postCard, postCompendiumCard, transferable, waitForInventoryDrag, type GrabQuantity, type SharedCard, type SharedEntry } from './shared-cards';
 import { SheetWindow, ToolWindow } from './daggerheart/window';
 import { SheetBus } from './daggerheart/view';
-import { v2HostSheetOptions } from './daggerheart/v2-host';
+import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './daggerheart/v2-host';
 import { cardPreferences } from './daggerheart/card-preferences';
 import { renderEffects } from './effects';
 import { renderCountdowns } from './countdowns';
@@ -53,6 +53,8 @@ export class App {
   private conn: Connection;
   private playerId = '';
   private connectedPlayers = new Set<string>();
+  /** Task K7: host-linked copies of the party members' sheets, which v2 workflows act on. */
+  private linkedActors: LinkedActors = new Map();
   private playerWhispers = false;
   private chatCards = false;
   private compendiumChat = false;
@@ -1183,6 +1185,9 @@ export class App {
         }
         this.setPaused(msg.paused);
         break;
+      case 'linkedActors':
+        applyLinkedActors(this.linkedActors, msg);
+        break;
       case 'roster':
         {
           this.connectedPlayers = new Set(msg.players.filter(p => p.connections > 0).map(p => p.playerId));
@@ -1778,7 +1783,7 @@ export class App {
         changed();
         const win = new SheetWindow(
           {
-            ...v2HostSheetOptions(a.id, () => changed, () => this.store.state?.actors ?? [], playerId => this.connectedPlayers.has(playerId)),
+            ...v2HostSheetOptions(a.id, () => changed, () => this.store.state?.actors ?? [], playerId => this.connectedPlayers.has(playerId), this.linkedActors),
             cardPreferences,
             character,
             readOnly,

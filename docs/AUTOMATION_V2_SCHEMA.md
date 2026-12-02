@@ -1330,7 +1330,7 @@ for the claimant, `change mark` Stress and `change gain` Hope (`as: hope`) for t
 ("Transferred N Stress from A to B; B gained H Hope."). v1 ignores a transferStress benefit's `steps`, so they are rejected.
 `transferHope` and `distributeHope` stay unconverted (blocked on K: choosing allies and staging their Hope needs host-linked
 party data; an action has no report to carry a snapshot as an invitation does; K2 specifies that interface under
-[Linked grants and source ends (K2)](#linked-grants-and-source-ends-k2)).
+[Linked grants and source ends (K2)](#linked-grants-and-source-ends-k2)). Task K7 converts both: see [Host-linked actors (K7)](#host-linked-actors-k7).
 
 **Differences from v1.** The claim's chat report and its lines follow the v2 runtime's wording; a claimed effect's `source` is the
 source's name, not the benefit's label, and its `sourceKey` is `claim:<caster>:<key>` (v1 stored ""); the host refuses a claim
@@ -1631,7 +1631,8 @@ cost, uses, steps and report (v1 runs the action, then adds the Entities); only 
 Copycat and Witch fields instead of it), else `v1-ambiguous`. v1 never summons from a roll option or trigger (there `summon`
 only blocks the row), so it rejects there. The Summoner subclass entries convert but stay v1 in the maintained catalogs
 (`HELD_BACK` in `rewrite-catalogs.ts`): they bind the circle pools, which only the `summoner` class entry shares, and that entry
-stays v1 until its `distributeHope` converts (K); a v2 binder of a pool no v2 source shares cannot spend or gain it (N1). v1
+stays v1 until its `distributeHope` converts (K); a v2 binder of a pool no v2 source shares cannot spend or gain it (N1). Task K7 converted
+it and released them (see [Host-linked actors (K7)](#host-linked-actors-k7)). v1
 Summoner sources keep running on the v1 engine (`summonCircles`, `summonEntities`, the view's summon dialog) until task M.
 
 **Differences from v1.** The summon's pool changes and the entity reactions commit as runs of the sources that count the
@@ -1940,7 +1941,7 @@ always names its applier, so the host ends it when it hears of the damage (Onlin
 
 **Host-linked actor data (the interface for `ActionDef.target`, `transferHope`, `distributeHope`, `exclusiveSource` and
 `requiresSourceEffect`).** The host half exists: the party map of `normalizeDeathChanges` (current stored sheets, in the store
-transaction of the change) is what `LinkedGrants` reads. The browser half is specified here and not built:
+transaction of the change) is what `LinkedGrants` reads. The browser half is specified here; task K7 built it (see [Host-linked actors (K7)](#host-linked-actors-k7)):
 
 - *Data.* The host adds `linkedActors: [{id, name, connected, sheet, tracks?: {hp, stress, armor, hope}, effects?: [{id, key,
   source, sourceActorId, group, protected}]}]` (every active campaign actor; `sheet: false` actors, such as NPC tokens, carry
@@ -2075,6 +2076,86 @@ effects only). The v1 help action's `sendRoll`, `report` and `steps` were never 
 **Wire and compatibility.** Additive: `helpAlly` is a new batch operation and `advantagePool` a new optional roll field; a v2 help effect
 exists only on a host that builds them, which also pools the roll, so no capability flag is needed. `OnlineProtocol.VERSION` and
 `RemoteCompatibility.VERSION` are unchanged.
+
+### Host-linked actors (K7)
+
+Task K7 builds the browser half of the host-linked actor data K2 specified (see [Linked grants and source ends (K2)](#linked-grants-and-source-ends-k2))
+and converts what it unblocks, with **primitives, not a registered handler**: `ActionDef.target: "actor"`, `transferHope`, `distributeHope`,
+`excludeSourceActor` of a target action and the Splendor healing kinds `healingHands`, `secondWind` and `salvation`. Floor **887/994** (875 before
+K7): Tidekin, Sparing Touch (Divine Wielder), Regeneration (Warden of Renewal), Hearthborne, Nursewood Sap, Pure Crystal, Healing Strike,
+Mending Touch, Healing Hands, Second Wind, Salvation Beam and the `summoner` class entry convert; the Summoner subclass entries
+J0 held (the Necromancy mastery since L2b) and Heavenly Aid (K1) are released from `rewrite-catalogs.ts` `HELD_BACK`, since the class entry that shares their circle pools is v2
+now (`HELD_BACK` is empty).
+
+**Data (`linkedActors`).** The host sends every client a copy of each active campaign actor with a saved player sheet (`LinkedActors.snapshot`):
+`{id, name, level, hp, stress, hope, armorTrack ({on, slots} each), permanentHp, lockedHp, effects: [{id, key, source?, sourceActorId?, group?,
+protected?}]}` (an effect's `key`, else a v1 effect's name; `source` its `sourceKey`; `lockedHp` the sum of its effects' locked HP). The message
+`{type: "linkedActors", full, actors, removed}` carries all copies on joining (`full: true`, after `hello`) and one actor's copy after every change of
+its sheet (`sheetChanged`, so every save path and batch), or its ID in `removed` when it is disabled or has no player sheet. No host request precedes
+an action or a roll. The sheet keeps the copies (`v2-host.ts` `applyLinkedActors`) and turns the party members' copies into actor snapshots
+(`linkedActorSnapshot` in dispatch.ts; derived stats and traits read 0, as a claim's inviting character) that every run of the sheet's context holds
+in `state.actors` (`V2SheetOptions.actors`, `SheetViewOptions.v2Actors`), each with its member's `connected`. Additive: an older client ignores the
+message; `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
+
+**Expressions.** The actor shape gains `effectKeys` (`array<string>`, at most 1000): the keys of the effects the actor holds, as the snapshot lists
+them (TS and Java validators, `actorRecord`, `HostActor`, the shared validation and evaluation conformance fixtures). A rule reads another
+character's effects through it (`contains(locals.target.effectKeys, "...")`).
+
+**Batch.** Nothing new is needed on the host: a `change` of another actor's core track and an `applyEffect`/`removeEffect` held by another actor
+already load that actor's stored sheet into the batch (`automationBatchTargetIds`, an active actor with a saved sheet, else 403) and apply to it
+in the batch's transaction; the staged `before` must equal the live sheet and `after` follow from it, so a change staged from a stale copy is
+refused (409, "The resource changed while this workflow was running") and the sheet refreshes from the next copy. An effect the batch applies to
+another character names the acting character as `sourceActorId`. Every changed sheet is saved, normalized and sent (`sendFeatureState`, which
+also sends the new copy).
+
+**v1 conversion.**
+- `target: "actor"` (action or roll trigger): after the costs and uses (which v1's sheet checks before it asks; nothing commits before the run
+  completes), `selectTargets {from: "connectedParty", includeSelf, min: 1, max: 1, as: "targets"}` (`includeSelf` false with `excludeSourceActor`
+  or `transferHope`), then a `forEach` over the choice whose steps are the action's own steps with `target: locals.target` on each core track
+  `change` and each `applyEffect`/`removeEffect` (`retarget`). Only fields v1's host applies beside a target convert; a step amount with `@`
+  (which v1's host reads from the target's sheet) and a custom resource change are rejected (`v1-ambiguous`).
+- `transferHope` (with `target: "actor"`, Close-Knit): in the target's loop, `require` room for Hope ("The ally cannot receive that much Hope."),
+  `requestAmount` 1 to the smaller of the character's Hope and the target's Hope room, `spend` that Hope and `change gain` it for the target.
+- `distributeHope: N` (Aid of the Spirits): `selectTargets {from: "allActors", includeSelf: false, min: 1, max: N}` (v1 lists every other
+  active player character), then per recipient `require` Hope room, `requestAmount` (1 to the smaller of `N - count + 1` and the room) and
+  `change gain`, collected; a `require` of at most N in all ("Distribute 1 to N Hope."); then the action's own steps.
+- `splendorAction: "healingHands"` (after its card's Spellcast roll): v1's host reads only the resource of its one clear step and charges 1 Stress
+  (the converter requires that cost and step); `selectTargets {from: "allActors", includeSelf: false}`, `require !contains(locals.target.effectKeys,
+  "Healing Hands recovery")` (v1's message), `applyEffect` of that debuff on the target until its long rest, and `change clear` of 2 on a critical
+  or a total of 13 or more, else 1. A failed-only trigger reads its own `difficulty` (v1 `validateTrigger`; `triggerGates`).
+- `secondWind`: a `choose` of 1 HP or 3 Stress before the use; the action clears it on the character; after an attack (the roll trigger) a roll
+  with Hope or a critical (`event.roll.critical || event.roll.hope > event.roll.fear`, v1 `SplendorActions.hopeful`) lets the player choose any
+  character with a saved sheet, the character included.
+- `salvation`: `selectTargets {from: "allActors", includeSelf: false, max: 100, filter: candidate.tracks.hp.marked > candidate.tracks.permanentHp.marked}`,
+  then per ally a `require` of unmarked Stress, `requestAmount` (1 to the smaller of its HP above its permanently marked HP and the caster's
+  unmarked Stress, which falls as the loop marks it), `change clear` HP (`as: healed`) and `spend` of that much Stress.
+- Named blockers (code `v1-target`, owner K): `target: "anyActor"` (any actor, NPC tokens included, which carry no copy; every catalog user also
+  needs `exclusiveSource`, the host removing the same caster's effect from every character: proposed stacking `replaceSourceEverywhere`) and
+  `party`/`allActors` (every member without a prompt: proposed actor-collection expression `party(connectedOnly)` iterated by `forEach`).
+  `endOnSourceSevere` on a target action keeps `v1-host-stacking` (owner K, the same proposed stacking). Invigoration keeps `v1-splendor`: a
+  cross-actor use restore (a batch operation restoring another character's v1 usage or v2 counter) and its action's Hope dice, which v1's host
+  rolls by the card's name.
+
+**Invigoration and v2 counters (the R2 carried item).** v1's Invigoration (still v1) lists and restores a spent use of a v2 source too: its host
+listing (`/api/splendor/<id>`) adds each saved v2 counter with a use spent and a rest, scene or session reset, keyed `v2:<source key>/<counter>`
+(`SplendorActions.v2CounterKeys`, `v2LimitedFeature`: the source's saved name, its row's text and the counter's literal maximum), and the restore
+lowers that counter's `used` by one.
+
+**Differences from v1.** The target is chosen in the run after the costs (v1's sheet asked for it before the host paid; a cancelled choice pays
+nothing in either). Close-Knit asks for the target before the amount. Report lines follow the v2 runtime ("Ally: cleared 1 HP", "spent 2 Hope")
+instead of v1's ("Ally: Cleared 1 HP.", "Gave 2 Hope to Ally."); Salvation Beam reports a Stress line per ally, not one total. A Salvation Beam
+amount above an ally's recoverable HP (locked HP, which expressions do not read) heals what it can and charges only the HP cleared, where v1 refused
+it. The Healing Hands lock is an ordinary v2 effect: not restored by `SplendorActions.preserveSave` against a sheet edit (user decision: no
+anti-cheat; the K1 help effect is the precedent). A refusal of a stale copy answers 409 where v1 answered 400.
+
+**Parity.** `k7-host-linked-actors.test.ts` runs each converted entry on a v2 sheet with linked party members and compares the result with a
+restatement of v1's host (`applyFeatureSteps`, `resolveFeatureTargets`, `resolveSplendorAction`), and pins the batches in
+`k7-host-linked-batches.json`; `AutomationBatchK7Test` replays them on the host on the start sheets (every character's tracks, effects and the
+Summoner's circles as v1's host left them), refuses a stale copy (409) and a target missing from the batch (403), and checks
+`LinkedActors.snapshot`. The v1 host tests of these entries drive v1's feature endpoint and are pinned to the v1 catalog
+(`OnlineSessionServerTest.V1_ENGINE_TESTS`); `splendorInvigorationRestoresASpentUseOfALiveV2SourcesCounter` covers the live Invigoration restore.
+The released Summoner entries are covered by J0's batches (`j0-summon-batches.json`, regenerated with the v2 class entry) and, for Hallowed
+Hope's extra Hope die, `AutomationBatchG2eTest`.
 
 ### Incoming damage and mitigation (L1)
 
@@ -3575,8 +3656,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **875/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **887/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

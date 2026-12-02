@@ -61,12 +61,9 @@ export const SEND_ROLL_PREEMPTED_BY = ['hostOwned', 'specialAction', 'copycat', 
   'channelRawPower', 'chooseEffects', 'assumeBeastform', 'beastform', 'evolution', 'channel', 'aura', 'shiftStance', 'refocus',
   'ancestryChoice', 'distributeHope', 'check', 'chatBenefits', 'transferHope', 'damage', 'actionRoll', 'splendorAction', 'helpAlly'] as const;
 
-/** Task K3: why a `splendorAction` other than `sunlight` does not convert (code `v1-splendor`, owner K). */
+/** Task K3/K7: why a `splendorAction` kind does not convert (code `v1-splendor`, owner K). */
 const SPLENDOR_BLOCKERS: Record<string, string> = {
-  healingHands: 'Healing Hands heals another character chosen by the caster and marks that character with a once-per-long-rest effect; the browser half of host-linked actor data (ActionDef.target) is not built',
-  secondWind: 'Second Wind heals an ally chosen by the caster on a success with Hope; that needs host-linked actor data (ActionDef.target)',
-  salvation: 'Salvation Beam heals several allies chosen by the caster; that needs host-linked actor data (ActionDef.target)',
-  invigoration: 'Invigoration restores a spent use of a feature of any character, listed by the host from their saved counters; that needs host-linked actor data (ActionDef.target) and a cross-actor use restore',
+  invigoration: "Invigoration restores a spent use of a feature of any character, listed by the host from their saved counters; that needs a cross-actor use restore (a batch operation restoring another character's v1 usage or v2 counter, with the host-linked copies listing them) and its action's Hope dice, which v1's host rolls as a plain roll by the card's name (resourceRoll on a hostOwned action)",
   zone: 'Zone of Protection pairs an effect of the allies with the caster\'s source effect and protection mitigation; that needs hasSourceEffect (requiresSourceEffect) and task L',
   resurrection: 'Resurrection vaults its card permanently on a d6 of 5 or lower; J4 moveCard exists now, but v1 also sets the resurrectionVaulted flag that preserveSave uses against stale saves (see the K3 schema section)',
 };
@@ -2374,7 +2371,9 @@ class SourceConverter {
       // Task K3: Splendor's host workflow (every kind but one is rejected with its named blocker).
       'splendorAction',
       // Task J1: Beastform, Evolution and an item's fixed Beastform.
-      'beastform', 'evolution', 'assumeBeastform']
+      'beastform', 'evolution', 'assumeBeastform',
+      // Task K7: another party member as the action's target, and Hope given to other characters.
+      'target', 'transferHope', 'distributeHope']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -2409,7 +2408,9 @@ class SourceConverter {
           // Task J4: the source's card goes to the vault after a roll (Counterspell).
           'vaultSource',
           // Task J2: the companion's availability check (v1 actionBlocker).
-          'requiresCompanion'];
+          'requiresCompanion',
+          // Task K7: another party member as the trigger's target.
+          'target'];
     // A host-owned action's sendRoll is rolled by v1's host instead of the sheet (task G2c, `hostSendRoll`).
     // Task K3: a Splendor kind with a named blocker is reported as such before any other field is.
     if (isObject(value) && typeof value.splendorAction === 'string' && value.splendorAction in SPLENDOR_BLOCKERS)
@@ -2574,7 +2575,7 @@ class SourceConverter {
     if (favor) rule.steps.push(...favor.ask);
     if (favor?.gate) gates.push(favor.gate);
     // The report keeps the cost line ("spent N Favor") and the rule's own lines; without it the roll and the change would repeat them.
-    if (favor && kind === 'action' && input.steps === undefined) rule.presentation = { ...rule.presentation, explicitReport: true };
+    if (favor && !('replacesSteps' in favor && favor.replacesSteps) && kind === 'action' && input.steps === undefined) rule.presentation = { ...rule.presentation, explicitReport: true };
     // v1's host rolls a host-owned action's or a roll trigger's damage, sendRoll and resource roll itself, then pays (task G2c).
     const hostRoll = kind === 'trigger' || hostAction ? this.hostRolls(input, path, kind, hostOwned, legacyId, rule) : undefined;
     // v1's host rolls a host-owned action's layers (task G3d); the roll's result decides the pool, so the run rolls it itself.
@@ -2846,6 +2847,8 @@ class SourceConverter {
     });
     // Task J3: the player chooses the card before the Hope for it is paid.
     if (copycat) rule.steps.push(copycat.ask);
+    // Task K7: the target (or the Hope's recipients) is chosen after the costs and uses, which v1's sheet checks before it asks.
+    const targeting = kind === 'option' ? undefined : this.targeting(input, path, kind);
     const spends: Step[] = [];
     for (const [key, value] of costs) {
       let amount = value;
@@ -2941,7 +2944,9 @@ class SourceConverter {
         { type: 'setState', state: 'banishDifficulty', value: formula('maxOf(results.banishFaces, 0)') },
         { type: 'report', text: 'Banish difficulty: {amount}.', values: { amount: formula('maxOf(results.banishFaces, 0)') } });
     }
-    let actionSteps = special ? special.steps : copycat ? copycat.steps : input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`, selectedAmount);
+    // Task K7: a Splendor healing kind's host workflow replaces the steps (v1's host reads only their resource).
+    let actionSteps = special ? special.steps : copycat ? copycat.steps : input.steps === undefined || favor && 'replacesSteps' in favor && favor.replacesSteps ? []
+      : this.steps(input.steps, `${path}/steps`, selectedAmount);
     // Night Terror's damage roll card carries its lines; only the branch without Fear stolen reports (task I5).
     if (special?.kind === 'nightTerror') rule.presentation = { ...rule.presentation, explicitReport: true };
     if (effectOption) actionSteps = [...actionSteps, effectOption.step];
@@ -2965,6 +2970,8 @@ class SourceConverter {
       actionSteps = [{ type: 'branch', condition: formula(`hasEffect(${JSON.stringify(toggled.key)}, false)`),
         then: [{ type: 'removeEffect', key: toggled.key }], else: [{ type: 'applyEffect', effect: toggled }] }, ...actionSteps];
     }
+    // Task K7: the action's steps apply to each chosen target, after v1's host gave the Hope it transfers or distributes.
+    if (targeting) actionSteps = [...targeting.select, ...targeting.wrap(actionSteps)];
     if (kind === 'trigger' && input.advanceEffect !== undefined) rule.steps.push(...this.advanceEffect(input, path));
     if (input.check !== undefined) {
       if (kind === 'option') this.checkSpec(input.check, `${path}/check`);
@@ -3056,6 +3063,100 @@ class SourceConverter {
   }
 
   /**
+   * Task K7: v1 `ActionDef.target`, `transferHope` and `distributeHope` (v1's host, `OnlineSessionServer.handleFeature`), with the
+   * host-linked actor data (schema reference, "Host-linked actors (K7)"): the sheet stages another character from its host-linked
+   * copy and the batch applies the change to that character's live sheet.
+   * - `target: "actor"` asks for one character of a connected player (`selectTargets from: "connectedParty"`; not the acting
+   *   character with `excludeSourceActor` or `transferHope`) after the costs and uses (which v1's sheet checks before it asks; the
+   *   run commits nothing before it completes), and runs the action's steps on it: its core
+   *   track changes and its effects (`forEach` over the choice, each step's `target`). v1's host reads a step's amount from the
+   *   target's sheet, so only literal and dice amounts convert.
+   * - `transferHope` (with `target: "actor"`) asks how much Hope to give (1 to the smaller of the character's Hope and the target's
+   *   Hope room; v1 refuses an amount the target cannot receive), spends it and gives it to the target.
+   * - `distributeHope: N` asks for 1 to N other characters with a saved sheet (`allActors`) and the Hope each gains (each at least 1
+   *   and within the character's Hope room, at most N in all), as v1's host checks the allocations.
+   * `anyActor`, `party` and `allActors` keep their named blockers (`v1-target`).
+   */
+  private targeting(input: LegacyObject, path: string, kind: 'action' | 'trigger'): { select: Step[]; wrap(steps: Step[]): Step[] } | undefined {
+    if (input.splendorAction !== undefined) return undefined;
+    const transfer = input.transferHope !== undefined && flag(input.transferHope, `${path}/transferHope`);
+    if (input.transferHope !== undefined && !transfer) reject(`${path}/transferHope`, 'v1-ambiguous', 'transferHope is only read when true; remove it');
+    const exclude = input.excludeSourceActor !== undefined && flag(input.excludeSourceActor, `${path}/excludeSourceActor`);
+    const allowed = [...COMMON, 'target', 'excludeSourceActor', 'transferHope', 'distributeHope', 'timing', 'confirm', 'chatOnly', 'keepItem',
+      'endEffect', 'hostOwned', ...kind === 'trigger' ? ['on', 'when', 'die', 'criticalOnly', 'failedOnly', 'successIfKnown', 'audience',
+        'exclusiveRollGroup', 'repeatable', 'rollSection', 'difficulty', 'excludeRolls', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
+        'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain', 'containsDie', 'matchResource'] : []];
+    if (input.distributeHope !== undefined) {
+      if (kind !== 'action') reject(`${path}/distributeHope`, 'v1-ambiguous', 'v1 distributes Hope only from a sheet action');
+      if (input.target !== undefined || transfer || exclude)
+        reject(`${path}/distributeHope`, 'v1-ambiguous', 'v1 distributes Hope among the characters it lists and ignores a target beside it; remove target, transferHope and excludeSourceActor');
+      for (const key of Object.keys(input)) if (!allowed.includes(key))
+        reject(pointer(path, key), 'v1-ambiguous', `v1 opens the Hope distribution for this action and ignores ${key}; keep ${key} in another action`);
+      const total = numeric(input.distributeHope, `${path}/distributeHope`);
+      if (!Number.isInteger(total) || total < 1 || total > 100)
+        reject(`${path}/distributeHope`, 'v1-bounds', 'distributeHope must be a whole number from 1 to 100');
+      const room = 'locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current';
+      return {
+        select: [{ type: 'selectTargets', prompt: `Choose other characters to gain Hope (${total} Hope in all)`, from: 'allActors',
+          includeSelf: false, min: 1, max: total, as: 'recipients' }],
+        wrap: steps => [
+          { type: 'forEach', collection: formula('results.recipients'), item: 'recipient', maxIterations: total, steps: [
+            { type: 'require', when: formula(`${room} >= 1`), unavailable: 'That character cannot receive that much Hope.' },
+            { type: 'requestAmount', prompt: 'Hope to give', min: 1, max: formula(`min(${total} - count(results.recipients) + 1, ${room})`),
+              maxLimit: total, as: 'share', unavailable: 'That character cannot receive that much Hope.' },
+            { type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: formula('results.share'), target: formula('locals.recipient') },
+          ], collect: formula('results.share'), as: 'shares' },
+          { type: 'require', when: formula(`sum(results.shares) <= ${total}`), unavailable: `Distribute 1 to ${total} Hope.` },
+          ...steps],
+      };
+    }
+    if (input.target === undefined) {
+      if (transfer) reject(`${path}/transferHope`, 'v1-ambiguous', 'v1 transfers Hope only to the chosen target of an action with target "actor"');
+      return undefined;
+    }
+    const mode = oneOf(input.target, ['actor', 'anyActor', 'party', 'allActors'] as const, `${path}/target`);
+    if (mode === 'anyActor')
+      reject(`${path}/target`, 'v1-target', "anyActor targets any active actor, NPC tokens included, whose sheets the host-linked actor data does not carry, and every catalog user also needs exclusiveSource (the host removing the same caster's effect from every character)");
+    if (mode !== 'actor')
+      reject(`${path}/target`, 'v1-target', `${mode} applies the steps to every ${mode === 'party' ? 'connected party member' : 'active character'} without a prompt, which selectTargets cannot (it always asks); it needs an actor-collection expression iterated by forEach`);
+    if (transfer && kind !== 'action') reject(`${path}/transferHope`, 'v1-ambiguous', 'v1 transfers Hope only from a sheet action');
+    for (const key of Object.keys(input)) if (!allowed.includes(key) && key !== 'distributeHope')
+      reject(pointer(path, key), 'v1-ambiguous', `v1's host applies a target action's steps to the target and resolves ${key} on its own path; keep ${key} in another action`);
+    if (input.steps !== undefined) array(input.steps, `${path}/steps`).forEach((step, i) => {
+      if (isObject(step) && typeof step.amount === 'string' && step.amount.includes('@'))
+        reject(`${path}/steps/${i}/amount`, 'v1-ambiguous', "v1's host reads a targeted step's amount from the target's sheet; use a number or dice");
+    });
+    return {
+      select: [{ type: 'selectTargets', prompt: 'Choose a character', from: 'connectedParty', includeSelf: !exclude && !transfer, min: 1, max: 1, as: 'targets' }],
+      wrap: steps => [{ type: 'forEach', collection: formula('results.targets'), item: 'target', maxIterations: 1, steps: [
+        ...transfer ? [
+          { type: 'require', when: formula('locals.target.tracks.hope.current < locals.target.tracks.hope.max'), unavailable: 'The ally cannot receive that much Hope.' },
+          { type: 'requestAmount', prompt: 'Hope to give', min: 1, maxLimit: 1000, as: 'amount', unavailable: 'The ally cannot receive that much Hope.',
+            max: formula('min(actor.tracks.hope.current, locals.target.tracks.hope.max - locals.target.tracks.hope.current)') },
+          { type: 'spend', resource: { track: 'hope' }, amount: formula('results.amount') },
+          { type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: formula('results.amount'), target: formula('locals.target') },
+        ] as Step[] : [],
+        ...this.retarget(steps, formula('locals.target'), `${path}/steps`)] }],
+    };
+  }
+
+  /** Task K7: the steps of a target action, run on the target (`target` of each core track change and effect step). */
+  private retarget(steps: Step[], target: Expression, path: string): Step[] {
+    return steps.map((step): Step => {
+      switch (step.type) {
+        case 'change':
+          if (!('track' in step.resource) || !(CORE as readonly string[]).includes(step.resource.track))
+            return reject(path, 'v1-ambiguous', "v1's host changes a target's custom resources from the target's own definitions; only core tracks convert");
+          return { ...step, target };
+        case 'applyEffect': case 'removeEffect': return { ...step, target };
+        case 'roll': case 'let': case 'report': return step;
+        case 'branch': return { ...step, then: this.retarget(step.then, target, path), ...step.else && { else: this.retarget(step.else, target, path) } };
+        default: return reject(path, 'v1-ambiguous', `v1's host applies a target action's steps to the target; a ${step.type} step has no target`);
+      }
+    });
+  }
+
+  /**
    * v1 `chatBenefits` (task G3b2): v1's host attaches the benefits to the report of an action it runs or of a roll trigger
    * (`actionBenefits` on the chat message), and other characters claim one from the chat. Each benefit becomes a claim rule of
    * the source, which the rule's `invite` names; `allowSourceOwner`, `chatBenefitLimit` and `excludeSourceActor` become the
@@ -3065,8 +3166,9 @@ class SourceConverter {
     if (input.chatBenefits === undefined) {
       for (const field of ['allowSourceOwner', 'chatBenefitLimit'])
         if (input[field] !== undefined) reject(pointer(path, field), 'v1-ambiguous', `v1 reads ${field} only beside chatBenefits; remove it`);
-      // v1's Splendor workflow also reads excludeSourceActor of a target action (task K3).
-      if (input.excludeSourceActor !== undefined)
+      // v1's Splendor workflow also reads excludeSourceActor of a target action (task K3); a target action's chooses another
+      // character (task K7, `targeting`).
+      if (input.excludeSourceActor !== undefined && input.target === undefined)
         reject(`${path}/excludeSourceActor`, 'v1-unsupported', 'excludeSourceActor of an action without chatBenefits belongs to the Splendor workflow; no lossless conversion is defined');
       return;
     }
@@ -3551,41 +3653,104 @@ class SourceConverter {
   }
 
   /**
-   * Task K3: v1 `splendorAction` (the Splendor domain; v1's host, `OnlineSessionServer.resolveSplendorAction`). Only `sunlight`
-   * converts: after the Spellcast roll of its own card (not a reaction) the sheet asks for a whole number of Hope (1 to the
-   * Hope held), the host pays it and rolls both damage results (`3d20+3` for the targets that succeed on the Reaction Roll,
-   * `4d20+5` and Stunned for those that fail) and reports them. Every other kind writes another character's sheet (healing,
-   * restoring a use, a zone the allies join), vaults its card or pairs an effect with its source's effect; each has a named
-   * blocker (code `v1-splendor`, owner K) in the message.
+   * Task K3: v1 `splendorAction` (the Splendor domain; v1's host, `OnlineSessionServer.resolveSplendorAction`). `sunlight`: after
+   * the Spellcast roll of its own card (not a reaction) the sheet asks for a whole number of Hope (1 to the Hope held), the host pays
+   * it and rolls both damage results (`3d20+3` for the targets that succeed on the Reaction Roll, `4d20+5` and Stunned for those
+   * that fail) and reports them.
+   * Task K7 (host-linked actor data) converts the healing kinds, which write other characters' sheets:
+   * - `healingHands` (after its card's Spellcast roll): one other character with a saved sheet (`allActors`), refused while it holds
+   *   the "Healing Hands recovery" effect (v1's message); the rule pays v1's 1 Stress, marks the patient with that effect until its
+   *   long rest and clears 2 of the step's resource on a critical or a total of 13 or more, else 1 (v1 ignores the step's amount).
+   * - `secondWind` (an action, or after an attack): a choice of 1 HP or 3 Stress, cleared on the character, or after a roll with Hope
+   *   (or a critical) on a chosen character with a saved sheet.
+   * - `salvation` (after its card's Spellcast roll): other wounded characters with a saved sheet, each healed by an amount the player
+   *   chooses (at most the HP it has marked above its permanently marked HP and the caster's unmarked Stress); the caster marks one
+   *   Stress per HP cleared.
+   * The other kinds keep their named blockers (code `v1-splendor`, owner K).
    */
-  private splendorAction(input: LegacyObject, path: string, kind: 'action' | 'trigger'): { ask: Step[]; resolve: Step[]; pays: boolean; gate: string; resource: string } | undefined {
+  private splendorAction(input: LegacyObject, path: string, kind: 'action' | 'trigger'): { ask: Step[]; resolve: Step[]; pays: boolean; gate: string; resource: string; replacesSteps?: boolean } | undefined {
     if (input.splendorAction === undefined) return undefined;
     const at = `${path}/splendorAction`;
     const action = oneOf(input.splendorAction,
       ['healingHands', 'secondWind', 'zone', 'sunlight', 'salvation', 'invigoration', 'resurrection'] as const, at);
-    if (action !== 'sunlight') reject(at, 'v1-splendor', SPLENDOR_BLOCKERS[action]!);
-    if (kind !== 'trigger') reject(at, 'v1-ambiguous', 'v1 resolves Stunning Sunlight only after a Spellcast roll (a roll trigger)');
-    const allowed = ['id', 'label', 'description', 'texts', 'on', 'when', 'difficulty', 'successIfKnown', 'hostOwned', 'rollSection', 'splendorAction'];
+    if (action in SPLENDOR_BLOCKERS) reject(at, 'v1-splendor', SPLENDOR_BLOCKERS[action]!);
+    if (kind !== 'trigger' && action !== 'secondWind')
+      reject(at, 'v1-ambiguous', 'v1 resolves this Splendor action only after a Spellcast roll (a roll trigger)');
+    const extra = action === 'healingHands' ? ['failedOnly', 'excludeSourceActor', 'exclusiveRollGroup', 'target', 'cost', 'steps'] : [];
+    const allowed = ['id', 'label', 'description', 'texts', 'on', 'when', 'difficulty', 'successIfKnown', 'hostOwned', 'rollSection', 'splendorAction', ...extra];
     const ignored = Object.keys(input).find(key => !allowed.includes(key));
     if (ignored !== undefined)
-      reject(pointer(path, ignored), 'v1-ambiguous', `v1's host resolves Stunning Sunlight by its kind and ignores ${ignored}; remove it`);
+      reject(pointer(path, ignored), 'v1-ambiguous', `v1's host resolves this Splendor action by its kind and ignores ${ignored}; remove it`);
     if (input.hostOwned === undefined || !flag(input.hostOwned, `${path}/hostOwned`))
-      reject(`${path}/hostOwned`, 'v1-ambiguous', 'v1 sends a roll trigger to its host only with hostOwned; Stunning Sunlight needs it');
-    const faces = (as: string, from: string): Step => ({ type: 'forEach', collection: formula(`results.${from}.dice`), item: 'sunDie',
-      maxIterations: 20, steps: [], collect: formula('locals.sunDie.face'), as });
-    return { pays: true, resource: 'hope', gate: 'contains(event.roll.tags, "spellcast") && !contains(event.roll.tags, "reaction")',
-      ask: [{ type: 'requestAmount', prompt: 'Hope to spend (one per target)', min: 1, max: this.available('hope', at), maxLimit: 1000,
-        as: 'amount', unavailable: 'Not enough Hope', submit: 'Spend Hope and roll' }],
-      resolve: [
-        { type: 'report', text: 'That many targets make a Reaction Roll (14).' },
-        { type: 'roll', dice: { count: 3, sides: 20, bonus: 3 }, as: 'sunSuccess' },
-        { type: 'roll', dice: { count: 4, sides: 20, bonus: 5 }, as: 'sunFailure' },
-        faces('sunSuccessFaces', 'sunSuccess'), faces('sunFailureFaces', 'sunFailure'),
-        { type: 'report', text: 'Successful reaction: 3d20+3 [{faces}] + 3 = {total} magic damage.',
-          values: { faces: formula('results.sunSuccessFaces'), total: formula('results.sunSuccess.total') } },
-        { type: 'report', text: 'Failed reaction: 4d20+5 [{faces}] + 5 = {total} magic damage; temporarily Stunned.',
-          values: { faces: formula('results.sunFailureFaces'), total: formula('results.sunFailure.total') } },
+      reject(`${path}/hostOwned`, 'v1-ambiguous', 'v1 sends a Splendor action to its host only with hostOwned');
+    // v1's host checks the Spellcast roll of the card itself (not a reaction) for every kind but Second Wind.
+    const spellcast = 'contains(event.roll.tags, "spellcast") && !contains(event.roll.tags, "reaction")';
+    if (action === 'sunlight') {
+      const faces = (as: string, from: string): Step => ({ type: 'forEach', collection: formula(`results.${from}.dice`), item: 'sunDie',
+        maxIterations: 20, steps: [], collect: formula('locals.sunDie.face'), as });
+      return { pays: true, resource: 'hope', gate: spellcast,
+        ask: [{ type: 'requestAmount', prompt: 'Hope to spend (one per target)', min: 1, max: this.available('hope', at), maxLimit: 1000,
+          as: 'amount', unavailable: 'Not enough Hope', submit: 'Spend Hope and roll' }],
+        resolve: [
+          { type: 'report', text: 'That many targets make a Reaction Roll (14).' },
+          { type: 'roll', dice: { count: 3, sides: 20, bonus: 3 }, as: 'sunSuccess' },
+          { type: 'roll', dice: { count: 4, sides: 20, bonus: 5 }, as: 'sunFailure' },
+          faces('sunSuccessFaces', 'sunSuccess'), faces('sunFailureFaces', 'sunFailure'),
+          { type: 'report', text: 'Successful reaction: 3d20+3 [{faces}] + 3 = {total} magic damage.',
+            values: { faces: formula('results.sunSuccessFaces'), total: formula('results.sunSuccess.total') } },
+          { type: 'report', text: 'Failed reaction: 4d20+5 [{faces}] + 5 = {total} magic damage; temporarily Stunned.',
+            values: { faces: formula('results.sunFailureFaces'), total: formula('results.sunFailure.total') } },
+        ] };
+    }
+    const track = (resource: string): ResourceRef => ({ track: resource as 'hp' | 'stress' });
+    if (action === 'healingHands') {
+      if (input.target !== 'actor') reject(`${path}/target`, 'v1-ambiguous', 'v1 heals the chosen target of Healing Hands; give it target "actor"');
+      if (input.excludeSourceActor !== undefined) flag(input.excludeSourceActor, `${path}/excludeSourceActor`);
+      const cost = input.cost === undefined ? {} : object(input.cost, `${path}/cost`);
+      if (Object.keys(cost).length !== 1 || cost.stress !== 1)
+        reject(`${path}/cost`, 'v1-ambiguous', "v1's host charges Healing Hands 1 Stress whatever the cost declares; declare cost {stress: 1}");
+      const steps = array(input.steps, `${path}/steps`);
+      const step = steps.length === 1 ? object(steps[0], `${path}/steps/0`, ['op', 'resource', 'amount']) : undefined;
+      if (!step || step.op !== 'clear' || (step.resource !== 'hp' && step.resource !== 'stress'))
+        reject(`${path}/steps`, 'v1-ambiguous', "v1's host reads only the resource (HP or Stress) of Healing Hands' one clear step; declare exactly that step");
+      const lock = 'Healing Hands recovery';
+      return { pays: false, resource: 'stress', gate: spellcast, replacesSteps: true, ask: [], resolve: [
+        { type: 'selectTargets', prompt: 'Target within Melee range', from: 'allActors', includeSelf: false, min: 1, max: 1, as: 'targets' },
+        { type: 'forEach', collection: formula('results.targets'), item: 'target', maxIterations: 1, steps: [
+          { type: 'require', when: formula(`!contains(locals.target.effectKeys, ${JSON.stringify(lock)})`),
+            unavailable: 'Healing Hands cannot heal this target again until their long rest.' },
+          { type: 'applyEffect', target: formula('locals.target'), effect: { key: lock, name: lock, kind: 'debuff', duration: 'longRest',
+            stacking: 'replaceKey', text: "Cannot receive Healing Hands again until this character's long rest." } },
+          { type: 'change', resource: track(step!.resource as string), operation: 'clear', target: formula('locals.target'),
+            amount: formula('event.roll.critical || event.roll.total >= 13 ? 2 : 1') },
+        ] },
       ] };
+    }
+    if (action === 'secondWind') {
+      const heal = (target?: Expression): Step[] => [{ type: 'branch', condition: formula('contains(results.benefit, "hp")'),
+        then: [{ type: 'change', resource: track('hp'), operation: 'clear', amount: 1, ...target && { target } }],
+        else: [{ type: 'change', resource: track('stress'), operation: 'clear', amount: 3, ...target && { target } }] }];
+      return { pays: false, resource: 'hope', gate: '', replacesSteps: true,
+        ask: [{ type: 'choose', prompt: 'Benefit', min: 1, max: 1, as: 'benefit',
+          options: [{ id: 'hp', label: 'Clear 1 HP' }, { id: 'stress', label: 'Clear 3 Stress' }] }],
+        // v1's host lets a roll with Hope (or a critical) benefit another character; otherwise the caster recovers.
+        resolve: kind === 'action' ? heal() : [{ type: 'branch', condition: formula('event.roll.critical || event.roll.hope > event.roll.fear'),
+          then: [{ type: 'selectTargets', prompt: 'Yourself or an ally within Close range', from: 'allActors', includeSelf: true, min: 1, max: 1, as: 'targets' },
+            { type: 'forEach', collection: formula('results.targets'), item: 'target', maxIterations: 1, steps: heal(formula('locals.target')) }],
+          else: heal() }] };
+    }
+    // salvation
+    return { pays: false, resource: 'stress', gate: spellcast, replacesSteps: true, ask: [], resolve: [
+      { type: 'selectTargets', prompt: 'Wounded allies to heal', from: 'allActors', includeSelf: false, min: 1, max: 100, as: 'allies',
+        filter: formula('candidate.tracks.hp.marked > candidate.tracks.permanentHp.marked') },
+      { type: 'forEach', collection: formula('results.allies'), item: 'ally', maxIterations: 100, steps: [
+        { type: 'require', when: formula('actor.tracks.stress.available >= 1'), unavailable: 'Not enough unmarked Stress for this healing.' },
+        { type: 'requestAmount', prompt: 'HP to clear', min: 1, maxLimit: 1000, as: 'healing', unavailable: 'Not enough unmarked Stress for this healing.',
+          max: formula('min(locals.ally.tracks.hp.marked - locals.ally.tracks.permanentHp.marked, actor.tracks.stress.available)') },
+        { type: 'change', resource: track('hp'), operation: 'clear', amount: formula('results.healing'), target: formula('locals.ally'), as: 'healed' },
+        { type: 'spend', resource: track('stress'), amount: formula('results.healed') },
+      ] },
+    ] };
   }
 
   /**
@@ -4614,7 +4779,8 @@ class SourceConverter {
       if (input.difficulty !== undefined)
         gates.push(`(event.roll.critical || event.roll.total >= ${numeric(input.difficulty, `${path}/difficulty`)})`);
       else gates.push('event.roll.successKnown && (event.roll.critical || event.roll.success)');
-    } else if (input.difficulty !== undefined) reject(`${path}/difficulty`, 'v1-ambiguous', 'difficulty is only read by when: success');
+    } else if (input.difficulty !== undefined && input.failedOnly !== true)
+      reject(`${path}/difficulty`, 'v1-ambiguous', 'difficulty is only read by when: success or failedOnly');
     if (when === 'hopeDie') gates.push(`event.roll.hope == ${numeric(input.die, `${path}/die`)}`);
     else if (input.die !== undefined) reject(`${path}/die`, 'v1-ambiguous', 'die requires when: hopeDie');
     if (when === 'dieMatches') {
@@ -4626,8 +4792,11 @@ class SourceConverter {
       gates.push('event.roll.hasDuality && event.roll.critical');
     if (input.successIfKnown !== undefined && flag(input.successIfKnown, `${path}/successIfKnown`))
       gates.push('!event.roll.successKnown || event.roll.critical || event.roll.success');
+    // Task K7: v1's host reads a failed-only trigger's own difficulty when it has one (validateTrigger), else the roll's.
     if (input.failedOnly !== undefined && flag(input.failedOnly, `${path}/failedOnly`))
-      gates.push('!event.roll.critical && (!event.roll.successKnown || !event.roll.success)');
+      gates.push(when !== 'success' && input.difficulty !== undefined
+        ? `!event.roll.critical && event.roll.total < ${numeric(input.difficulty, `${path}/difficulty`)}`
+        : '!event.roll.critical && (!event.roll.successKnown || !event.roll.success)');
     if (input.weaponAttack !== undefined && flag(input.weaponAttack, `${path}/weaponAttack`))
       gates.push('event.roll.weapon && contains(event.roll.tags, "attack")');
     if (input.excludeRolls !== undefined)

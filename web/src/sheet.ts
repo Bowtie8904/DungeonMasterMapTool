@@ -7,7 +7,7 @@ import { applyFeatureState, applyInventory, autosave, featureTarget, isLifeWard,
 import { basicDeathOptions } from './daggerheart/death';
 import { refreshCharacterAutomation } from './daggerheart/persist';
 import { renderSheetView, SheetBus } from './daggerheart/view';
-import { v2HostSheetOptions } from './daggerheart/v2-host';
+import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './daggerheart/v2-host';
 import { setGmFear } from './daggerheart/engine';
 import { postCard, transferable } from './shared-cards';
 import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities, type CompendiumEntry } from './daggerheart/compendium';
@@ -33,6 +33,8 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
   let transferOffers = false;
   let goldTransfers = false;
   const connectedPlayers = new Set<string>();
+  // Task K7: host-linked copies of the party members' sheets, which v2 workflows act on.
+  const linkedActors: LinkedActors = new Map();
   const loadWarnings: string[] = [];
   let actorName = 'Character';
   let disabled = false;
@@ -98,7 +100,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
       if ((event as CustomEvent<string>).detail === actorId) bus.notify(false);
     });
     const view = renderSheetView({
-      ...v2HostSheetOptions(actorId, () => changed, () => store.state?.actors ?? [], playerId => connectedPlayers.has(playerId)),
+      ...v2HostSheetOptions(actorId, () => changed, () => store.state?.actors ?? [], playerId => connectedPlayers.has(playerId), linkedActors),
       cardPreferences,
       character: sheet,
       supportsSpecialCardActions: () => conn.specialCardActions,
@@ -251,6 +253,10 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
           goldTransfers = m.goldTransfers === true;
           refreshRarities();
           if (changed) void changed.refresh().catch((e: Error) => report(e.message));
+          return;
+        }
+        if (m.type === 'linkedActors') {
+          applyLinkedActors(linkedActors, m);
           return;
         }
         if (m.type === 'roster') {

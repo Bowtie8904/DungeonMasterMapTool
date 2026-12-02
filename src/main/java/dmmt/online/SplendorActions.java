@@ -104,7 +104,61 @@ final class SplendorActions {
         sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
     }
 
+    /** Task K7: the key prefix of a v2 counter Invigoration lists and restores ({@code v2:<source instance key>/<counter>}). */
+    static final String V2_COUNTER = "v2:";
+    private static final List<String> RESTORABLE = List.of("rest", "shortRest", "longRest", "scene", "session");
+
+    /**
+     * Task K7 (the R2 carried item, Splendor's listing of v2 use counters): the spent counters of the sheet's v2 sources that reset with
+     * a rest, scene or session, as v1's {@code usage} entries are listed, keyed {@code v2:<source>/<counter>}.
+     */
+    static List<String> v2CounterKeys(JsonNode sheet) {
+        List<String> keys = new java.util.ArrayList<>();
+        sheet.path("automationState").path("sources").fields().forEachRemaining(source -> source.getValue().path("counters").fields()
+                .forEachRemaining(counter -> {
+                    if (counter.getValue().path("used").asInt() >= 1 && RESTORABLE.contains(counter.getValue().path("per").asText()))
+                        keys.add(V2_COUNTER + source.getKey() + "/" + counter.getKey());
+                }));
+        return keys;
+    }
+
+    /** The saved v2 counter a {@code v2:} key names, or null. */
+    private static ObjectNode v2Counter(JsonNode sheet, String key) {
+        if (!key.startsWith(V2_COUNTER) || key.lastIndexOf('/') <= V2_COUNTER.length()) return null;
+        String source = key.substring(V2_COUNTER.length(), key.lastIndexOf('/'));
+        String counter = key.substring(key.lastIndexOf('/') + 1);
+        return sheet.path("automationState").path("sources").path(source).path("counters").path(counter) instanceof ObjectNode node ? node : null;
+    }
+
+    /**
+     * Task K7: Invigoration's listing of a spent v2 counter: the source's name (as its saved record names it) and the text of its sheet
+     * row, the uses spent and their maximum (the counter's literal maximum, else the uses spent), or null when it has no spent use.
+     */
+    static ObjectNode v2LimitedFeature(ObjectNode sheet, String key) {
+        ObjectNode counter = v2Counter(sheet, key);
+        if (counter == null || counter.path("used").asInt() < 1 || !RESTORABLE.contains(counter.path("per").asText())) return null;
+        String source = key.substring(V2_COUNTER.length(), key.lastIndexOf('/'));
+        String id = key.substring(key.lastIndexOf('/') + 1);
+        JsonNode record = sheet.path("automationState").path("sources").path(source);
+        ObjectNode row = AutomationBatch.findRow(sheet, source.split("/", 2)[0]);
+        int max = counter.path("used").asInt();
+        if (row != null) for (JsonNode rule : row.path("automation").path("rules"))
+            for (JsonNode step : rule.path("steps"))
+                if ("counter".equals(step.path("type").asText()) && id.equals(step.path("id").asText()) && step.path("max").isInt())
+                    max = Math.max(max, step.path("max").asInt());
+        return sheet.objectNode().put("key", key).put("name", record.path("source").path("name").asText(row == null ? id : row.path("name").asText(id)))
+                .put("text", row == null ? "" : row.path("text").asText("")).put("used", counter.path("used").asInt())
+                .put("max", max).put("per", counter.path("per").asText());
+    }
+
     static void restore(ObjectNode sheet, String key) {
+        ObjectNode counter = v2Counter(sheet, key);
+        if (counter != null) {
+            if (counter.path("used").asInt() < 1 || !RESTORABLE.contains(counter.path("per").asText()))
+                throw new IllegalArgumentException("That limited feature has no spent use to restore.");
+            counter.put("used", counter.path("used").asInt() - 1);
+            return;
+        }
         if (!(sheet.path("usage").path(key) instanceof ObjectNode usage) || usage.path("used").asInt() < 1
                 || !List.of("rest", "longRest", "shortRest", "session", "scene").contains(usage.path("per").asText()))
             throw new IllegalArgumentException("That limited feature has no spent use to restore.");

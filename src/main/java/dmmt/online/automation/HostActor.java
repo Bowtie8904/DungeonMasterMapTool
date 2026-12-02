@@ -16,7 +16,7 @@ import java.util.function.Supplier;
 public record HostActor(String id, String name, double level, double tier, boolean hasSpellcast, double baseProficiency, double baseSpellcast,
                         Map<String, Double> baseTraits, Stats stats, Track hp, Track stress, Track armor,
                         double hopeCurrent, double hopeMax, Supplier<Track> scars, Supplier<Track> permanentHp,
-                        Supplier<Double> gold, Supplier<Track> companionStress) {
+                        Supplier<Double> gold, Supplier<Track> companionStress, Supplier<List<String>> effectKeys) {
     /** Trait names in schema order. */
     public static final List<String> TRAITS = List.of("Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge");
 
@@ -79,6 +79,8 @@ public record HostActor(String id, String name, double level, double tier, boole
         out.put("base", HostValues.record(base));
         out.put("stats", HostValues.lazy(derived));
         out.put("tracks", HostValues.lazy(tracks));
+        // Task K7: the keys of the effects the actor holds, as `actorRecord` lists them.
+        out.put("effectKeys", List.copyOf(effectKeys.get()));
         return HostValues.record(out);
     }
 
@@ -125,7 +127,18 @@ public record HostActor(String id, String name, double level, double tier, boole
                 () -> new Track(count(sheet, "permanentHp", id), number(sheet.path("hp"), "hp.slots", "slots")),
                 // Gold (task N2): an absent or null saved amount is 0, as the sheet code reads it.
                 () -> count(sheet, "gold", id),
-                () -> companionStress(sheet, id));
+                () -> companionStress(sheet, id),
+                () -> effectKeys(sheet));
+    }
+
+    /** Task K7: the key of each effect of the sheet (a v1 effect's name), as dispatch.ts lists the snapshot's effects. */
+    public static List<String> effectKeys(JsonNode sheet) {
+        List<String> keys = new java.util.ArrayList<>();
+        for (JsonNode effect : sheet.path("effects")) {
+            JsonNode key = effect.get("key");
+            keys.add(key != null && key.isTextual() && !key.textValue().isEmpty() ? key.textValue() : effect.path("name").asText(""));
+        }
+        return keys;
     }
 
     /**

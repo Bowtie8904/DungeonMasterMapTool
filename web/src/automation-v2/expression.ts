@@ -156,6 +156,8 @@ const SHAPES: Readonly<Record<string, ValueType>> = {
     tracks: { object: { hp: markedTrack, stress: markedTrack, armor: markedTrack,
       hope: { object: { current: 'number', max: 'number' } }, scars: markedTrack, permanentHp: markedTrack,
       gold: { object: { current: 'number' } }, companionStress: markedTrack } },
+    // Task K7: the keys of the effects the actor holds (a v1 effect's name), so a rule can test another character's effects.
+    effectKeys: { array: 'string', maxItems: 1000 },
   } },
   roll: ROLL_RESULT,
   entity: { object: { id: 'string', kind: 'string', name: 'string' } },
