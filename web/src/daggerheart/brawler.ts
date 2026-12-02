@@ -17,25 +17,6 @@ export function stanceProblems(catalog: NonNullable<Automation['stances']>, name
     ? [`Choose ${count} different, unknown stance${count === 1 ? '' : 's'} from tier ${tier} or below.`] : [];
 }
 
-export function syncBrawler(c: CharacterSheet): void {
-  const spec = automationSources(c).find(a => a.unarmedWeapon)?.unarmedWeapon;
-  c.carriedWeapons = c.carriedWeapons.filter(w => !w.generated);
-  const real = c.activeWeapons.filter(w => !w.generated);
-  if (!spec || real.length) {
-    c.activeWeapons = real;
-    c.effects = c.effects.filter(e => e.source !== 'Brawler unarmed weapon');
-    return;
-  }
-  const trait = c.brawlerTrait ?? c.activeWeapons.find(w => w.generated)?.trait ?? TRAIT_ORDER.reduce((best, name) => traitTotal(c, name) > traitTotal(c, best) ? name : best);
-  const instanceId = c.activeWeapons.find(w => w.generated === 'brawler')?.instanceId;
-  c.brawlerTrait = trait;
-  c.activeWeapons = [{ ...structuredClone(spec), trait, generated: 'brawler', ...(instanceId ? { instanceId } : {}) }];
-  if (!c.effects.some(e => e.source === 'Brawler unarmed weapon')) addEffect(c, {
-    name: 'I Am The Weapon', kind: 'buff', text: '+1 Evasion while Brawler\'s Strike is your only active weapon.',
-    modifiers: [{ stat: 'evasion', value: 1 }],
-  }, 'Brawler unarmed weapon');
-}
-
 export function shiftStance(c: CharacterSheet, key: string, automation: Automation, action: ActionDef, name: string, trait?: TraitName): string[] {
   const stance = martialStances(c).find(s => s.name === name && s.tier <= tierOf(c.level));
   if (!stance || !c.knownStances?.includes(name)) throw new Error('Choose a known stance from your tier or below.');

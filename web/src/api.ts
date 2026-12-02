@@ -275,12 +275,17 @@ export async function takeDeathMove(actorId: string, move: import('./daggerheart
   if (!res.ok) throw await readError(res);
 }
 
-export async function claimRollReward(actorId: string, roll: { id: number | string; ts: number }, reward?: 'removeFear' | 'favor' | 'slayer'): Promise<void> {
+/**
+ * Claims a roll's reward. `bonuses` (task F4) names the automation v2 roll reward rules the sheet found applicable to the roll;
+ * the host adds their amounts from its own copy of each rule. An older host ignores the field.
+ */
+export async function claimRollReward(actorId: string, roll: { id: number | string; ts: number }, reward?: 'removeFear' | 'favor' | 'slayer',
+  bonuses: readonly { source: string; rule: string }[] = []): Promise<void> {
   const res = await hostFetch('/api/roll-reward', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ actorId, roll, ...(reward ? { reward } : {}) }),
+    body: JSON.stringify({ actorId, roll, ...(reward ? { reward } : {}), ...(bonuses.length ? { bonuses } : {}) }),
   });
   if (!res.ok) throw await readError(res);
 }

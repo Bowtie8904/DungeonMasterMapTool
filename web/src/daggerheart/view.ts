@@ -7,7 +7,7 @@ import { chooseActionAmount } from './amount-view';
 import { chooseSpecialCard, type SpecialCardChoice } from './special-card-view';
 import {
   Advantage, Armor, CharacterSheet, DomainCard, Feature, InventoryItem, Spell, Track, TRAIT_ACTIONS, TRAIT_ORDER, TraitName, Weapon,
-  dualityExpression, handsUsed, ignoresWeaponBurden, multiclassesOf, signed, tierOf,
+  dualityExpression, handsUsed, ignoresWeaponBurden, isSourceWeapon, multiclassesOf, signed, tierOf,
 } from './data';
 import {
   ActionDef, ActiveEffect, Automation, RollBonus, StatSource, activeFeatures, activeWeapons, actionBlocker, actionCost, addEffect, asksSpellcastRoll, consumeBonus, costText,
@@ -61,12 +61,13 @@ import { automationKind } from '../automation-v2/catalog';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { effectCounterViews, resourceViews } from '../automation-v2/surfaces';
 import { inlineMessage, resourceField } from '../automation-v2/widgets';
-import type { V2Commit } from '../automation-v2/surfaces';
+import type { RollRewardBonus, V2Commit } from '../automation-v2/surfaces';
 import type { RollData } from '../automation-v2/evaluate';
 import type { NestedRuns, PartyMember, RollRequest as V2RollRequest } from '../automation-v2/runtime';
 import type { RollGate } from '../automation-v2/interactions';
 import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
-  requestedRollTrait, requestedRollTags, v2DamageRule, v2RunAction, v2OptionTag, v2FollowUp, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
+  requestedRollTrait, requestedRollTags, v2DamageRule, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2SetState, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
+import { generatedWeaponTraitChoice } from './generated-weapon';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
 export interface RollRequest {
@@ -143,6 +144,8 @@ export class SheetBus {
   v2RollActions?: (m: RollMessage) => Promise<V2ChatAction[]>;
   /** A v2 chat follow-up button of a report (task G2e, `actionFollowUp` with a source and rule); set by the rendered sheet. */
   v2FollowUp?: (source: string, rule: string) => Promise<import('./v2-sheet').V2FollowUp | undefined>;
+  /** Automation v2 roll reward bonuses of this sheet for its own roll in chat (task F4); set by the rendered sheet. */
+  v2RollReward?: (m: RollMessage) => RollRewardBonus;
   /** Runs automatic v2 after-roll triggers once this sheet's own roll is posted; set by the rendered sheet. */
   v2RollPosted?: (m: RollMessage) => void;
 }
@@ -826,6 +829,10 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     bus.v2RollActions = m => {
       const posted = postedRoll(c, m, m.ref ? bus.sent.get(m.ref) : undefined, opts.actorId);
       return posted ? v2RollTriggers(c, v2Options, posted) : Promise.resolve([]);
+    };
+    bus.v2RollReward = m => {
+      const posted = postedRoll(c, m, m.ref ? bus.sent.get(m.ref) : undefined, opts.actorId);
+      return posted ? v2RollRewardBonus(c, v2Options, posted) : { hope: 0, stress: 0, rules: [] };
     };
     /** v1's chat-card reroll of a roll trigger, posted for a v2 rule's `dualityDice repeat` before its run commits. */
     v2Options.repeatRoll = async (m, repeat) => {
@@ -2322,10 +2329,20 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     unequip.hidden = !!w.generated;
     unequip.addEventListener('click', () => { c.activeWeapons.splice(c.activeWeapons.indexOf(w), 1); c.carriedWeapons.push(w); render(); });
     const actions = actionRow(`weapon:${w.name}`, w.automation, w.feature?.name ?? w.name);
-    const traitChoice = w.generated === 'brawler' ? el('select', { ariaLabel: "Brawler's Strike trait" }, ...TRAIT_ORDER.map(name => el('option', { value: name }, name))) : undefined;
-    if (traitChoice) {
+    // A source-granted weapon's trait choice (task F4): the v1 sheet field, or the granting v2 source's declared state.
+    const choice = isSourceWeapon(w) ? generatedWeaponTraitChoice(c) : undefined;
+    const traitChoice = choice ? el('select', { ariaLabel: `${w.name} trait` }, ...TRAIT_ORDER.map(name => el('option', { value: name }, name))) : undefined;
+    if (traitChoice && choice) {
       traitChoice.value = w.trait;
-      traitChoice.addEventListener('change', () => { c.brawlerTrait = traitChoice.value as TraitName; render(); });
+      traitChoice.disabled = choice.kind === 'v2' && opts.readOnly?.() === true;
+      traitChoice.addEventListener('change', () => {
+        if (choice.kind === 'v1') { c.brawlerTrait = traitChoice.value as TraitName; render(); return; }
+        traitChoice.disabled = true;
+        void v2SetState(c, v2Options, choice.automation, choice.state, traitChoice.value).then(async message => {
+          if (message) await noticeDialog(message, `${w.name} trait`);
+          render();
+        }, async (error: Error) => { await noticeDialog(error.message, `${w.name} trait`); render(); });
+      });
     }
     if (quick) return quickEntry('weapon', w, weaponBadges(w),
       [...(w.feature ? [el('b', {}, w.feature.name), rich(w.feature.text)] : []),
@@ -3063,8 +3080,13 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   let sending = false;
   let v2Panel: V2RollPanel | undefined;
   const v2Pools = () => v2Panel?.damagePools() ?? [];
-  /** Damage settings of the selected v2 options (`outgoingDamage`): applied to a damage roll, carried by an attack roll. */
-  const v2Outgoing = () => v2Panel?.outgoing() ?? [];
+  const crit = el('input', { type: 'checkbox' });
+  crit.checked = critical;
+  /**
+   * Damage settings of the selected v2 options (`outgoingDamage`): applied to a damage roll, carried by an attack roll. A
+   * critical-only setting (task F4) applies while the dialog's critical hit is set.
+   */
+  const v2Outgoing = () => (v2Panel?.outgoing() ?? []).filter(setting => !setting.critical || crit.checked);
   /** Selected options that start a Combo Strike, v1 and v2 alike: only one Combo cost can be chosen. */
   const combos = () => selected().filter(s => s.option.combo).length + v2Outgoing().filter(s => s.combo).length;
   const close = () => { if (!sending) { backdrop.remove(); document.removeEventListener('keydown', onKey); onClose?.(); } };
@@ -3223,8 +3245,6 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     // A v2 panel built without the dialog's weapon has no Damage die control; use the first die, which every control defaults to.
     return Number.isFinite(chosen) ? chosen : maximizableDamageDice(damageText(combined()).text)[0]?.index ?? 0;
   };
-  const crit = el('input', { type: 'checkbox' });
-  crit.checked = critical;
   const baseProficiency = () => halfProficiency ? Math.ceil(derivedStats(c).proficiency / 2) : derivedStats(c).proficiency;
   const proficiencyExtra = () => (halfProficiency ? baseProficiency() - derivedStats(c).proficiency : proficiencyBonus) + criticalMeleeBonus(c, weapon?.name, crit.checked, weapon?.profile).proficiency
     + selected().reduce((n, s) => n + (s.option.deathrun ? deathrunProficiency(c, c.effects.find(e => s.key === `effect:${e.id}`)?.counter?.value ?? 0) - derivedStats(c).proficiency : s.option.proficiency ?? 0), 0)

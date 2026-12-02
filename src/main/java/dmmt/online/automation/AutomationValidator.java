@@ -35,7 +35,11 @@ final class AutomationValidator {
     /** Tracks that hold an amount rather than marks (Hope and gold): gained, cleared or set, never marked. */
     private static final Set<String> CURRENT_TRACKS = Set.of("hope", "gold");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
-            "damageRules", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement");
+            "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement");
+    /** The context message of a misplaced roll reward bonus (task F4). */
+    private static final String ROLL_REWARD_CONTEXT = "rollReward requires an automatic after-roll rule for the roller (audience self, "
+            + "no claims, section or presentation) whose steps are all rollReward";
+    private static final Set<String> TRAITS = Set.of("Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge");
     private static final Set<String> PASSIVE_STEPS = union(PASSIVE_ONLY, Set.of("grant", "let", "branch", "forEach", "call"));
     private static final Set<String> BEFORE_ROLL_DICE = Set.of("advantage", "disadvantage", "ignoreDisadvantage",
             "advantageDie", "disadvantageDie", "replaceDie");
@@ -294,8 +298,19 @@ final class AutomationValidator {
         Declarations declared = new Declarations();
         Set<String> ids = new HashSet<>();
         List<JsonNode> rules = list(automation, "rules");
+        boolean generatedWeapon = false;
         for (int i = 0; i < rules.size(); i++) {
             JsonNode rule = rules.get(i);
+            // Task F4: a generated weapon is source configuration the sheet reads without running the rule.
+            List<JsonNode> ruleSteps = list(rule, "steps");
+            for (int j = 0; j < ruleSteps.size(); j++) {
+                if (!"generatedWeapon".equals(type(ruleSteps.get(j)))) continue;
+                String at = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
+                if (!"passive".equals(type(rule.get("trigger"))) || present(rule, "condition"))
+                    throw reject(at, "context", "A generated weapon requires an unconditional passive rule");
+                if (generatedWeapon) throw reject(at, "duplicate", "A source grants at most one generated weapon");
+                generatedWeapon = true;
+            }
             String id = text(rule, "id");
             if (ids.contains(id)) throw reject(path + "/rules/" + i + "/id", "duplicate", "Duplicate rule \"" + id + "\"");
             // Task N2: state field edits run as a one-step rule with this ID (surfaces.ts stateFieldEdit).
@@ -464,6 +479,13 @@ final class AutomationValidator {
         texts(rule.get("texts"), path + "/texts");
         if (present(rule, "followUp")) followUp(rule, path, context);
         if (present(rule, "condition")) value(rule.get("condition"), path + "/condition", context, BOOLEAN);
+        // Task F4: roll reward bonuses fold into the roll's one reward claim, so their rule is never run as a trigger.
+        List<JsonNode> ruleSteps = list(rule, "steps");
+        for (int j = 0; j < ruleSteps.size(); j++)
+            if ("rollReward".equals(type(ruleSteps.get(j)))) {
+                if (!SourceAutomation.isRollRewardRule(rule)) throw reject(path + "/steps/" + j, "context", ROLL_REWARD_CONTEXT);
+                break;
+            }
         optionTableAtTopLevel(rule, path);
         steps(list(rule, "steps"), path + "/steps", context, true);
     }
@@ -977,6 +999,9 @@ final class AutomationValidator {
                     if (present(step, "matchingDice") && !step.get("matchingDice").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
                         throw reject(at + "/matchingDice", "value", "matchingDice must be true when present");
                     if (present(step, "linkedDamage")) value(step.get("linkedDamage"), at + "/linkedDamage", context, NUMBER);
+                    if (present(step, "critical") && (!step.get("critical").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE)
+                            || !present(step, "proficiency")))
+                        throw reject(at + "/critical", "value", "critical must be true and requires proficiency");
                     boolean any = false;
                     for (String field : List.of("proficiency", "damageDie", "multiplier", "magic", "maximizeDie", "combo", "matchingDice", "linkedDamage")) any |= present(step, field);
                     if (!any) throw reject(at, "value", "outgoingDamage requires at least one setting");
@@ -1036,6 +1061,21 @@ final class AutomationValidator {
                     if (amount) value(step.get("amount"), at + "/amount", context, NUMBER);
                 }
                 case "weaponProfile" -> dice(step.get("damage"), at + "/damage", context);
+                case "generatedWeapon" -> {
+                    if (!topLevel) throw reject(at, "context", "A generated weapon requires an unconditional passive rule");
+                    JsonNode trait = step.get("trait");
+                    if (trait != null && trait.isObject()) {
+                        String state = text(trait, "state");
+                        ValueType stateType = context.declared().states.get(state);
+                        if (stateType == null) throw reject(at + "/trait/state", "reference", "Undeclared state \"" + state + "\"");
+                        if (!ValueType.STRING.equals(stateType) && !(stateType instanceof ValueType.EnumType values && TRAITS.containsAll(values.values())))
+                            throw reject(at + "/trait/state", "state", "The trait state \"" + state + "\" must be a string state or an enum of trait names");
+                    }
+                    if (present(step, "steps")) steps(list(step, "steps"), at + "/steps", context, false);
+                }
+                case "rollReward" -> {
+                    if (!topLevel) throw reject(at, "context", ROLL_REWARD_CONTEXT);
+                }
                 case "weaponRestriction" -> {
                     if (present(step, "min") && present(step, "max") && step.get("min").doubleValue() > step.get("max").doubleValue())
                         throw reject(at + "/max", "bounds", "Trait maximum must be at least the minimum");

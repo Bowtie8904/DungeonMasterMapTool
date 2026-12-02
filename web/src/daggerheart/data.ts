@@ -320,6 +320,23 @@ export const TRAIT_ACTIONS: Record<TraitName, string> = {
 
 export const TRAIT_ORDER: TraitName[] = ['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge'];
 
+/**
+ * `Weapon.generated` of the active weapon a source grants while no other weapon is active (v1 `unarmedWeapon`, v2
+ * `generatedWeapon`, task F4). The saved value predates F4, when only one feature granted such a weapon; it marks any
+ * source-granted weapon and is kept so saved sheets and older clients read it unchanged.
+ */
+export const SOURCE_WEAPON = 'brawler';
+
+/** Whether a weapon row is a source-granted weapon. */
+export function isSourceWeapon(w: Pick<Weapon, 'generated'>): boolean {
+  return w.generated === SOURCE_WEAPON;
+}
+
+/** The name of the character's active source-granted weapon while it is the only active weapon (its own modifiers apply then). */
+export function activeGeneratedWeapon(c: Pick<CharacterSheet, 'activeWeapons'>): string | undefined {
+  return c.activeWeapons.length === 1 && isSourceWeapon(c.activeWeapons[0]) ? c.activeWeapons[0].name : undefined;
+}
+
 /** The class, domain and subclass of every multiclass advancement taken so far. */
 export function multiclassesOf(c: CharacterSheet): Array<{ className: string; domain: string; subclass: string }> {
   if (c.testingCharacter) return c.testingBuild?.multiclasses ?? [];

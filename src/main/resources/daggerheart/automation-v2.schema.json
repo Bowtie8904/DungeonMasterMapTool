@@ -303,7 +303,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollOutcome", "dualityDice", "editDice", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -326,6 +326,8 @@
         { "if": { "properties": { "type": { "const": "damageRules" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/damageRulesStep" } },
         { "if": { "properties": { "type": { "const": "adjustDamage" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/adjustDamageStep" } },
         { "if": { "properties": { "type": { "const": "weaponProfile" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/weaponProfileStep" } },
+        { "if": { "properties": { "type": { "const": "generatedWeapon" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/generatedWeaponStep" } },
+        { "if": { "properties": { "type": { "const": "rollReward" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/rollRewardStep" } },
         { "if": { "properties": { "type": { "const": "weaponRestriction" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/weaponRestrictionStep" } },
         { "if": { "properties": { "type": { "const": "reloading" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/reloadingStep" } },
         { "if": { "properties": { "type": { "const": "tokenLight" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/tokenLightStep" } },
@@ -476,7 +478,12 @@
       "type": "object", "required": ["type"], "additionalProperties": false, "minProperties": 2,
       "properties": { "type": { "const": "outgoingDamage" }, "proficiency": { "type": "integer", "minimum": 1, "maximum": 100 },
         "damageDie": { "type": "integer", "minimum": 2, "maximum": 1000 }, "multiplier": { "const": 2 }, "magic": { "const": true }, "maximizeDie": { "const": true },
-        "combo": { "const": true }, "matchingDice": { "const": true }, "linkedDamage": { "$ref": "#/$defs/number" } }
+        "combo": { "const": true }, "matchingDice": { "const": true }, "linkedDamage": { "$ref": "#/$defs/number" }, "critical": { "const": true } }
+    },
+    "rollRewardStep": {
+      "type": "object", "required": ["type"], "additionalProperties": false, "minProperties": 2,
+      "properties": { "type": { "const": "rollReward" }, "hope": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "stress": { "type": "integer", "minimum": 1, "maximum": 100 } }
     },
     "experienceRefundStep": {
       "type": "object", "required": ["type", "dice", "diceText", "min"], "additionalProperties": false,
@@ -529,6 +536,17 @@
       "properties": {
         "type": { "const": "weaponProfile" }, "label": { "$ref": "#/$defs/label" }, "trait": { "$ref": "#/$defs/trait" },
         "range": { "$ref": "#/$defs/label" }, "damage": { "$ref": "#/$defs/dice" }, "damageType": { "enum": ["phys", "magic"] }
+      }
+    },
+    "generatedWeaponStep": {
+      "type": "object", "required": ["type", "name", "slot", "range", "damage", "damageType", "hands", "tier", "trait"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "generatedWeapon" }, "name": { "$ref": "#/$defs/label" }, "slot": { "enum": ["Primary", "Secondary"] },
+        "range": { "$ref": "#/$defs/label" },
+        "damage": { "type": "string", "maxLength": 64, "pattern": "^[0-9]{0,3}d[0-9]{1,4}(\\+[0-9]{0,3}d[0-9]{1,4})*([+-][0-9]{1,4})?$" },
+        "damageType": { "enum": ["phys", "magic"] }, "hands": { "enum": [1, 2] }, "tier": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "trait": { "anyOf": [{ "$ref": "#/$defs/trait" }, { "type": "object", "required": ["state"], "additionalProperties": false, "properties": { "state": { "$ref": "#/$defs/id" } } }] },
+        "steps": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/modifyStep" } }
       }
     },
     "weaponRestrictionStep": {

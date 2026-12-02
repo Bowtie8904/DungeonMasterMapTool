@@ -3,7 +3,7 @@ import sharedSchema from '../../../src/main/resources/daggerheart/automation-v2.
 import { templatePlaceholders, validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, isObject, pointer, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
-import { BUILT_IN_TOKEN_CONDITIONS, CURRENT_TRACKS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
+import { BUILT_IN_TOKEN_CONDITIONS, CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
   type Dice, type Effect, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
   type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
 
@@ -92,7 +92,7 @@ interface Context {
 
 const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
-  'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement']);
+  'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement']);
 /** Host-read marker steps (task G3f): the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
 const HOST_MARKERS = ['tokenLight', 'tokenMovement'] as const;
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
@@ -186,6 +186,21 @@ function definitionKind(type: ValueType): DefinitionKind | undefined {
   return typeof inner === 'object' && 'definition' in inner ? inner.definition : undefined;
 }
 
+/**
+ * Task F4: whether a rule is a roll reward bonus: an automatic after-roll rule for the roller's own roll, with no claims, chat
+ * section, label, description, texts or presentation, whose steps are all `rollReward`. Its amounts are added to the roll's one
+ * reward claim (the Hope, and on a critical the Stress, claimed from a successful roll with Hope) when the trigger and condition
+ * match the posted roll; it never runs as a trigger.
+ */
+export function isRollRewardRule(rule: Rule): boolean {
+  const trigger = rule.trigger;
+  return trigger.type === 'roll' && trigger.phase === 'after' && trigger.activation === 'automatic'
+    && (trigger.audience ?? 'self') === 'self' && trigger.repeatable === undefined && trigger.group === undefined
+    && trigger.groupScope === undefined && trigger.section === undefined
+    && rule.label === undefined && rule.description === undefined && rule.texts === undefined && rule.presentation === undefined
+    && rule.steps.length > 0 && rule.steps.every(step => step.type === 'rollReward');
+}
+
 const userInvoked = (trigger: Trigger): boolean => trigger.type === 'action'
   || trigger.type === 'roll' && trigger.activation !== 'automatic'
   || trigger.type === 'event' && trigger.activation !== undefined && trigger.activation !== 'automatic';
@@ -246,7 +261,17 @@ class Validator {
     parameters: Record<string, ValueType> = {}, singleRulePath?: string): Declarations {
     const declared = declarations();
     const ids = new Set<string>();
+    let generatedWeapon = false;
     for (const [i, rule] of automation.rules.entries()) {
+      // Task F4: a generated weapon is source configuration the sheet reads without running the rule.
+      for (const [j, step] of rule.steps.entries()) {
+        if (step.type !== 'generatedWeapon') continue;
+        const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
+        if (rule.trigger.type !== 'passive' || rule.condition !== undefined)
+          reject(at, 'context', 'A generated weapon requires an unconditional passive rule');
+        if (generatedWeapon) reject(at, 'duplicate', 'A source grants at most one generated weapon');
+        generatedWeapon = true;
+      }
       if (ids.has(rule.id)) reject(`${path}/rules/${i}/id`, 'duplicate', `Duplicate rule "${rule.id}"`);
       // Task N2: state field edits run as a one-step rule with this ID (surfaces.ts stateFieldEdit).
       if (rule.id === 'state-field') reject(`${path}/rules/${i}/id`, 'reserved', 'The rule ID "state-field" is reserved for state field edits');
@@ -358,6 +383,10 @@ class Validator {
     this.texts(rule.texts, `${path}/texts`);
     if (rule.followUp !== undefined) this.followUp(rule, path, context);
     if (rule.condition !== undefined) this.value(rule.condition, `${path}/condition`, context, 'boolean');
+    // Task F4: roll reward bonuses fold into the roll's one reward claim, so their rule is never run as a trigger.
+    const reward = rule.steps.findIndex(step => step.type === 'rollReward');
+    if (reward >= 0 && !isRollRewardRule(rule))
+      reject(`${path}/steps/${reward}`, 'context', 'rollReward requires an automatic after-roll rule for the roller (audience self, no claims, section or presentation) whose steps are all rollReward');
     optionTableAtTopLevel(rule, path);
     this.steps(rule.steps, `${path}/steps`, context, true);
   }
@@ -784,6 +813,8 @@ class Validator {
           if (step.combo !== undefined && step.combo !== true) reject(`${at}/combo`, 'value', 'combo must be true when present');
           if (step.matchingDice !== undefined && step.matchingDice !== true) reject(`${at}/matchingDice`, 'value', 'matchingDice must be true when present');
           if (step.linkedDamage !== undefined) this.value(step.linkedDamage, `${at}/linkedDamage`, context, 'number');
+          if (step.critical !== undefined && (step.critical !== true || step.proficiency === undefined))
+            reject(`${at}/critical`, 'value', 'critical must be true and requires proficiency');
           if (step.proficiency === undefined && step.damageDie === undefined && step.multiplier === undefined && step.magic === undefined
               && step.maximizeDie === undefined && step.combo === undefined && step.matchingDice === undefined && step.linkedDamage === undefined)
             reject(at, 'value', 'outgoingDamage requires at least one setting');
@@ -846,6 +877,19 @@ class Validator {
           if (step.amount !== undefined) this.value(step.amount, `${at}/amount`, context, 'number');
           break;
         case 'weaponProfile': this.dice(step.damage, `${at}/damage`, context); break;
+        case 'generatedWeapon':
+          if (!topLevel) reject(at, 'context', 'A generated weapon requires an unconditional passive rule');
+          if (typeof step.trait === 'object') {
+            const type = context.declared.states.get(step.trait.state);
+            if (!type) reject(`${at}/trait/state`, 'reference', `Undeclared state "${step.trait.state}"`);
+            if (type !== 'string' && (typeof type !== 'object' || !('enum' in type) || !type.enum.every(value => (TRAITS as readonly string[]).includes(value))))
+              reject(`${at}/trait/state`, 'state', `The trait state "${step.trait.state}" must be a string state or an enum of trait names`);
+          }
+          if (step.steps) this.steps(step.steps, `${at}/steps`, context);
+          break;
+        case 'rollReward':
+          if (!topLevel) reject(at, 'context', 'rollReward requires an automatic after-roll rule for the roller (audience self, no claims, section or presentation) whose steps are all rollReward');
+          break;
         case 'weaponRestriction':
           if (step.min !== undefined && step.max !== undefined && step.min > step.max)
             reject(`${at}/max`, 'bounds', 'Trait maximum must be at least the minimum');

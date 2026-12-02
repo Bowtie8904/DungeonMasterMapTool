@@ -12,6 +12,7 @@ import type { JsonValue, RollContextData, RollData } from './evaluate';
 import { CANCELLED, collectPassive, isPassiveRollModifier, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
+import { isRollRewardRule } from './validate';
 
 type ResourceStep = Extract<Step, { type: 'resource' }>;
 type CounterStep = Extract<Step, { type: 'counter' }>;
@@ -674,6 +675,30 @@ export async function rollOptionViews(ctx: RuntimeContext, sources: readonly Run
   return rollViews(ctx, sources, 'before', roll, meta, labels, initial);
 }
 
+/** Task F4: the roll reward bonuses that apply to a finished roll, and the rules that grant them (named in the reward claim). */
+export interface RollRewardBonus { hope: number; stress: number; rules: { source: string; rule: string }[] }
+
+/**
+ * The roll reward bonus rules (`isRollRewardRule`) of `sources` whose trigger matches the roll and whose condition holds, in sheet
+ * order, with their summed amounts. A condition that cannot be evaluated is thrown as an error naming the source.
+ */
+export function rollRewardBonus(ctx: RuntimeContext, sources: readonly RuntimeSource[], roll: RollData, meta: RollMeta): RollRewardBonus {
+  const bonus: RollRewardBonus = { hope: 0, stress: 0, rules: [] };
+  for (const source of sources)
+    for (const rule of source.automation.rules) {
+      if (!isRollRewardRule(rule) || !rollMatches(rule.trigger, roll, meta, ctx.actor, source.key)) continue;
+      const condition = ruleCondition(ctx, source, rule, { roll });
+      if (!condition.ok) throw new Error(`${source.name}: ${condition.diagnostic.message}`);
+      if (!condition.value) continue;
+      for (const step of rule.steps) if (step.type === 'rollReward') {
+        bonus.hope += step.hope ?? 0;
+        bonus.stress += step.stress ?? 0;
+      }
+      bonus.rules.push({ source: source.key, rule: rule.id });
+    }
+  return bonus;
+}
+
 /** After-roll trigger buttons for a finished roll. */
 export async function rollTriggerViews(ctx: RuntimeContext, sources: readonly RuntimeSource[], roll: RollData,
   meta: RollMeta, labels: (source: RuntimeSource) => SurfaceLabels): Promise<RollRuleView[]> {
@@ -690,6 +715,8 @@ async function rollViews(ctx: RuntimeContext, sources: readonly RuntimeSource[],
       if (trigger.type !== 'roll' || trigger.phase !== phase) continue;
       // Passive roll modifiers fold into the roll's bonus like v1 roll modifiers (task O2); they are not option rows.
       if (phase === 'before' && isPassiveRollModifier(rule)) continue;
+      // Roll reward bonuses fold into the roll's reward claim (task F4, `rollRewardBonus`); they are not triggers.
+      if (phase === 'after' && isRollRewardRule(rule)) continue;
       const hidden = !!rule.presentation?.hidden;
       if (hidden && (phase === 'before' ? trigger.activation === 'optional' : trigger.activation !== 'automatic')) continue;
       if (!rollMatches(trigger, roll, meta, ctx.actor, source.key)) continue;
@@ -1034,6 +1061,8 @@ export interface OutgoingDamageSetting {
   combo?: boolean;
   /** The option doubles matching damage dice: a damage roll carries `damageRules.matchingDice`. */
   matchingDice?: boolean;
+  /** `proficiency` applies only while the damage roll is a critical hit (task F4); the roll owner filters it. */
+  critical?: boolean;
   /** Index of the damage die the roll dialog's control selected (set by the roll owner, not by the rule). */
   maximize?: number;
 }
@@ -1046,7 +1075,8 @@ export function outgoingDamageSettings(rule: Rule, label: string): OutgoingDamag
   return step && { label, ...step.proficiency !== undefined && { proficiency: step.proficiency },
     ...step.damageDie !== undefined && { damageDie: step.damageDie }, ...step.multiplier !== undefined && { multiplier: step.multiplier },
     ...step.magic !== undefined && { magic: step.magic }, ...step.maximizeDie !== undefined && { maximizeDie: step.maximizeDie },
-    ...step.combo !== undefined && { combo: step.combo }, ...step.matchingDice !== undefined && { matchingDice: step.matchingDice } };
+    ...step.combo !== undefined && { combo: step.combo }, ...step.matchingDice !== undefined && { matchingDice: step.matchingDice },
+    ...step.critical !== undefined && { critical: step.critical } };
 }
 
 const cannotApply = (label: string, what: string) =>

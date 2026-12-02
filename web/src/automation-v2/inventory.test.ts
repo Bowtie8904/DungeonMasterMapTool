@@ -200,12 +200,12 @@ describe('v1 inventory vocabulary', () => {
       expect(everyMapping.filter(([, mapping]) => mapping.owner === finished).map(([key]) => key), finished).toEqual([]);
   });
 
-  it('leaves no field owned by D2, and F keeps its F3 rows once F2 and F3 converted theirs', () => {
+  it('leaves no field owned by D2 or F once F2, F3 and F4 converted theirs', () => {
     expect(everyMapping.filter(([, mapping]) => mapping.owner === 'D').map(([key]) => key)).toEqual([]);
-    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F').map(([key]) => key).sort()).toEqual([
-      'Automation.criticalMelee', 'Automation.unarmedWeapon']);
+    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F').map(([key]) => key)).toEqual([]);
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'F').map(([key]) => key).sort()).toEqual([
-      'ActionDef.refocus', 'ActionDef.shiftStance', 'Automation.stances', 'EffectDef.damageTypeChoice', 'EffectDef.stance']);
+      'ActionDef.refocus', 'ActionDef.shiftStance', 'Automation.criticalMelee', 'Automation.stances', 'Automation.unarmedWeapon',
+      'EffectDef.damageTypeChoice', 'EffectDef.stance']);
     expect(everyMapping.find(([key]) => key === 'RollOption.table')?.[1]).toMatchObject({ converts: true, owner: 'A2' });
   });
 

@@ -3,6 +3,7 @@ import type { CharacterSheet } from './data';
 import { activeFeatures, activeWeapons } from './engine';
 import { companionWeapon } from './companion';
 import { activeCards } from './copycat';
+import { grantsWeapon } from './generated-weapon';
 
 /** Resolve action keys, including individual grimoire spells, without copying automation. */
 export function rollSourceFor(c: CharacterSheet, key: string): RollSource | undefined {
@@ -30,7 +31,7 @@ export function rollSourceFor(c: CharacterSheet, key: string): RollSource | unde
     }
   }
   for (const w of [...activeWeapons(c), ...c.carriedWeapons]) {
-    const grantedBy = w.generated ? c.features.find(f => f.automation?.unarmedWeapon?.name === w.name) : undefined;
+    const grantedBy = w.generated ? c.features.find(f => grantsWeapon(f.automation, w.name)) : undefined;
     if (key === `weapon:${w.name}`) return {
       name: w.name, text: w.feature ? `${w.feature.name}\n\n${w.feature.text}` : grantedBy ? `${grantedBy.name}\n\n${grantedBy.text}` : '',
       source: `${w.trait} - ${w.range} - ${w.damage} ${w.damageType}`,

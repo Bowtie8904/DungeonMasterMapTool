@@ -253,7 +253,14 @@ export type Step =
   | { type: 'rollTrait'; trait: Value }
   | { type: 'rollModifier'; value?: NumberValue; dice?: Dice }
   | { type: 'outgoingDamage'; proficiency?: number; damageDie?: number; multiplier?: 2; magic?: boolean; maximizeDie?: boolean;
-      combo?: true; matchingDice?: true; linkedDamage?: NumberValue }
+      combo?: true; matchingDice?: true; linkedDamage?: NumberValue;
+      /** Task F4: `proficiency` applies only to a critical damage roll (the damage dialog's critical hit is set). */
+      critical?: true }
+  /**
+   * Task F4: a bonus on the claimed roll reward (the Hope, and on a critical the Stress, the player claims from a successful roll
+   * with Hope). Only in a roll-reward rule (`isRollRewardRule`): it is folded into the roll's one reward claim, never run as a trigger.
+   */
+  | { type: 'rollReward'; hope?: number; stress?: number }
   | { type: 'rollOutcome'; outcome: 'hope' | 'fear' }
   /**
    * Before a roll: advantage and Duality die settings. After a roll, the host applies `swap`, `bonus`, `reroll` and `extraDie` (task
@@ -270,6 +277,13 @@ export type Step =
       typeChoice?: boolean; label?: string }
   | { type: 'adjustDamage'; operation: typeof DAMAGE_ADJUSTMENTS[number]; amount?: NumberValue }
   | { type: 'weaponProfile'; label: string; trait: Trait; range: string; damage: Dice; damageType?: 'phys' | 'magic' }
+  /**
+   * Task F4: the source grants this active weapon while the character has no other active weapon (the first such source in sheet
+   * order). `damage` is weapon damage text (`d8+d6`: every die scales with Proficiency). `trait` is a fixed trait or a declared
+   * trait-enum state of the source holding the player's choice. `steps` (only `modify`) apply while the weapon is active.
+   */
+  | { type: 'generatedWeapon'; name: string; slot: 'Primary' | 'Secondary'; range: string; damage: string;
+      damageType: 'phys' | 'magic'; hands: 1 | 2; tier: number; trait: Trait | { state: string }; steps?: Step[] }
   | { type: 'weaponRestriction'; trait: Trait; min?: number; max?: number }
   | { type: 'reloading'; dice: Dice; fail: number }
   | { type: 'tokenLight'; preset: 'torch'; rangeTiles?: number; color?: string; brightness?: number; flicker?: number;

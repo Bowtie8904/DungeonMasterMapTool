@@ -16,8 +16,8 @@ import { rollEventContext, rollEventData, rollKind } from '../automation-v2/roll
 import { CANCELLED, collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type Operation,
   type PartyMember, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, isPostedRollChange, needsCommit, passiveDamagePools, passiveDamageTypeChoice, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
-  outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, ruleChatButtonText, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, stateFieldEdit, type StateFieldView, sourceView,
-  walkSteps, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
+  outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, ruleChatButtonText, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, STATE_FIELD_RULE, stateFieldEdit, type StateFieldView, sourceView,
+  rollRewardBonus, type RollRewardBonus, walkSteps, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun, type V2Report } from '../automation-v2/surfaces';
 import type { Automation, Rule, Step } from '../automation-v2/schema';
 import { NESTED_OPTION_TABLE } from '../automation-v2/validate';
@@ -224,6 +224,26 @@ export async function v2AdjustResource(c: CharacterSheet, opts: V2SheetOptions, 
   if (typeof run === 'string') { await noticeDialog(run, source.name); return false; }
   const request: V2CommitRequest = { actor: context(c, opts, sources).actor, sources, label: run.label, runs: [run], reports: [] };
   return !needsCommit(request) || await (opts.commit ?? unavailableCommit)(request);
+}
+
+/**
+ * Sets a declared state of the v2 source whose automation is `automation`, like a sheet field (task F4: the trait choice of a
+ * source-granted weapon): one silent `setState` run through the commit path, as a state field edit commits. Resolves undefined once
+ * applied, else the message to show.
+ */
+export async function v2SetState(c: CharacterSheet, opts: V2SheetOptions, automation: object, state: string, value: string): Promise<string | undefined> {
+  if (opts.readOnly?.()) return undefined;
+  const all = sheetSources(c).sources;
+  const current = all.find(item => item.automation === automation);
+  if (!current) return 'This source changed. Try again.';
+  const rule: Rule = { id: STATE_FIELD_RULE, label: current.name, trigger: { type: 'action', visibility: 'chat' }, presentation: { noReport: true },
+    steps: [{ type: 'setState', state, value }] };
+  const source = { ...current, automation: { ...current.automation, rules: [...current.automation.rules.filter(item => item.id !== STATE_FIELD_RULE), rule] } };
+  const sources = all.map(item => item.key === current.key ? source : item);
+  const outcome = await runAndCommit(context(c, opts, sources), sources, source, rule, sourceLabels(c, current),
+    opts.commit ?? unavailableCommit, { reports: () => [] });
+  // A commit that applied nothing (notApplied) was already explained by the commit callback.
+  return outcome.status === 'failed' || outcome.status === 'blocked' || outcome.status === 'skipped' ? outcome.message : undefined;
 }
 
 export interface V2Row {
@@ -1396,6 +1416,16 @@ async function triggerViews(c: CharacterSheet, opts: V2SheetOptions, posted: Pos
   const views = await rollTriggerViews(context(c, opts, sources), sources, posted.roll, posted.meta, source => sourceLabels(c, source));
   // A trigger this sheet is still running keeps its control (its claims are taken locally at the click).
   return views.filter(view => !isClaimed(opts, posted, view) || running.has(claimKey(posted, view)));
+}
+
+/**
+ * Task F4: the v2 roll reward bonuses of this sheet that apply to its own posted roll (`rollRewardBonus`). The roll reward claim
+ * adds their amounts and names their rules, so the roll keeps one claim.
+ */
+export function v2RollRewardBonus(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll): RollRewardBonus {
+  const sources = sheetSources(c).sources;
+  if (!sources.length) return { hope: 0, stress: 0, rules: [] };
+  return rollRewardBonus(context(c, opts, sources), sources, posted.roll, posted.meta);
 }
 
 /**
