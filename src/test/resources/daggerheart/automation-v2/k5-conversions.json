@@ -10,6 +10,9 @@
           },
           "edge": "enter"
         },
+        "condition": {
+          "expr": "!hasEffect(\"Beacon of Despair\")"
+        },
         "steps": [
           {
             "type": "applyEffect",
@@ -53,6 +56,9 @@
             "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max"
           },
           "edge": "enter"
+        },
+        "condition": {
+          "expr": "!hasEffect(\"Reinforced\")"
         },
         "steps": [
           {

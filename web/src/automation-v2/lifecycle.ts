@@ -300,8 +300,27 @@ export function withCurrentDefinitions(previous: CharacterSheet, current: Charac
     if (automation === undefined) delete row.automation;
     else row.automation = automation;
   };
+  // Task K5: a row the stored sheet holds without an `instanceId` (only the browser assigns them) is the same source as the
+  // current row with an ID of the same catalog ID (or name), so it takes that ID and its definition and its state is read
+  // rather than lost: otherwise the first save after an upgrade reads the source as absent before and every `enter` fires.
+  const unmatched = new Map<string, Record<string, unknown>[]>();
+  const identity = (row: Record<string, unknown>) => String((row.catalog as { id?: unknown } | undefined)?.id ?? row.name ?? '');
+  const previousIds = new Set<string>();
+  for (const field of ROW_FIELDS) for (const row of rowsOf(copy, field)) if (typeof row.instanceId === 'string') previousIds.add(row.instanceId);
   for (const field of ROW_FIELDS)
-    for (const row of rowsOf(copy, field)) if (typeof row.instanceId === 'string' && rows.has(row.instanceId)) replace(row, rows.get(row.instanceId));
+    for (const row of rowsOf(current, field))
+      if (typeof row.instanceId === 'string' && !previousIds.has(row.instanceId)) {
+        const key = identity(row);
+        unmatched.set(key, [...unmatched.get(key) ?? [], row]);
+      }
+  for (const field of ROW_FIELDS)
+    for (const row of rowsOf(copy, field)) {
+      if (typeof row.instanceId === 'string') { if (rows.has(row.instanceId)) replace(row, rows.get(row.instanceId)); continue; }
+      const match = unmatched.get(identity(row))?.shift();
+      if (!match) continue;
+      row.instanceId = match.instanceId;
+      replace(row, match.automation);
+    }
   for (const effect of copy.effects ?? []) if (effects.has(effect.id)) replace(effect as unknown as Record<string, unknown>, effects.get(effect.id));
   return copy;
 }

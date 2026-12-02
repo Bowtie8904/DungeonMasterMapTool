@@ -1092,7 +1092,8 @@ class SourceConverter {
    * - FullHeld (Reinforced): the same while every Armor Slot is marked.
    * - Full (Last Bastion): applied when the track becomes full (unless an effect of that name is held, so ending it early while
    *   full does not recreate it) and removed when the armor stops being the equipped armor.
-   * Each condition includes `equipped("armor", source.id)`, so equipping a full armor enters and unequipping exits.
+   * Each condition includes `equipped("armor", source.id)`, so equipping a full armor enters and unequipping exits. Every enter
+   * rule applies only unless an effect of that name is held, so an effect v1 added before the entry became v2 is never doubled.
    */
   private armorStateEffect(key: 'armorHalfEffect' | 'armorFullHeldEffect' | 'armorFullEffect', value: unknown, path: string): Rule[] {
     if (this.category !== 'armor') reject(path, 'v1-ambiguous', `v1 applies ${key} only from the equipped armor; remove it`);
@@ -1102,7 +1103,7 @@ class SourceConverter {
     const when = () => formula(`equipped("armor", source.id) && actor.tracks.armor.max > 0 && ${marked}`);
     const id = key === 'armorHalfEffect' ? 'armor-half' : key === 'armorFullHeldEffect' ? 'armor-full-held' : 'armor-full';
     const apply: Rule = { id: `${id}-enter`, trigger: { type: 'watch', condition: when(), edge: 'enter' },
-      ...key === 'armorFullEffect' && { condition: formula(`!hasEffect(${JSON.stringify(effect.key)})`) },
+      condition: formula(`!hasEffect(${JSON.stringify(effect.key)})`),
       steps: [{ type: 'applyEffect', effect }] };
     const gone = key === 'armorFullEffect' ? formula('equipped("armor", source.id)') : when();
     const remove: Rule = { id: `${id}-exit`, trigger: { type: 'watch', condition: gone, edge: 'exit' },

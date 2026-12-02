@@ -806,7 +806,12 @@ Blockers (v1 stays): `zeroHopeClearArmor` needs the clear to run on the host for
 sheet), but a host-applied watch rule admits only literal `applyEffect`/`removeEffect`, and a browser-run one would miss host-made
 Hope changes. Proposed extension: admit a literal `change` step (a core track, no `target`, literal `clear`/`gain` amount, clamped
 as the G1 batch does) in a host-applied watch rule, applied by `EffectLifecycle.watch`; then Last Light Engine is a watch rule
-on `actor.tracks.hope.current == 0` (`enter`, gated on `equipped("armor", source.id)`). `overflowHope` is a hook on every Armor
+on `actor.tracks.hope.current == 0` (`enter`). v1 clears only when the same armor was equipped in the previous stored sheet
+(`sameArmor`) and its Hope was above 0, so the rule must not fire on a first save, on a new sheet or when the armor was just
+equipped: the producer needs the previous state of the watched condition's source to be known (the source held and runnable
+before), not read as false, which `withCurrentDefinitions` now guarantees for rows saved without an `instanceId`, and the
+condition must read both the armor and Hope (`equipped("armor", source.id)` and `actor.tracks.hope.current == 0` crossing
+together, with the armor already equipped before the change). `overflowHope` is a hook on every Armor
 clear (a `change clear` of the Armor track, rest repair, damage rewards on the browser and the host) that needs the *requested*
 amount, which no sheet state or event carries. Proposed extension: an `armor.cleared` event (`event.armor.requested`,
 `event.armor.cleared`) emitted by each of those paths for the actor, with the equipped armor's rule `condition:

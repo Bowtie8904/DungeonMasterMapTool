@@ -8,7 +8,7 @@ import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import type { Automation as V1Automation } from '../daggerheart/engine';
 import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
-import { isHostWatch, watchRuns } from './lifecycle';
+import { isHostWatch, watchRuns, withCurrentDefinitions } from './lifecycle';
 import type { Automation } from './schema';
 
 type Entry = { id: string; name: string; feature?: { name: string }; automation?: V1Automation };
@@ -35,6 +35,7 @@ describe('K5 reactive armor effects -> host-applied watch rules', () => {
     const when = { expr: `equipped("armor", source.id) && ${HALF}` };
     expect(rules[0].trigger).toEqual({ type: 'watch', condition: when, edge: 'enter' });
     expect(rules[1].trigger).toEqual({ type: 'watch', condition: when, edge: 'exit' });
+    expect(rules[0].condition).toEqual({ expr: '!hasEffect("Beacon of Despair")' });
     expect(rules[0].steps).toMatchObject([{ type: 'applyEffect', effect: { name: 'Beacon of Despair', stacking: 'stack' } }]);
     expect(rules[1].steps).toEqual([{ type: 'removeEffect', key: 'Beacon of Despair', fromSource: true }]);
     expect(rules.every(isHostWatch)).toBe(true);
@@ -77,6 +78,21 @@ describe('K5 reactive armor effects -> host-applied watch rules', () => {
       full.armorTrack.on = full.armorTrack.slots;
       expect(watchRuns(c, full).runs, feature).toEqual([]);
     }
+  });
+
+  it('reads a stored row without an instanceId as the same source as the current row (no enter on the first save after an upgrade)', () => {
+    const automation = v2(entry('Reinforced').automation);
+    const base = mockCharacter();
+    const previous = structuredClone(base);
+    previous.activeArmor = { ...base.activeArmor!, name: 'Irontree', catalog: { id: 'irontree', category: 'armor' } as never, automation: { modifiers: [] } as never };
+    delete (previous.activeArmor as { instanceId?: string }).instanceId;
+    const current = structuredClone(previous);
+    current.activeArmor = { ...current.activeArmor!, instanceId: 'armor-9', automation: automation as never };
+    const merged = withCurrentDefinitions(previous, current);
+    expect(merged.activeArmor).toMatchObject({ instanceId: 'armor-9', automation });
+    // A row that only the previous sheet holds, or a different one, is not matched.
+    current.activeArmor = { ...current.activeArmor!, name: 'Other', catalog: { id: 'other', category: 'armor' } as never };
+    expect((withCurrentDefinitions(previous, current).activeArmor as { instanceId?: string }).instanceId).toBeUndefined();
   });
 
   it('leaves the Last Bastion entry held by its effect mitigation (task L)', () => {
