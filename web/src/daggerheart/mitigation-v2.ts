@@ -4,10 +4,13 @@
 // mitigation (L1)" in docs/AUTOMATION_V2_SCHEMA.md.
 
 import type { CharacterSheet } from './data';
-import type { MitigationOption, MitigationWhen } from './damage';
-import { noUsesLeftText } from './engine';
+import type { CountedRoll, MitigationOption, MitigationWhen } from './damage';
+import { noUsesLeftText, syncEffectDependencies, type DiceRoll } from './engine';
+import { formatText } from './texts';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { counterUses, poolDeclarations, ruleCondition, ruleValue, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
+import { counterUses, plainRoll, poolDeclarations, ruleBindings, ruleCondition, ruleReport, ruleValue, type RuntimeContext,
+  type RuntimeSource } from '../automation-v2/runtime';
+import type { RuntimeValue } from '../automation-v2/evaluate';
 import type { Automation, NumberValue, ResourceRef, Rule, Step } from '../automation-v2/schema';
 
 /** The core tracks a v1 mitigation cost names directly; every other key is a character pool. */
@@ -96,6 +99,19 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent):
     seen.add(what);
   };
   rule.steps.forEach((step, index) => {
+    const unreadable = consequenceProblem(step);
+    if (unreadable) throw new Error(`${option.label}: ${unreadable}`);
+    if (step.type === 'damageDice') {
+      once('damageDice');
+      // Task L2a: v1 `roll`. The resolution rolls the dice at its stage (computeDamage `hits`); the count is read there with the
+      // HP that stage counts as `event.damage.markedHp` (v1 `count: "hp"`).
+      const count = (markedHp: number) => number(scope, v2, step.dice.count, index, 'dice/count', { ...damage, markedHp });
+      count(damage.markedHp);
+      const roll: CountedRoll = { sides: number(scope, v2, step.dice.sides, index, 'dice/sides', damage), countAt: count,
+        ...step.success !== undefined && { success: step.success }, ...step.each !== undefined && { each: step.each } };
+      option.roll = roll;
+      return;
+    }
     if (step.type === 'damageGate') {
       once(`the ${step.gate} gate`);
       switch (step.gate) {
@@ -135,6 +151,149 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent):
   if (Object.keys(when).length) option.when = when;
   return option;
 }
+
+/** The step types the damage resolution reads (L1's declarations and L2a's dice), before the consequences below. */
+const DECLARATIONS = new Set<Step['type']>(['use', 'require', 'spend', 'damageGate', 'adjustDamage', 'damageDice']);
+
+/**
+ * Task L2a: why the damage resolution cannot read a step of a `damage.before` rule, or undefined. Besides the declarations, it
+ * applies these consequences after the damage, in step order: `applyEffect` and `removeEffect` on the damaged character,
+ * `change` gaining a pool, `roll` and `report`. Any other step, or one of these with a target, is listed as the option's
+ * problem instead of being skipped.
+ */
+function consequenceProblem(step: Step): string | undefined {
+  if (DECLARATIONS.has(step.type)) {
+    if (step.type === 'damageDice' && step.dice.bonus !== undefined) return 'the damage resolution cannot add a bonus to mitigation dice';
+    return undefined;
+  }
+  switch (step.type) {
+    case 'applyEffect': return step.target === undefined ? undefined : 'the damage resolution applies effects only to the damaged character';
+    case 'removeEffect': return step.target === undefined ? undefined : 'the damage resolution removes effects only from the damaged character';
+    case 'change': return step.operation === 'gain' && 'resource' in step.resource ? undefined
+      : 'the damage resolution can only gain a character pool the source declares';
+    case 'roll': case 'report': return undefined;
+    default: return `the damage resolution cannot apply a ${step.type} step`;
+  }
+}
+
+/** The steps the damage resolution applies after the damage (see `consequenceProblem`). */
+export function hasV2Consequences(v2: V2Mitigation): boolean {
+  return !!v2.rule?.steps.some(step => !DECLARATIONS.has(step.type));
+}
+
+/** What a mitigation's consequences see as the damage (`event.damage`) once it is resolved. */
+export interface AppliedDamage { amount: number; severity: number; markedHp: number; type: DamageEvent['type'];
+  /** The faces the resolution counted for the option's `damageDice`, if it rolled them. */
+  faces?: readonly number[] }
+
+/**
+ * Task L2a: applies the consequence steps of an applied v2 mitigation to the sheet after the damage, in step order, and returns the
+ * report lines (v1 applied `effect`, `storeRoll`, `storeDamage`, `endEffect` and `followUp` at the same point of `applyDamage`).
+ * `event.damage` is the resolved damage: `amount` the damage entered, `severity` the final severity (0 when negated), `markedHp` the
+ * HP the damage marks before replacements (v1 `@hp`). A `damageDice` step's `as` is the dice the resolution counted; a `roll` step
+ * rolls with the dialog's dice. Throws an `Error` naming the problem when a value cannot be evaluated; `damage.ts` checks that on
+ * a copy of the sheet before it applies anything.
+ */
+export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage: AppliedDamage, roll: DiceRoll): string[] {
+  const rule = v2.rule!;
+  const lines: string[] = [];
+  const results: Record<string, RuntimeValue> = {};
+  let scope: V2Scope | undefined;
+  let source = v2.source!;
+  // Each step reads the sheet as the earlier steps left it (a report of a pool after the pool was gained).
+  const current = () => {
+    if (!scope) {
+      scope = v2Scope(c);
+      source = scope.sources.find(item => item.key === v2.source!.key) ?? v2.source!;
+    }
+    return scope;
+  };
+  const changed = () => { scope = undefined; };
+  const event = { damage: { amount: damage.amount, severity: damage.severity, markedHp: damage.markedHp, type: damage.type } };
+  const at = (index: number) => `${pointer(v2)}/steps/${index}`;
+  const problem = (result: { ok: false; diagnostic: { message: string } }) => new Error(`${rule.label ?? rule.id}: ${result.diagnostic.message}`);
+  let rolls = 0;
+  rule.steps.forEach((step, index) => {
+    switch (step.type) {
+      case 'damageDice':
+        if (step.as !== undefined) results[step.as] = plainRoll(`mitigation-${++rolls}`, damage.faces ?? [],
+          number(current(), { source, rule }, step.dice.sides, index, 'dice/sides', event.damage), source.name);
+        return;
+      case 'applyEffect': {
+        const { bindings: values, duration, ...definition } = structuredClone(step.effect);
+        let params: Record<string, unknown> = {};
+        if (values !== undefined) {
+          const result = ruleBindings(current().ctx, source, rule, values, `${at(index)}/effect/bindings`, event, results);
+          if (!result.ok) throw problem(result);
+          params = result.value;
+          if (definition.text !== undefined)
+            definition.text = formatText(definition.text, Object.fromEntries(Object.entries(params).map(([key, value]) => [key, String(value)])));
+        }
+        const replaced = (effect: CharacterSheet['effects'][number]) => {
+          if (isProtected(effect)) return false;
+          if (step.effect.group !== undefined && effect.group === step.effect.group) return true;
+          if (step.effect.stacking === 'stack' || effectKey(effect) !== step.effect.key) return false;
+          return step.effect.stacking === 'replaceKey' || effect.sourceKey === source.key;
+        };
+        c.effects = c.effects.filter(effect => !replaced(effect));
+        // The instance the host's batch stores for an applied effect (AutomationBatch.apply), without an applying actor ID, as
+        // v1 stores a locally added effect.
+        c.effects.push({ ...definition, id: globalThis.crypto.randomUUID(), until: duration, source: source.name, sourceKey: source.key,
+          params } as unknown as CharacterSheet['effects'][number]);
+        syncEffectDependencies(c);
+        changed();
+        return;
+      }
+      case 'removeEffect':
+        c.effects = c.effects.filter(effect => isProtected(effect) || effectKey(effect) !== step.key
+          || step.fromSource && effect.sourceKey !== source.key);
+        changed();
+        return;
+      case 'change': {
+        // v1 `storeDamage` added to a character pool without a maximum; a source-local resource or one with a maximum is not read.
+        const id = (step.resource as { resource: string }).resource;
+        const declared = source.automation.rules.flatMap(r => r.trigger.type === 'passive' ? r.steps : [])
+          .find(item => item.type === 'resource' && item.id === id);
+        if (declared?.type !== 'resource' || declared.pool === undefined || declared.max !== undefined)
+          throw new Error(`${rule.label ?? rule.id}: the damage resolution can only gain a character pool the source declares without a maximum`);
+        const key = resourceKey(source, step.resource);
+        if (step.amount === 'all') throw new Error(`${rule.label ?? rule.id}: a pool gains a number, not "all"`);
+        const amount = number(current(), { source, rule }, step.amount, index, 'amount', event.damage);
+        if (amount < 0 || !Number.isInteger(amount)) throw new Error(`${rule.label ?? rule.id}: a pool gains a whole number that is not negative`);
+        c.resources = { ...c.resources, [key]: (c.resources?.[key] ?? 0) + amount };
+        changed();
+        return;
+      }
+      case 'roll': {
+        const count = number(current(), { source, rule }, step.dice.count, index, 'dice/count', event.damage);
+        const sides = number(current(), { source, rule }, step.dice.sides, index, 'dice/sides', event.damage);
+        const bonus = step.dice.bonus === undefined ? 0 : number(current(), { source, rule }, step.dice.bonus, index, 'dice/bonus', event.damage);
+        if (!Number.isInteger(count) || count < 0 || count > 1000 || !Number.isInteger(sides) || sides < 2 || sides > 1000)
+          throw new Error(`${rule.label ?? rule.id}: a roll needs 0-1000 dice of 2-1000 sides`);
+        const faces = Array.from({ length: count }, () => roll(`1d${sides}`));
+        results[step.as] = plainRoll(`mitigation-${++rolls}`, faces, sides, source.name, 'plain', 'dice', bonus);
+        return;
+      }
+      case 'report': {
+        const result = ruleReport(current().ctx, source, rule, step, at(index), event, results);
+        if (!result.ok) throw problem(result);
+        lines.push(result.value);
+        return;
+      }
+      default:
+        return;
+    }
+  });
+  return lines;
+}
+
+const effectKey = (effect: CharacterSheet['effects'][number]) => {
+  const key = (effect as { key?: unknown }).key;
+  return typeof key === 'string' && key ? key : effect.name;
+};
+
+/** Never replaced or removed by a rule, as in the runtime's effect snapshot (dispatch.ts): DM-managed or permanent. */
+const isProtected = (effect: CharacterSheet['effects'][number]) => !!effect.dmManaged || (effect.until as string | undefined) === 'permanent';
 
 /**
  * The option's costs against `damage` (whose `markedHp` is the HP the damage marks before replacements, v1's `@hp`): `cost` from

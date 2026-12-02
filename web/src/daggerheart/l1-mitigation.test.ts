@@ -65,6 +65,9 @@ function catalogSources(): { name: string; category: Category; automation: Autom
     for (const entry of JSON.parse(v1CatalogText(category)).entries as Holder[])
       for (const { name, automation } of [entry, ...entry.features ?? []]) {
         if (!automation?.mitigation && !automation?.conditionalMitigation) continue;
+        // Options with L2a's fields (required effects, dice, consequences) are compared by l2a-mitigation.test.ts.
+        if ([...automation.mitigation ?? [], ...automation.conditionalMitigation ?? []].some(option => ['roll', 'storeRoll', 'storeDamage',
+          'effect', 'endEffect', 'requiresEffect', 'excludesEffect', 'followUp'].some(field => Object.hasOwn(option, field)))) continue;
         try { convert(automation, category); } catch (error) {
           if (error instanceof CatalogValidationError) continue;
           throw error;
@@ -215,10 +218,10 @@ describe('L1 mitigation framework: v2 damage.before rules resolve like their v1 
     };
     expect(fail({ mitigation: [{ id: 'a', label: 'A', halve: true }, { id: 'a', label: 'B', negate: true }] }))
       .toMatchObject({ code: 'v1-ambiguous', path: '/automation/mitigation/1/id' });
-    expect(fail({ mitigation: [{ id: 'a', label: 'A', effect: { name: 'X', kind: 'buff' } }] }))
-      .toMatchObject({ code: 'v1-unsupported', path: '/automation/mitigation/0/effect' });
+    expect(fail({ mitigation: [{ id: 'a', label: 'A', gainHope: 1 }] }))
+      .toMatchObject({ code: 'v1-unsupported', path: '/automation/mitigation/0/gainHope' });
     expect(fail({ attach: { to: 'armor', automation: { mitigation: [{ id: 'a', label: 'A', halve: true }] } } }))
-      .toMatchObject({ code: 'v1-ambiguous', path: '/automation/attach/automation/mitigation' });
+      .toMatchObject({ code: 'v1-attached-mitigation', path: '/automation/attach/automation/mitigation' });
     expect(fail({ mitigation: [{ id: 'a', label: 'A', cost: { hope: -1 } }] })).toMatchObject({ code: 'v1-cost' });
   });
 

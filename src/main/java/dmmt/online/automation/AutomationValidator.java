@@ -911,7 +911,7 @@ final class AutomationValidator {
             if (AFTER_ROLL_DICE.contains(operation) && !"after".equals(phase))
                 throw reject(path + "/operation", "context", operation + " requires an after-roll trigger");
         }
-        if (("adjustDamage".equals(type) || "damageGate".equals(type))
+        if (("adjustDamage".equals(type) || "damageGate".equals(type) || "damageDice".equals(type))
                 && (!"event".equals(triggerType) || !"damage.before".equals(text(trigger, "event"))))
             throw reject(path, "context", type + " requires the damage.before event");
     }
@@ -1318,6 +1318,13 @@ final class AutomationValidator {
                     if ("minMarkedHp".equals(gate) != present(step, "amount"))
                         throw reject(at + "/amount", "value", "minMarkedHp".equals(gate) ? "minMarkedHp requires amount"
                                 : gate + " does not accept amount");
+                }
+                case "damageDice" -> {
+                    // Task L2a: each counts every hit, so it needs the success face that makes a die a hit.
+                    if (present(step, "each") && !present(step, "success"))
+                        throw reject(at + "/each", "value", "each requires success");
+                    dice(step.get("dice"), at + "/dice", context);
+                    output = ROLL;
                 }
                 case "weaponProfile" -> dice(step.get("damage"), at + "/damage", context);
                 case "generatedWeapon" -> {

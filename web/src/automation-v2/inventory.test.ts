@@ -225,12 +225,16 @@ describe('v1 inventory vocabulary', () => {
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'J').map(([key]) => key).sort())
       .toEqual(['ActionDef.copycat', 'ActionDef.summon', 'Automation.entity']);
     // Task L1 (mitigation framework): the core MitigationOption fields, every MitigationWhen field, the option texts (L2b) and
-    // the Automation containers (L2c), taken early so the converted options reach the catalogs.
+    // the Automation containers (L2c), taken early so the converted options reach the catalogs. Task L2a: stored rolls and
+    // effect-coupled options (every MitigationRoll field; endEffectIfNoHp, preserveEffect, preserveAfterIncomingDamage, storeRoll
+    // and storeHalvedDamage stay open with named blockers).
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'L').map(([key]) => key).sort()).toEqual([
       'Automation.conditionalMitigation', 'Automation.mitigation',
       ...['armorBlocked', 'armorCost', 'armorSeverity', 'armorSlots', 'cost', 'defaultOn', 'description', 'double', 'finalSevere',
         'halve', 'hp', 'id', 'insteadOfArmor', 'label', 'markedHpOnly', 'negate', 'passive', 'reduce', 'replaceHp', 'saveArmor',
-        'severity', 'texts', 'thresholds', 'uses', 'when'].map(key => `MitigationOption.${key}`),
+        'severity', 'texts', 'thresholds', 'uses', 'when',
+        'effect', 'endEffect', 'excludesEffect', 'followUp', 'requiresEffect', 'roll', 'storeDamage'].map(key => `MitigationOption.${key}`),
+      ...['count', 'each', 'sides', 'success'].map(key => `MitigationRoll.${key}`),
       ...['armor', 'armorFull', 'avoidsAll', 'hpUnmarkedMax', 'lastArmor', 'lastHp', 'markingHp', 'min', 'minMarkedHp', 'severity',
         'type'].map(key => `MitigationWhen.${key}`)].sort());
     // Task Q3 (effect-instance data, converted by the one-time data migration): Q owns no row any more.

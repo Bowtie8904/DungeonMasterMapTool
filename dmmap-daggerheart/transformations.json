@@ -499,84 +499,196 @@
      "name": "Wolf Form",
      "text": "When you mark 1 or more Hit Points, you can **mark a Stress** to enter your Wolf Form. While in this form, you gain a **1d10** bonus to attack and damage rolls. When you roll with Hope while in Wolf Form, you must mark a Stress. Your Wolf Form lasts until you go into your “Howling Rampage” or take a rest.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Wolf Form",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Wolf Form",
+           "name": "Wolf Form",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "attack",
+               "activation": "automatic",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 0,
+                "dice": {
+                 "count": 1,
+                 "sides": 10
+                }
+               }
+              ]
+             },
+             {
+              "id": "modifiers-1",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "damage",
+               "activation": "automatic",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 0,
+                "dice": {
+                 "count": 1,
+                 "sides": 10
+                }
+               }
+              ]
+             }
+            ]
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Wolf Form",
          "chatButton": "Wolf Form",
          "roll": "Wolf Form"
-        },
-        "cost": {
-         "stress": 1
+        }
+       },
+       {
+        "id": "trigger-hope-stress",
+        "label": "Wolf Form: mark Stress",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "duality",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
         "steps": [
          {
-          "op": "effect",
-          "effect": {
-           "name": "Wolf Form",
-           "kind": "buff",
-           "until": "rest",
-           "modifiers": [
-            {
-             "roll": "attack",
-             "dice": "1d10"
-            },
-            {
-             "roll": "damage",
-             "dice": "1d10"
-            }
-           ]
-          }
-         }
-        ]
-       }
-      ],
-      "mitigation": [
-       {
-        "id": "wolf-form",
-        "label": "Enter Wolf Form",
-        "when": {
-         "markingHp": true
-        },
-        "excludesEffect": "Wolf Form",
-        "cost": {
-         "stress": 1
-        },
-        "effect": {
-         "name": "Wolf Form",
-         "kind": "buff",
-         "until": "rest",
-         "modifiers": [
-          {
-           "roll": "attack",
-           "dice": "1d10"
+          "type": "spend",
+          "resource": {
+           "track": "stress"
           },
-          {
-           "roll": "damage",
-           "dice": "1d10"
-          }
-         ]
-        },
-        "texts": {
-         "option": "Enter Wolf Form: +1d10 to attacks and damage"
-        },
-        "description": "Use after marking 1 or more Hit Points."
-       }
-      ],
-      "rollTriggers": [
-       {
-        "id": "hope-stress",
-        "label": "Wolf Form: mark Stress",
+          "amount": 1
+         }
+        ],
         "texts": {
          "chatButton": "Wolf Form: mark Stress"
         },
-        "on": "duality",
-        "when": "hopeOrCritical",
-        "requiresEffect": "Wolf Form",
-        "cost": {
-         "stress": 1
+        "condition": {
+         "expr": "(hasEffect(\"Wolf Form\")) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\"))"
+        }
+       },
+       {
+        "id": "mitigation-wolf-form",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
+        },
+        "label": "Enter Wolf Form",
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "!hasEffect(\"Wolf Form\")"
+          },
+          "unavailable": "Effect is already active"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "damageGate",
+          "gate": "markingHp"
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Wolf Form",
+           "name": "Wolf Form",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "attack",
+               "activation": "automatic",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 0,
+                "dice": {
+                 "count": 1,
+                 "sides": 10
+                }
+               }
+              ]
+             },
+             {
+              "id": "modifiers-1",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "damage",
+               "activation": "automatic",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 0,
+                "dice": {
+                 "count": 1,
+                 "sides": 10
+                }
+               }
+              ]
+             }
+            ]
+           }
+          }
+         }
+        ],
+        "description": "Use after marking 1 or more Hit Points.",
+        "texts": {
+         "option": "Enter Wolf Form: +1d10 to attacks and damage"
         }
        }
       ]
@@ -586,21 +698,41 @@
      "name": "Howling Rampage",
      "text": "When you mark your last Stress while in Wolf Form, you go into a rampage. Roll a number of **d20**s equal to your tier and deal that much physical damage to all creatures within Very Close range, then drop out of Wolf Form.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "rampage",
+        "id": "action-rampage",
         "label": "Howling Rampage",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "hasEffect(\"Wolf Form\")"
+          },
+          "unavailable": "Required effect is not active"
+         },
+         {
+          "type": "requestChatRoll",
+          "label": "Howling Rampage - physical damage (Very Close)",
+          "count": {
+           "expr": "actor.tier"
+          },
+          "sides": 20
+         },
+         {
+          "type": "removeEffect",
+          "key": "Wolf Form"
+         }
+        ],
         "texts": {
          "button": "Howling Rampage",
          "chatButton": "Howling Rampage",
          "roll": "Howling Rampage"
-        },
-        "requiresEffect": "Wolf Form",
-        "sendRoll": {
-         "dice": "@tierd20",
-         "label": "Howling Rampage - physical damage (Very Close)"
-        },
-        "endEffect": "Wolf Form"
+        }
        }
       ]
      }

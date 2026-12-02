@@ -525,7 +525,8 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   // `extraDie` runs in both phases: a die of `size` before a roll, the host's extra Hope or Fear die after it (task G2e).
   if (step.type === 'dualityDice' && (!roll || step.operation !== 'extraDie' && BEFORE_ROLL_DICE.has(step.operation) !== (roll === 'before')))
     return `${step.operation} is not available ${roll ? `${roll} a roll` : 'outside a roll trigger'}`;
-  if ((step.type === 'adjustDamage' || step.type === 'damageGate') && (trigger.type !== 'event' || trigger.event !== 'damage.before'))
+  if ((step.type === 'adjustDamage' || step.type === 'damageGate' || step.type === 'damageDice')
+      && (trigger.type !== 'event' || trigger.event !== 'damage.before'))
     return `${step.type} requires the damage.before event`;
   return undefined;
 }
@@ -920,6 +921,13 @@ class Execution {
         this.emit({ type: 'roll', ...step.label !== undefined && { label: step.label }, roll: toJson(roll) });
         return roll;
       }
+      case 'damageDice': {
+        // Task L2a: read by the code-owned damage resolution as a declaration; a run rolls it like a plain roll.
+        const roll = this.rollDice(frame, step.dice, `${path}/dice`, 'plain', 'dice');
+        this.emit({ type: 'damageDice', source: frame.source.key, ...step.success !== undefined && { success: step.success },
+          ...step.each !== undefined && { each: step.each }, roll: toJson(roll) } as unknown as Operation);
+        return roll;
+      }
       case 'chatRoll': {
         const roll = this.rollDice(frame, step.dice, `${path}/dice`, 'plain', 'dice');
         this.emit({ type: 'chatRoll', label: step.label, roll: toJson(roll) });
@@ -1285,12 +1293,8 @@ class Execution {
       this.fail(frame, `${path}/count`, 'limit', `A roll uses at most ${MAX_DICE} dice, got ${count}`);
     const sides = this.integer(frame, dice.sides, `${path}/sides`, 2, MAX_SIDES);
     const bonus = dice.bonus === undefined ? 0 : this.number(frame, dice.bonus, `${path}/bonus`);
-    const faces: RollDie[] = Array.from({ length: count }, () =>
-      ({ face: this.die(frame, sides, path), sides, kept: true, source: frame.source.name, pool }));
-    const total = faces.reduce((sum, die) => sum + die.face, bonus);
-    return new RollRef(this.nextRoll(), { kind, tags: kind === 'damage' ? ['damage'] : [], weapon: false, magic: false,
-      ...NO_ROLL_IDENTITY, total,
-      hasDuality: false, hope: 0, fear: 0, critical: false, outcome: '', successKnown: false, success: false, difficulty: 0, dice: faces });
+    const faces = Array.from({ length: count }, () => this.die(frame, sides, path));
+    return plainRoll(this.nextRoll(), faces, sides, frame.source.name, kind, pool, bonus);
   }
 
   private async table(frame: Frame, step: Extract<Step, { type: 'table' }>, path: string): Promise<number> {
@@ -2154,8 +2158,13 @@ class Execution {
     return undefined;
   }
 
+  /** The text a report step adds (task L2a: also read by the damage resolution's consequence declarations). */
+  reportText(frame: Frame, step: Extract<Step, { type: 'report' }>, path: string): string {
+    return this.formatted(frame, step.text, step.values, path);
+  }
+
   private async report(frame: Frame, step: Extract<Step, { type: 'report' }>, path: string): Promise<undefined> {
-    const text = this.formatted(frame, step.text, step.values, path);
+    const text = this.reportText(frame, step, path);
     this.reports.push(text);
     this.emit({ type: 'report', source: frame.source.key, text });
     return undefined;
@@ -2354,7 +2363,33 @@ export function ruleCondition(ctx: RuntimeContext, source: RuntimeSource, rule: 
  * resolution reads `damage.before` rules this way). The caller's state is read directly and never changed.
  */
 export function ruleValue(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, value: Value, path: string,
-  type: 'number' | 'boolean', event?: RuntimeEvent): { ok: true; value: number | boolean } | { ok: false; diagnostic: RuntimeDiagnostic } {
+  type: 'number' | 'boolean', event?: RuntimeEvent, results?: Readonly<Record<string, RuntimeValue>>):
+  { ok: true; value: number | boolean } | { ok: false; diagnostic: RuntimeDiagnostic } {
+  return ruleDeclaration(ctx, source, rule, event, results, (exec, frame) =>
+    type === 'number' ? exec.number(frame, value as NumberValue, path) : exec.boolean(frame, value, path));
+}
+
+/**
+ * Task L2a: for the same declaration readers, a rule's effect `bindings` (as JSON, as `applyEffect` stores them as the effect's
+ * params) or a report text formatted from its values exactly as the `report` step formats it. `results` are the values earlier
+ * declarations bound (`as`).
+ */
+export function ruleBindings(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, bindings: Readonly<Record<string, Value>>,
+  path: string, event?: RuntimeEvent, results?: Readonly<Record<string, RuntimeValue>>):
+  { ok: true; value: Record<string, JsonValue> } | { ok: false; diagnostic: RuntimeDiagnostic } {
+  return ruleDeclaration(ctx, source, rule, event, results, (exec, frame) => Object.fromEntries(Object.entries(bindings)
+    .map(([key, value]) => [key, toJson(exec.value(frame, value, `${path}/${key}`))])));
+}
+
+export function ruleReport(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, step: Extract<Step, { type: 'report' }>,
+  path: string, event?: RuntimeEvent, results?: Readonly<Record<string, RuntimeValue>>):
+  { ok: true; value: string } | { ok: false; diagnostic: RuntimeDiagnostic } {
+  return ruleDeclaration(ctx, source, rule, event, results, (exec, frame) => exec.reportText(frame, step, path));
+}
+
+function ruleDeclaration<T>(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event: RuntimeEvent | undefined,
+  results: Readonly<Record<string, RuntimeValue>> | undefined, read: (exec: Execution, frame: Frame) => T):
+  { ok: true; value: T } | { ok: false; diagnostic: RuntimeDiagnostic } {
   try {
     const exec = new Execution({ ...ctx, interactions: undefined }, false);
     const index = source.automation.rules.indexOf(rule);
@@ -2362,10 +2397,24 @@ export function ruleValue(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
     const scope = exec.at(exec.frame(source, rule.trigger), `${base}/trigger`, () => eventValue(rule.trigger, event));
     const frame = exec.frame(source, rule.trigger, scope);
     frame.rule = rule.id;
-    return { ok: true, value: type === 'number' ? exec.number(frame, value as NumberValue, path) : exec.boolean(frame, value, path) };
+    for (const [name, value] of Object.entries(results ?? {})) frame.results.set(name, value);
+    return { ok: true, value: read(exec, frame) };
   } catch (error) {
     return { ok: false, diagnostic: diagnosticOf(error, source) };
   }
+}
+
+/**
+ * A roll value of plain dice (the `roll` step's result): the faces of `sides`-sided dice rolled for `sourceName`. Task L2a: the
+ * damage resolution binds the dice it counted for a mitigation (`damageDice.as`) the same way.
+ */
+export function plainRoll(id: string, faces: readonly number[], sides: number, sourceName: string, kind = 'plain', pool = 'dice',
+  bonus = 0): RollRef {
+  const dice: RollDie[] = faces.map(face => ({ face, sides, kept: true, source: sourceName, pool }));
+  const total = dice.reduce((sum, die) => sum + die.face, bonus);
+  return new RollRef(id, { kind, tags: kind === 'damage' ? ['damage'] : [], weapon: false, magic: false,
+    ...NO_ROLL_IDENTITY, total,
+    hasDuality: false, hope: 0, fear: 0, critical: false, outcome: '', successKnown: false, success: false, difficulty: 0, dice });
 }
 
 /**

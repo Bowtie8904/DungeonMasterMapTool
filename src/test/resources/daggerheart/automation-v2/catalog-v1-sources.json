@@ -506,6 +506,74 @@
      ]
     }
    },
+   "galapa": {
+    "/features/name=Shell/automation": {
+     "modifiers": [
+      {
+       "stat": "thresholds",
+       "value": "@proficiency"
+      }
+     ]
+    },
+    "/features/name=Retract/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Retract",
+       "texts": {
+        "button": "Retract",
+        "chatButton": "Retract",
+        "roll": "Retract"
+       },
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Retracted",
+          "kind": "buff",
+          "until": "manual",
+          "blocksMovement": true,
+          "text": "Resistance to physical damage, disadvantage on action rolls, and you cannot move. Remove when you leave your shell."
+         }
+        }
+       ]
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "retracted",
+       "label": "Retracted",
+       "roll": "action",
+       "requiresEffect": "Retracted",
+       "defaultOn": true,
+       "advantage": "disadvantage",
+       "description": "You have disadvantage on action rolls while retracted.",
+       "texts": {
+        "option": "Retract into your shell"
+       }
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "retracted",
+       "label": "Retracted",
+       "requiresEffect": "Retracted",
+       "defaultOn": true,
+       "description": "Only while retracted.",
+       "when": {
+        "type": "physical"
+       },
+       "halve": true,
+       "texts": {
+        "option": "Resist physical damage while in your shell"
+       }
+      }
+     ]
+    }
+   },
    "gnome": {
     "/features/name=Nimble Fingers/automation": {
      "rollTriggers": [
@@ -1010,6 +1078,29 @@
      ]
     }
    },
+   "circle-forged-dreadplate": {
+    "/automation": {
+     "mitigation": [
+      {
+       "id": "accursed",
+       "label": "Accursed",
+       "passive": true,
+       "when": {
+        "markingHp": true
+       },
+       "followUp": {
+        "dice": "1d4",
+        "text": "on a 4 the attacker marks Stress equal to the HP you marked"
+       },
+       "texts": {
+        "name": "Accursed",
+        "option": "Roll a d4; on a 4 the attacker marks equal Stress"
+       },
+       "description": "When you mark Hit Points from an attack."
+      }
+     ]
+    }
+   },
    "cloverweave-cloak": {
     "/automation": {
      "uses": {
@@ -1421,6 +1512,29 @@
        "value": 2,
        "description": "After marking an Armor Slot this scene.",
        "weaponRange": "Melee"
+      }
+     ]
+    }
+   },
+   "harrowbone-armor": {
+    "/automation": {
+     "mitigation": [
+      {
+       "id": "resilient",
+       "label": "Resilient",
+       "passive": true,
+       "when": {
+        "lastArmor": true
+       },
+       "roll": {
+        "sides": 6,
+        "success": 6
+       },
+       "saveArmor": 1,
+       "texts": {
+        "name": "Resilient",
+        "option": "Roll a d6 before marking your last Armor Slot; on a 6 reduce severity by one threshold"
+       }
       }
      ]
     }
@@ -3395,6 +3509,43 @@
      ]
     }
    },
+   "rogue-syndicate-mastery": {
+    "/features/name=Reliable Backup/automation": {
+     "usesOverrides": {
+      "feat:Contacts Everywhere": 3
+     },
+     "rollOptions": [
+      {
+       "id": "presence",
+       "label": "Reliable Backup: Hope d20",
+       "roll": "trait:Presence",
+       "hopeDie": 20,
+       "requiresEffect": "Contacts Everywhere",
+       "endEffect": "Contacts Everywhere",
+       "description": "Only for a Presence roll in conversation.",
+       "texts": {
+        "option": "Hope die becomes a d20"
+       }
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "shield",
+       "label": "Reliable Backup: reduce HP marked by 1",
+       "requiresEffect": "Contacts Everywhere",
+       "endEffect": "Contacts Everywhere",
+       "when": {
+        "markingHp": true
+       },
+       "markedHpOnly": true,
+       "hp": -1,
+       "texts": {
+        "option": "Reduce Hit Points marked by 1"
+       }
+      }
+     ]
+    }
+   },
    "rogue-syndicate-specialization": {
     "/features/name=Contacts Everywhere/automation": {
      "uses": {
@@ -3662,6 +3813,94 @@
         "stress": 1
        },
        "damageDice": "double"
+      }
+     ]
+    }
+   },
+   "sorcerer-primal-origin-mastery": {
+    "/features/name=Arcane Charge/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Arcane Charge",
+       "texts": {
+        "button": "Arcane Charge",
+        "chatButton": "Arcane Charge",
+        "roll": "Arcane Charge"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Charged",
+          "kind": "buff",
+          "until": "longRest",
+          "text": "Spend Charge for +10 magic damage, or remove it manually for +3 to the target's reaction Difficulty."
+         }
+        }
+       ],
+       "cost": {
+        "hope": 2
+       }
+      },
+      {
+       "id": "magic-damage",
+       "label": "Charged by magic damage",
+       "texts": {
+        "button": "Charged by magic damage",
+        "chatButton": "Charged by magic damage",
+        "roll": "Charged by magic damage"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Charged",
+          "kind": "buff",
+          "until": "longRest",
+          "text": "Spend Charge for +10 magic damage, or remove it manually for +3 to the target's reaction Difficulty."
+         }
+        }
+       ]
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "charge",
+       "label": "Arcane Charge: become Charged",
+       "defaultOn": true,
+       "when": {
+        "type": "magic",
+        "severity": [
+         "minor",
+         "major",
+         "severe",
+         "massive"
+        ]
+       },
+       "effect": {
+        "name": "Charged",
+        "kind": "buff",
+        "until": "longRest",
+        "text": "Spend Charge for +10 magic damage, or remove it manually for +3 to the target's reaction Difficulty."
+       },
+       "texts": {
+        "option": "Become Charged when you take magic damage"
+       }
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "damage",
+       "label": "Spend Charge",
+       "roll": "damage",
+       "magicOnly": true,
+       "requiresEffect": "Charged",
+       "endEffect": "Charged",
+       "value": 10,
+       "texts": {
+        "option": "Spend your Charge for a bonus"
+       }
       }
      ]
     }
@@ -14144,6 +14383,42 @@
      ]
     }
    },
+   "shrug-it-off": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Shrug It Off",
+       "texts": {
+        "button": "Shrug It Off",
+        "chatButton": "Shrug It Off",
+        "roll": "Shrug It Off"
+       },
+       "cost": {
+        "stress": 1
+       }
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "shrug",
+       "label": "Shrug It Off",
+       "severity": 1,
+       "cost": {
+        "stress": 1
+       },
+       "followUp": {
+        "dice": "1d6",
+        "text": "on 3 or lower, place this card in your vault"
+       },
+       "texts": {
+        "option": "Reduce damage severity by one threshold"
+       },
+       "description": "Roll a d6; on a 3 or lower, place this card in your vault."
+      }
+     ]
+    }
+   },
    "sigil-of-retribution": {
     "/automation": {
      "resources": [
@@ -16967,6 +17242,58 @@
      ]
     }
    },
+   "lightning-scarab": {
+    "/automation": {
+     "resources": [
+      {
+       "id": "scarab_damage",
+       "label": "Stored damage",
+       "initial": 0,
+       "resetOn": "longRest"
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "divert",
+       "label": "Divert into Lightning Scarab",
+       "description": "Electrical damage only; if your Duality total is less than the diverted damage, the brooch explodes.",
+       "negate": true,
+       "storeDamage": "scarab_damage",
+       "followUp": {
+        "dice": "2d12",
+        "text": "Duality Dice; if lower than the diverted damage, the brooch explodes"
+       },
+       "texts": {
+        "name": "Lightning Scarab",
+        "option": "Divert electrical damage into the brooch"
+       }
+      }
+     ],
+     "actions": [
+      {
+       "id": "explode",
+       "label": "Brooch explodes",
+       "texts": {
+        "button": "Brooch explodes",
+        "chatButton": "Brooch explodes",
+        "roll": "Brooch explodes",
+        "reportTitle": "{source} - Brooch explodes"
+       },
+       "report": {
+        "amount": "@scarab_damage",
+        "text": "The brooch explodes: take {amount} damage (everything it absorbed)."
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "scarab_damage",
+         "amount": "all"
+        }
+       ]
+      }
+     ]
+    }
+   },
    "loaded-dice": {
     "/automation": {
      "actions": [
@@ -18151,6 +18478,110 @@
        "cost": {
         "stress": 1
        }
+      }
+     ]
+    }
+   },
+   "werewolf": {
+    "/features/name=Wolf Form/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Wolf Form",
+       "texts": {
+        "button": "Wolf Form",
+        "chatButton": "Wolf Form",
+        "roll": "Wolf Form"
+       },
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Wolf Form",
+          "kind": "buff",
+          "until": "rest",
+          "modifiers": [
+           {
+            "roll": "attack",
+            "dice": "1d10"
+           },
+           {
+            "roll": "damage",
+            "dice": "1d10"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "wolf-form",
+       "label": "Enter Wolf Form",
+       "when": {
+        "markingHp": true
+       },
+       "excludesEffect": "Wolf Form",
+       "cost": {
+        "stress": 1
+       },
+       "effect": {
+        "name": "Wolf Form",
+        "kind": "buff",
+        "until": "rest",
+        "modifiers": [
+         {
+          "roll": "attack",
+          "dice": "1d10"
+         },
+         {
+          "roll": "damage",
+          "dice": "1d10"
+         }
+        ]
+       },
+       "texts": {
+        "option": "Enter Wolf Form: +1d10 to attacks and damage"
+       },
+       "description": "Use after marking 1 or more Hit Points."
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "hope-stress",
+       "label": "Wolf Form: mark Stress",
+       "texts": {
+        "chatButton": "Wolf Form: mark Stress"
+       },
+       "on": "duality",
+       "when": "hopeOrCritical",
+       "requiresEffect": "Wolf Form",
+       "cost": {
+        "stress": 1
+       }
+      }
+     ]
+    },
+    "/features/name=Howling Rampage/automation": {
+     "actions": [
+      {
+       "id": "rampage",
+       "label": "Howling Rampage",
+       "texts": {
+        "button": "Howling Rampage",
+        "chatButton": "Howling Rampage",
+        "roll": "Howling Rampage"
+       },
+       "requiresEffect": "Wolf Form",
+       "sendRoll": {
+        "dice": "@tierd20",
+        "label": "Howling Rampage - physical damage (Very Close)"
+       },
+       "endEffect": "Wolf Form"
       }
      ]
     }

@@ -448,7 +448,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `changeFear {operation, amount}` | Gain, clear or set Fear through the core-owned Fear track. |
 | `chatRoll`, `table`, `requestRoll`, `requestAmount`, `rollDifficulty` | Represent plain chat rolls, bounded inclusive outcome tables, requested Duality/action rolls, bounded numeric input and a before-roll difficulty adjustment. `requestRoll.weapon` (task G2c) names an action rule of the same source with a top-level `requestDamage` of literal dice (validation codes `reference`, and `context` in a template; task G2e's `weaponEffect` names an action rule of an effect the rule applies instead, see below): the requested roll carries that damage as its feature weapon, named after the source (v1's `featureWeapon`), so the roll's bonuses see the weapon and its chat card offers the Damage button. The roll is also tagged `v2weapon:<source instance key>:<rule>`, and the button runs exactly that rule; a roll without the tag is resolved by the weapon's name, after every v1 source of that name. |
 | `dualityDice {operation, ...}` | Configure advantage/disadvantage, die replacement/addition, flat bonuses, swaps and rerolls without feature-specific flags. Context rules distinguish before-roll edits from after-roll edits. After a roll, `swap`, `bonus {die, value}` and `reroll {die: hope|fear|duality}` change the posted roll (host-applied) and `repeat {die: duality|hope, withAdvantage?, withDisadvantage?}` posts it again as a new roll; the two `with` flags apply only to a `duality` repeat and exclude each other. See [Posted-roll changes](#posted-roll-changes-g2a). |
-| `damageRoll`, `damageRules`, `adjustDamage` | Describe damage rolls, passive weapon damage rules and incoming-damage adjustment operations. Resolution and severity application remain code-owned. `adjustDamage {operation, amount?, resource?}` and the stage condition `damageGate {gate, severity?, amount?}` are allowed only in a `damage.before` rule (code `context`); see [Incoming damage and mitigation (L1)](#incoming-damage-and-mitigation-l1). |
+| `damageRoll`, `damageRules`, `adjustDamage` | Describe damage rolls, passive weapon damage rules and incoming-damage adjustment operations. Resolution and severity application remain code-owned. `adjustDamage {operation, amount?, resource?}` and the stage condition `damageGate {gate, severity?, amount?}` are allowed only in a `damage.before` rule (code `context`); see [Incoming damage and mitigation (L1)](#incoming-damage-and-mitigation-l1). So are the mitigation dice `damageDice {dice, success?, each?, as?}` (task L2a; `each` requires `success`, code `value`), see [Stored rolls and effect-coupled mitigation (L2a)](#stored-rolls-and-effect-coupled-mitigation-l2a). |
 | `weaponProfile`, `weaponRestriction`, `reloading`, `attach` | Describe alternate weapon profiles, trait bounds, reload rules and attachment payloads as generic data. |
 | `tokenLight {preset: "torch", rangeTiles?, color?, brightness?, flicker?, flickerSpeed?, castsShadows?, revealMode?}` / `tokenMovement {blocked}` | Host-read markers (task G3f), directly in an unconditional passive rule (validation code `context`); the settings carry the bounds of v1's `tokenLightSettings` in the JSON Schema. The host reads them from the stored copy through `SourceAutomation`: `ActorEquipmentLights` lights the actor's tokens from the first `activeWeapons` row with a `tokenLight` step (v1: `automation.tokenLight` and `tokenLightSettings`), and `MoveValidator` refuses the holder's player moves while a stored effect has a `tokenMovement {blocked: true}` step (v1: `EffectDef.blocksMovement`). An invalid v2 weapon light is reported like invalid v1 settings; an invalid v2 effect marker is logged and does not block. Other host-read effect flags (RD4's `phaseMovement`) extend `tokenMovement` rather than adding steps. |
 | `generatedWeapon {name, slot, range, damage, damageType, hands, tier, trait, steps?}` | Task F4. A weapon the source grants: while the character has no other active weapon it is the only active weapon (the sheet row is marked `generated: "brawler"`, a saved value kept from before F4 that marks any source-granted weapon), and it is removed once another weapon is equipped. The first active source in sheet order that grants one (v1 `unarmedWeapon` or this step) wins. Only a top-level step of an unconditional passive rule, at most one per source (validation codes `context`, `duplicate`). `damage` is weapon damage text such as `d8+d6` (every die scales with Proficiency, as any weapon's). `trait` is a fixed trait, or `{state}` naming a declared `string` state, or an enum state of trait names, of the same source that holds the player's choice: the weapon row offers a trait select (`<name> trait`) that commits a silent `setState` of that state through the v2 commit path; while the state holds no saved trait the weapon keeps the trait it was generated with before, else takes the highest trait total (the first in trait order wins a tie), as v1 kept its first default. `steps` (1-16 `modify` steps only) are the weapon's own modifiers: they apply while it is the character's only active weapon (`RuntimeContext.generatedWeapon`, and on the host `PassiveStatFold`), never otherwise. |
@@ -1820,8 +1820,9 @@ entered, `type` `physical` or `magic`; `severity` is 0; `markedHp` is the HP the
 | `damageGate {gate}` | Stage conditions the resolution checks where v1 checks them (option inactive with v1's reason otherwise): `severity` (with `severity: [minor…massive]`, the incoming severity after damage reductions; such an option takes no part in the damage reductions, v1 `when.severity`), `armorMarked` (`when.armor`), `lastArmor`, `lastHp`, `markingHp`, `minMarkedHp` (with `amount`), `avoidsAll`, `finalSevere`, `noArmorSlot` (v1 `insteadOfArmor`). |
 | `adjustDamage {operation, amount?}` | The arithmetic: `double`, `halve`, `reduce` (damage reductions; resistance never stacks), `thresholds`, `negate`, `blockArmor` (`armorBlocked`), `armorSlots`/`anyArmorSlots`, `armorSeverity`, `saveArmor`, `severity`, `hp` (before the HP cap), `markedHp` (after it, v1 `markedHpOnly`), `replaceHp`, and `armorCost {resource, amount}` (charged per Armor Slot the damage marks). A rule declares each adjustment, gate or HP change at most once (a visible problem otherwise). |
 
-Every other step type in a `damage.before` rule is ignored by L1's resolution; the L2 tasks add the consequence steps below.
-Amounts may be expressions (source scope plus `event`); a value that cannot be evaluated makes the option inactive with the
+Since L2a the resolution also reads `damageDice` and applies the consequence steps of
+[Stored rolls and effect-coupled mitigation (L2a)](#stored-rolls-and-effect-coupled-mitigation-l2a); any other step type (or one of
+those it cannot apply) makes the option's row show the problem instead of being skipped. Amounts may be expressions (source scope plus `event`); a value that cannot be evaluated makes the option inactive with the
 problem, and a v2 source the sheet cannot run (no instance ID, invalid automation or state) still lists one row whose blocker says
 so. Neither is silently dropped.
 
@@ -1847,7 +1848,7 @@ migration maps `<key>:mitigation:<id>` to). Steps are emitted in v1's blocker or
 the `damageGate` stage gates, the `adjustDamage` operations. `@hp` becomes `event.damage.markedHp`, `@armorScore` (any case)
 `actor.stats.armorScore`, other `@values` as everywhere. Lossless no-ops: `defaultOn` on a passive option, an empty `when.severity`,
 `minMarkedHp: 0`, `markedHpOnly` without `hp`, `uses: "source"` on a source without uses. Rejected: a repeated option ID
-(`v1-ambiguous`), mitigation in an attachment's automation (`attach.automation`, which v1 merges into the gear: `v1-ambiguous`), and
+(`v1-ambiguous`), mitigation in an attachment's automation (`attach.automation`, which v1 merges into the gear: `v1-attached-mitigation` since L2a, owner L), and
 every field L2 owns (`v1-unsupported`).
 
 **Parity.** `l1-mitigation.test.ts` resolves every converting field and every converting catalog option through v1's real
@@ -1868,6 +1869,78 @@ rule carries `presentation.optionId`; `applyDamage` passes the applied options' 
 **Differences from v1.** None in resolution or report. A row whose v2 source cannot run is listed with its problem (v1 had no such
 state). Legacy equipment rows that are not linked to the catalog no longer receive missing mitigation metadata from a converted catalog
 entry (the R1 rule for every v2 entry: a v2 block is never merged into a v1 row).
+
+### Stored rolls and effect-coupled mitigation (L2a)
+
+Built on L1's declarations: the resolution still reads a `damage.before` rule's steps itself, nothing runs it through `runRule`,
+and nothing reaches the host before the damage is applied. Floor 828 (818 before L2a, after J3): Galapa, Harrowbone Armor,
+Circle-Forged Dreadplate, Resonant Harness, Primal Origin's mastery, Syndicate's mastery, Shrug It Off, Lightning Scarab,
+Witherroot Charm and the Werewolf convert; Resonant Harness and Witherroot Charm stay v1 with the other rest/downtime entries
+until RD1 (`HOLD_BACK_RULES`), the other eight ship as v2.
+
+**Dice.** `damageDice {dice, success?, each?, as?}` (only in a `damage.before` rule, once per rule; `each` requires `success`) is
+v1's `MitigationRoll`: the resolution rolls the dice where v1 rolls them (`computeDamage` `hits`, one `1dS` per die, kept per option
+in the dialog's dice and shown as v1 shows them). Without `success` their total is a damage reduction beside the `reduce`
+adjustments; with it each die at or above `success` is a hit, and the rule's `severity`, `hp`/`markedHp` and `saveArmor` amounts
+are multiplied by the hits (`each`) or by 1 when any die hits. `dice.count` is read at the stage with `event.damage.markedHp` set to
+the HP that stage counts (v1 `count: "hp"`: the final severity for `hp`, the capped HP for `markedHp`, 0 in the reductions). A
+bonus is not read (a visible problem). `as` binds the dice the resolution counted (a roll value; no dice when it rolled none) for
+the consequences (no converted v1 field uses it yet; `storeRoll` will).
+
+**Consequences**, applied by `applyDamage` after the damage where v1 applied the option's `effect` (`applyV2Consequences` in
+`mitigation-v2.ts`), in step order; each later step sees the sheet as the earlier ones left it. `event.damage` is then the resolved
+damage: `amount` the damage entered, `severity` the final severity (0 when negated), `markedHp` v1's `@hp`, and `type`.
+
+| Step | Applied as |
+|---|---|
+| `applyEffect {effect}` (no `target`) | The stored instance `AutomationBatch.apply` builds (the definition without `duration`/`bindings`, `id`, `until`, `source` = the source's name, `sourceKey`, `params` from the bindings, whose placeholders fill the text), after removing what its `group` and `stacking` replace (DM-managed and permanent effects stay); no applying actor ID, as v1's local `addEffect`. |
+| `removeEffect {key, fromSource?}` (no `target`) | Removes the character's non-DM-managed, non-permanent effects with that key (a v1 effect by name). |
+| `change {resource: {resource}, operation: "gain", amount}` | Adds a whole, nonnegative amount to a character pool the source declares (`pool`) without a maximum; any other pool is a problem. |
+| `roll {dice, as}` | Rolls with the dialog's dice and binds the roll value. |
+| `report {text, values}` | A damage-report line, formatted as the `report` step formats it (results of earlier `damageDice`/`roll` steps in scope). |
+
+Before the Apply button is enabled, the dialog applies the consequences of the selected options to a copy of the sheet; a value
+that cannot be evaluated is the dialog's error, so a failing consequence never applies half of a damage. The runtime helpers are
+`ruleValue` (now with `results`), `ruleBindings`, `ruleReport` and `plainRoll` (runtime.ts).
+
+**v1 conversion** (`mitigation` in convert-v1.ts):
+
+| v1 field | v2 |
+|---|---|
+| `requiresEffect: name` | rule `condition` `hasEffect("name")` (the row is hidden, as v1 lists the option only while it is active) and a `require` with v1's "Required effect is no longer active" after an `excludesEffect` require, for an effect that ended after the rows were listed |
+| `excludesEffect: name` | a leading `require !hasEffect("name")` with "Effect is already active" |
+| `roll {count?, sides, success?, each?}` | `damageDice` after the stage gates: `count` "hp" → `event.damage.markedHp`, "quantity" → 1 (an option without `quantity`, which v1 counts once; `quantity` itself is L2b's), `@hp` → 0 (v1 reads no HP there), absent → 1, other values as L1 amounts; `each` without `success` is inert |
+| `effect` | `applyEffect` of the converted effect (stacking `replaceKey`, v1 `addEffect`); an effect with `die` is rejected (`v1-unsupported`: its rules would read the application-time `params`, see below) |
+| `storeDamage: pool` | `change gain event.damage.amount` and the line "<label>: stored {stored} damage ({total} total)." The pool must be declared by the same automation without `max` (v1 never clamps it; `v1-unsupported` otherwise) |
+| `endEffect: name` | `removeEffect` of that key, after the stored values |
+| `followUp {dice, text}` | `roll {dice, as: "followUp"}` and the line "<label>: rolled {total} (<text>)", last |
+
+**Not delivered by L2a** (inventory rows still owned by L, each with its proposal): `endEffectIfNoHp` (v1 ends the effect only when
+this option alone keeps every HP unmarked, a counterfactual resolution; proposed: a consequence-scope field such as
+`event.damage.markedHpWithout` read by a `branch` around `removeEffect`), `preserveEffect` and `preserveAfterIncomingDamage` (every
+user is an effect's own option, `EffectDef.mitigation`, rejected until L2c; proposed: `unlessOption` extended to the effect's
+`damage.before` rules, `applyDamage` passing the applied options' tags as `rollTags`, and damage gates with v1's "the effect is
+already maintained" blockers; an option naming another source's effect needs a cross-source lifecycle binding), `storeRoll`
+(Sparkleweave's Capacitor) and `storeHalvedDamage` (Claws of Yifang). `storeRoll` maps onto delivered primitives: `damageDice`
+with `as: "dice"`, `applyEffect` with `bindings {stored: results.dice.total}` (the text ending " Stored: +{stored}."), the effect's
+`stored` roll option adding `params.stored`, and v1's report line. But a held effect instance's automation is validated without
+`params` (`validationProblem` in dispatch.ts, the host's `SourceAutomation.validate`), so that option rule would make the instance
+an invalid source; proposed: validate an effect instance's automation with `params` typed from its saved `params`, in the browser
+and on the host, with conformance fixtures (the same gap rejects a mitigation `effect` with `die`). `storeHalvedDamage` also adds to
+the stored value of an effect of that name already held, which no expression reads; proposed in addition: an
+`effectParam(key, name, default)` expression in the browser, the host evaluator and the evaluation conformance fixtures.
+
+**Host.** v1's host reads none of these fields (its incoming-damage path settles Fear, Rise Up, Unyielding Armor and Zone of
+Protection only), so `MitigationRules.legacyOption` ignores the new steps and returns the same option shape;
+`MitigationRulesTest` pins that. The browser's applied sheet, effects included, is what the host stores, as for v1.
+
+**Parity.** `l2a-mitigation.test.ts` resolves every converting field and every converting catalog option through v1's
+`computeDamage`/`applyDamage` and through the converted rule over randomized damage, sheets, held effects, dice and selections:
+arithmetic, the dice kept and shown, blockers, costs, applied, stored and ended effects (name, kind, duration, text, source, stored
+value), pools, derived stats and the report.
+
+**Differences from v1.** A removed effect keeps DM-managed effects of that name (as every v2 removal since G3e). A follow-up of
+several dice rolls one die at a time (same distribution). The applied effect is a v2 instance (`key`, `sourceKey`, `params`).
 
 ### Persisted automation state
 

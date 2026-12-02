@@ -71,6 +71,8 @@ const j3 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'J' });
 const k2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'K' });
 /** Marks a converting field delivered by backlog task L (the mitigation framework, subtask L1). */
 const l1 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'L' });
+/** Marks a converting field delivered by backlog task L (stored rolls and effect-coupled mitigation, subtask L2a). */
+const l2a = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'L' });
 /** Marks a converting field delivered by backlog task Q (effect-instance data and the one-time data migration, subtask Q3). */
 const q3 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'Q' });
 const kid = (m: FieldMapping, type: string, shape: Shape = 'object', path?: string, ignore?: readonly string[]): FieldMapping => {
@@ -558,10 +560,10 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'MitigationWhen.avoidsAll': l1(p(true, 'step:damageGate', 'L', 'Delivered by L1: damageGate avoidsAll.')),
 
   // ---- MitigationRoll (damage.ts) -------------------------------------------------------------------------------
-  'MitigationRoll.count': p(false, 'step:adjustDamage + step:roll', 'L'),
-  'MitigationRoll.sides': p(false, 'step:adjustDamage + step:roll', 'L'),
-  'MitigationRoll.success': p(false, 'step:adjustDamage + step:roll', 'L'),
-  'MitigationRoll.each': p(false, 'step:adjustDamage + step:roll', 'L'),
+  'MitigationRoll.count': l2a(p(true, 'step:damageDice + expr:event', 'L', 'Delivered by L2a: damageDice dice.count; "hp" is event.damage.markedHp read with the HP the stage counts, "quantity" 1 (an option without quantity), "@hp" 0 (v1 reads no HP there), default 1.')),
+  'MitigationRoll.sides': l2a(p(true, 'step:damageDice', 'L', 'Delivered by L2a: damageDice dice.sides (2 to 1000).')),
+  'MitigationRoll.success': l2a(p(true, 'step:damageDice', 'L', 'Delivered by L2a: damageDice success; without it the dice total is a damage reduction, with it the hits scale severity, hp and saveArmor.')),
+  'MitigationRoll.each': l2a(p(true, 'step:damageDice', 'L', 'Delivered by L2a: damageDice each (every hit counts); without success v1 ignores it.')),
 
   // ---- MitigationOption (damage.ts) -----------------------------------------------------------------------------
   'MitigationOption.texts': l1(p(true, 'rule.texts', 'L', 'Delivered by L1 (an L2b row taken early, since every option but a few has texts): the rule\'s texts, read by the damage dialog as v1 reads them (name, option, button).')),
@@ -572,10 +574,10 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'MitigationOption.clearStress': p(false, 'step:change', 'L'),
   'MitigationOption.hiddenRoll': p(false, 'step:adjustDamage + step:roll', 'L'),
   'MitigationOption.gainTokens': p(false, 'step:change', 'L', 'Inline {resource,perHp,amount}.'),
-  'MitigationOption.endEffectIfNoHp': p(false, 'step:removeEffect + rule.condition', 'L'),
+  'MitigationOption.endEffectIfNoHp': p(false, 'step:removeEffect + rule.condition', 'L', 'Open (L2a blocker): v1 ends the effect only when this option is what keeps every HP unmarked, a counterfactual resolution without the option. Proposed: a damage.before consequence-scope field (event.damage.markedHpWithout, the HP the damage would mark without this option) read by a branch around removeEffect. Its only user, Shield Aura, is an effect\'s own option (EffectDef.mitigation, L2c).'),
   'MitigationOption.loadoutDomain': p(false, 'rule.condition + expr:loadoutCount', 'L'),
-  'MitigationOption.preserveEffect': p(false, 'step:spend + step:removeEffect', 'L'),
-  'MitigationOption.preserveAfterIncomingDamage': p(false, 'step:spend + step:removeEffect', 'L'),
+  'MitigationOption.preserveEffect': p(false, 'step:spend + step:removeEffect', 'L', 'Open (L2a blocker): every catalog user is an effect\'s own option (EffectDef.mitigation, rejected until L2c). Proposed: the effect\'s hp.marked end names the option in unlessOption (extended to the effect\'s damage.before rules), applyDamage passes the applied options\' tags as rollTags, and a damageGate with v1\'s "No HP will be marked; the effect is already maintained". An option naming another source\'s effect needs a cross-source lifecycle binding (as the G3a roll option).'),
+  'MitigationOption.preserveAfterIncomingDamage': p(false, 'step:spend + step:removeEffect', 'L', 'Open (L2a blocker): as preserveEffect, on the damage.after end, with a damageGate for v1\'s "No damage is being taken; the effect is already maintained"; its only user (Conjure Swarm) is an effect\'s own option (EffectDef.mitigation, L2c).'),
   'MitigationOption.patronDice': p(false, 'step:adjustDamage + step:resource', 'L', 'Warlock Patron Dice (vengeance); a mitigation option, so L owns it with the other mitigation primitives.'),
   'MitigationOption.companionIntercept': h(false, COMPANION, 'J'),
   'MitigationOption.companionArmored': h(false, COMPANION, 'J'),
@@ -589,8 +591,8 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'MitigationOption.description': l1(p(true, 'rule.description', 'L')),
   'MitigationOption.passive': l1(p(true, 'trigger:event', 'L', 'Delivered by L1: damage.before activation automatic (else optional).')),
   'MitigationOption.defaultOn': l1(p(true, 'trigger:event', 'L', 'Delivered by L1: damage.before defaultOn of an optional rule; v1 ignores it on a passive option.')),
-  'MitigationOption.requiresEffect': p(false, 'rule.condition + expr:hasEffect', 'L'),
-  'MitigationOption.endEffect': p(false, 'step:removeEffect', 'L'),
+  'MitigationOption.requiresEffect': l2a(p(true, 'rule.condition + step:require + expr:hasEffect', 'L', 'Delivered by L2a: the rule condition hasEffect(<name>), which hides the row while the effect is not active, as v1 lists the option only then, and a require step with v1\'s "Required effect is no longer active" for an effect that ended after the options were listed.')),
+  'MitigationOption.endEffect': l2a(p(true, 'step:removeEffect', 'L', 'Delivered by L2a: a removeEffect consequence the damage resolution applies after the damage (DM-managed effects stay, as for every v2 removal since G3e).')),
   'MitigationOption.when': kid(l1(p(true, 'step:require + step:damageGate', 'L', 'Delivered by L1: sheet conditions become require steps, stage conditions damageGate steps.')), 'MitigationWhen'),
   'MitigationOption.cost': l1(p(true, 'step:spend + expr:event', 'L', 'Delivered by L1: spend steps paid when the damage is applied; "@hp" is event.damage.markedHp (the HP the damage marks before replacements).')),
   'MitigationOption.uses': l1(p(true, 'step:use', 'L', 'Delivered by L1: the counter mitigation-<id>, or "source" for the source\'s uses (nothing when the source declares none, as in v1).')),
@@ -598,8 +600,8 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'MitigationOption.quantity': p(false, 'step:requestAmount', 'L'),
   'MitigationOption.halve': l1(p(true, 'step:adjustDamage', 'L', 'Delivered by L1: operation halve.')),
   'MitigationOption.double': l1(p(true, 'step:adjustDamage', 'L', 'Delivered by L1: operation double.')),
-  'MitigationOption.effect': kid(p(false, 'step:applyEffect', 'L'), 'EffectDef'),
-  'MitigationOption.excludesEffect': p(false, 'rule.condition + expr:hasEffect', 'L'),
+  'MitigationOption.effect': kid(l2a(p(true, 'step:applyEffect', 'L', 'Delivered by L2a: an applyEffect consequence (stacking replaceKey, as v1 addEffect) the damage resolution applies to the damaged sheet after the damage.')), 'EffectDef'),
+  'MitigationOption.excludesEffect': l2a(p(true, 'step:require + expr:hasEffect', 'L', 'Delivered by L2a: a leading require !hasEffect(<name>) with v1\'s "Effect is already active".')),
   'MitigationOption.reduce': l1(p(true, 'step:adjustDamage', 'L', 'Delivered by L1: operation reduce ("@armorScore" is actor.stats.armorScore).')),
   'MitigationOption.negate': l1(p(true, 'step:adjustDamage', 'L', 'Delivered by L1: operation negate.')),
   'MitigationOption.thresholds': l1(p(true, 'step:adjustDamage', 'L', 'Delivered by L1: operation thresholds.')),
@@ -611,11 +613,11 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'MitigationOption.armorCost': l1(p(true, 'step:adjustDamage', 'L', 'Delivered by L1: operation armorCost with its resource, charged per Armor Slot the damage marks.')),
   'MitigationOption.armorBlocked': l1(p(true, 'step:adjustDamage', 'L', 'Delivered by L1: operation blockArmor.')),
   'MitigationOption.saveArmor': l1(p(true, 'step:adjustDamage', 'L', 'Delivered by L1: operation saveArmor.')),
-  'MitigationOption.roll': kid(p(false, 'step:adjustDamage + step:roll', 'L'), 'MitigationRoll'),
-  'MitigationOption.followUp': p(false, 'step:chatRoll', 'L', 'Inline {dice,text}.'),
-  'MitigationOption.storeHalvedDamage': kid(p(false, 'step:applyEffect + step:setState', 'L', 'Channeling: stores the halved damage in the named effect.'), 'EffectDef'),
-  'MitigationOption.storeRoll': kid(p(false, 'step:applyEffect + step:setState', 'L', 'Capacitor: stores the rolled reduction as the stored roll option value.'), 'EffectDef'),
-  'MitigationOption.storeDamage': p(false, 'step:resource + expr:event', 'L', 'Lightning Scarab: adds the incoming damage to a custom pool.'),
+  'MitigationOption.roll': kid(l2a(p(true, 'step:damageDice', 'L', 'Delivered by L2a: a damageDice declaration the resolution rolls at v1\'s stages (the dialog keeps and shows the dice as v1).')), 'MitigationRoll'),
+  'MitigationOption.followUp': l2a(p(true, 'step:roll + step:report', 'L', 'Delivered by L2a: a roll (as followUp) and a report "<label>: rolled {total} (<text>)" on the damage report, after the damage.')),
+  'MitigationOption.storeHalvedDamage': kid(p(false, 'step:applyEffect + step:setState', 'L', 'Channeling: stores the halved damage in the named effect. Open (L2a blocker): v1 adds the halved damage to the stored value of an effect of that name the character already holds, which no expression can read. Proposed: an expression effectParam(key, name, default) reading a held effect\'s params (browser, host evaluator and the evaluation conformance fixtures), bound into the replacing effect.'), 'EffectDef'),
+  'MitigationOption.storeRoll': kid(p(false, 'step:damageDice + step:applyEffect + step:report', 'L', 'Capacitor: stores the rolled reduction as the stored roll option value. Open (L2a blocker): the target is damageDice {as: "dice"} and an applyEffect binding stored = results.dice.total, whose "stored" roll option adds params.stored (all available since L2a), but a held v2 effect instance\'s automation is validated without params (dispatch.ts validationProblem, the host\'s SourceAutomation.validate), so its option rule would be invalid. Proposed: validate an effect instance\'s automation with params typed from its saved params, in the browser and on the host, with conformance fixtures.'), 'EffectDef'),
+  'MitigationOption.storeDamage': l2a(p(true, 'step:change + step:report', 'L', 'Delivered by L2a (Lightning Scarab): change gain event.damage.amount on the pool and v1\'s report line. The pool must be declared by the same automation without a max (v1 never clamps it).')),
   'MitigationOption.gainHope': p(false, 'step:change', 'L'),
   'MitigationOption.report': p(false, 'step:report', 'L'),
   'MitigationOption.markStress': p(false, 'step:change', 'L', 'Stress that cannot be marked marks HP instead.'),

@@ -2065,6 +2065,8 @@ class OnlineSessionServerTest {
      * the live catalogs.
      */
     private static final java.util.Set<String> V1_ENGINE_TESTS = java.util.Set.of(
+            // Task L2a rewrote the Werewolf as v2 (its Wolf Form mitigation converted); its v1 host path stays for v1 sources.
+            "wolfHopeStressRequiresActiveFormAcceptsCriticalAndRejectsFearOrDuplicate",
             // Task I4b rewrote these entries as v2; their v1 host paths stay for v1 sources (stored copies, homebrew).
             "consumedLuckCharmResolvesCanonicalRerollAndEndsItsBuffOnActionDamageAndOrdinaryDice",
             "manipulateMagicSelectsOneActionBenefitAndPaysStressOnceWithoutChangingDualityDice",

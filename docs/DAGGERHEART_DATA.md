@@ -303,6 +303,12 @@ resolves the damage itself (Brigandine Armor's Lined: "Mark a Stress to negate M
 `damageGate` limits when the option counts and `adjustDamage` changes the damage, thresholds, Armor Slots or HP. The stages and
 every operation are in the [schema reference](AUTOMATION_V2_SCHEMA.md#incoming-damage-and-mitigation-l1).
 
+A rule `condition` such as `hasEffect("Retracted")` lists the option only while the effect is held. `damageDice` rolls mitigation
+dice (their total reduces the damage, or with `success` each hit scales the rule's `severity`, `hp` and `saveArmor`), and steps
+after the declarations are applied once the damage is: `applyEffect`, `removeEffect`, `change` (gaining a pool), `roll` and
+`report` lines on the damage report (Harrowbone Armor's Resilient, the Werewolf's Wolf Form, Lightning Scarab; see
+[Stored rolls and effect-coupled mitigation](AUTOMATION_V2_SCHEMA.md#stored-rolls-and-effect-coupled-mitigation-l2a)).
+
 The full step, trigger, effect and expression reference, with every field's meaning and the validation errors, is the
 [schema reference](AUTOMATION_V2_SCHEMA.md). The quickest way to author a new v2 entry is often to write the v1 form,
 run it through the converter (the rewrite script does this for maintained entries) and adjust the result.

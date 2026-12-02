@@ -12615,36 +12615,73 @@
    "recall": 1,
    "text": "When you would take damage, you can **mark a Stress** to reduce the severity of the damage by one threshold. When you do, roll a **d6**. On a result of 3 or lower, place this card in your vault.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Shrug It Off",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Shrug It Off",
        "chatButton": "Shrug It Off",
        "roll": "Shrug It Off"
-      },
-      "cost": {
-       "stress": 1
       }
-     }
-    ],
-    "mitigation": [
+     },
      {
-      "id": "shrug",
+      "id": "mitigation-shrug",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Shrug It Off",
-      "severity": 1,
-      "cost": {
-       "stress": 1
-      },
-      "followUp": {
-       "dice": "1d6",
-       "text": "on 3 or lower, place this card in your vault"
-      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "severity",
+        "amount": 1
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        },
+        "as": "followUp"
+       },
+       {
+        "type": "report",
+        "text": "Shrug It Off: rolled {total} (on 3 or lower, place this card in your vault)",
+        "values": {
+         "total": {
+          "expr": "results.followUp.total"
+         }
+        }
+       }
+      ],
+      "description": "Roll a d6; on a 3 or lower, place this card in your vault.",
       "texts": {
        "option": "Reduce damage severity by one threshold"
-      },
-      "description": "Roll a d6; on a 3 or lower, place this card in your vault."
+      }
      }
     ]
    }

@@ -6052,87 +6052,141 @@
      "text": "You can gather magical energy to enhance your capabilities. When you take magic damage, you become *Charged*. Alternatively, you can **spend 2 Hope** to become *Charged*. When you successfully make an attack that deals magic damage while *Charged*, you can clear your *Charge* to either gain a +10 bonus to the damage roll or gain a +3 bonus to the Difficulty of a reaction roll the spell causes the target to make. You stop being *Charged* at your next long rest.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Arcane Charge",
-        "texts": {
-         "button": "Arcane Charge",
-         "chatButton": "Arcane Charge",
-         "roll": "Arcane Charge"
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
         },
         "steps": [
          {
-          "op": "effect",
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 2
+         },
+         {
+          "type": "applyEffect",
           "effect": {
+           "key": "Charged",
            "name": "Charged",
            "kind": "buff",
-           "until": "longRest",
+           "duration": "longRest",
+           "stacking": "replaceKey",
            "text": "Spend Charge for +10 magic damage, or remove it manually for +3 to the target's reaction Difficulty."
           }
          }
         ],
-        "cost": {
-         "hope": 2
+        "texts": {
+         "button": "Arcane Charge",
+         "chatButton": "Arcane Charge",
+         "roll": "Arcane Charge"
         }
        },
        {
-        "id": "magic-damage",
+        "id": "action-magic-damage",
         "label": "Charged by magic damage",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Charged",
+           "name": "Charged",
+           "kind": "buff",
+           "duration": "longRest",
+           "stacking": "replaceKey",
+           "text": "Spend Charge for +10 magic damage, or remove it manually for +3 to the target's reaction Difficulty."
+          }
+         }
+        ],
         "texts": {
          "button": "Charged by magic damage",
          "chatButton": "Charged by magic damage",
          "roll": "Charged by magic damage"
+        }
+       },
+       {
+        "id": "option-damage",
+        "label": "Spend Charge",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
         "steps": [
          {
-          "op": "effect",
+          "type": "rollModifier",
+          "value": 10
+         },
+         {
+          "type": "removeEffect",
+          "key": "Charged"
+         }
+        ],
+        "texts": {
+         "option": "Spend your Charge for a bonus"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "damage"
+        },
+        "condition": {
+         "expr": "(hasEffect(\"Charged\")) && (event.roll.magic)"
+        }
+       },
+       {
+        "id": "mitigation-charge",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional",
+         "defaultOn": true
+        },
+        "label": "Arcane Charge: become Charged",
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "event.damage.type == \"magic\""
+          },
+          "unavailable": "Magic damage only"
+         },
+         {
+          "type": "damageGate",
+          "gate": "severity",
+          "severity": [
+           "minor",
+           "major",
+           "severe",
+           "massive"
+          ]
+         },
+         {
+          "type": "applyEffect",
           "effect": {
+           "key": "Charged",
            "name": "Charged",
            "kind": "buff",
-           "until": "longRest",
+           "duration": "longRest",
+           "stacking": "replaceKey",
            "text": "Spend Charge for +10 magic damage, or remove it manually for +3 to the target's reaction Difficulty."
           }
          }
-        ]
-       }
-      ],
-      "mitigation": [
-       {
-        "id": "charge",
-        "label": "Arcane Charge: become Charged",
-        "defaultOn": true,
-        "when": {
-         "type": "magic",
-         "severity": [
-          "minor",
-          "major",
-          "severe",
-          "massive"
-         ]
-        },
-        "effect": {
-         "name": "Charged",
-         "kind": "buff",
-         "until": "longRest",
-         "text": "Spend Charge for +10 magic damage, or remove it manually for +3 to the target's reaction Difficulty."
-        },
+        ],
         "texts": {
          "option": "Become Charged when you take magic damage"
-        }
-       }
-      ],
-      "rollOptions": [
-       {
-        "id": "damage",
-        "label": "Spend Charge",
-        "roll": "damage",
-        "magicOnly": true,
-        "requiresEffect": "Charged",
-        "endEffect": "Charged",
-        "value": 10,
-        "texts": {
-         "option": "Spend your Charge for a bonus"
         }
        }
       ]
@@ -6942,36 +6996,95 @@
      "text": "You can use your “Contacts Everywhere” feature three times per session. The following options are added to the list of benefits you can choose from when you use that feature:\n\n- When you mark 1 or more Hit Points, they can rush out to shield you, reducing the Hit Points marked by 1.\n\n- When you make a Presence Roll in conversation, they back you up. You can roll a **d20** as your Hope Die.",
      "type": "subclass",
      "automation": {
-      "usesOverrides": {
-       "feat:Contacts Everywhere": 3
-      },
-      "rollOptions": [
+      "rules": [
        {
-        "id": "presence",
+        "id": "uses-overrides",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counterMax",
+          "source": "feat:Contacts Everywhere",
+          "counter": "source",
+          "max": 3
+         }
+        ]
+       },
+       {
+        "id": "option-presence",
         "label": "Reliable Backup: Hope d20",
-        "roll": "trait:Presence",
-        "hopeDie": 20,
-        "requiresEffect": "Contacts Everywhere",
-        "endEffect": "Contacts Everywhere",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "trait:Presence",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "replaceDie",
+          "die": "hope",
+          "size": 20
+         },
+         {
+          "type": "removeEffect",
+          "key": "Contacts Everywhere"
+         }
+        ],
         "description": "Only for a Presence roll in conversation.",
         "texts": {
          "option": "Hope die becomes a d20"
-        }
-       }
-      ],
-      "mitigation": [
-       {
-        "id": "shield",
-        "label": "Reliable Backup: reduce HP marked by 1",
-        "requiresEffect": "Contacts Everywhere",
-        "endEffect": "Contacts Everywhere",
-        "when": {
-         "markingHp": true
         },
-        "markedHpOnly": true,
-        "hp": -1,
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "presence"
+        },
+        "condition": {
+         "expr": "(hasEffect(\"Contacts Everywhere\"))"
+        }
+       },
+       {
+        "id": "mitigation-shield",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
+        },
+        "label": "Reliable Backup: reduce HP marked by 1",
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "hasEffect(\"Contacts Everywhere\")"
+          },
+          "unavailable": "Required effect is no longer active"
+         },
+         {
+          "type": "damageGate",
+          "gate": "markingHp"
+         },
+         {
+          "type": "adjustDamage",
+          "operation": "markedHp",
+          "amount": -1
+         },
+         {
+          "type": "removeEffect",
+          "key": "Contacts Everywhere"
+         }
+        ],
         "texts": {
          "option": "Reduce Hit Points marked by 1"
+        },
+        "condition": {
+         "expr": "hasEffect(\"Contacts Everywhere\")"
         }
        }
       ]

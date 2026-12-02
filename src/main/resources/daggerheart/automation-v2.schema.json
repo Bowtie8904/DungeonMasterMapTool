@@ -328,7 +328,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -351,6 +351,7 @@
         { "if": { "properties": { "type": { "const": "damageRules" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/damageRulesStep" } },
         { "if": { "properties": { "type": { "const": "adjustDamage" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/adjustDamageStep" } },
         { "if": { "properties": { "type": { "const": "damageGate" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/damageGateStep" } },
+        { "if": { "properties": { "type": { "const": "damageDice" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/damageDiceStep" } },
         { "if": { "properties": { "type": { "const": "weaponProfile" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/weaponProfileStep" } },
         { "if": { "properties": { "type": { "const": "generatedWeapon" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/generatedWeaponStep" } },
         { "if": { "properties": { "type": { "const": "rollReward" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/rollRewardStep" } },
@@ -573,6 +574,13 @@
         "gate": { "enum": ["severity", "armorMarked", "lastArmor", "lastHp", "markingHp", "minMarkedHp", "avoidsAll", "finalSevere", "noArmorSlot"] },
         "severity": { "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": { "enum": ["minor", "major", "severe", "massive"] } },
         "amount": { "type": "integer", "minimum": 1, "maximum": 1000 }
+      }
+    },
+    "damageDiceStep": {
+      "type": "object", "required": ["type", "dice"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "damageDice" }, "dice": { "$ref": "#/$defs/dice" },
+        "success": { "type": "integer", "minimum": 1, "maximum": 1000 }, "each": { "type": "boolean" }, "as": { "$ref": "#/$defs/binding" }
       }
     },
     "weaponProfileStep": {
