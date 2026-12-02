@@ -2774,20 +2774,54 @@
           "type": "subclass",
           "text": "When you take Severe damage, the Death Knight takes one of the Hit Points instead and then disappears.",
           "automation": {
-            "mitigation": [
+            "rules": [
               {
-                "id": "intercept",
+                "id": "pool-bindings",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "bindPool",
+                    "id": "summoner-circle-4",
+                    "pool": "summoner-circle-4",
+                    "access": "write"
+                  }
+                ]
+              },
+              {
+                "id": "mitigation-intercept",
+                "trigger": {
+                  "type": "event",
+                  "event": "damage.before",
+                  "activation": "optional"
+                },
                 "label": "Knightly Bulwark",
-                "when": {
-                  "severity": [
-                    "severe"
-                  ]
-                },
-                "cost": {
-                  "summoner-circle-4": 1
-                },
-                "hp": -1,
-                "report": "The Death Knight absorbs one HP and disappears."
+                "steps": [
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "resource": "summoner-circle-4"
+                    },
+                    "amount": 1
+                  },
+                  {
+                    "type": "damageGate",
+                    "gate": "severity",
+                    "severity": [
+                      "severe"
+                    ]
+                  },
+                  {
+                    "type": "adjustDamage",
+                    "operation": "hp",
+                    "amount": -1
+                  },
+                  {
+                    "type": "report",
+                    "text": "Knightly Bulwark: The Death Knight absorbs one HP and disappears."
+                  }
+                ]
               }
             ]
           },

@@ -26,7 +26,7 @@ import { isInsteadRewardRule, NESTED_OPTION_TABLE, validateCatalog } from '../au
 import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
 import { formatActionReport, parseActionReport } from './action-summary';
 import { sourceInstances } from './automation-state';
-import { companionWeapon } from './companion';
+import { companionAvailable, companionWeapon } from './companion';
 import { canCastDomain, catalogFormSteps, domainCastBlocker } from './druid';
 import { fetchCompendiumCategory } from './compendium';
 import type { CharacterSheet, TraitName } from './data';
@@ -1398,7 +1398,8 @@ export function postedRoll(c: CharacterSheet, m: RollMessage, sent?: SentSheetRo
   if (viewer && m.actorId && m.actorId !== viewer) return foreignRoll(m);
   const tags = sent?.request.source?.split(',').filter(Boolean) ?? sent?.input.tags ?? m.source?.split(',').filter(Boolean) ?? [];
   const profile = tags.find(tag => tag.startsWith('weaponProfile:'))?.slice('weaponProfile:'.length);
-  const found = sent?.input.weapon ?? (m.weapon ? [...activeWeapons(c), companionWeapon(c)].find(w => w?.name === m.weapon) : undefined);
+  // Task L2b: an unavailable companion's attack is no weapon of the roll (v1's criticalMeleeBonus reads the companion only while available).
+  const found = sent?.input.weapon ?? (m.weapon ? [...activeWeapons(c), companionAvailable(c) ? companionWeapon(c) : undefined].find(w => w?.name === m.weapon) : undefined);
   const weapon = found && weaponWithProfile(found, profile);
   const rollSource = sent?.input.rollSource ?? sent?.request.rollSource ?? m.rollSource;
   return finishedRoll(m, sheetRollEvent(c, { tags, ...weapon && { weapon }, ...rollSource && { rollSource } }));

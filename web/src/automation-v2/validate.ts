@@ -147,7 +147,14 @@ const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDi
   'disadvantageDie', 'replaceDie', 'helperDie']);
 const AFTER_ROLL_DICE = new Set<string>(['bonus', 'swap', 'reroll', 'repeat']);
 const DAMAGE_AMOUNT = new Set<string>(['reduce', 'thresholds', 'severity', 'hp', 'armorSlots', 'armorSeverity', 'saveArmor',
-  'markedHp', 'armorCost']);
+  'markedHp', 'armorCost', 'markStress']);
+/**
+ * Inline controls are rendered by a code-owned dialog: the roll dialog for a before-roll rule and, since task L2b, the incoming-damage
+ * dialog for a `damage.before` rule (a quantity and a choice of the option).
+ */
+const inlineRule = (trigger: Trigger | undefined) => trigger?.type === 'roll' && trigger.phase === 'before'
+  || trigger?.type === 'event' && trigger.event === 'damage.before';
+const INLINE_CONTEXT = 'Inline controls must precede other steps of a before-roll or damage.before rule';
 const DAMAGE_SCOPE: ValueType = { object: { amount: 'number', severity: 'number', markedHp: 'number', type: 'string' } };
 /** Task K2: the event scope of an `actor: "source"` end: the applying actor's host damage notification carries the severity only. */
 const SOURCE_DAMAGE_SCOPE: ValueType = { object: { damage: { object: { severity: 'number' } } } };
@@ -608,7 +615,8 @@ class Validator {
    * Explicit text substitutions (`report.values`, and task I5's `requestChatRoll.values` and `startCountdown.values`): scalar values
    * or bounded arrays of scalars, one for every placeholder of `text`.
    */
-  private substitutions(values: Record<string, Value>, text: string, textPath: string, at: string, context: Context): void {
+  private substitutions(values: Record<string, Value>, text: string, textPath: string, at: string, context: Context,
+    builtin: readonly string[] = []): void {
     for (const [key, value] of Object.entries(values)) {
       const type = this.value(value, pointer(`${at}/values`, key), context);
       const scalar = (item: unknown) => ['number', 'string', 'boolean'].some(name => name === item);
@@ -617,7 +625,7 @@ class Validator {
         reject(pointer(`${at}/values`, key), 'type', 'Report substitutions must be scalar values or arrays of scalar values');
     }
     for (const name of templatePlaceholders(text))
-      if (!Object.hasOwn(values, name)) reject(textPath, 'text', `Missing report value "{${name}}"`);
+      if (!Object.hasOwn(values, name) && !builtin.includes(name)) reject(textPath, 'text', `Missing report value "{${name}}"`);
   }
 
   /**
@@ -1069,9 +1077,9 @@ class Validator {
           output = 'roll';
           break;
         case 'requestAmount':
-          if (step.inline && (!topLevel || context.trigger?.type !== 'roll' || context.trigger.phase !== 'before'
+          if (step.inline && (!topLevel || !inlineRule(context.trigger)
               || steps.slice(0, i).some(previous => !((previous.type === 'requestAmount' || previous.type === 'choose') && previous.inline))))
-            reject(`${at}/inline`, 'presentation', 'Inline controls must precede other steps of a before-roll rule');
+            reject(`${at}/inline`, 'presentation', INLINE_CONTEXT);
           if (!step.inline && (step.costSuffix !== undefined || step.bonusSuffix !== undefined
               || step.default !== undefined || step.initialFrom !== undefined))
             reject(at, 'presentation', 'Amount preview and default settings require an inline control');
@@ -1311,9 +1319,9 @@ class Validator {
           break;
         case 'choose': {
           let limit: number;
-          if (step.inline && (!topLevel || context.trigger?.type !== 'roll' || context.trigger.phase !== 'before'
+          if (step.inline && (!topLevel || !inlineRule(context.trigger)
               || steps.slice(0, i).some(previous => !((previous.type === 'requestAmount' || previous.type === 'choose') && previous.inline))))
-            reject(`${at}/inline`, 'presentation', 'Inline controls must precede other steps of a before-roll rule');
+            reject(`${at}/inline`, 'presentation', INLINE_CONTEXT);
           if (step.inline && (!step.options || step.min !== 1 || step.max !== 1
               || step.options.some(option => option.condition !== undefined)))
             reject(`${at}/inline`, 'presentation', 'An inline choice needs unconditional explicit options and exactly one selection');
@@ -1433,7 +1441,8 @@ class Validator {
           if (!context.declared.modes.has(step.group))
             reject(`${at}/group`, 'reference', `No setMode step of this source uses the mode group "${step.group}"`);
           break;
-        case 'report': this.substitutions(step.values ?? {}, step.text, `${at}/text`, at, context); break;
+        // Task L2b: `{source}` is the name of the rule's source unless the step gives a value of that name.
+        case 'report': this.substitutions(step.values ?? {}, step.text, `${at}/text`, at, context, ['source']); break;
         // Task J4: a card move binds the card that went to the vault.
         case 'moveCard': output = MOVED_CARD; break;
       }

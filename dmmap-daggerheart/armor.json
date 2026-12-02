@@ -1636,20 +1636,30 @@
     "text": "When you mark an Armor Slot, choose another creature in Melee range. They mark a Stress."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "echoing",
-      "label": "Echoing Plate",
-      "passive": true,
-      "when": {
-       "armor": true
+      "id": "mitigation-echoing",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
       },
-      "report": "choose another creature within Melee range; it marks a Stress.",
+      "label": "Echoing Plate",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "report",
+        "text": "Echoing Plate: choose another creature within Melee range; it marks a Stress."
+       }
+      ],
+      "description": "When you mark an Armor Slot.",
       "texts": {
        "name": "Echoing Plate",
        "option": "Another creature in Melee range marks a Stress"
-      },
-      "description": "When you mark an Armor Slot."
+      }
      }
     ]
    }
@@ -2330,21 +2340,34 @@
     "text": "When you mark Armor Slots to reduce an attack to no damage, the attacker must mark a Stress."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "glasslight",
-      "label": "Glasslight",
-      "passive": true,
-      "when": {
-       "armor": true,
-       "avoidsAll": true
+      "id": "mitigation-glasslight",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
       },
-      "report": "the attacker marks a Stress.",
+      "label": "Glasslight",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "damageGate",
+        "gate": "avoidsAll"
+       },
+       {
+        "type": "report",
+        "text": "Glasslight: the attacker marks a Stress."
+       }
+      ],
+      "description": "When Armor Slots reduce an attack to no damage.",
       "texts": {
        "name": "Glasslight",
        "option": "Attacker marks a Stress when you negate all damage"
-      },
-      "description": "When Armor Slots reduce an attack to no damage."
+      }
      }
     ]
    }
@@ -2555,19 +2578,40 @@
     "text": "If you take physical damage from an attack in Melee Range, you may mark an Armor Slot to deal 1 damage to the attacker, instead of marking an Armor Slot to reduce the damage."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "thornmail",
+      "id": "mitigation-thornmail",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Thornmail",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"physical\""
+        },
+        "unavailable": "Physical damage only"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "noArmorSlot"
+       },
+       {
+        "type": "report",
+        "text": "Thornmail: deal 1 damage to the attacker."
+       }
+      ],
       "description": "Physical damage from an attack in Melee range.",
-      "when": {
-       "type": "physical"
-      },
-      "insteadOfArmor": true,
-      "cost": {
-       "armor": 1
-      },
-      "report": "deal 1 damage to the attacker.",
       "texts": {
        "name": "Thornmail",
        "option": "Deal 1 damage to the attacker instead of reducing damage"
@@ -2728,24 +2772,48 @@
     "text": "Once per rest, when you mark an Armor Slot, all targets in Melee Range must mark a Stress."
    },
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "mitigation": [
+    "rules": [
      {
-      "id": "cataclysm",
-      "label": "Cataclysm Plate",
-      "when": {
-       "armor": true
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
       },
-      "uses": "source",
-      "report": "all targets within Melee range mark a Stress.",
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "mitigation-cataclysm",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Cataclysm Plate",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "report",
+        "text": "Cataclysm Plate: all targets within Melee range mark a Stress."
+       }
+      ],
+      "description": "Once per rest, when you mark an Armor Slot.",
       "texts": {
        "name": "Cataclysm Plate",
        "option": "Targets in Melee range mark a Stress"
-      },
-      "description": "Once per rest, when you mark an Armor Slot."
+      }
      }
     ]
    }
@@ -2844,21 +2912,53 @@
     "text": "When you mark an Armor Slot to avoid all damage from an attack, you may gain 1 Hope. If you do, the GM gains 1 Fear."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "flicker",
-      "label": "Flicker of Courage",
-      "when": {
-       "armor": true,
-       "avoidsAll": true
+      "id": "mitigation-flicker",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
       },
-      "gainHope": 1,
-      "giveFear": 1,
+      "label": "Flicker of Courage",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "damageGate",
+        "gate": "avoidsAll"
+       },
+       {
+        "type": "changeFear",
+        "operation": "gain",
+        "amount": 1
+       },
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": 1,
+        "as": "hopeGained"
+       },
+       {
+        "type": "report",
+        "text": "Flicker of Courage: gained {gained} Hope.",
+        "values": {
+         "gained": {
+          "expr": "results.hopeGained"
+         }
+        }
+       }
+      ],
+      "description": "When an Armor Slot avoids all damage from an attack.",
       "texts": {
        "name": "Flicker of Courage",
        "option": "Gain 1 Hope; the GM gains 1 Fear"
-      },
-      "description": "When an Armor Slot avoids all damage from an attack."
+      }
      }
     ]
    }
@@ -3025,25 +3125,66 @@
     "text": "Once per scene when you mark an Armor Slot, you may gain 1 Hope. If you do, the next attack against you has advantage."
    },
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "scene"
-    },
-    "mitigation": [
+    "rules": [
      {
-      "id": "grim",
-      "label": "Grim Confidence",
-      "when": {
-       "armor": true
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
       },
-      "uses": "source",
-      "gainHope": 1,
-      "report": "the next attack against you has advantage.",
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "mitigation-grim",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Grim Confidence",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": 1,
+        "as": "hopeGained"
+       },
+       {
+        "type": "report",
+        "text": "Grim Confidence: gained {gained} Hope.",
+        "values": {
+         "gained": {
+          "expr": "results.hopeGained"
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Grim Confidence: the next attack against you has advantage."
+       }
+      ],
+      "description": "Once per scene, when you mark an Armor Slot.",
       "texts": {
        "name": "Grim Confidence",
        "option": "Gain 1 Hope; the next attack against you has advantage"
-      },
-      "description": "Once per scene, when you mark an Armor Slot."
+      }
      }
     ]
    }
@@ -3408,19 +3549,39 @@
     "text": "−1 to Evasion; when you take Severe damage, you must mark a Stress."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -1
-     }
-    ],
-    "mitigation": [
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -1
+       }
+      ]
+     },
      {
-      "id": "bulky",
+      "id": "mitigation-bulky",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
       "label": "Bulky",
-      "passive": true,
-      "finalSevere": true,
-      "markStress": 1,
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "finalSevere"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "markStress",
+        "amount": 1
+       }
+      ],
       "texts": {
        "name": "Bulky",
        "option": "-1 to Evasion; Severe damage costs a Stress"
@@ -3563,19 +3724,39 @@
     "text": "−1 to Evasion; when you take Severe damage, you must mark a Stress."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -1
-     }
-    ],
-    "mitigation": [
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -1
+       }
+      ]
+     },
      {
-      "id": "bulky",
+      "id": "mitigation-bulky",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
       "label": "Bulky",
-      "passive": true,
-      "finalSevere": true,
-      "markStress": 1,
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "finalSevere"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "markStress",
+        "amount": 1
+       }
+      ],
       "texts": {
        "name": "Bulky",
        "option": "-1 to Evasion; Severe damage costs a Stress"
@@ -3992,19 +4173,39 @@
     "text": "−1 to Evasion; when you take Severe damage, you must mark a Stress."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -1
-     }
-    ],
-    "mitigation": [
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -1
+       }
+      ]
+     },
      {
-      "id": "bulky",
+      "id": "mitigation-bulky",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
       "label": "Bulky",
-      "passive": true,
-      "finalSevere": true,
-      "markStress": 1,
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "finalSevere"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "markStress",
+        "amount": 1
+       }
+      ],
       "texts": {
        "name": "Bulky",
        "option": "-1 to Evasion; Severe damage costs a Stress"
@@ -4442,19 +4643,39 @@
     "text": "−1 to Evasion; when you take Severe damage, you must mark a Stress."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -1
-     }
-    ],
-    "mitigation": [
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -1
+       }
+      ]
+     },
      {
-      "id": "bulky",
+      "id": "mitigation-bulky",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
       "label": "Bulky",
-      "passive": true,
-      "finalSevere": true,
-      "markStress": 1,
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "finalSevere"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "markStress",
+        "amount": 1
+       }
+      ],
       "texts": {
        "name": "Bulky",
        "option": "-1 to Evasion; Severe damage costs a Stress"
@@ -4539,20 +4760,44 @@
     "text": "When you mark an Armor Slot, gain a Hope."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "divine",
-      "label": "Divine",
-      "passive": true,
-      "when": {
-       "armor": true
+      "id": "mitigation-divine",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
       },
-      "gainHope": 1,
+      "label": "Divine",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": 1,
+        "as": "hopeGained"
+       },
+       {
+        "type": "report",
+        "text": "Divine: gained {gained} Hope.",
+        "values": {
+         "gained": {
+          "expr": "results.hopeGained"
+         }
+        }
+       }
+      ],
+      "description": "When you mark an Armor Slot.",
       "texts": {
        "name": "Divine",
        "option": "Gain a Hope"
-      },
-      "description": "When you mark an Armor Slot."
+      }
      }
     ]
    }

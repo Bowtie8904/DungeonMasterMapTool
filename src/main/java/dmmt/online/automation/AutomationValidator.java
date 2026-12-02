@@ -86,8 +86,9 @@ final class AutomationValidator {
     private static final Set<String> BEFORE_ROLL_DICE = Set.of("advantage", "disadvantage", "ignoreDisadvantage",
             "advantageDie", "disadvantageDie", "replaceDie", "helperDie");
     private static final Set<String> AFTER_ROLL_DICE = Set.of("bonus", "swap", "reroll", "repeat");
+    private static final String INLINE_CONTEXT = "Inline controls must precede other steps of a before-roll or damage.before rule";
     private static final Set<String> DAMAGE_AMOUNT = Set.of("reduce", "thresholds", "severity", "hp", "armorSlots",
-            "armorSeverity", "saveArmor", "markedHp", "armorCost");
+            "armorSeverity", "saveArmor", "markedHp", "armorCost", "markStress");
     private static final List<String> TEXT_FIELDS = TextTemplates.FIELDS;
     private static final List<String> TEXT_PLACEHOLDERS = TextTemplates.NAMES;
     private static final Pattern REFUND_DICE = Pattern.compile("^([0-9]*)[dD]([0-9]+)([+-][0-9]+)?$");
@@ -731,6 +732,10 @@ final class AutomationValidator {
      * {@code startCountdown.values}): scalar values or bounded arrays of scalars, one for every placeholder of {@code text}.
      */
     private void substitutions(JsonNode values, String text, String textPath, String at, Context context) {
+        substitutions(values, text, textPath, at, context, List.of());
+    }
+
+    private void substitutions(JsonNode values, String text, String textPath, String at, Context context, List<String> builtin) {
         for (String key : Js.keys(values)) {
             ValueType valueType = value(values.get(key), Js.pointer(at + "/values", key), context, null);
             // A bounded array of scalars is listed as its items joined by ", " (task F2: the faces of a roll).
@@ -739,7 +744,7 @@ final class AutomationValidator {
                 throw reject(Js.pointer(at + "/values", key), "type", "Report substitutions must be scalar values or arrays of scalar values");
         }
         for (String name : TextTemplates.placeholders(text))
-            if (!values.has(name)) throw reject(textPath, "text", "Missing report value \"{" + name + "}\"");
+            if (!values.has(name) && !builtin.contains(name)) throw reject(textPath, "text", "Missing report value \"{" + name + "}\"");
     }
 
     /**
@@ -1033,7 +1038,10 @@ final class AutomationValidator {
     }
 
     private static boolean inlineMisplaced(List<JsonNode> steps, int i, boolean topLevel, JsonNode trigger) {
-        if (!topLevel || !"roll".equals(type(trigger)) || !"before".equals(text(trigger, "phase"))) return true;
+        // Task L2b: the incoming-damage dialog renders the inline controls of a damage.before rule.
+        boolean rollBefore = "roll".equals(type(trigger)) && "before".equals(text(trigger, "phase"));
+        boolean damageBefore = "event".equals(type(trigger)) && "damage.before".equals(text(trigger, "event"));
+        if (!topLevel || !(rollBefore || damageBefore)) return true;
         for (int j = 0; j < i; j++) if (!inlineControl(steps.get(j))) return true;
         return false;
     }
@@ -1287,7 +1295,7 @@ final class AutomationValidator {
                 case "requestAmount" -> {
                     boolean inline = Js.truthy(step.get("inline"));
                     if (inline && inlineMisplaced(steps, i, topLevel, context.trigger()))
-                        throw reject(at + "/inline", "presentation", "Inline controls must precede other steps of a before-roll rule");
+                        throw reject(at + "/inline", "presentation", INLINE_CONTEXT);
                     if (!inline && (present(step, "costSuffix") || present(step, "bonusSuffix") || present(step, "default")
                             || present(step, "initialFrom")))
                         throw reject(at, "presentation", "Amount preview and default settings require an inline control");
@@ -1610,8 +1618,9 @@ final class AutomationValidator {
                     if (!context.declared().modes.contains(text(step, "group")))
                         throw reject(at + "/group", "reference", "No setMode step of this source uses the mode group \"" + text(step, "group") + "\"");
                 }
+                // Task L2b: {source} is the name of the rule's source unless the step gives a value of that name.
                 case "report" -> substitutions(step.has("values") ? step.get("values") : MAPPER.createObjectNode(),
-                        text(step, "text"), at + "/text", at, context);
+                        text(step, "text"), at + "/text", at, context, List.of("source"));
                 // Task J4: a card move binds the card that went to the vault.
                 case "moveCard" -> output = ValueType.object("name", STRING, "level", NUMBER, "domain", STRING);
                 default -> { }
@@ -1638,7 +1647,7 @@ final class AutomationValidator {
         JsonNode options = step.get("options");
         boolean hasOptions = Js.truthy(options);
         if (Js.truthy(inline) && inlineMisplaced(steps, i, topLevel, context.trigger()))
-            throw reject(at + "/inline", "presentation", "Inline controls must precede other steps of a before-roll rule");
+            throw reject(at + "/inline", "presentation", INLINE_CONTEXT);
         if (Js.truthy(inline)) {
             boolean conditional = false;
             if (hasOptions) for (JsonNode option : options) conditional |= present(option, "condition");

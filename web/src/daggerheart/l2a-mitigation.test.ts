@@ -318,10 +318,10 @@ describe('L2a mitigation: stored rolls and effect-coupled options resolve like t
   it('lists a rule step the damage resolution cannot read as the option\'s problem instead of skipping it', () => {
     const next = random(7);
     const v2 = convert({ mitigation: [{ id: 'a', label: 'A', reduce: 1 }] });
-    v2.rules[0].steps.push({ type: 'changeFear', operation: 'gain', amount: 1 });
+    v2.rules[0].steps.push({ type: 'chatRoll', dice: { count: 1, sides: 6 }, label: 'Odd' });
     const c = sheet('Odd', v2, next, 'feature', []);
     const [option] = availableMitigations(c);
-    expect(option.v2?.problem).toBe('A: A: the damage resolution cannot apply a changeFear step');
+    expect(option.v2?.problem).toBe('A: A: the damage resolution cannot apply a chatRoll step');
     expect(mitigationBlocker(c, option, 'physical', 5)).toBe(option.v2?.problem);
   });
 

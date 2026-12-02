@@ -799,6 +799,29 @@
    }
   },
   "armor.json": {
+   "advanced-banded-armor": {
+    "/automation": {
+     "modifiers": [
+      {
+       "stat": "evasion",
+       "value": -1
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "bulky",
+       "label": "Bulky",
+       "passive": true,
+       "finalSevere": true,
+       "markStress": 1,
+       "texts": {
+        "name": "Bulky",
+        "option": "-1 to Evasion; Severe damage costs a Stress"
+       }
+      }
+     ]
+    }
+   },
    "advanced-brigandine-armor": {
     "/automation": {
      "mitigation": [
@@ -891,6 +914,29 @@
        "advantage": "advantage",
        "cost": {
         "stress": 1
+       }
+      }
+     ]
+    }
+   },
+   "banded-armor": {
+    "/automation": {
+     "modifiers": [
+      {
+       "stat": "evasion",
+       "value": -1
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "bulky",
+       "label": "Bulky",
+       "passive": true,
+       "finalSevere": true,
+       "markStress": 1,
+       "texts": {
+        "name": "Bulky",
+        "option": "-1 to Evasion; Severe damage costs a Stress"
        }
       }
      ]
@@ -1025,6 +1071,29 @@
      ]
     }
    },
+   "briarforged-armor": {
+    "/automation": {
+     "mitigation": [
+      {
+       "id": "thornmail",
+       "label": "Thornmail",
+       "description": "Physical damage from an attack in Melee range.",
+       "when": {
+        "type": "physical"
+       },
+       "insteadOfArmor": true,
+       "cost": {
+        "armor": 1
+       },
+       "report": "deal 1 damage to the attacker.",
+       "texts": {
+        "name": "Thornmail",
+        "option": "Deal 1 damage to the attacker instead of reducing damage"
+       }
+      }
+     ]
+    }
+   },
    "brigandine-armor": {
     "/automation": {
      "mitigation": [
@@ -1044,6 +1113,27 @@
         "name": "Lined",
         "option": "Negate Minor damage"
        }
+      }
+     ]
+    }
+   },
+   "brightnerv-vest": {
+    "/automation": {
+     "mitigation": [
+      {
+       "id": "flicker",
+       "label": "Flicker of Courage",
+       "when": {
+        "armor": true,
+        "avoidsAll": true
+       },
+       "gainHope": 1,
+       "giveFear": 1,
+       "texts": {
+        "name": "Flicker of Courage",
+        "option": "Gain 1 Hope; the GM gains 1 Fear"
+       },
+       "description": "When an Armor Slot avoids all damage from an attack."
       }
      ]
     }
@@ -1487,12 +1577,57 @@
      ]
     }
    },
+   "godbound-laminar": {
+    "/automation": {
+     "mitigation": [
+      {
+       "id": "divine",
+       "label": "Divine",
+       "passive": true,
+       "when": {
+        "armor": true
+       },
+       "gainHope": 1,
+       "texts": {
+        "name": "Divine",
+        "option": "Gain a Hope"
+       },
+       "description": "When you mark an Armor Slot."
+      }
+     ]
+    }
+   },
    "granminsters-finery": {
     "/automation": {
      "modifiers": [
       {
        "stat": "armorScore",
        "value": "@presence"
+      }
+     ]
+    }
+   },
+   "gravefaith-harness": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "scene"
+     },
+     "mitigation": [
+      {
+       "id": "grim",
+       "label": "Grim Confidence",
+       "when": {
+        "armor": true
+       },
+       "uses": "source",
+       "gainHope": 1,
+       "report": "the next attack against you has advantage.",
+       "texts": {
+        "name": "Grim Confidence",
+        "option": "Gain 1 Hope; the next attack against you has advantage"
+       },
+       "description": "Once per scene, when you mark an Armor Slot."
       }
      ]
     }
@@ -1576,6 +1711,29 @@
          }
         }
        ]
+      }
+     ]
+    }
+   },
+   "improved-banded-armor": {
+    "/automation": {
+     "modifiers": [
+      {
+       "stat": "evasion",
+       "value": -1
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "bulky",
+       "label": "Bulky",
+       "passive": true,
+       "finalSevere": true,
+       "markStress": 1,
+       "texts": {
+        "name": "Bulky",
+        "option": "-1 to Evasion; Severe damage costs a Stress"
+       }
       }
      ]
     }
@@ -1672,6 +1830,29 @@
        }
       ]
      }
+    }
+   },
+   "legendary-banded-armor": {
+    "/automation": {
+     "modifiers": [
+      {
+       "stat": "evasion",
+       "value": -1
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "bulky",
+       "label": "Bulky",
+       "passive": true,
+       "finalSevere": true,
+       "markStress": 1,
+       "texts": {
+        "name": "Bulky",
+        "option": "-1 to Evasion; Severe damage costs a Stress"
+       }
+      }
+     ]
     }
    },
    "legendary-brigandine-armor": {
@@ -1834,6 +2015,47 @@
      ]
     }
    },
+   "prismhide-armor": {
+    "/automation": {
+     "mitigation": [
+      {
+       "id": "glasslight",
+       "label": "Glasslight",
+       "passive": true,
+       "when": {
+        "armor": true,
+        "avoidsAll": true
+       },
+       "report": "the attacker marks a Stress.",
+       "texts": {
+        "name": "Glasslight",
+        "option": "Attacker marks a Stress when you negate all damage"
+       },
+       "description": "When Armor Slots reduce an attack to no damage."
+      }
+     ]
+    }
+   },
+   "resonant-aegis": {
+    "/automation": {
+     "mitigation": [
+      {
+       "id": "echoing",
+       "label": "Echoing Plate",
+       "passive": true,
+       "when": {
+        "armor": true
+       },
+       "report": "choose another creature within Melee range; it marks a Stress.",
+       "texts": {
+        "name": "Echoing Plate",
+        "option": "Another creature in Melee range marks a Stress"
+       },
+       "description": "When you mark an Armor Slot."
+      }
+     ]
+    }
+   },
    "robes-of-the-lorekeeper": {
     "/automation": {
      "modifiers": [
@@ -1854,6 +2076,30 @@
       {
        "stat": "thresholds",
        "value": "@spellcast"
+      }
+     ]
+    }
+   },
+   "ruinwake-aegis": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "mitigation": [
+      {
+       "id": "cataclysm",
+       "label": "Cataclysm Plate",
+       "when": {
+        "armor": true
+       },
+       "uses": "source",
+       "report": "all targets within Melee range mark a Stress.",
+       "texts": {
+        "name": "Cataclysm Plate",
+        "option": "Targets in Melee range mark a Stress"
+       },
+       "description": "Once per rest, when you mark an Armor Slot."
       }
      ]
     }
@@ -3165,6 +3411,97 @@
        },
        "cost": {
         "hope": 1
+       }
+      }
+     ]
+    }
+   },
+   "brawler-juggernaut-mastery": {
+    "/features/name=Pummeljoy/automation": {
+     "criticalMelee": {
+      "hope": 1,
+      "stress": 1,
+      "proficiency": 1
+     }
+    },
+    "/features/name=Not Done Yet/automation": {
+     "mitigation": [
+      {
+       "id": "recover",
+       "label": "Not Done Yet",
+       "passive": true,
+       "when": {
+        "severity": [
+         "severe",
+         "massive"
+        ]
+       },
+       "finalSevere": true,
+       "recoveryChoice": true,
+       "texts": {
+        "option": "Gain a Hope or clear a Stress"
+       },
+       "description": "When you take Severe damage."
+      }
+     ]
+    }
+   },
+   "brawler-juggernaut-specialization": {
+    "/features/name=Surrounded/automation": {
+     "rollOptions": [
+      {
+       "id": "targets",
+       "label": "Target additional creatures",
+       "roll": "attack",
+       "weaponRange": "Melee",
+       "quantity": {
+        "resource": "hope",
+        "label": "Additional targets / Hope (default 1)"
+       },
+       "cost": {
+        "hope": 1
+       },
+       "description": "One additional target per Hope spent.",
+       "texts": {
+        "option": "Target additional creatures in Melee range"
+       }
+      }
+     ]
+    },
+    "/features/name=Eye for an Eye/automation": {
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "mitigation": [
+      {
+       "id": "retaliate",
+       "label": "Eye for an Eye",
+       "when": {
+        "markingHp": true
+       },
+       "cost": {
+        "stress": 1
+       },
+       "uses": "source",
+       "reflectHp": true,
+       "description": "Once per rest; adversary must be within Melee range.",
+       "texts": {
+        "option": "Adversary marks the same Hit Points you mark"
+       }
+      }
+     ],
+     "actions": [
+      {
+       "id": "use",
+       "label": "Eye for an Eye",
+       "texts": {
+        "button": "Eye for an Eye",
+        "chatButton": "Eye for an Eye",
+        "roll": "Eye for an Eye"
+       },
+       "cost": {
+        "stress": 1
        }
       }
      ]
@@ -5017,6 +5354,95 @@
        "uses": "source",
        "texts": {
         "option": "Halve incoming damage"
+       }
+      }
+     ]
+    }
+   },
+   "warlock-pact-of-the-wrathful-foundation": {
+    "/features/name=Patron’s Fury/automation": {
+     "rollOptions": [
+      {
+       "id": "patrons-fury",
+       "label": "Patron’s Fury",
+       "roll": "damage",
+       "dice": "1d6",
+       "cost": {
+        "favor": 1
+       },
+       "description": "Dice scale with tier; lasts until you deal Severe damage or the scene ends.",
+       "diceByLevel": {
+        "2": "2d6",
+        "5": "3d8",
+        "8": "4d8"
+       },
+       "effect": {
+        "name": "Patron’s Fury",
+        "kind": "buff",
+        "until": "scene",
+        "text": "Patron Dice are added to your damage rolls."
+       },
+       "texts": {
+        "option": "Add Patron Dice to damage"
+       }
+      }
+     ],
+     "actions": [
+      {
+       "id": "activate",
+       "label": "Patron’s Fury",
+       "texts": {
+        "button": "Patron’s Fury",
+        "chatButton": "Patron’s Fury",
+        "roll": "Patron’s Fury"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Patron’s Fury",
+          "kind": "buff",
+          "until": "scene",
+          "text": "Patron Dice are added to your damage rolls."
+         }
+        }
+       ],
+       "cost": {
+        "favor": 1
+       }
+      }
+     ]
+    },
+    "/features/name=Deadly Vengeance/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Deadly Vengeance",
+       "texts": {
+        "button": "Deadly Vengeance",
+        "chatButton": "Deadly Vengeance",
+        "roll": "Deadly Vengeance"
+       },
+       "patronDice": "vengeance",
+       "cost": {
+        "favor": 1
+       }
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "vengeance",
+       "label": "Deadly Vengeance",
+       "description": "When you mark Hit Points from an attack; one die per Hit Point marked.",
+       "when": {
+        "markingHp": true
+       },
+       "cost": {
+        "favor": 1
+       },
+       "patronDice": "vengeance",
+       "texts": {
+        "option": "Roll Patron Dice; each 4+ makes the attacker mark a Hit Point"
        }
       }
      ]
@@ -9076,6 +9502,24 @@
      ]
     }
    },
+   "mirror-of-marigold": {
+    "/automation": {
+     "mitigation": [
+      {
+       "id": "mirror",
+       "label": "Mirror of Marigold",
+       "negate": true,
+       "cost": {
+        "hope": 1
+       },
+       "consumeItem": true,
+       "texts": {
+        "option": "Negate the damage; the mirror shatters"
+       }
+      }
+     ]
+    }
+   },
    "mnemonic-potion": {
     "/automation": {
      "actions": [
@@ -12763,6 +13207,89 @@
      ]
     }
    },
+   "dark-army": {
+    "/automation": {
+     "spellcastDifficulty": 14,
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "resources": [
+      {
+       "id": "fiends",
+       "label": "Dark Army fiends",
+       "initial": 0,
+       "max": 8,
+       "resetOn": "rest"
+      }
+     ],
+     "conditionalRollTriggers": [
+      {
+       "id": "summon",
+       "label": "Successful Spellcast: summon 8 fiends",
+       "on": "card:Dark Army",
+       "when": "success",
+       "difficulty": 14,
+       "hostOwned": true,
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "fiends",
+         "amount": 8
+        },
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Dark Army",
+          "kind": "buff",
+          "until": "rest",
+          "tokenResource": "fiends",
+          "text": "Fiends surround you; spend tokens for nearby damage or incoming-damage reduction."
+         }
+        }
+       ]
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "fiend",
+       "label": "Dark Army fiend",
+       "texts": {
+        "option": "Add 1d8 damage per fiend spent",
+        "applied": "{source} - Dark Army fiend"
+       },
+       "usesSource": false,
+       "roll": "damage",
+       "dice": "1d8",
+       "quantity": {
+        "resource": "fiends",
+        "label": "Fiends to spend"
+       },
+       "cost": {
+        "fiends": 1
+       },
+       "description": "Only a target within Very Close range."
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "fiends",
+       "label": "Dark Army fiends",
+       "quantity": true,
+       "roll": {
+        "count": "quantity",
+        "sides": 8
+       },
+       "cost": {
+        "fiends": 1
+       },
+       "texts": {
+        "option": "Reduce damage by 1d8 per fiend spent"
+       }
+      }
+     ]
+    }
+   },
    "dark-whispers": {
     "/automation": {
      "actions": [
@@ -14589,6 +15116,78 @@
      ]
     }
    },
+   "never-upstaged": {
+    "/automation": {
+     "resources": [
+      {
+       "id": "upstaged",
+       "label": "Never Upstaged tokens",
+       "initial": 0,
+       "resetOn": "rest"
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "tokens",
+       "label": "When marking HP from an attack: gain tokens",
+       "markedHpOnly": true,
+       "cost": {
+        "stress": 1
+       },
+       "gainTokens": {
+        "resource": "upstaged",
+        "perHp": 1
+       },
+       "description": "Only when you mark 1 or more Hit Points from an attack.",
+       "texts": {
+        "option": "Gain a token per Hit Point marked"
+       }
+      }
+     ],
+     "actions": [
+      {
+       "id": "clear",
+       "label": "Clear tokens",
+       "texts": {
+        "button": "Clear tokens",
+        "chatButton": "Clear tokens",
+        "roll": "Clear tokens",
+        "reportTitle": "{source} - Clear tokens"
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "upstaged",
+         "amount": "all"
+        }
+       ]
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "upstaged",
+       "label": "Never Upstaged: spend ALL tokens",
+       "roll": "damage",
+       "defaultOn": true,
+       "resourceMultiplier": {
+        "resource": "upstaged",
+        "value": 5
+       },
+       "description": "On your next successful attack.",
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "upstaged",
+         "amount": "all"
+        }
+       ],
+       "texts": {
+        "option": "Spend all tokens for +5 damage each"
+       }
+      }
+     ]
+    }
+   },
    "night-terror": {
     "/automation": {
      "uses": {
@@ -14645,6 +15244,25 @@
         "stress": 1
        },
        "description": "Prices and vault restrictions are resolved manually."
+      }
+     ]
+    }
+   },
+   "octarine-brace": {
+    "/automation": {
+     "mitigation": [
+      {
+       "id": "octarine",
+       "label": "Octarine Brace",
+       "description": "Give the GM a Fear.",
+       "when": {
+        "armor": true
+       },
+       "armorSlots": "any",
+       "giveFear": 1,
+       "texts": {
+        "option": "Mark any number of additional Armor Slots for a Fear"
+       }
       }
      ]
     }
@@ -15046,6 +15664,31 @@
    "rift-walker": {
     "/automation": {
      "spellcastDifficulty": 15
+    }
+   },
+   "rise-up": {
+    "/automation": {
+     "modifiers": [
+      {
+       "stat": "severeThreshold",
+       "value": "@proficiency"
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "rise",
+       "label": "Rise Up",
+       "passive": true,
+       "when": {
+        "markingHp": true
+       },
+       "clearStress": 1,
+       "texts": {
+        "option": "Add your Proficiency to your Severe threshold"
+       },
+       "description": "Clear a Stress when you mark 1 or more Hit Points from an attack."
+      }
+     ]
     }
    },
    "rousing-strike": {
@@ -15741,6 +16384,105 @@
      ]
     }
    },
+   "spellcharge": {
+    "/automation": {
+     "resources": [
+      {
+       "id": "spellcharge",
+       "label": "Spellcharge",
+       "initial": 0,
+       "max": "@total_spellcast"
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "charge",
+       "label": "Spellcharge",
+       "passive": true,
+       "when": {
+        "type": "magic",
+        "markingHp": true
+       },
+       "gainTokens": {
+        "resource": "spellcharge",
+        "perHp": 1
+       },
+       "texts": {
+        "option": "Store a token per Hit Point marked from magic damage"
+       },
+       "description": "Up to your Spellcast trait."
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "charge",
+       "label": "Spellcharge token",
+       "texts": {
+        "option": "Spend tokens to add a d6 each to damage",
+        "applied": "{source} - Spellcharge token"
+       },
+       "roll": "damage",
+       "dice": "1d6",
+       "quantity": {
+        "resource": "spellcharge",
+        "label": "Spellcharge tokens to spend"
+       },
+       "cost": {
+        "spellcharge": 1
+       },
+       "description": "Successful attack against a target."
+      }
+     ]
+    }
+   },
+   "splendor-touched": {
+    "/automation": {
+     "conditionalModifiers": [
+      {
+       "stat": "severeThreshold",
+       "value": 3,
+       "loadoutDomain": {
+        "domain": "Splendor",
+        "min": 4
+       }
+      }
+     ],
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "conditionalMitigation": [
+      {
+       "id": "stress",
+       "label": "Splendor-Touched: mark Stress instead",
+       "description": "Mark Stress equal to the Hit Points you would mark instead.",
+       "loadoutDomain": {
+        "domain": "Splendor",
+        "min": 4
+       },
+       "replaceHp": true,
+       "cost": {
+        "stress": "@hp"
+       },
+       "uses": "source"
+      },
+      {
+       "id": "hope",
+       "label": "Splendor-Touched: spend Hope instead",
+       "description": "Spend Hope equal to the Hit Points you would mark instead.",
+       "loadoutDomain": {
+        "domain": "Splendor",
+        "min": 4
+       },
+       "replaceHp": true,
+       "cost": {
+        "hope": "@hp"
+       },
+       "uses": "source"
+      }
+     ]
+    }
+   },
    "splintering-strike": {
     "/automation": {
      "uses": {
@@ -16092,6 +16834,72 @@
        },
        "report": {
         "text": "The GM marks this Stress, resolves fleeing, and applies Vulnerable on a Fear success."
+       }
+      }
+     ]
+    }
+   },
+   "thorn-skin": {
+    "/automation": {
+     "resources": [
+      {
+       "id": "thorns",
+       "label": "Thorn Skin tokens",
+       "initial": 0,
+       "resetOn": "rest"
+      }
+     ],
+     "actions": [
+      {
+       "id": "cast",
+       "label": "Once per rest: sprout thorns",
+       "texts": {
+        "button": "Once per rest: sprout thorns",
+        "chatButton": "Once per rest: sprout thorns",
+        "roll": "Once per rest: sprout thorns",
+        "reportTitle": "{source} - Once per rest: sprout thorns"
+       },
+       "uses": {
+        "max": 1,
+        "per": "rest"
+       },
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "thorns",
+         "amount": "@spellcast"
+        },
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Thorn Skin",
+          "kind": "buff",
+          "until": "rest",
+          "tokenResource": "thorns",
+          "text": "Spend tokens in incoming damage to reduce it by d6 per token; retaliate when in Melee range."
+         }
+        }
+       ],
+       "cost": {
+        "hope": 1
+       }
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "thorns",
+       "label": "Thorn Skin",
+       "description": "Once per rest; deal that damage back to an attacker in Melee range.",
+       "quantity": true,
+       "roll": {
+        "count": "quantity",
+        "sides": 6
+       },
+       "cost": {
+        "thorns": 1
+       },
+       "texts": {
+        "option": "Spend tokens to reduce damage by a d6 each"
        }
       }
      ]
@@ -16509,6 +17317,31 @@
        "traitValue": "Agility",
        "divisor": 2,
        "round": "up"
+      }
+     ]
+    }
+   },
+   "unyielding-armor": {
+    "/automation": {
+     "mitigation": [
+      {
+       "id": "unyielding",
+       "hiddenRoll": true,
+       "label": "Unyielding Armor",
+       "description": "Without marking the Armor Slot.",
+       "defaultOn": true,
+       "when": {
+        "armor": true
+       },
+       "roll": {
+        "count": "@proficiency",
+        "sides": 6,
+        "success": 6
+       },
+       "saveArmor": 1,
+       "texts": {
+        "option": "Roll d6s equal to your Proficiency; any 6 reduces severity by one threshold"
+       }
       }
      ]
     }

@@ -582,7 +582,7 @@
       "type": "object", "required": ["type", "operation"], "additionalProperties": false,
       "properties": {
         "type": { "const": "adjustDamage" },
-        "operation": { "enum": ["reduce", "halve", "double", "negate", "thresholds", "severity", "hp", "replaceHp", "armorSlots", "anyArmorSlots", "armorSeverity", "saveArmor", "blockArmor", "markedHp", "armorCost"] },
+        "operation": { "enum": ["reduce", "halve", "double", "negate", "thresholds", "severity", "hp", "replaceHp", "armorSlots", "anyArmorSlots", "armorSeverity", "saveArmor", "blockArmor", "markedHp", "armorCost", "markStress"] },
         "amount": { "$ref": "#/$defs/number" },
         "resource": { "$ref": "#/$defs/resourceRef" }
       }
@@ -591,7 +591,7 @@
       "type": "object", "required": ["type", "gate"], "additionalProperties": false,
       "properties": {
         "type": { "const": "damageGate" },
-        "gate": { "enum": ["severity", "armorMarked", "lastArmor", "lastHp", "markingHp", "minMarkedHp", "avoidsAll", "finalSevere", "noArmorSlot"] },
+        "gate": { "enum": ["severity", "armorMarked", "lastArmor", "lastHp", "markingHp", "minMarkedHp", "avoidsAll", "finalSevere", "noArmorSlot", "marksHp"] },
         "severity": { "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": { "enum": ["minor", "major", "severe", "massive"] } },
         "amount": { "type": "integer", "minimum": 1, "maximum": 1000 }
       }
@@ -600,7 +600,8 @@
       "type": "object", "required": ["type", "dice"], "additionalProperties": false,
       "properties": {
         "type": { "const": "damageDice" }, "dice": { "$ref": "#/$defs/dice" },
-        "success": { "type": "integer", "minimum": 1, "maximum": 1000 }, "each": { "type": "boolean" }, "as": { "$ref": "#/$defs/binding" }
+        "success": { "type": "integer", "minimum": 1, "maximum": 1000 }, "each": { "type": "boolean" }, "as": { "$ref": "#/$defs/binding" },
+        "hidden": { "type": "boolean" }, "post": { "type": "boolean" }
       }
     },
     "weaponProfileStep": {

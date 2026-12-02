@@ -7,7 +7,11 @@ import { optionRowParts, usesLeft } from './engine';
 import {
   AvailableMitigation, DamageInput, DamageType, SEVERITY_LABELS, applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText, quantityMax,
 } from './damage';
-import { v2Scope, v2Uses } from './mitigation-v2';
+import { v2ClearsStress, v2Scope, v2Uses } from './mitigation-v2';
+
+/** The recovery control v1's `recoveryChoice` shows; a v2 rule's `choose` declares its own (task L2b). */
+const V1_RECOVERY = { prompt: 'Not Done Yet (automatic on Severe damage)', ariaLabel: 'Not Done Yet recovery',
+  options: [{ id: 'hope', label: 'Gain 1 Hope' }, { id: 'stress', label: 'Clear 1 Stress' }] };
 
 /** Incoming-damage dialog: enter damage, pick mitigation, preview the HP to mark, then apply. */
 export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (summary: string, severity: number, incomingDamage: boolean) => void, initial?: { damage: number; type: DamageType; excludeCompanionIntercept?: boolean; guard?: () => string | null },
@@ -44,7 +48,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
   const meta = (m: AvailableMitigation, withLimits = false): string => {
     const bits: string[] = [];
     const cost = mitigationCostText(m.option.cost ?? {}, c);
-    if (cost) bits.push(m.option.quantity ? `${cost} each` : cost);
+    if (cost) bits.push(m.option.quantity ? `${cost}${m.option.quantityCostSuffix ?? ' each'}` : cost);
     const armorCost = mitigationCostText(m.option.armorCost ?? {}, c);
     if (armorCost) bits.push(`${armorCost} per Armor Slot marked`);
     if (withLimits) bits.push(...limits(m));
@@ -75,11 +79,16 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     recoveryControls.replaceChildren();
     recoveryControls.hidden = !r.applied.some(m => m.option.recoveryChoice);
     if (r.applied.some(m => m.option.recoveryChoice)) {
-      const recovery = el('select', { ariaLabel: 'Not Done Yet recovery' },
-        el('option', { value: 'hope' }, 'Gain 1 Hope'), el('option', { value: 'stress' }, 'Clear 1 Stress'));
-      recovery.value = r.recovery ?? 'hope';
-      recovery.addEventListener('change', () => { input.recovery = recovery.value === 'stress' ? 'stress' : 'hope'; draw(); });
-      recoveryControls.append(el('label', { class: 'dh-roll-field' }, 'Not Done Yet (automatic on Severe damage)', recovery));
+      // One selection serves every applied option that offers a recovery (v1 `input.recovery`); a v2 rule declares its options.
+      const choice = r.applied.find(m => m.option.choice)?.option.choice ?? V1_RECOVERY;
+      const recovery = el('select', { ariaLabel: choice.ariaLabel ?? choice.prompt },
+        ...choice.options.map(option => el('option', { value: option.id }, option.label)));
+      recovery.value = r.recovery ?? choice.options[0].id;
+      recovery.addEventListener('change', () => {
+        input.recovery = choice.options.some(option => option.id === recovery.value) ? recovery.value : choice.options[0].id;
+        draw();
+      });
+      recoveryControls.append(el('label', { class: 'dh-roll-field' }, choice.prompt, recovery));
     }
 
     // Base Armor Slot.
@@ -129,9 +138,10 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
         if (m.option.quantity && box.checked) {
           const max = Math.max(1, quantityMax(c, m.option));
           const q = el('input', { type: 'number', min: '1', max: String(max), value: String(input.quantities![m.id] ?? 1) }) as HTMLInputElement;
-          q.title = 'How many to spend';
+          const prompt = m.option.quantityPrompt ?? 'How many to spend';
+          q.title = prompt;
           q.addEventListener('change', () => { input.quantities![m.id] = Math.min(max, Math.max(1, Math.floor(Number(q.value) || 1))); draw(); });
-          row.append(el('label', { class: 'dh-roll-option-control' }, el('span', {}, 'How many to spend'), q));
+          row.append(el('label', { class: 'dh-roll-option-control' }, el('span', {}, prompt), q));
         }
         set.append(row);
       }
@@ -187,7 +197,9 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
         const built = buildDamage(c);
         let reportResolved = built.resolved;
         const zoneDamage = built.resolved.applied.some(m => m.option.protectionZone);
-        const hostDamage = zoneDamage || built.resolved.applied.some(m => m.option.giveFear || m.option.hiddenRoll || m.option.clearStress);
+        // Task L2b: a v2 option that clears Stress is settled by the host as v1's `clearStress` is.
+        const hostDamage = zoneDamage || built.resolved.applied.some(m => m.option.giveFear || m.option.hiddenRoll || m.option.clearStress
+          || m.v2 && v2ClearsStress(m.v2));
         const toRequest = (sheet: CharacterSheet) => {
           const current = buildDamage(sheet);
           reportResolved = current.resolved;

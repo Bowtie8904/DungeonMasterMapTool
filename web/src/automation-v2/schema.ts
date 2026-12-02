@@ -274,16 +274,17 @@ export interface EffectLink {
 /**
  * Incoming-damage adjustments of a `damage.before` rule (task L1, see "Incoming damage and mitigation (L1)" in the schema
  * reference). `markedHp` adds HP after the HP the damage marks is capped by the free slots (v1 `markedHpOnly`); `armorCost`
- * charges `resource` per Armor Slot the damage marks (v1 `armorCost`).
+ * charges `resource` per Armor Slot the damage marks (v1 `armorCost`). Task L2b: `markStress` marks that much Stress when the
+ * damage is applied; Stress that cannot be marked marks HP instead (v1 `markStress`).
  */
 export const DAMAGE_ADJUSTMENTS = ['reduce', 'halve', 'double', 'negate', 'thresholds', 'severity', 'hp',
-  'replaceHp', 'armorSlots', 'anyArmorSlots', 'armorSeverity', 'saveArmor', 'blockArmor', 'markedHp', 'armorCost'] as const;
+  'replaceHp', 'armorSlots', 'anyArmorSlots', 'armorSeverity', 'saveArmor', 'blockArmor', 'markedHp', 'armorCost', 'markStress'] as const;
 /**
  * Task L1: when a mitigation applies, checked by the code-owned damage resolution at its stage (v1 `MitigationWhen` and the
  * stage-dependent `MitigationOption` gates). See "Incoming damage and mitigation (L1)" in the schema reference.
  */
 export const DAMAGE_GATES = ['severity', 'armorMarked', 'lastArmor', 'lastHp', 'markingHp', 'minMarkedHp', 'avoidsAll',
-  'finalSevere', 'noArmorSlot'] as const;
+  'finalSevere', 'noArmorSlot', 'marksHp'] as const;
 export const DAMAGE_SEVERITIES = ['minor', 'major', 'severe', 'massive'] as const;
 export const DUALITY_OPERATIONS = ['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
   'disadvantageDie', 'replaceDie', 'extraDie', 'bonus', 'swap', 'reroll', 'repeat', 'helperDie'] as const;
@@ -519,7 +520,11 @@ export type Step =
    * any die hits. `dice.count` sees `event.damage.markedHp` as the HP the damage marks at the stage that reads it (v1 `count:
    * "hp"`). `as` binds the dice the resolution counted (a roll value) for the rule's consequence steps.
    */
-  | { type: 'damageDice'; dice: Dice; success?: number; each?: boolean; as?: string }
+  | { type: 'damageDice'; dice: Dice; success?: number; each?: boolean; as?: string;
+      /** Task L2b (v1 `hiddenRoll`): the dialog shows no faces and the host rolls the dice when the damage commits. */
+      hidden?: boolean;
+      /** Task L2b (v1 `reportRoll`): after the damage is applied the dialog posts the counted dice's total to the chat. */
+      post?: boolean }
   | { type: 'weaponProfile'; label: string; trait: Trait; range: string; damage: Dice; damageType?: 'phys' | 'magic' }
   /**
    * Task F4: the source grants this active weapon while the character has no other active weapon (the first such source in sheet

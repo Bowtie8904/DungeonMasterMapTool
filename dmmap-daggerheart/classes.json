@@ -166,32 +166,51 @@
      "name": "Fourth Circle - Death Knight",
      "type": "subclass",
      "text": "You can summon one Death Knight at a time using your Fourth Circle.",
-     "automation": {"entity": {"resource": "summoner-circle-4", "name": "Death Knight"}}
+     "automation": {
+      "entity": {
+       "resource": "summoner-circle-4",
+       "name": "Death Knight"
+      }
+     }
     },
     {
      "name": "Deathly Warrior",
      "type": "subclass",
      "text": "When you succeed on an attack roll with Hope, you can instead succeed with Fear, causing your Death Knight to rush your target, add 2d12 to the attack’s damage, and then return to you.",
      "automation": {
-      "rollTriggers": [{
-       "id": "charge",
-       "label": "Deathly Warrior: succeed with Fear",
-       "on": "attack",
-       "when": "hope",
-       "successIfKnown": true,
-       "requiresResource": "summoner-circle-4",
-       "outcome": "fear",
-       "giveFear": 1,
-       "steps": [{
-        "op": "effect",
-        "effect": {
-         "name": "Deathly Warrior damage",
-         "kind": "buff",
-         "until": "manual",
-         "rollOptions": [{"id": "damage", "label": "Extra damage", "roll": "damage", "dice": "2d12", "defaultOn": true, "endEffect": "Deathly Warrior damage", "description": "Only for the attack whose Hope outcome was changed to Fear."}]
-        }
-       }]
-      }]
+      "rollTriggers": [
+       {
+        "id": "charge",
+        "label": "Deathly Warrior: succeed with Fear",
+        "on": "attack",
+        "when": "hope",
+        "successIfKnown": true,
+        "requiresResource": "summoner-circle-4",
+        "outcome": "fear",
+        "giveFear": 1,
+        "steps": [
+         {
+          "op": "effect",
+          "effect": {
+           "name": "Deathly Warrior damage",
+           "kind": "buff",
+           "until": "manual",
+           "rollOptions": [
+            {
+             "id": "damage",
+             "label": "Extra damage",
+             "roll": "damage",
+             "dice": "2d12",
+             "defaultOn": true,
+             "endEffect": "Deathly Warrior damage",
+             "description": "Only for the attack whose Hope outcome was changed to Fear."
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
      }
     },
     {
@@ -199,14 +218,22 @@
      "type": "subclass",
      "text": "When you take Severe damage, the Death Knight takes one of the Hit Points instead and then disappears.",
      "automation": {
-      "mitigation": [{
-       "id": "intercept",
-       "label": "Knightly Bulwark",
-       "when": {"severity": ["severe"]},
-       "cost": {"summoner-circle-4": 1},
-       "hp": -1,
-       "report": "The Death Knight absorbs one HP and disappears."
-      }]
+      "mitigation": [
+       {
+        "id": "intercept",
+        "label": "Knightly Bulwark",
+        "when": {
+         "severity": [
+          "severe"
+         ]
+        },
+        "cost": {
+         "summoner-circle-4": 1
+        },
+        "hp": -1,
+        "report": "The Death Knight absorbs one HP and disappears."
+       }
+      ]
      }
     }
    ]
@@ -2948,11 +2975,49 @@
      "text": "When you critically succeed on a Melee weapon attack, you gain an additional Hope, clear an additional Stress, and gain a +1 bonus to your Proficiency for that attack.",
      "type": "subclass",
      "automation": {
-      "criticalMelee": {
-       "hope": 1,
-       "stress": 1,
-       "proficiency": 1
-      }
+      "rules": [
+       {
+        "id": "critical-melee-reward",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "attack",
+         "activation": "automatic"
+        },
+        "condition": {
+         "expr": "event.roll.critical && lower(event.roll.weaponRange) == \"melee\""
+        },
+        "steps": [
+         {
+          "type": "rollReward",
+          "hope": 1,
+          "stress": 1
+         }
+        ]
+       },
+       {
+        "id": "critical-melee-damage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "automatic"
+        },
+        "condition": {
+         "expr": "lower(event.roll.weaponRange) == \"melee\""
+        },
+        "presentation": {
+         "hidden": true
+        },
+        "steps": [
+         {
+          "type": "outgoingDamage",
+          "proficiency": 1,
+          "critical": true
+         }
+        ]
+       }
+      ]
      }
     },
     {
@@ -2960,23 +3025,102 @@
      "text": "When you take Severe damage, you can gain a Hope or clear a Stress.",
      "type": "subclass",
      "automation": {
-      "mitigation": [
+      "rules": [
        {
-        "id": "recover",
-        "label": "Not Done Yet",
-        "passive": true,
-        "when": {
-         "severity": [
-          "severe",
-          "massive"
-         ]
+        "id": "mitigation-recover",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "automatic"
         },
-        "finalSevere": true,
-        "recoveryChoice": true,
+        "label": "Not Done Yet",
+        "steps": [
+         {
+          "type": "choose",
+          "prompt": "Not Done Yet (automatic on Severe damage)",
+          "min": 1,
+          "max": 1,
+          "as": "recovery",
+          "options": [
+           {
+            "id": "hope",
+            "label": "Gain 1 Hope"
+           },
+           {
+            "id": "stress",
+            "label": "Clear 1 Stress"
+           }
+          ],
+          "inline": {
+           "default": {
+            "expr": "actor.tracks.hope.current < actor.tracks.hope.max ? \"hope\" : \"stress\""
+           },
+           "ariaLabel": "Not Done Yet recovery"
+          }
+         },
+         {
+          "type": "damageGate",
+          "gate": "severity",
+          "severity": [
+           "severe",
+           "massive"
+          ]
+         },
+         {
+          "type": "damageGate",
+          "gate": "finalSevere"
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.recovery, \"stress\")"
+          },
+          "then": [
+           {
+            "type": "change",
+            "resource": {
+             "track": "stress"
+            },
+            "operation": "clear",
+            "amount": 1,
+            "as": "cleared"
+           },
+           {
+            "type": "report",
+            "text": "Not Done Yet: cleared {amount} Stress.",
+            "values": {
+             "amount": {
+              "expr": "results.cleared"
+             }
+            }
+           }
+          ],
+          "else": [
+           {
+            "type": "change",
+            "resource": {
+             "track": "hope"
+            },
+            "operation": "gain",
+            "amount": 1,
+            "as": "gained"
+           },
+           {
+            "type": "report",
+            "text": "Not Done Yet: gained {amount} Hope.",
+            "values": {
+             "amount": {
+              "expr": "results.gained"
+             }
+            }
+           }
+          ]
+         }
+        ],
+        "description": "When you take Severe damage.",
         "texts": {
          "option": "Gain a Hope or clear a Stress"
-        },
-        "description": "When you take Severe damage."
+        }
        }
       ]
      }
@@ -3000,22 +3144,56 @@
      "text": "When you make an attack with a Melee weapon, you can **spend any number of Hope **to target an equal number of additional creatures within Melee range.",
      "type": "subclass",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "targets",
+        "id": "option-targets",
         "label": "Target additional creatures",
-        "roll": "attack",
-        "weaponRange": "Melee",
-        "quantity": {
-         "resource": "hope",
-         "label": "Additional targets / Hope (default 1)"
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "attack",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
-        "cost": {
-         "hope": 1
-        },
+        "steps": [
+         {
+          "type": "requestAmount",
+          "prompt": "Additional targets / Hope (default 1)",
+          "min": 1,
+          "max": {
+           "expr": "actor.tracks.hope.current"
+          },
+          "maxLimit": 1000,
+          "as": "quantity",
+          "inline": true,
+          "costSuffix": " per token",
+          "bonusSuffix": " per token"
+         },
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": {
+           "expr": "(1) * results.quantity"
+          }
+         }
+        ],
         "description": "One additional target per Hope spent.",
         "texts": {
          "option": "Target additional creatures in Melee range"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "targets"
+        },
+        "condition": {
+         "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
         }
        }
       ]
@@ -3026,39 +3204,85 @@
      "text": "Once per rest when an adversary within Melee range forces you to mark any number of Hit Points, you can **mark a Stress** to force them to mark the same number of Hit Points.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "rest"
-      },
-      "mitigation": [
+      "rules": [
        {
-        "id": "retaliate",
-        "label": "Eye for an Eye",
-        "when": {
-         "markingHp": true
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
         },
-        "cost": {
-         "stress": 1
-        },
-        "uses": "source",
-        "reflectHp": true,
-        "description": "Once per rest; adversary must be within Melee range.",
-        "texts": {
-         "option": "Adversary marks the same Hit Points you mark"
-        }
-       }
-      ],
-      "actions": [
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Eye for an Eye",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Eye for an Eye",
          "chatButton": "Eye for an Eye",
          "roll": "Eye for an Eye"
+        }
+       },
+       {
+        "id": "mitigation-retaliate",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
         },
-        "cost": {
-         "stress": 1
+        "label": "Eye for an Eye",
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "damageGate",
+          "gate": "markingHp"
+         },
+         {
+          "type": "report",
+          "text": "Eye for an Eye: the adversary within Melee range marks {hp} HP.",
+          "values": {
+           "hp": {
+            "expr": "event.damage.markedHp"
+           }
+          }
+         }
+        ],
+        "description": "Once per rest; adversary must be within Melee range.",
+        "texts": {
+         "option": "Adversary marks the same Hit Points you mark"
         }
        }
       ]
@@ -6280,54 +6504,146 @@
      "text": "** Spend a Favor **to imbue your attacks with your Patron’s power until you deal Severe damage or the scene ends. When you roll damage while this effect is active, you also roll a number of Patron Dice equal to your tier and add their total to the damage dealt.",
      "type": "subclass",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "patrons-fury",
-        "label": "Patron’s Fury",
-        "roll": "damage",
-        "dice": "1d6",
-        "cost": {
-         "favor": 1
-        },
-        "description": "Dice scale with tier; lasts until you deal Severe damage or the scene ends.",
-        "diceByLevel": {
-         "2": "2d6",
-         "5": "3d8",
-         "8": "4d8"
-        },
-        "effect": {
-         "name": "Patron’s Fury",
-         "kind": "buff",
-         "until": "scene",
-         "text": "Patron Dice are added to your damage rolls."
-        },
-        "texts": {
-         "option": "Add Patron Dice to damage"
-        }
-       }
-      ],
-      "actions": [
-       {
-        "id": "activate",
-        "label": "Patron’s Fury",
-        "texts": {
-         "button": "Patron’s Fury",
-         "chatButton": "Patron’s Fury",
-         "roll": "Patron’s Fury"
+        "id": "pool-bindings",
+        "trigger": {
+         "type": "passive"
         },
         "steps": [
          {
-          "op": "effect",
+          "type": "bindPool",
+          "id": "favor",
+          "pool": "favor",
+          "access": "write"
+         }
+        ]
+       },
+       {
+        "id": "action-activate",
+        "label": "Patron’s Fury",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
           "effect": {
+           "key": "Patron’s Fury",
            "name": "Patron’s Fury",
            "kind": "buff",
-           "until": "scene",
+           "duration": "scene",
+           "stacking": "replaceKey",
            "text": "Patron Dice are added to your damage rolls."
           }
          }
         ],
-        "cost": {
-         "favor": 1
+        "texts": {
+         "button": "Patron’s Fury",
+         "chatButton": "Patron’s Fury",
+         "roll": "Patron’s Fury"
+        }
+       },
+       {
+        "id": "option-patrons-fury",
+        "label": "Patron’s Fury",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": {
+            "expr": "actor.level >= 8 ? (4) : (actor.level >= 5 ? (3) : (actor.level >= 2 ? (2) : (1)))"
+           },
+           "sides": {
+            "expr": "actor.level >= 8 ? (8) : (actor.level >= 5 ? (8) : (6))"
+           }
+          }
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Patron’s Fury",
+           "name": "Patron’s Fury",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "Patron Dice are added to your damage rolls."
+          }
+         }
+        ],
+        "description": "Dice scale with tier; lasts until you deal Severe damage or the scene ends.",
+        "texts": {
+         "option": "Add Patron Dice to damage",
+         "optionNote": "then stays active for the scene"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "patrons-fury"
+        },
+        "condition": {
+         "expr": "(!hasEffect(\"Patron’s Fury\"))"
+        }
+       },
+       {
+        "id": "option-patrons-fury-active",
+        "label": "Patron’s Fury",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any",
+         "defaultOn": true
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": {
+            "expr": "actor.level >= 8 ? (4) : (actor.level >= 5 ? (3) : (actor.level >= 2 ? (2) : (1)))"
+           },
+           "sides": {
+            "expr": "actor.level >= 8 ? (8) : (actor.level >= 5 ? (8) : (6))"
+           }
+          }
+         }
+        ],
+        "description": "Dice scale with tier; lasts until you deal Severe damage or the scene ends.",
+        "texts": {
+         "option": "Add Patron Dice to damage",
+         "optionNote": "active - no cost"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "patrons-fury"
+        },
+        "condition": {
+         "expr": "(hasEffect(\"Patron’s Fury\"))"
         }
        }
       ]
@@ -6338,33 +6654,228 @@
      "text": "When you mark any number of Hit Points from an attack, you can **spend a Favor** to roll an equal number of Patron Dice. For each result of 4 or higher, the attacker marks a Hit Point.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "pool-bindings",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "bindPool",
+          "id": "favor",
+          "pool": "favor",
+          "access": "write"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Deadly Vengeance",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "resources[\"favor\"] >= 1"
+          },
+          "unavailable": "Not enough Favor"
+         },
+         {
+          "type": "requestAmount",
+          "prompt": "HP marked from the attack",
+          "min": 1,
+          "max": {
+           "expr": "actor.tracks.hp.max"
+          },
+          "maxLimit": 1000,
+          "as": "amount",
+          "unavailable": "No Hit Points can be marked",
+          "submit": "Deadly Vengeance"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": 1
+         },
+         {
+          "type": "let",
+          "as": "patronSides",
+          "value": {
+           "expr": "actor.level >= 5 ? 8 : 6"
+          }
+         },
+         {
+          "type": "roll",
+          "dice": {
+           "count": {
+            "expr": "results.amount"
+           },
+           "sides": {
+            "expr": "results.patronSides"
+           }
+          },
+          "label": "Patron Dice",
+          "as": "patronRoll"
+         },
+         {
+          "type": "forEach",
+          "collection": {
+           "expr": "results.patronRoll.dice"
+          },
+          "item": "patronDie",
+          "maxIterations": 1000,
+          "steps": [],
+          "collect": {
+           "expr": "locals.patronDie.face"
+          },
+          "as": "patronFaces"
+         },
+         {
+          "type": "report",
+          "text": "Rolled {amount}d{sides}: [{faces}].",
+          "values": {
+           "amount": {
+            "expr": "results.amount"
+           },
+           "sides": {
+            "expr": "results.patronSides"
+           },
+           "faces": {
+            "expr": "results.patronFaces"
+           }
+          }
+         },
+         {
+          "type": "forEach",
+          "collection": {
+           "expr": "results.patronRoll.dice"
+          },
+          "item": "patronDie",
+          "maxIterations": 1000,
+          "steps": [],
+          "collect": {
+           "expr": "locals.patronDie.face >= 4 ? 1 : 0"
+          },
+          "as": "patronHits"
+         },
+         {
+          "type": "let",
+          "as": "hits",
+          "value": {
+           "expr": "sum(results.patronHits)"
+          }
+         },
+         {
+          "type": "report",
+          "text": "For {amount} HP marked from the attack, the attacker marks {hits} HP (one per 4+).",
+          "values": {
+           "amount": {
+            "expr": "results.amount"
+           },
+           "hits": {
+            "expr": "results.hits"
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Deadly Vengeance",
          "chatButton": "Deadly Vengeance",
          "roll": "Deadly Vengeance"
         },
-        "patronDice": "vengeance",
-        "cost": {
-         "favor": 1
+        "presentation": {
+         "explicitReport": true
         }
-       }
-      ],
-      "mitigation": [
+       },
        {
-        "id": "vengeance",
+        "id": "mitigation-vengeance",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
+        },
         "label": "Deadly Vengeance",
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": 1
+         },
+         {
+          "type": "damageGate",
+          "gate": "markingHp"
+         },
+         {
+          "type": "damageGate",
+          "gate": "marksHp"
+         },
+         {
+          "type": "roll",
+          "dice": {
+           "count": {
+            "expr": "event.damage.markedHp"
+           },
+           "sides": {
+            "expr": "actor.level >= 5 ? 8 : 6"
+           }
+          },
+          "as": "vengeanceRoll"
+         },
+         {
+          "type": "forEach",
+          "collection": {
+           "expr": "results.vengeanceRoll.dice"
+          },
+          "item": "die",
+          "maxIterations": 1000,
+          "steps": [],
+          "collect": {
+           "expr": "locals.die.face"
+          },
+          "as": "vengeanceFaces"
+         },
+         {
+          "type": "forEach",
+          "collection": {
+           "expr": "results.vengeanceRoll.dice"
+          },
+          "item": "die",
+          "maxIterations": 1000,
+          "steps": [],
+          "collect": {
+           "expr": "locals.die.face >= 4 ? 1 : 0"
+          },
+          "as": "vengeanceHits"
+         },
+         {
+          "type": "report",
+          "text": "Deadly Vengeance: rolled {hp}d{sides} [{faces}] for {hp} HP marked; the attacker marks {hits} HP (one per 4+).",
+          "values": {
+           "hp": {
+            "expr": "event.damage.markedHp"
+           },
+           "sides": {
+            "expr": "actor.level >= 5 ? 8 : 6"
+           },
+           "faces": {
+            "expr": "results.vengeanceFaces"
+           },
+           "hits": {
+            "expr": "sum(results.vengeanceHits)"
+           }
+          }
+         }
+        ],
         "description": "When you mark Hit Points from an attack; one die per Hit Point marked.",
-        "when": {
-         "markingHp": true
-        },
-        "cost": {
-         "favor": 1
-        },
-        "patronDice": "vengeance",
         "texts": {
          "option": "Roll Patron Dice; each 4+ makes the attacker mark a Hit Point"
         }

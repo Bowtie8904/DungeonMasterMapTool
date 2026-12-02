@@ -240,7 +240,10 @@ describe('v1 inventory vocabulary', () => {
       ...['armorBlocked', 'armorCost', 'armorSeverity', 'armorSlots', 'cost', 'defaultOn', 'description', 'double', 'finalSevere',
         'halve', 'hp', 'id', 'insteadOfArmor', 'label', 'markedHpOnly', 'negate', 'passive', 'reduce', 'replaceHp', 'saveArmor',
         'severity', 'texts', 'thresholds', 'uses', 'when',
-        'effect', 'endEffect', 'excludesEffect', 'followUp', 'requiresEffect', 'roll', 'storeDamage'].map(key => `MitigationOption.${key}`),
+        'effect', 'endEffect', 'excludesEffect', 'followUp', 'requiresEffect', 'roll', 'storeDamage',
+        // Task L2b (protectionZone stays open with a named blocker).
+        'clearStress', 'consumeItem', 'destroyResourceOnMax', 'gainHope', 'gainTokens', 'giveFear', 'hiddenRoll', 'loadoutDomain',
+        'markStress', 'patronDice', 'quantity', 'recoveryChoice', 'reflectHp', 'report', 'reportRoll'].map(key => `MitigationOption.${key}`),
       ...['count', 'each', 'sides', 'success'].map(key => `MitigationRoll.${key}`),
       ...['armor', 'armorFull', 'avoidsAll', 'hpUnmarkedMax', 'lastArmor', 'lastHp', 'markingHp', 'min', 'minMarkedHp', 'severity',
         'type'].map(key => `MitigationWhen.${key}`)].sort());

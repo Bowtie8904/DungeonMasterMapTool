@@ -109,6 +109,114 @@ class MitigationRulesTest {
         assertEquals(8, compared);
     }
 
+    /**
+     * Task L2b host parity: every damage.before rule of the maintained entries that ship with L2b fields reads as its archived v1
+     * option does on the host, including what the host settles itself (quantity, Fear, Hope, Stress, the recovery choice and the
+     * hidden roll).
+     */
+    @Test
+    void readsTheConvertedL2bCatalogOptionsLikeTheirV1Originals() throws Exception {
+        JsonNode archive = MAPPER.readTree(Path.of("src", "test", "resources", "daggerheart", "automation-v2", "catalog-v1-sources.json").toFile())
+                .path("files");
+        Map<String, List<String>> entries = Map.of(
+                "armor.json", List.of("resonant-aegis", "prismhide-armor", "briarforged-armor", "ruinwake-aegis", "brightnerv-vest",
+                        "gravefaith-harness", "banded-armor", "legendary-banded-armor", "godbound-laminar"),
+                "classes.json", List.of("brawler-juggernaut-mastery", "brawler-juggernaut-specialization", "warlock-pact-of-the-wrathful-foundation"),
+                "consumables.json", List.of("mirror-of-marigold"),
+                "domain-cards.json", List.of("dark-army", "never-upstaged", "octarine-brace", "rise-up", "spellcharge", "splendor-touched",
+                        "thorn-skin", "unyielding-armor"));
+        int compared = 0;
+        java.util.Set<String> settled = new java.util.TreeSet<>();
+        for (var file : entries.entrySet()) {
+            JsonNode catalog = MAPPER.readTree(Path.of("dmmap-daggerheart", file.getKey()).toFile());
+            for (String id : file.getValue()) {
+                JsonNode entry = null;
+                for (JsonNode candidate : catalog.path("entries")) if (id.equals(candidate.path("id").asText())) entry = candidate;
+                assertNotNull(entry, id);
+                for (var sources = archive.path(file.getKey()).path(id).fields(); sources.hasNext();) {
+                    var source = sources.next();
+                    JsonNode live = at(entry, source.getKey());
+                    assertTrue(live.has("rules"), id + source.getKey());
+                    SourceAutomation.V2 v2 = SourceAutomation.of(live).v2(file.getKey().replace(".json", ""), entry.path("name").asText());
+                    for (String list : List.of("mitigation", "conditionalMitigation"))
+                        for (JsonNode option : source.getValue().path(list)) {
+                            JsonNode read = MitigationRules.legacyOption(v2, "mitigation-" + option.path("id").asText());
+                            assertEquals(hostRead(option), read, id + " " + option.path("id").asText());
+                            for (String field : List.of("quantity", "giveFear", "clearStress", "gainHope", "markStress", "recoveryChoice", "hiddenRoll"))
+                                if (read.has(field)) settled.add(field);
+                            compared++;
+                        }
+                }
+            }
+        }
+        assertEquals(22, compared);
+        assertEquals(java.util.Set.of("quantity", "giveFear", "clearStress", "gainHope", "markStress", "recoveryChoice", "hiddenRoll"), settled);
+    }
+
+    @Test
+    void readsTheFieldsTheHostSettlesItselfFromTheirSteps() throws Exception {
+        SourceAutomation.V2 v2 = automation("""
+                {"rules":[
+                  {"id":"mitigation-a","label":"A","trigger":{"type":"event","event":"damage.before"},"steps":[
+                    {"type":"requestAmount","prompt":"How many to spend","min":1,"max":20,"as":"quantity","inline":true},
+                    {"type":"adjustDamage","operation":"markStress","amount":2},
+                    {"type":"changeFear","operation":"gain","amount":1},
+                    {"type":"change","resource":{"track":"hope"},"operation":"gain","amount":3,"as":"gained"},
+                    {"type":"change","resource":{"track":"stress"},"operation":"clear","amount":1,"as":"cleared"},
+                    {"type":"damageGate","gate":"marksHp"},
+                    {"type":"damageDice","dice":{"count":{"expr":"actor.base.proficiency"},"sides":6},"success":6,"hidden":true},
+                    {"type":"adjustDamage","operation":"saveArmor","amount":1}]}]}""");
+        assertEquals(MAPPER.readTree("""
+                {"id":"mitigation-a","label":"A","passive":true,"quantity":true,"markStress":2,"giveFear":1,"gainHope":3,"clearStress":1,
+                 "hiddenRoll":true}"""), MitigationRules.legacyOption(v2, "mitigation-a"));
+    }
+
+    /** The host hard-codes these shapes (v1's hiddenRoll, recoveryChoice and clearStress); another shape is refused, not resolved wrongly. */
+    @Test
+    void refusesAShapeTheHostCannotMirror() throws Exception {
+        String dice = "{\"type\":\"damageDice\",\"dice\":{\"count\":{\"expr\":\"actor.base.proficiency\"},\"sides\":6},\"success\":6,\"hidden\":true}";
+        String save = "{\"type\":\"adjustDamage\",\"operation\":\"saveArmor\",\"amount\":1}";
+        String choose = "{\"type\":\"choose\",\"prompt\":\"P\",\"min\":1,\"max\":1,\"as\":\"recovery\",\"options\":[{\"id\":\"hope\",\"label\":\"H\"},{\"id\":\"stress\",\"label\":\"S\"}],"
+                + "\"inline\":{\"default\":\"hope\"}}";
+        String branch = "{\"type\":\"branch\",\"condition\":{\"expr\":\"contains(results.recovery, \\\"stress\\\")\"},\"then\":[{\"type\":\"change\",\"resource\":{\"track\":\"stress\"},"
+                + "\"operation\":\"clear\",\"amount\":%s}],\"else\":[{\"type\":\"change\",\"resource\":{\"track\":\"hope\"},\"operation\":\"gain\",\"amount\":1}]}";
+        // The shapes the host mirrors resolve.
+        for (String steps : List.of(dice + "," + save, choose + "," + String.format(branch, "1"),
+                "{\"type\":\"damageGate\",\"gate\":\"marksHp\"},{\"type\":\"change\",\"resource\":{\"track\":\"stress\"},\"operation\":\"clear\",\"amount\":1}"))
+            assertNotNull(MitigationRules.legacyOption(automation(rule(steps)), "mitigation-a"), steps);
+        for (String steps : List.of(
+                dice,                                                                  // hidden dice without the saved Armor Slot
+                dice.replace("\"sides\":6", "\"sides\":8") + "," + save,              // not a d6
+                dice.replace("\"success\":6", "\"success\":5") + "," + save,          // not a 6
+                dice.replace("actor.base.proficiency", "actor.level") + "," + save,     // not Proficiency dice
+                choose + "," + String.format(branch, "2"),                               // a recovery of 2
+                choose.replace("\"hope\"", "\"mind\"") + "," + String.format(branch, "1"), // other options
+                "{\"type\":\"change\",\"resource\":{\"track\":\"stress\"},\"operation\":\"clear\",\"amount\":1}")) { // no marksHp gate
+            assertEquals("This mitigation uses a value the host cannot apply.",
+                    assertThrows(IllegalArgumentException.class, () -> MitigationRules.legacyOption(automation(rule(steps)), "mitigation-a")).getMessage(), steps);
+        }
+    }
+
+    private static String rule(String steps) {
+        return "{\"rules\":[{\"id\":\"mitigation-a\",\"label\":\"A\",\"trigger\":{\"type\":\"event\",\"event\":\"damage.before\"},\"steps\":[" + steps + "]}]}";
+    }
+
+    /** A change of Hope or Stress the host cannot mirror, or a Fear it cannot grant, is refused: the host would drop it silently. */
+    @Test
+    void refusesAChangeOfTracksTheHostCannotMirror() throws Exception {
+        for (String step : List.of(
+                "{\"type\":\"change\",\"resource\":{\"track\":\"hope\"},\"operation\":\"gain\",\"amount\":{\"expr\":\"actor.level\"}}",
+                "{\"type\":\"change\",\"resource\":{\"track\":\"stress\"},\"operation\":\"clear\",\"amount\":{\"expr\":\"actor.level\"}}",
+                "{\"type\":\"change\",\"resource\":{\"track\":\"hope\"},\"operation\":\"clear\",\"amount\":1}",
+                "{\"type\":\"changeFear\",\"operation\":\"clear\",\"amount\":1}",
+                "{\"type\":\"branch\",\"condition\":true,\"then\":[{\"type\":\"change\",\"resource\":{\"track\":\"hope\"},\"operation\":\"gain\",\"amount\":1}]}")) {
+            SourceAutomation.V2 v2 = automation("{\"rules\":[{\"id\":\"mitigation-a\",\"label\":\"A\",\"trigger\":{\"type\":\"event\",\"event\":\"damage.before\"},\"steps\":["
+                    + step + "]}]}");
+            assertEquals("This mitigation uses a value the host cannot apply.",
+                    assertThrows(IllegalArgumentException.class, () -> MitigationRules.legacyOption(v2, "mitigation-a")).getMessage(), step);
+        }
+    }
+
     /** The v1 option as the host's incoming-damage path reads it, in the shape legacyOption returns. */
     private static ObjectNode hostRead(JsonNode option) {
         ObjectNode out = MAPPER.createObjectNode().put("id", "mitigation-" + option.path("id").asText()).put("label", option.path("label").asText());
@@ -122,6 +230,10 @@ class MitigationRulesTest {
         if (option.path("finalSevere").asBoolean()) out.put("finalSevere", true);
         if (option.path("insteadOfArmor").asBoolean()) out.put("insteadOfArmor", true);
         for (String field : List.of("cost", "armorCost")) if (option.path(field).size() > 0) out.set(field, option.path(field));
+        // Task L2b: the fields the host settles itself.
+        for (String field : List.of("quantity", "recoveryChoice", "hiddenRoll")) if (option.path(field).asBoolean()) out.put(field, true);
+        for (String field : List.of("giveFear", "clearStress", "gainHope", "markStress"))
+            if (option.path(field).asInt() > 0) out.set(field, option.path(field));
         return out;
     }
 

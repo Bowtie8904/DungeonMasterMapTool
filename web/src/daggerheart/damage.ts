@@ -136,13 +136,29 @@ export interface MitigationOption {
   markStress?: number;
 }
 
+/**
+ * Task L2b, set only by an automation v2 rule's declarations (never by v1 data): the option is dropped when the damage marks no
+ * HP after replacements (`damageGate marksHp`; v1 drops `clearStress` and Patron Dice options so), the dialog's quantity control
+ * (`requestAmount`: its prompt, cost suffix and highest quantity) and the choice it offers (`choose`).
+ */
+export interface V2OptionHints {
+  marksHp?: boolean;
+  quantityLimit?: number;
+  quantityPrompt?: string;
+  quantityCostSuffix?: string;
+  choice?: { prompt: string; ariaLabel?: string; options: { id: string; label: string }[]; defaultId?: string };
+}
+
+/** A mitigation option as the damage resolution reads it: v1's fields and the hints of a v2 rule. */
+export type ListedOption = MitigationOption & V2OptionHints;
+
 export interface AvailableMitigation {
   /** Unique id within the dialog. */
   id: string;
   key: string;
   source: string;
   automation: Automation;
-  option: MitigationOption;
+  option: ListedOption;
   item?: InventoryItem;
   /**
    * Task L1: an option of an automation v2 source (a `damage.before` rule). `option` is then the rule in v1's shape evaluated
@@ -152,7 +168,8 @@ export interface AvailableMitigation {
 }
 
 export interface DamageInput {
-  recovery?: 'hope' | 'stress';
+  /** The recovery the dialog offers (v1 `recoveryChoice`, or the options of a v2 rule's `choose`): "hope" or "stress" for v1. */
+  recovery?: string;
   damage: number;
   type: DamageType;
   armor: boolean;
@@ -165,7 +182,7 @@ export interface DamageInput {
 }
 
 export interface DamageResult {
-  recovery?: 'hope' | 'stress';
+  recovery?: string;
   input: number;
   damage: number;
   major: number;
@@ -227,7 +244,7 @@ export function availableMitigations(c: CharacterSheet): AvailableMitigation[] {
  * A v2 option as the dialog lists it before the damage is known: v1's shape with its costs evaluated for no marked HP (v1 shows
  * an `@hp` cost as nothing there). A rule that cannot be read keeps its label and reports the problem as its blocker.
  */
-function v2Listing(scope: V2Scope, v2: V2Mitigation, source: string): MitigationOption {
+function v2Listing(scope: V2Scope, v2: V2Mitigation, source: string): ListedOption {
   if (v2.problem || !v2.rule) return { id: v2.rule?.id ?? 'unavailable', label: v2.rule?.label ?? source, passive: v2.rule?.trigger.type === 'event' && v2.rule.trigger.activation !== 'optional' || !v2.rule };
   try {
     const { cost, armorCost } = v2Costs(scope, v2, staticDamage());
@@ -266,7 +283,7 @@ function usageKey(m: AvailableMitigation): { key: string; auto: Automation } | n
 
 /** Conditions that do not depend on the damage being calculated. */
 export function mitigationBlocker(c: CharacterSheet, m: AvailableMitigation, type: DamageType, damage = 0, scope?: V2Scope): string | null {
-  if (m.v2) return v2Blocker(scope ?? v2Scope(c), m.v2, staticDamage(type, Math.max(0, Math.floor(damage || 0))));
+  if (m.v2) return v2Blocker(scope ?? v2Scope(c), m.v2, staticDamage(type, Math.max(0, Math.floor(damage || 0))), m.item);
   const o = m.option;
   if (!loadoutDomainMatches(c, o.loadoutDomain)) return 'Requires more matching domain cards in the active loadout';
   if (o.companionIntercept && !companionAvailable(c)) return 'Your companion is unavailable';
@@ -294,9 +311,9 @@ export function mitigationBlocker(c: CharacterSheet, m: AvailableMitigation, typ
 }
 
 /** Highest quantity whose scaled cost the character can pay on its own. */
-export function quantityMax(c: CharacterSheet, o: MitigationOption): number {
+export function quantityMax(c: CharacterSheet, o: ListedOption): number {
   syncResources(c);
-  let max = 20;
+  let max = o.quantityLimit ?? 20;
   for (const [res, v] of Object.entries(o.cost ?? {})) {
     const n = value(v, c);
     if (n <= 0) continue;
@@ -336,7 +353,7 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
   active = active.flatMap(m => {
     if (!m.v2) return [m];
     try {
-      return [{ ...m, option: v2Option(v2(), m.v2, event()) }];
+      return [{ ...m, option: v2Option(v2(), m.v2, event(), qty(m)) }];
     } catch (error) {
       inactive[m.id] = (error as Error).message;
       return [];
@@ -430,7 +447,7 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
   if (active.some((m) => m.option.replaceHp)) hp = 0;
   hp = Math.min(hp, remaining);
   drop((m) => m.option.when?.markingHp && hpBeforeReplace <= 0 ? 'Requires marking at least one HP' : null);
-  drop(m => m.option.clearStress && hp <= 0 ? 'Requires marking at least one HP' : null);
+  drop(m => (m.option.clearStress || m.option.marksHp) && hp <= 0 ? 'Requires marking at least one HP' : null);
   drop(m => m.option.preserveEffect && hp <= 0 ? 'No HP will be marked; the effect is already maintained' : null);
   drop(m => m.option.patronDice === 'vengeance' && hp <= 0 ? 'Requires marking at least one HP' : null);
   drop(m => m.option.finalSevere && (negated || final < 3) ? 'Only when taking Severe damage' : null);
@@ -465,7 +482,7 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
   const quantities: Record<string, number> = {};
   for (const m of active) if (m.option.quantity) quantities[m.id] = qty(m);
   const result: DamageResult = {
-    recovery: input.recovery ?? (c.hope.on < c.hope.slots ? 'hope' : 'stress'),
+    recovery: input.recovery ?? active.find(m => m.option.choice?.defaultId)?.option.choice?.defaultId ?? (c.hope.on < c.hope.slots ? 'hope' : 'stress'),
     input: Math.max(0, Math.floor(input.damage || 0)), damage: negated ? 0 : damage, major, severe, incoming, final, negated, hp, hpBeforeReplace,
     armorAllowed, armorUsed, armorMarked, armorBlocked, anyArmor, applied: active, inactive, costs, quantities, rolls, used, error: null,
   };
@@ -475,7 +492,8 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
 
 /** What a v2 option's consequences see as the resolved damage (`applyV2Consequences`). */
 function appliedDamage(r: DamageResult, m: AvailableMitigation, type: DamageType): AppliedDamage {
-  return { amount: r.input, severity: r.negated ? 0 : r.final, markedHp: r.hpBeforeReplace, type, ...r.used[m.id] && { faces: r.used[m.id] } };
+  return { amount: r.input, severity: r.negated ? 0 : r.final, markedHp: r.hp, type, quantity: r.quantities[m.id] ?? 1,
+    ...r.recovery !== undefined && { recovery: r.recovery }, ...r.used[m.id] && { faces: r.used[m.id] } };
 }
 
 /**
@@ -621,7 +639,8 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
         : 'Armored: marked one owner Armor Slot instead of companion Stress for Loyal Friend.'
       : markCompanionDamage(c));
     if (m.option.reflectHp) notes.push(`Eye for an Eye: the adversary within Melee range marks ${r.hp} HP.`);
-    if (m.option.recoveryChoice) {
+    // A v2 rule's `choose` is applied by its consequence steps below.
+    if (m.option.recoveryChoice && !m.v2) {
       if (r.recovery === 'stress') {
         const n = Math.min(1, c.stress.on);
         c.stress.on -= n;
