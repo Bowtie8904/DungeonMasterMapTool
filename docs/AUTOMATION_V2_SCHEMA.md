@@ -3576,7 +3576,7 @@ which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or rem
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
 failure, and enforces a monotonic floor of **875/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b). The 994 total (`automationEntries`) is pinned by the same test; removing or
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.
@@ -3590,6 +3590,10 @@ have no field of their own; the coverage test assigns them to task N. N1 defines
 bindings ([Shared and cross-source pools](#shared-and-cross-source-pools)); N2 converts them, so `v1-reference` remains
 only for selectors no identity mapping covers and for an effect counter shown for another source's effect. See the bounded backlog in
 [`AUTOMATION_V2.md`](AUTOMATION_V2.md).
+
+### F3 completion
+
+F3's two open rows, `Automation.unarmedWeapon` and `Automation.criticalMelee`, were delivered by F4 (generated weapons, `rollReward`, critical-only `outgoingDamage`; see the F4 paragraph above). F3's verification found no catalog entry still carrying either field (the coverage test names no entry owned by F), the host reads of `criticalMeleeReward` and the critical Proficiency already go through the P4 accessor, and the F4 browser parity tests (`f4-parity.test.ts`) and host tests (`GeneratedWeaponHostTest`) cover both live. The host's `check`/`advanceEffect` reads stay on the v1 feature-action path only for legacy v1 sheet rows, because no maintained catalog entry carries either field any more; converted sources run through the v2 batch path (R1/R2). The floor sentence below is unchanged: the measured count stays 875/994.
 
 Run the focused foundation checks with `npm test -- automation-v2` in `web`.
 Build/resource validation follows the browser contract in [`ARCHITECTURE.md`](ARCHITECTURE.md#browser-resources-and-validation).
