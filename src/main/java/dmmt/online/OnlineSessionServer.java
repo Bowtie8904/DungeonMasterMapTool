@@ -2571,15 +2571,17 @@ public final class OnlineSessionServer {
                         roll.path("actorId").asText(""), rollIdentity(roll));
             }
             // Task G3b2: a claim of another character's chat benefit, checked as v1 checks a claim and recorded on the report.
-            ClaimContext claim = request.has("claim") ? claimContext(request, sourceActor, acting) : null;
-            ObjectNode claimantBefore = claim == null ? null : acting.deepCopy();
+            ClaimContext claim = request.has("claim") ? claimContext(request, sourceActor) : null;
+            // The sheet before the batch: a claim that leaves it unchanged is refused, and an invitation names its source as the
+            // batch found it (a consumable's last use removes its row, G3d).
+            ObjectNode actingBefore = acting.deepCopy();
             // An unstored spell of a domain card is accepted only when the catalog indexes it, as batchSourceRules reads it.
             AutomationBatch.Result batch = AutomationBatch.apply(request, actorId, changedSheets, c.getFear(), posted,
                     CharacterSheetRules.disabledActors(c),
                     (card, spell) -> catalogAutomation("card:" + card + "/" + spell, spell, null) != null,
                     claim == null ? rulesOfSource : null, claim == null ? null : claim.claim());
             // v1 refuses a claim that changes nothing on the claimant's sheet.
-            if (claim != null && acting.equals(claimantBefore))
+            if (claim != null && acting.equals(actingBefore))
                 throw new AutomationBatch.Rejection(409, "No benefit available: already at maximum Hope or nothing to clear.", actorId);
             List<String> deathReports = normalizeDeathChanges(changedSheets);
             for (ObjectNode sheet : changedSheets.values()) {
@@ -2621,7 +2623,7 @@ public final class OnlineSessionServer {
                     if (report.followUp() != null) message.set("actionFollowUp", report.followUp().deepCopy());
                     // Task G3b2: the claims the run's rule invites, resolved by the batch through the source's v2 automation,
                     // attached as v1's actionBenefits with the v2 source and rule each option runs.
-                    if (report.invite() != null) attachInvite(message, sourceActor, changedSheets.get(actorId), report.invite());
+                    if (report.invite() != null) attachInvite(message, sourceActor, actingBefore, report.invite());
                     messages.add(message);
                 }
                 // Without a client report (an empty list), the host's posted-roll lines and death results still get the default message.
@@ -4639,6 +4641,11 @@ public final class OnlineSessionServer {
         };
     }
 
+    /** The key of an inviting character's source in a report's claims and in a claim batch (task G3b2). */
+    static String claimSourceKey(String actorId, String sourceKey) {
+        return "claim:" + actorId + ":" + sourceKey;
+    }
+
     /** A claim batch's message, claim and inviting character (task G3b2). */
     private record ClaimContext(ObjectNode message, AutomationBatch.Claim claim) { }
 
@@ -4649,7 +4656,7 @@ public final class OnlineSessionServer {
      * be a v2 claim rule, the batch must run it, and its source is read from the inviting character's sheet through P4. Returns
      * a copy of the message with the claim recorded, for the batch to save in its transaction.
      */
-    private ClaimContext claimContext(JsonNode request, Campaign.Actor actor, ObjectNode actorSheet) throws IOException {
+    private ClaimContext claimContext(JsonNode request, Campaign.Actor actor) throws IOException {
         JsonNode value = request.path("claim");
         if (!value.isObject() || !value.path("message").isObject() || !value.path("benefit").isTextual())
             throw new AutomationBatch.Rejection(400, "A claim names its report and benefit.", actor.getId());
@@ -4689,11 +4696,16 @@ public final class OnlineSessionServer {
             Campaign.Actor caster = campaign.actor(message.path("actorId").asText());
             if (caster == null || caster.isDisabled())
                 throw new IllegalArgumentException("The source actor is disabled or no longer available.");
-            ObjectNode casterSheet = caster.getId().equals(actor.getId()) ? actorSheet : storedSheet(caster.getId());
-            SourceAutomation.V2 rules = batchSourceRules(casterSheet, source, request.path("source").path("name").asText(""));
-            if (rules == null) throw new IllegalArgumentException("The benefit's source is no longer on the caster's sheet.");
+            // As v1 carries a benefit's steps in the report, the claim is authorized against the claim rules the host stored with
+            // the report (not the caster's sheet, whose source may be used up or gone by now).
+            JsonNode stored = claims.path("sources").path(source);
+            SourceAutomation automation = SourceAutomation.of(stored.path("automation"));
+            if (!stored.isObject() || !automation.isV2()) throw new IllegalArgumentException("That benefit is not available.");
+            SourceAutomation.Validation rules = automation.validate(stored.path("category").asText("classes"), stored.path("name").asText());
+            if (!rules.valid()) throw new IllegalArgumentException("That benefit is not available.");
             claims.withArray("claimedBy").add(actor.getOwnerId());
-            return new ClaimContext(message, new AutomationBatch.Claim(caster.getId(), casterSheet, rules));
+            return new ClaimContext(message, new AutomationBatch.Claim(caster.getId(), rules.automation(),
+                    stored.path("kind").asText(), stored.path("name").asText()));
         } catch (IllegalArgumentException e) {
             throw new AutomationBatch.Rejection(409, e.getMessage(), actor.getId());
         }
@@ -4702,11 +4714,15 @@ public final class OnlineSessionServer {
     private void attachActionBenefits(ObjectNode message, Campaign.Actor source, ObjectNode sheet,
                                       JsonNode action, ArrayNode benefits) throws IOException {
         benefits = benefits.deepCopy();
-        // Task G3b2: the sources of v2 options travel once per report, beside the options.
+        // Task G3b2: the claim rules of v2 options travel once per source with the report, which is what a claim of them is
+        // authorized against. A source is keyed by the inviting character and its instance key (claimSourceKey), since instance
+        // keys are per sheet: two characters' sources never share a key, nor one with the claimant's own sources.
         ObjectNode v2Sources = MAPPER.createObjectNode();
         for (JsonNode benefit : benefits)
             if (benefit instanceof ObjectNode option && option.has("$source")) {
-                v2Sources.set(option.path("source").asText(), option.remove("$source"));
+                String key = claimSourceKey(source.getId(), option.path("source").asText());
+                option.put("source", key);
+                v2Sources.set(key, option.remove("$source"));
             }
         boolean self = false;
         for (JsonNode benefit : benefits) {

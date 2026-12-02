@@ -415,7 +415,9 @@ export async function v2Claim(c: CharacterSheet, opts: V2SheetOptions, message: 
   const rule = source.automation.rules.find(item => item.id === option.rule && item.trigger.type === 'claim');
   if (!rule) return undefined;
   const label = rule.label ?? meta.name;
-  const withSource = () => [...sheetSources(c).sources.filter(item => item.key !== source.key), source];
+  // The host keys the report's sources by the inviting character and its instance key (`claim:<actor>:<key>`), so the claimed
+  // source never shares a key with this sheet's own sources, and its effects stack per inviting character, as v1's.
+  const withSource = () => [...sheetSources(c).sources, source];
   const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, withSource()), source, rule);
   return { ...blocker && { blocker }, run: async () => {
     if (opts.readOnly?.()) return { claimed: false, message: 'This sheet is read-only.' };

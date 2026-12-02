@@ -106,7 +106,7 @@ class AutomationBatchG3b2Test {
 
     private static AutomationBatch.Result claim(ObjectNode request, Map<String, ObjectNode> sheets) {
         return AutomationBatch.apply(request, "ally", sheets, 0, null, Set.of(), (card, spell) -> false, null,
-                new AutomationBatch.Claim("caster", sheets.get("caster"), rules()));
+                new AutomationBatch.Claim("caster", rules(), "card", "Battle Cry"));
     }
 
     @Test
@@ -138,9 +138,13 @@ class AutomationBatchG3b2Test {
         assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> claim(stated, sheets())).status());
         ObjectNode plain = claim(CLEAR).put("rule", "plain");
         assertEquals(403, assertThrows(AutomationBatch.Rejection.class, () -> claim(plain, sheets())).status());
+        // The source is the one the report stored, whatever the caster's sheet holds now (a used-up item is gone from it).
         Map<String, ObjectNode> elsewhere = sheets();
         elsewhere.put("caster", sheet("c9"));
-        assertThrows(AutomationBatch.Rejection.class, () -> claim(claim(CLEAR), elsewhere));
+        claim(claim(CLEAR), elsewhere);
+        ObjectNode renamed = claim(CLEAR);
+        ((ObjectNode) renamed.path("sources").path("c1")).put("name", "Other");
+        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> claim(renamed, sheets())).status());
         // An ordinary batch cannot carry a claim, nor a claim batch go without one.
         assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(claim(CLEAR), "ally", sheets(), 0, null,
                 Set.of(), (card, spell) -> false, null)).status());

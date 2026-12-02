@@ -21,7 +21,16 @@ import { SheetBus } from './view';
 
 const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
 const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3b2-claims.json', import.meta.url)), 'utf8')) as
-  { converted: { file: string; category: Category; id: string; feature?: string; automation: V2Automation }[]; authored: Record<string, V2Automation> };
+  { converted: { file: string; category: Category; id: string; feature?: string; automation: V2Automation }[]; authored: Record<string, V2Automation>;
+    claims: ClaimCase[] };
+
+/**
+ * A claim of a maintained entry's benefit (shared with OnlineSessionServerTest): the claim batch the claimant's sheet sends for the
+ * converted claim rule (dice show `die`, effect IDs are fixed), which the host test runs beside v1's claim of the same benefit.
+ */
+interface ClaimCase { name: string; file?: string; id?: string; feature?: string; authored?: string; sourceName?: string; category: Category;
+  kind: string; instance: string; caster?: string; option: string; claimant: { hope: number; stress: number; hp: number };
+  die?: number; effects?: unknown[]; batch: Record<string, unknown> }
 
 type Entry = { id: string; name: string; automation?: Record<string, unknown>; features?: { name: string; automation?: Record<string, unknown> }[] };
 function entry(file: string, id: string): Entry {
@@ -40,7 +49,8 @@ const ROWS: [string, Category, string][] = [['classes.json', 'classes', 'bard-tr
   ['domain-cards.json', 'domain-cards', 'battle-cry'], ['domain-cards.json', 'domain-cards', 'critical-inspiration'], ['domain-cards.json', 'domain-cards', 'healing-field'],
   ['domain-cards.json', 'domain-cards', 'lean-on-me'], ['domain-cards.json', 'domain-cards', 'lead-by-example'], ['domain-cards.json', 'domain-cards', 'rousing-strike'],
   ['domain-cards.json', 'domain-cards', 'weave-the-flesh'], ['items.json', 'items', 'arcane-prism'], ['items.json', 'items', 'heros-helm'],
-  ['weapons.json', 'weapons', 'singing-sword'], ['weapons.json', 'weapons', 'staff-of-augma']];
+  ['weapons.json', 'weapons', 'singing-sword'], ['weapons.json', 'weapons', 'staff-of-augma'], ['domain-cards.json', 'domain-cards', 'bloodbath'],
+  ['domain-cards.json', 'domain-cards', 'sanguine-feast']];
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -85,16 +95,24 @@ describe('G3b2 conversion', () => {
   it('rejects what v1 offers elsewhere or keeps apart', () => {
     const reject = (automation: Record<string, unknown>, category: Category = 'domain-cards') => () =>
       convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category, entries: [{ id: 'x', name: 'X', automation }] });
-    // v1 offers an action roll's benefits on the roll's card, not on a report.
-    expect(reject({ actions: [{ id: 'use', label: 'Use', actionRoll: { trait: 'spellcast' }, chatBenefits: [{ id: 'b', label: 'B', steps: [] }] }] }))
-      .toThrow(/roll's chat card/);
+    // v1 offers an action roll's benefits on the roll's card; v2 invites from the run's report, which follows the roll.
+    const rolled = reject({ actions: [{ id: 'use', label: 'Use', actionRoll: { trait: 'spellcast' }, chatBenefits: [{ id: 'b', label: 'B', steps: [] }] }] })();
+    expect(rule(rolled.entries[0].automation, 'action-use')).toMatchObject({ invite: { rules: ['action-use-claim-b'] },
+      steps: [expect.objectContaining({ type: 'requestRoll' })] });
+    // A paid claim that clears HP first clears it and refuses the claim when nothing was cleared, before it pays (v1's check).
+    const paid = reject({ actions: [{ id: 'use', label: 'Use', chatBenefits: [{ id: 'b', label: 'B', cost: { stress: 1 },
+      steps: [{ op: 'clear', resource: 'hp', amount: 1 }] }] }] })();
+    expect(rule(paid.entries[0].automation, 'action-use-claim-b').steps).toEqual([
+      { type: 'change', operation: 'clear', resource: { track: 'hp' }, amount: 1, as: 'claimedHp' },
+      { type: 'require', when: { expr: 'results.claimedHp > 0' }, unavailable: 'There is no recoverable HP to clear. No Stress was marked.' },
+      { type: 'spend', resource: { track: 'stress' }, amount: 1 }]);
     // D2-b: v1 keeps an effect a benefit applies apart from the same effect the source's own action applies.
     const ward = { name: 'Ward', kind: 'buff' };
     expect(reject({ actions: [{ id: 'use', label: 'Use', steps: [{ op: 'effect', effect: ward }],
       chatBenefits: [{ id: 'b', label: 'B', steps: [{ op: 'effect', effect: ward }] }] }] })).toThrow(/apart/);
     expect(reject({ actions: [{ id: 'use', label: 'Use', allowSourceOwner: true }] })).toThrow(/only beside chatBenefits/);
     expect(reject({ actionBenefits: { 'feat:Rally': [{ id: 'b', label: 'B', steps: [] }] } })).toThrow(/class features/);
-    expect(reject({ actions: [{ id: 'use', label: 'Use', chatBenefits: [{ id: 'b', label: 'B', cost: { stress: 1 },
+    expect(reject({ actions: [{ id: 'use', label: 'Use', chatBenefits: [{ id: 'b', label: 'B', cost: { hp: 1 },
       steps: [{ op: 'clear', resource: 'hp', amount: 1 }] }] }] })).toThrow(/no HP can be recovered/);
     expect(reject({ actions: [{ id: 'use', label: 'Use', chatBenefits: [{ id: 'b', label: 'B', steps: [{ op: 'gain', resource: 'favor', amount: 1 }] }] }] }))
       .toThrow(/core tracks/);
@@ -236,5 +254,51 @@ describe('G3b2 chat buttons', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(other.buttons()[0].disabled).toBe(true);
     expect(other.buttons()[0].title).toBe('Not enough Stress');
+  });
+});
+
+/** The claim batch the claimant's sheet sends for a fixture case, through v2Claim and the host batch builder. */
+async function claimBatch(item: ClaimCase): Promise<Record<string, unknown>> {
+  installFakeDom();
+  let name: string;
+  let automation: V2Automation;
+  if (item.authored) {
+    name = item.sourceName!;
+    automation = fixture.authored[item.authored];
+  } else {
+    const converted = convert(item.category, entry(item.file!, item.id!));
+    const feature = item.feature ? converted.features!.find(candidate => candidate.name === item.feature)! : undefined;
+    name = feature?.name ?? converted.name;
+    automation = (feature ?? converted).automation as unknown as V2Automation;
+  }
+  // The host keys a report's source by the inviting character and its instance key.
+  const key = `claim:${item.caster ?? 'caster'}:${item.instance}`;
+  const message = hostReport(key, name, item.kind, item.category, automation, [item.option]);
+  const c = sheet(item.claimant.hope, item.claimant.stress);
+  c.hp.on = item.claimant.hp; c.hp.slots = 6;
+  if (item.effects) c.effects = structuredClone(item.effects) as CharacterSheet['effects'];
+  expect(syncAutomationState(c)).toBeUndefined();
+  let ids = 0;
+  const random = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView>(buffer: T) => {
+    (buffer as unknown as Uint32Array)[0] = (item.die ?? 1) - 1;
+    return buffer;
+  });
+  // Effect and request IDs are fixed, so the host test can refer to them.
+  const uuid = vi.spyOn(globalThis.crypto, 'randomUUID').mockImplementation(() => `claim-${item.name}-${ids++}` as `${string}-${string}-${string}-${string}-${string}`);
+  try {
+    const commit = vi.fn(async (_request: V2CommitRequest) => true);
+    const claim = (await v2Claim(c, { commit, commitReports: true }, { id: 41, ts: 410, claims: message.actionBenefits! }, item.option))!;
+    expect(await claim.run(), item.name).toEqual({ claimed: true });
+    return JSON.parse(JSON.stringify(buildRequestBatch(commit.mock.calls[0][0], { self: 'ally' }))) as Record<string, unknown>;
+  } finally {
+    random.mockRestore();
+    uuid.mockRestore();
+  }
+}
+
+describe('G3b2 claim batches shared with the host test', () => {
+  it('are what the claimant\'s sheet sends for the converted claim rule', async () => {
+    expect(fixture.claims.map(item => item.name)).toEqual(expect.arrayContaining(['rousing-strike', 'healing-field', 'bottled-song']));
+    for (const item of fixture.claims) expect(await claimBatch(item), item.name).toEqual(item.batch);
   });
 });

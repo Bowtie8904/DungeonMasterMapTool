@@ -375,9 +375,11 @@ describe('G3e coverage of the named catalog entries', () => {
   });
 
   it('keeps the fields that need other tasks rejected with their field named', () => {
-    for (const id of ['bloodbath', 'sanguine-feast', 'vital-ward'])
-      expect(reject(() => convertV1Automation(structuredClone(entry('domain-cards', id).automation!), 'domain-cards', '/automation')).message)
-        .not.toContain('bloodAutomation');
+    expect(reject(() => convertV1Automation(structuredClone(entry('domain-cards', 'vital-ward').automation!), 'domain-cards', '/automation')).message)
+      .not.toContain('bloodAutomation');
+    // Task G3b2 converts the chat benefits that were the other blocker of these two.
+    for (const id of ['bloodbath', 'sanguine-feast'])
+      expect(() => convertV1Automation(structuredClone(entry('domain-cards', id).automation!), 'domain-cards', '/automation'), id).not.toThrow();
     expect(reject(() => convertV1Automation(structuredClone(entry('consumables', 'nursewood-sap').automation!), 'consumables', '/automation')).message)
       .toContain('"target"');
   });

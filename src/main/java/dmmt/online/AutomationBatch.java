@@ -68,11 +68,11 @@ final class AutomationBatch {
 
     /**
      * A claim batch (task G3b2): the acting character claims a benefit of another character's chat report. {@code sourceActorId}
-     * and {@code sourceSheet} are the inviting character and their stored sheet, which hold the workflow source; {@code rules} is
-     * that source's validated v2 automation, whose claim rule the batch runs. The batch may change only the claimant's own tracks
-     * and effects; effects it applies are named after the inviting character.
+     * is the inviting character; {@code rules}, {@code kind} and {@code name} are the claim rules the host stored with the report
+     * (validated v2 automation) and their source's kind and name, which the batch's workflow source must declare. The batch may
+     * change only the claimant's own tracks and effects; effects it applies come from the inviting character.
      */
-    record Claim(String sourceActorId, ObjectNode sourceSheet, dmmt.online.automation.SourceAutomation.V2 rules) { }
+    record Claim(String sourceActorId, dmmt.online.automation.SourceAutomation.V2 rules, String kind, String name) { }
     private static final Set<String> CLAIM_OPERATIONS = Set.of("spend", "change", "applyEffect", "removeEffect", "report", "roll");
     static final int MAX_MESSAGES = 20;
     static final int MAX_MESSAGE_LINES = 100;
@@ -614,8 +614,9 @@ final class AutomationBatch {
     }
 
     /**
-     * The source declaration of a claim batch (task G3b2): exactly the workflow source, the inviting character's source, checked
-     * against their sheet. The claimant holds no state of it, so its expected record is null and nothing of it is written.
+     * The source declaration of a claim batch (task G3b2): exactly the workflow source, the inviting character's source as the
+     * report stored it (kind and name). The claimant holds no state of it, so its expected record is null and nothing of it is
+     * written.
      */
     private static Map<String, SourceMeta> claimSources(JsonNode sources, Claim claim, String workflowSource, String ruleId, String actorId) {
         if (!sources.isObject() || sources.size() != 1 || !sources.has(workflowSource))
@@ -625,7 +626,8 @@ final class AutomationBatch {
         String kind = oneOf(declaration.path("kind"), "source kind", SOURCE_KINDS, actorId);
         String name = text(declaration.path("name"), "source name", 1, 1024);
         if (!declaration.path("expected").isNull()) reject(400, "A claim does not change the state of the claimed benefit's source.", actorId);
-        validateSourceOwnerForDeclaration(claim.sourceSheet(), workflowSource, kind, name, actorId, true, (card, spell) -> false);
+        if (!kind.equals(claim.kind()) || !name.equals(claim.name()))
+            reject(400, "The declared source does not match the claimed benefit's source.", actorId);
         boolean found = false;
         for (dmmt.online.automation.SourceAutomation.Rule rule : claim.rules().rules())
             if (rule.id().equals(ruleId) && "claim".equals(rule.triggerType())) found = true;
