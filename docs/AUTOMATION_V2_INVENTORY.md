@@ -135,7 +135,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `minimumAmount` | primitive | step:change + expr:max | A2 | yes |  |
 | `fallbackEffect` | primitive | step:branch + step:applyEffect | G3 | no | Fallback depends on whether a host-visible resource declaration exists, then applies an effect in the same authoritative action commit; G owns that contract. |
 | `op` | primitive | step:change + step:applyEffect | A2 | yes | Converts clear, gain, mark and effect; the inventory op (see itemId) is not converted. |
-| `resource` | primitive | step:change | A2 | yes |  |
+| `resource` | primitive | step:change | A2 | yes | A custom resource is the character pool of its ID: the own declaration of the source shares it, any other ID is bound with write access (task N2). scars and permanentHp are the core tracks (gain and mark both mark them; clearing permanent HP, which v1 ignores, rejects). |
 | `amount` | primitive | step:change | A2 | yes |  |
 | `effect` | primitive | step:applyEffect | A2 | yes |  |
 
@@ -175,7 +175,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `chatDamage` | primitive | step:damageRoll | G2 | no | The host builds the chat damage button (OnlineSessionServer); G2 converts it with the host-generated chat follow-up actions, posting the result with source identity. |
 | `excludesEffect` | primitive | rule.condition + expr:hasEffect | A2 (converted in D2) | yes | Sheet action and roll trigger: disabled with "Effect is already active". Roll option: v1 filters the row out, so it stays a condition. Where v1 only checks this in actionBlocker the row is shown disabled with its message, so the converter emits a leading `require` step (in actionBlocker order, before uses and costs); where v1 filters the row out it stays a rule condition and the row is hidden. Delivered by D2-a. |
 | `vaultSource` | handler | handler:card-vaulting | J | no |  |
-| `resourceRoll` | primitive | step:requestAmount + step:requestChatRoll + step:spend | A2 (converted in D2) | yes | The amount dialog ("&lt;Resource&gt; to spend/mark", button "Spend/Mark &lt;Resource&gt; and roll") is followed by a host-rolled chat roll of that many dice (a damage roll with its tags and label when the action has a type, plus the flat bonus per die), then the amount is paid in place of any cost of that resource. v1 logs no report for it, so the rule carries presentation.noReport. When the roll cannot be sent v1 keeps its amount dialog open; v2 offers a Try again prompt for the same roll. Gold is no v2 resource: a gold roll rejects as an undeclared global pool (task N). Roll option and trigger forms stay unconverted. |
+| `resourceRoll` | primitive | step:requestAmount + step:requestChatRoll + step:spend | A2 (converted in D2) | yes | The amount dialog ("&lt;Resource&gt; to spend/mark", button "Spend/Mark &lt;Resource&gt; and roll") is followed by a host-rolled chat roll of that many dice (a damage roll with its tags and label when the action has a type, plus the flat bonus per die), then the amount is paid in place of any cost of that resource. v1 logs no report for it, so the rule carries presentation.noReport. When the roll cannot be sent v1 keeps its amount dialog open; v2 offers a Try again prompt for the same roll. A gold roll (task N2) chooses handfuls of 10 coins from the gold core track (prompt "Handfuls of gold to spend", button "Spend handfuls of gold and roll") and pays 10 coins per handful. Roll option and trigger forms stay unconverted. |
 | `codexSwap` | handler | handler:card-vaulting | J | no | Uncertain: swaps a vaulted/codex card; grouped with card vaulting. |
 | `requiresZeroHope` | primitive | rule.condition + expr:actor | A2 (converted in D2) | yes | Disabled with "Requires zero Hope" on a sheet action, roll option and roll trigger. Where v1 only checks this in actionBlocker the row is shown disabled with its message, so the converter emits a leading `require` step (in actionBlocker order, before uses and costs); where v1 filters the row out it stays a rule condition and the row is hidden. Delivered by D2-a. |
 | `loadoutDomain` | primitive | rule.condition + expr:loadoutCount | A2 (converted in D2) | yes | Sheet action: disabled with "Requires more matching domain cards in the active loadout". Roll option and trigger: v1 filters the row out, so it stays a condition. Where v1 only checks this in actionBlocker the row is shown disabled with its message, so the converter emits a leading `require` step (in actionBlocker order, before uses and costs); where v1 filters the row out it stays a rule condition and the row is hidden. Delivered by D2-a. |
@@ -211,7 +211,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `chatOnly` | primitive | trigger:action | A2 | yes |  |
 | `followUpAction` | primitive | step:call | G2 | no | G2 must create and authorize the host-generated chat follow-up action (Thought Delver), bind its originating action and persist claims; D2 integrates the resulting generic chat control. |
 | `downtime` | core | core:rest-lifecycle + trigger:event + event:rest.move + step:table | L2 | no | Downtime move metadata (rest kind, additional, consumeItem, host-added craft recipe, table). |
-| `cost` | primitive | step:spend | A2 | yes |  |
+| `cost` | primitive | step:spend | A2 | yes | A gold cost spends the gold core track; another undeclared resource is a write-bound character pool (task N2). |
 | `costConditions` | primitive | step:let + step:spend + expr:actor | A2 (converted in D2) | yes | Delivered generically by D2 (no longer deferred to L): ordered per-resource replacements use existing sheet predicates and snapshot all costs before payment. |
 | `mutagens` | handler | handler:paired-mutagen | J | no | Paired mutagen choices; benefits[].effect is walked. |
 | `steps` | primitive | rule.steps | A2 | yes |  |
@@ -239,10 +239,10 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `minimumReset` | primitive | resource.reset | L2 | no | Minimum rest regeneration is enforced by the core rest lifecycle owned by L2. |
 | `cardOnly` | primitive | resource.cardOnly | A2 | yes |  |
 | `group` | primitive | resource.group | A2 | yes |  |
-| `groupMax` | primitive | resource.groupMax | A2 | yes |  |
+| `groupMax` | primitive | resource.groupMax | A2 | yes | Enforced by the runtime and host batch and re-clamped on sync (task N2). |
 | `whileEffect` | primitive | trigger:watch + expr:hasEffect + step:resource | G3 | no | Pool zeroing/restoration follows host-applied effect changes and persisted resource state; G owns the commit. |
 | `sessionHope` | primitive | resource.reset + trigger:event + event:session.started + step:change | I | no | Slayer Dice: unspent dice convert into capped Hope before the new session. |
-| `id` | primitive | step:resource | A2 | yes |  |
+| `id` | primitive | step:resource | A2 | yes | Shares the character pool of that ID (resource.pool, task N2), as v1 keeps every custom resource in one map keyed by ID. |
 | `label` | primitive | step:resource | A2 | yes |  |
 | `initial` | primitive | resource.initial | A2 | yes |  |
 | `max` | primitive | resource.max | A2 | yes |  |
@@ -356,7 +356,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `advanceEffect` | primitive | step:counter + step:removeEffect | F | no | Guardian advancement is the named Focus/stance behavior family piloted by F. |
 | `swapDuality` | primitive | step:dualityDice | A2 (converted in G2) | yes | After-roll dualityDice swap, applied by the host; offered only on a Duality roll with different Hope and Fear dice. |
 | `addDice` | primitive | step:rollModifier | A2 | yes |  |
-| `on` | primitive | trigger:roll | A2 | yes |  |
+| `on` | primitive | trigger:roll | A2 | yes | Roll-option selectors option:&lt;card or item key&gt;[:roll:&lt;id&gt;]:&lt;id&gt; keep their tag exactly as source:option:... (task N2). |
 | `excludeRolls` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `when` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `difficulty` | primitive | rule.condition + expr:event | A2 | yes |  |
