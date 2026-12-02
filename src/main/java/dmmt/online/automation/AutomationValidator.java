@@ -36,9 +36,13 @@ final class AutomationValidator {
     private static final Set<String> CURRENT_TRACKS = Set.of("hope", "gold");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement",
-            "counterMax");
+            "counterMax", "entityPool");
     /** The context message of a misplaced counter maximum (task G3h). */
     static final String COUNTER_MAX_CONTEXT = "counterMax must be directly in an unconditional passive rule";
+    /** Task J0: the context messages of a misplaced entity pool declaration and summon step. */
+    static final String ENTITY_POOL_CONTEXT = "entityPool must be directly in an unconditional passive rule";
+    static final String SUMMON_CONTEXT = "summonEntities requires an action rule";
+    static final String SUMMON_REQUESTED_ROLL = "summonEntities cannot run in a rule that requests a roll";
     /** The context message of an effect.expired rule step the effect lifecycle cannot apply itself (task G3h). */
     static final String EXPIRY_CONTEXT = "An effect.expired rule is an effect lifecycle consequence: only change steps with a literal amount on hp, "
             + "stress, hope, armor or a resource of the source, and report steps without values";
@@ -169,6 +173,8 @@ final class AutomationValidator {
             case "effect.applied", "effect.removed" -> object("effect", object("key", STRING, "kind", STRING));
             // Task G3h: why the effect expired: "duration" (a rest, scene or session ended it) or "lifecycle" (an end or while).
             case "effect.expired" -> object("effect", object("key", STRING, "kind", STRING, "cause", STRING));
+            // Task J0: entities a summonEntities step added to one of the source's entity pools.
+            case "entities.summoned" -> object("entities", object("resource", STRING, "count", NUMBER));
             default -> null;
         };
     }
@@ -327,6 +333,8 @@ final class AutomationValidator {
         Set<String> ids = new HashSet<>();
         List<JsonNode> rules = list(automation, "rules");
         boolean generatedWeapon = false;
+        // Task J0: entity pools by resource (resource, path), checked against the declarations once every rule was read.
+        List<String[]> entityPools = new ArrayList<>();
         for (int i = 0; i < rules.size(); i++) {
             JsonNode rule = rules.get(i);
             // Task F4: a generated weapon is source configuration the sheet reads without running the rule.
@@ -354,6 +362,15 @@ final class AutomationValidator {
                             "Token light and movement markers require an unconditional passive rule");
                 if ("counterMax".equals(kind) && present(rule, "condition"))
                     throw reject((singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j, "context", COUNTER_MAX_CONTEXT);
+                if ("entityPool".equals(kind)) {
+                    String at = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
+                    if (!"passive".equals(type(rule.get("trigger"))) || present(rule, "condition"))
+                        throw reject(at, "context", ENTITY_POOL_CONTEXT);
+                    String resource = text(step, "resource");
+                    if (entityPools.stream().anyMatch(pool -> pool[0].equals(resource)))
+                        throw reject(at + "/resource", "duplicate", "Resource \"" + resource + "\" already counts entities of this source");
+                    entityPools.add(new String[]{resource, at + "/resource"});
+                }
                 if (!DECLARATIONS.contains(kind)) continue;
                 String declarationPath = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
                 if (!"passive".equals(type(rule.get("trigger"))) || present(rule, "condition"))
@@ -396,6 +413,13 @@ final class AutomationValidator {
                 }
             });
         }
+        // Task J0: an entity pool counts entities in a resource the source can change (its own, or a write binding).
+        for (String[] pool : entityPools) {
+            if (!declared.resources.contains(pool[0])) throw reject(pool[1], "reference", "Undeclared resource \"" + pool[0] + "\"");
+            Binding binding = declared.bindings.get(pool[0]);
+            if (binding != null && "read".equals(binding.access()))
+                throw reject(pool[1], "reference", "The pool binding \"" + pool[0] + "\" is read-only; entities need a resource the source can change");
+        }
         texts(automation.get("texts"), path + "/texts");
         // Task N2: an editable state field names a declared number state (optional or not), once.
         Set<String> fields = new HashSet<>();
@@ -429,6 +453,29 @@ final class AutomationValidator {
 
     static final String NESTED_OPTION_TABLE = "A roll option folds its steps before its first table step into the roll and rolls the table after the send, "
             + "so that table must be a top-level step of the rule, not nested in another step";
+
+    /** Task J0: the paths of the summonEntities steps of `steps` (nested ones too), and whether any step requests a roll. */
+    private static void summonPaths(List<JsonNode> steps, String at, List<String> summons, boolean[] requests) {
+        for (int j = 0; j < steps.size(); j++) {
+            JsonNode step = steps.get(j);
+            String type = String.valueOf(type(step));
+            if ("summonEntities".equals(type)) summons.add(at + "/" + j);
+            if ("requestRoll".equals(type)) requests[0] = true;
+            switch (type) {
+                case "branch" -> {
+                    summonPaths(list(step, "then"), at + "/" + j + "/then", summons, requests);
+                    summonPaths(list(step, "else"), at + "/" + j + "/else", summons, requests);
+                }
+                case "forEach" -> summonPaths(list(step, "steps"), at + "/" + j + "/steps", summons, requests);
+                case "table" -> {
+                    List<JsonNode> outcomes = list(step, "outcomes");
+                    for (int k = 0; k < outcomes.size(); k++)
+                        summonPaths(list(outcomes.get(k), "steps"), at + "/" + j + "/outcomes/" + k + "/steps", summons, requests);
+                }
+                default -> { }
+            }
+        }
+    }
 
     /** In a before-roll rule, the first table step must be top level: no table may sit inside a step before it. */
     private static void optionTableAtTopLevel(JsonNode rule, String path) {
@@ -530,6 +577,11 @@ final class AutomationValidator {
                 break;
             }
         optionTableAtTopLevel(rule, path);
+        // Task J0: a summon commits as runs of several sources, which a requested roll's paid prefix cannot split.
+        List<String> summons = new ArrayList<>();
+        boolean[] requests = {false};
+        summonPaths(list(rule, "steps"), path + "/steps", summons, requests);
+        if (!summons.isEmpty() && requests[0]) throw reject(summons.getFirst(), "context", SUMMON_REQUESTED_ROLL);
         steps(list(rule, "steps"), path + "/steps", context, true);
     }
 
@@ -826,6 +878,7 @@ final class AutomationValidator {
             throw reject(path, "context", "rollOutcome requires an after-roll trigger");
         if ("repostRoll".equals(type) && (!"roll".equals(triggerType) || !"after".equals(phase)))
             throw reject(path, "context", "repostRoll requires an after-roll trigger");
+        if ("summonEntities".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", SUMMON_CONTEXT);
         if ("rollDifficulty".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
             throw reject(path, "context", "rollDifficulty requires a before-roll trigger");
         if ("rollTrait".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
@@ -1253,6 +1306,10 @@ final class AutomationValidator {
                 case "counterMax" -> {
                     if (!topLevel || !"passive".equals(type(context.trigger()))) throw reject(at, "context", COUNTER_MAX_CONTEXT);
                 }
+                case "entityPool" -> {
+                    if (!topLevel || !"passive".equals(type(context.trigger()))) throw reject(at, "context", ENTITY_POOL_CONTEXT);
+                }
+                case "summonEntities" -> value(step.get("count"), at + "/count", context, NUMBER);
                 case "attach" -> {
                     if (!Js.truthy(step.get("trait")) && !Js.truthy(step.get("feature")) && !Js.truthy(step.get("automation")))
                         throw reject(at, "value", "attach requires a trait, feature or automation");

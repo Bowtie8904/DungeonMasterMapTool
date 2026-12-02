@@ -254,7 +254,7 @@ class SourceConverter {
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
       'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'actionBenefits', 'usesOverrides',
-      'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice', 'channelBenefit']);
+      'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice', 'channelBenefit', 'entity']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -498,6 +498,7 @@ class SourceConverter {
       result.rules.push({ id: 'stances', trigger: { type: 'passive' }, steps: [{ type: 'state', id: 'knownStances',
         valueType: { array: 'string', maxItems: 1000 }, initial: [] }] });
     }
+    if (input.entity !== undefined) result.rules.push(...this.entity(input.entity, `${path}/entity`));
     if (input.unarmedWeapon !== undefined) result.rules.push(unarmedWeapon(input.unarmedWeapon, `${path}/unarmedWeapon`));
     if (input.criticalMelee !== undefined) result.rules.push(...criticalMelee(input.criticalMelee, `${path}/criticalMelee`));
     this.attackRoll = ['actions', 'conditionalActions'].some(key => Array.isArray(input[key]) && (input[key] as unknown[]).some(action =>
@@ -563,6 +564,26 @@ class SourceConverter {
       steps: [...this.bindings].map(([id, access]) => ({ type: 'bindPool', id, pool: id, access })) });
     if (this.counters.length) result.rules.unshift({ id: 'limits', trigger: { type: 'passive' }, steps: this.counters });
     return result;
+  }
+
+  /**
+   * Task J0: v1 `Automation.entity {resource, name, steps?}` names the Entities a circle resource holds; the card unlocks the circle
+   * for a `summon` action of any source (v1 `summonCircles`), and `steps` run once per circle a summon adds to. The source counts
+   * its entities in that resource (`entityPool`, a write binding of the character pool, as v1's summon sets the resource) and its
+   * steps become an `entities.summoned` rule of this source.
+   */
+  private entity(value: unknown, path: string): Rule[] {
+    const entity = object(value, path, ['resource', 'name', 'steps']);
+    const ref = this.resource(entity.resource, `${path}/resource`, true);
+    if (!('resource' in ref)) reject(`${path}/resource`, 'v1-resource', 'An Entity circle is a custom resource, not a core track');
+    const name = text(entity.name, `${path}/name`);
+    if (name.length > 240) reject(`${path}/name`, 'v1-bounds', 'Entity names are at most 240 characters');
+    const rules: Rule[] = [{ id: 'entity', trigger: { type: 'passive' }, steps: [{ type: 'entityPool', resource: ref.resource, name }] }];
+    if (entity.steps !== undefined) {
+      const steps = this.steps(entity.steps, `${path}/steps`);
+      if (steps.length) rules.push({ id: 'entity-summoned', trigger: { type: 'event', event: 'entities.summoned' }, steps });
+    }
+    return rules;
   }
 
   private amount(value: unknown, path: string, report = false, selectedAmount = false): NumberValue {
@@ -1551,7 +1572,9 @@ class SourceConverter {
       // Task I5: the special card actions v1's host resolves by kind.
       'specialAction',
       // Task I7: the Druid's channel and aura actions and the Warlock's Menacing Reach.
-      'channel', 'aura', 'menacingReach']
+      'channel', 'aura', 'menacingReach',
+      // Task J0: summon Entities into the circles the sheet's `entity` sources unlock.
+      'summon']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -1594,6 +1617,12 @@ class SourceConverter {
         reject(`${path}/${ignored}`, 'v1-ambiguous', `v1 handles ${ignored} on its own path around the ${value.resourceRoll !== undefined ? 'resourceRoll' : 'hopeDice'} dialog (before it, or not at all), which v2 cannot reproduce in one rule; remove it`);
     }
     const input = object(value, path, [...COMMON, ...extra]);
+    // Task J0: v1's sheet opens the summon dialog before it reaches confirm, rolls and every later action field (view.ts), and
+    // handles the fields checked before it (help, Splendor, amounts, host, special, Copycat, Witch) instead of summoning.
+    if (kind === 'action' && input.summon !== undefined)
+      for (const key of Object.keys(input))
+        if (key !== 'summon' && !COMMON.includes(key))
+          reject(pointer(path, key), 'v1-ambiguous', `v1 handles summon and ignores ${key} beside it (or ${key} instead of the summon); remove one of them`);
     const special = kind === 'action' && input.specialAction !== undefined ? this.specialAction(input, path) : undefined;
     const modeAction = kind === 'action' ? this.modeAction(input, path) : undefined;
     if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges', 'magicOnly'])
@@ -2102,6 +2131,11 @@ class SourceConverter {
     if (input.bloodAutomation !== undefined) flag(input.bloodAutomation, `${path}/bloodAutomation`);
     if (report) rule.steps.push({ type: 'report', text: text(report.text, `${path}/report/text`, true),
       values: { amount: formula('max(0, results.reportAmount)') } });
+    // Task J0: v1 summonEntities runs the action (cost, uses, steps, report) and then adds the chosen Entities.
+    if (kind === 'action' && input.summon !== undefined) {
+      const summon = object(input.summon, `${path}/summon`, ['count']);
+      rule.steps.push({ type: 'summonEntities', count: this.amount(summon.count, `${path}/summon/count`) });
+    }
     // v1 sends the reroll from the chat card once the host has paid for the trigger.
     if (posted?.repeat) rule.steps.push(posted.repeat);
     if (modeAction === 'shiftStance') this.shiftStance(rule, path);

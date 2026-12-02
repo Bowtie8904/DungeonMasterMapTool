@@ -92,7 +92,11 @@ interface Context {
 
 const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
-  'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax']);
+  'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax',
+  'entityPool']);
+export const ENTITY_POOL_CONTEXT = 'entityPool must be directly in an unconditional passive rule';
+export const SUMMON_CONTEXT = 'summonEntities requires an action rule';
+export const SUMMON_REQUESTED_ROLL = 'summonEntities cannot run in a rule that requests a roll';
 /** Host-read marker steps (task G3f): the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
 const HOST_MARKERS = ['tokenLight', 'tokenMovement'] as const;
 export const COUNTER_MAX_CONTEXT = 'counterMax must be directly in an unconditional passive rule';
@@ -151,6 +155,8 @@ export function eventScope(event: string): ValueType | undefined {
       return { object: { effect: { object: { key: 'string', kind: 'string' } } } };
     // Task G3h: why the effect expired: "duration" (a rest, scene or session ended it) or "lifecycle" (an end or while).
     case 'effect.expired': return { object: { effect: { object: { key: 'string', kind: 'string', cause: 'string' } } } };
+    // Task J0: entities a summonEntities step added to one of the source's entity pools (its local resource ID and how many).
+    case 'entities.summoned': return { object: { entities: { object: { resource: 'string', count: 'number' } } } };
     default: return undefined;
   }
 }
@@ -189,6 +195,16 @@ function nested(step: Step): Step[][] {
     case 'branch': return [step.then, step.else ?? []];
     case 'forEach': return [step.steps];
     case 'table': return step.outcomes.map(outcome => outcome.steps ?? []);
+    default: return [];
+  }
+}
+
+/** Nested step lists with their JSON Pointer suffix below the step. */
+function nestedPaths(step: Step): [Step[], string][] {
+  switch (step.type) {
+    case 'branch': return [[step.then, '/then'], [step.else ?? [], '/else']];
+    case 'forEach': return [[step.steps, '/steps']];
+    case 'table': return step.outcomes.map((outcome, i) => [outcome.steps ?? [], `/outcomes/${i}/steps`]);
     default: return [];
   }
 }
@@ -299,6 +315,8 @@ class Validator {
     const declared = declarations();
     const ids = new Set<string>();
     let generatedWeapon = false;
+    /** Task J0: entity pools by resource, checked against the resource declarations once every rule was read. */
+    const entityPools: { resource: string; path: string }[] = [];
     for (const [i, rule] of automation.rules.entries()) {
       // Task F4: a generated weapon is source configuration the sheet reads without running the rule.
       for (const [j, step] of rule.steps.entries()) {
@@ -318,6 +336,13 @@ class Validator {
           reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`, 'context', 'Token light and movement markers require an unconditional passive rule');
         if (step.type === 'counterMax' && rule.condition !== undefined)
           reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`, 'context', COUNTER_MAX_CONTEXT);
+        if (step.type === 'entityPool') {
+          const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
+          if (rule.trigger.type !== 'passive' || rule.condition !== undefined) reject(at, 'context', ENTITY_POOL_CONTEXT);
+          if (entityPools.some(pool => pool.resource === step.resource))
+            reject(`${at}/resource`, 'duplicate', `Resource "${step.resource}" already counts entities of this source`);
+          entityPools.push({ resource: step.resource, path: `${at}/resource` });
+        }
         if (!(DECLARATIONS as readonly string[]).includes(step.type)) continue;
         const declarationPath = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
         if (rule.trigger.type !== 'passive' || rule.condition !== undefined)
@@ -351,6 +376,13 @@ class Validator {
           declared.entities.set(step.kind, stats);
         } else if (step.type === 'setMode') declared.modes.add(step.group);
       });
+    }
+    // Task J0: an entity pool counts entities in a local resource the source can change: its own resource, or a pool binding with
+    // write access.
+    for (const pool of entityPools) {
+      if (!declared.resources.has(pool.resource)) reject(pool.path, 'reference', `Undeclared resource "${pool.resource}"`);
+      if (declared.bindings.get(pool.resource)?.access === 'read')
+        reject(pool.path, 'reference', `The pool binding "${pool.resource}" is read-only; entities need a resource the source can change`);
     }
     this.texts(automation.texts, `${path}/texts`);
     // Task N2: an editable state field names a declared number state (optional or not), once. Task I3: or an enum state (a
@@ -436,6 +468,16 @@ class Validator {
     if (reward >= 0 && !isRollRewardRule(rule))
       reject(`${path}/steps/${reward}`, 'context', 'rollReward requires an automatic after-roll rule for the roller (audience self, no claims, section or presentation) whose steps are all rollReward');
     optionTableAtTopLevel(rule, path);
+    // Task J0: a summon commits as runs of several sources, which a requested roll's paid prefix cannot split.
+    const found: string[] = [];
+    let requests = false;
+    const visit = (steps: Step[], at: string) => steps.forEach((step, j) => {
+      if (step.type === 'summonEntities') found.push(`${at}/${j}`);
+      if (step.type === 'requestRoll') requests = true;
+      nestedPaths(step).forEach(([children, sub]) => visit(children, `${at}/${j}${sub}`));
+    });
+    visit(rule.steps, `${path}/steps`);
+    if (found.length && requests) reject(found[0], 'context', SUMMON_REQUESTED_ROLL);
     this.steps(rule.steps, `${path}/steps`, context, true);
   }
 
@@ -662,6 +704,7 @@ class Validator {
       reject(path, 'context', 'rollOutcome requires an after-roll trigger');
     if (step.type === 'repostRoll' && (trigger.type !== 'roll' || trigger.phase !== 'after'))
       reject(path, 'context', 'repostRoll requires an after-roll trigger');
+    if (step.type === 'summonEntities' && trigger.type !== 'action') reject(path, 'context', SUMMON_CONTEXT);
     if (step.type === 'rollDifficulty' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
       reject(path, 'context', 'rollDifficulty requires a before-roll trigger');
     if (step.type === 'rollTrait' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
@@ -1053,6 +1096,12 @@ class Validator {
           break;
         case 'counterMax':
           if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', COUNTER_MAX_CONTEXT);
+          break;
+        case 'entityPool':
+          if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', ENTITY_POOL_CONTEXT);
+          break;
+        case 'summonEntities':
+          this.value(step.count, `${at}/count`, context, 'number');
           break;
         case 'rollModifier':
           if (step.value !== undefined) this.value(step.value, `${at}/value`, context, 'number');

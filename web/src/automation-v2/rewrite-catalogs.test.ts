@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadCatalogSources } from './catalog';
 import {
-  ARCHIVE_PATH, CATALOG_DIRECTORY, HOLD_BACK_RULES, catalogFiles, planRewrite, readArchive, restoreV1Catalog, rewriteCatalogText, sameText,
+  ARCHIVE_PATH, CATALOG_DIRECTORY, HELD_BACK, HOLD_BACK_RULES, catalogFiles, planRewrite, readArchive, restoreV1Catalog, rewriteCatalogText, sameText,
 } from './rewrite-catalogs';
 
 // Task R3: the maintained catalogs hold every converting entry as v2, written by `npm run automation:rewrite-catalogs`.
@@ -39,7 +39,8 @@ describe('maintained catalog rewrite (R3)', () => {
     expect(converting).toBe(rewritten + held);
     expect(held).toBeGreaterThan(0);
     for (const item of plan.files) for (const text of item.held)
-      expect(HOLD_BACK_RULES.some(rule => text.endsWith(`(${rule.reason})`)), text).toBe(true);
+      expect(HOLD_BACK_RULES.some(rule => text.endsWith(`(${rule.reason})`))
+        || Object.entries(HELD_BACK).some(([key, reason]) => key === `${item.file} :: ${text.slice(0, text.indexOf(' ('))}` && text.endsWith(`(${reason})`)), text).toBe(true);
   });
 
   it('leaves every entry it does not rewrite byte-identical and keeps the envelope at version 1', () => {

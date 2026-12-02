@@ -227,7 +227,7 @@
             "required": ["event"], "additionalProperties": false,
             "properties": {
               "type": { "const": "event" },
-              "event": { "enum": ["source.acquired", "source.removed", "character.created", "character.leveled", "rest.started", "rest.move", "rest.completed", "scene.ended", "session.started", "damage.before", "damage.after", "damage.dealt", "hp.marked", "action.used", "attack.made", "effect.applied", "effect.expired", "effect.removed"] },
+              "event": { "enum": ["source.acquired", "source.removed", "character.created", "character.leveled", "rest.started", "rest.move", "rest.completed", "scene.ended", "session.started", "damage.before", "damage.after", "damage.dealt", "hp.marked", "action.used", "attack.made", "effect.applied", "effect.expired", "effect.removed", "entities.summoned"] },
               "activation": { "enum": ["automatic", "optional", "required"] }, "defaultOn": { "type": "boolean" }
             }
           }
@@ -324,7 +324,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -364,6 +364,8 @@
         { "if": { "properties": { "type": { "const": "bindPool" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/bindPoolStep" } },
         { "if": { "properties": { "type": { "const": "counter" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/counterStep" } },
         { "if": { "properties": { "type": { "const": "counterMax" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/counterMaxStep" } },
+        { "if": { "properties": { "type": { "const": "entityPool" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/entityPoolStep" } },
+        { "if": { "properties": { "type": { "const": "summonEntities" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/summonEntitiesStep" } },
         { "if": { "properties": { "type": { "const": "modify" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/modifyStep" } },
         { "if": { "properties": { "type": { "const": "grant" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/grantStep" } },
         { "if": { "properties": { "type": { "const": "startCountdown" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/startCountdownStep" } },
@@ -667,6 +669,14 @@
         "source": { "type": "string", "maxLength": 1030, "pattern": "^(feat|card|weapon|armor|item):[^/]+$" },
         "counter": { "$ref": "#/$defs/id" }, "max": { "type": "integer", "minimum": 1, "maximum": 1000000 }
       }
+    },
+    "entityPoolStep": {
+      "type": "object", "required": ["type", "resource", "name"], "additionalProperties": false,
+      "properties": { "type": { "const": "entityPool" }, "resource": { "$ref": "#/$defs/id" }, "name": { "$ref": "#/$defs/label" } }
+    },
+    "summonEntitiesStep": {
+      "type": "object", "required": ["type", "count"], "additionalProperties": false,
+      "properties": { "type": { "const": "summonEntities" }, "count": { "$ref": "#/$defs/number" }, "unavailable": { "$ref": "#/$defs/text" } }
     },
     "modifyStep": {
       "type": "object", "required": ["type", "stat", "value"], "additionalProperties": false,

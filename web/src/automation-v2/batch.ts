@@ -237,6 +237,13 @@ export function buildRequestBatch(request: V2CommitRequest, actors: Readonly<Rec
   if (request.runs.length > 1) {
     for (const run of rest) if (!/^[A-Za-z0-9_-]{1,128}$/.test(run.rule) || ['__proto__', 'prototype', 'constructor'].includes(run.rule))
       throw new Error('Automation rule ID must be a local ID.');
+    // Every run's source is in the snapshot, also one whose operations name no source (task J0: a summon's pool change runs as the
+    // source that counts the entities), so the host can check its pool and state writes as that source's.
+    for (const run of rest) if (!Object.hasOwn(batch.sources, run.source.key)) {
+      const expected = first.before.sources[run.source.key];
+      batch.sources[run.source.key] = { expected: expected === undefined ? null : structuredClone(expected),
+        kind: previous.result.state.sources[run.source.key]?.source.kind ?? run.source.kind, name: run.source.name };
+    }
     batch.runs = request.runs.map(run => ({ source: run.source.key, rule: run.rule, operations: run.result.operations.length,
       ...run.label.trim() && { label: clip(run.label.trim(), 240) } }));
   }
