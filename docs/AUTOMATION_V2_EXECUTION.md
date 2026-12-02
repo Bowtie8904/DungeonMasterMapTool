@@ -193,7 +193,7 @@ All G3 subtasks touch the host effect path, so run at most two at once and merge
 | ID | Scope | Depends | Owned files | Model | Wave | Status |
 |---|---|---|---|---|---|---|
 | N1 | Schema, runtime and persisted state for resources declared by one source and used or reset by another (Warlock Favor, Summoner circles, Assassin poison). Ownerless character pools (`scars`, `permanentHp`) as core tracks or explicit owners. External `@value` bindings. Saved-value migration. Document the contract in the schema reference. | P4 | `schema.ts`, `runtime.ts`, `automation-state.ts`, `AUTOMATION_V2_SCHEMA.md` (pool section) | Opus | 5 | merged |
-| N2 | Host validation of cross-source spends and resets. Source-tag roll selector identity (Signature Move). Rows `EffectDef.dicePool`, `ActionDef.rollDicePool`, `RollTrigger.banishDifficulty`, `Automation.banishDifficulty`, `dicePool`. Closes N. | N1 | `convert-v1.ts`, `inventory.ts`, host validation | Sonnet | 6 | open |
+| N2 | Host validation of cross-source spends and resets. Source-tag roll selector identity (Signature Move). Rows `EffectDef.dicePool`, `ActionDef.rollDicePool`, `RollTrigger.banishDifficulty`, `Automation.banishDifficulty`, `dicePool`. Closes N. | N1 | `convert-v1.ts`, `inventory.ts`, host validation | Sonnet | 6 | merged |
 
 ### H: multi-target dice pilot
 
@@ -305,6 +305,7 @@ brief includes the items it owns.
 | N1 | Runtime group caps (`groupMax`) are not enforced, and stored v2 pool values are not re-clamped when their maximum changes (v1 clamps its own resources). The `gold` pool is still undecided. | N2 |
 | N2 | Shared pools whose sources are v2 are never reset on rest, because v1 `applyRest` reads only v1 definitions (e.g. Toxic Concoctions' `resetOn: longRest`). Entries that count as complete through shared pools (e.g. Venomancer) depend on this. Confirm Toxic Concoctions' completeness before R. | RD3 |
 | F1 | F1 reached the "fails review twice" stop condition (blockers in its first review and in the integration check of its `runs` authorization). Its fixes continue on `av2-f1`, but the merge waits for the user's confirmation. F2 and F3 depend on F1. | (orchestrator, user decision) |
+| N2 | A state-field edit (`stateFieldEdit`, `presentation.noReport`) makes the host post "Workflow completed", because the host journals every accepted batch, while v1 saved the field silently. When F1 rebases onto N2, send `reports: []` for `noReport` runs so the edit stays silent. | F1 |
 
 ## Contract changes
 
