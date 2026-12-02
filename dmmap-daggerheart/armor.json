@@ -263,15 +263,31 @@
     "text": "You reduce incoming magic damage by your Armor Score before applying it to your damage thresholds."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "warded",
-      "label": "Warded",
-      "passive": true,
-      "when": {
-       "type": "magic"
+      "id": "mitigation-warded",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
       },
-      "reduce": "@armorScore",
+      "label": "Warded",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"magic\""
+        },
+        "unavailable": "Magic damage only"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "reduce",
+        "amount": {
+         "expr": "actor.stats.armorScore"
+        }
+       }
+      ],
       "texts": {
        "name": "Warded",
        "option": "Reduce incoming magic damage by your Armor Score"
@@ -708,23 +724,51 @@
     "text": "Once per short rest, when you would mark your last Hit Point, you can instead mark a Stress."
    },
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "shortRest"
-    },
-    "mitigation": [
+    "rules": [
      {
-      "id": "impenetrable",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "shortRest"
+       }
+      ]
+     },
+     {
+      "id": "mitigation-impenetrable",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Impenetrable",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "lastHp"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "replaceHp"
+       }
+      ],
       "description": "Once per short rest, when you would mark your last Hit Point.",
-      "when": {
-       "lastHp": true
-      },
-      "replaceHp": true,
-      "cost": {
-       "stress": 1
-      },
-      "uses": "source",
       "texts": {
        "name": "Impenetrable",
        "option": "Mark a Stress instead of your last Hit Point"
@@ -801,15 +845,28 @@
     "text": "You can’t mark an Armor Slot to reduce magic damage."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "physical",
-      "label": "Physical: no Armor Slots against magic damage",
-      "passive": true,
-      "when": {
-       "type": "magic"
+      "id": "mitigation-physical",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
       },
-      "armorBlocked": true,
+      "label": "Physical: no Armor Slots against magic damage",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"magic\""
+        },
+        "unavailable": "Magic damage only"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "blockArmor"
+       }
+      ],
       "texts": {
        "name": "Physical",
        "option": "Can't mark Armor Slots against magic damage"
@@ -833,15 +890,28 @@
     "text": "You can’t mark an Armor Slot to reduce physical damage."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "magic",
-      "label": "Magic: no Armor Slots against physical damage",
-      "passive": true,
-      "when": {
-       "type": "physical"
+      "id": "mitigation-magic",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
       },
-      "armorBlocked": true,
+      "label": "Magic: no Armor Slots against physical damage",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"physical\""
+        },
+        "unavailable": "Physical damage only"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "blockArmor"
+       }
+      ],
       "texts": {
        "name": "Magic",
        "option": "Can't mark Armor Slots against physical damage"
@@ -865,14 +935,25 @@
     "text": "Each time you mark an Armor Slot, you must mark a Stress."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "painful",
-      "label": "Painful",
-      "passive": true,
-      "armorCost": {
-       "stress": 1
+      "id": "mitigation-painful",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
       },
+      "label": "Painful",
+      "steps": [
+       {
+        "type": "adjustDamage",
+        "operation": "armorCost",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "name": "Painful",
        "option": "Mark a Stress for each Armor Slot marked"
@@ -1120,12 +1201,22 @@
     "text": "When you mark an Armor Slot, you reduce the severity of an attack by two thresholds instead of one."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "fortified",
+      "id": "mitigation-fortified",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
       "label": "Fortified",
-      "passive": true,
-      "armorSeverity": 1,
+      "steps": [
+       {
+        "type": "adjustDamage",
+        "operation": "armorSeverity",
+        "amount": 1
+       }
+      ],
       "texts": {
        "name": "Fortified",
        "option": "Armor Slots reduce severity by two thresholds"
@@ -1563,20 +1654,47 @@
     "text": "Once per scene, when you would take damage, you may mark two Armor Slots to instead take no damage, vanish and reappear at a point you can see within Close range."
    },
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "scene"
-    },
-    "mitigation": [
+    "rules": [
      {
-      "id": "phase",
-      "label": "Phasebound",
-      "description": "Once per scene, instead of taking damage.",
-      "negate": true,
-      "cost": {
-       "armor": 2
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
       },
-      "uses": "source",
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "mitigation-phase",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Phasebound",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 2
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "negate"
+       }
+      ],
+      "description": "Once per scene, instead of taking damage.",
       "texts": {
        "name": "Phasebound",
        "option": "Take no damage and teleport within Close range"
@@ -1643,41 +1761,69 @@
     "text": "Requires a Spellcasting trait; When you are hit with a magical attack, you may mark as many Armor Slots as you need to mitigate all damage of the attack. You may then mark an additional Armor Slot to reflect the spell back towards the attacker by making a Spellcast roll against their difficulty."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "mirror",
-      "label": "Mirrorwoven",
-      "passive": true,
-      "when": {
-       "type": "magic"
-      },
-      "armorSlots": "any",
-      "texts": {
-       "name": "Mirrorwoven",
-       "option": "Mitigate all magic damage and reflect it"
-      },
-      "description": "Requires a Spellcasting trait; when hit with a magical attack."
-     }
-    ],
-    "actions": [
-     {
-      "id": "reflect",
+      "id": "action-reflect",
       "label": "Mirrorwoven: Spellcast roll to reflect",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "requestRoll",
+        "action": "reflect",
+        "trait": "spellcast",
+        "as": "actionRoll"
+       }
+      ],
+      "description": "After mitigating all damage of the attack, mark an additional Armor Slot to reflect it against the attacker’s Difficulty.",
       "texts": {
        "button": "Mirrorwoven: Spellcast roll to reflect",
        "chatButton": "Mirrorwoven: Spellcast roll to reflect",
        "roll": "Mirrorwoven: Spellcast roll to reflect",
        "reportTitle": "{source} - Mirrorwoven: Spellcast roll to reflect"
+      }
+     },
+     {
+      "id": "mitigation-mirror",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
       },
-      "cost": {
-       "armor": 1
-      },
-      "actionRoll": {
-       "trait": "spellcast"
-      },
-      "description": "After mitigating all damage of the attack, mark an additional Armor Slot to reflect it against the attacker’s Difficulty."
+      "label": "Mirrorwoven",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"magic\""
+        },
+        "unavailable": "Magic damage only"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "anyArmorSlots"
+       }
+      ],
+      "description": "Requires a Spellcasting trait; when hit with a magical attack.",
+      "texts": {
+       "name": "Mirrorwoven",
+       "option": "Mitigate all magic damage and reflect it"
+      }
      }
-    ]
+    ],
+    "presentation": {
+     "hideProseControls": true
+    }
    }
   },
   {
@@ -1991,16 +2137,29 @@
     "text": "You may mark any number of Armor Slots to reduce magic damage. When you reduce magic damage to zero, you must roll your duality dice. On a result with Fear, you mark two HP as the armor struggles to contain the magic."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "sigils",
-      "label": "Hungry Sigils",
-      "description": "If it reduces damage to zero, roll duality dice; Fear marks 2 HP (resolve by hand).",
-      "passive": true,
-      "when": {
-       "type": "magic"
+      "id": "mitigation-sigils",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
       },
-      "armorSlots": "any",
+      "label": "Hungry Sigils",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"magic\""
+        },
+        "unavailable": "Magic damage only"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "anyArmorSlots"
+       }
+      ],
+      "description": "If it reduces damage to zero, roll duality dice; Fear marks 2 HP (resolve by hand).",
       "texts": {
        "name": "Hungry Sigils",
        "option": "Mark any number of Armor Slots against magic damage"
@@ -3007,41 +3166,69 @@
     "text": "Requires a Spellcasting trait; When you are hit with a physical attack, you may mark as many Armor Slots as you need to mitigate all damage of the attack. You may then mark an additional Armor Slot to reflect the attack back towards the attacker by making a Spellcast roll against their difficulty."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "steel",
-      "label": "Steelwoven",
-      "passive": true,
-      "when": {
-       "type": "physical"
-      },
-      "armorSlots": "any",
-      "texts": {
-       "name": "Steelwoven",
-       "option": "Mitigate all physical damage and reflect it"
-      },
-      "description": "Requires a Spellcasting trait; when hit with a physical attack."
-     }
-    ],
-    "actions": [
-     {
-      "id": "reflect",
+      "id": "action-reflect",
       "label": "Steelwoven: Spellcast roll to reflect",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "requestRoll",
+        "action": "reflect",
+        "trait": "spellcast",
+        "as": "actionRoll"
+       }
+      ],
+      "description": "After mitigating all damage of the attack, mark an additional Armor Slot to reflect it against the attacker’s Difficulty.",
       "texts": {
        "button": "Steelwoven: Spellcast roll to reflect",
        "chatButton": "Steelwoven: Spellcast roll to reflect",
        "roll": "Steelwoven: Spellcast roll to reflect",
        "reportTitle": "{source} - Steelwoven: Spellcast roll to reflect"
+      }
+     },
+     {
+      "id": "mitigation-steel",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
       },
-      "cost": {
-       "armor": 1
-      },
-      "actionRoll": {
-       "trait": "spellcast"
-      },
-      "description": "After mitigating all damage of the attack, mark an additional Armor Slot to reflect it against the attacker’s Difficulty."
+      "label": "Steelwoven",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"physical\""
+        },
+        "unavailable": "Physical damage only"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "anyArmorSlots"
+       }
+      ],
+      "description": "Requires a Spellcasting trait; when hit with a physical attack.",
+      "texts": {
+       "name": "Steelwoven",
+       "option": "Mitigate all physical damage and reflect it"
+      }
      }
-    ]
+    ],
+    "presentation": {
+     "hideProseControls": true
+    }
    }
   },
   {
@@ -3094,19 +3281,35 @@
     "text": "Mark a Stress to negate Minor damage."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "lined",
+      "id": "mitigation-lined",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Lined",
-      "when": {
-       "severity": [
-        "minor"
-       ]
-      },
-      "negate": true,
-      "cost": {
-       "stress": 1
-      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "severity",
+        "severity": [
+         "minor"
+        ]
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "negate"
+       }
+      ],
       "texts": {
        "name": "Lined",
        "option": "Negate Minor damage"
@@ -3235,19 +3438,35 @@
     "text": "Mark a Stress to negate Minor damage."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "lined",
+      "id": "mitigation-lined",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Lined",
-      "when": {
-       "severity": [
-        "minor"
-       ]
-      },
-      "negate": true,
-      "cost": {
-       "stress": 1
-      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "severity",
+        "severity": [
+         "minor"
+        ]
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "negate"
+       }
+      ],
       "texts": {
        "name": "Lined",
        "option": "Negate Minor damage"
@@ -3648,19 +3867,35 @@
     "text": "Mark a Stress to negate Minor damage."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "lined",
+      "id": "mitigation-lined",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Lined",
-      "when": {
-       "severity": [
-        "minor"
-       ]
-      },
-      "negate": true,
-      "cost": {
-       "stress": 1
-      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "severity",
+        "severity": [
+         "minor"
+        ]
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "negate"
+       }
+      ],
       "texts": {
        "name": "Lined",
        "option": "Negate Minor damage"
@@ -4082,19 +4317,35 @@
     "text": "Mark a Stress to negate Minor damage."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "lined",
+      "id": "mitigation-lined",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Lined",
-      "when": {
-       "severity": [
-        "minor"
-       ]
-      },
-      "negate": true,
-      "cost": {
-       "stress": 1
-      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "severity",
+        "severity": [
+         "minor"
+        ]
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "negate"
+       }
+      ],
       "texts": {
        "name": "Lined",
        "option": "Negate Minor damage"

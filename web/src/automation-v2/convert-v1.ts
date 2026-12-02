@@ -224,6 +224,8 @@ class SourceConverter {
   private attackDamage?: string;
   /** The stances this source declares (v1 `Automation.stances`, task F2), which its `shiftStance` actions offer. */
   private stances?: Stance[];
+  /** Task L1: the automation an attachment adds to its gear (`attach.automation`), which v1 merges into that gear's own. */
+  attached = false;
   /** The source's v1 `actions` (a `followUpAction` names one of them, task G2e). */
   private actionsInput: unknown[] = [];
   /** Rules generated beside the converted ones (task G2e: chat damage follow-ups and option after-roll checks), appended last. */
@@ -254,7 +256,8 @@ class SourceConverter {
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
       'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'actionBenefits', 'usesOverrides',
-      'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice', 'channelBenefit', 'entity']);
+      'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice', 'channelBenefit', 'entity',
+      'mitigation', 'conditionalMitigation']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -471,8 +474,11 @@ class SourceConverter {
         step.feature = { name: text(feature.name, `${at}/feature/name`),
           text: text(feature.text, `${at}/feature/text`, true) };
       }
-      if (definition.automation !== undefined)
-        step.automation = new SourceConverter().convert(definition.automation, `${at}/automation`);
+      if (definition.automation !== undefined) {
+        const converter = new SourceConverter();
+        converter.attached = true;
+        step.automation = converter.convert(definition.automation, `${at}/automation`);
+      }
       result.rules.push({ id: 'attachment', trigger: { type: 'passive' }, steps: [step] });
     }
     if (input.uses !== undefined) {
@@ -551,6 +557,7 @@ class SourceConverter {
       });
     }
     if (input.actionBenefits !== undefined) this.actionBenefits(input.actionBenefits, `${path}/actionBenefits`);
+    result.rules.push(...this.mitigations(input, path));
     result.rules.push(...this.extraRules);
     this.claimStacking(result.rules, path);
     for (const [name, list] of this.advancing) for (const entry of list) if (!entry.consumed)
@@ -894,6 +901,139 @@ class SourceConverter {
     const max = numeric(input.max, `${path}/max`);
     if (!Number.isInteger(max) || max < 1 || max > 1000) reject(`${path}/max`, 'v1-bounds', 'Use limits must be integers from 1 to 1000');
     this.counters.push({ type: 'counter', id, max, per: oneOf(input.per, WINDOWS, `${path}/per`) });
+  }
+
+  /**
+   * Task L1: v1 `mitigation` and `conditionalMitigation` (one list in v1's damage dialog, mitigation first) become one
+   * `damage.before` rule per option, `mitigation-<id>` (the ID of the option's own use counter too, as the state migration
+   * names it). The damage resolution stays code-owned (damage.ts): it reads the rule's steps as declarations in v1's stages.
+   * See "Incoming damage and mitigation (L1)" in docs/AUTOMATION_V2_SCHEMA.md.
+   */
+  private mitigations(input: LegacyObject, path: string): Rule[] {
+    const rules: Rule[] = [];
+    const ids = new Set<string>();
+    for (const key of ['mitigation', 'conditionalMitigation'] as const) {
+      if (input[key] === undefined) continue;
+      // v1 merges an attachment's automation into its gear, whose damage dialog then offers the option under the gear's name; a v2
+      // attachment does not carry damage.before rules into its gear yet.
+      if (this.attached)
+        reject(`${path}/${key}`, 'v1-ambiguous', 'v1 offers an attachment\x27s mitigation as an option of the gear it is attached to, which a v2 attachment cannot carry yet');
+      array(input[key], `${path}/${key}`).forEach((value, i) => {
+        const at = `${path}/${key}/${i}`;
+        const rule = this.mitigation(value, at);
+        if (ids.has(rule.id)) reject(`${at}/id`, 'v1-ambiguous', `Mitigation "${rule.id.slice('mitigation-'.length)}" is listed twice; v1 shares one use counter and selection for both`);
+        ids.add(rule.id);
+        rules.push(rule);
+      });
+    }
+    return rules;
+  }
+
+  /** v1 mitigation amounts (`value` in damage.ts): `@hp` is the HP the damage would mark, `@armorScore` the Armor Score. */
+  private mitigationAmount(value: unknown, path: string): NumberValue {
+    if (typeof value === 'string') {
+      const key = value.trim().toLowerCase();
+      if (key === '@hp') return formula('event.damage.markedHp');
+      if (key === '@armorscore') return formula('actor.stats.armorScore');
+    }
+    return this.amount(value, path);
+  }
+
+  private mitigation(value: unknown, path: string): Rule {
+    const input = object(value, path, ['id', 'label', 'description', 'texts', 'passive', 'defaultOn', 'when', 'cost', 'uses',
+      'reduce', 'negate', 'halve', 'double', 'thresholds', 'severity', 'hp', 'replaceHp', 'armorSlots', 'armorSeverity', 'armorCost',
+      'armorBlocked', 'saveArmor', 'insteadOfArmor', 'markedHpOnly', 'finalSevere']);
+    const id = `mitigation-${identifier(input.id, `${path}/id`)}`;
+    const isSet = (key: string, at = path, from: LegacyObject = input) => from[key] !== undefined && flag(from[key], `${at}/${key}`);
+    const passive = isSet('passive');
+    // v1 lists only optional options as rows the player ticks; `defaultOn` on an automatic option changes nothing.
+    const defaultOn = isSet('defaultOn') && !passive;
+    const rule: Rule = { id, trigger: { type: 'event', event: 'damage.before', activation: passive ? 'automatic' : 'optional',
+      ...defaultOn && { defaultOn: true } }, label: text(input.label, `${path}/label`), steps: [] };
+    if (input.description !== undefined) rule.description = text(input.description, `${path}/description`, true);
+    if (input.texts !== undefined) rule.texts = texts(input.texts, `${path}/texts`);
+    const steps = rule.steps;
+    // 1. v1's static blocker order (mitigationBlocker): the use limit, then the damage type and the sheet conditions.
+    if (input.uses === 'source') {
+      // v1 counts a `source` option against the source's own uses, and has no limit when the source declares none.
+      if (this.sourceLimit) steps.push({ type: 'use', counter: 'source' });
+    } else if (input.uses !== undefined) {
+      this.limit(input.uses, `${path}/uses`, id);
+      steps.push({ type: 'use', counter: id });
+    }
+    const when = input.when === undefined ? {} : object(input.when, `${path}/when`, ['type', 'severity', 'armor', 'lastArmor',
+      'armorFull', 'lastHp', 'hpUnmarkedMax', 'min', 'markingHp', 'minMarkedHp', 'avoidsAll']);
+    const at = `${path}/when`;
+    if (when.type !== undefined) {
+      const type = oneOf(when.type, ['physical', 'magic'], `${at}/type`);
+      steps.push({ type: 'require', when: formula(`event.damage.type == ${JSON.stringify(type)}`),
+        unavailable: `${type === 'magic' ? 'Magic' : 'Physical'} damage only` });
+    }
+    if (when.hpUnmarkedMax !== undefined) {
+      const max = numeric(when.hpUnmarkedMax, `${at}/hpUnmarkedMax`);
+      steps.push({ type: 'require', when: formula(`actor.tracks.hp.max - actor.tracks.hp.marked <= ${max}`),
+        unavailable: `Only with ${max} or fewer HP unmarked` });
+    }
+    if (isSet('armorFull', at, when))
+      steps.push({ type: 'require', when: formula('actor.tracks.armor.marked >= actor.tracks.armor.max'),
+        unavailable: 'Only while every Armor Slot is marked' });
+    if (when.min !== undefined) {
+      const min = object(when.min, `${at}/min`, ['value', 'at']);
+      steps.push({ type: 'require', when: formula(`(${expression(this.mitigationAmount(min.value, `${at}/min/value`))}) >= ${numeric(min.at, `${at}/min/at`)}`),
+        unavailable: 'Requirement not met' });
+    }
+    // 2. Costs, paid when the damage is applied; `@hp` is the HP the damage marks before replacements (v1 `hpBeforeReplace`).
+    for (const [key, amount] of Object.entries(input.cost === undefined ? {} : object(input.cost, `${path}/cost`))) {
+      const value = this.mitigationAmount(amount, pointer(`${path}/cost`, key));
+      if (typeof value === 'number' && value < 0) reject(pointer(`${path}/cost`, key), 'v1-cost', 'Costs cannot be negative');
+      steps.push({ type: 'spend', resource: this.resource(key, pointer(`${path}/cost`, key), true), amount: value });
+    }
+    // 3. Stage gates the code-owned resolution checks where v1 checks them.
+    if (when.severity !== undefined) {
+      const severity = [...new Set(array(when.severity, `${at}/severity`)
+        .map((name, i) => oneOf(name, ['minor', 'major', 'severe', 'massive'], `${at}/severity/${i}`)))];
+      // v1 ignores an empty list (`!when.severity?.length`).
+      if (severity.length) steps.push({ type: 'damageGate', gate: 'severity', severity });
+    }
+    if (isSet('armor', at, when)) steps.push({ type: 'damageGate', gate: 'armorMarked' });
+    if (isSet('lastArmor', at, when)) steps.push({ type: 'damageGate', gate: 'lastArmor' });
+    if (isSet('lastHp', at, when)) steps.push({ type: 'damageGate', gate: 'lastHp' });
+    if (isSet('markingHp', at, when)) steps.push({ type: 'damageGate', gate: 'markingHp' });
+    if (when.minMarkedHp !== undefined) {
+      const min = numeric(when.minMarkedHp, `${at}/minMarkedHp`);
+      if (!Number.isInteger(min) || min < 0 || min > 1000) reject(`${at}/minMarkedHp`, 'v1-bounds', 'minMarkedHp must be a whole number from 0 to 1000');
+      // v1 reads 0 as no requirement.
+      if (min > 0) steps.push({ type: 'damageGate', gate: 'minMarkedHp', amount: min });
+    }
+    if (isSet('avoidsAll', at, when)) steps.push({ type: 'damageGate', gate: 'avoidsAll' });
+    if (isSet('finalSevere')) steps.push({ type: 'damageGate', gate: 'finalSevere' });
+    if (isSet('insteadOfArmor')) steps.push({ type: 'damageGate', gate: 'noArmorSlot' });
+    // 4. Adjustments, in the order v1 reads them in its stages.
+    const adjust = (operation: Extract<Step, { type: 'adjustDamage' }>['operation'], amount?: NumberValue) =>
+      steps.push({ type: 'adjustDamage', operation, ...amount !== undefined && { amount } });
+    if (isSet('double')) adjust('double');
+    if (isSet('halve')) adjust('halve');
+    if (input.reduce !== undefined) adjust('reduce', this.mitigationAmount(input.reduce, `${path}/reduce`));
+    if (input.thresholds !== undefined) adjust('thresholds', numeric(input.thresholds, `${path}/thresholds`));
+    if (isSet('negate')) adjust('negate');
+    if (isSet('armorBlocked')) adjust('blockArmor');
+    if (input.armorSlots !== undefined) {
+      if (input.armorSlots === 'any') adjust('anyArmorSlots');
+      else adjust('armorSlots', numeric(input.armorSlots, `${path}/armorSlots`));
+    }
+    if (input.armorSeverity !== undefined) adjust('armorSeverity', numeric(input.armorSeverity, `${path}/armorSeverity`));
+    if (input.saveArmor !== undefined) adjust('saveArmor', numeric(input.saveArmor, `${path}/saveArmor`));
+    if (input.severity !== undefined) adjust('severity', numeric(input.severity, `${path}/severity`));
+    // v1 adds a markedHpOnly option's `hp` after the HP cap and ignores the flag without `hp`.
+    if (input.hp !== undefined) adjust(isSet('markedHpOnly') ? 'markedHp' : 'hp', numeric(input.hp, `${path}/hp`));
+    else if (input.markedHpOnly !== undefined) flag(input.markedHpOnly, `${path}/markedHpOnly`);
+    if (isSet('replaceHp')) adjust('replaceHp');
+    for (const [key, amount] of Object.entries(input.armorCost === undefined ? {} : object(input.armorCost, `${path}/armorCost`))) {
+      const value = this.mitigationAmount(amount, pointer(`${path}/armorCost`, key));
+      if (typeof value === 'number' && value < 0) reject(pointer(`${path}/armorCost`, key), 'v1-cost', 'Costs cannot be negative');
+      steps.push({ type: 'adjustDamage', operation: 'armorCost', resource: this.resource(key, pointer(`${path}/armorCost`, key), true), amount: value });
+    }
+    return rule;
   }
 
   /**

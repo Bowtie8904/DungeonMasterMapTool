@@ -73,7 +73,7 @@ final class AutomationValidator {
             "advantageDie", "disadvantageDie", "replaceDie");
     private static final Set<String> AFTER_ROLL_DICE = Set.of("bonus", "swap", "reroll", "repeat");
     private static final Set<String> DAMAGE_AMOUNT = Set.of("reduce", "thresholds", "severity", "hp", "armorSlots",
-            "armorSeverity", "saveArmor");
+            "armorSeverity", "saveArmor", "markedHp", "armorCost");
     private static final List<String> TEXT_FIELDS = TextTemplates.FIELDS;
     private static final List<String> TEXT_PLACEHOLDERS = TextTemplates.NAMES;
     private static final Pattern REFUND_DICE = Pattern.compile("^([0-9]*)[dD]([0-9]+)([+-][0-9]+)?$");
@@ -909,8 +909,9 @@ final class AutomationValidator {
             if (AFTER_ROLL_DICE.contains(operation) && !"after".equals(phase))
                 throw reject(path + "/operation", "context", operation + " requires an after-roll trigger");
         }
-        if ("adjustDamage".equals(type) && (!"event".equals(triggerType) || !"damage.before".equals(text(trigger, "event"))))
-            throw reject(path, "context", "adjustDamage requires the damage.before event");
+        if (("adjustDamage".equals(type) || "damageGate".equals(type))
+                && (!"event".equals(triggerType) || !"damage.before".equals(text(trigger, "event"))))
+            throw reject(path, "context", type + " requires the damage.before event");
     }
 
     private void templateContext(String id, JsonNode trigger, String path, Boolean inventory) {
@@ -1295,6 +1296,26 @@ final class AutomationValidator {
                         throw reject(at + "/amount", "value", DAMAGE_AMOUNT.contains(operation)
                                 ? operation + " requires amount" : operation + " does not accept amount");
                     if (amount) value(step.get("amount"), at + "/amount", context, NUMBER);
+                    // Task L1: an Armor Slot cost names what it charges; no other adjustment has a resource.
+                    boolean armorCost = "armorCost".equals(operation);
+                    if (armorCost != present(step, "resource"))
+                        throw reject(at + "/resource", "value", armorCost ? "armorCost requires resource"
+                                : operation + " does not accept resource");
+                    if (armorCost) {
+                        JsonNode resource = step.get("resource");
+                        resource(resource, at + "/resource", context);
+                        if (resource.has("track") && UNSPENDABLE_TRACKS.contains(text(resource, "track")))
+                            throw reject(at + "/resource/track", "resource", "Scars and permanently marked HP cannot pay a cost");
+                    }
+                }
+                case "damageGate" -> {
+                    String gate = text(step, "gate");
+                    if ("severity".equals(gate) != present(step, "severity"))
+                        throw reject(at + "/severity", "value", "severity".equals(gate) ? "The severity gate requires severity"
+                                : gate + " does not accept severity");
+                    if ("minMarkedHp".equals(gate) != present(step, "amount"))
+                        throw reject(at + "/amount", "value", "minMarkedHp".equals(gate) ? "minMarkedHp requires amount"
+                                : gate + " does not accept amount");
                 }
                 case "weaponProfile" -> dice(step.get("damage"), at + "/damage", context);
                 case "generatedWeapon" -> {

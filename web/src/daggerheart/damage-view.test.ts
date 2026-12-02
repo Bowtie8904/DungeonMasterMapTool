@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { FeatureRequest } from '../api';
 import { mockCharacter } from './data';
 import { openDamageDialog } from './damage-view';
+import { syncAutomationState } from './automation-state';
+import { convertV1Automation } from '../automation-v2/convert-v1';
 
 class Element {
   className = '';
@@ -180,4 +182,44 @@ it('keeps Unyielding Armor faces out of every mitigation preview and reveals the
     expect(done).toHaveBeenCalledOnce();
     expect(done.mock.calls[0][0]).toContain('Unyielding Armor [6, 6]');
   } finally { vi.restoreAllMocks(); }
+});
+
+it('shows a v2 damage.before option exactly like its v1 option, and applies it the same way (task L1)', async () => {
+  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
+    addEventListener: () => {}, removeEventListener: () => {} });
+  const v1 = { mitigation: [
+    { id: 'ward', label: 'Ward', texts: { option: '{label}: halve physical damage' }, description: 'Once per scene.',
+      halve: true, when: { type: 'physical' }, uses: { max: 1, per: 'scene' }, cost: { stress: 1 } },
+    { id: 'plate', label: 'Plate', passive: true, armorCost: { hope: 1 }, armorSeverity: 1 },
+  ] } as const;
+  const dialog = (automation: unknown) => {
+    const c = mockCharacter();
+    c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.effects = []; c.usage = {}; c.activeArmor = undefined;
+    c.hope.on = 3; c.stress.on = 0; c.armorTrack = { on: 0, slots: 3, total: 3 };
+    c.features = [{ source: 'Test', name: 'Guard', text: '', automation: structuredClone(automation) as never }];
+    expect(syncAutomationState(c)).toBeUndefined();
+    const root = new Element('root');
+    const done = vi.fn();
+    openDamageDialog(root as unknown as HTMLElement, c, done, { damage: 14, type: 'physical' });
+    const rows = () => root.all(e => e.className === 'dh-roll-option-row');
+    const before = root.text;
+    const ward = rows().find(row => row.text.includes('Ward'))!;
+    const box = ward.all(e => e.type === 'checkbox')[0];
+    box.checked = true; box.fire('change');
+    const armor = rows().find(row => row.text.includes('Reduces severity'))!.all(e => e.type === 'checkbox')[0];
+    armor.checked = true; armor.fire('change');
+    return { c, root, done, before, after: root.text };
+  };
+  const one = dialog(v1), two = dialog(convertV1Automation(structuredClone(v1), 'classes', '/automation'));
+  expect(two.before).toBe(one.before);
+  expect(one.before).toContain('Ward: halve physical damage (1 Stress)');
+  expect(one.before).toContain('Once per scene. (1/1 left)');
+  expect(two.after).toBe(one.after);
+  await one.root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
+  await two.root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
+  expect(two.done.mock.calls).toEqual(one.done.mock.calls);
+  expect([two.c.hp.on, two.c.stress.on, two.c.hope.on, two.c.armorTrack.on]).toEqual([one.c.hp.on, one.c.stress.on, one.c.hope.on, one.c.armorTrack.on]);
+  // The spent use: v1 in the sheet's usage, v2 in the source's saved counter.
+  expect(one.c.usage['feat:Guard:mitigation:ward']).toEqual({ used: 1, per: 'scene' });
+  expect(Object.values(two.c.automationState!.sources).map(source => source.counters)).toContainEqual({ 'mitigation-ward': { used: 1, per: 'scene' } });
 });

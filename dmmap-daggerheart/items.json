@@ -1128,17 +1128,40 @@
    "rarity": "Uncommon",
    "text": "Once per long rest, you can activate this ring after a successful attack against you to halve the damage.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "mitigation": [
+    "rules": [
      {
-      "id": "ring",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "mitigation-ring",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Ring of Resistance",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "halve"
+       }
+      ],
       "description": "Once per long rest, after a successful attack against you.",
-      "halve": true,
-      "uses": "source",
       "texts": {
        "option": "Halve the incoming damage"
       }
@@ -2072,25 +2095,53 @@
    "rarity": "Common",
    "text": "When you make a reaction roll to avoid being moved against your will, you can deploy this anchor to gain advantage on the roll, and resistance to any damage you take from the movement.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "anchor",
+      "id": "option-anchor",
       "label": "Avoid forced movement",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "reaction",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
+      "description": "Only to avoid being moved against your will.",
       "texts": {
        "option": "Advantage on a reaction roll to avoid forced movement",
        "applied": "{source} - Avoid forced movement"
       },
-      "roll": "reaction",
-      "advantage": "advantage",
-      "description": "Only to avoid being moved against your will."
-     }
-    ],
-    "mitigation": [
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "anchor"
+      }
+     },
      {
-      "id": "anchor",
+      "id": "mitigation-anchor",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Anchoring Hook: forced-movement damage",
+      "steps": [
+       {
+        "type": "adjustDamage",
+        "operation": "halve"
+       }
+      ],
       "description": "While the anchor is deployed.",
-      "halve": true,
       "texts": {
        "option": "Resist damage from forced movement"
       }
@@ -2542,14 +2593,28 @@
    "rarity": "Rare",
    "text": "While wearing these boots, you have resistance to any magic damage triggered by contact with the ground.",
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "ground",
-      "label": "Dread-Weave Boots: ground-triggered magic",
-      "when": {
-       "type": "magic"
+      "id": "mitigation-ground",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
       },
-      "halve": true,
+      "label": "Dread-Weave Boots: ground-triggered magic",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"magic\""
+        },
+        "unavailable": "Magic damage only"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "halve"
+       }
+      ],
       "texts": {
        "option": "Resist magic damage triggered by contact with the ground"
       }
@@ -2676,19 +2741,39 @@
    "rarity": "Rare",
    "text": "While wearing this belt, you take half damage from falls, and no damage from the effects of gravitational anomalies, but you can’t travel further than Very Close range on your move without an agility roll.",
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "fall",
+      "id": "mitigation-fall",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Gravitic Tether: falling",
-      "halve": true,
+      "steps": [
+       {
+        "type": "adjustDamage",
+        "operation": "halve"
+       }
+      ],
       "texts": {
        "option": "Take half damage from falls"
       }
      },
      {
-      "id": "gravity",
+      "id": "mitigation-gravity",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Gravitic Tether: gravitational anomaly",
-      "negate": true,
+      "steps": [
+       {
+        "type": "adjustDamage",
+        "operation": "negate"
+       }
+      ],
       "texts": {
        "option": "No damage from gravitational anomalies"
       }
@@ -3456,21 +3541,41 @@
    "rarity": "Uncommon",
    "text": "While wearing these bug-resistant clothes and dont have any marked Armor Slots you are immune to damage by any creature up to the size of a bee, and resistant to damage from all creatures up to the size of a mouse. These robes regain their properties once you cleared your armor slots.",
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "bee",
+      "id": "mitigation-bee",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Stingshield Robes: bee-sized attacker",
+      "steps": [
+       {
+        "type": "adjustDamage",
+        "operation": "negate"
+       }
+      ],
       "description": "Only with no marked Armor Slots.",
-      "negate": true,
       "texts": {
        "option": "Immune to damage from creatures up to the size of a bee"
       }
      },
      {
-      "id": "mouse",
+      "id": "mitigation-mouse",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Stingshield Robes: mouse-sized attacker",
+      "steps": [
+       {
+        "type": "adjustDamage",
+        "operation": "halve"
+       }
+      ],
       "description": "Only with no marked Armor Slots.",
-      "halve": true,
       "texts": {
        "option": "Resist damage from creatures up to the size of a mouse"
       }

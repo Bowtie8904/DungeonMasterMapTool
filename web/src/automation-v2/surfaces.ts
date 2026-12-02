@@ -1267,7 +1267,7 @@ export function foldBeforeRoll(fold: BeforeRollFold, operations: readonly Operat
       case 'dualityDice': if (duality) problem = foldDuality(fold, op, label); break;
       // The roll owner reads these from the selected rows (`V2RollPanel.outgoing`); the staged run only has to accept them.
       case 'outgoingDamage': break;
-      case 'adjustDamage': problem = adjustDamageBlocker(label); break;
+      case 'adjustDamage': case 'damageGate': problem = adjustDamageBlocker(label); break;
       case 'rollOutcome': problem = cannotApply(label, 'outcome before the roll'); break;
       case 'damageRules': problem = cannotApply(label, 'damage dice rules outside a passive rule'); break;
     }
@@ -1359,7 +1359,7 @@ export function foldAfterRoll(operations: readonly Operation[], label: string): 
         break;
       }
       case 'dualityDice': return { blocker: cannotChange(label, `Duality dice: ${String(op.operation)}`) };
-      case 'adjustDamage': return { blocker: adjustDamageBlocker(label) };
+      case 'adjustDamage': case 'damageGate': return { blocker: adjustDamageBlocker(label) };
       case 'rollDifficulty': case 'damageRules': return { blocker: cannotChange(label, op.type) };
     }
   return { fold };
@@ -1374,7 +1374,7 @@ const POSTED_CHANGE = new Map([['rollDifficulty', 'difficulty'], ['damageRules',
  */
 export function postedRollChange(operations: readonly Operation[], label: string): string | undefined {
   for (const op of operations) {
-    if (op.type === 'adjustDamage') return adjustDamageBlocker(label);
+    if (op.type === 'adjustDamage' || op.type === 'damageGate') return adjustDamageBlocker(label);
     const what = POSTED_CHANGE.get(op.type);
     if (what) return `${label} changes a roll that is already in chat (${what}), which the host cannot apply. Nothing was applied.`;
   }

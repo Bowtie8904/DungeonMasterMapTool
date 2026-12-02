@@ -220,10 +220,19 @@ describe('v1 inventory vocabulary', () => {
     const attributed = everyMapping.filter(([, mapping]) => mapping.convertedBy === 'D');
     // D2, G2 and N2 (Banish difficulty) attribute the conversions they delivered.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy)
-      .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I', 'H', 'J'].includes(mapping.convertedBy!))).toBe(true);
+      .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I', 'H', 'J', 'L'].includes(mapping.convertedBy!))).toBe(true);
     // Task J0 (entities and summons) rows.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'J').map(([key]) => key).sort())
       .toEqual(['ActionDef.summon', 'Automation.entity']);
+    // Task L1 (mitigation framework): the core MitigationOption fields, every MitigationWhen field, the option texts (L2b) and
+    // the Automation containers (L2c), taken early so the converted options reach the catalogs.
+    expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'L').map(([key]) => key).sort()).toEqual([
+      'Automation.conditionalMitigation', 'Automation.mitigation',
+      ...['armorBlocked', 'armorCost', 'armorSeverity', 'armorSlots', 'cost', 'defaultOn', 'description', 'double', 'finalSevere',
+        'halve', 'hp', 'id', 'insteadOfArmor', 'label', 'markedHpOnly', 'negate', 'passive', 'reduce', 'replaceHp', 'saveArmor',
+        'severity', 'texts', 'thresholds', 'uses', 'when'].map(key => `MitigationOption.${key}`),
+      ...['armor', 'armorFull', 'avoidsAll', 'hpUnmarkedMax', 'lastArmor', 'lastHp', 'markingHp', 'min', 'minMarkedHp', 'severity',
+        'type'].map(key => `MitigationWhen.${key}`)].sort());
     // Tasks I3 (Druid and effect groups), I4b (dice selection, dice of a pool and damage rerolls), I5 (special card actions and
     // Vitality) and I7 (effect tags, weapon expressions).
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'I').map(([key]) => key).sort())
@@ -253,7 +262,7 @@ describe('v1 inventory vocabulary', () => {
       && !key.startsWith('RollOption.') && !key.startsWith('RollTrigger.') && !key.startsWith('Automation.') && !key.startsWith('EffectDef.')
       // Task G3a converted the prepared-bonus modifier and the effect-bound resource; G3b2 the chat benefits; G3h the step fallback effect.
       && key !== 'Modifier.consume' && key !== 'ResourceDef.whileEffect' && !key.startsWith('ChatBenefit.')
-      && key !== 'Step.fallbackEffect')).toEqual([]);
+      && key !== 'Step.fallbackEffect' && !key.startsWith('Mitigation'))).toEqual([]);
     expect(['RollOption.costConditions', 'RollOption.chatOnly', 'RollTrigger.chatOnly']
       .filter(key => OVERRIDES[key].convertedBy !== 'D')).toEqual([]);
     for (const key of ['RestBenefit.costConditions'])

@@ -518,8 +518,8 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   // `extraDie` runs in both phases: a die of `size` before a roll, the host's extra Hope or Fear die after it (task G2e).
   if (step.type === 'dualityDice' && (!roll || step.operation !== 'extraDie' && BEFORE_ROLL_DICE.has(step.operation) !== (roll === 'before')))
     return `${step.operation} is not available ${roll ? `${roll} a roll` : 'outside a roll trigger'}`;
-  if (step.type === 'adjustDamage' && (trigger.type !== 'event' || trigger.event !== 'damage.before'))
-    return 'adjustDamage requires the damage.before event';
+  if ((step.type === 'adjustDamage' || step.type === 'damageGate') && (trigger.type !== 'event' || trigger.event !== 'damage.before'))
+    return `${step.type} requires the damage.before event`;
   return undefined;
 }
 
@@ -1042,7 +1042,9 @@ class Execution {
         this.emit({ ...structuredClone(step) as unknown as Operation, source, ...value !== undefined && { value } });
         break;
       }
-      case 'adjustDamage': this.emit({ type: 'adjustDamage', source, operation: step.operation, ...number('amount', step.amount) }); break;
+      case 'adjustDamage': this.emit({ type: 'adjustDamage', source, operation: step.operation, ...number('amount', step.amount),
+        ...step.resource !== undefined && { resource: toJson(this.handle(frame, step.resource, `${path}/resource`)) } }); break;
+      case 'damageGate': this.emit({ ...structuredClone(step) as unknown as Operation, source }); break;
       case 'damageRules': this.emit({ ...structuredClone(step) as unknown as Operation, source,
         ...number('extraDice', step.extraDice), ...number('dropLowest', step.dropLowest) }); break;
       case 'weaponProfile': this.emit({ ...structuredClone(step) as unknown as Operation, source, damage: dice(step.damage, `${path}/damage`) }); break;
@@ -2316,6 +2318,44 @@ export function ruleCondition(ctx: RuntimeContext, source: RuntimeSource, rule: 
     const condition = rule.trigger.type === 'watch' ? rule.trigger.condition : rule.condition;
     const at = rule.trigger.type === 'watch' ? `${path}/trigger/condition` : `${path}/condition`;
     return { ok: true, value: condition === undefined ? true : exec.boolean(frame, condition, at) };
+  } catch (error) {
+    return { ok: false, diagnostic: diagnosticOf(error, source) };
+  }
+}
+
+/**
+ * Task L1: synchronously evaluates one value of a rule (`value` at JSON Pointer `path` inside the source automation) in its
+ * source's scope with the rule's event data, for code-owned pipelines that read a rule's steps as declarations (the damage
+ * resolution reads `damage.before` rules this way). The caller's state is read directly and never changed.
+ */
+export function ruleValue(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, value: Value, path: string,
+  type: 'number' | 'boolean', event?: RuntimeEvent): { ok: true; value: number | boolean } | { ok: false; diagnostic: RuntimeDiagnostic } {
+  try {
+    const exec = new Execution({ ...ctx, interactions: undefined }, false);
+    const index = source.automation.rules.indexOf(rule);
+    const base = index < 0 ? '' : `/rules/${index}`;
+    const scope = exec.at(exec.frame(source, rule.trigger), `${base}/trigger`, () => eventValue(rule.trigger, event));
+    const frame = exec.frame(source, rule.trigger, scope);
+    frame.rule = rule.id;
+    return { ok: true, value: type === 'number' ? exec.number(frame, value as NumberValue, path) : exec.boolean(frame, value, path) };
+  } catch (error) {
+    return { ok: false, diagnostic: diagnosticOf(error, source) };
+  }
+}
+
+/**
+ * Task L1: a declared counter's maximum (raised by `counterMax`, as the `use` step reads it), its spent uses and its reset
+ * period, synchronously, from the caller's state.
+ */
+export function counterUses(ctx: RuntimeContext, source: RuntimeSource, counter: string):
+  { ok: true; max: number; used: number; per: Reset } | { ok: false; diagnostic: RuntimeDiagnostic } {
+  try {
+    const declaration = declarationsOf(source.automation).counters.get(counter);
+    if (!declaration) throw new RuntimeFailure('', 'reference', `Undeclared counter "${counter}"`, []);
+    const exec = new Execution({ ...ctx, interactions: undefined }, false);
+    const max = Math.max(exec.integer(exec.frame(source), declaration.step.max, `${declaration.path}/max`, 0),
+      counterOverride(ctx, source, counter));
+    return { ok: true, max, used: ctx.state.sources[source.key]?.counters?.[counter]?.used ?? 0, per: declaration.step.per };
   } catch (error) {
     return { ok: false, diagnostic: diagnosticOf(error, source) };
   }

@@ -3252,6 +3252,83 @@ class OnlineSessionServerTest {
         assertEquals(4, saved.path("hope").path("on").asInt());
     }
 
+    /**
+     * Task L1: the host's incoming-damage path reads a v2 source's damage.before rules (through the P4 accessor) exactly as it read
+     * the v1 options they were converted from: the same costs (including v1's "@hp"), Armor Slot costs and gates.
+     */
+    @Test
+    void boneValorIncomingDamageReadsV2MitigationRulesLikeTheirV1Options() throws Exception {
+        String v1 = """
+                {"mitigation":[{"id":"paid","label":"Paid","cost":{"hope":1,"stress":"@hp"}},
+                  {"id":"plate","label":"Plate","passive":true,"when":{"armor":true},"armorCost":{"stress":1}}]}""";
+        // The converter's output for those options (l1-mitigation.test.ts pins the converter).
+        String v2 = """
+                {"rules":[
+                  {"id":"mitigation-paid","label":"Paid","trigger":{"type":"event","event":"damage.before","activation":"optional"},
+                   "steps":[{"type":"spend","resource":{"track":"hope"},"amount":1},
+                            {"type":"spend","resource":{"track":"stress"},"amount":{"expr":"event.damage.markedHp"}}]},
+                  {"id":"mitigation-plate","label":"Plate","trigger":{"type":"event","event":"damage.before","activation":"automatic"},
+                   "steps":[{"type":"damageGate","gate":"armorMarked"},
+                            {"type":"adjustDamage","operation":"armorCost","resource":{"track":"stress"},"amount":1}]}]}""";
+        JsonNode one = guardedDamage("guarded-v1", v1, "paid", "plate");
+        JsonNode two = guardedDamage("guarded-v2", v2, "mitigation-paid", "mitigation-plate");
+        for (String track : List.of("hp", "stress", "hope", "armorTrack"))
+            assertEquals(one.path(track).path("on").asInt(), two.path(track).path("on").asInt(), track);
+        // Rise Up clears 1 Stress; the HP (2) the damage marks is paid as Stress, the marked Armor Slot costs 1 Stress.
+        assertEquals(1 + 2 + 1 - 1, one.path("stress").path("on").asInt());
+        assertEquals(5, one.path("hope").path("on").asInt());
+        // The same rules on equipped armor: the host finds the armor row and validates it as armor.
+        JsonNode armor = guardedDamage("guarded-v2-armor", v2, "mitigation-paid", "mitigation-plate");
+        JsonNode armorV1 = guardedDamage("guarded-v1-armor", v1, "paid", "plate");
+        for (String track : List.of("hp", "stress", "hope", "armorTrack"))
+            assertEquals(armorV1.path(track).path("on").asInt(), armor.path(track).path("on").asInt(), "armor " + track);
+        assertEquals(one.path("stress").path("on").asInt(), armor.path("stress").path("on").asInt());
+
+        // A gate the host checks: the v2 Plate rule without a marked Armor Slot is refused like the v1 option.
+        assertEquals(400, guardedDamageResponse("guarded-v2-unarmored", v2, false, "mitigation-paid", "mitigation-plate").statusCode());
+        assertEquals(400, guardedDamageResponse("guarded-v1-unarmored", v1, false, "paid", "plate").statusCode());
+    }
+
+    private JsonNode guardedDamage(String actorId, String automation, String paid, String plate) throws Exception {
+        var response = guardedDamageResponse(actorId, automation, true, paid, plate);
+        assertEquals(200, response.statusCode(), response.body());
+        return MAPPER.readTree(store.loadSheet(campaign.getId(), actorId));
+    }
+
+    private java.net.http.HttpResponse<String> guardedDamageResponse(String actorId, String automation, boolean armor, String paid,
+                                                                      String plate) throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Guarded").ownerId(playerId()).build());
+        ObjectNode before = bloodSheet("rise-up");
+        before.putObject("armorTrack").put("on", 0).put("slots", 6);
+        before.withObject("/stress").put("on", 1);
+        before.withObject("/hope").put("on", 6);
+        // An actor ID ending in "-armor" holds the source as its equipped armor (key armor:Guard, category inferred from the key).
+        boolean armorSlot = actorId.endsWith("-armor");
+        if (armorSlot) before.putObject("activeArmor").put("name", "Guard").put("score", 3).put("major", 5).put("severe", 11)
+                .put("tier", 1).set("automation", MAPPER.readTree(automation));
+        else before.withArray("features").addObject().put("name", "Guard").set("automation", MAPPER.readTree(automation));
+        String key = armorSlot ? "armor:Guard" : "feat:Guard";
+        store.saveSheet(campaign.getId(), actorId, before.toString());
+        ObjectNode body = MAPPER.createObjectNode().put("actorId", actorId);
+        ObjectNode damage = body.putObject("incomingDamage").put("report", "Damage taken.");
+        ObjectNode next = before.deepCopy();
+        next.withObject("/hp").put("on", 2);
+        next.withObject("/armorTrack").put("on", armor ? 1 : 0);
+        damage.set("sheet", next);
+        ObjectNode input = damage.putObject("input").put("damage", 20).put("type", "physical").put("armor", armor);
+        input.putArray("selected").add(key + "/" + paid);
+        ObjectNode result = damage.putObject("result").put("armorUsed", armor ? 1 : 0).put("armorMarked", armor ? 1 : 0)
+                .put("hp", 2).put("hpBeforeReplace", 2).put("final", 2);
+        var applied = result.putArray("applied");
+        applied.addObject().put("key", "card:Rise Up").put("id", "rise");
+        applied.addObject().put("key", key).put("id", paid);
+        applied.addObject().put("key", key).put("id", plate);
+        if (guardedCookie == null) guardedCookie = cookie();
+        return featureHttp(guardedCookie, body);
+    }
+
+    private String guardedCookie;
+
     @Test
     void boneValorDeathrunCommitsFirstDiceThenReusesAndRejectsStaleCounters() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("runner").name("Runner").ownerId(playerId()).build());

@@ -4509,34 +4509,88 @@
      "text": "Once per long rest when you would take damage, you can **spend a Favor** instead of marking Hit Points.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "pool-bindings",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "bindPool",
+          "id": "favor",
+          "pool": "favor",
+          "access": "write"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Prevent damage",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": 1
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Prevent damage",
          "chatButton": "Prevent damage",
          "roll": "Prevent damage"
-        },
-        "cost": {
-         "favor": 1
         }
-       }
-      ],
-      "mitigation": [
+       },
        {
-        "id": "aegis",
-        "label": "Dark Aegis",
-        "description": "Once per long rest.",
-        "replaceHp": true,
-        "cost": {
-         "favor": 1
+        "id": "mitigation-aegis",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
         },
-        "uses": "source",
+        "label": "Dark Aegis",
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": 1
+         },
+         {
+          "type": "adjustDamage",
+          "operation": "replaceHp"
+         }
+        ],
+        "description": "Once per long rest.",
         "texts": {
          "option": "Mark no Hit Points instead of taking damage"
         }
@@ -4549,24 +4603,50 @@
      "text": "When an adversary targets you or an ally within Very Close range with an attack, you can **spend a Favor** to *Drain* them. When you do, they must mark a Stress, and you can clear a Stress. While *Drained*, the target uses a **d12** instead of a d20 for attack rolls (including for advantage or disadvantage) until they fail a roll.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "drain",
+        "id": "pool-bindings",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "bindPool",
+          "id": "favor",
+          "pool": "favor",
+          "access": "write"
+         }
+        ]
+       },
+       {
+        "id": "action-drain",
         "label": "Drain attacker; clear own Stress",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": 1
+         },
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Drain attacker; clear own Stress",
          "chatButton": "Drain attacker; clear own Stress",
          "roll": "Drain attacker; clear own Stress"
-        },
-        "steps": [
-         {
-          "op": "clear",
-          "resource": "stress",
-          "amount": 1
-         }
-        ],
-        "cost": {
-         "favor": 1
         }
        }
       ]
@@ -4592,17 +4672,42 @@
      "text": "When an adversary targets you or an ally within Very Close range with an attack, you can **spend a Favor** to give them disadvantage on the roll. If the adversary fails the roll, they must also mark a Stress.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "pool-bindings",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "bindPool",
+          "id": "favor",
+          "pool": "favor",
+          "access": "write"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Harrowing Invocation",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Harrowing Invocation",
          "chatButton": "Harrowing Invocation",
          "roll": "Harrowing Invocation"
-        },
-        "cost": {
-         "favor": 1
         }
        }
       ]
@@ -4613,34 +4718,88 @@
      "text": "Once per rest, you can **spend a Favor** to halve incoming damage.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "rest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
+       {
+        "id": "pool-bindings",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "bindPool",
+          "id": "favor",
+          "pool": "favor",
+          "access": "write"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Halve incoming damage",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": 1
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Halve incoming damage",
          "chatButton": "Halve incoming damage",
          "roll": "Halve incoming damage"
-        },
-        "cost": {
-         "favor": 1
         }
-       }
-      ],
-      "mitigation": [
+       },
        {
-        "id": "sink",
-        "label": "Damage Sink",
-        "description": "Once per rest.",
-        "halve": true,
-        "cost": {
-         "favor": 1
+        "id": "mitigation-sink",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
         },
-        "uses": "source",
+        "label": "Damage Sink",
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": 1
+         },
+         {
+          "type": "adjustDamage",
+          "operation": "halve"
+         }
+        ],
+        "description": "Once per rest.",
         "texts": {
          "option": "Halve incoming damage"
         }
@@ -6706,10 +6865,19 @@
      "text": "Gain a permanent +1 bonus to your damage thresholds.",
      "type": "subclass",
      "automation": {
-      "modifiers": [
+      "rules": [
        {
-        "stat": "thresholds",
-        "value": 1
+        "id": "modifiers-0",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "modify",
+          "stat": "thresholds",
+          "value": 1
+         }
+        ]
        }
       ]
      }
@@ -6719,16 +6887,34 @@
      "text": "When you take physical damage, you can **mark an additional Armor Slot** to reduce the severity.",
      "type": "subclass",
      "automation": {
-      "mitigation": [
+      "rules": [
        {
-        "id": "iron-will",
-        "label": "Iron Will",
-        "description": "Physical damage only.",
-        "when": {
-         "type": "physical",
-         "armor": true
+        "id": "mitigation-iron-will",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
         },
-        "armorSlots": 1,
+        "label": "Iron Will",
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "event.damage.type == \"physical\""
+          },
+          "unavailable": "Physical damage only"
+         },
+         {
+          "type": "damageGate",
+          "gate": "armorMarked"
+         },
+         {
+          "type": "adjustDamage",
+          "operation": "armorSlots",
+          "amount": 1
+         }
+        ],
+        "description": "Physical damage only.",
         "texts": {
          "option": "Mark an additional Armor Slot to reduce severity"
         }

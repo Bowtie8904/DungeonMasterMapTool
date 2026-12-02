@@ -137,7 +137,8 @@ export const CLAIM_STEPS = new Set<string>(['spend', 'change', 'applyEffect', 'r
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
   'disadvantageDie', 'replaceDie']);
 const AFTER_ROLL_DICE = new Set<string>(['bonus', 'swap', 'reroll', 'repeat']);
-const DAMAGE_AMOUNT = new Set<string>(['reduce', 'thresholds', 'severity', 'hp', 'armorSlots', 'armorSeverity', 'saveArmor']);
+const DAMAGE_AMOUNT = new Set<string>(['reduce', 'thresholds', 'severity', 'hp', 'armorSlots', 'armorSeverity', 'saveArmor',
+  'markedHp', 'armorCost']);
 const DAMAGE_SCOPE: ValueType = { object: { amount: 'number', severity: 'number', markedHp: 'number', type: 'string' } };
 /** Task K2: the event scope of an `actor: "source"` end: the applying actor's host damage notification carries the severity only. */
 const SOURCE_DAMAGE_SCOPE: ValueType = { object: { damage: { object: { severity: 'number' } } } };
@@ -732,8 +733,8 @@ class Validator {
       if (AFTER_ROLL_DICE.has(step.operation) && trigger.phase !== 'after')
         reject(`${path}/operation`, 'context', `${step.operation} requires an after-roll trigger`);
     }
-    if (step.type === 'adjustDamage' && (trigger.type !== 'event' || trigger.event !== 'damage.before'))
-      reject(path, 'context', 'adjustDamage requires the damage.before event');
+    if ((step.type === 'adjustDamage' || step.type === 'damageGate') && (trigger.type !== 'event' || trigger.event !== 'damage.before'))
+      reject(path, 'context', `${step.type} requires the damage.before event`);
   }
 
   private templateContext(id: string, trigger: Trigger | undefined, path: string, inventory?: boolean): void {
@@ -1078,6 +1079,20 @@ class Validator {
             reject(`${at}/amount`, 'value', DAMAGE_AMOUNT.has(step.operation)
               ? `${step.operation} requires amount` : `${step.operation} does not accept amount`);
           if (step.amount !== undefined) this.value(step.amount, `${at}/amount`, context, 'number');
+          // Task L1: an Armor Slot cost names what it charges; no other adjustment has a resource.
+          if ((step.operation === 'armorCost') !== (step.resource !== undefined))
+            reject(`${at}/resource`, 'value', step.operation === 'armorCost' ? 'armorCost requires resource' : `${step.operation} does not accept resource`);
+          if (step.resource !== undefined) {
+            this.resource(step.resource, `${at}/resource`, context);
+            if ('track' in step.resource && UNSPENDABLE_TRACKS.includes(step.resource.track))
+              reject(`${at}/resource/track`, 'resource', 'Scars and permanently marked HP cannot pay a cost');
+          }
+          break;
+        case 'damageGate':
+          if ((step.gate === 'severity') !== (step.severity !== undefined))
+            reject(`${at}/severity`, 'value', step.gate === 'severity' ? 'The severity gate requires severity' : `${step.gate} does not accept severity`);
+          if ((step.gate === 'minMarkedHp') !== (step.amount !== undefined))
+            reject(`${at}/amount`, 'value', step.gate === 'minMarkedHp' ? 'minMarkedHp requires amount' : `${step.gate} does not accept amount`);
           break;
         case 'weaponProfile': this.dice(step.damage, `${at}/damage`, context); break;
         case 'generatedWeapon':

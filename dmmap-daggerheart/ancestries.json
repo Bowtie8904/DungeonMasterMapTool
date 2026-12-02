@@ -13,33 +13,69 @@
      "name": "Hallowed Aura",
      "text": "Once per long rest when an ally within Close range rolls with **Fear**, you can change it into a **roll with Hope** instead.",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Hallowed Aura",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Hallowed Aura",
          "chatButton": "Hallowed Aura",
          "roll": "Hallowed Aura"
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "hope",
+        "id": "trigger-hope",
         "label": "Hallowed Aura: change Fear into Hope",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "action",
+         "activation": "optional",
+         "audience": "ally",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "rollOutcome",
+          "outcome": "hope"
+         }
+        ],
+        "description": "An ally within Close range rolled with Fear.",
         "texts": {
          "chatButton": "Hallowed Aura: change Fear into Hope"
         },
-        "on": "action",
-        "when": "fear",
-        "outcome": "hope",
-        "audience": "ally",
-        "description": "An ally within Close range rolled with Fear."
+        "condition": {
+         "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.hasDuality && !event.roll.critical)"
+        }
        }
       ]
      }
@@ -48,19 +84,48 @@
      "name": "Celestial Wings",
      "text": "You have wings that allow you to fly. Once per scene while flying, you can **spend a Hope** instead of marking an Armor Slot.",
      "automation": {
-      "mitigation": [
+      "rules": [
        {
-        "uses": {
-         "max": 1,
-         "per": "scene"
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
         },
-        "id": "wings",
+        "steps": [
+         {
+          "type": "counter",
+          "id": "mitigation-wings",
+          "max": 1,
+          "per": "scene"
+         }
+        ]
+       },
+       {
+        "id": "mitigation-wings",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
+        },
         "label": "Spend Hope instead of an Armor Slot",
+        "steps": [
+         {
+          "type": "use",
+          "counter": "mitigation-wings"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "adjustDamage",
+          "operation": "severity",
+          "amount": 1
+         }
+        ],
         "description": "Once per scene while flying, instead of marking an Armor Slot.",
-        "severity": 1,
-        "cost": {
-         "hope": 1
-        },
         "texts": {
          "option": "Spend Hope instead of an Armor Slot"
         }
@@ -104,34 +169,60 @@
      "name": "Scales",
      "text": "Your scales act as natural protection. When you would take Severe damage, you can **mark a Stress** to mark 1 fewer Hit Points.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Scales",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Scales",
          "chatButton": "Scales",
          "roll": "Scales"
-        },
-        "cost": {
-         "stress": 1
         }
-       }
-      ],
-      "mitigation": [
+       },
        {
-        "id": "scales",
+        "id": "mitigation-scales",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
+        },
         "label": "Scales",
-        "when": {
-         "severity": [
-          "severe",
-          "massive"
-         ]
-        },
-        "hp": -1,
-        "cost": {
-         "stress": 1
-        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "damageGate",
+          "gate": "severity",
+          "severity": [
+           "severe",
+           "massive"
+          ]
+         },
+         {
+          "type": "adjustDamage",
+          "operation": "hp",
+          "amount": -1
+         }
+        ],
         "texts": {
          "option": "Mark 1 fewer Hit Point from Severe damage"
         }
@@ -143,31 +234,56 @@
      "name": "Elemental Breath",
      "text": "Choose an element for your breath (such as electricity, fire, or ice). You can use this breath against a target or group of targets within Very Close range, treating it as an Instinct weapon that deals **d8** magic damage using your Proficiency.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Attack",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestRoll",
+          "action": "use",
+          "trait": "Instinct",
+          "attack": true,
+          "weapon": "action-damage",
+          "as": "actionRoll"
+         }
+        ],
         "texts": {
          "button": "Attack",
          "chatButton": "Attack",
          "roll": "Attack"
-        },
-        "actionRoll": {
-         "trait": "Instinct",
-         "attack": true
         }
        },
        {
-        "id": "damage",
+        "id": "action-damage",
         "label": "Damage",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestDamage",
+          "dice": {
+           "count": 1,
+           "sides": 8
+          },
+          "damageType": "magic"
+         }
+        ],
         "texts": {
          "button": "Damage",
          "chatButton": "Damage",
          "roll": "Damage"
         },
-        "damage": {
-         "dice": "d8",
-         "type": "magic"
+        "presentation": {
+         "noReport": true
         }
        }
       ]
@@ -184,20 +300,36 @@
      "name": "Thick Skin",
      "text": "When you take Minor damage, you can **mark 2 Stress** instead of marking a Hit Point.",
      "automation": {
-      "mitigation": [
+      "rules": [
        {
-        "id": "thick-skin",
+        "id": "mitigation-thick-skin",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
+        },
         "label": "Thick Skin",
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 2
+         },
+         {
+          "type": "damageGate",
+          "gate": "severity",
+          "severity": [
+           "minor"
+          ]
+         },
+         {
+          "type": "adjustDamage",
+          "operation": "replaceHp"
+         }
+        ],
         "description": "Only against Minor damage.",
-        "when": {
-         "severity": [
-          "minor"
-         ]
-        },
-        "replaceHp": true,
-        "cost": {
-         "stress": 2
-        },
         "texts": {
          "option": "Mark 2 Stress instead of a Hit Point"
         }
@@ -209,31 +341,58 @@
      "name": "Increased Fortitude",
      "text": "**Spend 3 Hope** to halve incoming physical damage.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Increased Fortitude",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         }
+        ],
         "texts": {
          "button": "Increased Fortitude",
          "chatButton": "Increased Fortitude",
          "roll": "Increased Fortitude"
-        },
-        "cost": {
-         "hope": 3
         }
-       }
-      ],
-      "mitigation": [
+       },
        {
-        "id": "fortitude",
+        "id": "mitigation-fortitude",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
+        },
         "label": "Increased Fortitude",
-        "when": {
-         "type": "physical"
-        },
-        "halve": true,
-        "cost": {
-         "hope": 3
-        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "event.damage.type == \"physical\""
+          },
+          "unavailable": "Physical damage only"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         },
+         {
+          "type": "adjustDamage",
+          "operation": "halve"
+         }
+        ],
         "texts": {
          "option": "Halve incoming physical damage"
         }
@@ -1653,33 +1812,59 @@
      "name": "Iron Skin",
      "text": "Your whole Body act as natural protection. When you would take Major damage, you can **mark a Stress** to mark 1 fewer Hit Points.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Iron Skin",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Iron Skin",
          "chatButton": "Iron Skin",
          "roll": "Iron Skin"
-        },
-        "cost": {
-         "stress": 1
         }
-       }
-      ],
-      "mitigation": [
+       },
        {
-        "id": "iron-skin",
+        "id": "mitigation-iron-skin",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
+        },
         "label": "Iron Skin",
-        "when": {
-         "severity": [
-          "major"
-         ]
-        },
-        "hp": -1,
-        "cost": {
-         "stress": 1
-        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "damageGate",
+          "gate": "severity",
+          "severity": [
+           "major"
+          ]
+         },
+         {
+          "type": "adjustDamage",
+          "operation": "hp",
+          "amount": -1
+         }
+        ],
         "texts": {
          "option": "Mark 1 fewer Hit Point from Major damage"
         }
@@ -1691,15 +1876,35 @@
      "name": "Hunter's Nose",
      "text": "Your nose is highly specialized. You have **advantage on Instinct Rolls** that involve smelling.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "nose",
+        "id": "option-nose",
         "label": "Hunter's Nose",
-        "roll": "trait:Instinct",
-        "advantage": "advantage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "trait:Instinct",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "advantage"
+         }
+        ],
         "description": "Instinct rolls only.",
         "texts": {
          "option": "Advantage on rolls involving smelling"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "nose"
         }
        }
       ]

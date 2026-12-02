@@ -226,8 +226,20 @@ export interface EffectLink {
   effect: Effect;
 }
 
+/**
+ * Incoming-damage adjustments of a `damage.before` rule (task L1, see "Incoming damage and mitigation (L1)" in the schema
+ * reference). `markedHp` adds HP after the HP the damage marks is capped by the free slots (v1 `markedHpOnly`); `armorCost`
+ * charges `resource` per Armor Slot the damage marks (v1 `armorCost`).
+ */
 export const DAMAGE_ADJUSTMENTS = ['reduce', 'halve', 'double', 'negate', 'thresholds', 'severity', 'hp',
-  'replaceHp', 'armorSlots', 'anyArmorSlots', 'armorSeverity', 'saveArmor', 'blockArmor'] as const;
+  'replaceHp', 'armorSlots', 'anyArmorSlots', 'armorSeverity', 'saveArmor', 'blockArmor', 'markedHp', 'armorCost'] as const;
+/**
+ * Task L1: when a mitigation applies, checked by the code-owned damage resolution at its stage (v1 `MitigationWhen` and the
+ * stage-dependent `MitigationOption` gates). See "Incoming damage and mitigation (L1)" in the schema reference.
+ */
+export const DAMAGE_GATES = ['severity', 'armorMarked', 'lastArmor', 'lastHp', 'markingHp', 'minMarkedHp', 'avoidsAll',
+  'finalSevere', 'noArmorSlot'] as const;
+export const DAMAGE_SEVERITIES = ['minor', 'major', 'severe', 'massive'] as const;
 export const DUALITY_OPERATIONS = ['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
   'disadvantageDie', 'replaceDie', 'extraDie', 'bonus', 'swap', 'reroll', 'repeat'] as const;
 export const DEATH_MOVE_KINDS = ['hopeBonus', 'hopeSpend', 'mask', 'undying', 'spectral', 'egg',
@@ -393,7 +405,13 @@ export type Step =
   | { type: 'damageRules'; extraDice?: NumberValue; dropLowest?: NumberValue; maximumOnes?: boolean;
       proficiencyOnly?: boolean; onesAs?: number; onesBonus?: number; explode?: 'once' | 'repeat';
       typeChoice?: boolean; label?: string }
-  | { type: 'adjustDamage'; operation: typeof DAMAGE_ADJUSTMENTS[number]; amount?: NumberValue }
+  /** `resource` (required exactly for `armorCost`) is what each marked Armor Slot costs (task L1). */
+  | { type: 'adjustDamage'; operation: typeof DAMAGE_ADJUSTMENTS[number]; amount?: NumberValue; resource?: ResourceRef }
+  /**
+   * Task L1: the mitigation of a `damage.before` rule applies only when the code-owned damage resolution reaches this condition
+   * (`severity`: the listed incoming severities; `minMarkedHp`: at least `amount` HP marked).
+   */
+  | { type: 'damageGate'; gate: typeof DAMAGE_GATES[number]; severity?: (typeof DAMAGE_SEVERITIES[number])[]; amount?: number }
   | { type: 'weaponProfile'; label: string; trait: Trait; range: string; damage: Dice; damageType?: 'phys' | 'magic' }
   /**
    * Task F4: the source grants this active weapon while the character has no other active weapon (the first such source in sheet
