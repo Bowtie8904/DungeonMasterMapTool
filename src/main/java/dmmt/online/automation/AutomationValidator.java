@@ -415,6 +415,11 @@ final class AutomationValidator {
                 throw reject(path + "/trigger/activation", "trigger", "Required selection only applies before a roll");
             if (present(trigger, "section") && !"after".equals(phase))
                 throw reject(path + "/trigger/section", "trigger", "Chat sections only apply after a roll");
+            for (String field : List.of("repeatable", "group"))
+                if (present(trigger, field) && !"after".equals(phase))
+                    throw reject(path + "/trigger/" + field, "trigger", "Roll claims only apply after a roll");
+            if (present(trigger, "groupScope") && !present(trigger, "group"))
+                throw reject(path + "/trigger/groupScope", "trigger", "groupScope requires a claim group");
         }
         if ("event".equals(triggerType)) {
             String event = text(trigger, "event");

@@ -310,6 +310,11 @@ class Validator {
         reject(`${path}/trigger/activation`, 'trigger', 'Required selection only applies before a roll');
       if (rule.trigger.section !== undefined && rule.trigger.phase !== 'after')
         reject(`${path}/trigger/section`, 'trigger', 'Chat sections only apply after a roll');
+      for (const field of ['repeatable', 'group'] as const)
+        if (rule.trigger[field] !== undefined && rule.trigger.phase !== 'after')
+          reject(`${path}/trigger/${field}`, 'trigger', 'Roll claims only apply after a roll');
+      if (rule.trigger.groupScope !== undefined && rule.trigger.group === undefined)
+        reject(`${path}/trigger/groupScope`, 'trigger', 'groupScope requires a claim group');
     }
     if (rule.trigger.type === 'event') {
       const { activation, defaultOn, event } = rule.trigger;

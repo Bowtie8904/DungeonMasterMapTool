@@ -1611,7 +1611,9 @@ class Execution {
 
   private async removeEffect(frame: Frame, step: Extract<Step, { type: 'removeEffect' }>, path: string): Promise<undefined> {
     const target = step.target ? this.value(frame, step.target, `${path}/target`, 'actor') as ActorRef : new ActorRef(this.ctx.actor);
-    this.removeEffects(target.id, this.effectsOf(frame, target.id, `${path}/target`), effect => effect.key === step.key, 'removed');
+    // A protected (DM-managed) effect is kept, as v1's removeEffects skips it and the host refuses to remove it.
+    this.removeEffects(target.id, this.effectsOf(frame, target.id, `${path}/target`), effect => effect.key === step.key
+      && !(effect as { protected?: boolean }).protected, 'removed');
     return undefined;
   }
 

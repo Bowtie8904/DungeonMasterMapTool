@@ -2553,21 +2553,27 @@ public final class OnlineSessionServer {
                 changedSheets.put(targetId, hydrateSheet(targetId, stored));
             }
 
+            // The workflow source's v2 rules, and another declared source's (the other runs of a batch, F1): an after-roll rule's
+            // run must name its roll, which it claims and whose audience and scope it is checked against (G2b).
+            ObjectNode acting = changedSheets.get(actorId);
+            String workflowKey = request.path("source").path("key").asText("");
+            SourceAutomation.V2 rules = batchSourceRules(acting, workflowKey, request.path("source").path("name").asText(""));
+            java.util.function.Function<String, SourceAutomation.V2> others =
+                    key -> batchSourceRules(acting, key, request.path("sources").path(key).path("name").asText(""));
+            Map<String, java.util.Optional<SourceAutomation.V2>> read = new java.util.HashMap<>();
+            java.util.function.Function<String, SourceAutomation.V2> rulesOfSource = key -> key.equals(workflowKey) ? rules
+                    : read.computeIfAbsent(key, k -> java.util.Optional.ofNullable(others.apply(k))).orElse(null);
             AutomationBatch.PostedRoll posted = null;
             if (request.has("roll")) {
                 ObjectNode roll = findSessionRoll(request.path("roll"));
-                requireOwnVisibleRoll(sourceActor, roll);
-                ObjectNode acting = changedSheets.get(actorId);
-                // Other runs of the batch (the automatic triggers of one roll) are authorized by their own source's rules.
-                posted = new AutomationBatch.PostedRoll(roll.deepCopy(), batchSourceRules(acting,
-                        request.path("source").path("key").asText(""), request.path("source").path("name").asText("")),
-                        config.maxDice(), diceRandom,
-                        key -> batchSourceRules(acting, key, request.path("sources").path(key).path("name").asText("")));
+                requireVisibleRoll(sourceActor, roll);
+                posted = new AutomationBatch.PostedRoll(roll.deepCopy(), rules, config.maxDice(), diceRandom, others,
+                        roll.path("actorId").asText(""), rollIdentity(roll));
             }
             // An unstored spell of a domain card is accepted only when the catalog indexes it, as batchSourceRules reads it.
             AutomationBatch.Result batch = AutomationBatch.apply(request, actorId, changedSheets, c.getFear(), posted,
                     CharacterSheetRules.disabledActors(c),
-                    (card, spell) -> catalogAutomation("card:" + card + "/" + spell, spell, null) != null);
+                    (card, spell) -> catalogAutomation("card:" + card + "/" + spell, spell, null) != null, rulesOfSource);
             List<String> deathReports = normalizeDeathChanges(changedSheets);
             for (ObjectNode sheet : changedSheets.values()) {
                 DmCustomEffects.reconcileCapacity(sheet);
@@ -2663,14 +2669,29 @@ public final class OnlineSessionServer {
         }
     }
 
-    /** A v2 rule changes only its own character's roll, which must be visible to that character's player (G2a: self audience). */
-    private void requireOwnVisibleRoll(Campaign.Actor actor, ObjectNode roll) {
+    /**
+     * A v2 after-roll rule reacts to a roll visible to its character's player, made by an active character (as v1's
+     * `validateTrigger`); the rule's audience (self, ally or any) is checked against the roller by `AutomationBatch`.
+     */
+    private void requireVisibleRoll(Campaign.Actor actor, ObjectNode roll) {
         String recipient = roll.path("toId").asText("");
         if (roll.path("secret").asBoolean() || !recipient.isEmpty()
                 && !actor.getOwnerId().equals(recipient) && !actor.getOwnerId().equals(roll.path("fromId").asText()))
             throw new AutomationBatch.Rejection(403, "This roll is not visible to you.", actor.getId());
-        if (!actor.getId().equals(roll.path("actorId").asText("")))
-            throw new AutomationBatch.Rejection(403, "This feature only applies to your own character's roll.", actor.getId());
+        Campaign.Actor rolled = campaign.actor(roll.path("actorId").asText(""));
+        if (rolled == null) throw new AutomationBatch.Rejection(403, "This roll is not linked to a character.", actor.getId());
+        if (rolled.isDisabled()) throw new AutomationBatch.Rejection(403, "This roll's actor is disabled.", actor.getId());
+    }
+
+    /**
+     * The sheet-derived identity of a roll (`RollIdentity`): the one the host stored on the roll when it was posted, else
+     * (a roll posted before this host version) derived now from the roller's stored sheet.
+     */
+    private JsonNode rollIdentity(ObjectNode roll) throws IOException {
+        if (roll.path("rollIdentity").isObject()) return roll.path("rollIdentity");
+        Campaign.Actor rolled = campaign.actor(roll.path("actorId").asText(""));
+        String stored = rolled == null ? null : store.loadSheet(campaign.getId(), rolled.getId());
+        return stored == null ? MAPPER.createObjectNode() : RollIdentity.derive(hydrateSheet(rolled.getId(), stored), roll, CharacterSheetRules.disabledActors(campaign));
     }
 
     /**
@@ -7524,6 +7545,16 @@ public final class OnlineSessionServer {
                 out.put("difficulty", msg.path("difficulty").asInt());
             }
         }
+        try {
+            // The roller's sheet-derived roll identity, which other characters' after-roll triggers read (automation v2, G2b).
+            Campaign.Actor roller = campaign == null ? null : campaign.actor(out.path("actorId").asText(""));
+            String stored = roller == null || !client.playerId.equals(roller.getOwnerId()) ? null
+                    : store.loadSheet(campaign.getId(), roller.getId());
+            if (stored != null) out.set("rollIdentity", RollIdentity.derive(hydrateSheet(roller.getId(), stored), out, CharacterSheetRules.disabledActors(campaign)));
+        } catch (IOException e) {
+            sendTo(client.ctx, error("Could not read the character sheet for this roll: " + e.getMessage()));
+            return;
+        }
         sessionRolls.add(rollKey(out.path("id").asLong(), out.path("ts").asLong()));
         try {
             boolean persisted = applyAutomaticFeatureTriggers(client, out);
@@ -7673,7 +7704,11 @@ public final class OnlineSessionServer {
                     if (key.equals("feat:" + feature.path("name").asText())) available = true;
             if (!available) continue;
             source = featureSource(sheet, key);
-            JsonNode automation = catalogAutomation(key, source.path("name").asText(), source.path("automation"));
+            // v1 automatic triggers (their claims and repeatable/exclusiveRollGroup checks in validateTrigger) are read through
+            // the v1 view; a v2 source's automatic after-roll rules are run and claimed through the automation batch (G2b).
+            SourceAutomation resolved = SourceAutomation.resolve(catalogAutomation(key, source.path("name").asText(), null), source.path("automation"));
+            if (!resolved.isV1()) continue;
+            JsonNode automation = resolved.v1();
             for (JsonNode trigger : automation.path("rollTriggers")) {
                 if (!trigger.path("automatic").asBoolean() || !key.equals(trigger.path("on").asText())
                         || !"success".equals(trigger.path("when").asText())

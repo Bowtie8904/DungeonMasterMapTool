@@ -798,8 +798,9 @@ export interface V2CommitRun {
   /** Report of the whole run, folded operations included. */
   report: { title: string; lines: string[] };
   /**
-   * The roll in chat an after-roll run changes (see `isPostedRollChange`), as the roller saw it. A commit adapter sends it as
-   * the batch's `roll` so the host applies the run's posted-roll operations to that roll.
+   * The roll in chat of an after-roll run, as the run saw it. A commit adapter sends it as the batch's `roll`: the host records the
+   * rule's per-roll claims on it (G2b), even for a run without operations, and applies the run's posted-roll operations (see
+   * `isPostedRollChange`) to it.
    */
   roll?: PostedRollRef;
 }
@@ -857,7 +858,8 @@ export function commitRun(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
   return {
     source, rule: rule.id, label: options.label ?? rule.label ?? source.name,
     ...options.event && { event: options.event }, ...options.phase && { phase: options.phase },
-    ...options.phase === 'after' && options.roll && result.operations.some(isPostedRollChange) && { roll: options.roll },
+    // Every after-roll run names its roll: the host records the rule's per-roll claims on it (G2b) and applies its changes.
+    ...options.phase === 'after' && options.roll && { roll: options.roll },
     before: ctx.state,
     result: { ...result, operations: result.operations.filter(op => !folded(op)) },
     folded: result.operations.filter(folded),
@@ -913,9 +915,12 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   return await commit(request) ? { status: 'applied', request } : { status: 'notApplied', request };
 }
 
-/** True when a request has state changes to apply; runs that only fold into a roll need no commit. */
+/**
+ * True when a request has state changes to apply, or an after-roll run whose per-roll claim the host must record (G2b); before-roll
+ * runs that only fold into a roll need no commit.
+ */
 export function needsCommit(request: V2CommitRequest): boolean {
-  return request.runs.some(run => run.result.operations.length > 0);
+  return request.runs.some(run => run.result.operations.length > 0 || run.roll !== undefined);
 }
 
 /** Roll contributions of before-roll operations: one per `rollModifier`, labelled like v1 applied options. */

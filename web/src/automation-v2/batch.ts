@@ -13,7 +13,10 @@ export interface AutomationBatch {
   label?: string;
   sources: Record<string, { expected: SourceState | null; kind: SourceKind; name: string }>;
   operations: ({ [key: string]: JsonValue })[];
-  /** The roll in chat that the posted-roll operations change, with the faces and total the run read (stale check). */
+  /**
+   * The roll in chat of an after-roll run, with the faces and total the run read (stale check): the host records the rule's per-roll
+   * claims on it (G2b) and applies the posted-roll operations to it.
+   */
   roll?: { id: string | number; ts: number; rolls: number[]; total: number };
   /**
    * The action messages that record the batch: one "ACTION USED" message per report, the first carrying the batch's roll
@@ -165,7 +168,8 @@ export function buildBatch(before: WorkflowState, result: Completed, options: Ba
     sources, operations,
   };
   if (options.label !== undefined) batch.label = options.label;
-  if (posted && options.roll) batch.roll = { id: options.roll.id, ts: options.roll.ts, rolls: [...options.roll.rolls], total: options.roll.total };
+  // Every after-roll run names its roll, whose per-roll claims the host records (G2b).
+  if (options.roll) batch.roll = { id: options.roll.id, ts: options.roll.ts, rolls: [...options.roll.rolls], total: options.roll.total };
   return batch;
 }
 
@@ -305,9 +309,12 @@ async function responseError(response: Response): Promise<AutomationBatchError> 
   return new AutomationBatchError(message, response.status, sheet, version, !hostAnswer || GATEWAY_STATUSES.has(response.status));
 }
 
-/** Sends at most one HTTP request; empty workflows do not create an action message. */
+/**
+ * Sends at most one HTTP request. An empty workflow creates no action message, except an after-roll run, whose per-roll claim the
+ * host must record (G2b).
+ */
 export async function commitBatch(batch: AutomationBatch, transport: Transport = hostFetch): Promise<BatchCommitResponse | undefined> {
-  if (batch.operations.length === 0) return undefined;
+  if (batch.operations.length === 0 && !batch.roll) return undefined;
   const response = await transport('/api/automation/batch', {
     method: 'POST',
     credentials: 'same-origin',

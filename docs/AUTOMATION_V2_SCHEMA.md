@@ -61,7 +61,7 @@ and confirmation text for user-invoked rules, and hiding prose controls; they de
 |---|---|
 | `{type: "passive"}` | Collect declarations and reversible modifiers while the source is active; never spend, roll or perform an action on a render. |
 | `{type: "action", timing?, visibility?}` | Explicit invocation. `timing` is `action` (default), `downtime` or `rest`; `visibility` is `sheet` (default), `chat` or `both`. Timing and presentation do not grant extra rest slots. |
-| `{type: "roll", phase, on, activation, audience?, scope?, defaultOn?, section?}` | `phase` is `before` or `after`; `activation` is `automatic`, `optional` or before-roll `required`. `audience` defaults to `self`, with `ally` and `any` supported. `defaultOn` is only for optional before-roll choices; `section` (`result`, `feature`, `other`) is only for after-roll controls. |
+| `{type: "roll", phase, on, activation, audience?, scope?, defaultOn?, section?, repeatable?, group?, groupScope?}` | `phase` is `before` or `after`; `activation` is `automatic`, `optional` or before-roll `required`. `audience` defaults to `self`, with `ally` and `any` supported. `defaultOn` is only for optional before-roll choices; `section` (`result`, `feature`, `other`) is only for after-roll controls. `repeatable: true`, `group` (a label) and `groupScope` (`source`, the default, or `actor`; requires `group`) configure the per-roll claims of an after-roll rule ([Per-roll claims](#per-roll-claims-and-audiences-g2b)) and are rejected before a roll (code `trigger`). |
 | `{type: "event", event}` | Core-owned notifications: `source.acquired`, `source.removed`, `character.created`, `character.leveled`, `rest.started`, `rest.move`, `rest.completed`, `scene.ended`, `session.started`, `damage.before`, `damage.after`, `damage.dealt`, `hp.marked`, `action.used`, `attack.made`, `effect.applied`, `effect.expired`, `effect.removed`. They configure extensions, not replacement core state transitions. |
 | `{type: "event", event, activation?, defaultOn?}` | Optional/default activation is valid only for the choice events `damage.before` and `rest.started`. Other events remain automatic. |
 | `{type: "watch", condition, edge}` | Observes a typed boolean state condition on `enter` or `exit`; it does not poll arbitrary expressions or replace core lifecycle events. |
@@ -71,9 +71,9 @@ Roll `on` accepts `any`, `duality`, `trait`, `action`, `reaction`, `attack`, `da
 `duality` includes action/reaction Duality rolls, not plain/damage rolls. `trait` requires a trait.
 Roll `scope` is `any` (default), `sourceWeapon`, `primaryWeapon`, `secondaryWeapon` or `anyWeapon`;
 weapon scopes exclude unrelated spell-damage rolls. `sourceWeapon` means the originating weapon,
-not whichever weapon is equipped first. An after-roll rule has one claim per source/rule/roll (currently
-tracked on the roller's client only); this does not bypass its configured counters or imply an
-implemented host transaction.
+not whichever weapon is equipped first. An after-roll rule has one claim per character/source/rule/roll, which the
+host records and checks ([Per-roll claims](#per-roll-claims-and-audiences-g2b)); this does not bypass its configured
+counters.
 
 Resource and counter IDs are **source-local**, not new global sheet keys. Source/instance identity and
 its persistence are defined under [Persisted automation state](#persisted-automation-state), not inferred
@@ -351,14 +351,15 @@ dice: the host keeps only the highest (`HelpAllyRules.refreshPool`), stores the 
 `V2CommitRun.roll` carries it, plus `dice`, the position of each `event.roll.dice` entry among the message's faces,
 which `buildBatch` uses to turn `editDice` indexes into face positions (the `roll` it sends has no `dice`). The host:
 
-- finds the roll among this session's rolls and requires it to be the acting character's own visible roll (`self`
-  audience; ally and any audiences belong to G2b), and checks once, before applying anything, that its current `rolls` and
+- finds the roll among this session's rolls and requires it to be visible to the acting character's player and made by an
+  active character (the rule's audience is checked against the roller, see G2b below), and checks once, before applying
+  anything, that its current `rolls` and
   `total` equal the request's (else 409: the roll changed in chat). The batch's operations then apply in order, so all
   posted-roll changes of one interaction (one rule run, a `forEach`, or the automatic triggers of one roll) must be one
   batch: a second batch against the same reference is stale;
 - reads the workflow source's automation through `SourceAutomation` with the action-scope copy rule (the catalog copy
   when the catalog indexes the source, else the stored copy; effects and spells by their stored or catalog copy),
-  validates it as v2, and requires the batch's `rule` to be an after-roll, `self`-audience rule whose trigger `on` selects
+  validates it as v2, and requires the batch's `rule` to be an after-roll rule of a matching audience whose trigger `on` selects
   the posted roll (from its tags, as `rollMatches` does) and whose steps (top level, branches, `forEach` and table outcomes)
   contain a step of the operation's kind: the same `dualityDice` operation and die, the same `rollOutcome`, an `editDice`
   with the same operation, or a `rollModifier`. Literal numbers of that step (a `rollModifier` value, dice count, sides
@@ -373,21 +374,68 @@ which `buildBatch` uses to turn `editDice` indexes into face positions (the `rol
   loops), where a loop over `event.roll.dice` or `event.roll.faces` runs at most once per die of the posted roll.
   Collections are expressions without array literals, so no other size is known statically. Two things stay outside this
   check: conditions and branches are evaluated by the client (a step in a branch the run did not take still authorizes its
-  one operation), under the roll trust boundary; and repeating a rule on the same roll in separate batches is limited only
-  by the client's per-roll claim until G2b adds host claims. The host also does not check the trigger's `scope`
-  (`sourceWeapon`, `anyWeapon` and so on), which the browser evaluates; G2b, which adds the roll's sheet-derived identity,
-  should check it;
+  one operation), under the roll trust boundary. Repeating a rule on the same roll in separate batches is stopped by the
+  host's per-roll claims, and the trigger's `scope` is checked against the roll's identity (both G2b, below);
 - applies the operations in order to a copy, adds their report lines to the action message, and persists the edited
   roll in the same store transaction as the sheets (with the Fear update when there is one). A rejected batch changes
   neither the roll nor any sheet.
 
 This is additive: an older host rejects the request field or the operation types with an error naming them, and no
 existing message changes, so `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged. Posted-roll
-operations are not listed in the message's `automationRolls`. Per-roll claims (v1's `featureUses`, including the
-once-per-effect claim of a `dualityDieBonus` beside `endEffect`) are not recorded for v2 runs yet: the client claims a
-rule once per roll, and the host-side claims belong to G2b. `damageRules`, `rollDifficulty` and `adjustDamage` after a
+operations are not listed in the message's `automationRolls`. `damageRules`, `rollDifficulty` and `adjustDamage` after a
 roll stay blocked by `postedRollChange`; the validator already rejects all three there. `RollData.faces` (optional, every
 face of the message) is accepted in roll data sent to the host as well.
+
+### Per-roll claims and audiences (G2b)
+
+**Claims.** Every after-roll run names its roll: `commitRun` attaches the roll to every after-roll run, `needsCommit` treats such
+a run as needing a commit even without operations, `buildBatch` sends the batch's `roll` for it, and `commitBatch` posts a batch
+with a `roll` even when its operation list is empty. The host (`AutomationBatch.claimRoll`), after the stale check and before any
+operation, records the rule's claims on the stored roll message in v1's `featureUses` list:
+
+- `<actor>:v2:<source>:<rule>` unless the trigger is `repeatable` (v1 `repeatable`);
+- `<actor>:v2:<source>:group:<group>` for a `group` (v1 `exclusiveRollGroup`), or `<actor>:v2:group:<group>` with
+  `groupScope: "actor"`, a group shared by every source of the character (v1's once-per-effect `<actor>:effectBonus:<effect>`
+  claim of a `dualityDieBonus` beside `endEffect` converts to an actor group named after the effect).
+
+A claim that is already present rejects the batch with 409 ("This feature was already used on that roll." or "Another choice from
+this feature was already used on that roll.", v1's messages) and changes nothing. The claims persist with the roll in the same
+store transaction as the sheets and reach every client in the roll update (`rollUpdate.featureUses`, an existing field) and in
+history after a reconnect; a duplicate delivery of a batch is stale or claimed. v2 claims never collide with v1's
+`<actor>:<legacy key>:<id>` entries. The sheet hides a rule whose claims the roll's `featureUses` (or this client, before the
+roll update arrives) holds, keeps a `repeatable` rule's button after it was applied, and runs at most one automatic rule of a
+claim group per roll. The host claims every run of the batch (F1's `runs`) whose rule is an after-roll rule of that run's own
+(host-resolved v2) source, with that source's rules, audience and scope, all into the roll's one `featureUses` list: two runs of one
+batch that share a claim or claim group reject it, and a run that is not an after-roll rule (for example the workflow run of a
+batch that requested a roll) claims nothing. A batch with such a run must name its roll (400 "An after-roll rule must name the roll
+in chat it reacts to."), so its operations cannot be repeated unclaimed. Remaining trust gap, for a later host-authorization pass: the host does
+not tie actor-only operations (`spend`, `change`, `report` and so on) to the steps of the named rule, so a batch naming any rule
+that is not an after-roll rule (or a source the host does not resolve as v2) can carry them.
+
+**Scope.** The host derives the roll's identity from the roller's stored sheet when the roll is posted (`RollIdentity.derive`,
+mirroring `sheetRollEvent` and `postedRoll`) and stores it on the message as `rollIdentity: {weapon?: {name, range, damageType,
+own, slot?, source?}, spellCard?: {id, domain}}`: the effect replacement weapon or the active weapon of that name (after a
+`weaponProfile:` alternate of its stored v1 `alternateProfiles`), else the companion attack (not own), else a generated weapon of the sheet with its own range and damage type (not own), else the
+name with no range and the damage type of its tags (a
+feature or spell weapon the browser generates, not own); a Copycat borrowed card counts only while its source actor is enabled; `slot` and `source` (the weapon row's instance ID) only for an own weapon
+on a roll without `spelldamage`, as `RollMeta.weapon`. A batch checks the trigger `scope` against it: `anyWeapon` needs a slot,
+`primaryWeapon`/`secondaryWeapon` that slot, and `sourceWeapon` the workflow source's own weapon on the holder's own roll (403
+otherwise). A roll posted before this host version has its identity derived when a batch names it.
+
+**Audiences.** A batch's rule may react to another character's roll that is visible to the acting player: `self` requires the
+acting character to be the roller, `ally` requires another roller, `any` accepts both (403 otherwise; v1's messages). Posted-roll
+changes of an `ally` or `any` rule apply to the other character's roll. Every sheet a client controls offers its after-roll
+rules on each roll card (`rollbuttons.ts` asks each sheet, as v1 loops over them); a sheet reads its own roll from its saved
+request as before, and another character's roll from the message and its `rollIdentity` only (`postedRoll(..., viewer)`), with
+the roller as a workflow actor other than `self` and no `source` weapon. Automatic rules still run only for the sheet's own
+sent roll, as v1's host runs automatic triggers for the roller only. A `repeat` with advantage or disadvantage of another
+character's roll needs that character's sheet and is blocked with v1's message ("The rolling character's sheet is unavailable.
+Ask its player to make the reroll."); v1 also allows it when the same client controls the roller's sheet.
+
+**Wire and compatibility.** Additive: `rollIdentity` is a new optional field of roll messages built by the host (older clients
+ignore it), v2 claims are new strings in the existing `featureUses` list, and the G1 batch now accepts a `roll` without a
+posted-roll change (an older host rejects that request with its error). No message or field changes meaning for v1 clients, so
+`OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
 
 ### Persisted automation state
 
@@ -1161,12 +1209,13 @@ after 30 seconds if no matching roll arrives (including a host-rejected roll). A
 does not commit the outer run. Snapshot replay does not deliver roll messages to `SheetBus`, so it
 cannot satisfy a pending requested roll; replay behavior is unchanged.
 
-**After-roll controls and execution.** Only the roller's own client paints controls on that roll's chat
-card. Optional `self` rules get buttons in their configured/default section; hidden optional rules stay
-hidden. Automatic `self` rules have no button, including hidden automatic rules: they run once per
-sent roll, sequentially on staged state, with one commit request for all eligible state changes. Duplicate
-delivery is ignored. `ally` and `any` audiences are unsupported and are not shown or run. A repaint
-reuses the same control and status element for a given roll/source/rule; a running claim cannot run twice.
+**After-roll controls and execution.** Every sheet a client controls paints its controls on a roll's chat card: optional
+`self` and `any` rules on the sheet's own roll, `ally` and `any` rules on another character's roll
+([Per-roll claims and audiences](#per-roll-claims-and-audiences-g2b)), in their configured/default section; hidden optional
+rules stay hidden. Automatic rules have no button, including hidden automatic rules: they run once per sent roll of the sheet,
+sequentially on staged state, with one commit request for all eligible state changes. Duplicate delivery is ignored. A rule
+whose per-roll claims the roll already holds is not shown. A repaint reuses the same control and status element for a given
+roll/source/rule; a running claim cannot run twice.
 
 **Roll events and reconstruction.** `sheetRollEvent` supplies the before-roll fields from the actual
 dialog input: tag-derived kind, tags, selected weapon/name/effective range/ownership, magic, damage
@@ -1185,8 +1234,8 @@ requested-roll batch safety), manual resource adjustment, chat display of G1 `au
 inputs for `selectTargets`. Party members known by identity only are not offered yet: acting on them needs
 host-linked actor data, which K owns. F owns mode display and
 item-use/mode-change reports; J owns entity display and entity-change reports. G2a added host-applied posted-roll
-changes and decided the `RollDetail` kept/dropped semantics; G2 still owns durable claims and ally/any audiences, and
-must assess `RemoteCompatibility.VERSION` for any protocol change. L owns rest/downtime actions and `adjustDamage`.
+changes and decided the `RollDetail` kept/dropped semantics; G2b added host per-roll claims, the scope check and ally/any
+audiences; G2 must assess `RemoteCompatibility.VERSION` for any further protocol change. L owns rest/downtime actions and `adjustDamage`.
 M owns a public expression-evaluation API to replace the current trial-run probe. D2/G2 retain their
 converter inventory scopes. The schema permits `activation: required` only on before-roll triggers, so
 after-roll required activation is not a gap.
@@ -1260,8 +1309,8 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
   trait to roll dice` for a `sendRoll` whose dice use `@spellcast` while the base Spellcast value is below 1, and
   `Choose this move in the rest dialog` for `downtime` or `rest` timing. Each becomes a leading `require` step, emitted in
   that order. The host reads `sendRoll` and `resourceRoll` from sheet actions and roll triggers only, so a roll option's
-  forms never run. The trigger forms of `selectAmount`, `resourceRoll`, `sendRoll`, `actionRoll` and `confirm` still
-  reject (G2).
+  forms never run. The trigger forms of `resourceRoll` and `sendRoll` still reject (G2); the other trigger forms convert (G2b,
+  below).
 - An Experience option replaces Hope with Stress and applies its configured multiplier. The first
   eligible feature or heritage refund rolls on Experience use and reports whether that resource was
   refunded. Selection, combined affordability and replacement conflicts are checked before sending.
@@ -1322,6 +1371,22 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
   name, v2 the reconstructed weapon, so a weapon unequipped before the click no longer matches. `rerollAnyDie` and
   `damageDiceBelow` only parameterize `damageDice` and convert with it (I4), and `halfProficiencyDamage` needs the weapon form
   of `requestDamage` from an after-roll rule (G2c); all three still reject.
+- Roll trigger claims, amounts and choices (G2b). `exclusiveRollGroup` becomes the trigger's claim `group`, `repeatable` its
+  `repeatable`, and a `dualityDieBonus` beside `endEffect` an actor-wide `group` named after the effect (v1's once-per-effect
+  claim; beside an `exclusiveRollGroup` too it rejects). `endEffect` becomes a `removeEffect` of the effect name (a v1 effect's key)
+  after the posted-roll changes and before the steps; `removeEffect` keeps protected (DM-managed) effects, as v1 does. Before the
+  spends, and in this order, a trigger asks for `selectAmount` (`requestAmount` of its label from `min`, default 1, to what is
+  available, with v1's "Not enough <resource>" leading `require`), `tokenGain` ("HP marked by the target", 1 to `max`),
+  `spendHopeAmount` ("Hope to spend", 1 to the current Hope, "Spend Hope") and `choices` (a `choose` titled with the label). After
+  the spends and uses: the selected amount is added to the cost of its resource and reported "Selected N <resource>."; the tokens
+  pool is set to `min(max, pool + amount)`, lowering a pool above `max` as v1 does ("Gained N <pool label> (total/max).", v1 always writes "Feed tokens"); the Hope is spent ("Spent N Hope."). `store` clears and refills
+  that pool with the amount plus `base` before the steps, `addToRoll` adds the amount to the roll in chat (rejecting `addDice`
+  beside it), and `heal` rejects. Each choice is a `branch` on `contains(results.choice, id)` whose `addDice` and `steps` replace
+  the trigger's. `costConditions` on a trigger only disables it in v1 (its host pays the declared cost), so each conditioned
+  resource becomes a `require` of the conditioned amount with costBlocker's message before the spends. `table`, `confirm` and
+  `keepItem` are inert on v1 chat triggers and convert to nothing; `actionRoll` converts like the roll-option form (a Spellcast
+  `require`). Minor differences: v1 opens the Hope dialog at zero Hope (v2 disables the button with "Not enough hope") and shows
+  a fixed note there, and v1 renames a chosen benefit's report "label: benefit".
 - `hopeDice` on a roll option or trigger is a documented no-op (only the sheet action button reads it); `resourceRoll` on a roll option disables the row while the resource is empty (see above), and on a trigger rejects (the host runs it).
 - `damage` on a sheet action becomes a `requestDamage` step placed before the action's spends and uses (v1 opens the damage dialog first and charges the
   action once the roll was sent, so a cancelled dialog pays nothing). Literal dice convert, and so does a source resource before the die (`@name`, read when the dialog opens, at least 0). `type` becomes `damageType`,
@@ -1368,8 +1433,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **627/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **632/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 632 after G2b). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

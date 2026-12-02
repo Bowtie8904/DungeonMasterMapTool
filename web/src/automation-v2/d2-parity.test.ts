@@ -687,10 +687,11 @@ describe('D2 conversion parity', () => {
       expect(source.automation.rules[0].steps.at(-1)?.type).toBe('table');
     });
 
-    it('leaves the G2-owned roll trigger action fields unconverted', () => {
-      for (const field of ['table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'keepItem'])
+    // table, costConditions, selectAmount, confirm, actionRoll and keepItem on a roll trigger convert since G2b (g2b-parity.test.ts).
+    it('leaves the roll trigger action fields v1 runs on the host unconverted', () => {
+      for (const field of ['resourceRoll', 'sendRoll', 'damage'])
         expect(() => convertedSource('after', 'After', 'classes', { rollTriggers: [{ id: 'after', label: 'After', on: 'action',
-          [field]: field === 'confirm' ? 'Sure' : field === 'keepItem' ? true : {} }] }), field).toThrow(CatalogValidationError);
+          [field]: {} }] }), field).toThrow(CatalogValidationError);
     });
   });
 });

@@ -146,6 +146,9 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
         // The damage dialog v1 opens from a posted attack's or an effect's chat damage button (bus.damage, by feature or effect name) has no
         // field of its own either; task G2 owns the chat follow-up actions that resolve it.
         if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-chat-damage') && !owners.includes('G2')) owners.push('G2');
+        // A roll trigger's `selectAmount.heal` (Siphon Essence) heals the HP the adversary marked on the posted damage; the row
+        // converts otherwise, and G2 (G2c, with Siphon Essence's hostOwned damage follow-up) owns the heal form.
+        if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-trigger-heal') && !owners.includes('G2')) owners.push('G2');
         legacy.push({ ...identity, status: 'legacy', automation: structuredClone(automation),
           diagnostics: error.diagnostics, fields, owners: owners.length ? owners.sort() : ['A2'] });
         sources.push({ ...identity, status: 'legacy' });
