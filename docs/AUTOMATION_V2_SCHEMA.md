@@ -742,7 +742,7 @@ pending-effect attack damage converts to it (the first damage action of the firs
 
 Task G3h builds the reusable extensions earlier G3 subtasks proposed. Converted rows: vowkeepers-panoply (`equipEffect`),
 seraph-divine-wielder-specialization and bard-troubadour-mastery (`usesOverrides`), wild-surge (`surgeResource`); the floor is 762
-(758 after G3b2, plus these four).
+(758 after G3b2, plus these four). G3c raised it to 763 and task K5 to 765 (the Beacon of Despair and Reinforced armor entries).
 rogue-syndicate-mastery (`usesOverrides` beside L's mitigation) and warrior-call-of-the-slayer-mastery (`fallbackEffect` beside I's
 `partyDowntime`) now convert those fields but stay held by their other owners.
 
