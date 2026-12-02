@@ -65,6 +65,21 @@ public final class HostEvaluator {
     }
 
     /**
+     * Evaluates an effect lifecycle condition (task G3a: an effect's {@code while}, an end condition's {@code when}, a
+     * resource's {@code while}): a boolean or one {@code {expr}} in the lifecycle subset, which also reads the {@code event}
+     * root the caller supplies ({@link HostSubset#checkLifecycle}).
+     */
+    public static boolean evaluateLifecycleCondition(JsonNode value, HostEnv env) {
+        if (value.isBoolean()) return value.booleanValue();
+        JsonNode text = value.isObject() && value.size() == 1 ? value.get("expr") : null;
+        if (text == null || !text.isTextual())
+            throw new EvaluationException("expression", "A condition must be a boolean or exactly {\"expr\": \"<text>\"}");
+        Node node = parse(text.textValue());
+        HostSubset.checkLifecycle(node);
+        return bool(new Evaluation(env).value(node), "Condition");
+    }
+
+    /**
      * Evaluates catalog step data ({@code evaluateValue} without a declared type): literals are data, {@code {expr}}
      * is an expression and other objects are records. Every expression in the value is checked against the subset
      * before any of it is evaluated, so an out-of-subset expression is reported even when an earlier field would fail.

@@ -3948,6 +3948,8 @@ public final class OnlineSessionServer {
                     + Math.max(0, run.path("deathrunRemaining").size() - 1) + " dice. End Deathrun when no targets remain.");
         }
         lines.addAll(ArcanaSageRules.finishForms(sheet, roll));
+        // Task G3a: the v2 effect lifecycle's events of this roll (damage.dealt keeps an effect whose own option preserves it).
+        lines.addAll(HostEffectLifecycle.afterRoll(sheet, actor.getId(), roll, campaign).lines());
         dmEffectUses.addAll(DmCustomEffects.matchingRolls(sheet, tags, "duality".equals(input.path("kind").asText())));
         DmCustomEffects.consume(sheet, dmEffectUses);
         if (!lines.isEmpty()) roll.putObject("featureRoll").put("name", "Card automation")
@@ -5690,6 +5692,9 @@ public final class OnlineSessionServer {
         Map<String, ObjectNode> previousParty = new java.util.LinkedHashMap<>();
         for (String id : party.keySet()) previousParty.put(id, normalizationOriginal(originals, id));
         WitchEffects.synchronize(party, previousParty);
+        // Task G3a: the v2 effect lifecycle's hp.marked event and while conditions of each party sheet (problems are logged).
+        for (var entry : party.entrySet())
+            HostEffectLifecycle.afterChange(entry.getValue(), previousParty.get(entry.getKey()), entry.getKey(), campaign);
         for (ObjectNode sheet : party.values()) {
             if (!(sheet.path("effects") instanceof ArrayNode effects)) continue;
             for (int i = effects.size() - 1; i >= 0; i--) {
@@ -7756,7 +7761,11 @@ public final class OnlineSessionServer {
         changed |= applyExpendingOptions(sheet, roll, tags);
         changed |= applyReloading(sheet, roll);
         changed |= applyDomainSuccess(sheet, actor, roll);
-        List<String> formReports = ArcanaSageRules.finishForms(sheet, roll);
+        List<String> formReports = new ArrayList<>(ArcanaSageRules.finishForms(sheet, roll));
+        // Task G3a: the v2 effect lifecycle's attack.made, action.used and damage.dealt events of this roll.
+        HostEffectLifecycle.Outcome lifecycle = HostEffectLifecycle.afterRoll(sheet, actor.getId(), roll, campaign);
+        formReports.addAll(lifecycle.lines());
+        changed |= lifecycle.changed();
         if (!formReports.isEmpty()) {
             roll.putObject("featureRoll").put("name", "Card automation").put("result", roll.path("total").asInt())
                     .put("consequence", String.join(" ", formReports));

@@ -11,6 +11,7 @@ import { clearCompanionStress, companionAvailable, companionFeatures, companionW
 import type { CompanionRules } from './companion';
 import { activeCards, activeCardSources, actorAutomationAvailable, clearBorrowedCard } from './copycat';
 import { materializeSharedPools, passiveFoldSession, passiveRollModifierValues, type PassiveFoldSession } from '../automation-v2/dispatch';
+import { settleEffects } from '../automation-v2/lifecycle';
 import { sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
@@ -560,6 +561,9 @@ export function syncEffectDependencies(c: CharacterSheet): void {
     count = c.effects.length;
     c.effects = c.effects.filter(e => !e.requiresEffect || c.effects.some(parent => parent.name === e.requiresEffect));
   } while (c.effects.length !== count);
+  // Task G3a: v2 effects' `while` conditions and resources' `while` conditions settle here too (the v2 effect lifecycle).
+  const settled = settleEffects(c);
+  for (const problem of settled.problems) console.warn(`${problem.name}: ${problem.message}`);
 }
 
 export interface RestBenefit extends ActionDef {

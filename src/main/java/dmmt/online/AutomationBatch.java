@@ -1228,7 +1228,7 @@ final class AutomationBatch {
     }
 
     private static void validateEffect(JsonNode effect, String actorId) {
-        closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "text", "ends", "automation"),
+        closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "text", "ends", "while", "onlineCondition", "automation"),
                 Set.of("key", "name", "kind", "duration", "stacking"));
         text(effect.path("key"), "effect key", 1, 240);
         if (text(effect.path("name"), "effect name", 1, 240).isBlank())
@@ -1242,13 +1242,27 @@ final class AutomationBatch {
                 reject(400, "Effect end conditions must contain at most 16 entries.", actorId);
             for (JsonNode end : effect.path("ends")) {
                 ObjectNode condition = object(end, "effect end condition");
-                closed(condition, Set.of("event", "when", "count", "actor"), Set.of("event"));
+                closed(condition, Set.of("event", "when", "count", "actor", "unlessOption"), Set.of("event"));
                 oneOf(condition.path("event"), "effect end event", EFFECT_EVENTS, actorId);
                 if (condition.has("when") && !condition.path("when").isBoolean() && !condition.path("when").isObject())
                     reject(400, "Effect end condition when must be a boolean expression.", actorId);
                 if (condition.has("count")) boundedInt(condition.path("count"), "effect end count", 1, 1000, actorId);
                 if (condition.has("actor")) oneOf(condition.path("actor"), "effect end actor", Set.of("holder", "source"), actorId);
+                if (condition.has("unlessOption")) text(condition.path("unlessOption"), "effect end option", 1, 128);
             }
+        }
+        // Task G3a: the lifecycle evaluates `while`; a token condition is shown by the host (OnlineTokenConditions).
+        if (effect.has("while") && !effect.path("while").isBoolean() && !effect.path("while").isObject())
+            reject(400, "Effect while must be a boolean expression.", actorId);
+        if (effect.has("onlineCondition")) {
+            ObjectNode condition = object(effect.path("onlineCondition"), "effect token condition");
+            closed(condition, Set.of("id", "iconId"), Set.of("id"));
+            String id = text(condition.path("id"), "token condition", 1, 128);
+            String type = OnlineTokenConditions.builtInName(id) == null ? "custom" : id;
+            String problem = OnlineTokenConditions.validationProblem(type, effect.path("name").asText());
+            if (problem == null && condition.has("iconId"))
+                problem = OnlineTokenConditions.iconValidationProblem(type, text(condition.path("iconId"), "token condition icon", 1, 64));
+            if (problem != null) reject(400, problem, actorId);
         }
         if (effect.has("automation") && !effect.path("automation").isObject())
             reject(400, "Effect automation must be an object.", actorId);

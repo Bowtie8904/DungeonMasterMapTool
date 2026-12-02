@@ -1,0 +1,239 @@
+package dmmt.online;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.EffectLifecycle;
+import dmmt.online.automation.PassiveStatFold;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Task G3a: the host's effect lifecycle ({@link EffectLifecycle}, produced by {@link HostEffectLifecycle}) on v2 effects as the
+ * batch commit stores them, beside v1's host rules for the same fields ({@code ArcanaSageRules.finishForms},
+ * {@code WitchEffects.normalize}): both end or keep the same effects and zero the same resources.
+ */
+class HostEffectLifecycleTest {
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Function<ObjectNode, PassiveStatFold> FOLDS = sheet -> CharacterSheetRules.lifecycleFold(sheet, 0, Set.of());
+
+    private static ObjectNode json(String text) {
+        try {
+            return (ObjectNode) MAPPER.readTree(text.replace('\'', '"'));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static ObjectNode sheet() {
+        return json("{'name':'Ash','level':1,'proficiency':{'on':1},'traits':[],'hp':{'on':0,'slots':6},'stress':{'on':0,'slots':6},"
+                + "'armorTrack':{'on':0,'slots':0},'hope':{'on':2,'slots':6},'features':[],'heritage':[],'loadout':[],'vault':[],"
+                + "'activeWeapons':[],'carriedWeapons':[],'inventory':[],'resources':{},'effects':[]}");
+    }
+
+    /** A v2 effect instance as AutomationBatch stores an applyEffect: the definition without duration, plus instance fields. */
+    private static ObjectNode v2Effect(String id, String name, String extra) {
+        return json("{'id':'" + id + "','key':'" + name + "','name':'" + name + "','kind':'buff','until':'manual','stacking':'replaceKey',"
+                + "'source':'Card','sourceActorId':'a1','sourceKey':'card-1','params':{}" + (extra.isEmpty() ? "" : "," + extra) + "}");
+    }
+
+    private static List<String> names(ObjectNode sheet) {
+        List<String> out = new ArrayList<>();
+        for (JsonNode effect : sheet.path("effects")) out.add(effect.path("name").asText());
+        return out;
+    }
+
+    private static ObjectNode roll(String tags) {
+        return json("{'id':1,'ts':1,'actorId':'a1','label':'Attack','total':9,'source':'" + tags + "'}");
+    }
+
+    private static List<String> afterRoll(ObjectNode sheet, ObjectNode roll) {
+        List<String> lines = new ArrayList<>();
+        for (EffectLifecycle.Event event : EffectLifecycle.rollEvents(roll))
+            for (JsonNode effect : EffectLifecycle.end(sheet, "a1", event, FOLDS).ended()) lines.add(effect.path("name").asText() + " ended.");
+        return lines;
+    }
+
+    @Test
+    void attackAndActionEndsMatchFinishForms() {
+        for (String tags : List.of("action,attack,trait:Finesse", "action,trait:Presence", "reaction,trait:Agility", "damage,physicaldamage")) {
+            ObjectNode v1 = sheet();
+            v1.withArray("effects").add(json("{'id':'c','name':'Cloaked','kind':'buff','endOnAttack':true}"));
+            v1.withArray("effects").add(json("{'id':'f','name':'Spectral Form','kind':'buff','endOnAction':true}"));
+            ObjectNode v2 = sheet();
+            v2.withArray("effects").add(v2Effect("c", "Cloaked", "'ends':[{'event':'attack.made'}]"));
+            v2.withArray("effects").add(v2Effect("f", "Spectral Form", "'ends':[{'event':'action.used'}]"));
+            List<String> v1Lines = ArcanaSageRules.finishForms(v1, roll(tags));
+            List<String> v2Lines = afterRoll(v2, roll(tags));
+            assertEquals(names(v1), names(v2), tags);
+            assertEquals(Set.copyOf(v1Lines), Set.copyOf(v2Lines), tags);
+        }
+    }
+
+    @Test
+    void maintainOnActionKeepsTheEffectWhenItsOwnOptionWasSelected() {
+        for (boolean maintained : List.of(true, false)) {
+            String tags = "action,trait:Presence" + (maintained ? ",option:effect:avatar:maintain" : "");
+            ObjectNode v1 = sheet();
+            v1.withArray("effects").add(json("{'id':'avatar','name':'Avatar of Terror','kind':'buff','maintainOnAction':'maintain'}"));
+            ObjectNode v2 = sheet();
+            v2.withArray("effects").add(v2Effect("avatar", "Avatar of Terror", "'ends':[{'event':'action.used','unlessOption':'maintain'}]"));
+            ArcanaSageRules.finishForms(v1, roll(tags));
+            afterRoll(v2, roll(tags));
+            assertEquals(names(v1), names(v2), tags);
+            assertEquals(maintained, !names(v2).isEmpty());
+        }
+    }
+
+    @Test
+    void dealtDamageEndsTheEffectUnlessItsPreservingOptionWasSelected() {
+        ObjectNode sheet = sheet();
+        sheet.withArray("effects").add(v2Effect("g", "Nights Glamour", "'ends':[{'event':'damage.dealt','unlessOption':'maintain'}]"));
+        sheet.withArray("effects").add(v2Effect("i", "Invisible", "'ends':[{'event':'damage.dealt'}]"));
+        afterRoll(sheet, roll("damage,physicaldamage,option:effect:g:maintain"));
+        assertEquals(List.of("Nights Glamour"), names(sheet));
+        afterRoll(sheet, roll("action,attack"));
+        assertEquals(List.of("Nights Glamour"), names(sheet));
+        afterRoll(sheet, roll("damage,magicdamage"));
+        assertEquals(List.of(), names(sheet));
+    }
+
+    @Test
+    void conditionsReadTheEventAndCountProgress() {
+        ObjectNode sheet = sheet();
+        sheet.withArray("effects").add(v2Effect("big", "Big Hit", "'ends':[{'event':'damage.dealt','when':{'expr':'event.damage.amount >= 10 && event.damage.type == \\\"magic\\\"'}}]"));
+        sheet.withArray("effects").add(v2Effect("two", "Two Attacks", "'ends':[{'event':'attack.made','count':2}]"));
+        afterRoll(sheet, roll("damage,magicdamage"));
+        assertEquals(List.of("Big Hit", "Two Attacks"), names(sheet), "a total of 9 keeps it");
+        afterRoll(sheet, roll("action,attack"));
+        assertEquals(1, sheet.path("effects").path(1).path("endProgress").path("0").asInt());
+        ObjectNode big = roll("damage,magicdamage");
+        big.put("total", 12);
+        afterRoll(sheet, big);
+        afterRoll(sheet, roll("action,attack"));
+        assertEquals(List.of(), names(sheet));
+    }
+
+    @Test
+    void markedHpMatchesWitchNormalizeAndAProblemKeepsTheEffect() {
+        ObjectNode previous = sheet();
+        ObjectNode v1 = sheet();
+        v1.withObject("/hp").put("on", 2);
+        v1.withArray("effects").add(json("{'id':'p','name':'Potion of Vigilance','kind':'buff','endOnMarkedHp':true}"));
+        WitchEffects.normalize(v1, previous);
+        ObjectNode v2 = sheet();
+        v2.withObject("/hp").put("on", 2);
+        v2.withArray("effects").add(v2Effect("p", "Potion of Vigilance", "'ends':[{'event':'hp.marked'}]"));
+        v2.withArray("effects").add(v2Effect("w", "Vital Ward", "'ends':[{'event':'hp.marked','when':{'expr':'event.marked.count >= 2'}}]"));
+        v2.withArray("effects").add(v2Effect("s", "Reliable", "'ends':[{'event':'hp.marked','when':{'expr':'actor.tracks.hp.marked >= actor.tracks.hp.max'}}]"));
+        v2.withArray("effects").add(v2Effect("x", "Broken", "'ends':[{'event':'hp.marked','when':{'expr':'event.marked.missing'}}]"));
+        EffectLifecycle.Result result = EffectLifecycle.end(v2, "a1",
+                new EffectLifecycle.Event("hp.marked", Map.of("marked", Map.of("count", 2.0)), List.of()), FOLDS);
+        assertEquals(List.of(), names(v1));
+        assertEquals(List.of("Reliable", "Broken"), names(v2));
+        assertEquals(1, result.problems().size());
+        assertTrue(result.problems().getFirst().startsWith("Broken: end condition 1"), result.problems().toString());
+    }
+
+    @Test
+    void tokenPoolsRequiredEffectsAndWhileResourcesSettleLikeWitchNormalize() {
+        String feature = "{'name':'Walk Between Worlds','instanceId':'feat-1','automation':{'rules':[{'id':'resources','trigger':{'type':'passive'},"
+                + "'steps':[{'type':'resource','id':'walk','label':'Tokens','initial':0,'pool':'walk','while':{'expr':'hasEffect(\\\"Walk\\\")'}}]}]}}";
+        String v1Feature = "{'name':'Walk Between Worlds','automation':{'resources':[{'id':'walk','label':'Tokens','initial':0,'whileEffect':'Walk'}]}}";
+        // No effect: v1 zeroes the pool, and so does v2.
+        ObjectNode v1 = sheet();
+        v1.withArray("features").add(json(v1Feature));
+        v1.withObject("/resources").put("walk", 2);
+        WitchEffects.normalize(v1, v1.deepCopy());
+        ObjectNode v2 = sheet();
+        v2.withArray("features").add(json(feature));
+        v2.withObject("/resources").put("walk", 2);
+        EffectLifecycle.Result settled = EffectLifecycle.settle(v2, "a1", FOLDS);
+        assertEquals(List.of(), settled.problems());
+        assertEquals(v1.path("resources"), v2.path("resources"));
+        assertEquals(List.of("walk"), settled.zeroed());
+
+        // The effect keeps the tokens; it ends with its last token, and so does an effect that requires it.
+        v1.withObject("/resources").put("walk", 1);
+        v1.withArray("effects").add(json("{'id':'w','name':'Walk','kind':'buff','tokenResource':'walk'}"));
+        v2.withObject("/resources").put("walk", 1);
+        v2.withArray("effects").add(v2Effect("w", "Walk", "'while':{'expr':'resources[\\\"walk\\\"] > 0'},'automation':{'rules':["
+                + "{'id':'pool-bindings','trigger':{'type':'passive'},'steps':[{'type':'bindPool','id':'walk','pool':'walk','access':'read'}]}]}"));
+        v2.withArray("effects").add(v2Effect("e", "Echo", "'while':{'expr':'hasEffect(\\\"Walk\\\")'}"));
+        WitchEffects.normalize(v1, v1.deepCopy());
+        settled = EffectLifecycle.settle(v2, "a1", FOLDS);
+        assertEquals(List.of(), settled.problems());
+        assertEquals(List.of("Walk"), names(v1));
+        assertEquals(List.of("Walk", "Echo"), names(v2));
+        assertEquals(1, v2.path("resources").path("walk").asInt());
+        v1.withObject("/resources").put("walk", 0);
+        v2.withObject("/resources").put("walk", 0);
+        WitchEffects.normalize(v1, v1.deepCopy());
+        settled = EffectLifecycle.settle(v2, "a1", FOLDS);
+        assertEquals(List.of(), names(v1));
+        assertEquals(List.of(), names(v2));
+        assertEquals(List.of("Walk", "Echo"), settled.ended().stream().map(effect -> effect.path("name").asText()).toList());
+    }
+
+    /** A batch storing a v2 effect with lifecycle data: it keeps `ends`, `while` and the token condition on the instance. */
+    private static ObjectNode batch(String effect) {
+        ObjectNode request = json("{'version':1,'actorId':'hero','rule':'action-use','label':'Use','source':{'key':'f-1','name':'Dodge'},"
+                + "'sources':{'f-1':{'expected':null,'kind':'feature','name':'Dodge'}},'operations':[{'type':'applyEffect','holder':'hero',"
+                + "'id':'e-1','source':'f-1','params':{},'effect':" + effect + "}]}");
+        return request;
+    }
+
+    private static Map<String, ObjectNode> heroes() {
+        ObjectNode hero = sheet();
+        hero.withArray("features").add(json("{'instanceId':'f-1','name':'Dodge'}"));
+        return new java.util.LinkedHashMap<>(Map.of("hero", hero));
+    }
+
+    @Test
+    void batchesStoreLifecycleFieldsThatTheHostReads() {
+        Map<String, ObjectNode> sheets = heroes();
+        AutomationBatch.apply(batch("{'key':'Hidden','name':'Hidden','kind':'buff','duration':'manual','stacking':'replaceKey',"
+                + "'ends':[{'event':'action.used','unlessOption':'keep'}],'while':{'expr':'hasEffect(\\\"Shadow\\\")'},"
+                + "'onlineCondition':{'id':'hidden','iconId':'cond_invisible'}}"), "hero", sheets, 0);
+        JsonNode stored = sheets.get("hero").path("effects").get(0);
+        assertEquals("keep", stored.path("ends").get(0).path("unlessOption").asText());
+        assertTrue(stored.has("while"));
+        // The host shows the token condition of the stored effect, as for a v1 effect.
+        assertEquals(List.of("hidden"), OnlineTokenConditions.actorConditions(sheets.get("hero")).stream()
+                .map(dmmt.model.DmProject.TokenCondition::getId).toList());
+        // Its while condition settles on the host: without the Shadow effect it ends.
+        EffectLifecycle.settle(sheets.get("hero"), "hero", FOLDS);
+        assertEquals(List.of(), names(sheets.get("hero")));
+
+        AutomationBatch.Rejection rejection = org.junit.jupiter.api.Assertions.assertThrows(AutomationBatch.Rejection.class, () ->
+                AutomationBatch.apply(batch("{'key':'Veil','name':'Veil','kind':'buff','duration':'manual','stacking':'replaceKey',"
+                        + "'onlineCondition':{'id':'hidden'}}"), "hero", heroes(), 0));
+        assertTrue(rejection.getMessage().contains("built-in condition name"), rejection.getMessage());
+    }
+
+    @Test
+    void sheetChangesFireMarkedHpOnlyWhenMoreHpIsMarked() {
+        ObjectNode previous = sheet();
+        ObjectNode sheet = sheet();
+        sheet.withArray("effects").add(v2Effect("p", "Potion of Vigilance", "'ends':[{'event':'hp.marked'}]"));
+        assertTrue(HostEffectLifecycle.holdsLifecycleData(sheet));
+        ArrayNode before = sheet.withArray("effects").deepCopy();
+        EffectLifecycle.Result unchanged = EffectLifecycle.end(sheet, "a1",
+                new EffectLifecycle.Event("damage.after", Map.of(), List.of()), FOLDS);
+        assertEquals(List.of(), unchanged.ended());
+        assertEquals(before, sheet.get("effects"));
+        sheet.withObject("/hp").put("on", 1);
+        EffectLifecycle.end(sheet, "a1", new EffectLifecycle.Event("hp.marked", Map.of("marked", Map.of("count", 1.0)), List.of()), FOLDS);
+        assertEquals(List.of(), names(sheet));
+        assertEquals(0, previous.path("effects").size());
+    }
+}

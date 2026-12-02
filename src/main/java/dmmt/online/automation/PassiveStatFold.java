@@ -2,6 +2,7 @@ package dmmt.online.automation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -233,6 +234,60 @@ public final class PassiveStatFold {
         } catch (EvaluationException | IllegalArgumentException error) {
             throw new IllegalArgumentException("Invalid value for state \"" + state + "\": " + error.getMessage());
         }
+    }
+
+    /**
+     * Task G3a: evaluates an effect lifecycle condition (an effect's {@code while} or an end condition's {@code when}) in
+     * the scope of the effect's v2 source {@code sourceKey} ({@code effect:<id>}): its declared and bound resources, state,
+     * {@code params}, {@code gm}, {@code character} and the sheet's actor, plus {@code event} for an end condition. An effect
+     * without automation is evaluated with its {@code params} alone. Throws {@link EvaluationException} (or
+     * {@link IllegalArgumentException} for a source that cannot run) instead of returning a value.
+     */
+    public boolean lifecycleCondition(String sourceKey, JsonNode effect, JsonNode condition, Map<String, Object> event) {
+        Source source = null;
+        for (Source candidate : prepare().ordered) if (candidate.key().equals(sourceKey)) source = candidate;
+        if (source == null) {
+            String problem = prepare().problems.get(sourceKey);
+            if (problem != null) throw new IllegalArgumentException(problem);
+            String name = effect.path("name").asText("");
+            ObjectNode empty = JsonNodeFactory.instance.objectNode();
+            empty.putArray("rules");
+            source = new Source(sourceKey, "effect", name, name, "classes", SourceAutomation.of(empty).v2("classes", name.isBlank() ? "effect" : name),
+                    false, effectParams(effect), "", -1);
+        }
+        Exec exec = new Exec(source);
+        exec.event = event;
+        try {
+            return exec.lifecycle(exec.frame(), condition, "");
+        } catch (Failure failure) {
+            throw new EvaluationException(failure.code, failure.detail);
+        }
+    }
+
+    /**
+     * Task G3a: the sheet keys of the shared pools whose declaring resource's {@code while} is false, for every active v2
+     * source, in source order. A condition that cannot be evaluated adds {@code "<source name>: <problem>"} to
+     * {@code problems} and leaves its pool alone.
+     */
+    public List<String> idlePools(List<String> problems) {
+        List<String> keys = new ArrayList<>();
+        for (Source source : prepare().ordered) {
+            if (!source.active()) continue;
+            for (SourceAutomation.Declaration resource : source.v2().declarations().resources()) {
+                JsonNode condition = resource.step().node().get("while");
+                if (condition == null || resource.pool() == null) continue;
+                Exec exec = new Exec(source);
+                try {
+                    if (!exec.lifecycle(exec.frame(), condition, resource.step().path() + "/while")) {
+                        String key = poolKey(source, resource.pool());
+                        if (!keys.contains(key)) keys.add(key);
+                    }
+                } catch (Failure failure) {
+                    problems.add(source.name() + ": resource \"" + resource.id() + "\" while condition: " + failure.detail);
+                }
+            }
+        }
+        return keys;
     }
 
     private record Definition(Source source, String id) { }
@@ -907,6 +962,13 @@ public final class PassiveStatFold {
             return at(path, () -> HostEvaluator.bool(HostEvaluator.evaluateValue(value, env(frame)), "Value"));
         }
 
+        /** The lifecycle event's data ({@code event} root) while a lifecycle condition is evaluated (task G3a). */
+        Map<String, Object> event;
+
+        boolean lifecycle(Frame frame, JsonNode value, String path) {
+            return at(path, () -> HostEvaluator.evaluateLifecycleCondition(value, env(frame)));
+        }
+
         void charge(String path) {
             if (++executed > MAX_EXPANDED_STEPS) throw fail(path, "limit", "Workflow executed more than " + MAX_EXPANDED_STEPS + " steps");
         }
@@ -1030,6 +1092,9 @@ public final class PassiveStatFold {
                 }
                 case "params" -> {
                     return HostValues.record(source.params());
+                }
+                case "event" -> {
+                    return event == null ? null : HostValues.normalize(event, "event");
                 }
                 case "results" -> {
                     return HostValues.record(frame.results);

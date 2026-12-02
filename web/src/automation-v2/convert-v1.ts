@@ -1,5 +1,5 @@
 import { CatalogValidationError, isObject, pointer, reject } from './diagnostics';
-import { CATEGORIES, TRAITS, type Automation, type Catalog, type Category, type Dice, type Effect,
+import { CATEGORIES, TOKEN_CONDITION_ICONS, TRAITS, type Automation, type Catalog, type Category, type Dice, type Effect,
   ROLL_TRAITS, type Expression, type NumberValue, type ResourceRef, type RollTarget, type Rule, type Stat, type Step,
   type Texts, type Trigger, type ValidationOptions } from './schema';
 import { requireEnvelope, validateCatalog } from './validate';
@@ -17,6 +17,15 @@ const COMMON = ['id', 'label', 'description', 'texts', 'uses', 'usesSource', 'co
   'excludesFeature', 'minimumHope', 'requiresZeroHope', 'loadoutDomain', 'report'];
 const WINDOWS = ['shortRest', 'longRest', 'rest', 'scene', 'session'] as const;
 const CORE = ['hp', 'stress', 'hope', 'armor'] as const;
+/** v1 effect lifecycle fields the converter maps to `ends`, `while` and `onlineCondition` (task G3a). */
+const LIFECYCLE_FIELDS = ['endOnDamage', 'endAfterIncomingDamage', 'endOnMarkedHp', 'endOnMarkedHpCount', 'endOnDealtDamage',
+  'endOnAttack', 'endOnAction', 'maintainOnAction', 'tokenResource', 'requiresEffect', 'onlineCondition'] as const;
+
+/** True when a v1 effect declares the resource `id` among its own `resources`. */
+function declaresResource(effect: LegacyObject, id: string): boolean {
+  return Array.isArray(effect.resources) && effect.resources.some(resource => isObject(resource) && resource.id === id);
+}
+
 const STATS: readonly string[] = ['evasion', 'armorScore', 'majorThreshold', 'severeThreshold', 'thresholds',
   'proficiency', 'loadoutMax', 'traits', ...TRAITS.map(trait => `trait.${trait}`)];
 
@@ -180,7 +189,7 @@ class SourceConverter {
       const definitions = array(input.resources, `${path}/resources`).map((value, i) => {
         const at = `${path}/resources/${i}`;
         const definition = object(value, at, ['id', 'label', 'initial', 'max', 'resetOn', 'longRestLoss',
-          'group', 'groupMax', 'cardOnly']);
+          'group', 'groupMax', 'cardOnly', 'whileEffect']);
         const id = identifier(definition.id, `${at}/id`);
         if (CORE.some(track => track === id.toLowerCase()))
           reject(`${at}/id`, 'v1-ambiguous', `Resource "${id}" collides with a core track`);
@@ -212,6 +221,9 @@ class SourceConverter {
         if (definition.group !== undefined) step.group = text(definition.group, `${at}/group`);
         if (definition.groupMax !== undefined) step.groupMax = nonnegative(this.amount(definition.groupMax, `${at}/groupMax`));
         if (definition.cardOnly !== undefined) step.cardOnly = flag(definition.cardOnly, `${at}/cardOnly`);
+        // Task G3a: v1 holds the resource at 0 while no effect of that name is active (syncResources, the host's normalize).
+        if (definition.whileEffect !== undefined)
+          step.while = formula(`hasEffect(${JSON.stringify(text(definition.whileEffect, `${at}/whileEffect`))})`);
         return step;
       });
       result.rules.push({ id: 'resources', trigger: { type: 'passive' }, steps });
@@ -805,18 +817,21 @@ class SourceConverter {
 
   private effect(value: unknown, path: string): Effect {
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
-      'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice']);
-    if (input.resources !== undefined)
-      reject(`${path}/resources`, 'v1-unsupported', 'Effect-owned resource pools need host-managed initialization, '
-        + 'persistence and removal with the effect (task G); declare the pool on the source instead or wait for G');
+      'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
+      ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
       stacking: this.stacking(input, path) };
     if (input.text !== undefined) effect.text = text(input.text, `${path}/text`, true);
     const automation: LegacyObject = {};
-    for (const key of ['modifiers', 'rollOptions', 'rollTriggers', 'actions', 'damage', 'damageTypeChoice'] as const)
+    // Task G3a: effect-owned resources share the character pool of their ID, as every v1 resource does.
+    for (const key of ['modifiers', 'rollOptions', 'rollTriggers', 'actions', 'damage', 'damageTypeChoice', 'resources'] as const)
       if (input[key] !== undefined) automation[key] = input[key];
+    const prepared = this.preparedModifiers(input, automation, path, name);
+    const lifecycle = this.lifecycle(input, path, name);
+    if (lifecycle.ends.length) effect.ends = lifecycle.ends;
+    if (input.onlineCondition !== undefined) effect.onlineCondition = this.tokenCondition(input.onlineCondition, `${path}/onlineCondition`);
     const counter = input.counter === undefined ? undefined : this.effectCounter(input.counter, `${path}/counter`);
     // The source's `advanceEffect` triggers for this effect become roll triggers of the effect itself (task F3).
     const advancing = this.advancing.get(name);
@@ -830,16 +845,26 @@ class SourceConverter {
     }
     if (input.die !== undefined) effect.bindings =this.effectDie(input.die, `${path}/die`);
     let converted: Automation | undefined;
+    const effectConverter = () => {
+      const converter = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined, name, counterMax: counter?.max });
+      // The token pool the effect lasts on is read through the effect's own scope: declared by it or bound (task G3a).
+      if (lifecycle.tokenResource && !declaresResource(input, lifecycle.tokenResource.id))
+        converter.bind(lifecycle.tokenResource.id, lifecycle.tokenResource.path, false);
+      return converter;
+    };
     if (input.disadvantageDie !== undefined) {
       const size = numeric(input.disadvantageDie, `${path}/disadvantageDie`);
       if (![4, 6, 8, 10, 12, 20, 100].includes(size))
         reject(`${path}/disadvantageDie`, 'v1-bounds', 'disadvantageDie must be one of 4, 6, 8, 10, 12, 20 or 100');
-      converted = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined, name, counterMax: counter?.max }).convert(automation, path);
+      converted = effectConverter().convert(automation, path);
       converted.rules.push({ id: 'effect-disadvantage-die', trigger: { type: 'roll', phase: 'before', on: 'any',
         activation: 'automatic' }, steps: [{ type: 'dualityDice', operation: 'disadvantageDie', size }] });
-    } else if (Object.keys(automation).length || counter) {
-      converted = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined, name, counterMax: counter?.max }).convert(automation, path);
+    } else if (Object.keys(automation).length || counter || prepared.length || lifecycle.tokenResource) {
+      converted = effectConverter().convert(automation, path);
     }
+    if (converted && prepared.length) converted.rules.push(...prepared);
+    if (lifecycle.while.length)
+      effect.while = formula(lifecycle.while.length === 1 ? lifecycle.while[0] : lifecycle.while.map(part => `(${part})`).join(' && '));
     if (converted && counter) converted.rules.unshift({ id: 'effect-counter', trigger: { type: 'passive' }, steps: [counter] });
     if (converted && input.unique !== undefined && flag(input.unique, `${path}/unique`)) this.uniqueOptions(converted, input, path);
     if (converted) effect.automation = converted;
@@ -854,6 +879,105 @@ class SourceConverter {
   private stacking(input: LegacyObject, path: string): Effect['stacking'] {
     const unique = input.unique !== undefined && flag(input.unique, `${path}/unique`);
     return !this.hostRun || unique ? 'replaceKey' : 'replaceSource';
+  }
+
+  /**
+   * Task G3a: v1's effect end and lifetime fields become effect end conditions (`ends`) and a `while` condition, which the
+   * effect lifecycle runs (lifecycle.ts, the host's EffectLifecycle). The events are produced where v1 checked the fields:
+   * `damage.after` and `hp.marked` where the holder's damage is applied (`event.damage.amount` is 0 for a negated hit,
+   * `event.damage.severity` is the final severity), `damage.dealt`, `attack.made` and `action.used` when the holder's roll is
+   * posted. A roll option of the effect with `preserveEffect` naming the effect keeps it on `damage.dealt`, and
+   * `maintainOnAction` names the option that keeps it on `action.used` (`unlessOption`, matched by the roll's option tag).
+   */
+  private lifecycle(input: LegacyObject, path: string, name: string): {
+    ends: NonNullable<Effect['ends']>; while: string[]; tokenResource?: { id: string; path: string } } {
+    const ends: NonNullable<Effect['ends']> = [];
+    const whiles: string[] = [];
+    const preserving = (Array.isArray(input.rollOptions) ? input.rollOptions : []).flatMap((option, i) => {
+      if (!isObject(option) || option.preserveEffect === undefined) return [];
+      const at = `${path}/rollOptions/${i}/preserveEffect`;
+      if (text(option.preserveEffect, at) !== name)
+        reject(at, 'v1-unsupported', 'Only an option of the effect itself can preserve it; preserving another effect needs a cross-source lifecycle binding');
+      if (input.endOnDealtDamage === undefined || !flag(input.endOnDealtDamage, `${path}/endOnDealtDamage`))
+        reject(at, 'v1-ambiguous', 'v1 reads a roll option\'s preserveEffect only for an effect that ends on dealt damage; remove it');
+      return [{ id: identifier(option.id, `${path}/rollOptions/${i}/id`), at }];
+    });
+    if (preserving.length > 1)
+      reject(preserving[1].at, 'v1-ambiguous', 'v2 keeps an effect on dealt damage by one of its options; keep one preserving option');
+    if (input.endOnDamage !== undefined) {
+      const severity = numeric(input.endOnDamage, `${path}/endOnDamage`);
+      if (![1, 2, 3, 4].includes(severity)) reject(`${path}/endOnDamage`, 'v1-bounds', 'endOnDamage is a severity from 1 (Minor) to 4 (Massive)');
+      ends.push({ event: 'damage.after', when: formula(`event.damage.amount > 0 && event.damage.severity >= ${severity}`) });
+    }
+    if (input.endAfterIncomingDamage !== undefined && flag(input.endAfterIncomingDamage, `${path}/endAfterIncomingDamage`))
+      ends.push({ event: 'damage.after', when: formula('event.damage.amount > 0') });
+    if (input.endOnMarkedHp !== undefined && flag(input.endOnMarkedHp, `${path}/endOnMarkedHp`))
+      ends.push({ event: 'hp.marked' });
+    if (input.endOnMarkedHpCount !== undefined) {
+      const count = numeric(input.endOnMarkedHpCount, `${path}/endOnMarkedHpCount`);
+      if (!Number.isInteger(count) || count < 1 || count > 1000)
+        reject(`${path}/endOnMarkedHpCount`, 'v1-bounds', 'endOnMarkedHpCount must be a whole number from 1 to 1000');
+      ends.push({ event: 'hp.marked', when: formula(`event.marked.count >= ${count}`) });
+    }
+    if (input.endOnDealtDamage !== undefined && flag(input.endOnDealtDamage, `${path}/endOnDealtDamage`))
+      ends.push({ event: 'damage.dealt', ...preserving.length && { unlessOption: preserving[0].id } });
+    if (input.endOnAttack !== undefined && flag(input.endOnAttack, `${path}/endOnAttack`)) ends.push({ event: 'attack.made' });
+    if (input.endOnAction !== undefined && flag(input.endOnAction, `${path}/endOnAction`)) ends.push({ event: 'action.used' });
+    if (input.maintainOnAction !== undefined) {
+      const option = identifier(input.maintainOnAction, `${path}/maintainOnAction`);
+      if (!(Array.isArray(input.rollOptions) && input.rollOptions.some(item => isObject(item) && item.id === option)))
+        reject(`${path}/maintainOnAction`, 'v1-reference', `The effect has no roll option "${option}" to maintain it`);
+      ends.push({ event: 'action.used', unlessOption: option });
+    }
+    let tokenResource: { id: string; path: string } | undefined;
+    if (input.tokenResource !== undefined) {
+      const id = identifier(input.tokenResource, `${path}/tokenResource`);
+      if (CORE.some(track => track === id.toLowerCase()))
+        reject(`${path}/tokenResource`, 'v1-ambiguous', `v1 reads "${id}" from the custom resources map, not the core track; use a custom pool`);
+      tokenResource = { id, path: `${path}/tokenResource` };
+      whiles.push(`resources[${JSON.stringify(id)}] > 0`);
+    }
+    if (input.requiresEffect !== undefined) whiles.push(`hasEffect(${JSON.stringify(text(input.requiresEffect, `${path}/requiresEffect`))})`);
+    return { ends, while: whiles, ...tokenResource && { tokenResource } };
+  }
+
+  /**
+   * Task G3a: v1 `Modifier.consume` on an effect is a prepared bonus. v1 lists it on a matching roll as the effect's row
+   * "prepared", ticked, noting "ready - already used up", and removes it from the effect once the roll was sent; the effect
+   * ends with its last modifier. It converts to an optional before-roll rule of the effect, on by default, that adds the
+   * bonus and removes the effect (`removeEffect` of its own key, committed with the roll's other options after the send).
+   * v1 offers it without the modifier's gates, so gated, stat and multiple prepared modifiers, and an effect that keeps other
+   * modifiers, are rejected.
+   */
+  private preparedModifiers(input: LegacyObject, automation: LegacyObject, path: string, name: string): Rule[] {
+    if (!Array.isArray(input.modifiers)) return [];
+    const prepared = input.modifiers.flatMap((modifier, i) => isObject(modifier) && modifier.consume !== undefined
+      && flag(modifier.consume, `${path}/modifiers/${i}/consume`) ? [{ modifier, i }] : []);
+    if (!prepared.length) return [];
+    if (input.modifiers.length > 1)
+      reject(`${path}/modifiers/${prepared[0].i}/consume`, 'v1-ambiguous', 'v1 removes only the used prepared modifier and keeps the effect while others remain; v2 ends the effect, so give the effect a single prepared modifier');
+    delete automation.modifiers;
+    const { modifier, i } = prepared[0];
+    const at = `${path}/modifiers/${i}`;
+    const input2 = object(modifier, at, ['roll', 'value', 'dice', 'diceByLevel', 'consume']);
+    if (input2.roll === undefined) reject(`${at}/consume`, 'v1-ambiguous', 'v1 offers only a roll modifier as a prepared bonus');
+    const on = this.rollTarget(input2.roll, `${at}/roll`);
+    if (['any', 'trait', 'duality'].includes(on))
+      reject(`${at}/roll`, 'v1-unsupported', 'v1 prepared bonuses require a specific roll or trait target');
+    const step: Extract<Step, { type: 'rollModifier' }> = { type: 'rollModifier', value: input2.value === undefined ? 0 : this.amount(input2.value, `${at}/value`) };
+    const dice = this.scaledDice(input2, at, false);
+    if (dice) step.dice = dice;
+    return [{ id: `prepared-${i}`, label: 'prepared', trigger: { type: 'roll', phase: 'before', on, activation: 'optional', defaultOn: true },
+      texts: { optionNote: 'ready - already used up' }, presentation: { mergeRollModifier: true, optionId: `prepared-${i}` },
+      steps: [step, { type: 'removeEffect', key: name }] }];
+  }
+
+  /** Task G3a: v1 `onlineCondition` shows a token condition while the effect lasts; `tokenId` is set by the host only. */
+  private tokenCondition(value: unknown, path: string): NonNullable<Effect['onlineCondition']> {
+    const input = object(value, path, ['id', 'iconId']);
+    const id = identifier(input.id, `${path}/id`);
+    if (input.iconId === undefined) return { id };
+    return { id, iconId: oneOf(input.iconId, TOKEN_CONDITION_ICONS, `${path}/iconId`) };
   }
 
   /** v1 `counter {value, max, maxByLevel}`: the value is effect-owned number state; the maximum is derived from the level. */
@@ -993,7 +1117,9 @@ class SourceConverter {
         'timing', 'chatOnly', 'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'magicOnly',
         'proficiency', 'damageDie', 'multiplier', 'magicDamage', 'maximizeDie', 'secondaryWeaponDie', 'hopeDice',
         'linkedDamageTrait', 'linkedDamageMultiplier', 'allResourceDice', 'combo', 'resourceRoll', 'sendRoll', 'check',
-        'keepItem', 'effect', 'matchingDice', 'requiresRollOutcome', 'hostOwned']
+        'keepItem', 'effect', 'matchingDice', 'requiresRollOutcome', 'hostOwned',
+        // Task G3a: read by the enclosing effect's lifecycle (`ends[].unlessOption`); the option itself is unchanged.
+        ...this.effectContext ? ['preserveEffect'] : []]
         : ['timing', 'chatOnly', 'magicOnly', 'hopeDice', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
           'hostOwned', 'damage', 'sendRoll', 'resourceRoll', 'hostRollAction', 'halfProficiencyDamage',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',

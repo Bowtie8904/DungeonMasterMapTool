@@ -133,7 +133,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 |---|---|
 | `resource {id, label, initial, max?}` | Declare a numeric local pool with minimum zero. |
 | `resource {pool?}` / `bindPool {id, pool, access}` | Share the resource as the character pool `pool` (its value is the character's, stored in the sheet's `resources` map), or bind a shared pool under the local resource ID `id` with `access` `read` or `write`. See [Shared and cross-source pools](#shared-and-cross-source-pools). |
-| `resource {reset?, loss?, group?, groupMax?, cardOnly?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. |
+| `resource {reset?, loss?, group?, groupMax?, cardOnly?, while?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. `while` (a shared pool only) holds the pool at 0 while it is false ([effect lifecycle](#effect-lifecycle-g3a)). |
 | `counter {id, max, per}` / `use {counter, deferred?}` | Declare and consume a shared use limit. A `deferred: true` use (task G2c, v1 `deferSourceUse`) fails the run with `exhausted` when no use is left, which blocks the row like any use, but consumes nothing and emits no operation: a later rule of the source consumes it. `per` is `rest`, `shortRest`, `longRest`, `scene` or `session`. A long rest satisfies short-rest/rest limits; scene limits also reset on rests/new sessions; session limits only on new sessions. Reconnects reset nothing. |
 | `state {id, valueType, initial?, reset?, max?, optional?}` / `setState {state, value}` or `setState {state, clear: true}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). An `optional: true` state (task N2, numbers only) may hold no value: `initial` is then optional, the state reads as an optional number (`present`, `coalesce`), `setState` stores a plain number and `clear: true` (optional states only) removes the saved value. `initial` is required otherwise. |
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
@@ -165,7 +165,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `branch {condition, then, else?}` | Execute exactly one ordered branch; omitted `else` is empty. Both branches are validated. |
 | `forEach {collection, item, maxIterations, steps, collect?, as?}` | Iterate a finite typed collection. Optional `collect` plus `as` returns a bounded array from body scope; both are required together. If the collection exceeds its cap, fail rather than truncate. There is no `while`, recursive call or unbounded repeat. |
 | `call` / `handler` | Invoke the validated template/signature above. `as` is invalid when no output is declared. |
-| `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` | Apply/remove typed effects subject to core ownership/protection. An effect is `{key, name, kind, duration, stacking, text?, bindings?, ends?, automation?}`. Each end condition has a lifecycle `event`, optional boolean `when`, optional `count` and optional `actor: "holder"|"source"`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. |
+| `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` | Apply/remove typed effects subject to core ownership/protection. An effect is `{key, name, kind, duration, stacking, text?, bindings?, ends?, while?, onlineCondition?, automation?}`. Each end condition has a lifecycle `event`, optional boolean `when`, optional `count`, optional `actor: "holder"|"source"` and optional `unlessOption`; the [effect lifecycle](#effect-lifecycle-g3a) runs them and `while`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. |
 | `createEntity`, `selectEntities`, `updateEntity`, `removeEntity`, `setMode`, `clearMode` | Describe bounded source-owned entities and mutually exclusive named modes; entity stats are declared and validated per source. They persist in the source's `entities`/`modes` (see [Persisted automation state](#persisted-automation-state)); these shapes do not introduce UI. |
 | `report {text, values?}` | Format explicit scalar substitutions using the existing brace escaping. A value may also be a bounded array of scalars, which is listed as its items joined by ", " (task F2; for example the faces of a roll collected with `forEach`). Missing substitutions fail; report text never executes mechanics. |
 
@@ -469,13 +469,107 @@ consumable and consumes an option's item through `consumeItem` alone.
 
 **Not delivered by G2d.** After-roll `rollDifficulty`, `damageRules` and `adjustDamage` stay blocked: no v1 behavior changes the
 difficulty or the damage dice rules of a roll in chat or adjusts incoming damage from an after-roll rule, so there is nothing to
-reach parity with (matching dice are a rule of the damage request, above). `RollOption.expendOn`, `extraHopeDie` and
-`preserveEffect` remain open: they need a die-to-option identity (expendOn), the host-owned option path (extraHopeDie) and the effect lifecycle (preserveEffect).
+reach parity with (matching dice are a rule of the damage request, above). `RollOption.expendOn` and `extraHopeDie` remain open:
+they need a die-to-option identity (expendOn) and the host-owned option path (extraHopeDie). `preserveEffect` is delivered by
+G3a's effect lifecycle ([Effect lifecycle](#effect-lifecycle-g3a), `unlessOption`).
 
 **Post-roll consequences.** A payment, an item and Fear changes of an after-roll rule commit with the change of the posted roll in
 one G1 batch: a stale item, Fear or payment rejects the whole batch (409) and changes neither the roll, nor a sheet, nor Fear, and a
 duplicate delivery is rejected by the roll claim (`AutomationBatchPostRollConsequencesTest`, and over HTTP in
 `OnlineSessionServerTest.postRollConsequencesCommitWithTheRollChangeOrNotAtAll`).
+
+### Effect lifecycle (G3a)
+
+The effect lifecycle ends v2 effects a character holds and keeps resources bound to effects in step. It is the interface
+the rest of G3, K and L build on. It runs on stored effect instances: an `applyEffect` the host committed is stored on the
+holder's sheet as the effect definition without `duration`, plus `id`, `until` (the duration), `source`, `sourceActorId`,
+`sourceKey` and `params` (`AutomationBatch.apply`). A v2 instance has a `key`; v1 instances have none and keep their v1 rules.
+DM-managed (`dmManaged`) effects never end through the lifecycle.
+
+**Effect data.**
+
+| Field | Meaning |
+|---|---|
+| `ends: [{event, when?, count?, actor?, unlessOption?}]` | The effect ends on the `count`-th (default 1) `event` of its holder for which `when` holds (no `when`: every such event). Counts below `count` are kept on the instance as `endProgress {<end index>: n}`. `when` reads the event's scope (`eventScope` in `validate.ts`), the effect's `params` and the holder (`actor`), not the automation's declarations. `unlessOption` names a before-roll rule of the effect's own automation (by `presentation.optionId`, checked by the validator, code `reference`): the end does not count an event whose roll selected that option of this instance (its roll tag `option:effect:<instance id>:<option>`, or `option:effect:<instance id>:roll:<option>:<option>`). `actor: "source"` ends (an event of the actor that applied the effect) are not run yet; task K adds their producers (`endOnSourceSevere`). |
+| `while` (boolean) | The effect lasts only while this holds. It reads the effect's own scope: the resources its automation declares or binds (`resources.<id>`), its state, `params`, `gm`, `character` and the holder; there is no `event`. |
+| `onlineCondition {id, iconId?}` | A map token condition shown while the effect lasts, as v1's `onlineCondition` (the host's `OnlineTokenConditions.actorConditions` reads the stored instance). `hidden`, `restrained` and `vulnerable` are built in: the effect must carry their name (`Hidden`...) and, if given, their icon (validator code `effect`; the batch rejects it too). |
+| resource step `while` (boolean) | The shared pool of the resource holds 0 while this is false (v1 `whileEffect`). Only a resource with `pool` may have it (code `resource`). |
+
+**Events and their producers.** Nothing host-bound comes before a visible roll: roll events are produced after the roll is
+posted, and the damage events where damage is applied.
+
+| Event | Data | Produced by |
+|---|---|---|
+| `damage.after` | `{damage: {amount, severity, markedHp, type}}`; `amount` and `severity` are 0 for a negated hit | the browser's damage application (`applyDamage` in `damage.ts`), after HP and costs are marked |
+| `hp.marked` | `{marked: {count}}`, the HP marked by the change | the same, when it marked HP; and the host whenever a normalized sheet change marked more HP than before (`HostEffectLifecycle.afterChange`) |
+| `damage.dealt` | `{damage: {amount, type}}`: the posted damage total, `magic` for `magicdamage`/`spelldamage` | the host after the holder's damage roll is posted (`HostEffectLifecycle.afterRoll`, beside v1's `finishForms`, and the host's transactional card-option roll) |
+| `attack.made` | `{roll}`; the host supplies `kind`, `tags` and `total` | the host after the holder's roll tagged `attack` is posted |
+| `action.used` | `{action: {source}}`; `source` is the roll's label | the host after the holder's roll tagged `action` is posted |
+
+`while` conditions and resource `while` conditions settle whenever the holder's state changes: in the browser from
+`syncEffectDependencies` (so after every sheet change and render, as v1's level-based checks), on the host after every
+normalized sheet change (`normalizeDeathChanges`, which also runs after every G1 batch) and after the roll events. Settling
+ends effects whose `while` is false, repeatedly until none ends (an effect can require one that just ended), then sets to 0
+every shared pool whose declaring resource's `while` is false.
+
+**Interface.**
+
+- Browser (`web/src/automation-v2/lifecycle.ts`): `endEffects(sheet, {event, data, rollTags?})` and `settleEffects(sheet)` change
+  the sheet in place and return `{ended, zeroed, problems}`. Conditions are evaluated with `ruleCondition` in the effect's own
+  `RuntimeSource` (`effect:<id>` from `sheetSources`, or the effect's `params` alone when it has no automation). The sheet is
+  saved like any other sheet change (as v1 saves its own lifecycle removals).
+- Host (`dmmt.online.automation.EffectLifecycle`): `end(sheet, actorId, Event, folds)`, `settle(sheet, actorId, folds)` and
+  `rollEvents(roll)`, with `Event(name, data, rollTags)` and `Result(ended, zeroed, problems)`. `folds` builds the sheet's
+  `PassiveStatFold`, whose `lifecycleCondition(sourceKey, effect, condition, event)` and `idlePools(problems)` evaluate in the
+  same source scope as the browser (`HostEvaluator.evaluateLifecycleCondition`: the host subset plus a caller-supplied `event`
+  root, `HostSubset.checkLifecycle`). `dmmt.online.HostEffectLifecycle.afterRoll` and `afterChange` are the producers; the
+  caller saves the sheet in the store transaction of the change that produced the event.
+- A condition that cannot be evaluated keeps the effect (or the pool) and is reported: on the damage report and the roll
+  card line, in the host log for a sheet change (every later change would repeat it), and as a console warning from the
+  browser's settling.
+
+**Adding a field or event (G3b–g, K, L).** To convert a v1 field that ends an effect, map it in `SourceConverter.lifecycle`
+(`convert-v1.ts`) to an `ends` entry on one of the events above, with a `when` over the event data, or to a `while`
+condition; then flip the inventory row with `g3(...)` and add a field fixture and a v1/v2 parity test beside
+`g3a-lifecycle.test.ts` (browser) and `HostEffectLifecycleTest` (host). A new event needs a producer at the place v1 checks
+the field, in the browser and on the host: build the event data of its `eventScope` and call `endEffects`/`EffectLifecycle.end`
+there, after the state change it reports and never before a visible roll. A mitigation option that keeps an effect (L,
+`MitigationOption.preserveEffect`, `preserveAfterIncomingDamage`) is an `unlessOption` naming that option; L's producer passes
+the selected options' tags as `rollTags`.
+
+**v1 conversion.** `endOnDamage: n` becomes `damage.after` when `event.damage.amount > 0 && event.damage.severity >= n`;
+`endAfterIncomingDamage` `damage.after` when `event.damage.amount > 0`; `endOnMarkedHp` `hp.marked`; `endOnMarkedHpCount: n`
+`hp.marked` when `event.marked.count >= n`; `endOnDealtDamage` `damage.dealt`, with the `unlessOption` of the effect's own
+option whose `preserveEffect` names the effect (one at most; one naming another effect, or on an effect without
+`endOnDealtDamage`, is rejected); `endOnAttack` `attack.made`; `endOnAction` `action.used`; `maintainOnAction: id`
+`action.used` with `unlessOption: id`. `tokenResource: id` becomes `while: resources["id"] > 0` (the effect's automation
+binds the pool read-only unless the effect declares it), `requiresEffect: name` `while: hasEffect("name")` (both joined with
+`&&`), an effect's `resources` its own pool declarations (as every v1 resource, the character pool of the ID), `whileEffect`
+the resource's `while: hasEffect("name")`, and `onlineCondition` the effect's `onlineCondition` without `tokenId` (the host
+sets that).
+
+**Prepared modifiers (`Modifier.consume`).** v1 lists an effect's single-use roll modifier on a matching roll as a ticked,
+free row ("<effect> - prepared", note "Ready - already used up") and removes it once the roll was sent; the effect ends with
+its last modifier. It converts to an optional before-roll rule of the effect, on by default (`prepared-<i>`, label
+`prepared`, `optionNote` "ready - already used up"), that adds the bonus and removes the effect by its key. It commits with
+the roll's other options after the send (F1b). An effect with several modifiers, a gated prepared modifier or a stat
+modifier is rejected (v1 removes only the used modifier and offers prepared rows without their gates).
+
+**Differences from v1.** `damage.dealt`, `attack.made` and `action.used` run on the host for every posted roll of the holder;
+v1's browser also ended `endOnDealtDamage` effects when the dialog sent a damage roll, which the host now covers. The host's
+`hp.marked` follows any normalized change that marks more HP; v1's host did so only for `endOnMarkedHp` and only when Stress
+did not rise in the same change (its Glamour maintenance check), so a manual HP mark now also ends a converted Brawler stance
+at the last HP. `hp.marked` is not produced for a hit that marks no HP (v1's stance rule also checked full HP then). A
+prepared option's roll tag is `option:effect:<id>:prepared-<i>`, not v1's `option:effect:<id>:<i>:prepared:<id>:<i>`; no
+selector reads either.
+
+**Not delivered by G3a.** `EffectDef.surgeResource` (Wild Surge marks a Stress and empties the pool when the pool passes 6 on
+any roll and on a rest, then ends): it needs an effect end with consequences (proposed: an `effect.expired` rule of the
+declaring source run by the lifecycle with the ended effect as `event.effect`). `EffectDef.unloadedWeapon` (the host's
+reload debuff blocks attacks with one weapon): it needs a generic weapon block (proposed: a passive `weaponRestriction`
+variant naming the blocked weapon, read by the attack blocker), and no catalog entry authors it. `Step.fallbackEffect`
+(apply an effect when the step's resource is undeclared): it needs an expression that tells whether a pool is defined
+(proposed: `hasPool("id")` in `evaluate.ts`, the host evaluator and the conformance fixtures).
 
 ### Persisted automation state
 
@@ -1390,8 +1484,8 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
   matches.
 - Sheet conditions (`markedHp`, `feature`, `stressFull`, and `unmarkedHp` with both `min` and `max`)
   become explicit actor/feature tests. A single `unmarkedHp` bound never matched in v1 and is
-  rejected. Effect-owned `resources` are rejected because their pools need a host-managed effect
-  lifecycle.
+  rejected. Effect-owned `resources` convert to the effect automation's own pool declarations, and the effect lifetime and
+  end fields to `ends` and `while` (task G3a, see [Effect lifecycle](#effect-lifecycle-g3a)).
 - Action dice amounts become named `roll` outputs used by subsequent changes. Reports reading a
   custom resource snapshot it before costs; other report amounts are bound after costs but before
   steps. Effect keys retain v1's actor-wide replace-by-name semantics using `replaceKey`.
@@ -1501,8 +1595,8 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
   effect is the stance effect until the end of the scene, plus the chosen trait's `roll: "damage"` `traitValue` modifier.
   The mode effect ends on `damage.after` with `event.damage.amount > 0 && event.damage.severity >= 3` and on `hp.marked`
   with all HP marked, the two v1 drop rules (v1: `!negated && final >= 3`; the event scope has no negation flag, so the
-  damage.after producer must report a negated hit with `amount` 0, as v1's damage result does). Executing effect end
-  conditions belongs to G3's effect lifecycle. The report is `Shifted into
+  damage.after producer reports a negated hit with `amount` 0, as v1's damage result does). The
+  [effect lifecycle](#effect-lifecycle-g3a) (G3a) runs these end conditions. The report is `Shifted into
   <stance>[ (<trait>)]` under the source's name (`texts.reportTitle: "{source}"`; v1 always wrote "Stance Fighter",
   the shipped feature's name) with `presentation.explicitReport`. A `refocus` action becomes a roll of
   `max(0, Instinct)` d6, `change set` of the `focus` pool to the highest face (0 without dice) and v1's report line under
@@ -1530,8 +1624,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **679/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **700/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

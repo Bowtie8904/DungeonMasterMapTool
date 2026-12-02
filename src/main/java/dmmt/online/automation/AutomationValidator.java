@@ -287,7 +287,7 @@ final class AutomationValidator {
         }
     }
 
-    private void automation(JsonNode automation, String path, boolean inventory, Map<String, ValueType> parameters, String singleRulePath) {
+    private Declarations automation(JsonNode automation, String path, boolean inventory, Map<String, ValueType> parameters, String singleRulePath) {
         Declarations declared = new Declarations();
         Set<String> ids = new HashSet<>();
         List<JsonNode> rules = list(automation, "rules");
@@ -367,6 +367,7 @@ final class AutomationValidator {
             Context context = new Context(scopeFor(declared, parameters, rule.get("trigger")), declared, rule.get("trigger"), inventory, stats, rules);
             rule(rule, rulePath, context);
         }
+        return declared;
     }
 
     static final String NESTED_OPTION_TABLE = "A roll option folds its steps before its first table step into the roll and rolls the table after the send, "
@@ -515,13 +516,37 @@ final class AutomationValidator {
         List<JsonNode> ends = list(effect, "ends");
         for (int i = 0; i < ends.size(); i++) {
             JsonNode end = ends.get(i);
+            // Task G3a: the option that keeps the effect is one of the effect's own before-roll rules.
+            String unless = text(end, "unlessOption");
+            if (unless != null && list(effect.path("automation"), "rules").stream().noneMatch(rule ->
+                    "roll".equals(type(rule.get("trigger"))) && "before".equals(text(rule.get("trigger"), "phase"))
+                            && unless.equals(text(rule.path("presentation"), "optionId"))))
+                throw reject(path + "/ends/" + i + "/unlessOption", "reference", "The effect has no before-roll option \"" + unless + "\"");
             if (!present(end, "when")) continue;
             ObjectNode trigger = MAPPER.createObjectNode().put("type", "event").put("event", text(end, "event"));
             Context scoped = new Context(scopeFor(new Declarations(), bindings, trigger), context.declared(), trigger,
                     context.inventory(), context.stats(), context.rules());
             value(end.get("when"), path + "/ends/" + i + "/when", scoped, BOOLEAN);
         }
-        if (Js.truthy(effect.get("automation"))) automation(effect.get("automation"), path + "/automation", false, bindings, null);
+        JsonNode condition = effect.get("onlineCondition");
+        if (condition != null) {
+            String id = text(condition, "id");
+            String[] builtIn = switch (id) {
+                case "hidden" -> new String[] {"Hidden", "cond_invisible"};
+                case "restrained" -> new String[] {"Restrained", "cond_restrained"};
+                case "vulnerable" -> new String[] {"Vulnerable", "cond_concentrating"};
+                default -> null;
+            };
+            if (builtIn != null && !builtIn[0].equals(text(effect, "name")))
+                throw reject(path + "/name", "effect", "An effect showing the \"" + id + "\" token condition must be named \"" + builtIn[0] + "\"");
+            if (builtIn != null && present(condition, "iconId") && !builtIn[1].equals(text(condition, "iconId")))
+                throw reject(path + "/onlineCondition/iconId", "effect", "The \"" + id + "\" token condition uses the icon \"" + builtIn[1] + "\"");
+        }
+        Declarations declared = Js.truthy(effect.get("automation"))
+                ? automation(effect.get("automation"), path + "/automation", false, bindings, null) : new Declarations();
+        if (present(effect, "while"))
+            value(effect.get("while"), path + "/while", new Context(scopeFor(declared, bindings, null), declared, null,
+                    context.inventory(), context.stats()), BOOLEAN);
     }
 
     private ValueType value(JsonNode value, String path, Context context, ValueType expected) {
@@ -705,6 +730,11 @@ final class AutomationValidator {
                         if (present(step, "groupMax")) {
                             if (!present(step, "group")) throw reject(at + "/groupMax", "resource", "groupMax requires group");
                             value(step.get("groupMax"), at + "/groupMax", context, NUMBER);
+                        }
+                        if (present(step, "while")) {
+                            // Task G3a: the lifecycle zeroes the shared pool, the only place a while-bound resource is stored.
+                            if (!present(step, "pool")) throw reject(at + "/while", "resource", "A resource with a while condition must share a pool");
+                            value(step.get("while"), at + "/while", context, BOOLEAN);
                         }
                     } else if (type.equals("counter")) {
                         value(step.get("max"), at + "/max", context, NUMBER);

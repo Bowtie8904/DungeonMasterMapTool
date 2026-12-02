@@ -10,6 +10,7 @@ import { syncDeathState } from './death';
 import { companionAvailable, hasCompanionTraining, markCompanionDamage, resolveBonded } from './companion';
 import { vengeanceReport } from './warlock';
 import { activeCardSources, activeCards } from './copycat';
+import { endEffects } from '../automation-v2/lifecycle';
 
 export type DamageType = 'physical' | 'magic';
 /** 0 = none, 1 = Minor, 2 = Major, 3 = Severe, 4 = massive (twice the Severe threshold). */
@@ -451,6 +452,12 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
       && !r.applied.some(m => m.option.preserveAfterIncomingDamage === e.name))
     && !(e.beastform && c.hp.on >= c.hp.slots)
     && !(!r.negated && r.final >= 3 && e.endOnSourceSevere && !e.sourceActorId));
+  // Task G3a: the v2 effect lifecycle's damage.after and hp.marked events (a negated hit reports amount 0 and severity 0).
+  const lifecycle = [
+    endEffects(c, { event: 'damage.after', data: { damage: { amount: r.negated ? 0 : r.damage, severity: r.negated ? 0 : r.final,
+      markedHp: hpMarked, type } } }),
+    ...hpMarked > 0 ? [endEffects(c, { event: 'hp.marked', data: { marked: { count: hpMarked } } })] : [],
+  ];
   syncEffectDependencies(c);
   for (const [res, n] of Object.entries(r.costs)) {
     if (!['hp', 'stress', 'hope', 'armor'].includes(res)) c.resources![res] = Math.max(0, (c.resources![res] ?? 0) - n);
@@ -559,6 +566,8 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
     if (m.option.consumeItem && m.item && m.item.qty > 0) m.item.qty--;
     if (m.option.followUp) notes.push(`${m.option.label}: rolled ${roll(m.option.followUp.dice)} (${m.option.followUp.text})`);
   }
+  for (const problem of lifecycle.flatMap(result => result.problems))
+    notes.push(`${problem.name}: its end condition could not be checked (${problem.message}); the effect was kept.`);
   syncEffectDependencies(c);
   const bonded = resolveBonded(c, roll);
   if (bonded) notes.push(bonded);

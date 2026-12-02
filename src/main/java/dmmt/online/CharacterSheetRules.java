@@ -44,6 +44,14 @@ final class CharacterSheetRules {
         return new Totals(sheet, fear, disabledActors).fold.poolWrite(key, runningSource);
     }
 
+    /**
+     * The stat fold of {@code sheet} as it is now, for the effect lifecycle (task G3a, {@link PassiveStatFold#lifecycleCondition}):
+     * its conditions read the host's derived totals, as the stat fold does.
+     */
+    static PassiveStatFold lifecycleFold(JsonNode sheet, int fear, Set<String> disabledActors) {
+        return new Totals(sheet, fear, disabledActors).fold;
+    }
+
     /** {@link PassiveStatFold#stateWrite}: a workflow's {@code setState} of its own source's declared v2 state (task N2). */
     static void stateWrite(JsonNode sheet, int fear, Set<String> disabledActors, String sourceKey, String runningSource,
                            String state, boolean clear, JsonNode value) {
