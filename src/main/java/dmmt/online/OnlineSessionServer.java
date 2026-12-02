@@ -2765,6 +2765,17 @@ public final class OnlineSessionServer {
             // v1 refuses a claim that changes nothing on the claimant's sheet.
             if (claim != null && acting.equals(actingBefore))
                 throw new AutomationBatch.Rejection(409, "No benefit available: already at maximum Hope or nothing to clear.", actorId);
+            // Task K1: the help of a help rule, given in the batch's transaction (the ally's help effect, the helper's Evasion and the
+            // Help an Ally announcement, as v1's help request gives them); the batch posts the announcement instead of a report.
+            List<ObjectNode> helpMessages = new ArrayList<>();
+            for (AutomationBatch.Help help : batch.helps()) {
+                Campaign.Actor ally = c.actor(help.ally());
+                if (ally == null || ally.isDisabled() || !hasPlayerSheet(ally))
+                    throw new AutomationBatch.Rejection(403, "Choose an active ally with a saved player character sheet.", actorId);
+                String feature = request.path("sources").path(help.source()).path("name").asText("");
+                helpMessages.add(giveHelp(sourceActor, acting, ally, changedSheets.get(help.ally()), feature.isBlank() ? null : feature,
+                        help.die(), help.spellcastOnly(), help.hopeSpent(), false));
+            }
             List<String> deathReports = normalizeDeathChanges(changedSheets);
             for (ObjectNode sheet : changedSheets.values()) {
                 reconcileCapacity(sheet);
@@ -2831,6 +2842,8 @@ public final class OnlineSessionServer {
                 }
             }
 
+            // Task K1: the Help an Ally announcement follows the batch's messages (a help rule posts no report of its own).
+            messages.addAll(helpMessages);
             // Task H1: rolls the batch posts again without some of their dice (repostRoll) follow its messages, in the same
             // store transaction; the batch is the request that makes them visible, so no host round trip precedes them.
             List<ObjectNode> reposted = new ArrayList<>();
@@ -2988,6 +3001,9 @@ public final class OnlineSessionServer {
         JsonNode operations = request.path("operations");
         if (!operations.isArray()) return ids;
         for (JsonNode operation : operations) {
+            // Task K1: the ally a help rule helps.
+            if ("helpAlly".equals(operation.path("type").asText()) && operation.path("ally").isTextual())
+                ids.add(operation.path("ally").asText());
             if ("spend".equals(operation.path("type").asText()) || "change".equals(operation.path("type").asText())) {
                 JsonNode ref = operation.path("resource").path("resource");
                 if (ref.path("actor").isTextual()) ids.add(ref.path("actor").asText());
@@ -3905,43 +3921,9 @@ public final class OnlineSessionServer {
             }
             if (action.has("uses")) useFeatureLimit(sheet, key + ":action:" + action.path("id").asText(), action.path("uses"));
         } else applyFeatureCost(sheet, MAPPER.createObjectNode().put("hope", 1));
-        ArrayNode experiences = MAPPER.createArrayNode();
-        for (JsonNode card : sheet.path("loadout")) {
-            String cardKey = "card:" + card.path("name").asText();
-            JsonNode auto = v1Automation(cardKey, card.path("name").asText(), card.path("automation"));
-            if (auto.path("helpAllyExperience").asBoolean()) experiences.addAll((ArrayNode) sheet.withArray("experiences"));
-        }
-        ObjectNode helpRule = ((ObjectNode) rule).deepCopy();
-        helpRule.put("die", helpAllyDie(sheet, rule));
-        ObjectNode effect = HelpAllyRules.effect(actor.getId(), actor.getName(), helpRule, experiences);
-        target.withArray("effects").add(effect);
-        List<String> report = new ArrayList<>();
-        report.add(actor.getName() + " helps " + ally.getName() + " with a d" + effect.path("helpAlly").path("die").asInt()
-                + " advantage die" + (rule.path("spellcastOnly").asBoolean() ? " on a Spellcast action" : "")
-                + (hopeCost > 0 ? " (spent " + hopeCost + " Hope)." : " (no Hope spent)."));
-        JsonNode armor = sheet.path("activeArmor");
-        String armorKey = "armor:" + armor.path("name").asText();
-        JsonNode armorAuto = v1Automation(armorKey, armor.path("name").asText(), armor.path("automation"));
-        int evasion = armorAuto.path("helpAllyEvasion").asInt();
-        int grantedEvasion = 0;
-        if (hopeCost > 0 && evasion > 0 && (spentArmorUse || sheet.path("usage").path(armorKey).path("used").asInt() == 0)) {
-            if (!spentArmorUse) useFeatureLimit(sheet, armorKey, MAPPER.createObjectNode().put("max", 1).put("per", "scene"));
-            grantedEvasion = evasion;
-            for (ObjectNode recipient : List.of(sheet, target)) {
-                ObjectNode bonus = recipient.withArray("effects").addObject().put("id", "helper-" + java.util.UUID.randomUUID())
-                        .put("name", "Helper").put("source", armor.path("name").asText()).put("kind", "buff")
-                        .put("until", "scene").put("text", "+" + evasion + " Evasion until the end of the scene.");
-                bonus.putArray("modifiers").addObject().put("stat", "evasion").put("value", evasion);
-            }
-            report.add("Helper: both characters gain +" + evasion + " Evasion until the end of the scene.");
-        }
-        ObjectNode message = chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
-        message.put("actorId", actor.getId());
-        ObjectNode announcement = message.putObject("helpAlly").put("helper", actor.getName()).put("ally", ally.getName())
-                .put("die", effect.path("helpAlly").path("die").asInt()).put("hopeSpent", hopeCost);
-        if (!key.isBlank()) announcement.put("feature", key.substring(key.indexOf(':') + 1));
-        if (rule.path("spellcastOnly").asBoolean()) announcement.put("spellcastOnly", true);
-        if (grantedEvasion > 0) announcement.put("evasion", grantedEvasion);
+        int die = rule.has("die") ? HelpAllyRules.die(rule.path("die")) : 6;
+        ObjectNode message = giveHelp(actor, sheet, ally, target, key.isBlank() ? null : key.substring(key.indexOf(':') + 1), die,
+                rule.path("spellcastOnly").asBoolean(), hopeCost, spentArmorUse);
         Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
         changed.put(actor.getId(), sheet);
         changed.put(ally.getId(), target);
@@ -3950,8 +3932,127 @@ public final class OnlineSessionServer {
         deliver(message, null, false);
     }
 
-    private int helpAllyDie(ObjectNode sheet, JsonNode rule) throws IOException {
-        int sides = rule.has("die") ? HelpAllyRules.die(rule.path("die")) : 6;
+    /**
+     * Gives {@code ally} the help of {@code actor} and returns the Help an Ally announcement (not yet delivered): the help's own
+     * {@code die} raised by the helper's help declarations, the helper's Experiences and the helper armor's Evasion. Task K1: the
+     * ally's help effect is a v2 effect (`HelpAllyRules.v2Effect`), for a v1 help request and a v2 help rule's batch alike, so the
+     * ally's roll with it is sent first through the ordinary roll path; the helper's v1 and v2 declarations are both read.
+     * {@code feature} names the help's source (null for the standard help); {@code hopeCost} is the Hope it cost and
+     * {@code spentArmorUse} whether it was the v1 armor's own help action that marked the armor's use.
+     */
+    private ObjectNode giveHelp(Campaign.Actor actor, ObjectNode sheet, Campaign.Actor ally, ObjectNode target, String feature, int ownDie,
+                                boolean spellcastOnly, int hopeCost, boolean spentArmorUse) throws IOException {
+        int die = helpAllyDie(sheet, ownDie);
+        ObjectNode effect = HelpAllyRules.v2Effect("help-" + java.util.UUID.randomUUID(), actor.getId(), actor.getName(), die,
+                spellcastOnly, helpExperiences(sheet));
+        target.withArray("effects").add(effect);
+        List<String> report = new ArrayList<>();
+        report.add(actor.getName() + " helps " + ally.getName() + " with a d" + die
+                + " advantage die" + (spellcastOnly ? " on a Spellcast action" : "")
+                + (hopeCost > 0 ? " (spent " + hopeCost + " Hope)." : " (no Hope spent)."));
+        int grantedEvasion = helperEvasion(sheet, target, hopeCost, spentArmorUse);
+        if (grantedEvasion > 0) report.add("Helper: both characters gain +" + grantedEvasion + " Evasion until the end of the scene.");
+        ObjectNode message = chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
+        message.put("actorId", actor.getId());
+        ObjectNode announcement = message.putObject("helpAlly").put("helper", actor.getName()).put("ally", ally.getName())
+                .put("die", die).put("hopeSpent", hopeCost);
+        if (feature != null) announcement.put("feature", feature);
+        if (spellcastOnly) announcement.put("spellcastOnly", true);
+        if (grantedEvasion > 0) announcement.put("evasion", grantedEvasion);
+        return message;
+    }
+
+    /**
+     * The helper's Experiences the ally may add (v1 {@code helpAllyExperience} on a loadout card, task K1's v2 {@code helpExperiences}
+     * marker), once per such card, as v1 added them.
+     */
+    private List<HelpAllyRules.Experience> helpExperiences(ObjectNode sheet) {
+        List<HelpAllyRules.Experience> experiences = new ArrayList<>();
+        for (JsonNode card : sheet.path("loadout")) {
+            String name = card.path("name").asText();
+            String cardKey = "card:" + name;
+            SourceAutomation automation = sourceAutomation(cardKey, name, card.path("automation"));
+            boolean offers = automation.isV1() ? automation.v1().path("helpAllyExperience").asBoolean()
+                    : automation.isV2() && automation.validate("domain-cards", name).valid()
+                    && !automation.validate("domain-cards", name).automation().steps("passive", "helpExperiences").isEmpty();
+            if (offers) experiences.addAll(HelpAllyRules.experiences(sheet.path("experiences")));
+        }
+        return experiences;
+    }
+
+    /**
+     * The Evasion the helper's active armor gives both characters for this help (0 for none), spending the armor's use: v1
+     * {@code helpAllyEvasion} once per scene through the armor's usage (or the use its own help action already marked), task K1's v2
+     * {@code helpEvasion} marker through its counter while that has a use left. Only a help that cost Hope gives it. The Helper effects
+     * are added to both sheets.
+     */
+    private int helperEvasion(ObjectNode sheet, ObjectNode target, int hopeCost, boolean spentArmorUse) {
+        JsonNode armor = sheet.path("activeArmor");
+        if (!armor.isObject()) return 0;
+        String armorName = armor.path("name").asText();
+        String armorKey = "armor:" + armorName;
+        SourceAutomation automation = sourceAutomation(armorKey, armorName, armor.path("automation"));
+        int evasion = 0;
+        if (automation.isV2()) evasion = hopeCost > 0 ? spendHelpEvasion(sheet, armor, automation, armorName) : 0;
+        else {
+            int amount = v1(automation).path("helpAllyEvasion").asInt();
+            if (hopeCost > 0 && amount > 0 && (spentArmorUse || sheet.path("usage").path(armorKey).path("used").asInt() == 0)) {
+                if (!spentArmorUse) useFeatureLimit(sheet, armorKey, MAPPER.createObjectNode().put("max", 1).put("per", "scene"));
+                evasion = amount;
+            }
+        }
+        if (evasion <= 0) return 0;
+        for (ObjectNode recipient : List.of(sheet, target)) {
+            ObjectNode bonus = recipient.withArray("effects").addObject().put("id", "helper-" + java.util.UUID.randomUUID())
+                    .put("name", "Helper").put("source", armorName).put("kind", "buff")
+                    .put("until", "scene").put("text", "+" + evasion + " Evasion until the end of the scene.");
+            bonus.putArray("modifiers").addObject().put("stat", "evasion").put("value", evasion);
+        }
+        return evasion;
+    }
+
+    /**
+     * Task K1: a v2 armor's {@code helpEvasion {amount, counter}}: while the counter (a literal maximum) has a use left, spends one in
+     * the armor's saved automation state and returns the amount; otherwise 0.
+     */
+    private static int spendHelpEvasion(ObjectNode sheet, JsonNode armor, SourceAutomation automation, String armorName) {
+        SourceAutomation.Validation validation = automation.validate("armor", armorName);
+        String instance = armor.path("instanceId").asText("");
+        if (!validation.valid() || instance.isEmpty()) return 0;
+        List<SourceAutomation.Step> markers = validation.automation().steps("passive", "helpEvasion");
+        if (markers.isEmpty()) return 0;
+        JsonNode marker = markers.getFirst().node();
+        String counter = marker.path("counter").asText();
+        JsonNode declaration = null;
+        for (SourceAutomation.Declaration candidate : validation.automation().declarations().counters())
+            if (candidate.id().equals(counter)) declaration = candidate.step().node();
+        if (declaration == null || !declaration.path("max").isNumber()) return 0;
+        if (!(sheet.path("automationState") instanceof ObjectNode state)) {
+            ObjectNode created = sheet.putObject("automationState").put("version", 1);
+            created.putObject("sources");
+            return spendHelpEvasion(sheet, armor, automation, armorName);
+        }
+        if (state.path("version").asInt(-1) != 1) return 0;
+        if (!(state.path("sources") instanceof ObjectNode sources)) return 0;
+        if (!(sources.path(instance) instanceof ObjectNode record)) {
+            ObjectNode created = sources.putObject(instance);
+            created.putObject("source").put("kind", "armor").put("name", armorName);
+            return spendHelpEvasion(sheet, armor, automation, armorName);
+        }
+        if (record.path("legacy").asBoolean(false)) return 0;
+        ObjectNode counters = record.path("counters") instanceof ObjectNode existing ? existing : record.putObject("counters");
+        int used = counters.path(counter).path("used").asInt(0);
+        if (used >= declaration.path("max").asInt()) return 0;
+        counters.putObject(counter).put("used", used + 1).put("per", declaration.path("per").asText());
+        return marker.path("amount").asInt();
+    }
+
+    /**
+     * The help's advantage die: its own {@code sides}, raised by the helper's v1 {@code helpAllyDie} overrides of its sources and (task
+     * K1) the {@code helpDie} declarations of its active v2 sources whose rule condition holds.
+     */
+    private int helpAllyDie(ObjectNode sheet, int ownDie) throws IOException {
+        int sides = ownDie;
         Map<String, JsonNode> sources = new java.util.LinkedHashMap<>();
         for (String field : List.of("features", "heritage", "loadout", "activeWeapons", "inventory")) {
             String prefix = switch (field) {
@@ -3995,6 +4096,11 @@ public final class OnlineSessionServer {
             if (override.isObject() && sheet.path("hp").path("on").asInt() >= override.path("markedHp").asInt())
                 sides = Math.max(sides, HelpAllyRules.die(override.path("die")));
         }
+        // Task K1: the v2 declarations, evaluated like the browser's (their rule condition reads the helper's tracks).
+        for (dmmt.online.automation.PassiveStatFold.PassiveOperation operation : CharacterSheetRules.lifecycleFold(sheet, campaign.getFear(),
+                CharacterSheetRules.disabledActors(campaign)).activePassiveOperations("helpDie"))
+            if (HelpAllyRules.DICE.contains(operation.operation().path("die").asInt()))
+                sides = Math.max(sides, operation.operation().path("die").asInt());
         return sides;
     }
 
@@ -7889,8 +7995,11 @@ public final class OnlineSessionServer {
         List<DiceRoller.Detail> breakdown = null;
         List<ArrayNode> breakdownNotes = new ArrayList<>();
         String to;
+        ObjectNode helpPool = null;
         try {
             to = chatRecipient(msg);
+            // Task K1: a roll with v2 help names its helper dice, which the host pools with the roll's own advantage die.
+            if (msg.has("advantagePool")) helpPool = HelpAllyRules.pool(msg);
             rollSource = rollSource(msg);
             Campaign.Actor roller = campaign == null ? null : campaign.actor(msg.path("actorId").asText());
             if (roller != null && client.playerId.equals(roller.getOwnerId())) {
@@ -7952,6 +8061,10 @@ public final class OnlineSessionServer {
             }
             tagOptionDetails(details, msg.path("contributions"));
             out.set("breakdown", details);
+        }
+        if (helpPool != null) {
+            out.set("helpAlly", helpPool);
+            HelpAllyRules.refreshPool(out);
         }
         // A v2 chat roll's consequence (task G2c): the line v1's host-rolled feature roll showed under the source's name, with
         // {result} replaced by the total only the host knows.

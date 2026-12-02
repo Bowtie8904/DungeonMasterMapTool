@@ -1751,6 +1751,50 @@
      ]
     }
    },
+   "love-guard": {
+    "/automation": {
+     "helpAllyEvasion": 1,
+     "uses": {
+      "max": 1,
+      "per": "scene"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Helper: spent Hope to help an ally",
+       "helpAlly": {
+        "die": 6
+       },
+       "cost": {
+        "hope": 1
+       },
+       "texts": {
+        "button": "Helper: spent Hope to help an ally",
+        "chatButton": "Helper: spent Hope to help an ally",
+        "roll": "Helper: spent Hope to help an ally",
+        "reportTitle": "{source} - Helper: spent Hope to help an ally"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Helper",
+          "kind": "buff",
+          "until": "scene",
+          "text": "+1 Evasion until the end of the scene; the helped ally also gains +1 Evasion.",
+          "modifiers": [
+           {
+            "stat": "evasion",
+            "value": 1
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "mage-robes": {
     "/automation": {
      "modifiers": [
@@ -2549,6 +2593,62 @@
         "hope": 1
        },
        "description": "Only to impress, persuade, or offend someone."
+      }
+     ]
+    }
+   },
+   "bard-wordsmith-mastery": {
+    "/features/name=Epic Poetry/automation": {
+     "helpAllyDie": {
+      "die": 10
+     },
+     "actions": [
+      {
+       "id": "help",
+       "label": "Help an Ally: roll d10 advantage",
+       "helpAlly": {
+        "die": 10,
+        "description": "Narrate the moment as if writing the tale of your ally's heroism in a memoir."
+       },
+       "texts": {
+        "button": "Help an Ally: roll d10 advantage",
+        "chatButton": "Help an Ally: roll d10 advantage",
+        "roll": "Help an Ally: roll d10 advantage"
+       },
+       "cost": {
+        "hope": 1
+       },
+       "sendRoll": {
+        "dice": "1d10",
+        "label": "Epic Poetry: d10 advantage die"
+       }
+      }
+     ]
+    }
+   },
+   "bard-wordsmith-specialization": {
+    "/features/name=Eloquent/automation": {
+     "uses": {
+      "max": 1,
+      "per": "session"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Eloquent",
+       "texts": {
+        "button": "Eloquent",
+        "chatButton": "Eloquent",
+        "roll": "Eloquent"
+       }
+      },
+      {
+       "id": "help",
+       "label": "Help an Ally without spending Hope",
+       "helpAlly": {
+        "die": 6,
+        "description": "Encourage your ally. Shares Eloquent's once-per-session use."
+       }
       }
      ]
     }
@@ -4288,6 +4388,60 @@
        "texts": {
         "option": "Spend your Charge for a bonus"
        }
+      }
+     ]
+    }
+   },
+   "sorcerer-primal-origin-specialization": {
+    "/features/name=Enchanted Aid/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Help an Ally: d8",
+       "texts": {
+        "button": "Help an Ally: d8",
+        "chatButton": "Help an Ally: d8",
+        "roll": "Help an Ally: d8"
+       },
+       "usesSource": false,
+       "cost": {
+        "hope": 1
+       },
+       "helpAlly": {
+        "die": 8,
+        "spellcastOnly": true,
+        "description": "Enhance an ally's Spellcast roll with your essence."
+       },
+       "sendRoll": {
+        "dice": "1d8",
+        "label": "Enchanted Aid: advantage die"
+       }
+      },
+      {
+       "id": "manual-swap",
+       "label": "Swap Duality dice",
+       "texts": {
+        "button": "Swap Duality dice",
+        "chatButton": "Swap Duality dice",
+        "roll": "Swap Duality dice"
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "swap",
+       "label": "Enchanted Aid: swap Duality dice",
+       "texts": {
+        "chatButton": "Enchanted Aid: swap Duality dice"
+       },
+       "on": "spellcast",
+       "audience": "ally",
+       "swapDuality": true,
+       "description": "Use only if you helped this ally's Spellcast roll. Independent of the d8 Help roll."
       }
      ]
     }
@@ -14542,6 +14696,56 @@
      ]
     }
    },
+   "runic-adrenaline": {
+    "/automation": {
+     "helpAllyDie": {
+      "die": 8,
+      "markedHp": 1
+     },
+     "conditionalRollOptions": [
+      {
+       "id": "advantage",
+       "label": "Runic Adrenaline: d8 advantage (HP marked)",
+       "roll": "duality",
+       "condition": {
+        "markedHp": 1
+       },
+       "advantageDie": 8,
+       "defaultOn": true,
+       "required": true
+      }
+     ],
+     "conditionalRollTriggers": [
+      {
+       "id": "strength",
+       "label": "Runic Adrenaline: mark HP, add d8",
+       "on": "trait:Strength",
+       "cost": {
+        "hp": 1
+       },
+       "addDice": "1d8"
+      },
+      {
+       "id": "agility",
+       "label": "Runic Adrenaline: mark HP, add d8",
+       "on": "trait:Agility",
+       "cost": {
+        "hp": 1
+       },
+       "addDice": "1d8"
+      },
+      {
+       "id": "finesse",
+       "label": "Runic Adrenaline: mark HP, add d8",
+       "on": "trait:Finesse",
+       "cost": {
+        "hp": 1
+       },
+       "addDice": "1d8"
+      }
+     ]
+    }
+   },
    "sage-touched": {
     "/automation": {
      "uses": {
@@ -15314,6 +15518,23 @@
          "amount": 1
         }
        ]
+      }
+     ]
+    }
+   },
+   "tactician": {
+    "/automation": {
+     "helpAllyExperience": true,
+     "rollOptions": [
+      {
+       "id": "tag-team",
+       "label": "Tactician: Tag Team Hope d20",
+       "roll": "action",
+       "hopeDie": 20,
+       "description": "Only for a Tag Team Roll; the ally adds your applicable Experience manually.",
+       "texts": {
+        "option": "Roll a d20 as your Hope Die"
+       }
       }
      ]
     }

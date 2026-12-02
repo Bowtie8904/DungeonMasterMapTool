@@ -71,6 +71,27 @@ class OnlineSessionServerTest {
 
     @Test
     void helpDiceFollowActiveHelperFeaturesAndRemainSnapshottedInTheBuff() throws Exception {
+        helpDiceScenarios(true);
+    }
+
+    /**
+     * Task K1: the same standard help on the live catalogs, whose Epic Poetry, Eloquent and Runic Adrenaline are v2: the host reads
+     * their helpDie declarations (Runic Adrenaline's behind its marked-HP condition) as it read v1's helpAllyDie.
+     */
+    @Test
+    void helpDiceFollowV2HelperDeclarationsThroughTheStandardHelp() throws Exception {
+        helpDiceScenarios(false);
+    }
+
+    /** The die of a help effect: v1's {@code helpAlly.die}, or (task K1) its v2 help option's {@code helperDie}. */
+    private static int helpBuffDie(JsonNode effect) {
+        if (effect.has("helpAlly")) return effect.path("helpAlly").path("die").asInt();
+        for (JsonNode step : effect.path("automation").path("rules").path(0).path("steps"))
+            if ("helperDie".equals(step.path("operation").asText())) return step.path("size").asInt();
+        return 0;
+    }
+
+    private void helpDiceScenarios(boolean v1Catalogs) throws Exception {
         for (String id : List.of("helper", "ally")) {
             campaign.getActors().add(Campaign.Actor.builder().id(id).name(id).ownerId(playerId()).build());
             store.saveSheet(campaign.getId(), id, sageArcanaSheet().toString());
@@ -92,9 +113,14 @@ class OnlineSessionServerTest {
         String cookie = cookie();
         for (String scenario : List.of("standard", "epic", "companion", "runic", "runic-unmarked", "runic-vaulted",
                 "overlap", "gear", "empty-item", "free-epic")) {
+            // A v2 Eloquent helps through its rule's batch, not through v1's feature request.
+            if (!v1Catalogs && scenario.equals("free-epic")) continue;
             ObjectNode sheet = sageArcanaSheet(scenario.startsWith("runic") || scenario.equals("overlap")
                     ? new String[]{"Runic Adrenaline"} : new String[]{});
             sheet.withObject("/hope").put("on", 3);
+            // A v2 declaration's condition reads the helper's actor data, which a saved sheet always carries (task K1).
+            sheet.withObject("/proficiency").put("on", 1);
+            sheet.put("name", "helper");
             sheet.withObject("/hp").put("on", scenario.equals("runic-unmarked") ? 0 : 1);
             if (List.of("epic", "overlap", "free-epic").contains(scenario)) sheet.withArray("features").add(epic.deepCopy());
             if (scenario.equals("companion"))
@@ -128,21 +154,21 @@ class OnlineSessionServerTest {
                 default -> 6;
             };
             JsonNode buff = MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").get(0);
-            assertEquals(expected, buff.path("helpAlly").path("die").asInt(), scenario);
+            assertEquals(expected, helpBuffDie(buff), scenario);
+            assertTrue(buff.has("key"), "Task K1: the host gives every new help as a v2 effect");
             if (scenario.equals("companion")) {
                 request.put("key", "feat:Companion").put("actionId", "help");
                 response = featureHttp(cookie, request);
                 assertEquals(200, response.statusCode(), "The granted Companion action must use beastform rules: " + response.body());
-                assertEquals(8, MAPPER.readTree(store.loadSheet(campaign.getId(), "ally"))
-                        .path("effects").get(1).path("helpAlly").path("die").asInt());
+                assertEquals(8, helpBuffDie(MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").get(1)));
             }
             sheet.putArray("features");
             sheet.putArray("effects");
             sheet.putArray("loadout");
             sheet.putArray("inventory");
             store.saveSheet(campaign.getId(), "helper", sheet.toString());
-            assertEquals(expected, MAPPER.readTree(store.loadSheet(campaign.getId(), "ally"))
-                    .path("effects").get(0).path("helpAlly").path("die").asInt(), "Changing helper features cannot change an existing buff.");
+            assertEquals(expected, helpBuffDie(MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").get(0)),
+                    "Changing helper features cannot change an existing buff.");
         }
     }
 
@@ -199,9 +225,15 @@ class OnlineSessionServerTest {
         var response = featureHttp(cookie, help);
         assertEquals(200, response.statusCode(), response.body());
         assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "helper")).path("hope").path("on").asInt());
-        JsonNode buff = MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").get(0);
-        assertTrue(buff.path("rollOptions").get(0).path("defaultOn").asBoolean());
-        assertEquals(6, buff.path("helpAlly").path("die").asInt(), "Legacy helper choices cannot override the standard die.");
+        JsonNode given = MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").get(0);
+        assertTrue(given.path("automation").path("rules").get(0).path("trigger").path("defaultOn").asBoolean());
+        assertEquals(6, helpBuffDie(given), "Legacy helper choices cannot override the standard die.");
+        assertFalse(given.path("text").asText().contains("I steady their aim."));
+        // A help effect v1's host built before task K1 keeps v1's transactional roll until it is used.
+        ObjectNode allySheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "ally"));
+        JsonNode buff = HelpAllyRules.effect("helper", "helper", MAPPER.createObjectNode().put("die", 6), MAPPER.createArrayNode());
+        allySheet.putArray("effects").add(buff);
+        store.saveSheet(campaign.getId(), "ally", allySheet.toString());
         assertFalse(buff.path("text").asText().contains("I steady their aim."));
         JsonNode announcement = store.historyTail(campaign.getId(), 10).stream()
                 .filter(entry -> entry.path("helpAlly").isObject()).findFirst().orElseThrow();
@@ -263,7 +295,13 @@ class OnlineSessionServerTest {
         assertEquals(1, helper.path("usage").path("armor:Love Guard").path("used").asInt());
         assertEquals(1, java.util.stream.StreamSupport.stream(ally.path("effects").spliterator(), false)
                 .filter(effect -> "Helper".equals(effect.path("name").asText())).count());
-        JsonNode buff = ally.path("effects").get(0);
+        // Task K1: both buffs are v2 and offer the helper's Experience; a stored v1 Tactician help keeps v1's transactional roll.
+        assertTrue(ally.path("effects").get(0).toString().contains("Tactician: Teamwork (+2)"), ally.toString());
+        ObjectNode allySheet = (ObjectNode) ally.deepCopy();
+        JsonNode buff = HelpAllyRules.effect("helper", "helper", MAPPER.createObjectNode().put("die", 6),
+                (ArrayNode) MAPPER.readTree("[{\"name\":\"Teamwork\",\"mod\":2}]"));
+        allySheet.withArray("effects").insert(0, buff);
+        store.saveSheet(campaign.getId(), "ally", allySheet.toString());
         ObjectNode request = MAPPER.createObjectNode().put("actorId", "ally").put("key", "").put("actionId", "roll");
         ObjectNode roll = request.putObject("transactionalRoll").put("ref", "tactician-help").put("kind", "duality")
                 .put("source", "action").put("expression", "2d12+2").put("helpAdvantage", true);
@@ -275,7 +313,274 @@ class OnlineSessionServerTest {
         var response = featureHttp(cookie, request);
         assertEquals(200, response.statusCode(), response.body());
         assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("hope").path("on").asInt());
-        assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").size(), "Other help and scene Evasion remain.");
+        assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").size(), "Other help and scene Evasion remain.");
+    }
+
+    /** A live (v2) catalog source by name, with a fixed instance ID for batches. */
+    private ObjectNode liveSource(String file, String name, String instanceId) throws Exception {
+        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve(file).toFile()).path("entries")) {
+            if (name.equals(entry.path("name").asText())) return ((ObjectNode) entry.deepCopy()).put("instanceId", instanceId);
+            for (JsonNode feature : entry.path("features"))
+                if (name.equals(feature.path("name").asText())) return ((ObjectNode) feature.deepCopy()).put("instanceId", instanceId);
+        }
+        throw new AssertionError("No " + name + " in " + file);
+    }
+
+    /** Task K1: a v2 help rule's batch: its Hope cost and the helpAlly operation naming the ally, without a report. */
+    private static ObjectNode helpBatch(String source, String name, String kind, String rule, int die, int hope) {
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "helper").put("rule", rule);
+        request.putObject("source").put("key", source).put("name", name);
+        request.putObject("sources").putObject(source).putNull("expected").put("kind", kind).put("name", name);
+        ArrayNode operations = request.putArray("operations");
+        ObjectNode spend = operations.addObject().put("type", "spend").put("amount", 1).put("before", hope).put("after", hope - 1);
+        spend.putObject("resource").putObject("resource").put("actor", "helper").put("track", "hope");
+        operations.addObject().put("type", "helpAlly").put("source", source).put("die", die).put("ally", "ally");
+        request.putArray("reports");
+        return request;
+    }
+
+    /**
+     * Task K1: v2 help rules help through the batch: the host gives the ally a v2 help effect with the die raised by the helper's v2
+     * declarations (Epic Poetry's d10) and the helper's Experiences (Tactician), gives the v2 Love Guard's Evasion once per scene by
+     * spending its counter, and posts v1's Help an Ally announcement instead of an action report.
+     */
+    @Test
+    void v2HelpRulesHelpThroughTheBatchWithTheirDieEvasionAndAnnouncement() throws Exception {
+        for (String id : List.of("helper", "ally")) {
+            campaign.getActors().add(Campaign.Actor.builder().id(id).name(id).ownerId(playerId()).build());
+            ObjectNode sheet = sageArcanaSheet(id.equals("helper") ? new String[]{"Tactician"} : new String[]{});
+            sheet.withObject("/hope").put("on", 3);
+            if (id.equals("helper")) {
+                sheet.putArray("experiences").addObject().put("name", "Teamwork").put("mod", 2);
+                sheet.withArray("features").add(liveSource("classes.json", "Epic Poetry", "epic-1"));
+                ObjectNode armor = liveSource("armor.json", "Love Guard", "armor-1");
+                armor.put("score", armor.path("armor").path("score").asInt());
+                sheet.set("activeArmor", armor);
+            }
+            store.saveSheet(campaign.getId(), id, sheet.toString());
+        }
+        assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), "helper")).path("activeArmor").path("automation").has("rules"),
+                "The live Love Guard is v2");
+        String cookie = cookie();
+        var response = automationBatchHttp(cookie, helpBatch("armor-1", "Love Guard", "armor", "action-use", 6, 3));
+        assertEquals(200, response.statusCode(), response.body());
+        JsonNode helper = MAPPER.readTree(store.loadSheet(campaign.getId(), "helper"));
+        JsonNode ally = MAPPER.readTree(store.loadSheet(campaign.getId(), "ally"));
+        assertEquals(2, helper.path("hope").path("on").asInt());
+        assertEquals(1, helper.path("automationState").path("sources").path("armor-1").path("counters").path("source").path("used").asInt(),
+                "The Evasion spent the armor's use");
+        JsonNode buff = ally.path("effects").get(0);
+        assertEquals(10, helpBuffDie(buff), "Epic Poetry's helpDie raises the armor's d6");
+        assertTrue(buff.toString().contains("Tactician: Teamwork (+2)"), buff.toString());
+        for (JsonNode sheet : List.of(helper, ally))
+            assertEquals(1, java.util.stream.StreamSupport.stream(sheet.path("effects").spliterator(), false)
+                    .filter(effect -> "Helper".equals(effect.path("name").asText())).count());
+        JsonNode announcement = store.historyTail(campaign.getId(), 10).stream()
+                .filter(entry -> entry.path("helpAlly").isObject()).reduce((first, second) -> second).orElseThrow();
+        assertEquals("Love Guard", announcement.path("helpAlly").path("feature").asText());
+        assertEquals(10, announcement.path("helpAlly").path("die").asInt());
+        assertEquals(1, announcement.path("helpAlly").path("hopeSpent").asInt());
+        assertEquals(1, announcement.path("helpAlly").path("evasion").asInt());
+        assertFalse(store.historyTail(campaign.getId(), 10).stream().anyMatch(entry -> entry.path("text").asText().startsWith("ACTION USED")),
+                "A help rule posts the announcement instead of a report");
+
+        response = automationBatchHttp(cookie, helpBatch("epic-1", "Epic Poetry", "feature", "action-help", 10, 2));
+        assertEquals(200, response.statusCode(), response.body());
+        helper = MAPPER.readTree(store.loadSheet(campaign.getId(), "helper"));
+        ally = MAPPER.readTree(store.loadSheet(campaign.getId(), "ally"));
+        assertEquals(1, helper.path("hope").path("on").asInt());
+        assertEquals(1, java.util.stream.StreamSupport.stream(ally.path("effects").spliterator(), false)
+                .filter(effect -> "Helper".equals(effect.path("name").asText())).count(), "The armor's Evasion is once per scene");
+        announcement = store.historyTail(campaign.getId(), 10).stream()
+                .filter(entry -> entry.path("helpAlly").isObject()).reduce((first, second) -> second).orElseThrow();
+        assertEquals("Epic Poetry", announcement.path("helpAlly").path("feature").asText());
+        assertFalse(announcement.path("helpAlly").has("evasion"));
+        assertEquals(403, automationBatchHttp(cookie, helpBatch("epic-1", "Epic Poetry", "feature", "action-help", 12, 1)).statusCode(),
+                "The rule's own die only");
+    }
+
+    /** Task K1: the helper and ally of the live (v2) help tests, the helper with the given live features at fixed instance IDs. */
+    private void helpParty(String... features) throws Exception {
+        for (String id : List.of("helper", "ally")) {
+            campaign.getActors().add(Campaign.Actor.builder().id(id).name(id).ownerId(playerId()).build());
+            ObjectNode sheet = sageArcanaSheet();
+            sheet.put("name", id).withObject("/hope").put("on", 3);
+            sheet.withObject("/proficiency").put("on", 1);
+            if (id.equals("helper")) for (int i = 0; i < features.length; i++)
+                sheet.withArray("features").add(liveSource("classes.json", features[i], "feature-" + i));
+            store.saveSheet(campaign.getId(), id, sheet.toString());
+        }
+    }
+
+    /** The stored automation-state record of a helper source (the batch's {@code expected}), or null. */
+    private JsonNode helperRecord(String key) throws Exception {
+        JsonNode record = MAPPER.readTree(store.loadSheet(campaign.getId(), "helper")).path("automationState").path("sources").path(key);
+        return record.isMissingNode() ? null : record;
+    }
+
+    /**
+     * Task K1: the v2 Eloquent helps without Hope by spending its once-per-session use, and the v2 Enchanted Aid helps only a
+     * Spellcast action (its batch op and the host-built effect both carry spellcastOnly), as v1's help request did.
+     */
+    @Test
+    void v2EloquentHelpsFreeOncePerSessionAndEnchantedAidHelpsOnlySpellcasts() throws Exception {
+        helpParty("Eloquent", "Enchanted Aid");
+        String cookie = cookie();
+        ObjectNode eloquent = helpBatch("feature-0", "Eloquent", "feature", "action-help", 6, 3);
+        ArrayNode operations = (ArrayNode) eloquent.path("operations");
+        operations.set(0, MAPPER.createObjectNode().put("type", "use").put("source", "feature-0").put("counter", "source")
+                .put("used", 1).put("max", 1).put("per", "session"));
+        var response = automationBatchHttp(cookie, eloquent);
+        assertEquals(200, response.statusCode(), response.body());
+        JsonNode helper = MAPPER.readTree(store.loadSheet(campaign.getId(), "helper"));
+        assertEquals(3, helper.path("hope").path("on").asInt(), "Eloquent's help costs no Hope");
+        assertEquals(1, helper.path("automationState").path("sources").path("feature-0").path("counters").path("source").path("used").asInt());
+        JsonNode announcement = store.historyTail(campaign.getId(), 10).stream()
+                .filter(entry -> entry.path("helpAlly").isObject()).reduce((first, second) -> second).orElseThrow();
+        assertEquals(0, announcement.path("helpAlly").path("hopeSpent").asInt());
+        assertTrue(announcement.path("text").asText().endsWith("(no Hope spent)."), announcement.toString());
+        ((ObjectNode) eloquent.path("sources").path("feature-0")).set("expected", helperRecord("feature-0"));
+        assertEquals(409, automationBatchHttp(cookie, eloquent).statusCode(), "Eloquent's use is once per session");
+
+        ObjectNode aid = helpBatch("feature-1", "Enchanted Aid", "feature", "action-use", 8, 3);
+        ((ObjectNode) aid.path("operations").get(1)).put("spellcastOnly", true);
+        response = automationBatchHttp(cookie, aid);
+        assertEquals(200, response.statusCode(), response.body());
+        JsonNode buff = MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").get(1);
+        assertEquals("spellcast", buff.path("automation").path("rules").get(0).path("trigger").path("on").asText());
+        assertEquals(8, helpBuffDie(buff));
+        announcement = store.historyTail(campaign.getId(), 10).stream()
+                .filter(entry -> entry.path("helpAlly").isObject()).reduce((first, second) -> second).orElseThrow();
+        assertTrue(announcement.path("helpAlly").path("spellcastOnly").asBoolean());
+        assertTrue(announcement.path("text").asText().contains("on a Spellcast action"));
+        ObjectNode plain = helpBatch("feature-1", "Enchanted Aid", "feature", "action-use", 8, 2);
+        assertEquals(403, automationBatchHttp(cookie, plain).statusCode(), "The rule helps only a Spellcast action");
+    }
+
+    /**
+     * Task K1: the v2 Enchanted Aid swaps an ally's Spellcast Duality dice once per long rest, independently of its help (which spends no
+     * use), as v1's swap did.
+     */
+    @Test
+    void v2EnchantedAidSwapsAnAllysSpellcastDiceOncePerLongRestBesideItsHelp() throws Exception {
+        helpParty("Enchanted Aid");
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            java.util.function.Supplier<JsonNode> spellcast = () -> {
+                try {
+                    JsonNode roll;
+                    do {
+                        ws.sendText("{\"type\":\"roll\",\"actorId\":\"ally\",\"source\":\"spellcast,action\",\"kind\":\"duality\",\"expression\":\"2d12\"}", true).join();
+                        roll = inbox.next("roll");
+                    } while (roll.path("rolls").path(0).equals(roll.path("rolls").path(1)));
+                    return roll;
+                } catch (Exception e) { throw new IllegalStateException(e); }
+            };
+            java.util.function.Function<JsonNode, ObjectNode> swap = roll -> {
+                ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "helper").put("rule", "trigger-swap");
+                request.putObject("source").put("key", "feature-0").put("name", "Enchanted Aid");
+                try {
+                    request.putObject("sources").putObject("feature-0").set("expected", helperRecord("feature-0"));
+                } catch (Exception e) { throw new IllegalStateException(e); }
+                ((ObjectNode) request.path("sources").path("feature-0")).put("kind", "feature").put("name", "Enchanted Aid");
+                ArrayNode operations = request.putArray("operations");
+                operations.addObject().put("type", "use").put("source", "feature-0").put("counter", "source").put("used", 1).put("max", 1).put("per", "longRest");
+                operations.addObject().put("type", "dualityDice").put("source", "feature-0").put("operation", "swap");
+                ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+                reference.set("rolls", roll.path("rolls").deepCopy());
+                reference.set("total", roll.path("total").deepCopy());
+                request.putArray("reports");
+                return request;
+            };
+            // Only a Spellcast roll: an Agility action roll is refused, and refusing it spends nothing.
+            ws.sendText("{\"type\":\"roll\",\"actorId\":\"ally\",\"source\":\"action,trait:Agility\",\"kind\":\"duality\",\"expression\":\"2d12\"}", true).join();
+            JsonNode plain = inbox.next("roll");
+            var refused = automationBatchHttp(cookie, swap.apply(plain));
+            assertTrue(refused.statusCode() >= 400, refused.body());
+            assertNull(helperRecord("feature-0"));
+            JsonNode roll = spellcast.get();
+            var response = automationBatchHttp(cookie, swap.apply(roll));
+            assertEquals(200, response.statusCode(), response.body());
+            JsonNode update = inbox.next("rollUpdate");
+            assertEquals(roll.path("rolls").path(0), update.path("rolls").path(1));
+            assertEquals(roll.path("rolls").path(1), update.path("rolls").path(0));
+            assertEquals(roll.path("total"), update.path("total"));
+            // The help spends no use, so it still works after the swap.
+            ObjectNode help = withSpellcast(helpBatch("feature-0", "Enchanted Aid", "feature", "action-use", 8, 3));
+            ((ObjectNode) help.path("sources").path("feature-0")).set("expected", helperRecord("feature-0"));
+            response = automationBatchHttp(cookie, help);
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals(409, automationBatchHttp(cookie, swap.apply(spellcast.get())).statusCode(), "Once per long rest");
+        } finally { ws.abort(); }
+    }
+
+    private static ObjectNode withSpellcast(ObjectNode batch) {
+        ((ObjectNode) batch.path("operations").get(1)).put("spellcastOnly", true);
+        return batch;
+    }
+
+    /**
+     * Task K1: the ally's help option with a helper Experience commits after the send: the ally's Hope spend and the help effect's
+     * removal apply to the ally's host sheet in one batch, as v1's transactional roll paid and consumed them.
+     */
+    @Test
+    void theAllysHelpOptionPaysTheExperienceHopeAndRemovesTheHelpOnTheHost() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId(playerId()).build());
+        ObjectNode sheet = sageArcanaSheet();
+        sheet.withObject("/hope").put("on", 3);
+        sheet.putArray("effects").add(HelpAllyRules.v2Effect("help-1", "helper", "Helper", 6, false,
+                List.of(new HelpAllyRules.Experience("Teamwork", 2))));
+        store.saveSheet(campaign.getId(), "ally", sheet.toString());
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "ally").put("rule", "help");
+        request.putObject("source").put("key", "effect:help-1").put("name", "Help from Helper");
+        request.putObject("sources").putObject("effect:help-1").putNull("expected").put("kind", "effect").put("name", "Help from Helper");
+        ArrayNode operations = request.putArray("operations");
+        ObjectNode spend = operations.addObject().put("type", "spend").put("amount", 1).put("before", 3).put("after", 2);
+        spend.putObject("resource").putObject("resource").put("actor", "ally").put("track", "hope");
+        operations.addObject().put("type", "removeEffect").put("holder", "ally").put("id", "help-1").put("key", "help-1").put("reason", "removed");
+        request.putArray("reports");
+        var response = automationBatchHttp(cookie(), request);
+        assertEquals(200, response.statusCode(), response.body());
+        JsonNode ally = MAPPER.readTree(store.loadSheet(campaign.getId(), "ally"));
+        assertEquals(2, ally.path("hope").path("on").asInt(), "The Experience costs the ally 1 Hope");
+        assertTrue(ally.path("effects").isEmpty(), "The help is used up");
+    }
+
+    /**
+     * Task K1: a roll with a v2 help is sent first through the ordinary roll path (no host request before it): it carries the helper
+     * die, which the host pools with the roller's own advantage die (only the highest counts) and records as v1's roll did.
+     */
+    @Test
+    void aV2HelpRollIsSentFirstAndPoolsTheHelperDie() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId(playerId()).build());
+        ObjectNode sheet = sageArcanaSheet();
+        sheet.putArray("effects").add(HelpAllyRules.v2Effect("help-1", "helper", "Helper", 8, false, List.of()));
+        store.saveSheet(campaign.getId(), "ally", sheet.toString());
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie(), inbox);
+        try {
+            String help = "\"advantagePool\":{\"labels\":[\"Help from Helper\"],\"sourceKeys\":[\"effect:help-1\"]}";
+            String contributions = "\"contributions\":[{\"label\":\"Hope die\",\"expression\":\"1d12\"},{\"label\":\"Fear die\",\"expression\":\"1d12\"},"
+                    + "{\"label\":\"Advantage\",\"expression\":\"1d6\"},{\"label\":\"Agility\",\"expression\":\"3\"},"
+                    + "{\"label\":\"Help from Helper\",\"expression\":\"1d8\"}]";
+            ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12+1d6+3+1d8\",\"source\":\"action,trait:Agility,option:effect:help-1:help\","
+                    + "\"actorId\":\"ally\"," + contributions + "," + help + "}", true).join();
+            JsonNode roll = inbox.next("roll");
+            JsonNode rolls = roll.path("rolls");
+            int own = rolls.get(2).asInt(), helper = rolls.get(3).asInt();
+            assertEquals(rolls.get(0).asInt() + rolls.get(1).asInt() + 3 + Math.max(own, helper), roll.path("total").asInt(), roll.toString());
+            assertEquals(Math.max(own, helper), roll.path("helpAlly").path("highest").asInt());
+            assertEquals("effect:help-1", roll.path("helpAlly").path("sourceKeys").get(0).asText());
+            ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12+1d8\",\"source\":\"reaction\",\"actorId\":\"ally\","
+                    + "\"contributions\":[{\"label\":\"Hope die\",\"expression\":\"1d12\"},{\"label\":\"Fear die\",\"expression\":\"1d12\"},"
+                    + "{\"label\":\"Help from Helper\",\"expression\":\"1d8\"}]," + help + "}", true).join();
+            assertTrue(inbox.next("error").path("message").asText().contains("never a reaction"));
+        } finally {
+            ws.sendClose(WebSocket.NORMAL_CLOSURE, "done").join();
+        }
     }
 
     @Test
@@ -2101,6 +2406,9 @@ class OnlineSessionServerTest {
     private static final java.util.Set<String> V1_ENGINE_TESTS = java.util.Set.of(
             // Task L2a rewrote the Werewolf as v2 (its Wolf Form mitigation converted); its v1 host path stays for v1 sources.
             "wolfHopeStressRequiresActiveFormAcceptsCriticalAndRejectsFearOrDuplicate",
+            // Task K1 rewrote the help sources as v2; v1's help request stays for v1 sources (stored copies, homebrew).
+            "helpDiceFollowActiveHelperFeaturesAndRemainSnapshottedInTheBuff", "helpFeatureVariantsPreserveTheirHopeCostsAndIndependentUseLimits",
+            "helpAllyAppliesHelperArmorOnceAndTacticianExperienceCostsRecipientHope", "enchantedAidSwapsAllySpellcastDiceIndependentlyOfHelpAndOnlyOncePerLongRest",
             // Task I4b rewrote these entries as v2; their v1 host paths stay for v1 sources (stored copies, homebrew).
             "consumedLuckCharmResolvesCanonicalRerollAndEndsItsBuffOnActionDamageAndOrdinaryDice",
             "manipulateMagicSelectsOneActionBenefitAndPaysStressOnceWithoutChangingDualityDice",

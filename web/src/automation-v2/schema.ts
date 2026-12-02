@@ -243,7 +243,10 @@ export const DAMAGE_GATES = ['severity', 'armorMarked', 'lastArmor', 'lastHp', '
   'finalSevere', 'noArmorSlot'] as const;
 export const DAMAGE_SEVERITIES = ['minor', 'major', 'severe', 'massive'] as const;
 export const DUALITY_OPERATIONS = ['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
-  'disadvantageDie', 'replaceDie', 'extraDie', 'bonus', 'swap', 'reroll', 'repeat'] as const;
+  'disadvantageDie', 'replaceDie', 'extraDie', 'bonus', 'swap', 'reroll', 'repeat', 'helperDie'] as const;
+/** The advantage die sizes (task K1: Help an Ally dice and `dualityDice helperDie`). */
+export const HELP_DICE = [4, 6, 8, 10, 12, 20, 100] as const;
+export type HelpDie = typeof HELP_DICE[number];
 export const DEATH_MOVE_KINDS = ['hopeBonus', 'hopeSpend', 'mask', 'undying', 'spectral', 'egg',
   'battleHardened', 'lifeWard', 'unbreakable'] as const;
 export const ROLL_TRAITS = [...TRAITS, 'highest', 'spellcast', 'beastform'] as const;
@@ -404,7 +407,9 @@ export type Step =
   /**
    * Before a roll: advantage and Duality die settings. After a roll, the host applies `swap`, `bonus`, `reroll` and `extraDie` (task
    * G2e: an extra Hope or Fear die, the higher one is kept) to the posted roll; `repeat` makes the roll owner post the roll again as a
-   * new roll (`die: 'hope'` only a new Hope die).
+   * new roll (`die: 'hope'` only a new Hope die). `helperDie` (task K1, before a roll) is a helper's advantage die of `size`: the roll
+   * counts as an advantage roll, the die is rolled beside the roller's own advantage die (when the roller also has advantage of their
+   * own), and only the highest advantage die counts; when the roll has no advantage (cancelled by disadvantage) no die is rolled.
    */
   | { type: 'dualityDice'; operation: typeof DUALITY_OPERATIONS[number]; die?: 'hope' | 'fear' | 'duality';
       size?: number; value?: NumberValue; withAdvantage?: boolean; withDisadvantage?: boolean }
@@ -494,6 +499,26 @@ export type Step =
   | { type: 'setMode'; group: string; mode: string; effect: Effect }
   | { type: 'clearMode'; group: string }
   | { type: 'report'; text: string; values?: Record<string, Value> }
+  /**
+   * Task K1 (`host-roll-modifier`): the rule is a way to Help an Ally. The sheet runs it from its core Help an Ally dialog, which
+   * picks the ally; the commit names that ally, and the host gives the ally a one-use help effect whose before-roll option adds a
+   * `helperDie` of at least `die` (raised by the helper's active `helpDie` declarations) to their next action roll (`spellcastOnly`:
+   * their next Spellcast action roll). Directly in an action rule, at most one per rule. See "Help an Ally (K1)" in the schema reference.
+   */
+  | { type: 'helpAlly'; die: HelpDie; spellcastOnly?: true }
+  /** Task K1: while the passive rule applies, help this character gives uses at least a d`die` advantage die (v1 `helpAllyDie`). */
+  | { type: 'helpDie'; die: HelpDie }
+  /**
+   * Task K1: help this character gives also offers the ally each of the helper's Experiences, for 1 Hope of the ally (v1
+   * `helpAllyExperience`). A host-read marker: directly in an unconditional passive rule.
+   */
+  | { type: 'helpExperiences' }
+  /**
+   * Task K1: the first help with a Hope cost this character gives while the source's counter `counter` has a use left spends that
+   * use and gives the helper and the ally `amount` Evasion until the end of the scene (v1 `helpAllyEvasion`). A host-read marker:
+   * directly in an unconditional passive rule; `counter` is a counter of the source with a literal maximum.
+   */
+  | { type: 'helpEvasion'; amount: number; counter: string }
   /**
    * Task I5: start a GM countdown of the session at `start` (a whole number from 1 to 100), named by `name` (formatted with
    * `values` like a report, at most 100 characters once formatted; the host clips longer names). Applied by the host batch.

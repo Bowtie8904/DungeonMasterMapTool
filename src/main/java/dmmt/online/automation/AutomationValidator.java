@@ -36,9 +36,14 @@ final class AutomationValidator {
     private static final Set<String> CURRENT_TRACKS = Set.of("hope", "gold");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement",
-            "counterMax", "entityPool", "companion", "companionTraining");
+            "counterMax", "entityPool", "companion", "companionTraining", "helpDie", "helpExperiences", "helpEvasion");
     /** Task J2: the context message of a misplaced companion declaration. */
     static final String COMPANION_CONTEXT = "companion and companionTraining must be directly in an unconditional passive rule";
+    /** Task K1: the context messages of a misplaced Help an Ally marker and help step. */
+    static final String HELP_MARKER_CONTEXT = "helpExperiences and helpEvasion must be directly in an unconditional passive rule";
+    static final String HELP_ALLY_CONTEXT = "helpAlly must be directly in an action rule, at most once";
+    /** Task K1: the advantage die sizes of a helper's die. */
+    private static final Set<Integer> HELP_DICE = Set.of(4, 6, 8, 10, 12, 20, 100);
     /** The context message of a misplaced counter maximum (task G3h). */
     static final String COUNTER_MAX_CONTEXT = "counterMax must be directly in an unconditional passive rule";
     /** Task J0: the context messages of a misplaced entity pool declaration and summon step. */
@@ -73,7 +78,7 @@ final class AutomationValidator {
     /** The inviting character's tracks a claim rule may change (task G3c). */
     public static final Set<String> CLAIM_SOURCE_TRACKS = Set.of("hp", "stress", "armor", "hope");
     private static final Set<String> BEFORE_ROLL_DICE = Set.of("advantage", "disadvantage", "ignoreDisadvantage",
-            "advantageDie", "disadvantageDie", "replaceDie");
+            "advantageDie", "disadvantageDie", "replaceDie", "helperDie");
     private static final Set<String> AFTER_ROLL_DICE = Set.of("bonus", "swap", "reroll", "repeat");
     private static final Set<String> DAMAGE_AMOUNT = Set.of("reduce", "thresholds", "severity", "hp", "armorSlots",
             "armorSeverity", "saveArmor", "markedHp", "armorCost");
@@ -372,6 +377,21 @@ final class AutomationValidator {
                     if (!"passive".equals(type(rule.get("trigger"))) || present(rule, "condition"))
                         throw reject(at, "context", COMPANION_CONTEXT);
                     if (!companionSteps.add(kind)) throw reject(at, "duplicate", "A source declares at most one " + kind + " step");
+                }
+                if (("helpExperiences".equals(kind) || "helpEvasion".equals(kind)) && present(rule, "condition"))
+                    throw reject((singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j, "context", HELP_MARKER_CONTEXT);
+                if ("helpAlly".equals(kind) && (!"action".equals(type(rule.get("trigger")))
+                        || steps.stream().filter(item -> "helpAlly".equals(type(item))).count() > 1))
+                    throw reject((singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j, "context", HELP_ALLY_CONTEXT);
+                if ("helpEvasion".equals(kind)) {
+                    // The host spends a use of this counter when it gives the Evasion, so its maximum must be a number it can read.
+                    String at = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j + "/counter";
+                    String counterId = text(step, "counter");
+                    JsonNode counter = null;
+                    for (JsonNode other : rules) for (JsonNode candidate : list(other, "steps"))
+                        if (counter == null && "counter".equals(type(candidate)) && counterId.equals(text(candidate, "id"))) counter = candidate;
+                    if (counter == null) throw reject(at, "reference", "Undeclared counter \"" + counterId + "\"");
+                    if (!counter.path("max").isNumber()) throw reject(at, "value", "The counter of helpEvasion needs a literal maximum");
                 }
                 if ("entityPool".equals(kind)) {
                     String at = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
@@ -909,6 +929,7 @@ final class AutomationValidator {
             throw reject(path, "context", "repostRoll requires an after-roll trigger");
         if ("summonEntities".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", SUMMON_CONTEXT);
         if ("borrowCard".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", BORROW_CONTEXT);
+        if ("helpAlly".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", HELP_ALLY_CONTEXT);
         if ("rollDifficulty".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
             throw reject(path, "context", "rollDifficulty requires a before-roll trigger");
         if ("rollTrait".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
@@ -1277,8 +1298,13 @@ final class AutomationValidator {
                     // After a roll, an extra die has the size of the posted Duality die it competes with (task G2e).
                     boolean afterRoll = context.trigger() != null && "roll".equals(type(context.trigger()))
                             && "after".equals(text(context.trigger(), "phase"));
-                    needs(step, at, operation, "size", List.of("advantageDie", "disadvantageDie", "replaceDie").contains(operation)
+                    needs(step, at, operation, "size", List.of("advantageDie", "disadvantageDie", "replaceDie", "helperDie").contains(operation)
                             || "extraDie".equals(operation) && !afterRoll);
+                    // Task K1: a helper's advantage die is an advantage die size, which the host pools with the roll's own.
+                    // As validate.ts: a number equal to one of the sizes (JSON 6.0 is the number 6 there).
+                    if ("helperDie".equals(operation) && !(step.path("size").isNumber() && step.path("size").doubleValue() == Math.rint(step.path("size").doubleValue())
+                            && HELP_DICE.contains((int) step.path("size").doubleValue())))
+                        throw reject(at + "/size", "value", "A helper die is a d4, d6, d8, d10, d12, d20 or d100");
                     needs(step, at, operation, "value", "bonus".equals(operation));
                     needs(step, at, operation, "die", List.of("replaceDie", "extraDie", "bonus", "reroll", "repeat").contains(operation));
                     if ("duality".equals(text(step, "die")) && !"reroll".equals(operation) && !"repeat".equals(operation))
@@ -1391,6 +1417,14 @@ final class AutomationValidator {
                         if ("companionIntercept".equals(type(steps.get(k))))
                             throw reject(at, "duplicate", "A rule declares at most one companionIntercept step");
                 }
+                // Task K1: Help an Ally, as validate.ts.
+                case "helpAlly" -> {
+                    if (!topLevel || !"action".equals(type(context.trigger()))) throw reject(at, "context", HELP_ALLY_CONTEXT);
+                }
+                case "helpExperiences", "helpEvasion" -> {
+                    if (!topLevel || !"passive".equals(type(context.trigger()))) throw reject(at, "context", HELP_MARKER_CONTEXT);
+                }
+                case "helpDie" -> { }
                 case "summonEntities" -> value(step.get("count"), at + "/count", context, NUMBER);
                 case "borrowCard" -> {
                     // Task J3: a top-level step of an action rule; the chosen card is {name, level, from}.

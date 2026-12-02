@@ -11659,47 +11659,135 @@
    "recall": 1,
    "text": "Your practice of blood magic has seeped into your bloodstream, enhancing your vitals in moments of urgency. When you roll with advantage, use a **d8** instead of a d6 as your advantage die if you have 1 or more Hit Points marked.\n\nAfter you make a Strength, an Agility, or a Finesse roll, you can **mark a Hit Point** to roll 1d8 and add it to the result.",
    "automation": {
-    "helpAllyDie": {"die": 8, "markedHp": 1},
-    "conditionalRollOptions": [
+    "rules": [
      {
-      "id": "advantage",
-      "label": "Runic Adrenaline: d8 advantage (HP marked)",
-      "roll": "duality",
+      "id": "help-die",
+      "trigger": {
+       "type": "passive"
+      },
       "condition": {
-       "markedHp": 1
+       "expr": "actor.tracks.hp.marked >= 1"
       },
-      "advantageDie": 8,
-      "defaultOn": true,
-      "required": true
-     }
-    ],
-    "conditionalRollTriggers": [
-     {
-      "id": "strength",
-      "label": "Runic Adrenaline: mark HP, add d8",
-      "on": "trait:Strength",
-      "cost": {
-       "hp": 1
-      },
-      "addDice": "1d8"
+      "steps": [
+       {
+        "type": "helpDie",
+        "die": 8
+       }
+      ]
      },
      {
-      "id": "agility",
-      "label": "Runic Adrenaline: mark HP, add d8",
-      "on": "trait:Agility",
-      "cost": {
-       "hp": 1
+      "id": "option-advantage",
+      "label": "Runic Adrenaline: d8 advantage (HP marked)",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "duality",
+       "activation": "required",
+       "audience": "self",
+       "scope": "any"
       },
-      "addDice": "1d8"
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantageDie",
+        "size": 8
+       }
+      ],
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "advantage"
+      },
+      "condition": {
+       "expr": "(actor.tracks.hp.marked >= 1)"
+      }
      },
      {
-      "id": "finesse",
+      "id": "trigger-strength",
       "label": "Runic Adrenaline: mark HP, add d8",
-      "on": "trait:Finesse",
-      "cost": {
-       "hp": 1
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "trait:Strength",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
-      "addDice": "1d8"
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       },
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": 8
+        }
+       }
+      ]
+     },
+     {
+      "id": "trigger-agility",
+      "label": "Runic Adrenaline: mark HP, add d8",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "trait:Agility",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       },
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": 8
+        }
+       }
+      ]
+     },
+     {
+      "id": "trigger-finesse",
+      "label": "Runic Adrenaline: mark HP, add d8",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "trait:Finesse",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       },
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": 8
+        }
+       }
+      ]
      }
     ]
    }
@@ -14225,16 +14313,48 @@
    "id": "tactician",
    "name": "Tactician",
    "automation": {
-    "helpAllyExperience": true,
-    "rollOptions": [
+    "rules": [
      {
-      "id": "tag-team",
+      "id": "help-experiences",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "helpExperiences"
+       }
+      ]
+     },
+     {
+      "id": "option-tag-team",
       "label": "Tactician: Tag Team Hope d20",
-      "roll": "action",
-      "hopeDie": 20,
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "replaceDie",
+        "die": "hope",
+        "size": 20
+       }
+      ],
       "description": "Only for a Tag Team Roll; the ally adds your applicable Experience manually.",
       "texts": {
        "option": "Roll a d20 as your Hope Die"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "tag-team"
       }
      }
     ]

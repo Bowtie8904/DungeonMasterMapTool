@@ -3,7 +3,7 @@ import sharedSchema from '../../../src/main/resources/daggerheart/automation-v2.
 import { templatePlaceholders, validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, isObject, pointer, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
-import { BUILT_IN_TOKEN_CONDITIONS, CURRENT_TRACKS, MOVED_CARD, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
+import { BUILT_IN_TOKEN_CONDITIONS, CURRENT_TRACKS, HELP_DICE, MOVED_CARD, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
   type Dice, type Effect, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
   type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
 
@@ -93,7 +93,10 @@ interface Context {
 const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
   'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax',
-  'entityPool', 'companion', 'companionTraining']);
+  'entityPool', 'companion', 'companionTraining', 'helpDie', 'helpExperiences', 'helpEvasion']);
+/** Task K1: Help an Ally markers the host reads from the source without running a rule. */
+export const HELP_MARKER_CONTEXT = 'helpExperiences and helpEvasion must be directly in an unconditional passive rule';
+export const HELP_ALLY_CONTEXT = 'helpAlly must be directly in an action rule, at most once';
 export const ENTITY_POOL_CONTEXT = 'entityPool must be directly in an unconditional passive rule';
 /** Task J2: the companion declarations, read by the code-owned companion lifecycle without running the rule. */
 export const COMPANION_CONTEXT = 'companion and companionTraining must be directly in an unconditional passive rule';
@@ -138,7 +141,7 @@ export const CLAIM_STEPS = new Set<string>(['spend', 'change', 'applyEffect', 'r
   'forEach', 'call', 'require', 'requestAmount', 'choose']);
 /** `extraDie` is in neither set: before a roll it adds a die of `size`, after a roll (task G2e) the host rolls an extra Hope or Fear die. */
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
-  'disadvantageDie', 'replaceDie']);
+  'disadvantageDie', 'replaceDie', 'helperDie']);
 const AFTER_ROLL_DICE = new Set<string>(['bonus', 'swap', 'reroll', 'repeat']);
 const DAMAGE_AMOUNT = new Set<string>(['reduce', 'thresholds', 'severity', 'hp', 'armorSlots', 'armorSeverity', 'saveArmor',
   'markedHp', 'armorCost']);
@@ -349,6 +352,18 @@ class Validator {
           if (rule.trigger.type !== 'passive' || rule.condition !== undefined) reject(at, 'context', COMPANION_CONTEXT);
           if (companionSteps.has(step.type)) reject(at, 'duplicate', `A source declares at most one ${step.type} step`);
           companionSteps.add(step.type);
+        }
+        if ((step.type === 'helpExperiences' || step.type === 'helpEvasion') && rule.condition !== undefined)
+          reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`, 'context', HELP_MARKER_CONTEXT);
+        if (step.type === 'helpAlly' && (rule.trigger.type !== 'action' || rule.steps.filter(item => item.type === 'helpAlly').length > 1))
+          reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`, 'context', HELP_ALLY_CONTEXT);
+        if (step.type === 'helpEvasion') {
+          // The host spends a use of this counter when it gives the Evasion, so its maximum must be a number it can read.
+          const counter = automation.rules.flatMap(item => item.steps)
+            .find((item): item is Extract<Step, { type: 'counter' }> => item.type === 'counter' && item.id === step.counter);
+          if (!counter) reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}/counter`, 'reference', `Undeclared counter "${step.counter}"`);
+          if (typeof counter.max !== 'number')
+            reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}/counter`, 'value', 'The counter of helpEvasion needs a literal maximum');
         }
         if (step.type === 'entityPool') {
           const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
@@ -734,6 +749,7 @@ class Validator {
       reject(path, 'context', 'repostRoll requires an after-roll trigger');
     if (step.type === 'summonEntities' && trigger.type !== 'action') reject(path, 'context', SUMMON_CONTEXT);
     if (step.type === 'borrowCard' && trigger.type !== 'action') reject(path, 'context', BORROW_CONTEXT);
+    if (step.type === 'helpAlly' && trigger.type !== 'action') reject(path, 'context', HELP_ALLY_CONTEXT);
     if (step.type === 'rollDifficulty' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
       reject(path, 'context', 'rollDifficulty requires a before-roll trigger');
     if (step.type === 'rollTrait' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
@@ -1060,7 +1076,10 @@ class Validator {
           };
           // After a roll, an extra die has the size of the posted Duality die it competes with (task G2e).
           const afterRoll = context.trigger?.type === 'roll' && context.trigger.phase === 'after';
-          needs('size', ['advantageDie', 'disadvantageDie', 'replaceDie'].includes(operation) || operation === 'extraDie' && !afterRoll);
+          needs('size', ['advantageDie', 'disadvantageDie', 'replaceDie', 'helperDie'].includes(operation) || operation === 'extraDie' && !afterRoll);
+          // Task K1: a helper's advantage die is an advantage die size, which the host pools with the roll's own.
+          if (operation === 'helperDie' && !(HELP_DICE as readonly number[]).includes(step.size ?? 0))
+            reject(`${at}/size`, 'value', 'A helper die is a d4, d6, d8, d10, d12, d20 or d100');
           needs('value', operation === 'bonus');
           needs('die', ['replaceDie', 'extraDie', 'bonus', 'reroll', 'repeat'].includes(operation));
           if (step.die === 'duality' && operation !== 'reroll' && operation !== 'repeat')
@@ -1147,6 +1166,16 @@ class Validator {
         case 'counterMax':
           if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', COUNTER_MAX_CONTEXT);
           break;
+        // Task K1: Help an Ally. The help itself is a step of an action rule the core Help an Ally dialog runs; the markers are read by
+        // the host without running a rule; `helpDie` is a passive declaration whose rule condition gates it.
+        case 'helpAlly':
+          if (!topLevel || context.trigger?.type !== 'action') reject(at, 'context', HELP_ALLY_CONTEXT);
+          break;
+        case 'helpExperiences':
+        case 'helpEvasion':
+          if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', HELP_MARKER_CONTEXT);
+          break;
+        case 'helpDie': break;
         case 'entityPool':
           if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', ENTITY_POOL_CONTEXT);
           break;

@@ -33,6 +33,8 @@ export const ARCHIVE_PATH = fileURLToPath(new URL('../../../src/test/resources/d
  */
 export const HELD_BACK: Readonly<Record<string, string>> = Object.fromEntries([
   'summoner-necromancy-foundation', 'summoner-necromancy-specialization', 'summoner-theurgy-foundation', 'summoner-theurgy-mastery',
+  // Task K1: Heavenly Aid's help (and its flight) pays the Third Circle, for the same reason.
+  'summoner-theurgy-specialization',
 ].map(id => [`classes.json :: ${id}`,
   // Task J0: these subclass entries convert, but they bind the summoning circle pools, which only the `summoner` class entry shares.
   // That entry stays v1 (its distributeHope action is open, G3c/K), and a v2 binding of a pool no v2 source shares can read the

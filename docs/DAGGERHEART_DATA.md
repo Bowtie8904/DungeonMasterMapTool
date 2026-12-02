@@ -285,6 +285,14 @@ again to a character who removed theirs. An effect that ends when the character 
 `{ "event": "damage.after", "actor": "source", "when": { "expr": "event.damage.severity >= 3" } }`; an end on the applying
 actor reads only `event.damage.severity`.
 
+A way to Help an Ally is an action rule ending in `{ "type": "helpAlly", "die": 10 }` (`"spellcastOnly": true` for a
+Spellcast action only) after its cost and uses; its button opens the core Help an Ally dialog, which picks the ally, and the
+host gives the ally a one-use help effect whose die rolls beside their own advantage die (only the highest counts). Passive
+rules can raise the help this character gives (`{ "type": "helpDie", "die": 8 }`, gated by the rule's condition, Runic
+Adrenaline: `actor.tracks.hp.marked >= 1`), offer the ally the helper's Experiences (`{ "type": "helpExperiences" }`,
+Tactician) or give both characters Evasion once per counter use (`{ "type": "helpEvasion", "amount": 1, "counter": "source" }`,
+Love Guard; the armor's own help action marks its use `"deferred": true`, since the Evasion spends it).
+
 An incoming-damage mitigation option is a `damage.before` rule; the Take damage dialog reads its steps as declarations and
 resolves the damage itself (Brigandine Armor's Lined: "Mark a Stress to negate Minor damage"):
 

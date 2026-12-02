@@ -1,5 +1,5 @@
 import { CatalogValidationError, isObject, pointer, reject } from './diagnostics';
-import { CATEGORIES, TOKEN_CONDITION_ICONS, TRAITS, type Automation, type Catalog, type Category, type Dice, type Effect,
+import { CATEGORIES, HELP_DICE, TOKEN_CONDITION_ICONS, TRAITS, type Automation, type HelpDie, type Catalog, type Category, type Dice, type Effect,
   ROLL_TRAITS, type Expression, type NumberValue, type ResourceRef, type RollTarget, type Rule, type Stat, type Step,
   type Texts, type Trigger, type ValidationOptions } from './schema';
 import { requireEnvelope, validateCatalog } from './validate';
@@ -57,7 +57,7 @@ function object(value: unknown, path: string, keys?: readonly string[]): LegacyO
 export const SEND_ROLL_PREEMPTED_BY = ['hostOwned', 'specialAction', 'copycat', 'target', 'giveFear', 'chatDamage', 'witchAction',
   'bloodAutomation', 'summon', 'deathMove', 'codexSwap', 'hopeDice', 'resourceRoll', 'patronDice', 'spendFavor', 'menacingReach',
   'channelRawPower', 'chooseEffects', 'assumeBeastform', 'beastform', 'evolution', 'channel', 'aura', 'shiftStance', 'refocus',
-  'ancestryChoice', 'distributeHope', 'check', 'chatBenefits', 'transferHope', 'damage', 'actionRoll', 'splendorAction'] as const;
+  'ancestryChoice', 'distributeHope', 'check', 'chatBenefits', 'transferHope', 'damage', 'actionRoll', 'splendorAction', 'helpAlly'] as const;
 
 /** Task K3: why a `splendorAction` other than `sunlight` does not convert (code `v1-splendor`, owner K). */
 const SPLENDOR_BLOCKERS: Record<string, string> = {
@@ -113,6 +113,13 @@ function walkV2(steps: readonly Step[], visit: (step: Step) => void): void {
 
 function expression(value: NumberValue): string { return typeof value === 'number' ? String(value) : value.expr; }
 function formula(expr: string): Expression { return { expr }; }
+
+/** Task K1: a v1 Help an Ally die (v1's host accepts these sizes only, `HelpAllyRules.die`). */
+function helpDie(value: unknown, path: string): HelpDie {
+  const die = numeric(value, path);
+  if (!(HELP_DICE as readonly number[]).includes(die)) reject(path, 'v1-bounds', 'A help die is a d4, d6, d8, d10, d12, d20 or d100');
+  return die as HelpDie;
+}
 function nonnegative(value: NumberValue, minimum = 0): NumberValue {
   return typeof value === 'number' ? Math.max(minimum, value) : formula(`max(${minimum}, ${value.expr})`);
 }
@@ -228,6 +235,8 @@ class SourceConverter {
   private readonly counters: Step[] = [];
   private readonly ids = new Set<string>();
   private sourceLimit = false;
+  /** Task K1: the source gives Evasion when its character helps with Hope (v1 `helpAllyEvasion`), which spends its source use. */
+  private helpEvasion = false;
   /** The action being converted runs on the host (`target`, `check` or `chatBenefits`) rather than as a browser self action. */
   private hostRun = false;
   /** The source declares the optional number state `banishDifficulty` (v1 `Automation.banishDifficulty`, task N2). */
@@ -275,7 +284,7 @@ class SourceConverter {
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
       'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'actionBenefits', 'usesOverrides',
       'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice', 'channelBenefit', 'entity',
-      'mitigation', 'conditionalMitigation', 'companion', 'companionTraining']);
+      'mitigation', 'conditionalMitigation', 'companion', 'companionTraining', 'helpAllyDie', 'helpAllyEvasion', 'helpAllyExperience']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -504,6 +513,7 @@ class SourceConverter {
       this.sourceLimit = true;
     }
     if (input.usesOverrides !== undefined) result.rules.push(usesOverrides(input.usesOverrides, `${path}/usesOverrides`));
+    result.rules.push(...this.helpDeclarations(input, path));
     if (input.equipEffect !== undefined) result.rules.push(...this.equipEffect(input.equipEffect, `${path}/equipEffect`));
     if (input.channelBenefit !== undefined) result.rules.push(this.channelBenefit(input.channelBenefit, `${path}/channelBenefit`));
     for (const key of ['armorHalfEffect', 'armorFullHeldEffect', 'armorFullEffect'] as const)
@@ -1905,7 +1915,84 @@ class SourceConverter {
     return variant;
   }
 
+  /**
+   * Task K1: the v1 help declarations of a source. `helpAllyDie {die, markedHp?}` (every active source of the helper, v1's host and
+   * help dialog) becomes a passive `helpDie` whose rule condition is the marked HP; `helpAllyExperience` (read on loadout cards) a
+   * `helpExperiences` marker; `helpAllyEvasion` (read on the active armor, once per scene through the armor's use) a `helpEvasion`
+   * marker naming the source counter, whose use the host spends.
+   */
+  private helpDeclarations(input: LegacyObject, path: string): Rule[] {
+    const rules: Rule[] = [];
+    if (input.helpAllyDie !== undefined) {
+      const at = `${path}/helpAllyDie`;
+      // v1 reads it from the sheet's sources (features, cards, gear, beastform features), never from an effect's own automation.
+      if (this.effectContext) reject(at, 'v1-ambiguous', "v1 reads helpAllyDie from the helper's sources, not from an effect; remove it");
+      const override = object(input.helpAllyDie, at, ['die', 'markedHp']);
+      const die = helpDie(override.die, `${at}/die`);
+      const marked = override.markedHp === undefined ? 0 : numeric(override.markedHp, `${at}/markedHp`);
+      if (!Number.isInteger(marked) || marked < 0 || marked > 1000) reject(`${at}/markedHp`, 'v1-bounds', 'markedHp must be a whole number from 0 to 1000');
+      rules.push({ id: 'help-die', trigger: { type: 'passive' }, ...marked > 0 && { condition: formula(`actor.tracks.hp.marked >= ${marked}`) },
+        steps: [{ type: 'helpDie', die }] });
+    }
+    if (input.helpAllyExperience !== undefined && flag(input.helpAllyExperience, `${path}/helpAllyExperience`)) {
+      if (this.category !== undefined && this.category !== 'domain-cards' || this.effectContext)
+        reject(`${path}/helpAllyExperience`, 'v1-ambiguous', "v1 reads helpAllyExperience only on the helper's loadout cards; remove it");
+      rules.push({ id: 'help-experiences', trigger: { type: 'passive' }, steps: [{ type: 'helpExperiences' }] });
+    }
+    if (input.helpAllyEvasion !== undefined) {
+      const at = `${path}/helpAllyEvasion`;
+      if (this.category !== undefined && this.category !== 'armor' || this.effectContext)
+        reject(at, 'v1-ambiguous', "v1 reads helpAllyEvasion only on the helper's active armor; remove it");
+      const amount = numeric(input.helpAllyEvasion, at);
+      if (!Number.isInteger(amount) || amount < 1 || amount > 100) reject(at, 'v1-bounds', 'helpAllyEvasion must be a whole number from 1 to 100');
+      // v1 gives the Evasion once per scene: it marks the armor's use (its own help action's, or a fixed 1 per scene for any
+      // other help), so the armor's uses must be that one use per scene.
+      const uses = input.uses === undefined ? undefined : object(input.uses, `${path}/uses`);
+      if (!uses || uses.max !== 1 || uses.per !== 'scene' || Object.keys(uses).some(key => key !== 'max' && key !== 'per'))
+        reject(at, 'v1-ambiguous', 'v1 gives helpAllyEvasion once per scene through the armor\x27s use; give the armor uses {max: 1, per: "scene"}');
+      this.helpEvasion = true;
+      rules.push({ id: 'help-evasion', trigger: { type: 'passive' }, steps: [{ type: 'helpEvasion', amount, counter: 'source' }] });
+    }
+    return rules;
+  }
+
+  /**
+   * Task K1 (v1 `ActionDef.helpAlly`): the v1 sheet button of a help action opens the core Help an Ally dialog and returns before
+   * anything else, and v1's host (`resolveHelpAlly`) pays only the action's `cost`, its own `uses` and the source use
+   * (`usesSource`) before it builds the ally's help. So the action's `sendRoll`, `report` and `steps` are never sent, posted or
+   * applied: they are documented no-ops here. The rule keeps the cost, uses and availability checks (v1's `actionBlocker`) and ends
+   * with a `helpAlly` step; `helpAlly.description` (shown nowhere by v1) is kept as the rule's description. A source with
+   * `helpAllyEvasion` defers the source use (the host spends it when it gives the Evasion, as v1 marks the armor use then).
+   */
+  private helpAction(value: LegacyObject, path: string): Rule {
+    const { helpAlly, sendRoll: _sendRoll, report: _report, steps: _steps, ...rest } = value;
+    for (const key of Object.keys(rest))
+      if (!COMMON.includes(key))
+        reject(pointer(path, key), 'v1-ambiguous', `v1 opens Help an Ally for this action and ignores ${key}; remove it`);
+    const at = `${path}/helpAlly`;
+    const help = object(helpAlly, at, ['die', 'spellcastOnly', 'description']);
+    // v1 helps with a d6 when the action names no die.
+    const die = help.die === undefined ? 6 : helpDie(help.die, `${at}/die`);
+    const spellcastOnly = help.spellcastOnly !== undefined && flag(help.spellcastOnly, `${at}/spellcastOnly`);
+    const rule = this.action(rest, path, 'action');
+    rule.steps.push({ type: 'helpAlly', die, ...spellcastOnly && { spellcastOnly: true } });
+    if (help.description !== undefined) {
+      if (rule.description !== undefined) reject(`${at}/description`, 'v1-ambiguous', 'The action has a description of its own; remove one of them');
+      rule.description = text(help.description, `${at}/description`, true);
+    }
+    const sourceUse = rule.steps.find((step): step is Extract<Step, { type: 'use' }> => step.type === 'use' && step.counter === 'source');
+    if (this.helpEvasion && sourceUse) {
+      // v1 marks the armor use with its own help action and gives the Evasion only when that help cost Hope.
+      const cost = isObject(rest.cost) ? rest.cost.hope : undefined;
+      if (typeof cost !== 'number' || cost <= 0)
+        reject(`${path}/cost`, 'v1-ambiguous', 'v1 spends the armor\x27s use without giving the Evasion when its help costs no Hope; give the action a Hope cost or set usesSource to false');
+      sourceUse.deferred = true;
+    }
+    return rule;
+  }
+
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger', active?: { name: string }): Rule {
+    if (kind === 'action' && isObject(value) && value.helpAlly !== undefined) return this.helpAction(value, path);
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
       'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage', 'check',
       'shiftStance', 'refocus', 'hostOwned', 'hostRollAction', 'deferSourceUse', 'followUpAction', 'chatDamage', 'portions', 'layerRoll', 'selectedAmount',
@@ -4359,6 +4446,125 @@ export function convertV1VitalityEffect(value: unknown, path = '/effect'): Perma
   }
 }
 
+/** Task K1: what the host builds a help effect from (`HelpAllyRules.v2Effect`). */
+export interface HelpAllyGrant {
+  /** The effect instance ID (the host's `help-<uuid>`), which is also its key. */
+  id: string;
+  helper: { id: string; name: string };
+  die: HelpDie;
+  spellcastOnly?: boolean;
+  /** The helper's Experiences the ally may add for 1 Hope (v1 `helpAllyExperience`), in sheet order. */
+  experiences?: readonly { name: string; mod: number }[];
+}
+
+/** A stored v2 help effect (task K1): the effect without `duration`, plus the instance data the host stores. */
+export type HelpEffectInstance = Omit<Effect, 'duration'> & { id: string; until: 'manual'; source: string; sourceActorId: string;
+  params: Record<string, never> };
+
+/** The ally's help option of a help effect (task K1), whose `presentation.optionId` is v1's option ID. */
+export const HELP_OPTION = 'help';
+/** The source of a help effect, as v1's host names it. */
+export const HELP_SOURCE = 'Help an Ally';
+
+const signedNumber = (value: number) => (value < 0 ? `${value}` : `+${value}`);
+
+/**
+ * Task K1 (`host-roll-modifier`): the one-use help effect the host gives an ally (`HelpAllyRules.v2Effect` builds the same JSON):
+ * one optional before-roll rule, on by default, on the ally's next action roll (a Spellcast action roll when `spellcastOnly`; never
+ * a reaction or damage roll, as v1's `excludeRolls`). It adds the helper's die (`dualityDice helperDie`: the roll counts as
+ * advantage and only the highest advantage die counts) and removes the effect once the roll was sent (it commits with the roll's
+ * other options), as v1's host consumed it. A helper with `helpExperiences` adds an inline choice of their Experiences: the chosen
+ * one costs the ally 1 Hope and adds its modifier, as v1's exclusive "Tactician" options did (one at most, only with the help).
+ */
+export function helpAllyEffect(grant: HelpAllyGrant): HelpEffectInstance {
+  const target = grant.spellcastOnly ? 'spellcast' : 'action';
+  const experiences = grant.experiences ?? [];
+  const steps: Step[] = [];
+  if (experiences.length) {
+    steps.push({ type: 'choose', prompt: 'Helper Experience', min: 1, max: 1, as: 'experience',
+      options: [{ id: 'none', label: 'No Experience' }, ...experiences.map((experience, i) =>
+        ({ id: `experience-${i}`, label: `Tactician: ${experience.name} (${signedNumber(experience.mod)})` }))],
+      inline: { default: 'none', ariaLabel: 'Helper Experience' } });
+  }
+  steps.push({ type: 'dualityDice', operation: 'helperDie', size: grant.die });
+  if (experiences.length) {
+    steps.push({ type: 'spend', resource: { track: 'hope' }, amount: formula('contains(results.experience, "none") ? 0 : 1') });
+    experiences.forEach((experience, i) => steps.push({ type: 'branch', condition: formula(`contains(results.experience, "experience-${i}")`),
+      then: [{ type: 'rollModifier', value: experience.mod }] }));
+  }
+  steps.push({ type: 'removeEffect', key: grant.id });
+  return {
+    id: grant.id, key: grant.id, name: `Help from ${grant.helper.name}`, kind: 'buff', stacking: 'stack', until: 'manual',
+    source: HELP_SOURCE, sourceActorId: grant.helper.id, params: {},
+    // v1's wording, a Spellcast-only help included.
+    text: `d${grant.die} advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.`,
+    automation: { rules: [{ id: HELP_OPTION, label: HELP_SOURCE,
+      description: `Fixed d${grant.die} helper die, determined by the helper's features; only the highest advantage result is added. Consumed by this action.`,
+      trigger: { type: 'roll', phase: 'before', on: target, activation: 'optional', defaultOn: true },
+      condition: formula('!contains(event.roll.tags, "reaction") && !contains(event.roll.tags, "damage")'),
+      presentation: { mergeRollModifier: true, optionId: HELP_OPTION }, steps }] },
+  };
+}
+
+/**
+ * Task K1: converts a stored v1 help effect, exactly as v1's host built it (`HelpAllyRules.effect`), to the v2 help effect the host now
+ * builds (`helpAllyEffect`): `helpAlly {die, spellcastOnly}` and the `help` option's `helpAllyDie` give the die and the roll, the
+ * `experience-<i>` options the helper's Experiences. Its instance data stays (`id`, `sourceActorId`). Any other shape rejects, and the
+ * instance stays v1 (v1's roll path keeps serving it).
+ */
+export function convertV1HelpEffect(value: unknown, path = '/effect'): HelpEffectInstance {
+  try {
+    const input = object(value, path, ['id', 'name', 'kind', 'until', 'source', 'sourceActorId', 'text', 'helpAlly', 'rollOptions']);
+    const id = text(input.id, `${path}/id`);
+    if (id.length > 128) reject(`${path}/id`, 'v1-bounds', 'A help effect ID has at most 128 characters');
+    const help = object(input.helpAlly, `${path}/helpAlly`, ['die', 'spellcastOnly']);
+    const die = helpDie(help.die, `${path}/helpAlly/die`);
+    const spellcastOnly = help.spellcastOnly !== undefined && flag(help.spellcastOnly, `${path}/helpAlly/spellcastOnly`);
+    const name = text(input.name, `${path}/name`);
+    if (!name.startsWith('Help from ')) reject(`${path}/name`, 'v1-shape', 'Expected the host-built help effect ("Help from <helper>")');
+    const helper = { id: text(input.sourceActorId, `${path}/sourceActorId`), name: name.slice('Help from '.length) };
+    const options = array(input.rollOptions, `${path}/rollOptions`);
+    const experiences = options.slice(1).map((option, i) => {
+      const at = `${path}/rollOptions/${i + 1}`;
+      const entry = object(option, at, ['id', 'label', 'roll', 'value', 'hostOwned', 'exclusive', 'cost', 'excludeRolls']);
+      const label = text(entry.label, `${at}/label`);
+      if (entry.id !== `experience-${i}` || !label.startsWith('Tactician: '))
+        reject(at, 'v1-shape', 'Expected a helper Experience option as the host builds it');
+      const mod = numeric(entry.value, `${at}/value`);
+      if (!Number.isInteger(mod)) reject(`${at}/value`, 'v1-bounds', 'An Experience modifier is a whole number');
+      return { name: label.slice('Tactician: '.length), mod };
+    });
+    const expected = helpAllyEffect({ id, helper, die, spellcastOnly, experiences });
+    // Only the host's own shape converts: rebuilding it with v1's builder must give the stored instance back.
+    const rebuilt = v1HelpEffect({ id, helper, die, spellcastOnly, experiences });
+    if (JSON.stringify(sorted(rebuilt)) !== JSON.stringify(sorted(input)))
+      reject(path, 'v1-shape', 'The help effect differs from the one v1\x27s host builds; it stays v1');
+    return expected;
+  } catch (error) {
+    if (!(error instanceof CatalogValidationError)) throw error;
+    throw new CatalogValidationError(error.diagnostics, value);
+  }
+}
+
+const sorted = (value: unknown): unknown => Array.isArray(value) ? value.map(sorted)
+  : isObject(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])])) : value;
+
+/** v1's help effect (`HelpAllyRules.effect`), for the shape check of `convertV1HelpEffect` and the parity tests. */
+export function v1HelpEffect(grant: HelpAllyGrant): LegacyObject {
+  const target = grant.spellcastOnly ? 'spellcast' : 'action';
+  return {
+    id: grant.id, name: `Help from ${grant.helper.name}`, kind: 'buff', until: 'manual', source: HELP_SOURCE, sourceActorId: grant.helper.id,
+    text: `d${grant.die} advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.`,
+    helpAlly: { die: grant.die, ...grant.spellcastOnly && { spellcastOnly: true } },
+    rollOptions: [
+      { id: 'help', label: HELP_SOURCE, roll: target, advantage: 'advantage', helpAllyDie: grant.die, defaultOn: true, hostOwned: true,
+        description: `Fixed d${grant.die} helper die; only the highest advantage result is added. Consumed by this action.`, excludeRolls: ['reaction', 'damage'] },
+      ...(grant.experiences ?? []).map((experience, i) => ({ id: `experience-${i}`, label: `Tactician: ${experience.name}`, roll: target,
+        value: experience.mod, hostOwned: true, exclusive: 'tactician-experience', cost: { hope: 1 }, excludeRolls: ['reaction', 'damage'] })),
+    ],
+  };
+}
+
 /** The `source` of the sheet edit mode's Manual override effect (engine.ts `MANUAL_OVERRIDE_SOURCE`). */
 export const MANUAL_OVERRIDE_SOURCE = 'manual:armor-slots';
 /** The stats a Manual override records in `manualChanges` (engine.ts `ManualStat`). */
@@ -4405,6 +4611,8 @@ export function convertV1EffectInstance(value: unknown, options: EffectInstanceO
     if (input.key !== undefined) reject(`${path}/key`, 'v1-shape', 'Already a v2 effect instance (it has a key)');
     if (input.dmManaged !== undefined) return convertV1DmEffect(value, path);
     if (input.vitality !== undefined) return convertV1VitalityEffect(value, path);
+    // Task K1: a help effect v1's host gave the ally.
+    if (input.helpAlly !== undefined) return convertV1HelpEffect(value, path);
     const { id, source, sourceActorId, sourceKey, manualChanges, onlineCondition, appliedByFullStress, ...definition } = input;
     const instanceId = text(id, `${path}/id`);
     if (instanceId.length > 300) reject(`${path}/id`, 'v1-bounds', 'An effect ID has at most 300 characters');

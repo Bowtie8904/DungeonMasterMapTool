@@ -6837,48 +6837,98 @@
      "text": "You can enhance the magic of others with your essence. When you Help an Ally with a Spellcast Roll, you can roll a **d8** as your advantage die. Once per long rest, after an ally has made a Spellcast Roll with your help, you can swap the results of their Duality Dice.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Help an Ally: d8",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "helpAlly",
+          "die": 8,
+          "spellcastOnly": true
+         }
+        ],
         "texts": {
          "button": "Help an Ally: d8",
          "chatButton": "Help an Ally: d8",
          "roll": "Help an Ally: d8"
         },
-        "usesSource": false,
-        "cost": {"hope": 1},
-        "helpAlly": {"die": 8, "spellcastOnly": true, "description": "Enhance an ally's Spellcast roll with your essence."},
-        "sendRoll": {
-         "dice": "1d8",
-         "label": "Enchanted Aid: advantage die"
-        }
+        "description": "Enhance an ally's Spellcast roll with your essence."
        },
        {
-        "id": "manual-swap",
+        "id": "action-manual-swap",
         "label": "Swap Duality dice",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Swap Duality dice",
          "chatButton": "Swap Duality dice",
          "roll": "Swap Duality dice"
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "swap",
+        "id": "trigger-swap",
         "label": "Enchanted Aid: swap Duality dice",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "spellcast",
+         "activation": "optional",
+         "audience": "ally",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "dualityDice",
+          "operation": "swap"
+         }
+        ],
+        "description": "Use only if you helped this ally's Spellcast roll. Independent of the d8 Help roll.",
         "texts": {
          "chatButton": "Enchanted Aid: swap Duality dice"
         },
-        "on": "spellcast",
-        "audience": "ally",
-        "swapDuality": true,
-        "description": "Use only if you helped this ally's Spellcast roll. Independent of the d8 Help roll."
+        "condition": {
+         "expr": "(event.roll.hasDuality && event.roll.hope != event.roll.fear)"
+        }
        }
       ]
      }
@@ -9353,24 +9403,46 @@
      "text": "Your Rally Die increases to a **d10**. Additionally, when you Help an Ally, you can narrate the moment as if you were writing the tale of their heroism in a memoir. When you do, roll a **d10** as your advantage die.",
      "type": "subclass",
      "automation": {
-      "helpAllyDie": {"die": 10},
-      "actions": [
+      "rules": [
        {
-        "id": "help",
+        "id": "help-die",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "helpDie",
+          "die": 10
+         }
+        ]
+       },
+       {
+        "id": "action-help",
         "label": "Help an Ally: roll d10 advantage",
-        "helpAlly": {"die": 10, "description": "Narrate the moment as if writing the tale of your ally's heroism in a memoir."},
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "helpAlly",
+          "die": 10
+         }
+        ],
         "texts": {
          "button": "Help an Ally: roll d10 advantage",
          "chatButton": "Help an Ally: roll d10 advantage",
          "roll": "Help an Ally: roll d10 advantage"
         },
-        "cost": {
-         "hope": 1
-        },
-        "sendRoll": {
-         "dice": "1d10",
-         "label": "Epic Poetry: d10 advantage die"
-        }
+        "description": "Narrate the moment as if writing the tale of your ally's heroism in a memoir."
        }
       ]
      }
@@ -9395,14 +9467,35 @@
      "text": "Your moving words boost morale. Once per session, when you encourage an ally, you can do one of the following:\n\n- Allow them to find a mundane object or tool they need.\n\n- Help an Ally without spending Hope.\n\n- Give them an additional downtime move during their next rest.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "session"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "session"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Eloquent",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Eloquent",
          "chatButton": "Eloquent",
@@ -9410,9 +9503,24 @@
         }
        },
        {
-        "id": "help",
+        "id": "action-help",
         "label": "Help an Ally without spending Hope",
-        "helpAlly": {"die": 6, "description": "Encourage your ally. Shares Eloquent's once-per-session use."}
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "helpAlly",
+          "die": 6
+         }
+        ],
+        "description": "Encourage your ally. Shares Eloquent's once-per-session use."
        }
       ]
      }

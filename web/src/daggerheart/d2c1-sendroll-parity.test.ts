@@ -261,8 +261,14 @@ describe('D2-c1 sendRoll commit batch, report and guard', () => {
     expect(JSON.stringify(transcripts[0])).toMatch(/spent 1 Hope, 1 Stress|spent 1 Hope and 1 Stress|spent 1 Hope/);
   });
 
-  it.each(SEND_ROLL_PREEMPTED_BY.filter(field => field !== 'hostOwned').map(field => [field] as const))('rejects sendRoll beside %s, which v1 handles first', field => {
+  it.each(SEND_ROLL_PREEMPTED_BY.filter(field => field !== 'hostOwned' && field !== 'helpAlly').map(field => [field] as const))('rejects sendRoll beside %s, which v1 handles first', field => {
     expect(() => converted(action({ dice: '1d6', label: 'A' }, { [field]: true }))).toThrow(/sendRoll/);
+  });
+
+  it('drops sendRoll beside helpAlly (K1): v1 opens Help an Ally instead and never sends it', () => {
+    const rule = converted(action({ dice: '1d6', label: 'A' }, { helpAlly: { die: 8 } }));
+    expect(JSON.stringify(rule)).not.toContain('requestChatRoll');
+    expect(JSON.stringify(rule)).toContain('"type":"helpAlly"');
   });
 
   it('converts sendRoll beside hostOwned to the roll v1\'s host makes (G2c)', () => {

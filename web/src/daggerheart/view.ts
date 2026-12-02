@@ -46,7 +46,7 @@ import { MAX_LEVEL, replaceAncestry, shortSubclass } from './rules';
 import { chooseAncestryFeature } from './ancestry-choice';
 import { openTestingEditor } from './testing-view';
 import { openRestDialog } from './rest-view';
-import { openHelpAlly, type HelpAllyChoice, type HelpAllyRequest } from './help-ally';
+import { addHelperDice, openHelpAlly, type HelpAllyChoice, type HelpAllyRequest, type V2HelpChoice } from './help-ally';
 import { openDamageDialog } from './damage-view';
 import { canMakeDeathMove, hpHealingFloor, type DeathMove, type DeathMoveExtras, type DeathOptions } from './death';
 import { openDeathDialog, openScarsDialog } from './death-view';
@@ -70,12 +70,18 @@ import type { RollData } from '../automation-v2/evaluate';
 import type { NestedRuns, PartyMember, RollRequest as V2RollRequest } from '../automation-v2/runtime';
 import type { RollGate } from '../automation-v2/interactions';
 import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
-  requestedRollTrait, requestedRollTags, v2DamageRule, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2SetState, v2WatchRules, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
+  requestedRollTrait, requestedRollTags, v2DamageRule, v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2SetState, v2WatchRules, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 import { generatedWeaponTraitChoice } from './generated-weapon';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
 export interface RollRequest {
   helpAdvantage?: boolean;
+  /**
+   * Task K1: the contributions of the v2 helpers' dice (and the help effects' other contributions) and the help effects' source keys.
+   * The host keeps only the highest of the roll's single advantage dice among them and its own "Advantage" die, and records the help on
+   * the roll (`RollMessage.helpAlly`), as v1's transactional help roll did.
+   */
+  advantagePool?: { labels: string[]; sourceKeys: string[] };
   hostOptions?: Array<{ key: string; id: string; trait?: TraitName; helpAllyDie?: import('./data').AdvantageDie }>;
   hostAction?: { key: string; id: string; amount?: number };
   deathrun?: { effectId: string; count: number };
@@ -329,10 +335,24 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (!opts.onDeathMove) throw new Error('This host does not support death moves. Update the host.');
     await opts.onDeathMove(move, extras);
   }, opts.onDeathOptions, initial);
-  const helpDialog = (choice?: HelpAllyChoice) => openHelpAlly(root, c, () => opts.restActors?.() ?? [], async (target, help, selected) => {
-    if (!opts.supportsHelpAlly?.() || !opts.onHelpAlly) throw new Error('Update the host to use Help an Ally.');
-    await opts.onHelpAlly(target, help, selected);
-  }, choice);
+  /**
+   * The core Help an Ally dialog. Task K1: it also lists the sheet's v2 help rules and reads its v2 helper dice, loaded before it opens
+   * (the sheet's own state, no host request); a v2 help commits through the v2 commit path with the chosen ally.
+   */
+  const helpDialog = (choice?: HelpAllyChoice | Pick<V2HelpChoice, 'source' | 'rule'>): Promise<void> => {
+    const open = (choices: V2HelpChoice[], die: number) => openHelpAlly(root, c, () => opts.restActors?.() ?? [], async (target, help, selected) => {
+      if (!opts.supportsHelpAlly?.() || !opts.onHelpAlly) throw new Error('Update the host to use Help an Ally.');
+      await opts.onHelpAlly(target, help, selected);
+    }, choice, { choices, die, send: async (target, selected) => {
+      if (!opts.supportsHelpAlly?.()) throw new Error('Update the host to use Help an Ally.');
+      const message = await v2HelpAlly(c, v2Options, selected, target);
+      if (message) throw new Error(message);
+      render();
+    } });
+    // A sheet without v2 sources opens the dialog at once, as before.
+    if (!sheetSources(c).sources.length) { open([], 0); return Promise.resolve(); }
+    return Promise.all([v2HelpChoices(c, v2Options), v2HelpDie(c, v2Options)]).then(([choices, die]) => open(choices, die));
+  };
   const openDamage = (host: HTMLElement = root) => openDamageDialog(host, c, (summary, severity, incomingDamage) => {
     opts.onLog?.(summary, undefined, undefined, incomingDamage);
     opts.onChange?.();
@@ -596,6 +616,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     ...opts.v2Party && { party: opts.v2Party },
     rollBlocker: () => c.pendingDeathRoll ? 'Resolve pending Risk It All recovery in chat before rolling.' : undefined,
     ...opts.actorId && { actorId: opts.actorId },
+    // Task K1: a v2 help rule's button opens the core Help an Ally dialog with it selected.
+    helpAlly: choice => { void helpDialog(choice).catch((e: Error) => opts.onLog?.(`Could not open Help an Ally: ${e.message}`)); },
   };
   opts.v2WatchSaves?.(previous => { void v2WatchRules(c, v2Options, previous).catch(error => console.warn('Watch rules:', error)); });
   /** v2 roll options for a roll dialog; `tags` are the dialog's current roll tags. */
@@ -1104,7 +1126,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       let action = originalAction;
       const currentBlock = blocker();
       if (currentBlock) { b.title = currentBlock; return; }
-      if (action.helpAlly) { helpDialog({ key, action, automation: a, name: label }); return; }
+      if (action.helpAlly) { void helpDialog({ key, action, automation: a, name: label }).catch((e: Error) => opts.onLog?.(`Could not open Help an Ally: ${e.message}`)); return; }
       if (action.splendorAction) {
         if (!opts.onSplendor) { opts.onLog?.('Update the host to use Splendor automation.'); return; }
         setBusy(true);
@@ -1690,7 +1712,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     );
     const help = el('button', { class: 'small', type: 'button', disabled: !opts.supportsHelpAlly?.(),
       title: opts.supportsHelpAlly?.() ? 'Spend 1 Hope to help an ally make an action roll' : 'Update the host to use Help an Ally' }, 'Help an Ally');
-    help.addEventListener('click', () => helpDialog());
+    help.addEventListener('click', () => { void helpDialog().catch((e: Error) => opts.onLog?.(`Could not open Help an Ally: ${e.message}`)); });
     return el(
       'header', { class: 'ident' },
       el(
@@ -3221,7 +3243,9 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const suggest = (preserveOwn = false) => {
     const selections = options.filter((_, i) => checked.has(i));
     const v2Balance = v2Panel?.votes().balance ?? 0;
-    const ownSources = selections.filter(s => !s.option.helpAllyDie && s.option.advantage === 'advantage').length + (v2Balance > 0 ? 1 : 0);
+    // Task K1: a v2 helper die votes for advantage but is not the roller's own advantage die.
+    const v2Own = v2Balance - (v2Panel?.votes().helpers ?? 0);
+    const ownSources = selections.filter(s => !s.option.helpAllyDie && s.option.advantage === 'advantage').length + (v2Own > 0 ? 1 : 0);
     if (!preserveOwn) ownAdvantage.checked = ownSources > 0;
     const balance = selections.filter(s => s.option.advantage === 'advantage').length
       - selections.filter(s => s.option.advantage === 'disadvantage').length + v2Balance
@@ -3246,6 +3270,9 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     if (weapon && weaponDamageRules(c, weapon, v2Pools()) && !supportsWeaponAutomation?.()) return `Update the host to roll ${weaponDamageRules(c, weapon, v2Pools())!.label} damage.`;
     if ((selected().some((s) => s.option.multiplier) || v2Outgoing().some(s => s.multiplier)) && !supportsRollMultipliers?.()) return 'This host does not support damage multipliers. Update the host to use this option.';
     if (selected().some(s => !hostSupportsOption(s.key))) return 'Update the host to spend Invisibility tokens.';
+    // Task K1: a v1 help goes through v1's transactional roll and a v2 help through the ordinary roll; one roll cannot use both.
+    if (selected().some(s => s.option.helpAllyDie) && (v2Panel?.votes().helpers ?? 0) > 0)
+      return 'Use one Help an Ally at a time: roll with the older help first.';
     if (weapon && maximizing() && !maximizableDamageDice(damageText(combined()).text).length)
       return 'No available damage dice can be maximized.';
     if (weapon && maximizing()
@@ -3362,7 +3389,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     refreshPending();
     experienceLabel.textContent = `${targets.includes('companion') ? 'Companion Experience' : 'Experience'} (${options.some(s => s.option.experience) || v2Panel?.offersExperience() ? '1 Hope, or 1 Stress with Adept' : 'spend 1 Hope'})`;
     const currentSelections = options.filter((_, i) => checked.has(i));
-    const hasHelp = currentSelections.some(s => s.option.helpAllyDie);
+    const hasHelp = currentSelections.some(s => s.option.helpAllyDie) || (v2Panel?.votes().helpers ?? 0) > 0;
     ownAdvantageRow.hidden = !hasHelp;
     const advantageDie = rollAdvantageDie(currentSelections, v2Panel?.votes().advantageDie);
     advButtons[0].textContent = hasHelp ? ownAdvantage.checked ? `Advantage (help + d${advantageDie})` : 'Advantage (help)'
@@ -3520,7 +3547,9 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       const v1Advantage = effectiveAdvantage(requestedAdvantage, selected());
       const actualAdvantage = v1Advantage === -1 && fold?.ignoreDisadvantage.length ? 0 : v1Advantage;
       const helpers = selected().filter(s => s.option.helpAllyDie);
-      const rolledAdvantage = helpers.length && actualAdvantage === 1 && !ownAdvantage.checked ? 0 : actualAdvantage;
+      // Task K1: the v2 helpers' dice, rolled in this roll beside the roller's own advantage die (the host keeps the highest).
+      const v2Helpers = fold?.helperDice ?? [];
+      const rolledAdvantage = (helpers.length || v2Helpers.length) && actualAdvantage === 1 && !ownAdvantage.checked ? 0 : actualAdvantage;
       const advantageDie = rollAdvantageDie(selected(), fold?.advantageDie);
       const disadvantageDie = rollDisadvantageDie(c, fold?.disadvantageDie);
       const hopeDie = selected().some(s => s.option.hopeDie === 20) || fold?.hopeD20 ? 20 : 12;
@@ -3586,6 +3615,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         ],
       };
       if (staged) addRollParts(request, staged.modifier.separate);
+      if (!weapon && v2Helpers.length) addHelperDice(c, request, v2Helpers, actualAdvantage === 1, staged?.modifier.merged ?? []);
       const paidOptions = selected();
       const hostOptions = paidOptions.filter(s => s.option.hostOwned);
       if (hostOptions.length) {

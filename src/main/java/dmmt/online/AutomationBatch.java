@@ -31,7 +31,7 @@ final class AutomationBatch {
     private static final Set<String> OPERATIONS = Set.of("spend", "change", "changeFear", "use", "consumeItem",
             "setState", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode",
             "clearMode", "report", "roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll",
-            "rollModifier", "rollOutcome", "dualityDice", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard", "moveCard");
+            "rollModifier", "rollOutcome", "dualityDice", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard", "moveCard", "helpAlly");
     /** Task I5: the effect lifetime that only sheet edit mode ends (it reverses the effect's {@code permanentGrants}). */
     static final String PERMANENT = "permanent";
     /** Task I5: the most slots one recorded permanent grant adds, and the most a track holds after it. */
@@ -62,12 +62,19 @@ final class AutomationBatch {
     record Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged,
                   List<String> reports, ObjectNode postedRoll, List<Message> messages, List<List<String>> postedReports,
                   List<int[]> inviterGains, List<ObjectNode> reposted, List<NewCountdown> countdowns, List<HostRoll> hostRolls,
-                  List<Borrowing> borrowings) {
+                  List<Borrowing> borrowings, List<Help> helps) {
         Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged, List<String> reports) {
             this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()), List.of(), List.of(),
-                    List.of(), List.of(), List.of());
+                    List.of(), List.of(), List.of(), List.of());
         }
     }
+
+    /**
+     * Task K1: the help a batch gives (the {@code helpAlly} operation of a help rule): the rule's source, the ally, the rule's own
+     * die and Spellcast restriction, and the Hope the rule's run spent before it. The caller gives the ally the help effect (the die
+     * raised by the helper's help declarations), the helper's Evasion and the Help an Ally announcement in the batch's transaction.
+     */
+    record Help(String source, String ally, int die, boolean spellcastOnly, int hopeSpent) { }
 
     /**
      * Task I5: a chat roll the host rolls and posts with the batch ({@code requestChatRoll {host: true}}): {@code count} dice of
@@ -299,12 +306,15 @@ final class AutomationBatch {
         List<NewCountdown> countdowns = new ArrayList<>();
         List<HostRoll> hostRolls = new ArrayList<>();
         List<Borrowing> borrowings = new ArrayList<>();
+        List<Help> helps = new ArrayList<>();
         int runIndex = 0;
+        int runStart = 0;
         int runEnd = runs.getFirst().operations();
         for (int i = 0; i < operations.size(); i++) {
             JsonNode op = operations.get(i);
             // Each run's posted-roll changes are authorized by its own source and rule, with its own step allowances.
             while (i >= runEnd) {
+                runStart = runEnd;
                 runEnd += runs.get(++runIndex).operations();
             }
             Run run = runs.get(runIndex);
@@ -521,6 +531,8 @@ final class AutomationBatch {
                     if (hostRolls.size() >= 20) reject(400, "A batch posts at most 20 host rolls.", actorId);
                     hostRolls.add(new HostRoll(source, rollLabel, count, sides, bonus, damage, consequence));
                 }
+                case "helpAlly" -> helps.add(help(op, operations, runStart, i, run, sheets, sourceMetadata, posted, sourceKey,
+                        rulesOfSource, claim != null, helps.isEmpty(), actorId));
                 case "report" -> {
                     closed(op, Set.of("type", "source", "text"), Set.of("type", "source", "text"));
                     sourceKey(op, sourceMetadata, actorId);
@@ -564,7 +576,52 @@ final class AutomationBatch {
         if (label.isBlank()) reject(400, "Workflow label cannot be blank.", actorId);
         return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll(), messages,
                 postedReports.stream().map(List::copyOf).toList(), inviterGains, List.copyOf(reposted), List.copyOf(countdowns),
-                List.copyOf(hostRolls), List.copyOf(borrowings));
+                List.copyOf(hostRolls), List.copyOf(borrowings), List.copyOf(helps));
+    }
+
+    /**
+     * Task K1: checks a {@code helpAlly} operation, which only a help rule's own step produces: its run's rule must be an action rule
+     * of the run's (host-resolved v2) source with a {@code helpAlly} step of the same die and Spellcast restriction, the ally must be
+     * another active character with a saved sheet (loaded into the batch), and a batch helps once. The Hope the run spent on its own
+     * Hope track before the step is the help's Hope cost (the announcement and the helper's Evasion read it).
+     */
+    private static Help help(JsonNode op, JsonNode operations, int runStart, int index, Run run, Map<String, ObjectNode> sheets,
+                             Map<String, SourceMeta> metadata, PostedRoll posted, String workflowSource,
+                             java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> rulesOfSource,
+                             boolean claim, boolean first, String actorId) {
+        if (claim) reject(400, "A claim cannot help an ally.", actorId);
+        closed(op, Set.of("type", "source", "die", "spellcastOnly", "ally"), Set.of("type", "source", "die", "ally"));
+        String source = sourceKey(op, metadata, actorId);
+        if (!source.equals(run.source())) reject(400, "A help must come from the source of its rule.", actorId);
+        int die = boundedInt(op.path("die"), "help die", 4, 100, actorId);
+        if (!HelpAllyRules.DICE.contains(die)) reject(400, "Choose a Help advantage die: d4, d6, d8, d10, d12, d20 or d100.", actorId);
+        if (op.has("spellcastOnly") && !(op.path("spellcastOnly").isBoolean() && op.path("spellcastOnly").booleanValue()))
+            reject(400, "A help's spellcastOnly must be true when present.", actorId);
+        boolean spellcastOnly = op.has("spellcastOnly");
+        String ally = text(op.path("ally"), "ally", 1, 200);
+        if (ally.equals(actorId)) reject(400, "Choose an active ally with a saved player character sheet.", actorId);
+        targetSheet(sheets, ally, actorId);
+        if (!first) reject(400, "A batch helps one ally at a time.", actorId);
+        dmmt.online.automation.SourceAutomation.V2 rules = posted != null ? posted.rulesOf(run.source(), workflowSource)
+                : rulesOfSource == null ? null : rulesOfSource.apply(run.source());
+        if (rulesOfSource != null || posted != null) {
+            boolean authorized = false;
+            if (rules != null) for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules("action")) {
+                if (!rule.id().equals(run.rule())) continue;
+                for (JsonNode step : rule.steps())
+                    if ("helpAlly".equals(step.path("type").asText()) && step.path("die").asInt() == die
+                            && step.path("spellcastOnly").asBoolean(false) == spellcastOnly) authorized = true;
+            }
+            if (!authorized) reject(403, "This rule cannot help an ally that way.", actorId);
+        }
+        int hope = 0;
+        for (int i = runStart; i < index; i++) {
+            JsonNode spend = operations.get(i);
+            JsonNode ref = spend.path("resource").path("resource");
+            if ("spend".equals(spend.path("type").asText()) && "hope".equals(ref.path("track").asText()) && actorId.equals(ref.path("actor").asText()))
+                hope += spend.path("amount").asInt();
+        }
+        return new Help(source, ally, die, spellcastOnly, hope);
     }
 
     /** Rejects a batch whose version this host does not support; checked before any other field. */

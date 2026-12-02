@@ -483,10 +483,10 @@ export function cryptoDie(sides: number): number {
 
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
   'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax',
-  'entityPool']);
+  'entityPool', 'helpDie', 'helpExperiences', 'helpEvasion']);
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
-  'disadvantageDie', 'replaceDie', 'extraDie']);
+  'disadvantageDie', 'replaceDie', 'extraDie', 'helperDie']);
 
 /** Runtime mirror of the validator's step-context rules, for defense against unvalidated input. */
 function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boolean): string | undefined {
@@ -517,6 +517,7 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   if (step.type === 'requestRoll' && trigger.type !== 'action') return 'requestRoll can only run in an action rule';
   if (step.type === 'summonEntities' && trigger.type !== 'action') return SUMMON_CONTEXT;
   if (step.type === 'borrowCard' && trigger.type !== 'action') return BORROW_CONTEXT;
+  if (step.type === 'helpAlly' && trigger.type !== 'action') return 'helpAlly requires an action rule';
   if (step.type === 'outgoingDamage' && roll !== 'before') return 'outgoingDamage requires a before-roll trigger';
   if (step.type === 'experienceCost' && roll !== 'before') return 'Experience cost replacement requires a before-roll trigger';
   if (step.type === 'rollOutcome' && roll !== 'after') return 'rollOutcome requires an after-roll trigger';
@@ -976,6 +977,11 @@ class Execution {
       case 'startCountdown': return this.startCountdown(frame, step, path);
       case 'borrowCard': return this.borrowCard(frame, step, path);
       case 'moveCard': return this.moveCard(frame, step, path);
+      // Task K1: the help the host gives an ally; the sheet's Help an Ally dialog names the ally in the commit (`ally`).
+      case 'helpAlly':
+        if (frame.depth !== 1) this.fail(frame, path, 'context', 'helpAlly must be directly in an action rule');
+        this.emit({ type: 'helpAlly', source: frame.source.key, die: step.die, ...step.spellcastOnly && { spellcastOnly: true } });
+        return undefined;
       default: return this.declarative(frame, step, path);
     }
   }
@@ -1083,7 +1089,7 @@ class Execution {
         ...step.stress !== undefined && { stress: step.stress } }); break;
       case 'reloading': this.emit({ ...structuredClone(step) as unknown as Operation, source, dice: dice(step.dice, `${path}/dice`) }); break;
       case 'weaponRestriction': case 'attach': case 'restConfig': case 'deathMove': case 'tokenLight': case 'tokenMovement': case 'counterMax':
-      case 'entityPool':
+      case 'entityPool': case 'helpDie': case 'helpExperiences': case 'helpEvasion':
         this.emit({ ...structuredClone(step) as unknown as Operation, source }); break;
       default: this.fail(frame, path, 'unsupported', `Unsupported step type "${(step as { type: unknown }).type}"`);
     }

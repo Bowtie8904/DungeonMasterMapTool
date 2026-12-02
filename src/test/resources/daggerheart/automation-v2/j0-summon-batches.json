@@ -614,34 +614,75 @@
           "type": "subclass",
           "text": "You can command an Archangel to do one of the following:\n- Fly you or an ally within Very Close range to a location within Far range.\n- Help an Ally within Close range without spending Hope.\nThe Archangel then disappears.",
           "automation": {
-            "actions": [
+            "rules": [
               {
-                "id": "fly",
-                "label": "Fly with Archangel",
-                "cost": {
-                  "summoner-circle-3": 1
+                "id": "pool-bindings",
+                "trigger": {
+                  "type": "passive"
                 },
-                "report": {
-                  "text": "Fly yourself or an ally within Very Close range to a location within Far range; move the recipient manually."
-                }
+                "steps": [
+                  {
+                    "type": "bindPool",
+                    "id": "summoner-circle-3",
+                    "pool": "summoner-circle-3",
+                    "access": "write"
+                  }
+                ]
               },
               {
-                "id": "help",
+                "id": "action-fly",
+                "label": "Fly with Archangel",
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
+                },
+                "steps": [
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "resource": "summoner-circle-3"
+                    },
+                    "amount": 1
+                  },
+                  {
+                    "type": "let",
+                    "as": "reportAmount",
+                    "value": 0
+                  },
+                  {
+                    "type": "report",
+                    "text": "Fly yourself or an ally within Very Close range to a location within Far range; move the recipient manually.",
+                    "values": {
+                      "amount": {
+                        "expr": "max(0, results.reportAmount)"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "action-help",
                 "label": "Help an Ally",
-                "cost": {
-                  "summoner-circle-3": 1
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
                 },
-                "helpAlly": {
-                  "die": 6,
-                  "description": "Command an Archangel to help an ally within Close range; the Archangel disappears."
-                },
-                "sendRoll": {
-                  "dice": "1d6",
-                  "label": "Heavenly Aid"
-                },
-                "report": {
-                  "text": "Help an Ally within Close range without spending Hope; the ally uses this advantage die."
-                }
+                "steps": [
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "resource": "summoner-circle-3"
+                    },
+                    "amount": 1
+                  },
+                  {
+                    "type": "helpAlly",
+                    "die": 6
+                  }
+                ],
+                "description": "Command an Archangel to help an ally within Close range; the Archangel disappears."
               }
             ]
           },
@@ -1580,34 +1621,75 @@
           "type": "subclass",
           "text": "You can command an Archangel to do one of the following:\n- Fly you or an ally within Very Close range to a location within Far range.\n- Help an Ally within Close range without spending Hope.\nThe Archangel then disappears.",
           "automation": {
-            "actions": [
+            "rules": [
               {
-                "id": "fly",
-                "label": "Fly with Archangel",
-                "cost": {
-                  "summoner-circle-3": 1
+                "id": "pool-bindings",
+                "trigger": {
+                  "type": "passive"
                 },
-                "report": {
-                  "text": "Fly yourself or an ally within Very Close range to a location within Far range; move the recipient manually."
-                }
+                "steps": [
+                  {
+                    "type": "bindPool",
+                    "id": "summoner-circle-3",
+                    "pool": "summoner-circle-3",
+                    "access": "write"
+                  }
+                ]
               },
               {
-                "id": "help",
+                "id": "action-fly",
+                "label": "Fly with Archangel",
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
+                },
+                "steps": [
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "resource": "summoner-circle-3"
+                    },
+                    "amount": 1
+                  },
+                  {
+                    "type": "let",
+                    "as": "reportAmount",
+                    "value": 0
+                  },
+                  {
+                    "type": "report",
+                    "text": "Fly yourself or an ally within Very Close range to a location within Far range; move the recipient manually.",
+                    "values": {
+                      "amount": {
+                        "expr": "max(0, results.reportAmount)"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "action-help",
                 "label": "Help an Ally",
-                "cost": {
-                  "summoner-circle-3": 1
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
                 },
-                "helpAlly": {
-                  "die": 6,
-                  "description": "Command an Archangel to help an ally within Close range; the Archangel disappears."
-                },
-                "sendRoll": {
-                  "dice": "1d6",
-                  "label": "Heavenly Aid"
-                },
-                "report": {
-                  "text": "Help an Ally within Close range without spending Hope; the ally uses this advantage die."
-                }
+                "steps": [
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "resource": "summoner-circle-3"
+                    },
+                    "amount": 1
+                  },
+                  {
+                    "type": "helpAlly",
+                    "die": 6
+                  }
+                ],
+                "description": "Command an Archangel to help an ally within Close range; the Archangel disappears."
               }
             ]
           },

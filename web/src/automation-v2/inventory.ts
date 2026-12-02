@@ -74,6 +74,9 @@ const MOVE_CARD = 'step:moveCard';
 const k2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'K' });
 /** Marks a converting field delivered by backlog task K (the Splendor workflow, subtask K3). */
 const k3 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'K' });
+/** Marks a converting field delivered by backlog task K (Help an Ally, subtask K1). */
+const k1 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'K' });
+const HELP = 'step:helpAlly + step:helpDie + step:helpExperiences + step:helpEvasion + step:dualityDice';
 /** Marks a converting field delivered by backlog task L (the mitigation framework, subtask L1). */
 const l1 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'L' });
 /** Marks a converting field delivered by backlog task L (stored rolls and effect-coupled mitigation, subtask L2a). */
@@ -98,7 +101,6 @@ const j2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'J' });
 const COMPANION_STEP = 'step:companion';
 const COMPANION_NOTE = 'Delivered by J2 with a declaration (no registered handler): the source\'s companion step, which companion.ts and the host\'s CompanionDeclarations read where they read v1 automation.companion (creation, level-up training, the companion weapon and page, sheet sources of trained options, stat folds).';
 const LINKED = 'handler:linked-grant';
-const HOST_ROLL = 'handler:host-roll-modifier';
 const PARTY = 'handler:party-grant';
 const REACTIVE = 'handler:reactive-armor';
 const MULTI_DICE = 'step:outgoingDamage + step:repostRoll + expr:optionTag';
@@ -139,7 +141,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'Modifier.weapon': p(true, 'rule.condition + expr:equipped', 'A2'),
 
   // ---- EffectDef ------------------------------------------------------------------------------------------------
-  'EffectDef.helpAlly': h(false, HOST_ROLL, 'K', 'Host-owned roll modification for an ally (Help Ally).'),
+  'EffectDef.helpAlly': k1(p(true, 'step:dualityDice + step:removeEffect', 'K', 'Delivered by K1 (convertV1HelpEffect; the host builds the same v2 instance, HelpAllyRules.v2Effect). Host-written on the ally\'s help effect, never authored (an authored effect rejects). The v2 help effect carries one optional before-roll rule, on by default, on the next action roll (Spellcast action roll for spellcastOnly; never a reaction or damage roll): dualityDice helperDie (the roll counts as advantage, the helper die is rolled beside the roller\'s own advantage die when the roller also has advantage, only the highest advantage die counts) and removeEffect of itself, committed with the roll\'s options after the send. The roll is sent first through the ordinary roll path (no host round trip before it, user decision); the host pools the dice the roll names (RollRequest.advantagePool, HelpAllyRules.refreshPool) instead of rolling the help die in a transactional roll. A stored v1 help effect stays on v1\'s transactional path until it is used or migrated.')),
   'EffectDef.disadvantageDie': p(true, 'effect.automation + step:dualityDice', 'A2'),
   'EffectDef.dmManaged': k(p(true, 'expr:hasEffect + step:removeEffect + step:applyEffect', 'K', 'Delivered by K6 (convertV1DmEffect; the host builds the same v2 instance, DmCustomEffects.create). Host-stamped instance data, never authored: it stays on the stored v2 instance as its protection marker, which the runtime reads as a protected effect (never replaced or removed by a rule, ignored by hasEffect(key, false)), the host batch refuses to remove or replace (403), and the host refuses a saved sheet that adds, changes or drops it (DmEffectProtection), as v1. An effect a source applies cannot carry it (v1 refuses that save), so the converter rejects it there. A DM effect with damage mitigation (L) or penalty dice (no subtracted rollModifier dice) stays a v1 instance.')),
   'EffectDef.dmUsesRemaining': k(p(true, 'step:state + effect.while', 'K', 'Delivered by K6: the effect\'s number state dmUses (initial the remaining uses) and while: state.dmUses > 0. Each option (one per roll: the options share the effect\'s selection group) and action of the effect requires and spends a use (setState), as v1\'s host consumed one; the host\'s effect lifecycle, which now runs a DM-managed effect\'s own while, removes it with its last use (the browser lifecycle leaves it to the host, since a player save cannot remove it).')),
@@ -228,7 +230,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'Step.effect': kid(p(true, 'step:applyEffect', 'A2'), 'EffectDef'),
 
   // ---- ActionDef ------------------------------------------------------------------------------------------------
-  'ActionDef.helpAlly': h(false, HOST_ROLL, 'K'),
+  'ActionDef.helpAlly': k1(p(true, HELP, 'K', 'Delivered by K1. An action rule with the cost, uses and availability checks and a final helpAlly {die, spellcastOnly?} step (v1 die default 6); helpAlly.description becomes the rule description. The sheet runs it only from the core Help an Ally dialog (its button opens the dialog with it selected, as v1): the dialog picks the ally and the commit names it (helpAlly.ally); the host batch gives the ally the help effect with the die raised by the helper\'s helpDie declarations, adds the helper\'s Experiences (helpExperiences) and Evasion (helpEvasion), and posts v1\'s Help an Ally announcement instead of an action report. v1 opens the dialog and returns before sendRoll, report and steps, and its host reads only cost, uses and usesSource, so those fields are documented no-ops (a test proves v1 ignored them). The core standard help (1 Hope) stays a host request.')),
   'ActionDef.texts': p(true, 'rule.texts', 'A2'),
   'ActionDef.requiresResource': d2(p(true, 'rule.condition + expr:resource', 'A2', `Sheet action: disabled with "Requires <resource label>". Roll option and trigger: v1 filters the row out, so it stays a condition. Where v1 only checks this in actionBlocker the row is shown disabled with its message, so the converter emits a leading \`require\` step (in actionBlocker order, before uses and costs); where v1 filters the row out it stays a rule condition and the row is hidden. Delivered by D2-a.`)),
   'ActionDef.resourceEmpty': d2(p(true, 'rule.condition + expr:resource', 'A2', `Sheet action: disabled with "Only while <resource label> is empty". Roll option and trigger: v1 filters the row out, so it stays a condition. Where v1 only checks this in actionBlocker the row is shown disabled with its message, so the converter emits a leading \`require\` step (in actionBlocker order, before uses and costs); where v1 filters the row out it stays a rule condition and the row is hidden. Delivered by D2-a.`)),
@@ -333,7 +335,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ResourceDef.resetOn': p(true, 'resource.reset', 'A2'),
 
   // ---- RollOption (extends ActionDef) ---------------------------------------------------------------------------
-  'RollOption.helpAllyDie': h(false, HOST_ROLL, 'K'),
+  'RollOption.helpAllyDie': k1(p(true, 'step:dualityDice', 'K', 'Delivered by K1 with EffectDef.helpAlly: host-written on the help effect\'s options (with hostOwned, advantage and the helper\'s Experience options), converted with the whole host-built instance (convertV1HelpEffect).')),
   'RollOption.dieSizes': d2(p(true, 'step:choose + step:rollModifier', 'A2', 'Inline selection replaces the final dice after quantity and conditional dice, including the first-size row fallback. Same-source passive stat modifiers reject; active v2 passive stat modifiers on other sources block the roll until sheet totals include them.')),
   'RollOption.expendOn': g2(p(true, 'trigger:roll + step:forEach + step:branch + step:change', 'G2', 'Delivered by G2e. v1\'s host empties an item option\'s requiresResource pool when a die of the option\'s own breakdown entry shows the face, with a line on the roll card. v2: the roll owner tags the option\'s contribution with its option: tag (RollDie.option); an automatic, repeatable after-roll rule <rule>-expend finds the option\'s dice (die.option == optionTag(id)) and sets the pool to 0, with v1\'s line as its report. Inert in v1, and a no-op here, outside an item\'s top-level rollOptions or without requiresResource. Accepted difference: the line is an ACTION USED report after the roll, not a line on the roll card.')),
   'RollOption.deathrun': h1(p(true, MULTI_DICE, 'H', 'Only the single damage option (weapon "any") of a deathrun effect; see EffectDef.deathrun. Elsewhere it is rejected.')),
@@ -438,9 +440,9 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   // ---- Automation -----------------------------------------------------------------------------------------------
   'Automation.tokenLight': g3(p(true, 'step:tokenLight', 'G3', 'Passive tokenLight {preset: "torch"} step; the host lights the actor tokens while the weapon is equipped (ActorEquipmentLights).')),
   'Automation.tokenLightSettings': g3(p(true, 'step:tokenLight', 'G3', 'The settings are fields of the same tokenLight step (rangeTiles, color, brightness, flicker, flickerSpeed, castsShadows, revealMode).')),
-  'Automation.helpAllyEvasion': h(false, HOST_ROLL, 'K'),
-  'Automation.helpAllyExperience': h(false, HOST_ROLL, 'K'),
-  'Automation.helpAllyDie': h(false, HOST_ROLL, 'K'),
+  'Automation.helpAllyEvasion': k1(p(true, 'step:helpEvasion', 'K', 'Delivered by K1. A host-read marker helpEvasion {amount, counter: "source"} on armor (v1 reads it only on the active armor), which must have uses {max: 1, per: scene}. The first help with a Hope cost the character gives while the counter has a use left spends that use and gives both characters +amount Evasion until the end of the scene (v2 effects named Helper). The armor\'s own help action defers its source use (use deferred), which the host spends when it gives the Evasion, as v1 marks the armor use then.')),
+  'Automation.helpAllyExperience': k1(p(true, 'step:helpExperiences', 'K', 'Delivered by K1. A host-read marker helpExperiences on a domain card (v1 reads it on loadout cards only): help the character gives also offers the ally each of the helper\'s Experiences for 1 Hope. Difference from v1: the Experiences are an inline choice on the help option row instead of separate exclusive rows, and the chosen one is labelled like the help option in the breakdown.')),
+  'Automation.helpAllyDie': k1(p(true, 'step:helpDie + rule.condition', 'K', 'Delivered by K1. A passive helpDie {die} whose rule condition is actor.tracks.hp.marked >= markedHp; help the character gives uses the largest die of its active sources\' declarations and the help action\'s own (the host and the Help an Ally dialog read both v1 and v2 sources).')),
   'Automation.texts': p(true, 'automation.texts', 'A2'),
   'Automation.attach': kid(p(true, 'step:attach', 'A2'), 'AttachmentDef'),
   'Automation.hideSpellcast': d2(p(true, 'automation.presentation.hideProseControls', 'A2')),

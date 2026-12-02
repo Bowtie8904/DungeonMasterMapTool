@@ -328,7 +328,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "companion", "companionTraining", "companionIntercept", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "companion", "companionTraining", "companionIntercept", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "helpAlly", "helpDie", "helpExperiences", "helpEvasion"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -380,6 +380,10 @@
         { "if": { "properties": { "type": { "const": "startCountdown" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/startCountdownStep" } },
         { "if": { "properties": { "type": { "const": "borrowCard" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/borrowCardStep" } },
         { "if": { "properties": { "type": { "const": "moveCard" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/moveCardStep" } },
+        { "if": { "properties": { "type": { "const": "helpAlly" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpAllyStep" } },
+        { "if": { "properties": { "type": { "const": "helpDie" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpDieStep" } },
+        { "if": { "properties": { "type": { "const": "helpExperiences" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpExperiencesStep" } },
+        { "if": { "properties": { "type": { "const": "helpEvasion" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpEvasionStep" } },
         { "if": { "properties": { "type": { "const": "spend" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/spendStep" } },
         { "if": { "properties": { "type": { "const": "change" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/changeStep" } },
         { "if": { "properties": { "type": { "const": "use" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/useStep" } },
@@ -541,7 +545,7 @@
       "type": "object", "required": ["type", "operation"], "additionalProperties": false,
       "properties": {
         "type": { "const": "dualityDice" },
-        "operation": { "enum": ["advantage", "disadvantage", "ignoreDisadvantage", "advantageDie", "disadvantageDie", "replaceDie", "extraDie", "bonus", "swap", "reroll", "repeat"] },
+        "operation": { "enum": ["advantage", "disadvantage", "ignoreDisadvantage", "advantageDie", "disadvantageDie", "replaceDie", "extraDie", "bonus", "swap", "reroll", "repeat", "helperDie"] },
         "die": { "enum": ["hope", "fear", "duality"] }, "size": { "type": "integer", "minimum": 2, "maximum": 1000 },
         "value": { "$ref": "#/$defs/number" }, "withAdvantage": { "type": "boolean" }, "withDisadvantage": { "type": "boolean" }
       }
@@ -689,6 +693,23 @@
     "counterStep": {
       "type": "object", "required": ["type", "id", "max", "per"], "additionalProperties": false,
       "properties": { "type": { "const": "counter" }, "id": { "$ref": "#/$defs/id" }, "max": { "$ref": "#/$defs/positiveInteger" }, "per": { "enum": ["rest", "shortRest", "longRest", "scene", "session"] } }
+    },
+    "helpDie": { "enum": [4, 6, 8, 10, 12, 20, 100] },
+    "helpAllyStep": {
+      "type": "object", "required": ["type", "die"], "additionalProperties": false,
+      "properties": { "type": { "const": "helpAlly" }, "die": { "$ref": "#/$defs/helpDie" }, "spellcastOnly": { "const": true } }
+    },
+    "helpDieStep": {
+      "type": "object", "required": ["type", "die"], "additionalProperties": false,
+      "properties": { "type": { "const": "helpDie" }, "die": { "$ref": "#/$defs/helpDie" } }
+    },
+    "helpExperiencesStep": {
+      "type": "object", "required": ["type"], "additionalProperties": false,
+      "properties": { "type": { "const": "helpExperiences" } }
+    },
+    "helpEvasionStep": {
+      "type": "object", "required": ["type", "amount", "counter"], "additionalProperties": false,
+      "properties": { "type": { "const": "helpEvasion" }, "amount": { "type": "integer", "minimum": 1, "maximum": 100 }, "counter": { "$ref": "#/$defs/id" } }
     },
     "counterMaxStep": {
       "type": "object", "required": ["type", "source", "counter", "max"], "additionalProperties": false,

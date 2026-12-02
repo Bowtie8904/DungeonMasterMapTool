@@ -1,0 +1,360 @@
+{
+  "description": "Task K1: v1 help effects (HelpAllyRules.effect) and the v2 help effects the host now builds (HelpAllyRules.v2Effect, helpAllyEffect), checked by k1-help-ally.test.ts and K1HelpAllyTest.",
+  "cases": [
+    {
+      "name": "standard help",
+      "grant": {
+        "id": "help-1",
+        "helper": {
+          "id": "helper",
+          "name": "Helper"
+        },
+        "die": 6
+      },
+      "v1": {
+        "id": "help-1",
+        "name": "Help from Helper",
+        "kind": "buff",
+        "until": "manual",
+        "source": "Help an Ally",
+        "sourceActorId": "helper",
+        "text": "d6 advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.",
+        "helpAlly": {
+          "die": 6
+        },
+        "rollOptions": [
+          {
+            "id": "help",
+            "label": "Help an Ally",
+            "roll": "action",
+            "advantage": "advantage",
+            "helpAllyDie": 6,
+            "defaultOn": true,
+            "hostOwned": true,
+            "description": "Fixed d6 helper die; only the highest advantage result is added. Consumed by this action.",
+            "excludeRolls": [
+              "reaction",
+              "damage"
+            ]
+          }
+        ]
+      },
+      "v2": {
+        "id": "help-1",
+        "key": "help-1",
+        "name": "Help from Helper",
+        "kind": "buff",
+        "stacking": "stack",
+        "until": "manual",
+        "source": "Help an Ally",
+        "sourceActorId": "helper",
+        "params": {},
+        "text": "d6 advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.",
+        "automation": {
+          "rules": [
+            {
+              "id": "help",
+              "label": "Help an Ally",
+              "description": "Fixed d6 helper die, determined by the helper's features; only the highest advantage result is added. Consumed by this action.",
+              "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "action",
+                "activation": "optional",
+                "defaultOn": true
+              },
+              "condition": {
+                "expr": "!contains(event.roll.tags, \"reaction\") && !contains(event.roll.tags, \"damage\")"
+              },
+              "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "help"
+              },
+              "steps": [
+                {
+                  "type": "dualityDice",
+                  "operation": "helperDie",
+                  "size": 6
+                },
+                {
+                  "type": "removeEffect",
+                  "key": "help-1"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Enchanted Aid",
+      "grant": {
+        "id": "help-2",
+        "helper": {
+          "id": "sorcerer",
+          "name": "Sorcerer"
+        },
+        "die": 8,
+        "spellcastOnly": true
+      },
+      "v1": {
+        "id": "help-2",
+        "name": "Help from Sorcerer",
+        "kind": "buff",
+        "until": "manual",
+        "source": "Help an Ally",
+        "sourceActorId": "sorcerer",
+        "text": "d8 advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.",
+        "helpAlly": {
+          "die": 8,
+          "spellcastOnly": true
+        },
+        "rollOptions": [
+          {
+            "id": "help",
+            "label": "Help an Ally",
+            "roll": "spellcast",
+            "advantage": "advantage",
+            "helpAllyDie": 8,
+            "defaultOn": true,
+            "hostOwned": true,
+            "description": "Fixed d8 helper die; only the highest advantage result is added. Consumed by this action.",
+            "excludeRolls": [
+              "reaction",
+              "damage"
+            ]
+          }
+        ]
+      },
+      "v2": {
+        "id": "help-2",
+        "key": "help-2",
+        "name": "Help from Sorcerer",
+        "kind": "buff",
+        "stacking": "stack",
+        "until": "manual",
+        "source": "Help an Ally",
+        "sourceActorId": "sorcerer",
+        "params": {},
+        "text": "d8 advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.",
+        "automation": {
+          "rules": [
+            {
+              "id": "help",
+              "label": "Help an Ally",
+              "description": "Fixed d8 helper die, determined by the helper's features; only the highest advantage result is added. Consumed by this action.",
+              "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "spellcast",
+                "activation": "optional",
+                "defaultOn": true
+              },
+              "condition": {
+                "expr": "!contains(event.roll.tags, \"reaction\") && !contains(event.roll.tags, \"damage\")"
+              },
+              "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "help"
+              },
+              "steps": [
+                {
+                  "type": "dualityDice",
+                  "operation": "helperDie",
+                  "size": 8
+                },
+                {
+                  "type": "removeEffect",
+                  "key": "help-2"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Tactician help",
+      "grant": {
+        "id": "help-3",
+        "helper": {
+          "id": "tactician",
+          "name": "Tactician"
+        },
+        "die": 10,
+        "experiences": [
+          {
+            "name": "Teamwork",
+            "mod": 2
+          },
+          {
+            "name": "Cautious",
+            "mod": -1
+          }
+        ]
+      },
+      "v1": {
+        "id": "help-3",
+        "name": "Help from Tactician",
+        "kind": "buff",
+        "until": "manual",
+        "source": "Help an Ally",
+        "sourceActorId": "tactician",
+        "text": "d10 advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.",
+        "helpAlly": {
+          "die": 10
+        },
+        "rollOptions": [
+          {
+            "id": "help",
+            "label": "Help an Ally",
+            "roll": "action",
+            "advantage": "advantage",
+            "helpAllyDie": 10,
+            "defaultOn": true,
+            "hostOwned": true,
+            "description": "Fixed d10 helper die; only the highest advantage result is added. Consumed by this action.",
+            "excludeRolls": [
+              "reaction",
+              "damage"
+            ]
+          },
+          {
+            "id": "experience-0",
+            "label": "Tactician: Teamwork",
+            "roll": "action",
+            "value": 2,
+            "hostOwned": true,
+            "exclusive": "tactician-experience",
+            "cost": {
+              "hope": 1
+            },
+            "excludeRolls": [
+              "reaction",
+              "damage"
+            ]
+          },
+          {
+            "id": "experience-1",
+            "label": "Tactician: Cautious",
+            "roll": "action",
+            "value": -1,
+            "hostOwned": true,
+            "exclusive": "tactician-experience",
+            "cost": {
+              "hope": 1
+            },
+            "excludeRolls": [
+              "reaction",
+              "damage"
+            ]
+          }
+        ]
+      },
+      "v2": {
+        "id": "help-3",
+        "key": "help-3",
+        "name": "Help from Tactician",
+        "kind": "buff",
+        "stacking": "stack",
+        "until": "manual",
+        "source": "Help an Ally",
+        "sourceActorId": "tactician",
+        "params": {},
+        "text": "d10 advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.",
+        "automation": {
+          "rules": [
+            {
+              "id": "help",
+              "label": "Help an Ally",
+              "description": "Fixed d10 helper die, determined by the helper's features; only the highest advantage result is added. Consumed by this action.",
+              "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "action",
+                "activation": "optional",
+                "defaultOn": true
+              },
+              "condition": {
+                "expr": "!contains(event.roll.tags, \"reaction\") && !contains(event.roll.tags, \"damage\")"
+              },
+              "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "help"
+              },
+              "steps": [
+                {
+                  "type": "choose",
+                  "prompt": "Helper Experience",
+                  "min": 1,
+                  "max": 1,
+                  "as": "experience",
+                  "options": [
+                    {
+                      "id": "none",
+                      "label": "No Experience"
+                    },
+                    {
+                      "id": "experience-0",
+                      "label": "Tactician: Teamwork (+2)"
+                    },
+                    {
+                      "id": "experience-1",
+                      "label": "Tactician: Cautious (-1)"
+                    }
+                  ],
+                  "inline": {
+                    "default": "none",
+                    "ariaLabel": "Helper Experience"
+                  }
+                },
+                {
+                  "type": "dualityDice",
+                  "operation": "helperDie",
+                  "size": 10
+                },
+                {
+                  "type": "spend",
+                  "resource": {
+                    "track": "hope"
+                  },
+                  "amount": {
+                    "expr": "contains(results.experience, \"none\") ? 0 : 1"
+                  }
+                },
+                {
+                  "type": "branch",
+                  "condition": {
+                    "expr": "contains(results.experience, \"experience-0\")"
+                  },
+                  "then": [
+                    {
+                      "type": "rollModifier",
+                      "value": 2
+                    }
+                  ]
+                },
+                {
+                  "type": "branch",
+                  "condition": {
+                    "expr": "contains(results.experience, \"experience-1\")"
+                  },
+                  "then": [
+                    {
+                      "type": "rollModifier",
+                      "value": -1
+                    }
+                  ]
+                },
+                {
+                  "type": "removeEffect",
+                  "key": "help-3"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

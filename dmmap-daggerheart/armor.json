@@ -2765,40 +2765,66 @@
     "text": "The first time you spend Hope to help an ally in a scene, you and the ally gain +1 Evasion until the end of that scene."
    },
    "automation": {
-    "helpAllyEvasion": 1,
-    "uses": {
-     "max": 1,
-     "per": "scene"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "help-evasion",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "helpEvasion",
+        "amount": 1,
+        "counter": "source"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Helper: spent Hope to help an ally",
-      "helpAlly": {"die": 6},
-      "cost": {"hope": 1},
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source",
+        "deferred": true
+       },
+       {
+        "type": "helpAlly",
+        "die": 6
+       }
+      ],
       "texts": {
        "button": "Helper: spent Hope to help an ally",
        "chatButton": "Helper: spent Hope to help an ally",
        "roll": "Helper: spent Hope to help an ally",
        "reportTitle": "{source} - Helper: spent Hope to help an ally"
-      },
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Helper",
-         "kind": "buff",
-         "until": "scene",
-         "text": "+1 Evasion until the end of the scene; the helped ally also gains +1 Evasion.",
-         "modifiers": [
-          {
-           "stat": "evasion",
-           "value": 1
-          }
-         ]
-        }
-       }
-      ]
+      }
      }
     ]
    }
