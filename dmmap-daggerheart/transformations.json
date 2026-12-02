@@ -84,43 +84,78 @@
      "name": "Ephemeral",
      "text": "Your body wavers in and out of being corporeal. You are resistant to physical damage, take double magic damage, and can **mark 2 Stress** to momentarily pass through a solid object.",
      "automation": {
-      "mitigation": [
+      "rules": [
        {
-        "id": "physical-resistance",
-        "label": "Ephemeral physical resistance",
-        "passive": true,
-        "when": {
-         "type": "physical"
+        "id": "action-pass-through",
+        "label": "Pass through a solid object",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
         },
-        "halve": true,
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 2
+         }
+        ],
+        "texts": {
+         "button": "Pass through a solid object",
+         "chatButton": "Pass through a solid object",
+         "roll": "Pass through a solid object"
+        }
+       },
+       {
+        "id": "mitigation-physical-resistance",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "automatic"
+        },
+        "label": "Ephemeral physical resistance",
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "event.damage.type == \"physical\""
+          },
+          "unavailable": "Physical damage only"
+         },
+         {
+          "type": "adjustDamage",
+          "operation": "halve"
+         }
+        ],
         "texts": {
          "option": "Resist physical damage"
         }
        },
        {
-        "id": "magic-vulnerability",
-        "label": "Ephemeral double magic damage",
-        "passive": true,
-        "when": {
-         "type": "magic"
+        "id": "mitigation-magic-vulnerability",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "automatic"
         },
-        "double": true,
+        "label": "Ephemeral double magic damage",
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "event.damage.type == \"magic\""
+          },
+          "unavailable": "Magic damage only"
+         },
+         {
+          "type": "adjustDamage",
+          "operation": "double"
+         }
+        ],
         "texts": {
          "option": "Take double magic damage"
-        }
-       }
-      ],
-      "actions": [
-       {
-        "id": "pass-through",
-        "label": "Pass through a solid object",
-        "texts": {
-         "button": "Pass through a solid object",
-         "chatButton": "Pass through a solid object",
-         "roll": "Pass through a solid object"
-        },
-        "cost": {
-         "stress": 2
         }
        }
       ]

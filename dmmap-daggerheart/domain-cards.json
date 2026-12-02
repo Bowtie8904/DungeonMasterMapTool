@@ -1904,20 +1904,47 @@
      "name": "Arcane Deflection",
      "text": "Once per long rest, **spend a Hope** to negate the damage of an attack targeting you or an ally within Very Close range.",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "mitigation": [
+      "rules": [
        {
-        "id": "deflect",
-        "label": "Arcane Deflection: negate attack damage",
-        "description": "Once per long rest; an ally must be within Very Close range.",
-        "uses": "source",
-        "cost": {
-         "hope": 1
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
         },
-        "negate": true,
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "mitigation-deflect",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
+        },
+        "label": "Arcane Deflection: negate attack damage",
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "adjustDamage",
+          "operation": "negate"
+         }
+        ],
+        "description": "Once per long rest; an ally must be within Very Close range.",
         "texts": {
          "option": "Negate an attack's damage to you or a nearby ally"
         }
@@ -1933,38 +1960,72 @@
      "name": "Wall of Flame",
      "text": "Make a **Spellcast Roll (15)**. On a success, create a temporary wall of magical flame between two points within Far range. All creatures in its path must choose a side to be on, and anything that subsequently passes through the wall takes **4d10+3** magic damage.",
      "automation": {
-      "spellcastDifficulty": 15,
-      "actions": [
+      "rules": [
        {
-        "id": "damage",
+        "id": "action-damage",
         "label": "Creature passes through wall: damage",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestDamage",
+          "dice": {
+           "count": 4,
+           "sides": 10,
+           "bonus": 3
+          },
+          "fixed": true,
+          "damageType": "magic"
+         }
+        ],
         "texts": {
          "button": "Creature passes through wall: damage",
          "chatButton": "Creature passes through wall: damage",
          "roll": "Creature passes through wall: damage",
          "reportTitle": "{source} - Creature passes through wall: damage"
         },
-        "damage": {
-         "dice": "4d10+3",
-         "fixed": true,
-         "type": "magic"
+        "presentation": {
+         "noReport": true
+        }
+       },
+       {
+        "id": "trigger-damage",
+        "label": "Successful Wall of Flame: passage damage",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "source:card:Wall of Flame",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "requestChatRoll",
+          "label": "Successful Wall of Flame: passage damage",
+          "count": 4,
+          "sides": 10,
+          "bonus": 3,
+          "damage": "magic",
+          "consequence": "magic damage. Use for a creature subsequently passing through the wall, not for casting it.",
+          "action": "damage"
+         }
+        ],
+        "description": "Use for a creature subsequently passing through the wall, not for casting it.",
+        "presentation": {
+         "noReport": true
+        },
+        "condition": {
+         "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
         }
        }
       ],
-      "conditionalRollTriggers": [
-       {
-        "id": "damage",
-        "label": "Successful Wall of Flame: passage damage",
-        "on": "card:Wall of Flame",
-        "successIfKnown": true,
-        "damage": {
-         "dice": "4d10+3",
-         "fixed": true,
-         "type": "magic"
-        },
-        "description": "Use for a creature subsequently passing through the wall, not for casting it."
-       }
-      ]
+      "presentation": {
+       "spellcastDifficulty": 15
+      }
      }
     }
    ]
@@ -2903,31 +2964,56 @@
    "recall": 1,
    "text": "When you mark an Armor Slot to reduce incoming damage, you can **mark a Stress** to mark an additional Armor Slot.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Brace",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Brace",
        "chatButton": "Brace",
        "roll": "Brace"
-      },
-      "cost": {
-       "stress": 1
       }
-     }
-    ],
-    "mitigation": [
+     },
      {
-      "id": "brace",
+      "id": "mitigation-brace",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Brace",
-      "when": {
-       "armor": true
-      },
-      "armorSlots": 1,
-      "cost": {
-       "stress": 1
-      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "armorSlots",
+        "amount": 1
+       }
+      ],
       "texts": {
        "option": "Mark an additional Armor Slot"
       }
@@ -4239,18 +4325,39 @@
    "recall": 1,
    "text": "When you would mark your last Hit Point, **spend a Hope** to **mark a Stress** instead.",
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "adamance",
+      "id": "mitigation-adamance",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Crimson Adamance",
-      "when": {
-       "lastHp": true
-      },
-      "replaceHp": true,
-      "cost": {
-       "hope": 1,
-       "stress": 1
-      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "lastHp"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "replaceHp"
+       }
+      ],
       "texts": {
        "option": "Mark a Stress instead of your last Hit Point"
       }
@@ -6953,34 +7060,60 @@
    "recall": 1,
    "text": "When you take Severe damage, you can **mark a Stress** to reduce the severity by one threshold.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Get Back Up",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Get Back Up",
        "chatButton": "Get Back Up",
        "roll": "Get Back Up"
-      },
-      "cost": {
-       "stress": 1
       }
-     }
-    ],
-    "mitigation": [
+     },
      {
-      "id": "get-back-up",
+      "id": "mitigation-get-back-up",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Get Back Up",
-      "when": {
-       "severity": [
-        "severe",
-        "massive"
-       ]
-      },
-      "severity": 1,
-      "cost": {
-       "stress": 1
-      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "severity",
+        "severity": [
+         "severe",
+         "massive"
+        ]
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "severity",
+        "amount": 1
+       }
+      ],
       "texts": {
        "option": "Reduce Severe damage by one threshold"
       }
@@ -7963,26 +8096,45 @@
    "recall": 1,
    "text": "When an ally within Very Close range would take damage, you can **mark a Stress** to stand in the way and make yourself the target of the attack instead. When you take damage from this attack, you can mark any number of Armor Slots.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "I Am Your Shield",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "I Am Your Shield",
        "chatButton": "I Am Your Shield",
        "roll": "I Am Your Shield"
-      },
-      "cost": {
-       "stress": 1
       }
-     }
-    ],
-    "mitigation": [
+     },
      {
-      "id": "shield",
+      "id": "mitigation-shield",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "I Am Your Shield",
+      "steps": [
+       {
+        "type": "adjustDamage",
+        "operation": "anyArmorSlots"
+       }
+      ],
       "description": "Ally within Very Close range; mark a Stress to step in front.",
-      "armorSlots": "any",
       "texts": {
        "option": "Take an ally's damage and mark any number of Armor Slots"
       }
@@ -10059,19 +10211,36 @@
    "recall": 1,
    "text": "When you have 2 or fewer Hit Points unmarked, you don’t take Minor damage.",
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "brink",
-      "label": "On the Brink",
-      "description": "With 2 or fewer Hit Points unmarked.",
-      "passive": true,
-      "when": {
-       "hpUnmarkedMax": 2,
-       "severity": [
-        "minor"
-       ]
+      "id": "mitigation-brink",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
       },
-      "negate": true,
+      "label": "On the Brink",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "actor.tracks.hp.max - actor.tracks.hp.marked <= 2"
+        },
+        "unavailable": "Only with 2 or fewer HP unmarked"
+       },
+       {
+        "type": "damageGate",
+        "gate": "severity",
+        "severity": [
+         "minor"
+        ]
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "negate"
+       }
+      ],
+      "description": "With 2 or fewer Hit Points unmarked.",
       "texts": {
        "option": "Don't take Minor damage"
       }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.MitigationRules;
 import dmmt.online.automation.SourceAutomation;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
@@ -3667,17 +3668,34 @@ public final class OnlineSessionServer {
             String key = selected.path("key").asText(), id = selected.path("id").asText();
             if (!ids.add(key + "/" + id)) throw new IllegalArgumentException("Duplicate mitigation option.");
             JsonNode auto;
+            // Task L1: a v2 source's options are its damage.before rules, read through the P4 accessor in v1's option shape.
+            SourceAutomation v2 = null;
+            String v2Category = "classes", v2Name;
             if (key.startsWith("effect:")) {
                 auto = null;
                 for (JsonNode effect : before.path("effects"))
                     if (key.equals("effect:" + effect.path("id").asText())) auto = effect;
                 if (auto == null) throw new IllegalArgumentException("The selected mitigation effect is no longer active.");
+                v2Name = auto.path("name").asText("");
+                SourceAutomation stored = SourceAutomation.of(auto.path("automation"));
+                if (stored.isV2()) v2 = stored;
             } else {
                 JsonNode source = featureSource(before, key);
-                auto = v1Automation(key, source.path("name").asText(), source.path("automation"));
+                v2Name = source.path("name").asText();
+                SourceAutomation resolved = sourceAutomation(key, v2Name, source.path("automation"));
+                auto = v1(resolved);
+                if (resolved.isV2()) {
+                    v2 = resolved;
+                    JsonNode linked = source.path("catalog").path("category");
+                    v2Category = linked.isTextual() && Set.of("ancestries", "armor", "classes", "communities", "consumables",
+                            "domain-cards", "items", "transformations", "weapons").contains(linked.asText()) ? linked.asText()
+                            : key.startsWith("card:") ? "domain-cards" : key.startsWith("armor:") ? "armor"
+                            : key.startsWith("weapon:") ? "weapons" : key.startsWith("item:") ? "items" : "classes";
+                }
             }
             JsonNode option = null;
-            for (String field : List.of("mitigation", "conditionalMitigation"))
+            if (v2 != null) option = MitigationRules.legacyOption(v2.v2(v2Category, v2Name.isBlank() ? "source" : v2Name), id);
+            else for (String field : List.of("mitigation", "conditionalMitigation"))
                 for (JsonNode candidate : auto.path(field))
                     if (id.equals(candidate.path("id").asText())) option = candidate;
             if (option == null || key.startsWith("card:") && !activeCardKey(before, key))

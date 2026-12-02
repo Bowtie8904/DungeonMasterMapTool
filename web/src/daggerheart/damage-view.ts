@@ -3,10 +3,11 @@ import { el } from '../login';
 import { confirmDialog } from '../dialogs';
 import type { CharacterSheet } from './data';
 import type { FeatureRequest } from '../api';
-import { costText, optionRowParts, usesLeft } from './engine';
+import { optionRowParts, usesLeft } from './engine';
 import {
-  AvailableMitigation, DamageInput, DamageType, SEVERITY_LABELS, applyDamage, availableMitigations, computeDamage, mitigationBlocker, quantityMax,
+  AvailableMitigation, DamageInput, DamageType, SEVERITY_LABELS, applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText, quantityMax,
 } from './damage';
+import { v2Scope, v2Uses } from './mitigation-v2';
 
 /** Incoming-damage dialog: enter damage, pick mitigation, preview the HP to mark, then apply. */
 export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (summary: string, severity: number, incomingDamage: boolean) => void, initial?: { damage: number; type: DamageType; excludeCompanionIntercept?: boolean; guard?: () => string | null },
@@ -42,16 +43,22 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
 
   const meta = (m: AvailableMitigation, withLimits = false): string => {
     const bits: string[] = [];
-    const cost = costText(m.option.cost ?? {}, c);
+    const cost = mitigationCostText(m.option.cost ?? {}, c);
     if (cost) bits.push(m.option.quantity ? `${cost} each` : cost);
-    const armorCost = costText(m.option.armorCost ?? {}, c);
+    const armorCost = mitigationCostText(m.option.armorCost ?? {}, c);
     if (armorCost) bits.push(`${armorCost} per Armor Slot marked`);
     if (withLimits) bits.push(...limits(m));
     return bits.join(' - ');
   };
   const limits = (m: AvailableMitigation): string[] => {
     const bits: string[] = [];
-    const uses = m.option.uses === 'source' ? m.automation.uses : m.option.uses;
+    // Task L1: a v2 option's uses are the counters its rule spends (`N/M left`, as v1 shows its own limit).
+    if (m.v2?.source && !m.v2.problem) {
+      try {
+        for (const use of v2Uses(v2Scope(c), m.v2)) bits.push(`${Math.max(0, use.max - use.used)}/${use.max} left`);
+      } catch { /* the option's blocker reports the problem */ }
+    }
+    const uses = m.v2 ? undefined : m.option.uses === 'source' ? m.automation.uses : m.option.uses;
     if (uses) {
       const key = m.option.uses === 'source' ? m.key : `${m.key}:mitigation:${m.option.id}`;
       bits.push(`${usesLeft(c, key, { uses }) ?? 0}/${uses.max} left`);
@@ -98,7 +105,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
       const set = el('fieldset', {}, el('legend', {}, 'Mitigation (select all that apply)'));
       for (const m of choices) {
         const box = el('input', { type: 'checkbox' }) as HTMLInputElement;
-        const staticWhy = mitigationBlocker(c, m, input.type);
+        const staticWhy = mitigationBlocker(c, m, input.type, input.damage);
         box.checked = input.selected.has(m.id);
         box.disabled = !!staticWhy && !box.checked;
         box.addEventListener('change', () => {
@@ -149,7 +156,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     const severity = r.negated ? 'Negated' : r.incoming === r.final ? SEVERITY_LABELS[r.incoming] : `${SEVERITY_LABELS[r.incoming]} \u2192 ${SEVERITY_LABELS[r.final]}`;
     const extra: string[] = [];
     if (r.armorUsed) extra.push(`${r.armorMarked} Armor Slot${r.armorMarked === 1 ? '' : 's'} marked${r.armorMarked !== r.armorUsed ? ` (${r.armorUsed - r.armorMarked} saved)` : ''}`);
-    const cost = costText(r.costs, c);
+    const cost = mitigationCostText(r.costs, c);
     if (cost) extra.push(`pay ${cost}`);
     if (r.hpBeforeReplace !== r.hp && r.hp === 0) extra.push(`instead of ${r.hpBeforeReplace} HP`);
     preview.replaceChildren(

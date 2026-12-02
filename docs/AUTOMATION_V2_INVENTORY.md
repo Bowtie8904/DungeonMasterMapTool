@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 497 fields in 20 interfaces; 410 primitive, 74 handler, 13 core; 292 convert today, 205 do not (owners: G3, I, J, K, L, L2, Q).
+Totals: 497 fields in 20 interfaces; 410 primitive, 74 handler, 13 core; 330 convert today, 167 do not (owners: G3, I, J, K, L, L2, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -419,7 +419,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `conditionalModifiers` | primitive | rule.condition | A2 | yes |  |
 | `conditionalRollOptions` | primitive | rule.condition | A2 | yes |  |
 | `conditionalActions` | primitive | rule.condition | A2 | yes |  |
-| `conditionalMitigation` | primitive | trigger:event + event:damage.before + step:adjustDamage + rule.condition | L | no |  |
+| `conditionalMitigation` | primitive | trigger:event + event:damage.before + step:adjustDamage | A2 (converted in L) | yes | Delivered by L1 (an L2c container row taken early, so the converted options reach the catalogs): v1 lists it after mitigation in one list, so its options become damage.before rules after those of mitigation. An attachment's mitigation stays rejected. |
 | `experienceRefund` | primitive | step:experienceRefund | A2 (converted in D2) | yes | The first active feature or heritage refund rolls on Experience use and reports whether its selected resource was spent. Same-source passive stat modifiers reject; active v2 passive stat modifiers on other sources block the roll until sheet totals include them. |
 | `lunarPhases` | handler | handler:linked-grant | K | no | Witch lunar roll faces to effects; may reduce to step:table + step:applyEffect. |
 | `ignoreWeaponBurden` | core | core:weapon-burden | L2 | no | Core equipment rule toggle. |
@@ -453,7 +453,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `creation` | core | core:sheet-creation | L2 | no | Creation defaults for HP, Stress, Evasion, cards and domains. |
 | `rollOptions` | primitive | trigger:roll | A2 | yes |  |
 | `damage` | primitive | step:damageRules | A2 | yes | Inline {extraDice,dropLowest,maximumOnes,proficiencyOnly,onesAs,onesBonus,explode,label}. |
-| `mitigation` | primitive | trigger:event + event:damage.before + step:adjustDamage | L | no |  |
+| `mitigation` | primitive | trigger:event + event:damage.before + step:adjustDamage | A2 (converted in L) | yes | Delivered by L1 (an L2c container row taken early, so the converted options reach the catalogs): one damage.before rule mitigation-&lt;id&gt; per option, in v1's order. An attachment's mitigation stays rejected (v1 merges it into the gear). |
 | `alternateProfiles` | primitive | step:weaponProfile | A2 | yes |  |
 | `damageTypeChoice` | primitive | step:damageRules | A2 | yes | damageRules typeChoice. |
 | `requirement` | primitive | step:weaponRestriction | A2 | yes |  |
@@ -603,17 +603,17 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 
 | Field | Maps to | v2 target | Owner | Converts | Note |
 |---|---|---|---|---|---|
-| `type` | primitive | rule.condition + expr:event | L | no |  |
-| `severity` | primitive | rule.condition + expr:event | L | no |  |
-| `armor` | primitive | rule.condition + expr:event | L | no |  |
-| `lastArmor` | primitive | rule.condition + expr:event | L | no |  |
-| `armorFull` | primitive | rule.condition + expr:track | L | no |  |
-| `lastHp` | primitive | rule.condition + expr:event | L | no |  |
-| `hpUnmarkedMax` | primitive | rule.condition + expr:actor | L | no |  |
-| `min` | primitive | rule.condition + expr:actor | L | no | Inline {value,at}. |
-| `markingHp` | primitive | rule.condition + expr:event | L | no |  |
-| `minMarkedHp` | primitive | rule.condition + expr:event | L | no |  |
-| `avoidsAll` | primitive | rule.condition + expr:event | L | no |  |
+| `type` | primitive | step:require + expr:event | A2 (converted in L) | yes | Delivered by L1: a require step on event.damage.type with v1's "Magic damage only"/"Physical damage only" blocker. |
+| `severity` | primitive | step:damageGate | A2 (converted in L) | yes | Delivered by L1: damageGate severity (the incoming severity after damage reductions); the option takes no part in the damage reductions, as in v1. |
+| `armor` | primitive | step:damageGate | A2 (converted in L) | yes | Delivered by L1: damageGate armorMarked. |
+| `lastArmor` | primitive | step:damageGate | A2 (converted in L) | yes | Delivered by L1: damageGate lastArmor. |
+| `armorFull` | primitive | step:require + expr:actor | A2 (converted in L) | yes | Delivered by L1: a require step on the Armor track with v1's blocker. |
+| `lastHp` | primitive | step:damageGate | A2 (converted in L) | yes | Delivered by L1: damageGate lastHp. |
+| `hpUnmarkedMax` | primitive | step:require + expr:actor | A2 (converted in L) | yes | Delivered by L1: a require step on the HP track with v1's blocker. |
+| `min` | primitive | step:require + expr:actor | A2 (converted in L) | yes | Delivered by L1: a require step (value &gt;= at) with v1's "Requirement not met". |
+| `markingHp` | primitive | step:damageGate | A2 (converted in L) | yes | Delivered by L1: damageGate markingHp. |
+| `minMarkedHp` | primitive | step:damageGate | A2 (converted in L) | yes | Delivered by L1: damageGate minMarkedHp with the amount (0 is no gate, as in v1). |
+| `avoidsAll` | primitive | step:damageGate | A2 (converted in L) | yes | Delivered by L1: damageGate avoidsAll. |
 
 ## MitigationRoll
 
@@ -628,7 +628,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 
 | Field | Maps to | v2 target | Owner | Converts | Note |
 |---|---|---|---|---|---|
-| `texts` | primitive | rule.texts | L | no |  |
+| `texts` | primitive | rule.texts | A2 (converted in L) | yes | Delivered by L1 (an L2b row taken early, since every option but a few has texts): the rule's texts, read by the damage dialog as v1 reads them (name, option, button). |
 | `protectionZone` | primitive | step:adjustDamage + step:createEntity | L | no | Uncertain: creates a protection zone. |
 | `destroyResourceOnMax` | primitive | step:adjustDamage + step:resource | L | no |  |
 | `reportRoll` | primitive | step:report | L | no |  |
@@ -643,38 +643,38 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `patronDice` | primitive | step:adjustDamage + step:resource | L | no | Warlock Patron Dice (vengeance); a mitigation option, so L owns it with the other mitigation primitives. |
 | `companionIntercept` | handler | handler:companion-lifecycle | J | no |  |
 | `companionArmored` | handler | handler:companion-lifecycle | J | no |  |
-| `markedHpOnly` | primitive | rule.condition + expr:event | L | no |  |
+| `markedHpOnly` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: with hp, adjustDamage markedHp (added after the HP cap); without hp v1 ignores it. |
 | `reflectHp` | primitive | step:adjustDamage | L | no | Uncertain: reflects the marked HP. |
-| `finalSevere` | primitive | step:adjustDamage | L | no | Uncertain: forces the final severity. |
+| `finalSevere` | primitive | step:damageGate | A2 (converted in L) | yes | Delivered by L1: damageGate finalSevere (only on Severe or worse final damage that is not negated). |
 | `recoveryChoice` | primitive | step:choose | L | no |  |
-| `insteadOfArmor` | primitive | step:adjustDamage | L | no | Replaces marking an Armor Slot. |
-| `id` | primitive | rule.id | L | no |  |
-| `label` | primitive | rule.label | L | no |  |
-| `description` | primitive | rule.description | L | no |  |
-| `passive` | primitive | trigger:event | L | no | Event trigger activation automatic. |
-| `defaultOn` | primitive | trigger:event | L | no | Event trigger defaultOn for damage.before. |
+| `insteadOfArmor` | primitive | step:damageGate | A2 (converted in L) | yes | Delivered by L1: damageGate noArmorSlot (not together with the base Armor Slot). |
+| `id` | primitive | rule.id | A2 (converted in L) | yes | Delivered by L1: the rule mitigation-&lt;id&gt;; its own use counter has the same ID. |
+| `label` | primitive | rule.label | A2 (converted in L) | yes |  |
+| `description` | primitive | rule.description | A2 (converted in L) | yes |  |
+| `passive` | primitive | trigger:event | A2 (converted in L) | yes | Delivered by L1: damage.before activation automatic (else optional). |
+| `defaultOn` | primitive | trigger:event | A2 (converted in L) | yes | Delivered by L1: damage.before defaultOn of an optional rule; v1 ignores it on a passive option. |
 | `requiresEffect` | primitive | rule.condition + expr:hasEffect | L | no |  |
 | `endEffect` | primitive | step:removeEffect | L | no |  |
-| `when` | primitive | rule.condition | L | no |  |
-| `cost` | primitive | step:spend | L | no | "@hp" is the HP the damage would mark. |
-| `uses` | primitive | step:use | L | no | Own limit or "source" for the source uses. |
+| `when` | primitive | step:require + step:damageGate | A2 (converted in L) | yes | Delivered by L1: sheet conditions become require steps, stage conditions damageGate steps. |
+| `cost` | primitive | step:spend + expr:event | A2 (converted in L) | yes | Delivered by L1: spend steps paid when the damage is applied; "@hp" is event.damage.markedHp (the HP the damage marks before replacements). |
+| `uses` | primitive | step:use | A2 (converted in L) | yes | Delivered by L1: the counter mitigation-&lt;id&gt;, or "source" for the source's uses (nothing when the source declares none, as in v1). |
 | `consumeItem` | primitive | step:consumeItem | L | no |  |
 | `quantity` | primitive | step:requestAmount | L | no |  |
-| `halve` | primitive | step:adjustDamage | L | no | operation halve. |
-| `double` | primitive | step:adjustDamage | L | no | operation double. |
+| `halve` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation halve. |
+| `double` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation double. |
 | `effect` | primitive | step:applyEffect | L | no |  |
 | `excludesEffect` | primitive | rule.condition + expr:hasEffect | L | no |  |
-| `reduce` | primitive | step:adjustDamage | L | no | operation reduce. |
-| `negate` | primitive | step:adjustDamage | L | no | operation negate. |
-| `thresholds` | primitive | step:adjustDamage | L | no | operation thresholds. |
-| `severity` | primitive | step:adjustDamage | L | no | operation severity. |
-| `hp` | primitive | step:adjustDamage | L | no | operation hp. |
-| `replaceHp` | primitive | step:adjustDamage | L | no | operation replaceHp. |
-| `armorSlots` | primitive | step:adjustDamage | L | no | operation armorSlots or anyArmorSlots. |
-| `armorSeverity` | primitive | step:adjustDamage | L | no | operation armorSeverity. |
-| `armorCost` | primitive | step:adjustDamage + step:spend | L | no |  |
-| `armorBlocked` | primitive | step:adjustDamage | L | no | operation blockArmor. |
-| `saveArmor` | primitive | step:adjustDamage | L | no | operation saveArmor. |
+| `reduce` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation reduce ("@armorScore" is actor.stats.armorScore). |
+| `negate` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation negate. |
+| `thresholds` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation thresholds. |
+| `severity` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation severity. |
+| `hp` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation hp (markedHp with markedHpOnly). |
+| `replaceHp` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation replaceHp. |
+| `armorSlots` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation armorSlots, or anyArmorSlots for "any". |
+| `armorSeverity` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation armorSeverity. |
+| `armorCost` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation armorCost with its resource, charged per Armor Slot the damage marks. |
+| `armorBlocked` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation blockArmor. |
+| `saveArmor` | primitive | step:adjustDamage | A2 (converted in L) | yes | Delivered by L1: operation saveArmor. |
 | `roll` | primitive | step:adjustDamage + step:roll | L | no |  |
 | `followUp` | primitive | step:chatRoll | L | no | Inline {dice,text}. |
 | `storeHalvedDamage` | primitive | step:applyEffect + step:setState | L | no | Channeling: stores the halved damage in the named effect. |

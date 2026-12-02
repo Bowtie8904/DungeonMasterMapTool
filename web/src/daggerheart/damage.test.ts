@@ -4,10 +4,12 @@ import { applyRest, derivedStats, runAction, type Automation } from './engine';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, severityOf, type DamageInput } from './damage';
 import { formatDamageReport, parseDamageReport } from './damage-summary';
+import { v1CatalogText } from '../catalog-fixtures';
 
 function rules(category: string, name: string): Automation {
   const file: { entries: Array<{ name: string; automation?: Automation; feature?: { name: string }; spells?: Array<{ name: string; automation?: Automation }>; features?: Array<{ name: string; automation?: Automation }> }> } =
-    JSON.parse(readFileSync(new URL(`../../../dmmap-daggerheart/${category}.json`, import.meta.url), 'utf8'));
+    // The v1 originals: since L1 the catalogs ship converting mitigation as v2 (l1-mitigation.test.ts proves their parity).
+    JSON.parse(v1CatalogText(category));
   type Source = { name: string; automation?: Automation; feature?: { name: string } };
   const source = file.entries.flatMap((e): Source[] => [e, ...(e.features ?? []), ...(e.spells ?? [])]).find((e) => e.name === name || e.feature?.name === name);
   if (!source?.automation) throw new Error(`Missing automation: ${category}/${name}`);

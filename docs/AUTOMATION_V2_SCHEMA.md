@@ -396,7 +396,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `changeFear {operation, amount}` | Gain, clear or set Fear through the core-owned Fear track. |
 | `chatRoll`, `table`, `requestRoll`, `requestAmount`, `rollDifficulty` | Represent plain chat rolls, bounded inclusive outcome tables, requested Duality/action rolls, bounded numeric input and a before-roll difficulty adjustment. `requestRoll.weapon` (task G2c) names an action rule of the same source with a top-level `requestDamage` of literal dice (validation codes `reference`, and `context` in a template; task G2e's `weaponEffect` names an action rule of an effect the rule applies instead, see below): the requested roll carries that damage as its feature weapon, named after the source (v1's `featureWeapon`), so the roll's bonuses see the weapon and its chat card offers the Damage button. The roll is also tagged `v2weapon:<source instance key>:<rule>`, and the button runs exactly that rule; a roll without the tag is resolved by the weapon's name, after every v1 source of that name. |
 | `dualityDice {operation, ...}` | Configure advantage/disadvantage, die replacement/addition, flat bonuses, swaps and rerolls without feature-specific flags. Context rules distinguish before-roll edits from after-roll edits. After a roll, `swap`, `bonus {die, value}` and `reroll {die: hope|fear|duality}` change the posted roll (host-applied) and `repeat {die: duality|hope, withAdvantage?, withDisadvantage?}` posts it again as a new roll; the two `with` flags apply only to a `duality` repeat and exclude each other. See [Posted-roll changes](#posted-roll-changes-g2a). |
-| `damageRoll`, `damageRules`, `adjustDamage` | Describe damage rolls, passive weapon damage rules and incoming-damage adjustment operations. Resolution and severity application remain code-owned. |
+| `damageRoll`, `damageRules`, `adjustDamage` | Describe damage rolls, passive weapon damage rules and incoming-damage adjustment operations. Resolution and severity application remain code-owned. `adjustDamage {operation, amount?, resource?}` and the stage condition `damageGate {gate, severity?, amount?}` are allowed only in a `damage.before` rule (code `context`); see [Incoming damage and mitigation (L1)](#incoming-damage-and-mitigation-l1). |
 | `weaponProfile`, `weaponRestriction`, `reloading`, `attach` | Describe alternate weapon profiles, trait bounds, reload rules and attachment payloads as generic data. |
 | `tokenLight {preset: "torch", rangeTiles?, color?, brightness?, flicker?, flickerSpeed?, castsShadows?, revealMode?}` / `tokenMovement {blocked}` | Host-read markers (task G3f), directly in an unconditional passive rule (validation code `context`); the settings carry the bounds of v1's `tokenLightSettings` in the JSON Schema. The host reads them from the stored copy through `SourceAutomation`: `ActorEquipmentLights` lights the actor's tokens from the first `activeWeapons` row with a `tokenLight` step (v1: `automation.tokenLight` and `tokenLightSettings`), and `MoveValidator` refuses the holder's player moves while a stored effect has a `tokenMovement {blocked: true}` step (v1: `EffectDef.blocksMovement`). An invalid v2 weapon light is reported like invalid v1 settings; an invalid v2 effect marker is logged and does not block. Other host-read effect flags (RD4's `phaseMovement`) extend `tokenMovement` rather than adding steps. |
 | `generatedWeapon {name, slot, range, damage, damageType, hands, tier, trait, steps?}` | Task F4. A weapon the source grants: while the character has no other active weapon it is the only active weapon (the sheet row is marked `generated: "brawler"`, a saved value kept from before F4 that marks any source-granted weapon), and it is removed once another weapon is equipped. The first active source in sheet order that grants one (v1 `unarmedWeapon` or this step) wins. Only a top-level step of an unconditional passive rule, at most one per source (validation codes `context`, `duplicate`). `damage` is weapon damage text such as `d8+d6` (every die scales with Proficiency, as any weapon's). `trait` is a fixed trait, or `{state}` naming a declared `string` state, or an enum state of trait names, of the same source that holds the player's choice: the weapon row offers a trait select (`<name> trait`) that commits a silent `setState` of that state through the v2 commit path; while the state holds no saved trait the weapon keeps the trait it was generated with before, else takes the highest trait total (the first in trait order wins a tie), as v1 kept its first default. `steps` (1-16 `modify` steps only) are the weapon's own modifiers: they apply while it is the character's only active weapon (`RuntimeContext.generatedWeapon`, and on the host `PassiveStatFold`), never otherwise. |
@@ -1589,6 +1589,87 @@ a conditional `entities.summoned` rule). Parity: `j0-entities.test.ts` runs v1's
 `actionBlocker` and `summonEntities` on the same Summoner sheets; `AutomationBatchJ0Test` replays the pinned batches
 (`j0-summon-batches.json`) on the host and checks v1's resulting circles, Stress and extra Hope dice.
 
+### Incoming damage and mitigation (L1)
+
+**Pilot (task L1), the interface L2a–L2c build on.** Damage resolution stays code-owned: the incoming-damage dialog
+(`computeDamage`/`applyDamage` in `web/src/daggerheart/damage.ts`) resolves the damage in v1's fixed stages. A v2 source's
+mitigation options are its `damage.before` event rules; the resolution reads each rule's steps as **declarations** at the stage
+v1 reads the matching v1 field, so a converted option goes through exactly the arithmetic of its v1 original. Nothing runs the
+rule through `runRule`, and nothing about it reaches the host before the damage is applied (the dialog commits as v1 does, below).
+Floor 813 (779 before L1): the 34 entries whose only open fields were these mitigation options now convert and ship as v2.
+
+**The rule.** `{id, label, description?, texts?, condition?, trigger: {type: "event", event: "damage.before", activation?,
+defaultOn?}, steps}`. `activation: "optional"` is a row the player ticks (`defaultOn` ticks it when the dialog opens);
+`automatic` (the default) and `required` apply whenever the option's conditions hold, as v1's `passive`. The dialog lists every
+v2 source's rules in rule order at the source's place in v1's source order (equipped armor, weapons, features and heritage,
+loadout cards and their spells, the borrowed card, items with quantity, effects), beside v1 sources. `label` and `texts`
+(`name`, `option`, `button`) show the row as v1 shows an option. The rule's `condition` is read when the dialog opens, before the
+damage is known (it may read the character and its effects; `event.damage` is then zero and physical): a false condition hides
+the row, as v1 hides an option whose `requiresEffect` is not active.
+
+**`event.damage`** is `{amount, severity, markedHp, type}` (the `damage.before`/`damage.after` scope): `amount` is the damage
+entered, `type` `physical` or `magic`; `severity` is 0; `markedHp` is the HP the damage marks before replacements (v1
+`hpBeforeReplace`) while costs are evaluated and 0 elsewhere.
+
+**Steps, in the order the resolution reads them:**
+
+| Step | Stage and meaning (v1 field) |
+|---|---|
+| `use {counter}` | Availability, before the damage is computed: an exhausted counter blocks the row with v1's "No uses left …"; each applied option spends one use (v1 `uses`; `source` is the source's own counter). Uses are saved in the source's v2 state, not the sheet's `usage`. |
+| `require {when, unavailable}` | Availability: false shows `unavailable` (`{source}` is the source's name) as the row's blocker (v1 `when.type`, `hpUnmarkedMax`, `armorFull`, `min` with v1's messages). It sees `event.damage.type` and `amount`. |
+| `spend {resource, amount}` | Costs, paid when the damage is applied, summed with every other option's and checked as v1 checks them ("Not enough Hope", "Not enough <pool label>"…). `event.damage.markedHp` is v1's `@hp`. A pool no active source defines blocks the row ("Resource unavailable: <id>"). |
+| `damageGate {gate}` | Stage conditions the resolution checks where v1 checks them (option inactive with v1's reason otherwise): `severity` (with `severity: [minor…massive]`, the incoming severity after damage reductions; such an option takes no part in the damage reductions, v1 `when.severity`), `armorMarked` (`when.armor`), `lastArmor`, `lastHp`, `markingHp`, `minMarkedHp` (with `amount`), `avoidsAll`, `finalSevere`, `noArmorSlot` (v1 `insteadOfArmor`). |
+| `adjustDamage {operation, amount?}` | The arithmetic: `double`, `halve`, `reduce` (damage reductions; resistance never stacks), `thresholds`, `negate`, `blockArmor` (`armorBlocked`), `armorSlots`/`anyArmorSlots`, `armorSeverity`, `saveArmor`, `severity`, `hp` (before the HP cap), `markedHp` (after it, v1 `markedHpOnly`), `replaceHp`, and `armorCost {resource, amount}` (charged per Armor Slot the damage marks). A rule declares each adjustment, gate or HP change at most once (a visible problem otherwise). |
+
+Every other step type in a `damage.before` rule is ignored by L1's resolution; the L2 tasks add the consequence steps below.
+Amounts may be expressions (source scope plus `event`); a value that cannot be evaluated makes the option inactive with the
+problem, and a v2 source the sheet cannot run (no instance ID, invalid automation or state) still lists one row whose blocker says
+so. Neither is silently dropped.
+
+**Interface.**
+
+- Browser: `web/src/daggerheart/mitigation-v2.ts` (`v2Scope`, `v2SourceMitigations`, `v2Option`, `v2Costs`, `v2Uses`,
+  `v2Blocker`, `spendV2Use`, `v2PoolLabel`) feeds `AvailableMitigation.v2`; `computeDamage` re-reads a v2 option against the
+  damage (`v2Option`) and its costs against `markedHp` (`v2Costs`), `damageBlocker` counts v2 uses per counter, `applyDamage` spends
+  them in the source's saved state (`automationState`), and `mitigationCostText` names v2-only pools by their declared label. The
+  runtime's synchronous `ruleValue` and `counterUses` (runtime.ts) evaluate a rule value and read a counter for such
+  declaration readers. The applied damage is saved like any other local sheet change (v1's path): no batch, no host round trip.
+- Host: the incoming-damage request the dialog sends for options v1's host settles itself (`resolveBoneValorDamage`: Fear, Rise Up,
+  Unyielding Armor, Zone of Protection) names every applied option `{key, id}`; for a v2 source the `id` is the rule ID, and the host
+  reads the rule through the P4 accessor (`SourceAutomation`, validated) as v1's option shape (`MitigationRules.legacyOption`:
+  `passive`, the `when` gates, `cost`, `armorCost`, `finalSevere`, `insteadOfArmor`), so the same host code applies both. Its cost
+  amounts must be whole numbers or `event.damage.markedHp` (v1's host reads no other value there either; another value is refused
+  with "This mitigation uses a value the host cannot apply."). v2 uses are not counted on the host (the saved sheet carries the
+  source's counter, as v1's sheet carries `usage`; cheating is out of scope).
+
+**v1 conversion.** `Automation.mitigation` then `conditionalMitigation` (one list in v1's dialog) become one rule
+`mitigation-<id>` each, in order (IDs must be unique across both lists; the own use counter is `mitigation-<id>`, the ID the state
+migration maps `<key>:mitigation:<id>` to). Steps are emitted in v1's blocker order: `use`, the `require` gates, the `spend` costs,
+the `damageGate` stage gates, the `adjustDamage` operations. `@hp` becomes `event.damage.markedHp`, `@armorScore` (any case)
+`actor.stats.armorScore`, other `@values` as everywhere. Lossless no-ops: `defaultOn` on a passive option, an empty `when.severity`,
+`minMarkedHp: 0`, `markedHpOnly` without `hp`, `uses: "source"` on a source without uses. Rejected: a repeated option ID
+(`v1-ambiguous`), mitigation in an attachment's automation (`attach.automation`, which v1 merges into the gear: `v1-ambiguous`), and
+every field L2 owns (`v1-unsupported`).
+
+**Parity.** `l1-mitigation.test.ts` resolves every converting field and every converting catalog option through v1's real
+`computeDamage`/`applyDamage` and through its converted rule over randomized damage, sheets and selections (arithmetic, thresholds,
+Armor Slot use, costs, uses, blockers, order, report); `damage-view.test.ts` compares the dialog's rows and applied report;
+`OnlineSessionServerTest.boneValorIncomingDamageReadsV2MitigationRulesLikeTheirV1Options` the host path.
+
+**For L2a–L2c (not delivered by L1).** Consequences of an applied option (`effect`, `endEffect`, `endEffectIfNoHp`, `report`,
+`gainHope`, `clearStress`, `giveFear`, stored rolls and damage, `followUp`…) extend this rule with ordinary steps (`applyEffect`,
+`removeEffect`, `change`, `changeFear`, `report`, …) that `applyDamage` applies after the damage, and dice (`roll`, `MitigationRoll`)
+a declared pool the resolution rolls at its stage; each needs its host reading added to `MitigationRules.legacyOption` where v1's
+host reads it. Effect preservation (`preserveEffect`, `preserveAfterIncomingDamage`, v1 `hpMaintenance`): an effect's own mitigation
+rule carries `presentation.optionId`; `applyDamage` passes the applied options' tags (`option:effect:<instance id>:<option>`) as
+`rollTags` to its `damage.after`/`hp.marked` `endEffects` calls, and the effect's end names the option in `unlessOption`
+([Effect lifecycle](#effect-lifecycle-g3a)). `EffectDef.mitigation` (an effect's options, e.g. Last Bastion) becomes the effect's own
+`damage.before` rules, which `availableMitigations` already reads from a v2 effect instance's `automation`.
+
+**Differences from v1.** None in resolution or report. A row whose v2 source cannot run is listed with its problem (v1 had no such
+state). Legacy equipment rows that are not linked to the catalog no longer receive missing mitigation metadata from a converted catalog
+entry (the R1 rule for every v2 entry: a v2 block is never merged into a v1 row).
+
 ### Persisted automation state
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
@@ -2357,8 +2438,9 @@ every other member of its group, computed by the runtime's own capacity rule (`r
 pool's group is the character's pools and v1 resources of that group, each key once; a local resource's is its own
 source's local resources; the input's `max` shows that room, `ResourceView.room`), and commits it with no report; without a callback, and on
 read-only sheets, the inputs stay read-only. Rest/downtime
-actions and `adjustDamage` are not implemented in the sheet. Entity display and entity-change reports are task J0's (see
-[Entities (J0)](#entities-j0)).
+actions are not implemented in the sheet. `adjustDamage` and `damageGate` are read by the incoming-damage dialog only
+([Incoming damage and mitigation (L1)](#incoming-damage-and-mitigation-l1)). Entity display and entity-change reports are task
+J0's (see [Entities (J0)](#entities-j0)).
 
 **Modes (task F2).** The source row shows each mode group with an active mode as a read-only field: the group ID as its
 label (`elemental_form` reads "Elemental form") and the name of the effect the group's `setMode` step applies for that
@@ -2385,7 +2467,7 @@ without the callback. Roll-option stages, table options and resource adjustments
 Before a roll, `rollModifier` contributions and `rollDifficulty` plus supported `dualityDice` changes
 are folded into the outgoing roll (difficulty and Duality changes apply to action/reaction rolls).
 Passive `damageRules` feed the outgoing damage request. `rollOutcome` before a roll, `damageRules`
-from a selected option, and `adjustDamage` are blocked; unsupported roll operations are not silently
+from a selected option, and `adjustDamage`/`damageGate` (validation keeps both in `damage.before` rules) are blocked; unsupported roll operations are not silently
 applied. Staging is local (the selected options run on the sheet's state, asking only the player), and nothing
 host-bound comes before the dice (task F1b): the roll is sent first, as v1 sends it, with the staged roll changes
 folded in, and the stage commits afterwards (`V2CommitRequest.rollSent`). A send that fails commits nothing, and the

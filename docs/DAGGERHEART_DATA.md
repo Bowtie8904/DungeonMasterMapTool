@@ -275,6 +275,24 @@ choice that is made once and kept (Elementalist) is an optional enum state shown
 `"presentation": { "stateFields": [{ "state": "element", "label": "Element", "once": true }] }`. The creation wizard asks
 for the state `element` (the saved character's `element`) from a foundation feature that declares it.
 
+An incoming-damage mitigation option is a `damage.before` rule; the Take damage dialog reads its steps as declarations and
+resolves the damage itself (Brigandine Armor's Lined: "Mark a Stress to negate Minor damage"):
+
+```json
+{ "id": "mitigation-lined", "label": "Lined", "trigger": { "type": "event", "event": "damage.before", "activation": "optional" },
+  "texts": { "name": "Lined", "option": "Negate Minor damage" },
+  "steps": [
+    { "type": "spend", "resource": { "track": "stress" }, "amount": 1 },
+    { "type": "damageGate", "gate": "severity", "severity": ["minor"] },
+    { "type": "adjustDamage", "operation": "negate" }
+  ] }
+```
+
+`activation` `optional` is a ticked row (`automatic` applies by itself); `require` steps block the row with their message,
+`use` steps spend a counter, `spend` steps are paid when the damage is applied (`event.damage.markedHp` is the HP it marks),
+`damageGate` limits when the option counts and `adjustDamage` changes the damage, thresholds, Armor Slots or HP. The stages and
+every operation are in the [schema reference](AUTOMATION_V2_SCHEMA.md#incoming-damage-and-mitigation-l1).
+
 The full step, trigger, effect and expression reference, with every field's meaning and the validation errors, is the
 [schema reference](AUTOMATION_V2_SCHEMA.md). The quickest way to author a new v2 entry is often to write the v1 form,
 run it through the converter (the rewrite script does this for maintained entries) and adjust the result.
