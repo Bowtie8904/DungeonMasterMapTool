@@ -259,7 +259,7 @@ describe('v1 inventory vocabulary', () => {
     expect(everyMapping.filter(([, mapping]) => mapping.owner === 'H').map(([key]) => key)).toEqual([]);
     // Task K5 (reactive armor) and K6 (DM custom effect) rows.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'K').map(([key]) => key).sort())
-      .toEqual(['Automation.armorFullEffect', 'Automation.armorFullHeldEffect', 'Automation.armorHalfEffect',
+      .toEqual(['ActionDef.splendorAction', 'Automation.armorFullEffect', 'Automation.armorFullHeldEffect', 'Automation.armorHalfEffect',
         'EffectDef.dmConsumeOnRoll', 'EffectDef.dmManaged', 'EffectDef.dmUsesMax', 'EffectDef.dmUsesRemaining',
         // Task K2 (source ends).
         'EffectDef.endOnSourceSevere']);

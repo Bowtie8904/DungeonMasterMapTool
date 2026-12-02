@@ -13882,15 +13882,117 @@
    "id": "stunning-sunlight",
    "name": "Stunning Sunlight",
    "automation": {
-    "conditionalRollTriggers": [
+    "rules": [
      {
-      "id": "damage",
+      "id": "trigger-damage",
       "label": "Stunning Sunlight: spend Hope and roll damage",
-      "on": "card:Stunning Sunlight",
-      "successIfKnown": true,
-      "splendorAction": "sunlight",
-      "hostOwned": true,
-      "rollSection": "result"
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Stunning Sunlight",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "section": "result"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Hope to spend (one per target)",
+        "min": 1,
+        "max": {
+         "expr": "actor.tracks.hope.current"
+        },
+        "maxLimit": 1000,
+        "as": "amount",
+        "unavailable": "Not enough Hope",
+        "submit": "Spend Hope and roll"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": {
+         "expr": "results.amount"
+        }
+       },
+       {
+        "type": "report",
+        "text": "That many targets make a Reaction Roll (14)."
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": 3,
+         "sides": 20,
+         "bonus": 3
+        },
+        "as": "sunSuccess"
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": 4,
+         "sides": 20,
+         "bonus": 5
+        },
+        "as": "sunFailure"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.sunSuccess.dice"
+        },
+        "item": "sunDie",
+        "maxIterations": 20,
+        "steps": [],
+        "collect": {
+         "expr": "locals.sunDie.face"
+        },
+        "as": "sunSuccessFaces"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.sunFailure.dice"
+        },
+        "item": "sunDie",
+        "maxIterations": 20,
+        "steps": [],
+        "collect": {
+         "expr": "locals.sunDie.face"
+        },
+        "as": "sunFailureFaces"
+       },
+       {
+        "type": "report",
+        "text": "Successful reaction: 3d20+3 [{faces}] + 3 = {total} magic damage.",
+        "values": {
+         "faces": {
+          "expr": "results.sunSuccessFaces"
+         },
+         "total": {
+          "expr": "results.sunSuccess.total"
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Failed reaction: 4d20+5 [{faces}] + 5 = {total} magic damage; temporarily Stunned.",
+        "values": {
+         "faces": {
+          "expr": "results.sunFailureFaces"
+         },
+         "total": {
+          "expr": "results.sunFailure.total"
+         }
+        }
+       }
+      ],
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+      }
      }
     ]
    },

@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 497 fields in 20 interfaces; 440 primitive, 47 handler, 10 core; 373 convert today, 124 do not (owners: G3, I, J, K, L, L2).
+Totals: 497 fields in 20 interfaces; 441 primitive, 46 handler, 10 core; 374 convert today, 123 do not (owners: G3, I, J, K, L, L2).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -155,7 +155,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `portions` | primitive | step:change + step:consumeItem + step:branch | A2 (converted in G3) | yes | Delivered by G3d. Only a consumable reads it (v1 useConsumableUnit). A portions action keeps the unit while its pool is above 0 after the action was paid, and an emptied pool uses the unit up; using up a unit (by any action without keepItem) first sets every portion pool of the item's `actions` back to its initial value, then consumes the unit, so the inventory write and the refill commit together in one batch. A pool the item does not declare is rejected (v1 refills only declared pools). |
 | `keepItem` | primitive | none:keep-item | A2 | yes | When keepItem is true, the converter omits step:consumeItem. |
 | `doomsday` | primitive | step:forEach + step:roll + step:applyEffect | L2 | no | L must support bounded repeated local rolls, scar changes, healing floors and the terminal core-state/effect outcomes; the runtime has no scar mutation primitive. |
-| `splendorAction` | handler | handler:splendor-workflow | K | no |  |
+| `splendorAction` | primitive | step:requestAmount + step:spend + step:roll + step:forEach + step:report | A2 (converted in K) | yes | Delivered by K3 for `sunlight` (Stunning Sunlight) on a roll trigger, with primitives (no handler): the sheet asks for a whole number of Hope (1 to the Hope held), spends it, rolls the two damage results (3d20+3 and 4d20+5) and reports them, after the Spellcast roll of its own card (not a reaction). The other kinds are rejected with code `v1-splendor` (owner K) and their entries stay v1: healingHands, secondWind, salvation and invigoration write another character's sheet (blocker: the host-linked actor data of ActionDef.target, specified in the K2 schema section and not built); zone needs hasSourceEffect and task L mitigation; resurrection needs the v1 resurrectionVaulted stale-save guard beside the J4 moveCard step (see the K3 schema section). |
 | `otherPlayerOnly` | handler | handler:splendor-workflow | K | no |  |
 | `benefitsPerAmount` | handler | handler:splendor-workflow | K | no |  |
 | `excludeSourceActor` | handler | handler:splendor-workflow | K | no |  |
@@ -530,6 +530,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `minimumHope` | primitive | rule.condition + expr:actor | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `portions` | primitive | step:change + step:consumeItem + step:branch | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `keepItem` | primitive | none:keep-item | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `splendorAction` | primitive | step:requestAmount + step:spend + step:roll + step:forEach + step:report | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `selectAmount` | primitive | step:requestAmount + expr:results | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `selectedAmount` | primitive | expr:results | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `layerRoll` | primitive | step:roll + step:forEach + step:branch + step:change | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
