@@ -272,7 +272,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.allowSourceOwner': p(false, 'step:selectTargets', 'G2'),
   'ActionDef.transferHope': p(false, 'step:selectTargets + step:requestAmount + step:change', 'G3', 'Ask for an ally and a positive amount.'),
   'ActionDef.distributeHope': p(false, 'step:selectTargets + step:requestAmount + step:change', 'G3', 'Host-validated allocation of 1 to N Hope among PCs.'),
-  'ActionDef.check': p(false, 'step:roll + step:branch + step:change', 'F', 'Brawler check and Focus/stance coupling belongs to the Brawler pilot family F.'),
+  'ActionDef.check': p(true, 'step:roll + step:branch + step:change', 'F', 'Delivered by F3: a host-rolled single die, then the steps (success), a gain, or a marked track (unless). Effect-applying steps, and a roll option\x27s check (v1 never reads it), are documented below.'),
 
   // ---- ResourceDef ----------------------------------------------------------------------------------------------
   'ResourceDef.sessionReset': p(false, 'resource.reset', 'L2', 'Session lifecycle reset is a core progression/rest hook owned by L2.'),
@@ -372,7 +372,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollTrigger.disadvantage': g2(p(true, 'step:dualityDice', 'G2', 'withDisadvantage on the dualityDice repeat of reroll: duality; rejected without it.')),
   'RollTrigger.choices': kid(p(false, 'step:choose + step:applyEffect', 'G2', 'Post-roll choices require a host-validated claim and atomic result commit; G2 owns that interaction contract.'), 'Step', 'array', '[].steps'),
   'RollTrigger.dualityDieBonus': g2(p(true, 'step:dualityDice', 'G2', 'After-roll dualityDice bonus, applied by the host to the posted roll. v1\'s once-per-effect claim beside endEffect belongs to G2b\'s claims.')),
-  'RollTrigger.advanceEffect': p(false, 'step:counter + step:removeEffect', 'F', 'Guardian advancement is the named Focus/stance behavior family piloted by F.'),
+  'RollTrigger.advanceEffect': p(true, 'step:state + step:setState + step:removeEffect', 'F', 'Delivered by F3: the trigger becomes a roll trigger of the effect it names, which owns the number state counter.'),
   'RollTrigger.swapDuality': g2(p(true, 'step:dualityDice', 'G2', 'After-roll dualityDice swap, applied by the host; offered only on a Duality roll with different Hope and Fear dice.')),
   'RollTrigger.addDice': p(true, 'step:rollModifier', 'A2'),
   'RollTrigger.on': p(true, 'trigger:roll', 'A2', 'Roll-option selectors option:<card or item key>[:roll:<id>]:<id> keep their tag exactly as source:option:... (task N2).'),

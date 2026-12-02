@@ -199,11 +199,11 @@ describe('v1 inventory vocabulary', () => {
       expect(everyMapping.filter(([, mapping]) => mapping.owner === finished).map(([key]) => key), finished).toEqual([]);
   });
 
-  it('leaves no field owned by D2, and F keeps its eight rows once F1 converted RollOption.table', () => {
+  it('leaves no field owned by D2, and F keeps its six rows once F3 converted check and advanceEffect', () => {
     expect(everyMapping.filter(([, mapping]) => mapping.owner === 'D').map(([key]) => key)).toEqual([]);
     expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F').map(([key]) => key).sort()).toEqual([
-      'ActionDef.check', 'ActionDef.refocus', 'ActionDef.shiftStance', 'Automation.criticalMelee', 'Automation.stances',
-      'Automation.unarmedWeapon', 'EffectDef.stance', 'RollTrigger.advanceEffect']);
+      'ActionDef.refocus', 'ActionDef.shiftStance', 'Automation.criticalMelee', 'Automation.stances',
+      'Automation.unarmedWeapon', 'EffectDef.stance']);
     expect(everyMapping.find(([key]) => key === 'RollOption.table')?.[1]).toMatchObject({ converts: true, owner: 'A2' });
   });
 

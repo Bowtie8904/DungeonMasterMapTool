@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 191 convert today, 305 do not (owners: F, G2, G3, H, I, J, K, L, L2, Q).
+Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 193 convert today, 303 do not (owners: F, G2, G3, H, I, J, K, L, L2, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -227,7 +227,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `allowSourceOwner` | primitive | step:selectTargets | G2 | no |  |
 | `transferHope` | primitive | step:selectTargets + step:requestAmount + step:change | G3 | no | Ask for an ally and a positive amount. |
 | `distributeHope` | primitive | step:selectTargets + step:requestAmount + step:change | G3 | no | Host-validated allocation of 1 to N Hope among PCs. |
-| `check` | primitive | step:roll + step:branch + step:change | F | no | Brawler check and Focus/stance coupling belongs to the Brawler pilot family F. |
+| `check` | primitive | step:roll + step:branch + step:change | A2 | yes | Delivered by F3: a host-rolled single die, then the steps (success), a gain, or a marked track (unless). Effect-applying steps, and a roll option's check (v1 never reads it), are documented below. |
 | `description` | primitive | rule.description | A2 | yes | (Undeclared in the TypeScript interface; found in catalog data.) Action tooltip text; catalog data only (RollOption and RollTrigger declare their own). |
 
 ## ResourceDef
@@ -353,7 +353,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `disadvantage` | primitive | step:dualityDice | A2 (converted in G2) | yes | withDisadvantage on the dualityDice repeat of reroll: duality; rejected without it. |
 | `choices` | primitive | step:choose + step:applyEffect | G2 | no | Post-roll choices require a host-validated claim and atomic result commit; G2 owns that interaction contract. |
 | `dualityDieBonus` | primitive | step:dualityDice | A2 (converted in G2) | yes | After-roll dualityDice bonus, applied by the host to the posted roll. v1's once-per-effect claim beside endEffect belongs to G2b's claims. |
-| `advanceEffect` | primitive | step:counter + step:removeEffect | F | no | Guardian advancement is the named Focus/stance behavior family piloted by F. |
+| `advanceEffect` | primitive | step:state + step:setState + step:removeEffect | A2 | yes | Delivered by F3: the trigger becomes a roll trigger of the effect it names, which owns the number state counter. |
 | `swapDuality` | primitive | step:dualityDice | A2 (converted in G2) | yes | After-roll dualityDice swap, applied by the host; offered only on a Duality roll with different Hope and Fear dice. |
 | `addDice` | primitive | step:rollModifier | A2 | yes |  |
 | `on` | primitive | trigger:roll | A2 | yes | Roll-option selectors option:&lt;card or item key&gt;[:roll:&lt;id&gt;]:&lt;id&gt; keep their tag exactly as source:option:... (task N2). |
@@ -544,6 +544,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `actionRoll` | primitive | step:requestRoll | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `requiresEffect` | primitive | rule.condition + expr:hasEffect | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 | `damage` | primitive | step:requestDamage | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
+| `check` | primitive | step:roll + step:branch + step:change | L2 | no | (Inherited override.) Rest benefits are not converted yet; the inherited ActionDef mapping applies once Automation.rest converts. |
 
 ## RestMoveModifier
 
