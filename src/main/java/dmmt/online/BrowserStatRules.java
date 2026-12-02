@@ -288,7 +288,7 @@ final class BrowserStatRules {
             out.add(card);
             JsonNode borrowed = card.get("borrowedCard");
             if ("Copycat".equals(card.path("name").asText(null)) && Js.truthy(borrowed)
-                    && !disabledActors.contains(borrowed.path("sourceActorId").asText(null)))
+                    && !disabledActors.contains(borrowed.path("sourceActorId").asText("")))
                 out.add(borrowed.path("card"));
         }
         return out;
