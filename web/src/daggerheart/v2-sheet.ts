@@ -58,10 +58,11 @@ export interface V2SheetOptions {
   performRoll?: (request: V2RollRequest, title: string, rollSource?: RollSource, nested?: RollGate) => Promise<RollData | undefined>;
   /**
    * Posts a rule's plain chat roll for the roll owner and resolves whether it was sent; `sourceLabel` is the source's row
-   * label. The run's cost commits only after a successful post, so a failed post spent nothing. Without it, such rolls show a
-   * notice and cancel the run.
+   * label. The run's cost commits only after a successful post, so a failed post spent nothing more; `prefixPaid` says the
+   * run's costs up to an earlier requested roll were already paid, which the not-sent message then says. Without it, such
+   * rolls show a notice and cancel the run.
    */
-  performChatRoll?: (request: ChatRollRequest, rollSource?: RollSource, sourceLabel?: string) => Promise<boolean>;
+  performChatRoll?: (request: ChatRollRequest, rollSource?: RollSource, sourceLabel?: string, prefixPaid?: boolean) => Promise<boolean>;
   /**
    * Opens the damage dialog of a rule's damage request and resolves whether the roll was sent; `pending` gives the rule's current cost
    * and blocker, the run its options join and the hook the dialog calls once the roll was sent. Without it, such requests show a
@@ -75,6 +76,8 @@ export interface V2SheetOptions {
    * costs that go with it commit, and its triggers must start from the committed sheet so neither batch stales the other.
    */
   holdRollTriggers?: (until: Promise<unknown>) => void;
+  /** Settles once the holds `holdRollTriggers` registered so far settled; a clicked after-roll trigger waits for it. */
+  rollTriggersReady?: () => Promise<void>;
   /** Read-only sheets render v2 controls disabled and never run them. */
   readOnly?: () => boolean;
   /**
@@ -320,23 +323,28 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
       });
     };
     const postChatRoll = opts.interactions ? provided.requestChatRoll && ((request: ChatRollRequest) => provided.requestChatRoll!(request))
-      : opts.performChatRoll && ((request: ChatRollRequest) => opts.performChatRoll!(request, rollSource, input.label));
+      : opts.performChatRoll && ((request: ChatRollRequest, prefixPaid: boolean) =>
+        opts.performChatRoll!(request, rollSource, input.label, prefixPaid));
     /** Chat rolls of the run, sent when it completes and before its commit, so a cancelled run posts none. */
     const chatRolls: ChatRollRequest[] = [];
+    /**
+     * Sends the run's chat rolls once any earlier prefix settled (that wait comes after the requested roll is in chat): a
+     * prefix the host rejected was already reported, and the rest of the run, its chat rolls included, is then dropped.
+     */
     const postChatRolls = async (): Promise<boolean> => {
+      if (!await prefixDone) { chatRolls.length = 0; return false; }
       for (const request of chatRolls.splice(0)) {
         hold();
-        // The roller reports an unsent roll; nothing of the run is committed then.
-        if (await postChatRoll!(request) !== true) { chatRolls.length = 0; return false; }
+        // The roller reports an unsent roll (saying what an earlier prefix already paid); nothing more of the run is committed.
+        if (await postChatRoll!(request, prefix.count > 0) !== true) { chatRolls.length = 0; return false; }
         rollPosted = true;
       }
       return true;
     };
     /** Commits what the run did after its last committed prefix, with the run's report, once its rolls were sent. */
     const commitRest: V2Commit = async request => {
+      // A prefix the host did not apply was reported with the roll already in chat; the rest is not applied (or posted) on its own.
       if (!await postChatRolls()) return false;
-      // A prefix the host did not apply was reported with the roll already in chat; the rest is not applied on its own.
-      if (!await prefixDone) return false;
       if (!prefix.count) return commit(rollPosted ? { ...request, rollSent: true } : request);
       const [whole] = request.runs;
       const rest: V2CommitRun = { ...whole, before: prefix.state,
@@ -1204,14 +1212,10 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
     message.hidden = true;
     const show = (text: string) => { message.textContent = text; message.hidden = !text; };
     const button = rollTriggerButton(view, async () => {
+      // A click while this trigger runs does nothing (its own claims are taken locally, which must not hide it).
+      if (running.has(key)) return;
       show('');
       if (isClaimed(opts, posted, view)) { wrapper.remove(); return; }
-      if (running.has(key)) return;
-      const current = sheetSources(c).sources;
-      const source = current.find(item => item.key === view.source.key);
-      const rule = source?.automation.rules.find(item => item.id === view.rule.id);
-      if (!source || !rule) { show(`${view.text} changed and cannot be used on this roll.`); return; }
-      const labels = sourceLabels(c, source);
       running.add(key);
       // Taken on this sheet at the click, so a second click (or another rule of its claim group) cannot use it again while the
       // repeat is posted and the claim commits; released again when nothing was posted or applied.
@@ -1219,6 +1223,14 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
       const posts: RepeatPosts = { posted: false };
       let applied = false;
       try {
+        // Commits still in flight for rolls this sheet sent (a requesting run's prefix and rest) settle first, as for the
+        // automatic triggers, so the batch builds on the committed sheet; the button stays busy meanwhile.
+        await opts.rollTriggersReady?.();
+        const current = sheetSources(c).sources;
+        const source = current.find(item => item.key === view.source.key);
+        const rule = source?.automation.rules.find(item => item.id === view.rule.id);
+        if (!source || !rule) { show(`${view.text} changed and cannot be used on this roll.`); return; }
+        const labels = sourceLabels(c, source);
         const outcome = await runAndCommit(context(c, opts, current,
           interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source))),
           current, source, rule, labels, commitAfterRepeats(c, opts, posted, () => ruleRollTitle(source, rule, labels), posts),
@@ -1295,9 +1307,15 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
       const rule = run.source.automation.rules.find(item => item.id === run.rule);
       return rule ? ruleRollTitle(run.source, rule, sourceLabels(c, run.source)) : run.label;
     };
-    if (needsCommit(request) && !await commitAfterRepeats(c, opts, posted, title, posts)(request)) {
+    let committed = false;
+    try {
+      committed = !needsCommit(request) || await commitAfterRepeats(c, opts, posted, title, posts)(request);
+    } finally {
+      // Nothing applied and no repeat in chat (a false or thrown commit): the claims are released again.
+      if (!committed && !posts.posted) for (const view of ran) forgetClaims(opts, posted, view);
+    }
+    if (!committed) {
       if (posts.unsent) problems.push(posts.unsent);
-      if (!posts.posted) for (const view of ran) forgetClaims(opts, posted, view);
       return;
     }
     for (const run of runs) logReport(c, opts, run.report, v2RollSource(c, run.source), request);

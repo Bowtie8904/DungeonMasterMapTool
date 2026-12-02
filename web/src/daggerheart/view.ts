@@ -583,10 +583,12 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     return typeof sent === 'boolean' ? remember(sent) : sent.then(remember);
   };
   /** A v2 rule's plain chat roll: the v1 `sendRoll` request, sent for this sheet with the source's own roll source. */
-  v2Options.performChatRoll = async (request, rollSource, sourceLabel) => {
+  v2Options.performChatRoll = async (request, rollSource, sourceLabel, prefixPaid = false) => {
     if (c.pendingDeathRoll) { opts.onLog?.('Resolve pending Risk It All recovery in chat before rolling.'); return false; }
-    // The run commits its cost only after the roll was sent, so an unsent roll spent nothing.
-    const notSent = 'Not connected. Nothing was spent.';
+    // The run commits its cost only after the roll was sent, so an unsent roll spent nothing more; only costs up to an earlier
+    // requested roll of the run may already be paid.
+    const paidBefore = 'Its costs up to the requested roll were already paid; nothing more was spent.';
+    const notSent = prefixPaid ? `Not connected. ${paidBefore}` : 'Not connected. Nothing was spent.';
     if (request.spent !== undefined) {
       // A resource roll: the dice the player paid for, a damage roll when it has a type (v1's resource-roll dialog).
       const key = sourceInstances(c).find(instance => instance.key === request.origin.source)?.legacyKey;
@@ -611,7 +613,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         { label: `${sourceLabel ?? rollSource?.name ?? request.label} ${dice}`.slice(0, 120), expression: dice }],
     });
     const sent = await post();
-    if (!sent) opts.onLog?.('Not connected. The roll was not sent and nothing was spent.');
+    if (!sent) opts.onLog?.(prefixPaid ? `Not connected. The roll was not sent. ${paidBefore}` : 'Not connected. The roll was not sent and nothing was spent.');
     return sent;
   };
   /**
@@ -674,6 +676,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     void until.then(release, release);
   };
   v2Options.holdRollTriggers = holdRollTriggers;
+  v2Options.rollTriggersReady = async () => { await Promise.allSettled([...rollHolds]); };
   const performRoll = (bus: SheetBus) => (request: V2RollRequest, title: string, requestedBy?: RollSource, nested?: RollGate): Promise<RollData | undefined> => {
     let trait: TraitName | undefined;
     try { trait = requestedRollTrait(c, request.trait); }

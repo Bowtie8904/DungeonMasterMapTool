@@ -1304,6 +1304,108 @@ describe('F1: the sheet commit path', () => {
   });
 });
 
+describe('F1b review: send-first edges', () => {
+  const scoutRule = (steps: Step[]): Rule => ({ id: 'scout', label: 'Scout', trigger: { type: 'action' }, steps });
+  const afterRule = (id: string, label: string, steps: Step[]): Rule =>
+    ({ id, label, trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional' }, steps } as Rule);
+  const echo: Step = { type: 'requestChatRoll', label: 'Echo', count: 1, sides: 6 } as Step;
+
+  async function requested(rules: Rule[], commit: (c: CharacterSheet) => (request: V2CommitRequest) => Promise<boolean>,
+    onRoll?: (roll: RollRequest) => boolean) {
+    const { body } = installFakeDom();
+    const c = customSheet([chargePool, ...rules]);
+    const stub = vi.fn(commit(c));
+    const bus = new SheetBus();
+    const rolls: RollRequest[] = [];
+    const logs: string[] = [];
+    const root = renderSheetView({ character: c, bus, onV2Commit: stub, onLog: text => logs.push(text),
+      onRoll: roll => { const sent = onRoll?.(roll) ?? true; if (sent) rolls.push(roll); return sent; } }) as unknown as FakeElement;
+    await settle();
+    void root.buttons().find(button => button.text().startsWith('Scout'))!.click();
+    await settle();
+    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await settle();
+    return { body, c, bus, rolls, logs, commit: stub };
+  }
+
+  it('keeps a running trigger\'s button through a second click, and offers it again once its prompt is cancelled', async () => {
+    const { body } = installFakeDom();
+    const c = customSheet([chargePool, afterRule('pick', 'Pick', [{ type: 'choose', prompt: 'Which?',
+      options: [{ id: 'a', label: 'A' }], min: 1, max: 1, as: 'x' } as Step, spendCharge])]);
+    const commit = applyingCommit(c);
+    const bus = new SheetBus();
+    render(c, { bus, onV2Commit: commit });
+    await settle();
+    const message = postedMessage();
+    const [action] = await bus.v2RollActions!(message);
+    const wrapper = action.element as unknown as FakeElement;
+    body.append(wrapper);
+    const button = wrapper.buttons()[0];
+    void button.click();
+    await settle();
+    expect(openDialog(body, 'Pick')).toBeDefined();
+    // Bypasses the button's own busy guard, as a repaint or a second card could.
+    await button.dispatch('click');
+    await settle();
+    expect(wrapper.parentElement).toBe(body);
+    await openDialog(body, 'Pick')!.buttons('Cancel')[0].click();
+    await settle();
+    expect(wrapper.parentElement).toBe(body);
+    expect(commit).not.toHaveBeenCalled();
+    const [again] = await bus.v2RollActions!(message);
+    expect(again?.element).toBe(action.element);
+  });
+
+  it('posts none of the run\'s chat rolls when its prefix commit was rejected', async () => {
+    const { bus, rolls, commit } = await requested([scoutRule([spendCharge, { type: 'requestRoll', trait: 'Agility', as: 'r' }, echo])],
+      c => { const apply = applyingCommit(c); let first = true; return async request => { if (first) { first = false; return false; } return apply(request); }; });
+    expect(rolls).toHaveLength(1);
+    bus.deliverRoll(postedMessage({ ref: rolls[0].ref }));
+    await settle();
+    expect(rolls).toHaveLength(1);
+    expect(commit).toHaveBeenCalledOnce();
+  });
+
+  it('says the costs up to the requested roll were paid when the run\'s later chat roll is not sent', async () => {
+    let sends = 0;
+    const { bus, rolls, logs, commit } = await requested([scoutRule([spendCharge, { type: 'requestRoll', trait: 'Agility', as: 'r' }, echo])],
+      applyingCommit, () => ++sends === 1);
+    bus.deliverRoll(postedMessage({ ref: rolls[0].ref }));
+    await settle();
+    expect(sends).toBe(2);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(logs.at(-1)).toBe('Not connected. The roll was not sent. Its costs up to the requested roll were already paid; nothing more was spent.');
+  });
+
+  it('makes a clicked trigger on a requested roll wait for the requesting run\'s commits before it builds its batch', async () => {
+    const gates: Array<() => void> = [];
+    const { bus, rolls, commit, c } = await requested([
+      scoutRule([spendCharge, { type: 'requestRoll', trait: 'Agility', as: 'r' }, spendCharge]), afterRule('boost', 'Boost', [spendCharge])],
+      sheet => { const apply = applyingCommit(sheet); return request => new Promise<boolean>(resolve => { gates.push(() => { void apply(request).then(resolve); }); }); });
+    expect(rolls).toHaveLength(1);
+    const message = postedMessage({ ref: rolls[0].ref });
+    bus.deliverRoll(message);
+    await settle();
+    const [action] = await bus.v2RollActions!(message);
+    const button = (action.element as unknown as FakeElement).buttons()[0];
+    void button.click();
+    await settle();
+    // The prefix is in flight: the trigger waits, busy, and has built nothing.
+    expect(button.disabled).toBe(true);
+    expect(commit.mock.calls.map(call => call[0].runs[0].rule)).toEqual(['scout']);
+    gates.shift()!();
+    await settle();
+    expect(commit.mock.calls.map(call => call[0].runs[0].rule)).toEqual(['scout', 'scout']);
+    gates.shift()!();
+    await settle();
+    expect(commit.mock.calls.map(call => call[0].runs[0].rule)).toEqual(['scout', 'scout', 'boost']);
+    expect(commit.mock.calls[2][0].runs[0].before.sources[c.features[0].instanceId!].resources).toEqual({ charge: 1 });
+    gates.shift()!();
+    await settle();
+    expect(c.automationState!.sources[c.features[0].instanceId!].resources).toEqual({ charge: 0 });
+  });
+});
+
 describe('F1: gated requested rolls, trigger order and group room', () => {
   it('rejects requestRoll outside action rules, so roll options and after-roll triggers never post an unpaid roll', () => {
     for (const trigger of [{ type: 'roll', phase: 'before', on: 'action', activation: 'optional' },
