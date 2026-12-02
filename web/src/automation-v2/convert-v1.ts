@@ -1403,7 +1403,9 @@ class SourceConverter {
       // Task G3e: the sheet action's own effect end, effect toggle and the Blood host-capability flag.
       'endEffect', 'toggleEffect', 'bloodAutomation',
       // Task G3b2: chat benefits and their invitation fields.
-      'chatBenefits', 'allowSourceOwner', 'chatBenefitLimit', 'excludeSourceActor']
+      'chatBenefits', 'allowSourceOwner', 'chatBenefitLimit', 'excludeSourceActor',
+      // Task I2: the Warlock's Patron Dice and Favor spending.
+      'patronDice', 'spendFavor']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -1424,7 +1426,9 @@ class SourceConverter {
           // Task G3e: Fear a trigger gives or removes and the Blood host-capability flag.
           'giveFear', 'removeFear', 'bloodAutomation',
           // Task G3b2: chat benefits and their invitation fields.
-          'chatBenefits', 'allowSourceOwner', 'chatBenefitLimit', 'excludeSourceActor'];
+          'chatBenefits', 'allowSourceOwner', 'chatBenefitLimit', 'excludeSourceActor',
+          // Task I2: the Warlock's Favor spending after a roll.
+          'spendFavor'];
     // A host-owned action's sendRoll is rolled by v1's host instead of the sheet (task G2c, `hostSendRoll`).
     const hostSent = kind === 'action' && isObject(value) && value.hostOwned === true && value.actionRoll === undefined;
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
@@ -1453,7 +1457,9 @@ class SourceConverter {
     if (kind === 'action' && input.selectedAmount !== undefined) this.selectedAmountField(input, path);
     const rowBlockers: Gate[] = kind === 'action' ? [] : this.rollRowBlockers(input, path);
     this.hostRun = kind === 'action' && (input.target !== undefined || input.check !== undefined
-      || input.chatBenefits !== undefined && input.actionRoll === undefined || hostAction);
+      || input.chatBenefits !== undefined && input.actionRoll === undefined || hostAction
+      // Task I2: v1's host runs a Patron Dice or Favor action, steps included.
+      || input.patronDice !== undefined || input.spendFavor !== undefined);
     const legacyId = identifier(input.id, `${path}/id`);
     const id = `${kind}-${legacyId}${active ? '-active' : ''}`;
     if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its action/option/trigger namespace in v2');
@@ -1546,6 +1552,11 @@ class SourceConverter {
       rule.steps.push(resourceRoll.amount, resourceRoll.roll);
       rule.presentation = { ...rule.presentation, noReport: true };
     }
+    const favor = kind === 'option' ? undefined : this.warlockFavor(input, path, kind);
+    if (favor) rule.steps.push(...favor.ask);
+    if (favor?.gate) gates.push(favor.gate);
+    // The report keeps the cost line ("spent N Favor") and the rule's own lines; without it the roll and the change would repeat them.
+    if (favor && kind === 'action' && input.steps === undefined) rule.presentation = { ...rule.presentation, explicitReport: true };
     // v1's host rolls a host-owned action's or a roll trigger's damage, sendRoll and resource roll itself, then pays (task G2c).
     const hostRoll = kind === 'trigger' || hostAction ? this.hostRolls(input, path, kind, hostOwned, legacyId, rule) : undefined;
     // v1's host rolls a host-owned action's layers (task G3d); the roll's result decides the pool, so the run rolls it itself.
@@ -1775,6 +1786,8 @@ class SourceConverter {
       ?? (hostAction && input.selectAmount !== undefined ? text(object(input.selectAmount, `${path}/selectAmount`).resource, `${path}/selectAmount/resource`) : undefined);
     if (hostAmount !== undefined) costs.set(hostAmount, costs.has(hostAmount)
       ? formula(`(${expression(costs.get(hostAmount)!)}) + results.amount`) : formula('results.amount'));
+    // v1's host pays the chosen Favor on top of the declared cost (a Vengeance die count is paid by the declared cost alone).
+    if (favor?.pays) costs.set('favor', costs.has('favor') ? formula(`(${expression(costs.get('favor')!)}) + results.amount`) : formula('results.amount'));
     const scaled = kind === 'option' && isObject(input.quantity);
     const base = new Map(costs);
     if (scaled) for (const [key, value] of costs) costs.set(key, formula(`(${expression(value)}) * results.quantity`));
@@ -1818,6 +1831,8 @@ class SourceConverter {
     } else if (usesSource && this.sourceLimit) rule.steps.push({ type: 'use', counter: 'source', ...deferred && { deferred: true } });
     if (chosen) rule.steps.push(...chosen.paid);
     if (hostRoll?.paid) rule.steps.push(...hostRoll.paid);
+    // v1's host resolves the Patron Dice (or reports the Favor spent) after the cost and uses, before the action's own steps.
+    if (favor) rule.steps.push(...favor.resolve);
     // v1's host reports a host-owned action's selected amount ("Selected N <resource>.") unless a roll it made replaces the report.
     if (hostAction && input.selectAmount !== undefined && !hostRoll)
       rule.steps.push({ type: 'report', text: `Selected {amount} ${hostAmount}.`, values: { amount: formula('results.amount') } });
@@ -2340,6 +2355,78 @@ class SourceConverter {
     return [roll, { type: 'branch', condition: formula(`${total} != ${unless}`),
       then: [marking, { type: 'report', text: `Marked 1 ${label}.`, values: {} }],
       else: [{ type: 'report', text: `No ${label} marked.`, values: {} }] }];
+  }
+
+  /**
+   * Task I2: v1 `patronDice` and `spendFavor` (the Warlock; v1's host, `resolveWarlockAction`). The sheet asks for a whole number
+   * of Favor (Vengeance: of Hit Points marked from the attack) and the host pays and resolves it after the declared cost and uses.
+   * - `heal` pays that much Favor, rolls that many Patron Dice (a d6, a d8 from level 5) and clears one marked Hit Point per
+   *   result of 4 or more.
+   * - `ire` pays and rolls the same way and reports the highest face (the number of creatures within Close range to mark 1 HP).
+   * - `vengeance` rolls one Patron Die per Hit Point marked and reports how many attacker Hit Points that marks; the Favor is the
+   *   declared cost (exactly 1), never the amount.
+   * - `spendFavor` only pays that much Favor and reports the Stress the target marks. On a roll trigger it is offered only while the
+   *   roll's difficulty, when known, was met (v1's `availableRollTriggers`).
+   * The dice are rolled by the run (as `refocus`), the result is committed with the batch.
+   */
+  private warlockFavor(input: LegacyObject, path: string, kind: 'action' | 'trigger'): { ask: Step[]; resolve: Step[]; pays: boolean; gate?: string } | undefined {
+    const dice = input.patronDice === undefined ? undefined
+      : oneOf(input.patronDice, ['heal', 'vengeance', 'ire'] as const, `${path}/patronDice`);
+    const spends = input.spendFavor !== undefined && flag(input.spendFavor, `${path}/spendFavor`);
+    if (!dice && !spends) return undefined;
+    if (dice && spends)
+      reject(`${path}/spendFavor`, 'v1-ambiguous', 'v1 resolves the Patron Dice and then reports a Favor spend; remove one of patronDice and spendFavor');
+    if (dice && kind !== 'action')
+      reject(`${path}/patronDice`, 'v1-unsupported', 'v1 resolves Patron Dice only for a sheet action');
+    for (const field of ['selectAmount', 'actionRoll', 'resourceRoll', 'hopeDice', 'sendRoll', 'damage', 'target', 'check', 'chatBenefits',
+      'hostOwned', 'table', 'layerRoll', 'portions', 'shiftStance', 'refocus', 'hostRollAction', 'halfProficiencyDamage', 'addDice',
+      'choices', 'tokenGain', 'advanceEffect', 'spendHopeAmount', 'swapDuality', 'rerollDualityDie', 'dualityDieBonus', 'reroll',
+      'advantage', 'disadvantage', 'giveFear', 'removeFear', 'chatDamage', 'followUpAction', 'costConditions', 'selectedAmount'])
+      if (input[field] !== undefined)
+        reject(pointer(path, field), 'v1-ambiguous', `v1 resolves ${dice ? 'Patron Dice' : 'a Favor spend'} on its own path beside ${field}; remove ${field}`);
+    const label = text(input.label, `${path}/label`);
+    const favor = formula('resources["favor"]');
+    const amount = (prompt: string, max: NumberValue, unavailable: string): Step =>
+      ({ type: 'requestAmount', prompt, min: 1, max, maxLimit: 1000, as: 'amount', unavailable, submit: label });
+    // v1 draws a Patron Die as a d6, or a d8 from level 5 (`patronSides`).
+    const sides = formula('actor.level >= 5 ? 8 : 6');
+    if (!dice) {
+      return { pays: true, ask: [amount('Favor to spend', this.available('favor', `${path}/spendFavor`), 'Not enough Favor')],
+        resolve: [{ type: 'report', text: 'After a successful action roll with Hope, the target marks {amount} Stress.',
+          values: { amount: formula('results.amount') } }],
+        ...kind === 'trigger' && { gate: '(!event.roll.successKnown || event.roll.total >= event.roll.difficulty)' } };
+    }
+    const vengeance = dice === 'vengeance';
+    if (vengeance && !(isObject(input.cost) && input.cost.favor === 1))
+      reject(`${path}/cost`, 'v1-ambiguous', 'v1 reports the Favor of Deadly Vengeance as spent but pays only the declared cost; declare a Favor cost of 1');
+    this.available('favor', `${path}/patronDice`);
+    const ask: Step[] = vengeance
+      ? [{ type: 'require', when: formula(`${expression(favor)} >= 1`), unavailable: 'Not enough Favor' },
+        amount('HP marked from the attack', formula('actor.tracks.hp.max'), 'No Hit Points can be marked')]
+      : [amount('Favor to spend / Patron Dice to roll', this.available('favor', `${path}/patronDice`), 'Not enough Favor')];
+    const resolve: Step[] = [
+      { type: 'let', as: 'patronSides', value: sides },
+      { type: 'roll', dice: { count: formula('results.amount'), sides: formula('results.patronSides') }, label: 'Patron Dice', as: 'patronRoll' },
+      { type: 'forEach', collection: formula('results.patronRoll.dice'), item: 'patronDie', maxIterations: 1000, steps: [],
+        collect: formula('locals.patronDie.face'), as: 'patronFaces' },
+      { type: 'report', text: 'Rolled {amount}d{sides}: [{faces}].',
+        values: { amount: formula('results.amount'), sides: formula('results.patronSides'), faces: formula('results.patronFaces') } },
+    ];
+    if (dice === 'ire') resolve.push({ type: 'report',
+      text: 'Highest result: {highest}. Target that many creatures within Close range; each target marks 1 HP.',
+      values: { highest: formula('maxOf(results.patronFaces, 0)') } });
+    else {
+      resolve.push({ type: 'forEach', collection: formula('results.patronRoll.dice'), item: 'patronDie', maxIterations: 1000, steps: [],
+        collect: formula('locals.patronDie.face >= 4 ? 1 : 0'), as: 'patronHits' },
+      { type: 'let', as: 'hits', value: formula('sum(results.patronHits)') });
+      if (dice === 'heal') resolve.push(
+        { type: 'change', resource: { track: 'hp' }, operation: 'clear', amount: formula('results.hits'), as: 'cleared' },
+        { type: 'report', text: '{hits} results of 4+: cleared {cleared} HP.',
+          values: { hits: formula('results.hits'), cleared: formula('results.cleared') } });
+      else resolve.push({ type: 'report', text: 'For {amount} HP marked from the attack, the attacker marks {hits} HP (one per 4+).',
+        values: { amount: formula('results.amount'), hits: formula('results.hits') } });
+    }
+    return { pays: !vengeance, ask, resolve };
   }
 
   /**
