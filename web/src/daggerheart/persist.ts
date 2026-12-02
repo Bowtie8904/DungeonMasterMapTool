@@ -10,6 +10,7 @@ import { activeCardSources, prepareBorrowedCard } from './copycat';
 import { syncBackgroundDetails } from './background';
 import { syncAutomationState } from './automation-state';
 import { automationKind } from '../automation-v2/catalog';
+import { convertStoredCopies } from './stored-copies';
 
 /** Refresh copied rule metadata without rebuilding a character or resetting spent resources/advancements. */
 export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFile[]): void {
@@ -248,6 +249,9 @@ export async function refreshCharacterAutomation(c: CharacterSheet): Promise<voi
   const index = await fetchCompendiumIndex();
   const files = await Promise.all(index.map((entry) => fetchCompendiumCategory(entry.category)));
   updateCharacterAutomation(c, files);
+  // Task Q1: stored copies no catalog names (so the host reads them as stored) convert on load; the load's own save persists
+  // them before any host action or batch reads them (both flush first). Needs every category, so it runs only here.
+  convertStoredCopies(c, files);
 }
 
 export async function loadCharacter(actorId: string, actorName: string, onWarning?: (message: string) => void): Promise<CharacterSheet> {

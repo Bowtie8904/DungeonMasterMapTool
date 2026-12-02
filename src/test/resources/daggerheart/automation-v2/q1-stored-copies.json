@@ -1,0 +1,1190 @@
+{
+ "description": "Task Q1, written by web/src/daggerheart/stored-copies.test.ts: a played sheet whose rows hold v1 copies no catalog names (stored), the same sheet after the browser converted them on load (converted), and the browser's derived values. Asserted by stored-copies.test.ts and Q1StoredCopiesTest.",
+ "stored": {
+  "mancer": {
+   "done": true
+  },
+  "levelUps": [],
+  "name": "Homebrew",
+  "pronouns": "",
+  "className": "Wizard",
+  "subclass": "",
+  "domains": [],
+  "ancestry": "",
+  "community": "",
+  "player": "",
+  "level": 5,
+  "evasion": 0,
+  "effects": [],
+  "usage": {
+   "card:Homebrew Surge": {
+    "used": 1,
+    "per": "longRest"
+   }
+  },
+  "armorTrack": {
+   "slots": 0,
+   "total": 12,
+   "on": 0
+  },
+  "hp": {
+   "slots": 0,
+   "total": 12,
+   "on": 0
+  },
+  "stress": {
+   "slots": 6,
+   "total": 12,
+   "on": 0
+  },
+  "hope": {
+   "slots": 6,
+   "total": 6,
+   "on": 4
+  },
+  "proficiency": {
+   "slots": 6,
+   "total": 6,
+   "on": 1
+  },
+  "traits": [
+   {
+    "name": "Agility",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Strength",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Finesse",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Instinct",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Presence",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Knowledge",
+    "mod": 0,
+    "marked": false
+   }
+  ],
+  "experiences": [],
+  "features": [
+   {
+    "source": "Homebrew feature",
+    "name": "Odd Patterns",
+    "text": "Choose a number between 1 and 12. When you roll that number on a Duality Die, gain a Hope or clear a Stress. You can change this number when you take a long rest.",
+    "automation": {
+     "resources": [
+      {
+       "id": "strange-pattern",
+       "label": "Strange Patterns number",
+       "initial": 0,
+       "max": 12
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "hope",
+       "label": "Strange Patterns: gain a Hope",
+       "texts": {
+        "chatButton": "Strange Patterns: gain a Hope"
+       },
+       "on": "duality",
+       "when": "dieMatches",
+       "description": "A Duality Die matches your chosen number.",
+       "matchResource": "strange-pattern",
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "hope",
+         "amount": 1
+        }
+       ]
+      },
+      {
+       "id": "stress",
+       "label": "Strange Patterns: clear a Stress",
+       "texts": {
+        "chatButton": "Strange Patterns: clear a Stress"
+       },
+       "on": "duality",
+       "when": "dieMatches",
+       "description": "A Duality Die matches your chosen number.",
+       "matchResource": "strange-pattern",
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    },
+    "instanceId": "feat-1"
+   }
+  ],
+  "heritage": [
+   {
+    "source": "Homebrew ancestry",
+    "name": "Granite Hide",
+    "text": "Gain a permanent **+1** bonus to your Armor Score and damage thresholds at character creation.",
+    "automation": {
+     "modifiers": [
+      {
+       "stat": "armorScore",
+       "value": 1
+      },
+      {
+       "stat": "thresholds",
+       "value": 1
+      }
+     ]
+    },
+    "instanceId": "heritage-2"
+   }
+  ],
+  "activeWeapons": [],
+  "carriedWeapons": [],
+  "carriedArmor": [],
+  "gold": 0,
+  "inventory": [
+   {
+    "name": "Homebrew Jam",
+    "type": "consumable",
+    "qty": 1,
+    "note": "A jar of this jam contains 5 portions. A single portion makes a tasty meal. Alternatively, you can throw the jar at a point within Far range. All creatures within Close range of it must succeed an Agility reaction roll (16) or take Xd8+4 physical damage, where X is the number of portions remaining. Targets in Melee range automatically fail this roll.",
+    "automation": {
+     "resources": [
+      {
+       "id": "jam_portions",
+       "label": "Portions left in the jar",
+       "initial": 5,
+       "max": 5
+      }
+     ],
+     "actions": [
+      {
+       "id": "eat",
+       "label": "Eat a portion",
+       "texts": {
+        "button": "Eat a portion",
+        "chatButton": "Eat a portion",
+        "roll": "Eat a portion",
+        "reportTitle": "{source} - Eat a portion"
+       },
+       "portions": "jam_portions",
+       "cost": {
+        "jam_portions": 1
+       }
+      },
+      {
+       "id": "throw",
+       "label": "Throw the jar",
+       "texts": {
+        "button": "Throw the jar",
+        "chatButton": "Throw the jar",
+        "roll": "Throw the jar",
+        "reportTitle": "{source} - Throw the jar"
+       },
+       "damage": {
+        "dice": "@jam_portionsd8+4",
+        "fixed": true,
+        "type": "physical"
+       }
+      }
+     ]
+    },
+    "instanceId": "item-6"
+   }
+  ],
+  "loadout": [
+   {
+    "level": 8,
+    "domain": "Valor",
+    "type": "Ability",
+    "name": "Homebrew Surge",
+    "text": "Once per long rest, **mark 3 Stress** to push your body to its limits. Gain a +2 bonus to all of your character traits until your next rest.",
+    "recall": 1,
+    "automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Full Surge",
+       "texts": {
+        "button": "Full Surge",
+        "chatButton": "Full Surge",
+        "roll": "Full Surge"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Full Surge",
+          "kind": "buff",
+          "until": "rest",
+          "text": "Full Surge",
+          "modifiers": [
+           {
+            "stat": "traits",
+            "value": 2
+           }
+          ]
+         }
+        }
+       ],
+       "cost": {
+        "stress": 3
+       }
+      }
+     ]
+    },
+    "instanceId": "card-3"
+   },
+   {
+    "level": 4,
+    "domain": "Codex",
+    "type": "Grimoire",
+    "name": "Homebrew Grimoire",
+    "text": "***Repudiate:*** You can interrupt a magical effect taking place. Make a reaction roll using your Spellcast trait. Once per rest on a success, the effect stops and any consequences are avoided.\n\n***Create Construct:*** **Spend a Hope** to choose a group of objects around you and create an animated construct from them that obeys basic commands. Make a **Spellcast Roll** to command them to take action. When necessary, they share your Evasion and traits and their attacks deal **2d10+3** physical damage. You can only maintain one construct at a time, and they fall apart when they take any amount of damage.",
+    "recall": 3,
+    "spells": [
+     {
+      "name": "Homebrew Spell 1",
+      "automation": {
+       "uses": {
+        "max": 1,
+        "per": "rest"
+       },
+       "actions": [
+        {
+         "id": "reaction",
+         "label": "Repudiate: Spellcast Reaction",
+         "texts": {
+          "button": "Spellcast Reaction",
+          "chatButton": "Repudiate: Spellcast Reaction",
+          "roll": "Repudiate: Spellcast Reaction",
+          "reportTitle": "{source} - Repudiate: Spellcast Reaction"
+         },
+         "usesSource": false,
+         "actionRoll": {
+          "trait": "spellcast",
+          "reaction": true
+         }
+        }
+       ],
+       "conditionalRollTriggers": [
+        {
+         "id": "stop",
+         "label": "Successful Repudiate: stop effect",
+         "on": "featureAction:card:Book of Exota/Repudiate:reaction",
+         "successIfKnown": true,
+         "report": {
+          "text": "Stop the magical effect and avoid its consequences; the GM applies the interruption."
+         }
+        }
+       ]
+      },
+      "text": "You can interrupt a magical effect taking place. Make a reaction roll using your Spellcast trait. Once per rest on a success, the effect stops and any consequences are avoided."
+     },
+     {
+      "name": "Homebrew Spell 2",
+      "automation": {
+       "actions": [
+        {
+         "id": "summon",
+         "label": "Create Construct",
+         "texts": {
+          "button": "Create Construct",
+          "chatButton": "Create Construct",
+          "roll": "Create Construct",
+          "reportTitle": "{source} - Create Construct"
+         },
+         "cost": {
+          "hope": 1
+         },
+         "steps": [
+          {
+           "op": "effect",
+           "effect": {
+            "name": "Create Construct",
+            "kind": "buff",
+            "until": "manual",
+            "text": "Shares your current Evasion and traits. Dismiss it when the construct takes any damage."
+           }
+          }
+         ]
+        },
+        {
+         "id": "command",
+         "label": "Construct command: Spellcast",
+         "texts": {
+          "button": "Construct command: Spellcast",
+          "chatButton": "Construct command: Spellcast",
+          "roll": "Construct command: Spellcast",
+          "reportTitle": "{source} - Construct command: Spellcast"
+         },
+         "requiresEffect": "Create Construct",
+         "actionRoll": {
+          "trait": "spellcast"
+         }
+        },
+        {
+         "id": "end",
+         "label": "Construct damaged or dismissed",
+         "texts": {
+          "button": "Construct damaged or dismissed",
+          "chatButton": "Construct damaged or dismissed",
+          "roll": "Construct damaged or dismissed",
+          "reportTitle": "{source} - Construct damaged or dismissed"
+         },
+         "requiresEffect": "Create Construct",
+         "endEffect": "Create Construct"
+        }
+       ],
+       "conditionalRollTriggers": [
+        {
+         "id": "damage",
+         "label": "Construct attack damage",
+         "on": "featureAction:card:Book of Exota/Create Construct:command",
+         "successIfKnown": true,
+         "requiresEffect": "Create Construct",
+         "damage": {
+          "dice": "2d10+3",
+          "fixed": true,
+          "type": "physical"
+         },
+         "description": "Only when this command makes the construct attack."
+        }
+       ]
+      },
+      "text": "**Spend a Hope** to choose a group of objects around you and create an animated construct from them that obeys basic commands. Make a **Spellcast Roll** to command them to take action. When necessary, they share your Evasion and traits and their attacks deal **2d10+3** physical damage. You can only maintain one construct at a time, and they fall apart when they take any amount of damage."
+     }
+    ],
+    "instanceId": "card-4"
+   }
+  ],
+  "vault": [],
+  "description": {
+   "Name": "Homebrew",
+   "Pronouns": "",
+   "Age": "",
+   "Height": "",
+   "Physique": "",
+   "Eyes": "",
+   "Hair": "",
+   "Skin / Fur": "",
+   "Attire": "",
+   "Attitude": ""
+  },
+  "otherDetails": "",
+  "notes": "",
+  "backgroundQuestions": [],
+  "connections": [],
+  "activeArmor": {
+   "name": "Homebrew Padding",
+   "image": "/item-icons/lorc/armor-vest.svg",
+   "score": 3,
+   "major": 5,
+   "severe": 11,
+   "tier": 1,
+   "feature": {
+    "name": "Flexible",
+    "text": "+1 to Evasion"
+   },
+   "automation": {
+    "modifiers": [
+     {
+      "stat": "evasion",
+      "value": 1
+     }
+    ]
+   },
+   "instanceId": "armor-5"
+  },
+  "resources": {
+   "jam_portions": 3,
+   "strange-pattern": 7
+  },
+  "nextInstanceId": 7,
+  "automationState": {
+   "version": 1,
+   "sources": {
+    "feat-1": {
+     "source": {
+      "kind": "feature",
+      "name": "Odd Patterns"
+     },
+     "legacy": true,
+     "resources": {
+      "strange-pattern": 7
+     }
+    },
+    "card-3": {
+     "source": {
+      "kind": "card",
+      "name": "Homebrew Surge"
+     },
+     "legacy": true,
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "longRest"
+      }
+     }
+    },
+    "item-6": {
+     "source": {
+      "kind": "item",
+      "name": "Homebrew Jam"
+     },
+     "legacy": true,
+     "resources": {
+      "jam_portions": 3
+     }
+    }
+   }
+  },
+  "permanentHp": 0,
+  "scars": 0
+ },
+ "converted": {
+  "mancer": {
+   "done": true
+  },
+  "levelUps": [],
+  "name": "Homebrew",
+  "pronouns": "",
+  "className": "Wizard",
+  "subclass": "",
+  "domains": [],
+  "ancestry": "",
+  "community": "",
+  "player": "",
+  "level": 5,
+  "evasion": 0,
+  "effects": [],
+  "usage": {
+   "card:Homebrew Surge": {
+    "used": 1,
+    "per": "longRest"
+   }
+  },
+  "armorTrack": {
+   "slots": 0,
+   "total": 12,
+   "on": 0
+  },
+  "hp": {
+   "slots": 0,
+   "total": 12,
+   "on": 0
+  },
+  "stress": {
+   "slots": 6,
+   "total": 12,
+   "on": 0
+  },
+  "hope": {
+   "slots": 6,
+   "total": 6,
+   "on": 4
+  },
+  "proficiency": {
+   "slots": 6,
+   "total": 6,
+   "on": 1
+  },
+  "traits": [
+   {
+    "name": "Agility",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Strength",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Finesse",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Instinct",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Presence",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Knowledge",
+    "mod": 0,
+    "marked": false
+   }
+  ],
+  "experiences": [],
+  "features": [
+   {
+    "source": "Homebrew feature",
+    "name": "Odd Patterns",
+    "text": "Choose a number between 1 and 12. When you roll that number on a Duality Die, gain a Hope or clear a Stress. You can change this number when you take a long rest.",
+    "automation": {
+     "rules": [
+      {
+       "id": "resources",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "resource",
+         "id": "strange-pattern",
+         "label": "Strange Patterns number",
+         "initial": 0,
+         "pool": "strange-pattern",
+         "max": 12
+        }
+       ]
+      },
+      {
+       "id": "trigger-hope",
+       "label": "Strange Patterns: gain a Hope",
+       "trigger": {
+        "type": "roll",
+        "phase": "after",
+        "on": "duality",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "change",
+         "operation": "gain",
+         "resource": {
+          "track": "hope"
+         },
+         "amount": 1
+        }
+       ],
+       "description": "A Duality Die matches your chosen number.",
+       "texts": {
+        "chatButton": "Strange Patterns: gain a Hope"
+       },
+       "condition": {
+        "expr": "(event.roll.kind != \"damage\") && (resources[\"strange-pattern\"] > 0 && (event.roll.hope == resources[\"strange-pattern\"] || event.roll.fear == resources[\"strange-pattern\"]))"
+       }
+      },
+      {
+       "id": "trigger-stress",
+       "label": "Strange Patterns: clear a Stress",
+       "trigger": {
+        "type": "roll",
+        "phase": "after",
+        "on": "duality",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "change",
+         "operation": "clear",
+         "resource": {
+          "track": "stress"
+         },
+         "amount": 1
+        }
+       ],
+       "description": "A Duality Die matches your chosen number.",
+       "texts": {
+        "chatButton": "Strange Patterns: clear a Stress"
+       },
+       "condition": {
+        "expr": "(event.roll.kind != \"damage\") && (resources[\"strange-pattern\"] > 0 && (event.roll.hope == resources[\"strange-pattern\"] || event.roll.fear == resources[\"strange-pattern\"]))"
+       }
+      }
+     ]
+    },
+    "instanceId": "feat-1"
+   }
+  ],
+  "heritage": [
+   {
+    "source": "Homebrew ancestry",
+    "name": "Granite Hide",
+    "text": "Gain a permanent **+1** bonus to your Armor Score and damage thresholds at character creation.",
+    "automation": {
+     "rules": [
+      {
+       "id": "modifiers-0",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "modify",
+         "stat": "armorScore",
+         "value": 1
+        }
+       ]
+      },
+      {
+       "id": "modifiers-1",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "modify",
+         "stat": "thresholds",
+         "value": 1
+        }
+       ]
+      }
+     ]
+    },
+    "instanceId": "heritage-2"
+   }
+  ],
+  "activeWeapons": [],
+  "carriedWeapons": [],
+  "carriedArmor": [],
+  "gold": 0,
+  "inventory": [
+   {
+    "name": "Homebrew Jam",
+    "type": "consumable",
+    "qty": 1,
+    "note": "A jar of this jam contains 5 portions. A single portion makes a tasty meal. Alternatively, you can throw the jar at a point within Far range. All creatures within Close range of it must succeed an Agility reaction roll (16) or take Xd8+4 physical damage, where X is the number of portions remaining. Targets in Melee range automatically fail this roll.",
+    "automation": {
+     "rules": [
+      {
+       "id": "resources",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "resource",
+         "id": "jam_portions",
+         "label": "Portions left in the jar",
+         "initial": 5,
+         "pool": "jam_portions",
+         "max": 5
+        }
+       ]
+      },
+      {
+       "id": "action-eat",
+       "label": "Eat a portion",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "spend",
+         "resource": {
+          "resource": "jam_portions"
+         },
+         "amount": 1
+        },
+        {
+         "type": "branch",
+         "condition": {
+          "expr": "resources[\"jam_portions\"] <= 0"
+         },
+         "then": [
+          {
+           "type": "change",
+           "resource": {
+            "resource": "jam_portions"
+           },
+           "operation": "set",
+           "amount": 5
+          },
+          {
+           "type": "consumeItem",
+           "amount": 1
+          }
+         ]
+        }
+       ],
+       "texts": {
+        "button": "Eat a portion",
+        "chatButton": "Eat a portion",
+        "roll": "Eat a portion",
+        "reportTitle": "{source} - Eat a portion"
+       }
+      },
+      {
+       "id": "action-throw",
+       "label": "Throw the jar",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "requestDamage",
+         "dice": {
+          "count": {
+           "expr": "max(0, resources[\"jam_portions\"])"
+          },
+          "sides": 8,
+          "bonus": 4
+         },
+         "fixed": true,
+         "damageType": "physical"
+        },
+        {
+         "type": "change",
+         "resource": {
+          "resource": "jam_portions"
+         },
+         "operation": "set",
+         "amount": 5
+        },
+        {
+         "type": "consumeItem",
+         "amount": 1
+        }
+       ],
+       "texts": {
+        "button": "Throw the jar",
+        "chatButton": "Throw the jar",
+        "roll": "Throw the jar",
+        "reportTitle": "{source} - Throw the jar"
+       },
+       "presentation": {
+        "noReport": true
+       }
+      }
+     ]
+    },
+    "instanceId": "item-6"
+   }
+  ],
+  "loadout": [
+   {
+    "level": 8,
+    "domain": "Valor",
+    "type": "Ability",
+    "name": "Homebrew Surge",
+    "text": "Once per long rest, **mark 3 Stress** to push your body to its limits. Gain a +2 bonus to all of your character traits until your next rest.",
+    "recall": 1,
+    "automation": {
+     "rules": [
+      {
+       "id": "limits",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "counter",
+         "id": "source",
+         "max": 1,
+         "per": "longRest"
+        }
+       ]
+      },
+      {
+       "id": "action-use",
+       "label": "Full Surge",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "spend",
+         "resource": {
+          "track": "stress"
+         },
+         "amount": 3
+        },
+        {
+         "type": "use",
+         "counter": "source"
+        },
+        {
+         "type": "applyEffect",
+         "effect": {
+          "key": "Full Surge",
+          "name": "Full Surge",
+          "kind": "buff",
+          "duration": "rest",
+          "stacking": "replaceKey",
+          "text": "Full Surge",
+          "automation": {
+           "rules": [
+            {
+             "id": "modifiers-0",
+             "trigger": {
+              "type": "passive"
+             },
+             "steps": [
+              {
+               "type": "modify",
+               "stat": "traits",
+               "value": 2
+              }
+             ]
+            }
+           ]
+          }
+         }
+        }
+       ],
+       "texts": {
+        "button": "Full Surge",
+        "chatButton": "Full Surge",
+        "roll": "Full Surge"
+       }
+      }
+     ]
+    },
+    "instanceId": "card-3"
+   },
+   {
+    "level": 4,
+    "domain": "Codex",
+    "type": "Grimoire",
+    "name": "Homebrew Grimoire",
+    "text": "***Repudiate:*** You can interrupt a magical effect taking place. Make a reaction roll using your Spellcast trait. Once per rest on a success, the effect stops and any consequences are avoided.\n\n***Create Construct:*** **Spend a Hope** to choose a group of objects around you and create an animated construct from them that obeys basic commands. Make a **Spellcast Roll** to command them to take action. When necessary, they share your Evasion and traits and their attacks deal **2d10+3** physical damage. You can only maintain one construct at a time, and they fall apart when they take any amount of damage.",
+    "recall": 3,
+    "spells": [
+     {
+      "name": "Homebrew Spell 1",
+      "automation": {
+       "rules": [
+        {
+         "id": "limits",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "counter",
+           "id": "source",
+           "max": 1,
+           "per": "rest"
+          }
+         ]
+        },
+        {
+         "id": "action-reaction",
+         "label": "Repudiate: Spellcast Reaction",
+         "trigger": {
+          "type": "action",
+          "timing": "action",
+          "visibility": "sheet"
+         },
+         "steps": [
+          {
+           "type": "requestRoll",
+           "action": "reaction",
+           "trait": "spellcast",
+           "reaction": true,
+           "as": "actionRoll"
+          }
+         ],
+         "texts": {
+          "button": "Spellcast Reaction",
+          "chatButton": "Repudiate: Spellcast Reaction",
+          "roll": "Repudiate: Spellcast Reaction",
+          "reportTitle": "{source} - Repudiate: Spellcast Reaction"
+         }
+        },
+        {
+         "id": "trigger-stop",
+         "label": "Successful Repudiate: stop effect",
+         "trigger": {
+          "type": "roll",
+          "phase": "after",
+          "on": "source:featureAction:card:Book of Exota/Repudiate:reaction",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "use",
+           "counter": "source"
+          },
+          {
+           "type": "let",
+           "as": "reportAmount",
+           "value": 0
+          },
+          {
+           "type": "report",
+           "text": "Stop the magical effect and avoid its consequences; the GM applies the interruption.",
+           "values": {
+            "amount": {
+             "expr": "max(0, results.reportAmount)"
+            }
+           }
+          }
+         ],
+         "condition": {
+          "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+         }
+        }
+       ],
+       "presentation": {
+        "hideProseControls": true
+       }
+      },
+      "text": "You can interrupt a magical effect taking place. Make a reaction roll using your Spellcast trait. Once per rest on a success, the effect stops and any consequences are avoided."
+     },
+     {
+      "name": "Homebrew Spell 2",
+      "automation": {
+       "rules": [
+        {
+         "id": "action-summon",
+         "label": "Create Construct",
+         "trigger": {
+          "type": "action",
+          "timing": "action",
+          "visibility": "sheet"
+         },
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 1
+          },
+          {
+           "type": "applyEffect",
+           "effect": {
+            "key": "Create Construct",
+            "name": "Create Construct",
+            "kind": "buff",
+            "duration": "manual",
+            "stacking": "replaceKey",
+            "text": "Shares your current Evasion and traits. Dismiss it when the construct takes any damage."
+           }
+          }
+         ],
+         "texts": {
+          "button": "Create Construct",
+          "chatButton": "Create Construct",
+          "roll": "Create Construct",
+          "reportTitle": "{source} - Create Construct"
+         }
+        },
+        {
+         "id": "action-command",
+         "label": "Construct command: Spellcast",
+         "trigger": {
+          "type": "action",
+          "timing": "action",
+          "visibility": "sheet"
+         },
+         "steps": [
+          {
+           "type": "require",
+           "when": {
+            "expr": "hasEffect(\"Create Construct\")"
+           },
+           "unavailable": "Required effect is not active"
+          },
+          {
+           "type": "requestRoll",
+           "action": "command",
+           "trait": "spellcast",
+           "as": "actionRoll"
+          }
+         ],
+         "texts": {
+          "button": "Construct command: Spellcast",
+          "chatButton": "Construct command: Spellcast",
+          "roll": "Construct command: Spellcast",
+          "reportTitle": "{source} - Construct command: Spellcast"
+         }
+        },
+        {
+         "id": "action-end",
+         "label": "Construct damaged or dismissed",
+         "trigger": {
+          "type": "action",
+          "timing": "action",
+          "visibility": "sheet"
+         },
+         "steps": [
+          {
+           "type": "require",
+           "when": {
+            "expr": "hasEffect(\"Create Construct\")"
+           },
+           "unavailable": "Required effect is not active"
+          },
+          {
+           "type": "removeEffect",
+           "key": "Create Construct"
+          }
+         ],
+         "texts": {
+          "button": "Construct damaged or dismissed",
+          "chatButton": "Construct damaged or dismissed",
+          "roll": "Construct damaged or dismissed",
+          "reportTitle": "{source} - Construct damaged or dismissed"
+         }
+        },
+        {
+         "id": "trigger-damage",
+         "label": "Construct attack damage",
+         "trigger": {
+          "type": "roll",
+          "phase": "after",
+          "on": "source:featureAction:card:Book of Exota/Create Construct:command",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "requestChatRoll",
+           "label": "Construct attack damage",
+           "count": 2,
+           "sides": 10,
+           "bonus": 3,
+           "damage": "physical",
+           "consequence": "physical damage. Only when this command makes the construct attack.",
+           "action": "damage"
+          }
+         ],
+         "description": "Only when this command makes the construct attack.",
+         "presentation": {
+          "noReport": true
+         },
+         "condition": {
+          "expr": "(hasEffect(\"Create Construct\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+         }
+        }
+       ],
+       "presentation": {
+        "hideProseControls": true
+       }
+      },
+      "text": "**Spend a Hope** to choose a group of objects around you and create an animated construct from them that obeys basic commands. Make a **Spellcast Roll** to command them to take action. When necessary, they share your Evasion and traits and their attacks deal **2d10+3** physical damage. You can only maintain one construct at a time, and they fall apart when they take any amount of damage."
+     }
+    ],
+    "instanceId": "card-4"
+   }
+  ],
+  "vault": [],
+  "description": {
+   "Name": "Homebrew",
+   "Pronouns": "",
+   "Age": "",
+   "Height": "",
+   "Physique": "",
+   "Eyes": "",
+   "Hair": "",
+   "Skin / Fur": "",
+   "Attire": "",
+   "Attitude": ""
+  },
+  "otherDetails": "",
+  "notes": "",
+  "backgroundQuestions": [],
+  "connections": [],
+  "activeArmor": {
+   "name": "Homebrew Padding",
+   "image": "/item-icons/lorc/armor-vest.svg",
+   "score": 3,
+   "major": 5,
+   "severe": 11,
+   "tier": 1,
+   "feature": {
+    "name": "Flexible",
+    "text": "+1 to Evasion"
+   },
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   },
+   "instanceId": "armor-5"
+  },
+  "resources": {
+   "jam_portions": 3,
+   "strange-pattern": 7
+  },
+  "nextInstanceId": 7,
+  "automationState": {
+   "version": 1,
+   "sources": {
+    "card-3": {
+     "source": {
+      "kind": "card",
+      "name": "Homebrew Surge"
+     },
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "longRest"
+      }
+     }
+    }
+   }
+  },
+  "permanentHp": 0,
+  "scars": 0
+ },
+ "browser": {
+  "evasion": 1,
+  "armorScore": 4,
+  "majorThreshold": 11,
+  "severeThreshold": 17,
+  "proficiency": 1,
+  "traits": [
+   0,
+   0,
+   0
+  ]
+ }
+}
