@@ -2,7 +2,7 @@
 // same structure, classes and wording as the v1 sheet controls, and never look at feature names or IDs.
 
 import { el } from '../login';
-import type { ActionView, CounterView, EffectCounterView, ResourceView, RollRuleView, SourceView } from './surfaces';
+import type { ActionView, CounterView, EffectCounterView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
 import { signed } from '../daggerheart/data';
 
 export const RESOURCE_READ_ONLY = 'Adjusting automation v2 resources is not available yet';
@@ -24,6 +24,29 @@ export function resourceField(view: ResourceView): HTMLElement {
 export function effectCounterField(view: EffectCounterView): HTMLElement {
   return el('span', { class: 'muted', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, view.label,
     el('output', { ariaLabel: view.label }, view.text));
+}
+
+/**
+ * An editable number state (task N2), shaped like v1's card number fields: the label and a whole-number input. A blank
+ * value clears an optional state; anything else that is not a whole number shows an error and changes nothing.
+ * `edit` commits the change and returns an error message when it failed.
+ */
+export function stateField(view: StateFieldView, edit: (view: StateFieldView, value: number | undefined) => Promise<string | undefined>): HTMLElement[] {
+  const input = el('input', { type: 'number', class: 'state-field-input', step: '1', value: view.value === undefined ? '' : String(view.value),
+    ariaLabel: view.label });
+  const error = el('span', { class: 'error', role: 'alert' });
+  input.addEventListener('change', async () => {
+    let value: number | undefined;
+    if (input.value.trim() === '' && view.optional) value = undefined;
+    else if (Number.isSafeInteger(input.valueAsNumber)) value = input.valueAsNumber;
+    else {
+      error.textContent = view.optional ? `Enter a whole number or leave the ${view.label.toLowerCase()} blank.` : 'Enter a whole number.';
+      return;
+    }
+    error.textContent = '';
+    error.textContent = await edit(view, value) ?? '';
+  });
+  return [el('label', { class: 'state-field' }, view.label, input), error];
 }
 
 /** Sheet action button. It is disabled with the blocker as tooltip, and while its run is in progress. */
@@ -48,7 +71,8 @@ export function actionButton(view: ActionView, run: (view: ActionView) => Promis
  * `part` `actions` omits the resources (a `resourceLayout: 'card'` source) and `resources` shows only them.
  */
 export function sourceRow(view: SourceView, label: string, run: (view: ActionView) => Promise<void>,
-  row: HTMLElement = el('div', { class: 'row actions' }), part: 'all' | 'actions' | 'resources' = 'all'): HTMLElement | null {
+  row: HTMLElement = el('div', { class: 'row actions' }), part: 'all' | 'actions' | 'resources' = 'all',
+  editState?: (view: StateFieldView, value: number | undefined) => Promise<string | undefined>): HTMLElement | null {
   const { layout } = view;
   const resources = part === 'actions' ? [] : view.resources;
   if (part === 'resources') {
@@ -56,13 +80,17 @@ export function sourceRow(view: SourceView, label: string, run: (view: ActionVie
     row.replaceChildren(...resources.map(resourceField));
     return row;
   }
-  if (!resources.length && !view.effectCounters.length && !layout.loose.length && !layout.groups.length && !layout.trailing.length) return null;
+  const fields = editState ? view.stateFields : [];
+  if (!resources.length && !view.effectCounters.length && !layout.loose.length && !layout.groups.length && !layout.trailing.length
+    && !fields.length) return null;
   row.replaceChildren(...resources.map(resourceField), ...view.effectCounters.map(effectCounterField),
     ...layout.loose.map(action => actionButton(action, run)));
   for (const group of layout.groups)
     row.append(el('span', { class: 'row actions', ariaLabel: `${label} limited actions` },
       ...group.actions.map(action => actionButton(action, run)), usageCounter(group.counter)));
   row.append(...layout.trailing.map(usageCounter));
+  // Editable state fields follow the actions, where v1 places its card number fields (task N2).
+  for (const field of fields) row.append(...stateField(field, editState!));
   return row;
 }
 

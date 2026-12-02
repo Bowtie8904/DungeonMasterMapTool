@@ -2055,7 +2055,10 @@ class OnlineSessionServerTest {
         Campaign.Actor actor = Campaign.Actor.builder().id("batch-hero").name("Hero").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         ObjectNode sheet = communitySheet("Seaborne");
-        sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Rally");
+        // The workflow source declares the state it writes (task N2 checks setState against the v2 declarations).
+        sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Rally").set("automation", MAPPER.readTree(
+                "{\"rules\": [{\"id\": \"state\", \"trigger\": {\"type\": \"passive\"}, \"steps\": [{\"type\": \"state\", \"id\": \"usedToday\","
+                        + " \"valueType\": \"boolean\", \"initial\": false}]}]}"));
         sheet.putObject("automationState").put("version", 1).putObject("sources")
                 .putObject("feature-1").putObject("source").put("kind", "feature").put("name", "Rally");
         store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
@@ -6903,6 +6906,64 @@ class OnlineSessionServerTest {
             assertEquals(highest, difficulty);
             assertEquals(400, featureHttp(cookie, request).statusCode());
         } finally { socket.sendClose(WebSocket.NORMAL_CLOSURE, "done").join(); }
+    }
+
+    /**
+     * Task N2: the v1 host Banish branch against the shared fixture banish-parity.json, which n2-banish-parity.test.ts
+     * asserts against the converted v2 trigger: the d20 faces, the stored difficulty, the report and the errors.
+     */
+    @Test
+    void banishHostRollMatchesTheSharedParityFixture() throws Exception {
+        compendiumDir = Path.of("dmmap-daggerheart");
+        JsonNode fixture = MAPPER.readTree(getClass().getResource("/daggerheart/automation-v2/banish-parity.json"));
+        JsonNode card = java.util.stream.StreamSupport.stream(
+                MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile()).path("entries").spliterator(), false)
+                .filter(item -> "banish".equals(item.path("id").asText())).findFirst().orElseThrow();
+        campaign.getActors().add(Campaign.Actor.builder().id("banish-parity").name("Caster").ownerId(playerId()).build());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket socket = connect(cookie, inbox);
+        var field = OnlineSessionServer.class.getDeclaredField("diceRandom");
+        field.setAccessible(true);
+        java.util.Random original = (java.util.Random) field.get(server);
+        try {
+            for (JsonNode item : fixture.path("cases")) {
+                String name = item.path("name").asText();
+                ObjectNode caster = communitySheet("Seaborne");
+                caster.putArray("traits").addObject().put("name", "Knowledge").put("mod", item.path("spellcast").asInt()).put("spellcast", true);
+                caster.putArray("loadout").add(card.deepCopy());
+                caster.putArray("vault");
+                store.saveSheet(campaign.getId(), "banish-parity", caster.toString());
+                field.set(server, original);
+                socket.sendText(MAPPER.createObjectNode().put("type", "roll").put("kind", "duality").put("actorId", "banish-parity")
+                        .put("expression", "2d12").put("source", "action,spellcast,card:Banish").toString(), true).join();
+                JsonNode posted = inbox.next("roll");
+                java.util.Iterator<JsonNode> faces = item.path("faces").iterator();
+                field.set(server, new java.util.Random() {
+                    @Override public int nextInt(int bound) { return faces.hasNext() ? faces.next().asInt() - 1 : 0; }
+                });
+                ObjectNode request = MAPPER.createObjectNode().put("actorId", "banish-parity").put("key", "card:Banish").put("actionId", "difficulty");
+                request.putObject("roll").put("id", posted.path("id").asLong()).put("ts", posted.path("ts").asLong());
+                var response = featureHttp(cookie, request);
+                JsonNode expected = item.path("v1");
+                JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "banish-parity"));
+                if (expected.has("error")) {
+                    assertEquals(400, response.statusCode(), name);
+                    assertTrue(response.body().contains(expected.path("error").asText()), name + ": " + response.body());
+                    assertTrue(saved.path("loadout").get(0).path("banishDifficulty").isMissingNode(), name);
+                    continue;
+                }
+                assertEquals(200, response.statusCode(), name + ": " + response.body());
+                assertEquals(expected.path("stored").asInt(), saved.path("loadout").get(0).path("banishDifficulty").asInt(), name);
+                JsonNode rolled = inbox.next("roll");
+                assertEquals(expected.path("expression").asText(), rolled.path("expression").asText(), name);
+                assertEquals(item.path("faces").toString(), rolled.path("rolls").toString(), name);
+                assertTrue(rolled.toString().contains(expected.path("report").asText()), name + ": " + rolled);
+            }
+        } finally {
+            field.set(server, original);
+            socket.sendClose(WebSocket.NORMAL_CLOSURE, "done").join();
+        }
     }
 
     @Test

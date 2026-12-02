@@ -558,6 +558,8 @@ public final class OnlineSessionServer {
                 JsonNode definition = catalogDomainCard(borrowed.path("card").path("name").asText());
                 if (definition == null) { CopycatCards.clear(sheet, card); continue; }
                 ObjectNode canonical = CopycatCards.prepare(definition, sheet);
+                // The copied card's Banish difficulty is card data (v1 field; a v2 card migrates it into its saved state,
+                // task N2): it is kept whatever the automation version, never dropped.
                 if (borrowed.path("card").has("banishDifficulty"))
                     canonical.set("banishDifficulty", borrowed.path("card").get("banishDifficulty"));
                 borrowed.set("card", canonical);
@@ -2533,7 +2535,8 @@ public final class OnlineSessionServer {
                         request.path("source").path("key").asText(""), request.path("source").path("name").asText("")),
                         config.maxDice(), diceRandom);
             }
-            AutomationBatch.Result batch = AutomationBatch.apply(request, actorId, changedSheets, c.getFear(), posted);
+            AutomationBatch.Result batch = AutomationBatch.apply(request, actorId, changedSheets, c.getFear(), posted,
+                    CharacterSheetRules.disabledActors(c));
             List<String> deathReports = normalizeDeathChanges(changedSheets);
             for (ObjectNode sheet : changedSheets.values()) {
                 DmCustomEffects.reconcileCapacity(sheet);
@@ -2772,6 +2775,8 @@ public final class OnlineSessionServer {
                 return;
             }
             boolean hasRoll = request.path("roll").isObject();
+            // The host-run Banish difficulty roll below is one of these v1 reads (task N2): the accessor check above
+            // (G2a) refuses a v2 source, whose Banish rolls in the browser and stores state.banishDifficulty.
             JsonNode definition = featureDefinition(automation, actionId, hasRoll);
             if (definition == null) throw new IllegalArgumentException("This feature action is no longer available.");
             JsonNode followUpAction = null;
@@ -4630,6 +4635,7 @@ public final class OnlineSessionServer {
                 JsonNode definition = catalogDomainCard(name);
                 if (definition == null) throw new IllegalArgumentException("The copied card is no longer in the domain catalog.");
                 ObjectNode canonical = CopycatCards.prepare(definition, sheet);
+                // Card data, kept for v1 and v2 copies alike (task N2; a v2 card reads state.banishDifficulty).
                 if (card.has("banishDifficulty")) canonical.set("banishDifficulty", card.get("banishDifficulty"));
                 ((ObjectNode) borrowed).set("card", canonical);
                 card = canonical;

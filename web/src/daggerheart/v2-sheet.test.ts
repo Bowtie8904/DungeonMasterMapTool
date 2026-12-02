@@ -55,6 +55,8 @@ function shape(node: FakeElement | string): unknown {
 function applyingCommit(c: CharacterSheet) {
   return vi.fn(async (request: V2CommitRequest) => {
     c.automationState = { version: AUTOMATION_STATE_VERSION, sources: structuredClone(request.runs.at(-1)!.result.state.sources) };
+    // Shared pools (converted v1 resources, task N2) live in the sheet's resources map, as the host batch writes them.
+    Object.assign(c.resources ??= {}, request.runs.at(-1)!.result.state.pools);
     return true;
   });
 }
@@ -219,7 +221,7 @@ describe('configured v2 roll option in the roll dialog', () => {
     expect(run.result.operations.some(operation => operation.type === 'rollModifier')).toBe(false);
     expect(run.folded.some(operation => operation.type === 'rollModifier')).toBe(true);
     expect(run.event).toMatchObject({ roll: { kind: 'action', tags: expect.arrayContaining(['trait:Agility', 'action']) } });
-    expect(run.result.state.sources[key].resources).toEqual({ resolve: v1Sheet.resources!.resolve });
+    expect(run.result.state.pools?.resolve).toBe(v1Sheet.resources!.resolve);
     expect(run.result.state.sources[key].counters?.['option-guide-die']).toMatchObject({ used: 1 });
     expect(body.querySelector('div.dh-rolldlg-backdrop')).toBeNull();
   });

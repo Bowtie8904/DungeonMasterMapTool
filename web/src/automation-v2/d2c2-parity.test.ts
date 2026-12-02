@@ -86,7 +86,6 @@ describe('D2-c2 resource roll conversion', () => {
   });
 
   it.each([
-    ['a gold roll', action({ resourceRoll: { resource: 'gold', sides: 20 } }), 'domain-cards', 'v1-reference'],
     ['a roll on a class feature', action({ resourceRoll: { resource: 'hope', sides: 6 } }), 'classes', 'v1-ambiguous'],
     ['a zero bonus per die with too many sides', action({ resourceRoll: { resource: 'hope', sides: 2000 } }), 'domain-cards', 'v1-dice'],
     ['a fractional bonus per die', action({ resourceRoll: { resource: 'hope', sides: 6, bonusPerDie: 0.5 } }), 'domain-cards', 'v1-bounds'],

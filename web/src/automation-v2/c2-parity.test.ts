@@ -784,8 +784,11 @@ describe('C2 roll-identity and report parity', () => {
       const v1Log = runActionDetailed(c, 'feat:Report source', automation as V1Automation,
         definition as unknown as ActionDef, 'Report source', () => 3);
       if (!v1Log) throw new Error(`v1 blocked the ${testCase.name} ${kind} report`);
+      // The converted resource is the character pool of its ID (task N2), read from the sheet's resources map, which the
+      // v1 run has just paid from: restore the value v1 started with.
+      const v1After = c.resources[corpses];
+      c.resources[corpses] = 3;
       const ctx = sheetContext(c, { rollDie: () => 3 });
-      ctx.state.sources[source.key] = { source: { kind: 'feature', name: 'Report source' }, resources: { [corpses]: 3 } };
       const roll = kind === 'trigger'
         ? { ...producerRoll('action', ['attack', 'action', 'trait:Strength']), ...DUALITY_RESULT }
         : producerRoll('damage', ['damage']);
@@ -793,7 +796,7 @@ describe('C2 roll-identity and report parity', () => {
       if (result.status !== 'completed') throw new Error(JSON.stringify(result));
       const label = `${testCase.name} ${kind}`;
       expect(result.reports, label).toEqual([v1Log[v1Log.length - 1]]);
-      expect(result.state.sources[source.key].resources?.[corpses], label).toBe(c.resources[corpses]);
+      expect(result.state.pools?.[corpses], label).toBe(v1After);
     }
   });
 

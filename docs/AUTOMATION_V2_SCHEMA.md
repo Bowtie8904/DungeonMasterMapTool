@@ -135,7 +135,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `resource {pool?}` / `bindPool {id, pool, access}` | Share the resource as the character pool `pool` (its value is the character's, stored in the sheet's `resources` map), or bind a shared pool under the local resource ID `id` with `access` `read` or `write`. See [Shared and cross-source pools](#shared-and-cross-source-pools). |
 | `resource {reset?, loss?, group?, groupMax?, cardOnly?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. |
 | `counter {id, max, per}` / `use {counter}` | Declare and consume a shared use limit. `per` is `rest`, `shortRest`, `longRest`, `scene` or `session`. A long rest satisfies short-rest/rest limits; scene limits also reset on rests/new sessions; session limits only on new sessions. Reconnects reset nothing. |
-| `state {id, valueType, initial, reset?, max?}` / `setState {state, value}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). |
+| `state {id, valueType, initial?, reset?, max?, optional?}` / `setState {state, value}` or `setState {state, clear: true}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). An `optional: true` state (task N2, numbers only) may hold no value: `initial` is then optional, the state reads as an optional number (`present`, `coalesce`), `setState` stores a plain number and `clear: true` (optional states only) removes the saved value. `initial` is required otherwise. |
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
 | `grant {stat, amount, lifetime}` | Capacity/stat grant. `lifetime: "source"` is passive and reversed on removal; `"permanent"` is an explicit non-passive grant. This declares intent, not a new persistence implementation. |
 | `spend {resource, amount, preview?}` | Pay a nonnegative cost: mark HP/Stress/Armor; subtract Hope/custom points. Unpayable costs fail, never clamp to a partial payment. Optional `preview` is a nonnegative number or expression that roll-option row text shows instead of `amount` (availability checks, combined-cost blocking and payment always use `amount`); v1 converts a roll option's `costConditions` with it because the v1 row keeps previewing the unconditioned base cost. Only a top-level spend of a before-roll rule honors it, so validation rejects it anywhere else (diagnostic code `preview`); a negative preview value shows as 0. v1 rolls an option table once after the send; v2 rolls it while staging, and the roll dialog replays the first faces of every staged option on any re-stage, so a retry never produces a new outcome. Table options are blocked inside requested rolls without rolling. |
@@ -219,7 +219,8 @@ cross-actor targets with a saved sheet. It rejects oversized requests (512 KiB),
 operations, unsupported fields, invalid state values, out-of-bounds track/Fear/item/counter changes,
 and stale source records or operation `before` values. Track and Fear results are recomputed against
 host maxima; custom source-resource initial values and declared maxima are not present in the
-operation contract, so the host checks finite bounded values and operation continuity instead.
+operation contract, so the host checks finite bounded values and operation continuity instead. Shared pools are the
+exception: the host evaluates their declarations itself (task N2, see [Shared and cross-source pools](#shared-and-cross-source-pools)).
 Validation and replay happen on copies. A valid batch is journaled with its single action message and
 any Fear update; a rejected batch persists and broadcasts nothing. Conflicts return HTTP 409 with the
 latest acting sheet and version when available; other validation and permission failures return an
@@ -543,12 +544,118 @@ evaluator reads `actor.tracks.scars` and `actor.tracks.permanentHp` (`HostActor`
 them; `evaluation-conformance.json`). `SourceAutomation.V2.declarations().bindings()` lists the bindings and
 `Declaration.pool()` a step's pool. `PassiveStatFold` mirrors pool keys and namespaces, the active-source definition rule,
 stored values and the unusable-value check (`host-stat-parity.json`). `SavedAutomationState` needs no change.
-`AutomationBatch` accepts `{actor, pool}` resource references for the acting character, checks the saved value against
-`before` (an absent value trusts the staged value, as for an unsaved source resource) and writes the sheet's `resources`
+`AutomationBatch` accepts `{actor, pool}` resource references for the acting character and writes the sheet's `resources`
 map; it applies the two tracks as above and rejects `spend` on them and any operation but `mark` on `permanentHp`. It also
 marks HP, Stress and Armor upward on `change mark`, as the browser runtime does (before N1 it lowered them, so such
 batches were rejected as inconsistent). The `pool` reference is an additive batch field: a host without it rejects the
 batch with an actionable error, so `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
+
+**Host pool-write validation (task N2).** Before it applies a pool operation, the batch asks
+`PassiveStatFold.poolWrite(key, runningSource)` (through `CharacterSheetRules.poolWrite`, with the session's disabled actors,
+on the acting sheet as the batch has changed it so far):
+
+- The batch's workflow source (`source.key`) must be a *runnable* v2 source of the acting character (`sheetSources` on the
+  host: valid automation, valid saved state, no unusable saved value) that shares the key (`resource {pool}`) or, while it is
+  active, binds it with `access: "write"`, resolved with the runtime's key rules (`resolvePool`, including the Copycat
+  `Copycat/<card>/` namespace). A v1-owned key, a key the workflow source does not declare, a read-only binding, a binding of
+  an inactive source (a vault card) and a borrowed-card namespace the character does not have are rejected (400, "The
+  workflow's v2 source does not share the pool ... or bind it with write access while active.").
+- An active source must define the pool (the last active sharer in v1's resource order), else the change is rejected as
+  `Resource unavailable`, as the runtime fails it.
+- The current value is the saved number; an absent or `null` value is the definition's initial value, evaluated on the host
+  (the client's `before` is no longer trusted); a saved value that is not a number rejects and is kept. `before` must equal
+  the current value (409 otherwise).
+- Results are whole numbers from 0 to the pool's capacity: the definition's maximum, lowered by its group's remaining
+  `groupMax` room (every other member of that `group` in the resources map, v1-defined ones included, each key once,
+  by its saved value, absent counting 0, as v1 `resourceGroupRoom`). A gain sets
+  `min(capacity, before + n)` (so, as in v1, it lowers a value above the capacity), `set` above the capacity rejects, and
+  any other result above it may only fall.
+
+Pool expressions (initial value, maximum, `groupMax`) are evaluated in the host evaluation subset with the host's derived
+totals; one that cannot be evaluated rejects the batch with the evaluation message.
+
+**Group caps and re-clamping (task N2).** The runtime enforces `groupMax` exactly as v1 `resourceGroupRoom`: a resource's
+capacity is its maximum and the group maximum minus what the other members hold. A shared pool's members are every other key
+of the character's resources map that an active v2 source (as a shared pool) or a v1 source (`RuntimeContext.legacyResources`,
+built from v1 `resourceDefinitions`) defines in the same `group`, each key once (a pool shared by several sources, or also
+defined by a v1 source, is one member; the v2 definition gives its group), by its stored value, absent counting 0; every
+resource with the edited key is excluded. A local resource's members are its own source's local resources of that group. A gain sets `min(capacity, before + n)`, as v1's `runAction` does, so a value above its
+capacity is lowered. `materializeSharedPools`, which v1's `syncResources` calls, also re-clamps every key a v1 or an active v2
+source defines, as v1 `syncResources` would with all of them: the stored (or initial) value is clamped to 0 and the current maximum, then
+to the room its group has left, in v1's `resourceDefinitions` order: a pool keeps the position where its ID was first
+declared (source order, then declaration order) and takes its last definition's values. Only members that declare a `groupMax`
+take part in this sequential pass, as in v1. A pool whose values cannot be evaluated is left as it is. A key defined by both
+v1 and v2 takes the v2 definition's values. The host batch computes the same room (`PassiveStatFold.poolWrite`). Transitional: v1's own
+`resourceGroupRoom` and `summonLimits` count only v1-defined members, so on a mixed sheet a v1 dialog can offer more than
+the group allows until the v2 re-clamp (the next `syncResources`) lowers it; this ends when the group's v1 sources convert.
+
+**Gold is a core track (task N2).** Gold has no declaring source either: it is the sheet's first-class `gold` field (coins),
+edited on the sheet, transferred between characters and imported from Demiplane by code-owned paths, and v1 already reads it
+as a core value (costs, `amountAvailable`), never from the `resources` map. Giving it an owning source would duplicate a
+core field, so it is the core track `{track: "gold"}`, read as `actor.tracks.gold.current` (no maximum; absent or `null`
+reads 0, any other non-number leaves it out of the snapshot so a read fails with `reference`, as for scars). Like Hope it
+holds an amount: `spend`, `gain`, `clear` and `set` apply, `mark` is rejected (validation, runtime, batch). The batch
+writes the sheet's `gold` field as a whole number from 0 to 1000000000. Costs read "10 gold coins"; a short gold cost
+blocks with v1's "Not enough gold (<n> coins needed)". Minor differences, each with a test: with 1-9 coins v1 opens the
+gold roll's amount dialog with its button disabled, while v2 disables the action button ("Not enough gold"); v1 accepts
+fractional saved gold, while the host batch keeps tracks whole and rejects a change of it. The browser validator, JSON Schema, Java validator, host evaluator
+(`HostActor`) and batch carry it, with shared cases in `validation-conformance.json` and `evaluation-conformance.json`.
+
+**Conversion (task N2).** v1 keeps every custom resource in one character map keyed by ID, so the converter maps each v1
+`resources` declaration to a shared pool of that ID (`resource {..., pool: <id>}`) and every other ID a source uses to a pool
+binding of the same local ID (`bindPool {id, pool: id}`, one passive rule `pool-bindings`): `write` when the source spends
+or changes it (a cost, a step, a quantity or resource-roll cost), else `read` (`@<id>` values, `requiresResource`,
+`resourceEmpty`, `report.resource`, `allResourceDice`, `matchResource`, amount availability). `scars` and `permanentHp` in
+action steps become the core tracks (v1's `gain` and `mark` both mark them; `clear` heals scars; clearing permanent HP, which
+v1 ignores, and `amount: "all"`, which v1 reads as 0, reject). A `gold` cost and a gold `resourceRoll` use the gold track; the
+roll asks for "Handfuls of gold to spend" (at most the whole coins / 10), sends that many dice named "handfuls of gold" and
+pays 10 coins per handful. A `@hp`-style value naming a core track (which v1 reads from the resources map) and IDs that
+differ only in case reject. Reports keep v1's wording for the new tracks ("gained 1 scar", "healed 1 scar", "permanently
+lost 1 HP slot"). Known divergences: a read of a pool that is neither stored nor defined by an active source fails visibly,
+where v1 read 0 (no maintained entry reads such a pool: every binder's pool is declared by a feature the same class always
+has); an external `@value` binds the exact ID, where v1 also matched a stored key case-insensitively.
+
+**Roll-option selector identity (task N2).** The roll owner tags each applied roll option of a card, item or active effect,
+v1 or v2, as `option:<legacy source key>[:roll:<option ID>]:<option ID>`: the legacy usage key of the source (`card:<name>`,
+`card:Copycat/<name>`, `item:<name>`, `effect:<effect instance ID>`), `:roll:<option ID>` when the option has its own uses,
+and the option ID, which is the v1 option `id` and the converted rule's `presentation.optionId`. A v1 trigger selector of a
+card or item form (Signature Move's `option:card:Signature Move:signature`) converts to `on: "source:option:..."`, which
+matches a roll carrying exactly that tag, as v1's `targets.includes(on)` does; the option keeps its identity because the
+converter keeps `presentation.optionId`. A borrowed card's selectors are namespaced like their v1 form: Copycat's
+`prepareBorrowedCard` (browser) and `CopycatCards.prepare` (host) rewrite the selector after `source:` exactly as they
+rewrite the v1 string (`option:card:X:` to `option:card:Copycat/X:`, likewise `card:` and `featureAction:` tags). Selectors
+for feature options (never tagged), effect options (the effect instance ID exists only at run time, so no catalog can name
+it) and a `:roll:` part that names another option reject.
+
+**Editable state fields (task N2).** `presentation.stateFields: [{state, label}]` on a source's automation shows each named
+number state (declared, optional or not, at most once) as an editable whole-number field on the source row, after its
+actions, shaped like v1's card number fields (`label.state-field` with an `input.state-field-input`). A blank value clears an
+optional state; any other value that is not a whole number shows "Enter a whole number or leave the <label> blank." (or
+"Enter a whole number.") and changes nothing. An edit commits through the ordinary commit path as a one-step rule of the
+source (`stateFieldEdit`, rule ID `state-field`, the probe's pattern): a `setState` of the number, or `setState {clear: true}`;
+it logs no report, as v1's fields do not. Read-only sheets disable the field. The batch operation is `setState {source, state,
+value}` or `setState {source, state, clear: true}` (additive; the host removes the saved value). The host accepts a state write
+only on the batch's workflow source, which must be a runnable v2 source declaring that state (`PassiveStatFold.stateWrite`,
+the same running-source shape as pool writes): `clear` only on an optional state, and a value of the declared type. The
+rule ID `state-field` is reserved (both validators reject it in a catalog). The browser and Java
+validators check the declarations, `clear` and the fields with the same messages (`validation-conformance.json`); the host
+fold reads an optional state as an optional value (`OptionalStateTest`).
+
+**Banish (task N2).** v1 `Automation.banishDifficulty` (the editable "Banish difficulty" number of a domain card, cleared by a
+blank value) converts to the optional number state `banishDifficulty` and the state field "Banish difficulty"; the saved card
+field migrates into the state (task B's mapping). v1 `RollTrigger.banishDifficulty` (a chat button the host ran: Spellcast-total
+d20s, the highest stored on the card, "Banish difficulty: N.") converts to a self after-roll trigger: `require
+actor.stats.spellcast >= 1` ("Banish requires a positive Spellcast trait to roll d20s."), a `roll` of that many d20s, a `forEach`
+collecting the faces, `setState banishDifficulty` to the highest and a report. A trigger without the state on the same source
+rejects. The trigger's parity is pinned by the shared fixture `banish-parity.json`, asserted against the real v1 host branch
+(`OnlineSessionServerTest.banishHostRollMatchesTheSharedParityFixture`) and the v2 run's batch (`n2-banish-parity.test.ts`):
+faces, stored difficulty, report and errors. Minor differences, each tested: above the host's `online.maxDice` (default 100)
+v1 refuses the roll while v2 rolls up to its own limit of 1000 dice; v2 rolls in the browser under the G1 roll trust boundary
+and disables the button with v1's error instead of failing on click, and the field's error names its label ("the banish
+difficulty" for v1's "the difficulty"). On the host, `handleFeature` reads the source through `SourceAutomation` (G2a's port) and refuses a
+v2 source explicitly (its actions apply through the batch), so the v1 Banish roll runs only for v1 copies;
+`CopycatCards.preserveSave` lets a player edit a copied card's difficulty field only for a v1 copy (a v2 copy keeps it in its
+saved state); the copied card's field itself is card data and is kept for both.
 
 ### Expression grammar, values and bounds
 
@@ -1010,8 +1117,9 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
   Base `@proficiency`/`@spellcast`/`@Trait` must not become their derived `@total_*` counterparts.
   Report-specific current-trait semantics, rounding/clamps and the nonempty-Armor condition are retained.
 - Resources remain uncapped when no maximum exists; v1 initialization clamps explicitly when a cap
-  exists. No recharge is invented. Cross-source references, duplicate global pool declarations inside
-  the input catalog, or case-ambiguous pools fail rather than becoming unrelated local counters.
+  exists. No recharge is invented. Declared resources share the character pool of their ID and other referenced IDs
+  are bound to it (task N2, see [Shared and cross-source pools](#shared-and-cross-source-pools)); duplicate global pool
+  declarations inside the input catalog and case-ambiguous pools fail.
   Cross-catalog bindings are not resolved by this single-document converter; callers must establish
   self-contained sources before adopting converted catalogs.
 - `uses` becomes a declared `source` counter. An action/option/trigger's own `uses` overrides that
@@ -1095,8 +1203,8 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
 - `resourceRoll` and `hopeDice` on an action become `requestAmount` (prompt "Hope to spend" or "Stress to mark", button "Spend Hope and roll" / "Mark Stress and roll",
   blocker "Not enough hope|stress"), a `requestChatRoll` of that many dice (`spent`, plus `damage` for a typed roll and `bonus` for `bonusPerDie`) and a spend of the chosen
   amount appended to the action's ordinary spends. The rule carries `presentation.noReport`, because v1's dialog logs no report. Only domain cards and inventory
-  items convert (v1 reports "This card is no longer in your active loadout." for any other source), gold rolls reject as an undeclared global pool (no v2 gold
-  resource), and a declared cost of the rolled resource, `selectAmount`, `confirm`, `actionRoll`, `damage` and `sendRoll` beside it reject (v1 replaces or
+  items convert (v1 reports "This card is no longer in your active loadout." for any other source), gold rolls spend handfuls of 10 coins from the gold
+  core track (task N2), and a declared cost of the rolled resource, `selectAmount`, `confirm`, `actionRoll`, `damage` and `sendRoll` beside it reject (v1 replaces or
   ignores them; v1 also asks to confirm before the amount, v2 after it). If the roll cannot be sent, v1 keeps its amount dialog open with "Not connected. Nothing was spent." for a retry (and a new amount); v2's amount dialog has already closed, so the roll owner offers a "Try again" prompt that re-posts the same roll, and a cancel pays nothing and logs nothing. Hope dice leave v1's button enabled at zero Hope with a dialog that cannot be submitted; v2
   disables the button with "Not enough hope".
 - `allResourceDice` becomes a `require` (the pool is not empty; message "<source>: no dice left") followed by a roll modifier of the whole pool. It replaces every other
@@ -1147,7 +1255,7 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
   counts and die sizes use generic sheet/feature conditions, not feature-specific runtime logic.
 
 Unsupported fields/combinations fail at their original field path, including unimplemented
-source-shared pools, unresolved cross-source resource references, preparation/consumption workflows,
+preparation/consumption workflows,
 creation/progression, attachments, specialized features/handlers and complex action-roll-with-damage,
 rest or mitigation workflows. Numeric
 strings or old formulas are accepted only where their v1 meaning is known. Ambiguous mixed modifier
@@ -1161,20 +1269,20 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **619/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **627/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.
 
 Remaining D2 work: trait selection waits for task O to fold v2 passive modifiers into derived values; the other items are
-effect-owned option/counter integration (including `EffectDef.counter`), outgoing feature/weapon damage requests (`ActionDef.damage`). A gold-funded resource roll waits for a gold resource (task N).
-They need generic UI/runtime contracts, not Brawler-specific ownership or edits to an already-posted attack. G2 retains
+effect-owned option/counter integration (including `EffectDef.counter`), outgoing feature/weapon damage requests (`ActionDef.damage`).They need generic UI/runtime contracts, not Brawler-specific ownership or edits to an already-posted attack. G2 retains
 posted-roll transactions, host claims and host-generated chat follow-ups; G3 the host effect/resource lifecycle;
 J Sorcerer/Mutagen effect-choice work; L2 Doomsday's scar/core-state integration. The converter's `v1-reference`
 rejections (cross-source or undeclared resource pools, external `@value` bindings and source-tag roll selectors)
 have no field of their own; the coverage test assigns them to task N. N1 defines the v2 targets for the pools and
-bindings ([Shared and cross-source pools](#shared-and-cross-source-pools)); N2 converts them. See the bounded backlog in
+bindings ([Shared and cross-source pools](#shared-and-cross-source-pools)); N2 converts them, so `v1-reference` remains
+only for selectors no identity mapping covers and for an effect counter shown for another source's effect. See the bounded backlog in
 [`AUTOMATION_V2.md`](AUTOMATION_V2.md).
 
 Run the focused foundation checks with `npm test -- automation-v2` in `web`.

@@ -57,6 +57,8 @@ export interface SourceView {
   source: RuntimeSource;
   resources: ResourceView[];
   effectCounters: EffectCounterView[];
+  /** Editable number fields of the source's `presentation.stateFields` (task N2). */
+  stateFields: StateFieldView[];
   /** `card`: resources show in the header and on the compact card, not in the action row. */
   resourceLayout?: 'card';
   counters: CounterView[];
@@ -102,9 +104,9 @@ const PROBE_RESULT = '__v2UiProbe';
 const STOPS = new Set<Step['type']>(['choose', 'requestAmount', 'selectTargets', 'selectEntities', 'requestRoll',
   'branch', 'forEach', 'call', 'handler']);
 const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', scars: 'Scar',
-  permanentHp: 'permanent HP' };
+  permanentHp: 'permanent HP', gold: 'gold coins' };
 const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slots', hp: 'HP', scars: 'Scars',
-  permanentHp: 'permanent HP' };
+  permanentHp: 'permanent HP', gold: 'gold coins' };
 /**
  * Roll-pipeline operations the roll owner folds into the roll itself. A commit run lists them in `folded`
  * and never in `result.operations`, so a commit adapter does not send them as state changes.
@@ -239,6 +241,40 @@ export async function resourceViews(ctx: RuntimeContext, source: RuntimeSource):
   return views;
 }
 
+/** An editable number state of a source (task N2): its value, or none for an optional state that holds none. */
+export interface StateFieldView { state: string; label: string; value?: number; optional: boolean }
+
+/** The `presentation.stateFields` of a source with their current values. A value that cannot be read is left out. */
+export async function stateFieldViews(ctx: RuntimeContext, source: RuntimeSource): Promise<StateFieldView[]> {
+  const views: StateFieldView[] = [];
+  for (const field of source.automation.presentation?.stateFields ?? []) {
+    const step = declarations(source.automation).states.find(item => item.id === field.state);
+    if (!step) continue;
+    const ref = `state[${JSON.stringify(field.state)}]`;
+    const optional = step.optional === true;
+    if (optional && await probe(ctx, source, { expr: `present(${ref})` }) !== true) {
+      views.push({ state: field.state, label: field.label, optional });
+      continue;
+    }
+    const value = number(await probe(ctx, source, { expr: optional ? `coalesce(${ref}, 0)` : ref }));
+    if (value !== undefined) views.push({ state: field.state, label: field.label, value, optional });
+  }
+  return views;
+}
+
+/** The rule id of a state field edit (see `stateFieldEdit`). */
+export const STATE_FIELD_RULE = 'state-field';
+
+/**
+ * A state field edit as a one-step rule of the source (the probe's pattern), so it commits through the ordinary commit
+ * path: `setState` of a whole number, or `clear` for a blank optional field. It logs no report, as v1's field does not.
+ */
+export function stateFieldEdit(source: RuntimeSource, view: StateFieldView, value: number | undefined): { source: RuntimeSource; rule: Rule } {
+  const rule: Rule = { id: STATE_FIELD_RULE, label: view.label, trigger: { type: 'action', visibility: 'chat' }, presentation: { noReport: true },
+    steps: [value === undefined ? { type: 'setState', state: view.state, clear: true } : { type: 'setState', state: view.state, value }] };
+  return { source: { ...source, automation: { ...source.automation, rules: [...source.automation.rules.filter(item => item.id !== STATE_FIELD_RULE), rule] } }, rule };
+}
+
 /** The counter of the first active effect with each `presentation.effectCounters` key. */
 export async function effectCounterViews(ctx: RuntimeContext, source: RuntimeSource): Promise<EffectCounterView[]> {
   const views: EffectCounterView[] = [];
@@ -309,8 +345,10 @@ export function costText(parts: readonly CostPart[]): string {
   return parts.filter(part => part.amount).map(part => `${part.amount} ${part.label}`).join(', ');
 }
 
-function unpayableText(ctx: RuntimeContext, pool: PoolId): string {
+function unpayableText(ctx: RuntimeContext, pool: PoolId, amount?: number): string {
   if (!('track' in pool)) return `Not enough ${poolLabel(ctx, pool, TRACK_COST)}`;
+  // v1's gold cost blocker names the coins the cost needs.
+  if (pool.track === 'gold') return amount === undefined ? 'Not enough gold' : `Not enough gold (${amount} coins needed)`;
   return pool.track === 'hope' ? 'Not enough Hope' : pool.track === 'armor' ? 'Not enough free Armor Slots'
     : `Not enough free ${pool.track.toUpperCase()}`;
 }
@@ -351,7 +389,7 @@ export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, ru
       available = ctx.state.pools?.[cost.pool.pool] ?? (definition
         ? number(await probe(ctx, definition.source, { expr: `resources[${JSON.stringify(definition.resource)}]` })) : undefined);
     } else available = number(await probe(ctx, source, { expr: `resources[${JSON.stringify(cost.pool.resource)}]` }));
-    if (available !== undefined && cost.amount > available) return unpayableText(ctx, cost.pool);
+    if (available !== undefined && cost.amount > available) return unpayableText(ctx, cost.pool, cost.amount);
   }
   const result = await runRule({ ...ctx, interactions: CANCEL_ALL, rollDie: () => 1 }, source, rule.id, event);
   if (result.status !== 'failed') return undefined;
@@ -363,7 +401,7 @@ export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, ru
   if (diagnostic.code === 'unavailable') return diagnostic.message;
   if (diagnostic.code === 'unpayable') {
     const pool = step?.type === 'spend' ? await resolvePool(ctx, source, step.resource, { trigger: rule.trigger, event }) : undefined;
-    return pool ? unpayableText(ctx, pool) : diagnostic.message;
+    return pool ? unpayableText(ctx, pool, Number(/^Cannot pay (\d+) /.exec(diagnostic.message)?.[1] ?? NaN) || undefined) : diagnostic.message;
   }
   if (diagnostic.code === 'exhausted')
     return noUsesLeftText(step?.type === 'use' ? counters.find(item => item.id === step.counter)?.per : undefined);
@@ -433,7 +471,8 @@ export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, lab
     members.forEach(action => grouped.add(action));
     groups.push({ counter, actions: members });
   }
-  return { source, resources, effectCounters: await effectCounterViews(ctx, source), counters, actions,
+  return { source, resources, effectCounters: await effectCounterViews(ctx, source), stateFields: await stateFieldViews(ctx, source),
+    counters, actions,
     ...source.automation.presentation?.resourceLayout && { resourceLayout: source.automation.presentation.resourceLayout },
     layout: { loose: actions.filter(action => !grouped.has(action)), groups, trailing } };
 }
@@ -637,6 +676,10 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       if (op.type === 'spend') return `${who}spent ${amount} ${poolLabel(ctx, pool, TRACK_COST)}`;
       if (op.operation === 'set') return `${who}set ${label} to ${number(op.after) ?? 0}`;
       if (!('track' in pool)) return `${who}${op.operation === 'gain' ? 'gained' : 'spent'} ${amount} ${label}`;
+      // v1's wording for the ownerless core tracks (task N2): scars are gained or healed, permanent HP slots are lost.
+      if (pool.track === 'scars')
+        return `${who}${op.operation === 'clear' ? 'healed' : 'gained'} ${amount} scar${amount === 1 ? '' : 's'}`;
+      if (pool.track === 'permanentHp') return `${who}permanently lost ${amount} HP slot${amount === 1 ? '' : 's'}`;
       return `${who}${op.operation === 'clear' ? 'cleared' : op.operation === 'gain' ? 'gained' : 'marked'} ${amount} ${label}`;
     }
     case 'changeFear': {

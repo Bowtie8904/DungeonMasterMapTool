@@ -30,6 +30,8 @@ final class AutomationValidator {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final List<String> DECLARATIONS = List.of("resource", "bindPool", "counter", "state");
     private static final Set<String> UNSPENDABLE_TRACKS = Set.of("scars", "permanentHp");
+    /** Tracks that hold an amount rather than marks (Hope and gold): gained, cleared or set, never marked. */
+    private static final Set<String> CURRENT_TRACKS = Set.of("hope", "gold");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove");
     private static final Set<String> PASSIVE_STEPS = union(PASSIVE_ONLY, Set.of("grant", "let", "branch", "forEach", "call"));
@@ -291,6 +293,9 @@ final class AutomationValidator {
             JsonNode rule = rules.get(i);
             String id = text(rule, "id");
             if (ids.contains(id)) throw reject(path + "/rules/" + i + "/id", "duplicate", "Duplicate rule \"" + id + "\"");
+            // Task N2: state field edits run as a one-step rule with this ID (surfaces.ts stateFieldEdit).
+            if (id.equals("state-field"))
+                throw reject(path + "/rules/" + i + "/id", "reserved", "The rule ID \"state-field\" is reserved for state field edits");
             ids.add(id);
             List<JsonNode> steps = list(rule, "steps");
             for (int j = 0; j < steps.size(); j++) {
@@ -324,7 +329,9 @@ final class AutomationValidator {
                 switch (kind) {
                     case "resource", "bindPool" -> declared.resources.add(declarationId);
                     case "counter" -> declared.counters.add(declarationId);
-                    default -> declared.states.put(declarationId, ValueType.parse(step.get("valueType")));
+                    // An optional state (task N2) reads as an optional value.
+                    default -> declared.states.put(declarationId, Js.truthy(step.get("optional"))
+                            ? new ValueType.OptionalType(ValueType.parse(step.get("valueType"))) : ValueType.parse(step.get("valueType")));
                 }
             }
             walk(steps, step -> {
@@ -337,6 +344,18 @@ final class AutomationValidator {
             });
         }
         texts(automation.get("texts"), path + "/texts");
+        // Task N2: an editable state field names a declared number state (optional or not), once.
+        Set<String> fields = new HashSet<>();
+        JsonNode stateFields = automation.path("presentation").path("stateFields");
+        for (int i = 0; i < stateFields.size(); i++) {
+            String at = path + "/presentation/stateFields/" + i + "/state";
+            String state = text(stateFields.get(i), "state");
+            ValueType type = declared.states.get(state);
+            if (type == null) throw reject(at, "reference", "Undeclared state \"" + state + "\"");
+            if (!NUMBER.equals(type instanceof ValueType.OptionalType optional ? optional.inner() : type))
+                throw reject(at, "state", "State field \"" + state + "\" must be a number state");
+            if (!fields.add(state)) throw reject(at, "duplicate", "Duplicate state field \"" + state + "\"");
+        }
         Set<String> stats = new HashSet<>();
         declared.entities.values().forEach(stats::addAll);
         for (int i = 0; i < rules.size(); i++) {
@@ -644,7 +663,8 @@ final class AutomationValidator {
                     } else if (type.equals("counter")) {
                         value(step.get("max"), at + "/max", context, NUMBER);
                     } else if (type.equals("state")) {
-                        value(step.get("initial"), at + "/initial", context.with("state", new ObjectType()), ValueType.parse(step.get("valueType")));
+                        if (present(step, "initial"))
+                            value(step.get("initial"), at + "/initial", context.with("state", new ObjectType()), ValueType.parse(step.get("valueType")));
                         if (present(step, "max")) {
                             if (!"number".equals(text(step, "valueType")))
                                 throw reject(at + "/max", "state", "Only a number state can have a maximum");
@@ -657,7 +677,12 @@ final class AutomationValidator {
                 case "setState" -> {
                     ValueType declared = context.declared().states.get(text(step, "state"));
                     if (declared == null) throw reject(at + "/state", "reference", "Undeclared state \"" + text(step, "state") + "\"");
-                    value(step.get("value"), at + "/value", context, declared);
+                    // Task N2: only an optional state can be cleared; a set stores a value of the state's own type.
+                    if (present(step, "clear")) {
+                        if (!(declared instanceof ValueType.OptionalType))
+                            throw reject(at + "/clear", "state", "Only an optional state can be cleared; \"" + text(step, "state") + "\" is not optional");
+                    } else value(step.get("value"), at + "/value", context,
+                            declared instanceof ValueType.OptionalType optional ? optional.inner() : declared);
                 }
                 case "changeFear" -> value(step.get("amount"), at + "/amount", context, NUMBER);
                 case "modify" -> value(step.get("value"), at + "/value", context, NUMBER);
@@ -671,8 +696,8 @@ final class AutomationValidator {
                         throw reject(at + "/resource/track", "resource", "Scars and permanently marked HP cannot pay a cost");
                     if (change && resource.has("track") && "permanentHp".equals(text(resource, "track")) && !"mark".equals(operation))
                         throw reject(at + "/operation", "resource", "Permanently marked HP can only be marked");
-                    if (change && resource.has("track") && ("gain".equals(operation) && !"hope".equals(text(resource, "track"))
-                            || "mark".equals(operation) && "hope".equals(text(resource, "track"))))
+                    if (change && resource.has("track") && ("gain".equals(operation) && !CURRENT_TRACKS.contains(text(resource, "track"))
+                            || "mark".equals(operation) && CURRENT_TRACKS.contains(text(resource, "track"))))
                         throw reject(at + "/operation", "resource", "Gain Hope; mark HP, Stress or Armor. Use clear or set explicitly for other changes");
                     if (!change && present(step, "preview")) {
                         if (!topLevel || !"roll".equals(type(context.trigger())) || !"before".equals(text(context.trigger(), "phase")))

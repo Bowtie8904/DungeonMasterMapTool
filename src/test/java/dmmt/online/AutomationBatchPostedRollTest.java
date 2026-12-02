@@ -85,7 +85,7 @@ class AutomationBatchPostedRollTest {
         Map<String, ObjectNode> sheets = new java.util.LinkedHashMap<>();
         sheets.put("hero", sheet());
         return AutomationBatch.apply(request, "hero", sheets, 0,
-                roll == null ? null : new AutomationBatch.PostedRoll(roll.deepCopy(), rules, MAX_DICE, new Random(seed)));
+                roll == null ? null : new AutomationBatch.PostedRoll(roll.deepCopy(), rules, MAX_DICE, new Random(seed)), java.util.Set.of());
     }
 
     private static int status(Runnable action) {

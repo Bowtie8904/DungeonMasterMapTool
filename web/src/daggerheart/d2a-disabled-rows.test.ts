@@ -154,7 +154,8 @@ describe('D2-a disabled roll option rows', () => {
 
   it('rejects the fields it does not model instead of dropping them', () => {
     const reject = (fields: Record<string, unknown>) => expect(() => converted(withOption(fields))).toThrow();
-    reject({ selectAmount: { resource: 'gold', label: 'Gold' } });
+    // Gold is the coins core track (task N2): v1's blocker reads the whole coins, so the gold form converts.
+    expect(() => converted(withOption({ selectAmount: { resource: 'gold', label: 'Gold' } }))).not.toThrow();
     reject({ selectAmount: { resource: 'hope' } });
     reject({ resourceRoll: { resource: 'hope', sides: 1 } });
     reject({ resourceRoll: { resource: 'mana', sides: 6 } });

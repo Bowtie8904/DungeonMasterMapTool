@@ -70,6 +70,9 @@ final class CopycatCards {
     private static JsonNode rewrite(JsonNode value, Map<String, String> replacements) {
         if (value.isTextual()) {
             String text = value.asText();
+            // A v2 roll selector ("source:<v1 selector>", task N2) names the same source tag as its v1 form.
+            if (text.startsWith("source:"))
+                return TextNode.valueOf("source:" + rewrite(TextNode.valueOf(text.substring("source:".length())), replacements).asText());
             for (var replacement : replacements.entrySet())
                 if (replacement.getKey().startsWith("card:"))
                     for (String kind : List.of("featureAction", "option"))
@@ -132,7 +135,11 @@ final class CopycatCards {
                 if (original != null && original.path("borrowedCard").isObject()) {
                     card.set("borrowedCard", original.path("borrowedCard").deepCopy());
                     JsonNode retained = card.path("borrowedCard").path("card");
-                    if (retained instanceof ObjectNode copied && copied.path("automation").path("banishDifficulty").asBoolean()
+                    // Task N2: read through the P4 accessor. Only a v1 copied card keeps its editable difficulty on the card
+                    // row; a v2 card keeps it in its saved automation state (state.banishDifficulty), so its card field
+                    // stays as the host has it.
+                    dmmt.online.automation.SourceAutomation automation = dmmt.online.automation.SourceAutomation.of(retained.path("automation"));
+                    if (retained instanceof ObjectNode copied && automation.isV1() && automation.v1().path("banishDifficulty").asBoolean()
                             && copied.path("name").equals(editedBorrowed.path("card").path("name"))) {
                         JsonNode difficulty = editedBorrowed.path("card").get("banishDifficulty");
                         if (difficulty == null) copied.remove("banishDifficulty");

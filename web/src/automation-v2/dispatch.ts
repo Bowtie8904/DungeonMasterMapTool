@@ -3,15 +3,15 @@
 // stat operations fold into the v1 engine's derived values through `passiveStatValues` (task O1).
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
 
-import { automationMigrationProblems, readAutomationState, sourceInstances, type SourceInstance } from '../daggerheart/automation-state';
+import { automationMigrationProblems, MAX_STATE_ITEMS, readAutomationState, sourceInstances, type SourceInstance } from '../daggerheart/automation-state';
 import { activeCardSources } from '../daggerheart/copycat';
 import { tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
-import { activeWeapons, automationSources, derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
+import { activeWeapons, automationSources, derivedStat, derivedStats, evalValue, gmFearValue, hasFeature, traitTotal, withDerivedValues, type ResourceDef } from '../daggerheart/engine';
 import { automationKind } from './catalog';
 import { CatalogValidationError } from './diagnostics';
 import type { ActorSnapshot, RollContextData } from './evaluate';
 import { availableActions, collectPassiveRollModifiers, collectPassiveStats, isPassiveRollModifier, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
-  type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
+  type LegacyResource, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { CATEGORIES, TRAITS, type Automation, type Category, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
 
@@ -148,6 +148,27 @@ function activeAutomations(c: CharacterSheet): Map<unknown, number> {
   return order;
 }
 
+/**
+ * The v1-defined custom resources (v1 `resourceDefinitions`: active sources, the borrowed card again, then effects), each
+ * key once at the rank where it was first declared, with its last definition's group, maximum and `groupMax` evaluated as
+ * v1 evaluates them (task N2). They share the resources map with v2 pools, so group rooms and re-clamping count them.
+ */
+function legacyResources(c: CharacterSheet): LegacyResource[] {
+  const copied = activeCardSources(c).filter(source => source.key.startsWith('card:Copycat/')).map(source => source.auto);
+  const out = new Map<string, LegacyResource>();
+  [...automationSources(c), ...copied, ...c.effects].forEach((automation, i) => {
+    if (!automation || typeof automation !== 'object' || Object.hasOwn(automation, 'rules')) return;
+    ((automation as { resources?: ResourceDef[] }).resources ?? []).forEach((resource, j) => {
+      if (!resource || typeof resource.id !== 'string') return;
+      const rank = out.get(resource.id)?.rank ?? i * MAX_STATE_ITEMS + j;
+      out.set(resource.id, { key: resource.id, rank, ...resource.group !== undefined && { group: resource.group },
+        ...resource.groupMax !== undefined && { groupMax: evalValue(resource.groupMax, c) },
+        ...resource.max !== undefined && { max: Math.max(0, evalValue(resource.max, c)) } });
+    });
+  });
+  return [...out.values()];
+}
+
 /** The sheet's shared pool values (its character-level `resources` map) that the runtime can read: finite numbers only. */
 function poolValues(c: CharacterSheet): Record<string, number> {
   const out: Record<string, number> = {};
@@ -162,7 +183,9 @@ let materializing = false;
 /**
  * Stores the initial value of every shared pool that an active v2 source defines and the sheet does not hold yet, as
  * v1's `syncResources` stores its resources' initial values, so v1 readers (`@<pool>`, `requiresResource`...) see the
- * value v2 reads. A pool whose initial value cannot be evaluated is left absent; v2 runs report it.
+ * value v2 reads. As v1 clamps its own resources there, every defined pool is also re-clamped to 0 and its current
+ * maximum, then to its group's remaining `groupMax` room in v1's resource order (task N2), so a lowered maximum lowers
+ * the stored value. A pool whose values cannot be evaluated is left as it is; v2 runs report it.
  */
 export function materializeSharedPools(c: CharacterSheet): void {
   if (materializing) return;
@@ -245,6 +268,8 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
       // that is not a number leaves the track out, so reading it fails visibly (as on the host).
       ...savedCount(c.scars) !== undefined && { scars: { marked: savedCount(c.scars)!, max: hopeTotal(c) } },
       ...savedCount(c.permanentHp) !== undefined && { permanentHp: { marked: savedCount(c.permanentHp)!, max: c.hp.slots } },
+      // Gold (task N2): the character's coins, an amount without a maximum.
+      ...savedCount(c.gold) !== undefined && { gold: { current: savedCount(c.gold)! } },
     },
     effects: c.effects.map(effect => {
       const key = (effect as { key?: unknown }).key;
@@ -286,6 +311,7 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
     pools: poolValues(c),
   };
   const cards = () => [...c.loadout, ...c.vault];
+  let legacy: LegacyResource[] | undefined;
   return {
     actor,
     character: { class: c.className, subclass: c.subclass, ancestries: c.ancestry.split(' / ').filter(Boolean),
@@ -304,6 +330,8 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
     },
     state,
     sources: Object.fromEntries((options.sources ?? []).map(source => [source.key, source])),
+    // Read only by group rooms and re-clamping (task N2), so it is built on first read.
+    get legacyResources() { return legacy ??= legacyResources(c); },
     templates: options.templates,
     handlers: options.handlers,
     interactions: options.interactions,

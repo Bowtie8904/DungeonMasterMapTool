@@ -13,10 +13,10 @@ import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { RollData, RollDie } from '../automation-v2/evaluate';
 import { dialogInteractions, unavailableCommit, type DamagePending } from '../automation-v2/interactions';
 import { rollEventData } from '../automation-v2/roll-event';
-import { collectPassive, cryptoDie, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type Operation, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
+import { collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type Operation, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
   type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, rollModifierParts, rollModifierValues,
-  outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, sourceView,
+  outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, stateFieldEdit, type StateFieldView, sourceView,
   type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun } from '../automation-v2/surfaces';
 import type { Rule, Step } from '../automation-v2/schema';
@@ -167,13 +167,26 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     const view = await sourceView(context(c, opts, all), source, sourceLabels(c, source));
     if (mine !== generation) return;
     const filled = sourceRow(view, input.label, action => run(action.rule), row,
-      input.part ?? (view.resourceLayout === 'card' ? 'actions' : 'all'));
+      input.part ?? (view.resourceLayout === 'card' ? 'actions' : 'all'), editState);
     if (!filled) row.replaceChildren();
     if (opts.readOnly?.()) row.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input').forEach(control => { control.disabled = true; });
     if (!message.hidden) row.append(message);
     row.hidden = !filled && message.hidden;
   };
   const refresh = () => fill().catch((error: Error) => show(`Automation v2 actions are unavailable: ${error.message}`));
+  // A state field edit (task N2) commits a one-step setState rule through the same commit path as an action.
+  const editState = async (field: StateFieldView, value: number | undefined): Promise<string | undefined> => {
+    if (opts.readOnly?.()) return undefined;
+    const all = sheetSources(c).sources;
+    const current = all.find(item => item.key === initial.key);
+    if (!current) return `${field.label} changed. Try again.`;
+    const edit = stateFieldEdit(current, field, value);
+    const sources = all.map(item => item.key === current.key ? edit.source : item);
+    const outcome = await runAndCommit(context(c, opts, sources), sources, edit.source, edit.rule, sourceLabels(c, current),
+      opts.commit ?? unavailableCommit);
+    await refresh();
+    return outcome.status === 'failed' || outcome.status === 'blocked' ? outcome.message : undefined;
+  };
   const run = async (rule: Rule): Promise<void> => {
     if (opts.readOnly?.()) return;
     show('');
@@ -339,6 +352,17 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     rows.forEach((row, i) => { row.preview = previews[i].preview; row.cost = previews[i].cost; row.trait = previews[i].trait; });
     resourceValues = new Map(resources.flatMap(({ source, resources }) =>
       resources.map(resource => [JSON.stringify([source.key, resource.id]), resource.value] as const)));
+    // Shared pools (task N2) are character-level: their cost parts name the pool key, whatever source pays them.
+    for (const source of all) {
+      const { shared, bound } = poolDeclarations(source.automation);
+      for (const { id, pool } of [...shared, ...bound]) {
+        const key = JSON.stringify(['pool', resolvePool(all, source, pool).key]);
+        if (resourceValues.has(key)) continue;
+        const value = await probe(ctx, source, { expr: `resources[${JSON.stringify(id)}]` }).catch(() => undefined);
+        if (typeof value === 'number') resourceValues.set(key, value);
+      }
+    }
+    if (mine !== previewGeneration) return;
     listeners.forEach(listener => listener(advantage));
   };
   const views = rollOptionViews(context(c, opts, all), all, event.roll, event.meta, source => sourceLabels(c, source),
@@ -423,8 +447,8 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       const totals = new Map<string, { amount: number; label: string }>();
       const uses = new Map<string, { count: number; left: number; source: string }>();
       const items = new Map<string, { amount: number; name: string }>();
-      for (const row of selected()) for (const cost of row.cost ?? row.view.cost) if ('resource' in cost.pool) {
-        const key = JSON.stringify([cost.pool.source, cost.pool.resource]);
+      for (const row of selected()) for (const cost of row.cost ?? row.view.cost) if ('resource' in cost.pool || 'pool' in cost.pool) {
+        const key = 'pool' in cost.pool ? JSON.stringify(['pool', cost.pool.pool]) : JSON.stringify([cost.pool.source, cost.pool.resource]);
         const total = totals.get(key) ?? { amount: 0, label: cost.label };
         total.amount += cost.amount;
         totals.set(key, total);

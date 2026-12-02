@@ -186,7 +186,7 @@ describe('D2-c2 maintained entries completed by the resource-roll and option con
       await settle();
       let left = c.resources.retribution;
       if (version === 2) for (const op of ui.commit.mock.calls.flatMap(call => call[0].runs).flatMap(run => run.result.operations))
-        if (typeof op.after === 'number' && (op.resource as { resource?: { resource?: string } } | undefined)?.resource?.resource === 'retribution') left = op.after;
+        if (typeof op.after === 'number' && (op.resource as { resource?: { pool?: string } } | undefined)?.resource?.pool === 'retribution') left = op.after;
       runs.push({ rowText, preview, request: summary(ui.rolls[0]), left });
     }
     expect(runs[1]).toEqual(runs[0]);

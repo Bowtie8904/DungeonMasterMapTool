@@ -64,11 +64,18 @@ final class AutomationBatch {
 
     private AutomationBatch() { }
 
+    /** {@link #apply(JsonNode, String, Map, int, PostedRoll, Set)} without a posted roll, for a session without disabled actors. */
     static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear) {
-        return apply(request, actorId, sheets, fear, null);
+        return apply(request, actorId, sheets, fear, null, Set.of());
     }
 
-    static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted) {
+    /**
+     * @param posted         the roll already in chat that the batch changes, or null
+     * @param disabledActors the session's disabled actor IDs ({@link CharacterSheetRules#disabledActors}), which decide
+     *                       whether a Copycat borrowed card is active when shared pool writes are checked (task N2)
+     */
+    static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted,
+                        Set<String> disabledActors) {
         closed(request, Set.of("version", "actorId", "source", "rule", "sources", "operations", "label", "roll"),
                 Set.of("version", "actorId", "source", "rule", "sources", "operations"));
         if (integer(request.path("version"), "version") != 1)
@@ -107,7 +114,7 @@ final class AutomationBatch {
                 reject(400, "Automation operation \"" + type + "\" is not supported by this host.", actorId);
             switch (type) {
                 case "spend", "change" -> {
-                    validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId);
+                    validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId, nextFear, disabledActors, sourceKey);
                 }
                 case "changeFear" -> {
                     closed(op, Set.of("type", "operation", "requested", "before", "after"),
@@ -161,12 +168,29 @@ final class AutomationBatch {
                     stockChanged.add(ownerActor(sheets, sheet));
                 }
                 case "setState" -> {
-                    closed(op, Set.of("type", "source", "state", "value"), Set.of("type", "source", "state", "value"));
+                    boolean clear = op.has("clear");
+                    // Task N2: {clear: true} removes the value of an optional state instead of setting one.
+                    if (clear) closed(op, Set.of("type", "source", "state", "clear"), Set.of("type", "source", "state", "clear"));
+                    else closed(op, Set.of("type", "source", "state", "value"), Set.of("type", "source", "state", "value"));
                     String key = sourceKey(op, sourceMetadata, actorId);
                     String id = localId(op.path("state"), "state", actorId);
                     ObjectNode sheet = sheetForSource(sheets, key, actorId);
                     ObjectNode record = sourceRecord(sheet, key, sourceMetadata, actorId);
                     ObjectNode states = map(record, "state", actorId);
+                    if (clear && (!op.path("clear").isBoolean() || !op.path("clear").booleanValue()))
+                        reject(400, "A state clear must be {\"clear\": true}.", actorId);
+                    // Task N2: only the workflow's own runnable v2 source writes its declared state, with the declared type;
+                    // clear only an optional state.
+                    try {
+                        CharacterSheetRules.stateWrite(sheet, nextFear, disabledActors, key, sourceKey, id, clear, op.path("value"));
+                    } catch (IllegalArgumentException e) {
+                        throw new Rejection(400, e.getMessage(), actorId);
+                    }
+                    if (clear) {
+                        states.remove(id);
+                        changed.add(ownerActor(sheets, sheet));
+                        continue;
+                    }
                     validateStateValue(op.path("value"), "state value", actorId);
                     if (!states.has(id) && states.size() >= 1000) reject(400, "A source holds at most 1000 state entries.", actorId);
                     putBounded(states, id, op.path("value").deepCopy(), actorId, "state");
@@ -354,7 +378,8 @@ final class AutomationBatch {
 
     private static void validateResourceOp(JsonNode op, String type, Map<String, ObjectNode> sheets,
                                            Map<String, SourceMeta> metadata, Map<String, Double> sourceResources,
-                                           Set<String> changed, String actorId) {
+                                           Set<String> changed, String actorId, int fear, Set<String> disabledActors,
+                                           String workflowSource) {
         if (type.equals("spend"))
             closed(op, Set.of("type", "resource", "amount", "before", "after"),
                     Set.of("type", "resource", "amount", "before", "after"));
@@ -370,7 +395,7 @@ final class AutomationBatch {
         boolean pool = false;
         if (ref.has("track")) {
             closed(ref, Set.of("actor", "track"), Set.of("actor", "track"));
-            target = oneOf(ref.path("track"), "track", Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp"), actorId);
+            target = oneOf(ref.path("track"), "track", Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold"), actorId);
             track = true;
         } else if (ref.has("pool")) {
             // A shared pool (task N1): the character-level value in the sheet's resources map, keyed by pool ID or by
@@ -407,18 +432,30 @@ final class AutomationBatch {
             if (type.equals("spend")) reject(400, "Scars and permanently marked HP cannot pay a cost.", actorId);
             if (target.equals("permanentHp") && !"mark".equals(op.path("operation").asText()))
                 reject(400, "Permanently marked HP can only be marked.", actorId);
+        } else if (track && target.equals("gold")) {
+            // Gold (task N2): the character's coins, an amount without a maximum (absent or null is 0).
+            JsonNode value = sheet.path("gold");
+            current = value.isMissingNode() || value.isNull() ? 0 : finiteNumber(value, "gold value", actorId);
+            maximum = Double.POSITIVE_INFINITY;
         } else if (track) {
             String field = target.equals("armor") ? "armorTrack" : target;
             JsonNode value = sheet.path(field);
             current = finiteNumber(value.path("on"), field + " value", actorId);
             maximum = finiteNumber(value.path("slots"), field + " maximum", actorId);
         } else if (pool) {
-            // An absent or null value holds the defining source's initial value, which the batch does not carry, so the
-            // staged value before the first change is trusted (as for an unsaved source resource).
-            JsonNode saved = sheet.path("resources").path(target);
-            current = sourceResources.getOrDefault(resourceKey, saved.isNumber() ? finiteNumber(saved, "saved pool value", actorId) : before);
+            // Task N2: only a pool this character's runnable v2 sources declare or bind with write access, defined by an
+            // active source, can change. Its value is the saved number, else the definition's initial value (an unusable
+            // saved value rejects), and its capacity is the definition's maximum within its group's groupMax room. The
+            // check reads the sheet as this batch has changed it so far.
+            dmmt.online.automation.PassiveStatFold.PoolWrite write;
+            try {
+                write = CharacterSheetRules.poolWrite(sheet, fear, disabledActors, target, workflowSource);
+            } catch (IllegalArgumentException e) {
+                throw new Rejection(400, e.getMessage(), actorId);
+            }
+            current = sourceResources.getOrDefault(resourceKey, write.current());
             if (Math.abs(current) > 1_000_000) reject(400, "Shared pool values must be within +/-1000000.", actorId);
-            maximum = Double.POSITIVE_INFINITY;
+            maximum = write.capacity() == null ? Double.POSITIVE_INFINITY : write.capacity();
         } else {
             ObjectNode sourceSheet = sheetForSource(sheets, ref.path("source").asText(), actorId);
             JsonNode saved = sourceSheet.path("automationState").path("sources").path(ref.path("source").asText())
@@ -430,9 +467,10 @@ final class AutomationBatch {
         }
         if (Double.compare(current, before) != 0)
             reject(409, "The resource changed while this workflow was running. Reopen the action and try again.", actorId);
+        boolean amountTrack = track && (target.equals("hope") || target.equals("gold"));
         double next;
         if (type.equals("spend")) {
-            if (track && target.equals("hope") || !track) {
+            if (amountTrack || !track) {
                 if (amount > current) reject(409, "There is not enough of this resource to pay the cost.", actorId);
                 next = current - amount;
             } else {
@@ -441,17 +479,20 @@ final class AutomationBatch {
             }
         } else {
             String operation = oneOf(op.path("operation"), "resource operation", Set.of("gain", "clear", "mark", "set"), actorId);
-            if (operation.equals("gain") && track && !target.equals("hope")
-                    || operation.equals("mark") && track && target.equals("hope"))
+            if (operation.equals("gain") && track && !amountTrack
+                    || operation.equals("mark") && amountTrack)
                 reject(400, "That operation is not valid for this resource.", actorId);
             // As the browser runtime: marking a track (HP, Stress, Armor, scars, permanent HP) raises its marks; marking a
-            // source resource subtracts from it. (Hope cannot be marked, see above.)
+            // source resource subtracts from it. (Hope and gold cannot be marked, see above.)
             boolean lowers = operation.equals("clear") || operation.equals("mark") && !track;
             if (operation.equals("set")) {
                 if (amount > maximum) reject(400, "The resource value exceeds its maximum.", actorId);
                 next = amount;
+            } else if (operation.equals("gain") && !track && maximum != Double.POSITIVE_INFINITY) {
+                // As v1 and the browser runtime: a gain sets min(capacity, before + n), lowering a value above the capacity.
+                next = Math.min(maximum, current + amount);
             } else next = lowers ? current - Math.min(amount, current)
-                    : current + Math.min(amount, maximum - current);
+                    : current + Math.min(amount, Math.max(0, maximum - current));
         }
         if (track) {
             if (!isWhole(before) || !isWhole(next) || next < 0 || next > maximum)
@@ -459,7 +500,10 @@ final class AutomationBatch {
             if (target.equals("hp") && next < DeathMoves.hpHealingFloor(sheet))
                 reject(400, "This action cannot clear HP below the character's locked HP.", actorId);
             checkAfter(op.path("after"), next, "resource", actorId);
-            if (target.equals("scars")) {
+            if (target.equals("gold")) {
+                if (next > 1_000_000_000) reject(400, "Gold must be at most 1000000000 coins.", actorId);
+                sheet.put("gold", (long) next);
+            } else if (target.equals("scars")) {
                 sheet.put("scars", (int) next);
             } else if (target.equals("permanentHp")) {
                 // Permanently marking HP also marks that many HP, never beyond the HP slots.
@@ -476,6 +520,9 @@ final class AutomationBatch {
             changed.add(targetActor);
         } else if (pool) {
             checkAfter(op.path("after"), next, "resource", actorId);
+            // Task N2: pool values are whole numbers from 0 to the pool's capacity, as the runtime stages them.
+            if (!isWhole(before) || !isWhole(amount) || !isWhole(next) || next < 0 || next > maximum && next > current)
+                reject(400, "Shared pool values must be whole numbers within the pool's maximum and group room.", actorId);
             sourceResources.put(resourceKey, next);
             ObjectNode resources = sheet.path("resources") instanceof ObjectNode existing ? existing : sheet.putObject("resources");
             if (!resources.has(target) && resources.size() >= 5000) reject(400, "The character holds too many resources.", actorId);

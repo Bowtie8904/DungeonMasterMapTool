@@ -28,7 +28,7 @@
         }, {
           "id": "resources",
           "trigger": { "type": "passive" },
-          "steps": [{ "type": "resource", "id": "resolve", "label": "Resolve", "initial": 3, "max": 10 }]
+          "steps": [{ "type": "resource", "id": "resolve", "label": "Resolve", "initial": 3, "max": 10, "pool": "resolve" }]
         }, {
           "id": "modifiers-0",
           "trigger": { "type": "passive" },

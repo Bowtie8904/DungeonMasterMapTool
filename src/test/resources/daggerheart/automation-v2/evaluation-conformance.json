@@ -444,7 +444,8 @@
      }
     }
    ],
-   "permanentHp": 1
+   "permanentHp": 1,
+   "gold": 25
   },
   "nocast": {
    "name": "Hero",
@@ -2169,6 +2170,33 @@
    "verified": "spec",
    "expect": {
     "value": 6
+   }
+  },
+  {
+   "name": "reference actor.tracks.gold.current",
+   "expr": "actor.tracks.gold.current",
+   "verified": "spec",
+   "expect": {
+    "value": 25
+   }
+  },
+  {
+   "name": "reference actor.tracks.gold (no maximum)",
+   "expr": "actor.tracks.gold",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "current": 25
+    }
+   }
+  },
+  {
+   "name": "reference actor.tracks.gold.current (absent gold reads 0)",
+   "expr": "actor.tracks.gold.current",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": 0
    }
   },
   {

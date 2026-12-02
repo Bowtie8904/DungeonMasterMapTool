@@ -15,7 +15,8 @@ import java.util.function.Supplier;
  */
 public record HostActor(String id, String name, double level, double tier, boolean hasSpellcast, double baseProficiency, double baseSpellcast,
                         Map<String, Double> baseTraits, Stats stats, Track hp, Track stress, Track armor,
-                        double hopeCurrent, double hopeMax, Supplier<Track> scars, Supplier<Track> permanentHp) {
+                        double hopeCurrent, double hopeMax, Supplier<Track> scars, Supplier<Track> permanentHp,
+                        Supplier<Double> gold) {
     /** Trait names in schema order. */
     public static final List<String> TRAITS = List.of("Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge");
 
@@ -65,6 +66,8 @@ public record HostActor(String id, String name, double level, double tier, boole
         tracks.put("hope", () -> HostValues.record(hope));
         tracks.put("scars", () -> marked(scars.get()));
         tracks.put("permanentHp", () -> marked(permanentHp.get()));
+        // The character's coins (task N2): an amount without a maximum.
+        tracks.put("gold", () -> HostValues.record(Map.of("current", gold.get())));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", id);
         out.put("name", name);
@@ -114,7 +117,9 @@ public record HostActor(String id, String name, double level, double tier, boole
                 // As dispatch.ts: scars count against the Hope total, permanently marked HP against the HP slots;
                 // an absent saved count is 0 ("?? 0" in the sheet code).
                 () -> new Track(count(sheet, "scars", id), hopeTotal(sheet)),
-                () -> new Track(count(sheet, "permanentHp", id), number(sheet.path("hp"), "hp.slots", "slots")));
+                () -> new Track(count(sheet, "permanentHp", id), number(sheet.path("hp"), "hp.slots", "slots")),
+                // Gold (task N2): an absent or null saved amount is 0, as the sheet code reads it.
+                () -> count(sheet, "gold", id));
     }
 
     /** {@code tierOf} in data.ts. */

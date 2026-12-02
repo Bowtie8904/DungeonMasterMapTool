@@ -3,7 +3,7 @@ import sharedSchema from '../../../src/main/resources/daggerheart/automation-v2.
 import { templatePlaceholders, validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, isObject, pointer, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
-import { UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
+import { CURRENT_TRACKS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
   type Dice, type Effect, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
   type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
 
@@ -214,6 +214,8 @@ class Validator {
     const ids = new Set<string>();
     for (const [i, rule] of automation.rules.entries()) {
       if (ids.has(rule.id)) reject(`${path}/rules/${i}/id`, 'duplicate', `Duplicate rule "${rule.id}"`);
+      // Task N2: state field edits run as a one-step rule with this ID (surfaces.ts stateFieldEdit).
+      if (rule.id === 'state-field') reject(`${path}/rules/${i}/id`, 'reserved', 'The rule ID "state-field" is reserved for state field edits');
       ids.add(rule.id);
       for (const [j, step] of rule.steps.entries()) {
         if (!(DECLARATIONS as readonly string[]).includes(step.type)) continue;
@@ -240,7 +242,7 @@ class Validator {
         }
         if (local) declared.resources.add(declaration.id);
         else if (declaration.type === 'counter') declared.counters.add(declaration.id);
-        else declared.states.set(declaration.id, storable(declaration.valueType));
+        else declared.states.set(declaration.id, declaration.optional ? { optional: storable(declaration.valueType) } : storable(declaration.valueType));
       }
       walk(rule.steps, step => {
         if (step.type === 'createEntity') {
@@ -251,6 +253,17 @@ class Validator {
       });
     }
     this.texts(automation.texts, `${path}/texts`);
+    // Task N2: an editable state field names a declared number state (optional or not), once.
+    const fields = new Set<string>();
+    automation.presentation?.stateFields?.forEach((field, i) => {
+      const at = `${path}/presentation/stateFields/${i}/state`;
+      const type = declared.states.get(field.state);
+      if (!type) reject(at, 'reference', `Undeclared state "${field.state}"`);
+      if ((typeof type === 'object' && 'optional' in type ? type.optional : type) !== 'number')
+        reject(at, 'state', `State field "${field.state}" must be a number state`);
+      if (fields.has(field.state)) reject(at, 'duplicate', `Duplicate state field "${field.state}"`);
+      fields.add(field.state);
+    });
     const stats = new Set([...declared.entities.values()].flatMap(set => [...set]));
     automation.rules.forEach((rule, i) => {
       const rulePath = singleRulePath ?? `${path}/rules/${i}`;
@@ -499,7 +512,7 @@ class Validator {
           } else if (step.type === 'counter') this.value(step.max, `${at}/max`, context, 'number');
           else if (step.type === 'state') {
             const initial = { ...context, scope: { ...context.scope, state: { object: {} } } };
-            this.value(step.initial, `${at}/initial`, initial, storable(step.valueType));
+            if (step.initial !== undefined) this.value(step.initial, `${at}/initial`, initial, storable(step.valueType));
             if (step.max !== undefined) {
               if (step.valueType !== 'number') reject(`${at}/max`, 'state', 'Only a number state can have a maximum');
               this.value(step.max, `${at}/max`, context, 'number');
@@ -510,7 +523,11 @@ class Validator {
         case 'setState': {
           const type = context.declared.states.get(step.state);
           if (!type) reject(`${at}/state`, 'reference', `Undeclared state "${step.state}"`);
-          this.value(step.value, `${at}/value`, context, type);
+          const optional = typeof type === 'object' && 'optional' in type;
+          // Task N2: only an optional state can be cleared; a set always stores a value of the state's own type.
+          if (step.clear) {
+            if (!optional) reject(`${at}/clear`, 'state', `Only an optional state can be cleared; "${step.state}" is not optional`);
+          } else this.value(step.value!, `${at}/value`, context, optional ? type.optional : type);
           break;
         }
         case 'changeFear': this.value(step.amount, `${at}/amount`, context, 'number'); break;
@@ -524,7 +541,7 @@ class Validator {
           if (step.type === 'change' && 'track' in step.resource && step.resource.track === 'permanentHp' && step.operation !== 'mark')
             reject(`${at}/operation`, 'resource', 'Permanently marked HP can only be marked');
           if (step.type === 'change' && 'track' in step.resource
-              && (step.operation === 'gain' && step.resource.track !== 'hope' || step.operation === 'mark' && step.resource.track === 'hope'))
+              && (step.operation === 'gain') !== CURRENT_TRACKS.includes(step.resource.track) && step.operation !== 'clear' && step.operation !== 'set')
             reject(`${at}/operation`, 'resource', 'Gain Hope; mark HP, Stress or Armor. Use clear or set explicitly for other changes');
           if (step.type === 'spend' && step.preview !== undefined) {
             if (!topLevel || context.trigger?.type !== 'roll' || context.trigger.phase !== 'before')

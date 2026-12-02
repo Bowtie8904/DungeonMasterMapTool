@@ -9,10 +9,13 @@ export type Trait = typeof TRAITS[number];
 /**
  * Core character tracks. `scars` (crossed-out Hope slots, at most the Hope total) and `permanentHp` (permanently marked
  * HP, at most the HP slots) are ownerless character pools modelled as core tracks (task N1); they stay first-class sheet
- * fields. See "Shared and cross-source pools" in docs/AUTOMATION_V2_SCHEMA.md.
+ * fields. `gold` (the character's coins; task N2) is an ownerless core pool like Hope, but without a maximum. See
+ * "Shared and cross-source pools" in docs/AUTOMATION_V2_SCHEMA.md.
  */
-export type Track = 'hp' | 'stress' | 'hope' | 'armor' | 'scars' | 'permanentHp';
-export const TRACKS = ['hp', 'stress', 'hope', 'armor', 'scars', 'permanentHp'] as const;
+export type Track = 'hp' | 'stress' | 'hope' | 'armor' | 'scars' | 'permanentHp' | 'gold';
+export const TRACKS = ['hp', 'stress', 'hope', 'armor', 'scars', 'permanentHp', 'gold'] as const;
+/** Tracks that hold an amount (`current`) rather than marks: they are gained, cleared or set, never marked. */
+export const CURRENT_TRACKS: readonly Track[] = ['hope', 'gold'];
 /** Tracks that can never pay a cost (`spend`). */
 export const UNSPENDABLE_TRACKS: readonly Track[] = ['scars', 'permanentHp'];
 export type Duration = 'manual' | 'rest' | 'shortRest' | 'longRest' | 'scene' | 'session';
@@ -139,10 +142,13 @@ export type Step =
   /** Binds the character pool `pool` (shared by exactly one other active source) under the local resource ID `id`. */
   | { type: 'bindPool'; id: string; pool: string; access: 'read' | 'write' }
   | { type: 'counter'; id: string; max: NumberValue; per: Reset }
-  | { type: 'state'; id: string; valueType: StateType; initial: Value; reset?: Reset;
+  | { type: 'state'; id: string; valueType: StateType; initial?: Value; reset?: Reset;
+      /** A clearable number state (task N2): it may hold no value; it reads as an optional number. initial is then optional. */
+      optional?: true;
       /** Derived (never saved) upper bound of a number state, shown beside its value. */
       max?: NumberValue }
-  | { type: 'setState'; state: string; value: Value }
+  /** Sets a declared state, or (clear, an optional state only) removes its value (task N2). */
+  | { type: 'setState'; state: string; value?: Value; clear?: true }
   | { type: 'modify'; stat: Stat; value: NumberValue }
   | { type: 'grant'; stat: 'hp' | 'stress' | 'hope' | 'armor' | Stat; amount: NumberValue;
       lifetime: 'source' | 'permanent' }
@@ -226,6 +232,8 @@ export interface AutomationPresentation {
   effectCounters?: { label: string; effect: string; cardOnly?: boolean }[];
   /** `card`: resources show in the sheet header and on the compact source card, not repeated in the action row. */
   resourceLayout?: 'card';
+  /** Editable number fields of declared number states on the source row (task N2); blank clears an optional state. */
+  stateFields?: { state: string; label: string }[];
 }
 
 export interface Automation {
