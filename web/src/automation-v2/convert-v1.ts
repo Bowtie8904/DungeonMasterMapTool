@@ -302,8 +302,18 @@ class SourceConverter {
       if (input[key] === undefined) continue;
       array(input[key], `${path}/${key}`).forEach((trigger, i) => {
         if (!isObject(trigger) || trigger.advanceEffect === undefined || trigger.advanceEffect === this.effectContext?.name) return;
-        const name = text(trigger.advanceEffect, `${path}/${key}/${i}/advanceEffect`);
-        this.advancing.set(name, [...this.advancing.get(name) ?? [], { trigger, path: `${path}/${key}/${i}`, consumed: false }]);
+        const at = `${path}/${key}/${i}`;
+        const name = text(trigger.advanceEffect, `${at}/advanceEffect`);
+        // v1 resolves the check first and returns before it advances anything.
+        if (trigger.check !== undefined)
+          reject(`${at}/check`, 'v1-ambiguous', 'v1 returns after a check before it advances the effect; remove check or advanceEffect');
+        // The moved trigger runs in the effect, which cannot charge this source's use counter, and a counter of its own would
+        // reset with every application of the effect, so a use limit is not converted.
+        if (trigger.uses !== undefined)
+          reject(`${at}/uses`, 'v1-effect-uses', 'v1 charges this source\x27s uses when a trigger advances an effect, which the effect cannot do; remove uses');
+        if (trigger.usesSource !== false && input.uses !== undefined)
+          reject(`${at}/usesSource`, 'v1-effect-uses', 'v1 charges the source\x27s uses when this trigger advances an effect, which the effect cannot do; set usesSource to false');
+        this.advancing.set(name, [...this.advancing.get(name) ?? [], { trigger, path: at, consumed: false }]);
       });
     }
     for (const key of ['actions', 'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers'] as const) {
@@ -782,6 +792,8 @@ class SourceConverter {
     // The source's `advanceEffect` triggers for this effect become roll triggers of the effect itself (task F3).
     const advancing = this.advancing.get(name);
     if (advancing?.length && counter) {
+      if (advancing.some(entry => entry.consumed))
+        reject(path, 'v1-ambiguous', `Effect "${name}" is defined more than once; v1 advances only the last effect of that name and removes every one on overflow`);
       automation.rollTriggers = [...Array.isArray(automation.rollTriggers) ? automation.rollTriggers : [], ...advancing.map(entry => {
         entry.consumed = true;
         return entry.trigger;
@@ -1378,7 +1390,7 @@ class SourceConverter {
     const at = `${path}/check`;
     const { input: spec, dice } = this.checkSpec(input.check, at);
     for (const field of ['report', 'table', 'selectAmount', 'actionRoll', 'resourceRoll', 'hopeDice', 'addDice', 'swapDuality',
-      'rerollDualityDie', 'dualityDieBonus', 'reroll', 'outcome', 'banishDifficulty'])
+      'rerollDualityDie', 'dualityDieBonus', 'reroll', 'outcome', 'banishDifficulty', 'damage', 'advanceEffect'])
       if (input[field] !== undefined)
         reject(pointer(path, field), 'v1-ambiguous', `v1 resolves the check and returns before it reads ${field}; remove it`);
     if (actionSteps.some(step => step.type === 'applyEffect'))

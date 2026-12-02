@@ -99,6 +99,7 @@ describe('F3 check conversion', () => {
     ['a die bonus', action({ dice: '1d6+1', unless: 6 }), '/actions/0/check/dice'],
     ['a success that is no face', action({ dice: '1d4', success: 5 }), '/actions/0/check/success'],
     ['unless with steps (v1 ignores the steps)', action({ dice: '1d6', unless: 6 }, { steps: [{ op: 'gain', resource: 'hope', amount: 1 }] }), '/actions/0/steps'],
+    ['a damage v1 never rolls with a check', action({ dice: '1d6', unless: 6 }, { damage: { dice: '1d6', fixed: true } }), '/actions/0/damage'],
     ['a report v1 never reaches', action({ dice: '1d6', unless: 6 }, { report: { text: 'x' } }), '/actions/0/report'],
     ['an unknown track', action({ dice: '1d6', unless: 6, mark: 'hope' }), '/actions/0/check/mark'],
     ['an effect step (host stacking)', action({ dice: '1d4', success: 4 }, { steps: [{ op: 'effect', effect: { name: 'Fast', kind: 'buff' } }] }), '/actions/0/steps'],
@@ -145,6 +146,7 @@ describe('F3 advanceEffect conversion', () => {
     expect(result.status).toBe('completed');
     if (result.status !== 'completed') return;
     expect(result.reports).toEqual(['Unstoppable die increased to 3 (d4).']);
+    expect(result.state.sources['effect-1'].state?.counter).toBe(3);
   });
 
   it('ends the effect when the die would pass its maximum, which grows at level 5', async () => {
@@ -155,12 +157,36 @@ describe('F3 advanceEffect conversion', () => {
     expect(grown.status === 'completed' && grown.reports).toEqual(['Unstoppable die increased to 5 (d6).']);
   });
 
+  it('advances a die at the maximum of one tier to the next value only when the maximum allows it', async () => {
+    const boundary = await advanced(1, 3);
+    expect(boundary.status === 'completed' && boundary.state.sources['effect-1'].state?.counter).toBe(4);
+    expect(boundary.status === 'completed' && boundary.reports).toEqual(['Unstoppable die increased to 4 (d4).']);
+  });
+
   it.each([
     ['an effect the source does not define', { actions: [], rollTriggers: [{ id: 'a', label: 'A', on: 'damage', advanceEffect: 'Missing' }] }, '/rollTriggers/0/advanceEffect'],
     ['an effect without a counter', { actions: [{ id: 'u', label: 'U', steps: [{ op: 'effect', effect: { name: 'Plain', kind: 'buff' } }] }],
       rollTriggers: [{ id: 'a', label: 'A', on: 'damage', advanceEffect: 'Plain' }] }, '/rollTriggers/0/advanceEffect'],
   ])('rejects %s', (_name, input, path) => {
     expect(reason(() => convert(input))).toContain(path);
+  });
+
+  it.each([
+    ['a use limit of the trigger', { uses: { max: 1, per: 'rest' } }, '/rollTriggers/0/uses'],
+    ['a check beside the advance', { check: { dice: '1d4', success: 4 } }, '/rollTriggers/0/check'],
+  ])('rejects %s', (_name, extra, path) => {
+    expect(reason(() => convert(guardian(extra)))).toContain(path);
+  });
+
+  it('rejects a trigger that would charge the source use limit from inside the effect', () => {
+    expect(reason(() => convert({ ...guardian({ usesSource: true }), uses: { max: 1, per: 'longRest' } }))).toContain('v1-effect-uses');
+    expect(reason(() => convert({ ...guardian(), uses: { max: 1, per: 'longRest' } }))).toBe('');
+  });
+
+  it('rejects an effect name that two definitions share', () => {
+    const twice = guardian();
+    twice.actions.push({ id: 'again', label: 'Again', steps: [{ op: 'effect', effect: effect() }] });
+    expect(reason(() => convert(twice))).toContain('defined more than once');
   });
 });
 
