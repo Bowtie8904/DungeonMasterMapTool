@@ -9,6 +9,7 @@ import { convertV1Automation } from '../automation-v2/convert-v1';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
 import type { Automation as V2Automation, Category } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
+import { prepareBorrowedCard } from './copycat';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText as costText, type DamageInput,
   type DamageResult } from './damage';
@@ -76,7 +77,33 @@ function random(seed: number) {
   return (n: number) => { state = (state * 1664525 + 1013904223) >>> 0; return state % n; };
 }
 
-function sheet(name: string, automation: unknown, next: (n: number) => number): CharacterSheet {
+/** Where a source sits on the sheet: its catalog's own slot (v1 key `armor:`, `weapon:`, `feat:`, `card:`, `item:`), or a borrowed card. */
+type Slot = 'feature' | 'heritage' | 'armor' | 'weapon' | 'card' | 'copied' | 'item';
+
+const SLOTS: Record<Category, Slot[]> = {
+  ancestries: ['heritage'], communities: ['heritage'], classes: ['feature'], transformations: ['feature'], armor: ['armor'],
+  weapons: ['weapon'], 'domain-cards': ['card', 'copied'], items: ['item'], consumables: ['item'],
+};
+
+const KEYS: Record<Slot, string> = { feature: 'feat:', heritage: 'feat:', armor: 'armor:', weapon: 'weapon:', card: 'card:',
+  copied: 'card:Copycat/', item: 'item:' };
+
+function mount(c: CharacterSheet, slot: Slot, name: string, automation: Automation): void {
+  const card = { level: 1, domain: 'Blade', type: 'Ability', name, text: '', recall: 0, automation };
+  switch (slot) {
+    case 'feature': c.features.push({ source: 'test', name, text: '', automation }); break;
+    case 'heritage': c.heritage.push({ source: 'test', name, text: '', automation }); break;
+    case 'armor': c.activeArmor = { name, score: 3, major: 5, severe: 11, tier: 1, automation } as never; break;
+    case 'weapon': c.activeWeapons = [{ name, slot: 'Primary', damageType: 'phys', trait: 'Agility', range: 'Far', damage: 'd6', hands: 2, tier: 1,
+      automation } as never]; break;
+    case 'card': c.loadout.push(card as never); break;
+    case 'copied': c.loadout.push({ level: 1, domain: 'Codex', type: 'Ability', name: 'Copycat', text: '', recall: 0,
+      borrowedCard: { sourceActorId: 'ally', sourceActorName: 'Ally', card: prepareBorrowedCard(card as never) } } as never); break;
+    case 'item': c.inventory.push({ name, type: 'gear', qty: 2, automation } as never); break;
+  }
+}
+
+function sheet(name: string, automation: unknown, next: (n: number) => number, slot: Slot = 'feature'): CharacterSheet {
   const c = mockCharacter();
   c.heritage = []; c.features = []; c.loadout = []; c.vault = []; c.inventory = []; c.effects = []; c.usage = {}; c.resources = {};
   c.activeArmor = undefined; c.activeWeapons = [];
@@ -85,7 +112,7 @@ function sheet(name: string, automation: unknown, next: (n: number) => number): 
   c.stress.slots = 6; c.stress.on = next(7);
   c.hope.slots = 6; c.hope.on = next(7);
   c.armorTrack.slots = next(7); c.armorTrack.on = next(c.armorTrack.slots + 1);
-  c.features.push({ source: 'test', name, text: '', automation: structuredClone(automation) as Automation });
+  mount(c, slot, name, structuredClone(automation) as Automation);
   expect(syncAutomationState(c)).toBeUndefined();
   syncResources(c);
   return c;
@@ -104,13 +131,17 @@ function normalized(r: DamageResult, ids: string[]) {
 
 const tracks = (c: CharacterSheet) => ({ hp: c.hp.on, stress: c.stress.on, hope: c.hope.on, armor: c.armorTrack.on, resources: c.resources });
 
-function compare(name: string, v1: Automation, category: Category, seed: number, runs: number): number {
+function compare(name: string, v1: Automation, category: Category, seed: number, runs: number, slot: Slot = 'feature'): number {
   const v2 = convert(v1, category);
   let applied = 0;
   for (let run = 0; run < runs; run++) {
     const a = random(seed * 1000 + run), b = random(seed * 1000 + run);
-    const c1 = sheet(name, v1, a), c2 = sheet(name, v2, b);
+    const c1 = sheet(name, v1, a, slot), c2 = sheet(name, v2, b, slot);
     const o1 = availableMitigations(c1), o2 = availableMitigations(c2);
+    // The source is found in its real slot, under v1's key.
+    expect(o1.length, `${name} in ${slot}`).toBeGreaterThan(0);
+    expect(o2.map(m => m.key)).toEqual(o1.map(() => `${KEYS[slot]}${name}`));
+    expect(o2.every(m => !m.v2?.problem), `${name} in ${slot}: ${o2.map(m => m.v2?.problem).join('; ')}`).toBe(true);
     // Order, labels and how the dialog lists each option.
     expect(o2.map(m => [m.key, m.source, m.option.label, !!m.option.passive, !!m.option.defaultOn, m.option.description, m.option.texts,
       costText(m.option.cost ?? {}, c2), costText(m.option.armorCost ?? {}, c2)]), name)
@@ -197,7 +228,14 @@ describe('L1 mitigation framework: v2 damage.before rules resolve like their v1 
   it('resolves every converting catalog option exactly like v1', () => {
     const sources = catalogSources();
     expect(sources.length).toBeGreaterThanOrEqual(34);
-    sources.forEach(({ name, automation, category }, i) => compare(name, automation, category, 100 + i, 25));
+    const slots = new Set<Slot>();
+    sources.forEach(({ name, automation, category }, i) => {
+      for (const slot of SLOTS[category]) {
+        slots.add(slot);
+        compare(name, automation, category, 100 + i, 25, slot);
+      }
+    });
+    expect([...slots].sort()).toEqual(['armor', 'card', 'copied', 'feature', 'heritage', 'item', 'weapon']);
   }, 120_000);
 
   it('lists the options of v2 sources in v1\'s source order beside v1 sources', () => {

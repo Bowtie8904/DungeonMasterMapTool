@@ -3275,6 +3275,12 @@ class OnlineSessionServerTest {
         // Rise Up clears 1 Stress; the HP (2) the damage marks is paid as Stress, the marked Armor Slot costs 1 Stress.
         assertEquals(1 + 2 + 1 - 1, one.path("stress").path("on").asInt());
         assertEquals(5, one.path("hope").path("on").asInt());
+        // The same rules on equipped armor: the host finds the armor row and validates it as armor.
+        JsonNode armor = guardedDamage("guarded-v2-armor", v2, "mitigation-paid", "mitigation-plate");
+        JsonNode armorV1 = guardedDamage("guarded-v1-armor", v1, "paid", "plate");
+        for (String track : List.of("hp", "stress", "hope", "armorTrack"))
+            assertEquals(armorV1.path(track).path("on").asInt(), armor.path(track).path("on").asInt(), "armor " + track);
+        assertEquals(one.path("stress").path("on").asInt(), armor.path("stress").path("on").asInt());
 
         // A gate the host checks: the v2 Plate rule without a marked Armor Slot is refused like the v1 option.
         assertEquals(400, guardedDamageResponse("guarded-v2-unarmored", v2, false, "mitigation-paid", "mitigation-plate").statusCode());
@@ -3294,7 +3300,12 @@ class OnlineSessionServerTest {
         before.putObject("armorTrack").put("on", 0).put("slots", 6);
         before.withObject("/stress").put("on", 1);
         before.withObject("/hope").put("on", 6);
-        before.withArray("features").addObject().put("name", "Guard").set("automation", MAPPER.readTree(automation));
+        // An actor ID ending in "-armor" holds the source as its equipped armor (key armor:Guard, category inferred from the key).
+        boolean armorSlot = actorId.endsWith("-armor");
+        if (armorSlot) before.putObject("activeArmor").put("name", "Guard").put("score", 3).put("major", 5).put("severe", 11)
+                .put("tier", 1).set("automation", MAPPER.readTree(automation));
+        else before.withArray("features").addObject().put("name", "Guard").set("automation", MAPPER.readTree(automation));
+        String key = armorSlot ? "armor:Guard" : "feat:Guard";
         store.saveSheet(campaign.getId(), actorId, before.toString());
         ObjectNode body = MAPPER.createObjectNode().put("actorId", actorId);
         ObjectNode damage = body.putObject("incomingDamage").put("report", "Damage taken.");
@@ -3303,13 +3314,13 @@ class OnlineSessionServerTest {
         next.withObject("/armorTrack").put("on", armor ? 1 : 0);
         damage.set("sheet", next);
         ObjectNode input = damage.putObject("input").put("damage", 20).put("type", "physical").put("armor", armor);
-        input.putArray("selected").add("feat:Guard/" + paid);
+        input.putArray("selected").add(key + "/" + paid);
         ObjectNode result = damage.putObject("result").put("armorUsed", armor ? 1 : 0).put("armorMarked", armor ? 1 : 0)
                 .put("hp", 2).put("hpBeforeReplace", 2).put("final", 2);
         var applied = result.putArray("applied");
         applied.addObject().put("key", "card:Rise Up").put("id", "rise");
-        applied.addObject().put("key", "feat:Guard").put("id", paid);
-        applied.addObject().put("key", "feat:Guard").put("id", plate);
+        applied.addObject().put("key", key).put("id", paid);
+        applied.addObject().put("key", key).put("id", plate);
         if (guardedCookie == null) guardedCookie = cookie();
         return featureHttp(guardedCookie, body);
     }
