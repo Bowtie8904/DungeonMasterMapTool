@@ -1882,6 +1882,168 @@
      ]
     }
    },
+   "blood-hunter": {
+    "/features/name=Blood Maledict/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Blood Maledict",
+       "texts": {
+        "button": "Blood Maledict",
+        "chatButton": "Blood Maledict",
+        "roll": "Blood Maledict"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Blood Maledict",
+          "kind": "buff",
+          "until": "rest",
+          "endOnSourceSevere": true,
+          "text": "Advantage on action rolls against your chosen target. Ends on Severe damage, a rest, or reuse.",
+          "rollOptions": [
+           {
+            "id": "target",
+            "label": "Blood Maledict advantage",
+            "roll": "action",
+            "advantage": "advantage",
+            "description": "Only against the chosen target.",
+            "texts": {
+             "option": "Advantage on action rolls"
+            }
+           }
+          ]
+         }
+        }
+       ],
+       "cost": {
+        "hope": 3
+       }
+      }
+     ]
+    },
+    "/features/name=Crimson Rite/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Crimson Rite",
+       "texts": {
+        "button": "Crimson Rite",
+        "chatButton": "Crimson Rite",
+        "roll": "Crimson Rite"
+       },
+       "costConditions": [
+        {
+         "feature": "Chasing Death",
+         "unmarkedHp": {
+          "min": 1,
+          "max": 3
+         },
+         "cost": {
+          "hp": 0
+         }
+        }
+       ],
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Crimson Rite",
+          "kind": "buff",
+          "until": "rest",
+          "text": "Optional extra damage for your enchanted strikes; weapon and damage type are table-managed.",
+          "rollOptions": [
+           {
+            "id": "damage",
+            "label": "Crimson Rite",
+            "roll": "damage",
+            "dice": "1d6",
+            "diceByLevel": {
+             "5": "2d6",
+             "8": "3d6"
+            },
+            "diceConditions": [
+             {
+              "feature": "Chasing Death",
+              "unmarkedHp": {
+               "min": 1,
+               "max": 1
+              },
+              "dieSize": 8
+             }
+            ],
+            "texts": {
+             "option": "Extra damage on enchanted strikes"
+            },
+            "description": "Weapon and damage type are table-managed."
+           }
+          ]
+         }
+        }
+       ],
+       "cost": {
+        "hp": 1
+       }
+      }
+     ]
+    },
+    "/features/name=Grim Psychometry/automation": {
+     "actions": [
+      {
+       "id": "spellcast",
+       "label": "Spellcast (12)",
+       "texts": {
+        "button": "Spellcast (12)",
+        "chatButton": "Spellcast (12)",
+        "roll": "Spellcast (12)"
+       },
+       "actionRoll": {
+        "trait": "spellcast",
+        "difficulty": 12
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "vision",
+       "label": "Grim Psychometry: mark Stress for a vision",
+       "texts": {
+        "chatButton": "Grim Psychometry: mark Stress for a vision"
+       },
+       "on": "feat:Grim Psychometry",
+       "when": "success",
+       "difficulty": 12,
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Grim Psychometry",
+          "kind": "buff",
+          "until": "rest",
+          "text": "Advantage when recalling lore about things in the vision.",
+          "rollOptions": [
+           {
+            "id": "lore",
+            "label": "Vision lore advantage",
+            "roll": "action",
+            "advantage": "advantage",
+            "description": "Only about things in the vision.",
+            "texts": {
+             "option": "Advantage to recall lore"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "blood-hunter-order-of-the-ghost-slayer-foundation": {
     "/features/name=Shadowed Grit/automation": {
      "rollTriggers": [
@@ -2920,6 +3082,73 @@
      ]
     }
    },
+   "warlock-pact-of-the-endless-foundation": {
+    "/features/name=Patron’s Mantle/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Patron’s Mantle",
+       "texts": {
+        "button": "Patron’s Mantle",
+        "chatButton": "Patron’s Mantle",
+        "roll": "Patron’s Mantle"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Patron’s Mantle",
+          "kind": "buff",
+          "until": "scene",
+          "endOnSourceSevere": true,
+          "text": "Patron’s Mantle",
+          "modifiers": [
+           {
+            "stat": "thresholds",
+            "value": "@tier"
+           }
+          ]
+         }
+        }
+       ],
+       "cost": {
+        "favor": 1
+       }
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "intimidate",
+       "label": "Patron’s Mantle",
+       "roll": "action",
+       "advantage": "advantage",
+       "requiresEffect": "Patron’s Mantle",
+       "description": "Only action rolls to intimidate a target while the mantle is active.",
+       "texts": {
+        "option": "Advantage to intimidate while cloaked in your Patron's aspect"
+       }
+      }
+     ]
+    },
+    "/features/name=Deathless Embrace/automation": {
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Deathless Embrace",
+       "texts": {
+        "button": "Deathless Embrace",
+        "chatButton": "Deathless Embrace",
+        "roll": "Deathless Embrace"
+       },
+       "patronDice": "heal"
+      }
+     ]
+    }
+   },
    "warlock-pact-of-the-wrathful-mastery": {
     "/features/name=Fearsome Attack/automation": {
      "actions": [
@@ -3199,6 +3428,72 @@
      ]
     }
    },
+   "witch-hedge-mastery": {
+    "/features/name=Circle of Power/automation": {
+     "resources": [
+      {
+       "id": "circle-of-power",
+       "label": "Tokens",
+       "initial": 0,
+       "resetOn": "rest",
+       "whileEffect": "Circle of Power",
+       "cardOnly": true
+      }
+     ],
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Circle of Power",
+       "texts": {
+        "button": "Circle of Power",
+        "chatButton": "Circle of Power",
+        "roll": "Circle of Power"
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "circle-of-power",
+         "amount": "all"
+        },
+        {
+         "op": "gain",
+         "resource": "circle-of-power",
+         "amount": "@spellcast"
+        },
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Circle of Power",
+          "kind": "buff",
+          "until": "rest",
+          "witchGrant": "circle",
+          "tokenResource": "circle-of-power",
+          "text": "You and allies within the circle gain +2 thresholds, Evasion and attack rolls. Spend a token whenever someone in the circle makes an action roll or evades an attack. Remove this effect when you leave the circle."
+         }
+        }
+       ]
+      },
+      {
+       "id": "spend",
+       "label": "Spend a circle token",
+       "texts": {
+        "button": "Spend a circle token",
+        "chatButton": "Spend a circle token",
+        "roll": "Spend a circle token"
+       },
+       "usesSource": false,
+       "requiresEffect": "Circle of Power",
+       "cost": {
+        "circle-of-power": 1
+       }
+      }
+     ]
+    }
+   },
    "witch-hedge-specialization": {
     "/features/name=Walk Between Worlds/automation": {
      "resources": [
@@ -3294,6 +3589,37 @@
        "texts": {
         "option": "Advantage against Hexed creatures"
        }
+      }
+     ]
+    }
+   },
+   "witch-moon-specialization": {
+    "/features/name=Moonbeam/automation": {
+     "uses": {
+      "max": 1,
+      "per": "session"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Moonbeam",
+       "texts": {
+        "button": "Moonbeam",
+        "chatButton": "Moonbeam",
+        "roll": "Moonbeam"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Moonbeam source",
+          "kind": "buff",
+          "until": "scene",
+          "witchGrant": "moonbeam",
+          "text": "Allies within Close range gain +1 to Spellcast Rolls and see through illusions. Ends at scene end."
+         }
+        }
+       ]
       }
      ]
     }

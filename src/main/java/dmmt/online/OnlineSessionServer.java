@@ -3795,7 +3795,7 @@ public final class OnlineSessionServer {
             }
         }
         if (result.path("final").asInt() >= 3) {
-            changed.putAll(removeSourceSevereEffects(actor));
+            changed.putAll(removeSourceSevereEffects(actor, result.path("final").asInt()));
             JsonNode ending = changed.get(actor.getId());
             if (ending != null && ending != next) {
                 java.util.Set<String> retained = new java.util.HashSet<>();
@@ -3805,6 +3805,8 @@ public final class OnlineSessionServer {
                         if (effects.path(i).path("endOnSourceSevere").asBoolean()
                                 && !retained.contains(effects.path(i).path("id").asText())) effects.remove(i);
             }
+            // Task K2: the damaged sheet itself is saved from `next`, so its own v2 source ends run on it too.
+            HostEffectLifecycle.afterSourceDamage(next, actor.getId(), actor.getId(), result.path("final").asInt(), campaign);
         }
         changed.put(actor.getId(), next);
         if (fearGrant > 0) report += "\n" + fearSource + ": gave the GM " + fearGrant + " Fear.";
@@ -6251,6 +6253,8 @@ public final class OnlineSessionServer {
         reports.addAll(effectReports);
         if (effectReportLines.size() > 1000) effectReportLines.clear();
         effectReportLines.addAll(effectReports);
+        // Task K2: v2 linked grants (Effect.linked), after the lifecycle settled which grants are still held.
+        LinkedGrants.synchronize(party, previousParty);
         for (ObjectNode sheet : party.values()) {
             if (!(sheet.path("effects") instanceof ArrayNode effects)) continue;
             for (int i = effects.size() - 1; i >= 0; i--) {
@@ -6788,7 +6792,7 @@ public final class OnlineSessionServer {
                 actionResponse(ctx, playerId, actor);
                 return;
             }
-            Map<String, ObjectNode> changed = removeSourceSevereEffects(actor);
+            Map<String, ObjectNode> changed = removeSourceSevereEffects(actor, severity);
             if (!changed.isEmpty()) {
                 for (ObjectNode sheet : changed.values())
                     sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
@@ -6808,7 +6812,19 @@ public final class OnlineSessionServer {
         }
     }
 
-    private Map<String, ObjectNode> removeSourceSevereEffects(Campaign.Actor source) throws IOException {
+    /**
+     * v1: whether a Severe (or worse) hit of {@code sourceId} removes {@code effect} from {@code targetId}'s sheet: an
+     * {@code endOnSourceSevere} effect that actor applied (or the actor's own unsourced one), and the actor's own effects that end
+     * on Severe damage or less ({@code endOnDamage <= 3}).
+     */
+    static boolean v1EndsOnSourceSevere(JsonNode effect, String targetId, String sourceId) {
+        boolean ownLocalEffect = targetId.equals(sourceId) && !effect.hasNonNull("sourceActorId");
+        boolean sourcedEffect = sourceId.equals(effect.path("sourceActorId").asText(""));
+        return effect.path("endOnSourceSevere").asBoolean() && (ownLocalEffect || sourcedEffect)
+                || targetId.equals(sourceId) && effect.has("endOnDamage") && effect.path("endOnDamage").asInt() <= 3;
+    }
+
+    private Map<String, ObjectNode> removeSourceSevereEffects(Campaign.Actor source, int severity) throws IOException {
         Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
         for (Campaign.Actor target : campaign.getActors()) {
             if (target.isDisabled()) continue;
@@ -6818,20 +6834,16 @@ public final class OnlineSessionServer {
             ArrayNode kept = MAPPER.createArrayNode();
             boolean removed = false;
             for (JsonNode effect : effects) {
-                boolean ownLocalEffect = target.getId().equals(source.getId())
-                        && !effect.hasNonNull("sourceActorId");
-                boolean sourcedEffect = source.getId().equals(effect.path("sourceActorId").asText(""));
-                if (effect.path("endOnSourceSevere").asBoolean() && (ownLocalEffect || sourcedEffect)
-                        || target.getId().equals(source.getId()) && effect.has("endOnDamage") && effect.path("endOnDamage").asInt() <= 3) {
+                if (v1EndsOnSourceSevere(effect, target.getId(), source.getId())) {
                     removed = true;
                 } else {
                     kept.add(effect);
                 }
             }
-            if (removed) {
-                sheet.set("effects", kept);
-                changed.put(target.getId(), sheet);
-            }
+            if (removed) sheet.set("effects", kept);
+            // Task K2: v2 effects this actor applied whose end is on the applying actor's Severe damage (endOnSourceSevere).
+            if (HostEffectLifecycle.afterSourceDamage(sheet, target.getId(), source.getId(), severity, campaign)) removed = true;
+            if (removed) changed.put(target.getId(), sheet);
         }
         return changed;
     }

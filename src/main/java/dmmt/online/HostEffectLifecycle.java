@@ -82,6 +82,35 @@ final class HostEffectLifecycle {
 
     private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(HostEffectLifecycle.class.getName());
 
+    /**
+     * Task K2: the applying actor's {@code damage.after} ({@code {damage: {severity}}}), produced when the host hears that
+     * {@code sourceActorId} took damage of {@code severity} (its damage notification; the browser sends Severe or worse hits only):
+     * the {@code actor: "source"} ends of every v2 effect of {@code sheet} that names that actor as {@code sourceActorId} (v1
+     * {@code endOnSourceSevere}), then the settling they cause. Returns whether the sheet changed; problems are logged.
+     */
+    static boolean afterSourceDamage(ObjectNode sheet, String holderId, String sourceActorId, int severity, Campaign campaign) {
+        if (!holdsSourceEnd(sheet, sourceActorId)) return false;
+        JsonNode before = sheet.deepCopy();
+        Function<ObjectNode, PassiveStatFold> folds = folds(campaign);
+        List<String> lines = new ArrayList<>();
+        List<String> reports = new ArrayList<>();
+        String name = sheet.path("name").asText("");
+        problems(name, EffectLifecycle.endFromSource(sheet, sourceActorId, new EffectLifecycle.Event("damage.after",
+                Map.of("damage", Map.of("severity", (double) severity)), List.of()), folds), lines, reports);
+        if (!sheet.equals(before)) problems(name, EffectLifecycle.settle(sheet, holderId, folds), lines, reports);
+        for (String line : lines) LOG.warning("Effect lifecycle: " + line);
+        return !sheet.equals(before);
+    }
+
+    /** Cheap check: a v2 effect applied by {@code sourceActorId} with an end on its applying actor. */
+    static boolean holdsSourceEnd(JsonNode sheet, String sourceActorId) {
+        for (JsonNode effect : sheet.path("effects")) {
+            if (!effect.path("key").isTextual() || !sourceActorId.equals(effect.path("sourceActorId").asText(null))) continue;
+            for (JsonNode end : effect.path("ends")) if ("source".equals(end.path("actor").asText(null))) return true;
+        }
+        return false;
+    }
+
     private static void change(ObjectNode sheet, JsonNode previous, String actorId, Campaign campaign, List<String> lines, List<String> reports) {
         Function<ObjectNode, PassiveStatFold> folds = folds(campaign);
         int marked = previous == null ? 0 : sheet.path("hp").path("on").asInt() - previous.path("hp").path("on").asInt();

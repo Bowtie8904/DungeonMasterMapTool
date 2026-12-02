@@ -2080,6 +2080,8 @@ class OnlineSessionServerTest {
             // Task H1: a v1-format Deathrun source keeps v1's host run until task M retires v1.
             "boneValorDeathrunCommitsFirstDiceThenReusesAndRejectsStaleCounters", "deathrunWithBrawlersStrikeRemovesDiceFromEitherOriginalPool",
             "banishHostRollMatchesTheSharedParityFixture",
+            // Task K2 rewrote the Blood Hunter entry as v2 (the Warlock tests are listed above).
+            "grimPsychometryRequiresSuccessfulFeatureRollAndChargesStressOnce",
             "banishRollStoresHighestDieAndRejectsInactiveCardAndNonpositiveTrait",
             "blinkOutValidatesSuccessActiveCardAndHopeBeforeSpending",
             "bloodbathRollPaysHopeAndRestUseAtomicallyAndAlliesPayStressForOneRecovery",

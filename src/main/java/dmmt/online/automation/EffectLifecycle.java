@@ -129,6 +129,21 @@ public final class EffectLifecycle {
      * @param folds builds the stat fold of the sheet as it is now (the conditions read its actor, resources and effects)
      */
     public static Result end(ObjectNode sheet, String actorId, Event event, Function<ObjectNode, PassiveStatFold> folds) {
+        return end(sheet, event, folds, null);
+    }
+
+    /**
+     * Task K2: the end conditions on the applying actor ({@code actor: "source"}) for one event of {@code sourceActorId}: every
+     * v2 effect of the sheet whose {@code sourceActorId} is that actor counts it as {@link #end} counts a holder event. The
+     * holder may be the applying actor itself. The producer is the applying actor's host damage notification
+     * ({@code damage.after}, whose data carries {@code damage.severity} only).
+     */
+    public static Result endFromSource(ObjectNode sheet, String sourceActorId, Event event, Function<ObjectNode, PassiveStatFold> folds) {
+        return end(sheet, event, folds, sourceActorId);
+    }
+
+    private static Result end(ObjectNode sheet, Event event, Function<ObjectNode, PassiveStatFold> folds, String sourceActorId) {
+        String actor = sourceActorId == null ? "holder" : "source";
         List<JsonNode> ended = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         List<String> reports = new ArrayList<>();
@@ -137,6 +152,7 @@ public final class EffectLifecycle {
         for (int i = 0; i < effects.size(); i++) {
             JsonNode effect = effects.get(i);
             if (!lifecycleEffect(effect) || !effect.path("ends").isArray()) continue;
+            if (sourceActorId != null && !sourceActorId.equals(effect.path("sourceActorId").asText(null))) continue;
             boolean ends = false;
             boolean counted = false;
             ObjectNode progress = effect.path("endProgress").isObject() ? ((ObjectNode) effect.get("endProgress")).deepCopy()
@@ -144,7 +160,7 @@ public final class EffectLifecycle {
             JsonNode list = effect.get("ends");
             for (int index = 0; index < list.size() && !ends; index++) {
                 JsonNode end = list.get(index);
-                if (!event.name().equals(end.path("event").asText()) || !"holder".equals(end.path("actor").asText("holder"))) continue;
+                if (!event.name().equals(end.path("event").asText()) || !actor.equals(end.path("actor").asText("holder"))) continue;
                 if (end.path("unlessOption").isTextual() && preserved(effect, end.get("unlessOption").textValue(), event.rollTags())) continue;
                 boolean holds;
                 if (!end.has("when")) holds = true;

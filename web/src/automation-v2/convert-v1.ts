@@ -19,7 +19,7 @@ const WINDOWS = ['shortRest', 'longRest', 'rest', 'scene', 'session'] as const;
 const CORE = ['hp', 'stress', 'hope', 'armor'] as const;
 /** v1 effect lifecycle fields the converter maps to `ends`, `while` and `onlineCondition` (task G3a). */
 const LIFECYCLE_FIELDS = ['endOnDamage', 'endAfterIncomingDamage', 'endOnMarkedHp', 'endOnMarkedHpCount', 'endOnDealtDamage',
-  'endOnAttack', 'endOnAction', 'maintainOnAction', 'tokenResource', 'requiresEffect', 'onlineCondition'] as const;
+  'endOnAttack', 'endOnAction', 'maintainOnAction', 'tokenResource', 'requiresEffect', 'onlineCondition', 'endOnSourceSevere'] as const;
 
 /** Roll tags of damage rolls; v1 applies only one of several otherwise identical modifiers on these (engine.ts damageModifiers). */
 const DAMAGE_TAGS = ['damage', 'spelldamage', 'magicdamage', 'physicaldamage'] as const;
@@ -1077,11 +1077,17 @@ class SourceConverter {
       reject(pointer(path, field), 'v1-unsupported', `${field} is written by the host on the effect Vitality's card action creates; v1 refuses a sheet that adds one, so remove it`);
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
-      'blocksMovement', 'surgeResource', 'group', 'deathrun', ...LIFECYCLE_FIELDS]);
+      'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
       stacking: this.stacking(input, path) };
+    if (input.witchGrant !== undefined) {
+      const grant = linkedGrant(input, path);
+      // v1's host keeps the grant effect for the duration of its kind, whatever the definition says (WitchEffects.synchronize).
+      effect.duration = grant.duration;
+      effect.linked = grant.link;
+    }
     if (input.group !== undefined) effect.group = this.effectGroup(input.group, `${path}/group`);
     if (input.text !== undefined) effect.text = text(input.text, `${path}/text`, true);
     const automation: LegacyObject = {};
@@ -1366,6 +1372,16 @@ class SourceConverter {
     }
     if (input.endOnDealtDamage !== undefined && flag(input.endOnDealtDamage, `${path}/endOnDealtDamage`))
       ends.push({ event: 'damage.dealt', ...preserving.length && { unlessOption: preserving[0].id } });
+    // Task K2: v1 ends the effect when the actor that applied it takes Severe or Massive damage (the host's damage
+    // notification, OnlineSessionServer.removeSourceSevereEffects; the browser for its own unsourced copy). The source's
+    // damage.after event carries only the severity: the browser notifies the host of Severe or worse hits only.
+    if (input.endOnSourceSevere !== undefined && flag(input.endOnSourceSevere, `${path}/endOnSourceSevere`)) {
+      // v1's host also removes, before a host-run action applies the effect again, every effect of that source and caster
+      // on any character (exclusiveSource's replacement), which no v2 stacking expresses.
+      if (this.hostRun)
+        reject(`${path}/endOnSourceSevere`, 'v1-host-stacking', "v1's host replaces a host-run action's endOnSourceSevere effect on every character; v2 stacking replaces it on the holder only");
+      ends.push({ event: 'damage.after', actor: 'source', when: formula('event.damage.severity >= 3') });
+    }
     if (input.endOnAttack !== undefined && flag(input.endOnAttack, `${path}/endOnAttack`)) ends.push({ event: 'attack.made' });
     if (input.endOnAction !== undefined && flag(input.endOnAction, `${path}/endOnAction`)) ends.push({ event: 'action.used' });
     if (input.maintainOnAction !== undefined) {
@@ -3561,6 +3577,42 @@ class SourceConverter {
       array(input.excludeRolls, `${path}/excludeRolls`).forEach((target, i) =>
         gates.push(`!contains(event.roll.tags, ${JSON.stringify(text(target, `${path}/excludeRolls/${i}`))})`));
   }
+}
+
+/**
+ * Task K2: v1 `witchGrant` kinds whose linked effect converts. v1's host (WitchEffects.synchronize, `linked`) gives every party
+ * sheet, the caster's included, the kind's code-defined effect once per activation of the caster's grant effect, keeps the grant
+ * effect for the kind's duration, ends a token-bound grant when the caster's fixed pool is empty, and drops every recipient's copy
+ * when the grant effect ends. These are those code-defined effects, as v1 effect definitions, so they convert like any other.
+ */
+const LINKED_GRANTS: Readonly<Record<string, { duration: Effect['duration']; tokens?: string; effect: LegacyObject }>> = {
+  circle: { duration: 'rest', tokens: 'circle-of-power', effect: { name: 'Circle of Power benefits', kind: 'buff', until: 'rest',
+    text: '+2 damage thresholds, +2 Evasion, and +2 attack rolls while within the Circle of Power. '
+      + 'Remove these benefits manually when you leave the circle; a new activation grants them again.',
+    modifiers: [{ stat: 'thresholds', value: 2 }, { stat: 'evasion', value: 2 }],
+    rollOptions: [{ id: 'circle', label: 'Circle of Power', roll: 'attack', value: 2, defaultOn: true }] } },
+  moonbeam: { duration: 'scene', effect: { name: 'Moonbeam benefits', kind: 'buff', until: 'scene',
+    text: '+1 Spellcast while within the Close-range moonlight, and you can see through illusions. '
+      + 'Remove these benefits manually when you leave the moonlight.',
+    rollOptions: [{ id: 'moonbeam', label: 'Moonbeam', roll: 'spellcast', value: 1, defaultOn: true }] } },
+};
+
+/** The v1 `witchGrant` kinds (engine.ts `EffectDef.witchGrant`). */
+const WITCH_GRANTS = ['circle', 'moonbeam', 'talisman', 'lifeblood', 'runeWard', 'sprites'] as const;
+
+/** Task K2: v1 `witchGrant` on an effect becomes the effect's linked grant (`Effect.linked`), see {@link LINKED_GRANTS}. */
+function linkedGrant(input: LegacyObject, path: string): { duration: Effect['duration']; link: NonNullable<Effect['linked']> } {
+  const at = `${path}/witchGrant`;
+  const kind = oneOf(input.witchGrant, WITCH_GRANTS, at);
+  const grant = LINKED_GRANTS[kind];
+  if (!grant)
+    reject(at, 'v1-unsupported', `v1's "${kind}" grant gives its linked effect to the holder of a transferable item or spends the caster's token pool from every recipient, and its effect carries incoming-damage mitigation (task L); no lossless conversion is defined`);
+  // v1 ends a token-bound grant when the kind's own pool is empty, whichever pool the definition names.
+  if (grant.tokens !== undefined && input.tokenResource !== grant.tokens)
+    reject(at, 'v1-ambiguous', `v1 ends a "${kind}" grant when the pool "${grant.tokens}" is empty; set tokenResource to "${grant.tokens}"`);
+  if (grant.tokens === undefined && input.tokenResource !== undefined)
+    reject(`${path}/tokenResource`, 'v1-ambiguous', `v1 keeps a "${kind}" grant whatever its tokens; remove tokenResource`);
+  return { duration: grant.duration, link: { to: 'party', effect: convertV1Effect(structuredClone(grant.effect), false, at) } };
 }
 
 /** Converts one v1 effect definition the way an action converts its `effect` step; `hostRun` selects the host stacking rules. */

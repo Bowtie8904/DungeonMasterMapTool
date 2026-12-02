@@ -306,7 +306,11 @@
             "iconId": { "enum": ["cond_bleeding", "cond_blessed", "cond_blinded", "cond_burning", "cond_charmed", "cond_concentrating", "cond_dead", "cond_deafened", "cond_exhaustion", "cond_frightened", "cond_grappled", "cond_hasted", "cond_hidden", "cond_incapacitated", "cond_invisible", "cond_paralyzed", "cond_petrified", "cond_poisoned", "cond_prone", "cond_raging", "cond_restrained", "cond_slowed", "cond_stunned", "cond_unconscious"] }
           }
         },
-        "automation": { "$ref": "#/$defs/automation" }
+        "automation": { "$ref": "#/$defs/automation" },
+        "linked": {
+          "type": "object", "required": ["to", "effect"], "additionalProperties": false,
+          "properties": { "to": { "enum": ["party"] }, "effect": { "$ref": "#/$defs/effect" } }
+        }
       }
     },
     "template": {

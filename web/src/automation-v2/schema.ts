@@ -210,6 +210,20 @@ export interface Effect {
   while?: BooleanValue;
   onlineCondition?: EffectTokenCondition;
   automation?: Automation;
+  /**
+   * Task K2, a linked grant: while the holder carries this effect, the host gives each recipient the `effect` once (v1
+   * `witchGrant`). `to: "party"` is every saved player character of the campaign that is not disabled, the holder included.
+   * A recipient's copy names the holder as `sourceActorId`, lasts by its own duration and ends with this effect; a recipient
+   * that removed it is not given it again. The linked effect cannot grant another. See the schema reference, "Linked grants
+   * and source ends (K2)".
+   */
+  linked?: EffectLink;
+}
+
+/** Task K2: the recipients and the effect of a linked grant (`Effect.linked`). */
+export interface EffectLink {
+  to: 'party';
+  effect: Effect;
 }
 
 export const DAMAGE_ADJUSTMENTS = ['reduce', 'halve', 'double', 'negate', 'thresholds', 'severity', 'hp',

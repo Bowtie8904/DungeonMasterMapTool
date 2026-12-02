@@ -709,9 +709,18 @@ final class AutomationValidator {
                     "roll".equals(type(rule.get("trigger"))) && "before".equals(text(rule.get("trigger"), "phase"))
                             && unless.equals(text(rule.path("presentation"), "optionId"))))
                 throw reject(path + "/ends/" + i + "/unlessOption", "reference", "The effect has no before-roll option \"" + unless + "\"");
+            // Task K2: the only event of the applying actor is its host damage notification (damage.after of a Severe or worse
+            // hit), which carries the severity alone and no roll.
+            boolean sourceEnd = "source".equals(text(end, "actor"));
+            if (sourceEnd && !"damage.after".equals(text(end, "event")))
+                throw reject(path + "/ends/" + i + "/event", "context", "An end on the applying actor (actor \"source\") runs only on its damage.after");
+            if (sourceEnd && unless != null)
+                throw reject(path + "/ends/" + i + "/unlessOption", "context", "The damage.after of the applying actor has no roll to select an option");
             if (!present(end, "when")) continue;
             ObjectNode trigger = MAPPER.createObjectNode().put("type", "event").put("event", text(end, "event"));
-            Context scoped = new Context(scopeFor(new Declarations(), bindings, trigger), context.declared(), trigger,
+            Map<String, ValueType> scope = scopeFor(new Declarations(), bindings, trigger);
+            if (sourceEnd) scope.put("event", object("damage", object("severity", NUMBER)));
+            Context scoped = new Context(scope, context.declared(), trigger,
                     context.inventory(), context.stats(), context.rules());
             value(end.get("when"), path + "/ends/" + i + "/when", scoped, BOOLEAN);
         }
@@ -741,6 +750,15 @@ final class AutomationValidator {
                 if (!(bindings.get(name) instanceof Scalar scalar) || !List.of("number", "string", "boolean").contains(scalar.name()))
                     throw reject(Js.pointer(path + "/bindings", name), "type", "Effect text substitutions must be scalar values");
             }
+        // Task K2: the host gives the linked effect as it is stored (no bindings are evaluated for a recipient), and only one level.
+        if (Js.truthy(effect.get("linked"))) {
+            JsonNode linked = effect.get("linked").get("effect");
+            if (present(linked, "linked"))
+                throw reject(path + "/linked/effect/linked", "context", "A linked effect cannot grant another");
+            if (present(linked, "bindings"))
+                throw reject(path + "/linked/effect/bindings", "context", "The host gives a linked effect without evaluating bindings");
+            effect(linked, path + "/linked/effect", context);
+        }
     }
 
     private ValueType value(JsonNode value, String path, Context context, ValueType expected) {
