@@ -152,33 +152,88 @@ final class CatalogFiles {
         for (String problem : TextTemplates.diagnostics(name, saved)) LOG.warning("Catalog text warning: " + problem);
         byte[] bytes = append(before.bytes(), saved, file);
         if (bytes.length > MAX_BYTES) throw new Rejected(413, tooLarge(name));
-        Path target = path(directory, category);
-        Path temporary = Files.createTempFile(target.getParent(), category + "-", ".tmp");
+        replaceFile(path(directory, category), revision, bytes,
+                name + " changed while the copy was being saved. Reload the compendium before retrying.", null);
+        return new Document(file, CampaignStore.sha256(bytes));
+    }
+
+    /** Writes a backup of the bytes a catalog write is about to replace (task Q2). */
+    @FunctionalInterface
+    interface BackupWriter {
+        void write(byte[] replaced) throws IOException;
+    }
+
+    /**
+     * Replaces a catalog file atomically and durably: the new bytes are staged in a temporary file beside it and flushed to disk,
+     * then the file is re-read and its revision rechecked immediately before the atomic move, so an external edit is never
+     * knowingly overwritten. With a {@code backup}, the backup is written (and flushed) from exactly the bytes that are about to
+     * be replaced, and the revision is checked once more right before the move.
+     */
+    static void replaceFile(Path target, String revision, byte[] bytes, String conflict, BackupWriter backup) throws IOException {
+        Path temporary = Files.createTempFile(target.getParent(), target.getFileName() + "-", ".tmp");
         try {
-            Files.write(temporary, bytes);
-            // Recheck after validation/staging so external edits are not knowingly overwritten.
-            if (!CampaignStore.sha256(Files.readAllBytes(target)).equals(revision))
-                throw new Rejected(409, name + " changed while the copy was being saved. Reload the compendium before retrying.");
+            writeSynced(temporary, bytes);
+            byte[] replaced = Files.readAllBytes(target);
+            if (!CampaignStore.sha256(replaced).equals(revision)) throw new Rejected(409, conflict);
+            if (backup != null) {
+                backup.write(replaced);
+                if (!CampaignStore.sha256(Files.readAllBytes(target)).equals(revision)) throw new Rejected(409, conflict);
+            }
             Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } finally {
             Files.deleteIfExists(temporary);
         }
-        return new Document(file, CampaignStore.sha256(bytes));
+    }
+
+    /** Writes {@code bytes} to an existing file and forces its content and metadata to the storage device. */
+    private static void writeSynced(Path file, byte[] bytes) throws IOException {
+        try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(file,
+                java.nio.file.StandardOpenOption.WRITE, java.nio.file.StandardOpenOption.TRUNCATE_EXISTING)) {
+            java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(bytes);
+            while (buffer.hasRemaining()) channel.write(buffer);
+            channel.force(true);
+        }
+    }
+
+    /** Writes a file durably (flushed temporary file, then an atomic move), replacing it when {@code replace}. */
+    private static void writeDurably(Path target, byte[] bytes, boolean replace) throws IOException {
+        Path temporary = Files.createTempFile(target.getParent(), target.getFileName() + "-", ".tmp");
+        try {
+            writeSynced(temporary, bytes);
+            if (replace) Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            else Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
     }
 
     /** The most Customize copies one conversion request may name. */
     static final int MAX_COPY_CONVERSIONS = 500;
 
+    /** The result of {@link #convertCopies}: the written file and the IDs of the copies converted and refused. */
+    record CopyConversion(Document document, List<String> converted, List<String> refused) { }
+
+    /** Suffix of the exact file bytes before the first conversion of a catalog file (written once, never replaced). */
+    static final String ORIGINAL_BACKUP = ".v1-original.bak";
+    /** Suffix of the cumulative record of the v1 automation of every copy ever converted in a catalog file. */
+    static final String COPIES_BACKUP = ".v1-copies.bak";
+
     /**
      * Task Q2: replaces the v1 automation of Customize-copy entries ({@code variantOf}) with the v2 automation the DM compendium
      * converted (the host has no v1 converter; {@code customized-copies.ts} converts each copy whole, as the catalog rewrite and
-     * the browser's on-load conversion do). Only the named copies' {@code automation} changes, and only when each still holds
-     * exactly the v1 automation the conversion started from ({@code from}) and the file still has {@code revision}. Before the
-     * first rewrite of a revision, the file's original bytes are kept beside it as {@code <category>.json.v1-<revision>.bak}
-     * (not a {@code *.json} file, so no catalog index reads it), which restores the v1 copies. The rest of the file keeps its
-     * text and formatting. The result is validated as every catalog write is (the new v2 blocks by the v2 validator).
+     * the browser's on-load conversion do). Only the named copies' {@code automation} changes, and only when the file still has
+     * {@code revision}. A copy that no longer holds the v1 automation the conversion started from ({@code from}, compared as
+     * JSON values: numbers by value, so {@code 2.0} equals {@code 2}) is refused alone and stays v1; when every named copy is
+     * refused, nothing is written (409). The rest of the file keeps its text and formatting. The result is validated as every
+     * catalog write is (the new v2 blocks by the v2 validator).
+     *
+     * <p>Two backups beside the file, bounded per catalog file and never read by a catalog index (not {@code *.json}): the exact
+     * bytes before the first conversion ({@value #ORIGINAL_BACKUP}, written once; rename it to restore every copy as it was),
+     * and the v1 automation of every copy ever converted ({@value #COPIES_BACKUP}, one cumulative JSON record that only grows),
+     * which also keeps copies added and converted after the first conversion. Both are flushed to disk before the file is
+     * replaced, from the bytes actually replaced.
      */
-    static synchronized Document convertCopies(Path directory, String category, String revision, JsonNode conversions) throws IOException {
+    static synchronized CopyConversion convertCopies(Path directory, String category, String revision, JsonNode conversions) throws IOException {
         Document before = readCopyable(directory, category);
         String name = category + ".json";
         if (!before.revision().equals(revision))
@@ -188,6 +243,10 @@ final class CatalogFiles {
         ObjectNode file = before.file().deepCopy();
         com.fasterxml.jackson.databind.node.ArrayNode entries = file.withArray("entries");
         java.util.TreeMap<Integer, ObjectNode> changed = new java.util.TreeMap<>();
+        java.util.Set<Integer> named = new java.util.HashSet<>();
+        List<String> converted = new ArrayList<>();
+        List<String> refused = new ArrayList<>();
+        com.fasterxml.jackson.databind.node.ArrayNode originals = MAPPER.createArrayNode();
         for (JsonNode conversion : conversions) {
             String id = conversion.path("id").asText("");
             int index = -1;
@@ -197,45 +256,93 @@ final class CatalogFiles {
             if (!(entries.get(index) instanceof ObjectNode entry) || entry.path("variantOf").asText("").isBlank())
                 throw new Rejected(400, "Only customized copies (variantOf) are converted: \"" + id + "\" is a maintained entry. Edit "
                         + name + " directly.");
-            if (changed.containsKey(index)) throw new Rejected(400, "\"" + id + "\" is named more than once.");
-            JsonNode current = entry.get("automation");
-            if (current == null || !current.isObject() || CatalogSources.isV2(current) || !current.equals(conversion.get("from")))
-                throw new Rejected(409, name + ": \"" + id + "\" changed since the conversion was prepared. Reload the compendium.");
+            if (!named.add(index)) throw new Rejected(400, "\"" + id + "\" is named more than once.");
             if (nestedAutomation(entry))
                 throw new Rejected(400, "\"" + id + "\" has nested automation sources; a customized copy converts only as a whole entry.");
             if (!(conversion.get("automation") instanceof ObjectNode automation) || !CatalogSources.isV2(automation))
                 throw new Rejected(400, "The converted automation of \"" + id + "\" must be a v2 block (with rules).");
+            JsonNode current = entry.get("automation");
+            if (current == null || !current.isObject() || CatalogSources.isV2(current) || !sameJson(current, conversion.get("from"))) {
+                refused.add(id);
+                continue;
+            }
+            originals.addObject().put("id", id).put("name", entry.path("name").asText()).put("variantOf", entry.path("variantOf").asText())
+                    .put("revision", revision).set("automation", current.deepCopy());
             ObjectNode replaced = entry.deepCopy();
             replaced.set("automation", automation.deepCopy());
             entries.set(index, replaced);
             changed.put(index, replaced);
+            converted.add(id);
         }
+        if (changed.isEmpty())
+            throw new Rejected(409, name + ": " + String.join(", ", refused) + " changed since the conversion was prepared. Reload the compendium.");
         validate(file, category);
         byte[] bytes = replaceEntries(before.bytes(), changed, file);
         if (bytes.length > MAX_BYTES) throw new Rejected(413, tooLarge(name));
         Path target = path(directory, category);
-        Path backup = target.resolveSibling(name + ".v1-" + revision.substring(0, Math.min(16, revision.length())) + ".bak");
-        if (!Files.exists(backup)) {
-            Path staged = Files.createTempFile(target.getParent(), category + "-", ".tmp");
-            try {
-                Files.write(staged, before.bytes());
-                Files.move(staged, backup, StandardCopyOption.ATOMIC_MOVE);
-            } finally {
-                Files.deleteIfExists(staged);
-            }
-        }
-        Path temporary = Files.createTempFile(target.getParent(), category + "-", ".tmp");
-        try {
-            Files.write(temporary, bytes);
-            if (!CampaignStore.sha256(Files.readAllBytes(target)).equals(revision))
-                throw new Rejected(409, name + " changed while the conversion was being saved. Reload the compendium.");
-            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } finally {
-            Files.deleteIfExists(temporary);
-        }
+        Path original = target.resolveSibling(name + ORIGINAL_BACKUP);
+        Path copies = target.resolveSibling(name + COPIES_BACKUP);
+        replaceFile(target, revision, bytes, name + " changed while the conversion was being saved. Reload the compendium.", replacedBytes -> {
+            if (!Files.exists(original)) writeDurably(original, replacedBytes, false);
+            writeDurably(copies, copiesRecord(copies, name, originals), true);
+        });
         LOG.info("Converted " + changed.size() + " customized cop" + (changed.size() == 1 ? "y" : "ies") + " in " + name
-                + " to automation v2; the v1 file is kept as " + backup.getFileName() + ".");
-        return new Document(file, CampaignStore.sha256(bytes));
+                + " to automation v2; the v1 copies are kept in " + original.getFileName() + " and " + copies.getFileName() + "."
+                + (refused.isEmpty() ? "" : " Changed since prepared, left v1: " + String.join(", ", refused) + "."));
+        return new CopyConversion(new Document(file, CampaignStore.sha256(bytes)), converted, refused);
+    }
+
+    /**
+     * The cumulative v1-copies record with {@code added} appended (each copy's v1 automation once). An unreadable existing record
+     * fails the conversion instead of being replaced, so no recorded v1 copy is ever lost.
+     */
+    private static byte[] copiesRecord(Path path, String name, com.fasterxml.jackson.databind.node.ArrayNode added) throws IOException {
+        ObjectNode record;
+        if (Files.exists(path)) {
+            JsonNode existing;
+            try {
+                existing = MAPPER.readTree(Files.readAllBytes(path));
+            } catch (JsonProcessingException e) {
+                existing = null;
+            }
+            if (!(existing instanceof ObjectNode object) || !object.path("copies").isArray())
+                throw new Rejected(409, path.getFileName() + " is not a readable v1-copies record. Move it aside, then reload the compendium.");
+            record = object;
+        } else {
+            record = MAPPER.createObjectNode().put("format", "dmmap-daggerheart-v1-copies").put("file", name)
+                    .put("note", "Task Q2: the v1 automation of every customized copy converted to v2 in " + name
+                            + ". To restore one, put its automation back into its entry (matched by id).");
+            record.putArray("copies");
+        }
+        com.fasterxml.jackson.databind.node.ArrayNode list = (com.fasterxml.jackson.databind.node.ArrayNode) record.get("copies");
+        for (JsonNode copy : added) {
+            boolean known = false;
+            for (JsonNode existing : list)
+                known |= existing.path("id").equals(copy.path("id")) && sameJson(existing.path("automation"), copy.path("automation"));
+            if (!known) list.add(copy);
+        }
+        return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsBytes(record);
+    }
+
+    /** JSON value equality: objects by key set and values, arrays in order, numbers by numeric value (2.0 == 2 == 2e0). */
+    static boolean sameJson(JsonNode a, JsonNode b) {
+        if (a == null || b == null) return a == b;
+        if (a.isNumber() && b.isNumber()) return a.decimalValue().compareTo(b.decimalValue()) == 0;
+        if (a.isObject() && b.isObject()) {
+            if (a.size() != b.size()) return false;
+            var fields = a.fieldNames();
+            while (fields.hasNext()) {
+                String field = fields.next();
+                if (!b.has(field) || !sameJson(a.get(field), b.get(field))) return false;
+            }
+            return true;
+        }
+        if (a.isArray() && b.isArray()) {
+            if (a.size() != b.size()) return false;
+            for (int i = 0; i < a.size(); i++) if (!sameJson(a.get(i), b.get(i))) return false;
+            return true;
+        }
+        return a.getNodeType() == b.getNodeType() && a.equals(b);
     }
 
     private static boolean nestedAutomation(JsonNode entry) {

@@ -124,8 +124,16 @@ export async function convertCustomizedCopies(request: Request): Promise<Customi
         ? `\n${report.diagnostics.slice(0, 5).map(d => `${d.path}: ${d.message}`).join('\n')}` : ''}`);
     }
     if (!conversions.length) continue;
-    try { await request(`/api/dm/catalog/${category}/convert`, { revision: document.revision, conversions } as unknown as CatalogObject); }
-    catch (error) {
+    try {
+      const response = await request(`/api/dm/catalog/${category}/convert`, { revision: document.revision, conversions } as unknown as CatalogObject);
+      // The host refuses, alone, a copy that changed since it was read; it stays v1 and is retried on the next catalog change.
+      const result = await response.json().catch(() => ({})) as { refused?: unknown };
+      const refused = new Set(Array.isArray(result.refused) ? result.refused : []);
+      for (const report of reports) if (report.status === 'converted' && refused.has(report.id)) {
+        report.status = 'legacy';
+        report.reason = 'changed since the conversion was prepared';
+      }
+    } catch (error) {
       console.warn(`Could not convert the customized copies of ${category}.json: ${(error as Error).message}`);
       for (const report of reports) if (report.status === 'converted') { report.status = 'legacy'; report.reason = (error as Error).message; }
     }

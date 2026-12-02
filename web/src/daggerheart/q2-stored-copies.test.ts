@@ -102,4 +102,15 @@ describe('customized copies (Q2)', () => {
     expect(warn).toHaveBeenCalledTimes(2);
     warn.mockRestore();
   });
+
+  it('reports a copy the host refused (changed since it was read) as staying v1', async () => {
+    const file = catalog();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const request = async (url: string, data?: CatalogObject): Promise<Response> => data
+      ? new Response(JSON.stringify({ converted: [], refused: ['red-potion'] }))
+      : url.endsWith('/items') ? new Response(JSON.stringify({ file, revision: 'rev-1' })) : Promise.reject(new Error('missing'));
+    const reports = await convertCustomizedCopies(request);
+    expect(reports.find(report => report.id === 'red-potion')).toMatchObject({ status: 'legacy', reason: 'changed since the conversion was prepared' });
+    warn.mockRestore();
+  });
 });

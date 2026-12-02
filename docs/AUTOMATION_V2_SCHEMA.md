@@ -217,12 +217,36 @@ following:
 `CatalogFiles.convertCopies` then checks and writes the file:
 
 - It accepts only hosting-DM capability requests.
-- Each named entry must be a `variantOf` copy that still holds exactly `from` (a v1 block). `automation` must be a v2 block.
+- Each named entry must be a `variantOf` copy with a whole-entry source, and `automation` must be a v2 block. Otherwise the
+  request is refused (400).
+- The copy must still hold `from` (a v1 block). JSON values are compared numerically (`CatalogFiles.sameJson`), so a
+  hand-written `2.0` or `1e1` equals the browser's `2` or `10`. A copy that changed is refused alone: it stays v1, appears in
+  the response's `refused` list, and the compendium retries it on the next catalog change. When every named copy is refused,
+  nothing is written (409).
 - The whole file must validate, so a new v2 block passes the v2 validator.
-- On a stale revision or a changed copy it returns 409 and writes nothing.
-- Before the first rewrite of a revision it writes the file's original bytes to `<category>.json.v1-<revision>.bak` (not a
-  `*.json` file, so no index reads it).
+- On a stale revision it returns 409 and writes nothing.
 - It replaces only those entries' text and leaves the rest of the file byte for byte, then broadcasts `catalogChanged`.
+
+The write is atomic and durable, and `appendCopy` follows the same procedure:
+
+1. The new bytes are staged in a temporary file beside the catalog and flushed (`FileChannel.force(true)`).
+2. The catalog is re-read and its revision rechecked.
+3. The backups are written, each flushed and moved into place atomically, from exactly the bytes just re-read.
+4. The revision is checked once more, immediately before the atomic move.
+
+A hand edit made before that last check is never overwritten (409), and the backups never miss it.
+
+**Backups (bounded).** Each catalog file has at most two backups. Neither is a `*.json` file, so no index reads them:
+
+- **`<category>.json.v1-original.bak`** holds the exact bytes from before the first conversion of that file. It is written
+  once and never replaced. Renaming it back to `<category>.json` restores every copy as it was then.
+- **`<category>.json.v1-copies.bak`** is one cumulative JSON record of the v1 automation of every copy ever converted in that
+  file (`id`, `name`, `variantOf`, `revision`, `automation`). It only grows, so it also keeps copies that were added and
+  converted after the first conversion. An unreadable record is never replaced: the conversion is refused instead.
+
+We chose the original file plus a cumulative record over "first plus latest" backups, because a latest full-file backup
+would be overwritten by the next conversion and drop the v1 form of the copies converted in between. Together, the two
+files are a superset of every v1 copy the conversion ever replaced.
 
 The request is idempotent: a converted copy is v2, so it is never listed again, and a repeated request is refused with 409.
 A copy that cannot convert stays v1 and the compendium console names it once. Sheet rows linked to a converted copy follow

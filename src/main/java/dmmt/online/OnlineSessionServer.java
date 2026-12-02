@@ -594,11 +594,12 @@ public final class OnlineSessionServer {
             }
             if (request == null || !request.path("revision").isTextual() || !request.path("conversions").isArray())
                 throw new CatalogFiles.Rejected(400, "Specify the conversions and the catalog file revision.");
-            CatalogFiles.Document document = CatalogFiles.convertCopies(host.compendiumDirectory(), category,
+            CatalogFiles.CopyConversion result = CatalogFiles.convertCopies(host.compendiumDirectory(), category,
                     request.path("revision").asText(), request.path("conversions"));
             broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
-            ObjectNode response = MAPPER.createObjectNode().put("revision", document.revision())
-                    .put("converted", request.path("conversions").size());
+            ObjectNode response = MAPPER.createObjectNode().put("revision", result.document().revision());
+            result.converted().forEach(response.putArray("converted")::add);
+            result.refused().forEach(response.putArray("refused")::add);
             json(ctx, 200, response);
         } catch (CatalogFiles.Rejected e) {
             json(ctx, e.status(), errorBody(e.getMessage()));

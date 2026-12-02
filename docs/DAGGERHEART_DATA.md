@@ -312,9 +312,11 @@ Since task Q2 the host converts two more kinds of stored automation (see the
   same effect, same remaining and total uses. The character file switches to it on its next save. A DM effect with a damage
   mitigation preset, a penalty die or any other part v2 cannot represent keeps running as v1.
 - **Customized copies.** When the DM opens the compendium, each v1 Customize-copy entry (`variantOf`) whose automation
-  converts as a whole is rewritten as v2 in its catalog file, once. Before the first rewrite, the file's previous content is
-  kept beside it as `<category>.json.v1-<revision>.bak`; rename it back to `<category>.json` to restore the v1 copies. A copy
-  that cannot convert stays v1; the compendium's browser console names it and says why. Maintained entries are never touched.
+  converts as a whole is rewritten as v2 in its catalog file, once. Two backups are kept beside the file. The first,
+  `<category>.json.v1-original.bak`, holds the file as it was before its first conversion; rename it back to
+  `<category>.json` to restore that version. The second, `<category>.json.v1-copies.bak`, lists the v1 automation of every
+  copy ever converted, by entry ID, so a copy added and converted later can still be restored by hand. A copy that cannot
+  convert stays v1; the compendium's browser console names it and says why. Maintained entries are never touched.
 
 An equipment row's own override of a catalog entry (a row whose automation differs from the catalog copy it is linked to)
 stays v1 even when the entry is v2, and keeps running as before.

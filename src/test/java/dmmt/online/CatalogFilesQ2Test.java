@@ -51,7 +51,10 @@ class CatalogFilesQ2Test {
     void convertsTheNamedCopiesOnlyAndKeepsTheV1FileAsABackup() throws Exception {
         Path path = write();
         var loaded = CatalogFiles.readCopyable(temp, "items");
-        var saved = CatalogFiles.convertCopies(temp, "items", loaded.revision(), conversion("red-potion", V1, V2));
+        var result = CatalogFiles.convertCopies(temp, "items", loaded.revision(), conversion("red-potion", V1, V2));
+        assertEquals(List.of("red-potion"), result.converted());
+        assertEquals(List.of(), result.refused());
+        var saved = result.document();
         String after = Files.readString(path);
         JsonNode disk = MAPPER.readTree(after);
         assertEquals(MAPPER.readTree(V2), disk.path("entries").get(1).path("automation"));
@@ -63,12 +66,14 @@ class CatalogFilesQ2Test {
         assertEquals(saved.file(), disk);
         assertDoesNotThrow(() -> CatalogFiles.validate((ObjectNode) disk, "items", after.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 
-        // The v1 file is recoverable, and no catalog index reads the backup (not *.json).
+        // The v1 file is recoverable, and no catalog index reads the backups (not *.json).
+        assertEquals(TEXT, Files.readString(temp.resolve("items.json" + CatalogFiles.ORIGINAL_BACKUP)));
+        JsonNode record = MAPPER.readTree(temp.resolve("items.json" + CatalogFiles.COPIES_BACKUP).toFile());
+        assertEquals(1, record.path("copies").size());
+        assertEquals("red-potion", record.path("copies").get(0).path("id").asText());
+        assertEquals(MAPPER.readTree(V1), record.path("copies").get(0).path("automation"));
         try (var files = Files.list(temp)) {
-            List<Path> backups = files.filter(file -> file.getFileName().toString().endsWith(".bak")).toList();
-            assertEquals(1, backups.size());
-            assertEquals(TEXT, Files.readString(backups.get(0)));
-            assertFalse(backups.get(0).getFileName().toString().endsWith(".json"));
+            assertEquals(3, files.count(), "the file and its two backups, no staging leftovers");
         }
 
         // Idempotent: the copy is v2 now, so the same request (or a stale one) changes nothing.
@@ -103,6 +108,84 @@ class CatalogFilesQ2Test {
         assertEquals(TEXT, Files.readString(path));
         try (var files = Files.list(temp)) {
             assertEquals(List.of(path), files.toList(), "no backup without a write");
+        }
+    }
+
+    /**
+     * Numbers compare by value: a hand-written {@code 1.0} or {@code 1e0} equals the browser's {@code 1}. A copy that really changed
+     * is refused alone; the other copies of the request still convert.
+     */
+    @Test
+    void numbersCompareByValueAndAChangedCopyIsRefusedAlone() throws Exception {
+        String written = "{\"actions\":[{\"id\":\"use\",\"label\":\"Drink\",\"cost\":{\"hope\":1.0}}]}";
+        String other = "{\"actions\":[{\"id\":\"use\",\"label\":\"Sip\",\"cost\":{\"hope\":1e0}}]}";
+        Path path = temp.resolve("items.json");
+        Files.writeString(path, TEXT.replace("\"variantOf\": \"potion\",\n      \"automation\": " + V1, "\"variantOf\": \"potion\",\n      \"automation\": " + written)
+                .replace("    {\"id\": \"rope\",   \"name\": \"Rope\", \"automation\": " + V1 + "}",
+                        "    {\"id\": \"blue-potion\", \"name\": \"Blue Potion\", \"variantOf\": \"potion\", \"automation\": " + other + "},\n"
+                        + "    {\"id\": \"green-potion\", \"name\": \"Green Potion\", \"variantOf\": \"potion\", \"automation\": " + other + "}"));
+        assertTrue(CatalogFiles.sameJson(MAPPER.readTree(written), MAPPER.readTree(V1)));
+        assertFalse(CatalogFiles.sameJson(MAPPER.readTree(written), MAPPER.readTree(other)));
+        assertFalse(CatalogFiles.sameJson(MAPPER.readTree("\"1\""), MAPPER.readTree("1")));
+        String revision = CatalogFiles.readCopyable(temp, "items").revision();
+        ArrayNode request = conversion("red-potion", V1, V2);                          // from as the browser sends it: 1
+        request.add(conversion("blue-potion", other.replace("1e0", "1"), V2).get(0));   // also equal by value
+        request.add(conversion("green-potion", V1, V2).get(0));                        // stale: the label changed
+        var result = CatalogFiles.convertCopies(temp, "items", revision, request);
+        assertEquals(List.of("red-potion", "blue-potion"), result.converted());
+        assertEquals(List.of("green-potion"), result.refused());
+        JsonNode disk = MAPPER.readTree(path.toFile());
+        assertEquals(MAPPER.readTree(V2), disk.path("entries").get(1).path("automation"));
+        assertEquals(MAPPER.readTree(V2), disk.path("entries").get(2).path("automation"));
+        assertTrue(CatalogFiles.sameJson(MAPPER.readTree(other), disk.path("entries").get(3).path("automation")), "the refused copy stays v1");
+    }
+
+    /** Backups stay bounded: the original bytes once, and one cumulative record that keeps every copy converted later too. */
+    @Test
+    void laterConversionsKeepTheOriginalBackupAndAddToTheCopiesRecord() throws Exception {
+        write();
+        CatalogFiles.convertCopies(temp, "items", CatalogFiles.readCopyable(temp, "items").revision(), conversion("red-potion", V1, V2));
+        ObjectNode later = copy("purple-potion", "Purple Potion");
+        CatalogFiles.appendCopy(temp, "items", CatalogFiles.readCopyable(temp, "items").revision(), later);
+        CatalogFiles.convertCopies(temp, "items", CatalogFiles.readCopyable(temp, "items").revision(), conversion("purple-potion", V1, V2));
+        assertEquals(TEXT, Files.readString(temp.resolve("items.json" + CatalogFiles.ORIGINAL_BACKUP)), "never replaced");
+        JsonNode record = MAPPER.readTree(temp.resolve("items.json" + CatalogFiles.COPIES_BACKUP).toFile());
+        assertEquals(List.of("red-potion", "purple-potion"),
+                java.util.stream.StreamSupport.stream(record.path("copies").spliterator(), false).map(copy -> copy.path("id").asText()).toList());
+        try (var files = Files.list(temp)) {
+            assertEquals(3, files.count());
+        }
+        // An unreadable record is never replaced: the conversion is refused and nothing changes.
+        Files.writeString(temp.resolve("items.json" + CatalogFiles.COPIES_BACKUP), "not json");
+        CatalogFiles.appendCopy(temp, "items", CatalogFiles.readCopyable(temp, "items").revision(), copy("grey-potion", "Grey Potion"));
+        String before = Files.readString(temp.resolve("items.json"));
+        assertEquals(409, assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.convertCopies(temp, "items",
+                CatalogFiles.readCopyable(temp, "items").revision(), conversion("grey-potion", V1, V2))).status());
+        assertEquals(before, Files.readString(temp.resolve("items.json")));
+        assertEquals("not json", Files.readString(temp.resolve("items.json" + CatalogFiles.COPIES_BACKUP)));
+    }
+
+    private static ObjectNode copy(String id, String name) throws Exception {
+        ObjectNode copy = MAPPER.createObjectNode().put("id", id).put("name", name).put("variantOf", "potion");
+        copy.set("automation", MAPPER.readTree(V1));
+        return copy;
+    }
+
+    /** A hand edit that lands while a write is staged (after the first recheck) is detected right before the swap and kept. */
+    @Test
+    void aHandEditDuringTheWriteIsNeverOverwritten() throws Exception {
+        Path path = write();
+        String revision = CatalogFiles.readCopyable(temp, "items").revision();
+        String edited = TEXT.replace("Rope", "Hand-edited rope");
+        var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.replaceFile(path, revision,
+                "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8), "changed", replaced -> {
+                    assertEquals(TEXT, new String(replaced, java.nio.charset.StandardCharsets.UTF_8), "the backup gets the replaced bytes");
+                    Files.writeString(path, edited);
+                }));
+        assertEquals(409, rejected.status());
+        assertEquals(edited, Files.readString(path));
+        try (var files = Files.list(temp)) {
+            assertEquals(List.of(path), files.toList(), "no staging leftovers");
         }
     }
 
