@@ -435,6 +435,9 @@ final class AutomationValidator {
         if (present(presentation, "noReport")
                 && (!presentation.get("noReport").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE) || !"action".equals(triggerType)))
             throw reject(path + "/presentation/noReport", "presentation", "noReport must be true and only applies to action rules");
+        if (present(presentation, "explicitReport")
+                && (!presentation.get("explicitReport").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE) || !"action".equals(triggerType)))
+            throw reject(path + "/presentation/explicitReport", "presentation", "explicitReport must be true and only applies to action rules");
         if (present(presentation, "confirm") && !userInvoked(trigger))
             throw reject(path + "/presentation/confirm", "presentation", "Confirmation text only applies to user-invoked rules");
         boolean option = false;
@@ -1020,8 +1023,10 @@ final class AutomationValidator {
                     JsonNode values = step.has("values") ? step.get("values") : MAPPER.createObjectNode();
                     for (String key : Js.keys(values)) {
                         ValueType valueType = value(values.get(key), Js.pointer(at + "/values", key), context, null);
-                        if (!(valueType instanceof Scalar scalar) || !List.of("number", "string", "boolean").contains(scalar.name()))
-                            throw reject(Js.pointer(at + "/values", key), "type", "Report substitutions must be scalar values");
+                        // A bounded array of scalars is listed as its items joined by ", " (task F2: the faces of a roll).
+                        ValueType item = valueType instanceof ValueType.ArrayType array ? array.element() : valueType;
+                        if (!(item instanceof Scalar scalar) || !List.of("number", "string", "boolean").contains(scalar.name()))
+                            throw reject(Js.pointer(at + "/values", key), "type", "Report substitutions must be scalar values or arrays of scalar values");
                     }
                     for (String name : TextTemplates.placeholders(text(step, "text")))
                         if (!values.has(name)) throw reject(at + "/text", "text", "Missing report value \"{" + name + "}\"");

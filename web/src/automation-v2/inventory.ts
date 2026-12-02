@@ -44,6 +44,8 @@ const d2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'D' });
 /** Marks a converting field delivered by backlog task G2 (posted-roll changes, subtask G2a). */
 const g2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'G2' });
 const n2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'N' });
+/** Marks a converting field delivered by backlog task F (Brawler stances and Focus, subtask F2). */
+const f2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'F' });
 const kid = (m: FieldMapping, type: string, shape: Shape = 'object', path?: string, ignore?: readonly string[]): FieldMapping => {
   const ref: ChildRef = { type, shape, ...(path ? { path } : {}), ...(ignore ? { ignore } : {}) };
   return m.child ? { ...m, more: [...(m.more ?? []), ref] } : { ...m, child: ref };
@@ -53,7 +55,6 @@ const DAMAGE_BEFORE = 'trigger:event + event:damage.before + step:adjustDamage';
 const DEATH = 'core:death-resolution';
 const WILDSHAPE = 'handler:wildshape-transformation';
 const COMPANION = 'handler:companion-lifecycle';
-const STANCE = 'handler:stance-focus';
 const LINKED = 'handler:linked-grant';
 const HOST_ROLL = 'handler:host-roll-modifier';
 const PARTY = 'handler:party-grant';
@@ -142,7 +143,8 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'EffectDef.beastform': h(false, WILDSHAPE, 'J'),
   'EffectDef.features': kid(p(false, 'effect.automation', 'I', 'Druid Channel grants features through an effect; that migration family is owned by I.'), 'Automation', 'object', '[].automation'),
   'EffectDef.weapon': kid(h(false, WILDSHAPE, 'J', 'Replacement weapon (beastform attack).'), 'Automation', 'object', 'automation'),
-  'EffectDef.stance': h(false, 'step:setMode + ' + STANCE, 'F', 'Marks a Brawler stance effect; setMode owns the mode, the handler owns Focus.'),
+  'EffectDef.stance': f2(p(true, 'step:setMode + effect.ends', 'F', `v1 marks the effect of every stance it shifts into (never authored; an authored stance flag rejects). A stance is the source's stance mode: setMode ends the previous stance's effect, and the effect ends on Severe damage (damage.after, severity >= 3) and when the last Hit Point is marked (hp.marked), as v1 drops it; those end conditions run with the effect lifecycle of G3. v1 also drops a stance the character no longer knows or whose tier is above theirs (syncDerived); v2 keeps such a mode until it ends.`)),
+  'EffectDef.damageTypeChoice': f2(p(true, 'effect.automation + step:damageRules', 'F', `While the effect is active, successful attacks may deal physical or magic damage (the Otherworldly stance; v1 used to find that stance by name). Becomes damageRules typeChoice.`)),
   'EffectDef.mitigation': kid(p(false, DAMAGE_BEFORE, 'L'), 'MitigationOption', 'array'),
   'EffectDef.damage': p(true, 'effect.automation + step:damageRules', 'A2'),
   'EffectDef.name': p(true, 'effect.name', 'A2'),
@@ -244,8 +246,8 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.aura': p(false, 'step:applyEffect + step:selectTargets', 'I', 'Druid Aura.'),
   'ActionDef.report': p(true, 'step:report', 'A2'),
   'ActionDef.weaponRange': p(true, 'rule.condition + expr:event + expr:lower', 'A2', 'Only roll options and triggers read it, case-insensitively against event.roll.weaponRange (companion weapons count); plain actions reject it as inert.'),
-  'ActionDef.shiftStance': h(false, 'step:setMode + ' + STANCE, 'F'),
-  'ActionDef.refocus': h(false, 'step:setMode + ' + STANCE, 'F'),
+  'ActionDef.shiftStance': f2(p(true, 'step:choose + step:branch + step:setMode + step:report', 'F', `After the gates, costs and uses: a require ("Choose a known stance from your tier or below."), a choice of the known stances of the character's tier or below (state.knownStances, actor.tier), a Damage bonus trait choice for a chooseTrait stance, and setMode stance with the stance's effect until the end of the scene. The report is v1's "Shifted into <stance>[ (<trait>)]" under the source's name (presentation.explicitReport). v1 picks stance and trait in one dialog that shows the stance text; v2 asks in two choices with the stance names. v1 titles every shift "Stance Fighter"; v2 titles it with the source name, which is the same for the shipped feature. The dialog's section that saves missing stance choices of an existing character is not converted (character creation and level-ups fill state.knownStances).`)),
+  'ActionDef.refocus': f2(p(true, 'step:roll + step:forEach + step:change + step:report', 'F', `After the gates, costs and uses: roll a d6 per point of Instinct (none at 0 or lower), set the focus pool to the highest face (0 without dice) and report v1's "Refocused: [faces]; N Focus" or "Focus cleared to 0 (Instinct is 0 or lower; no dice rolled)" under "Refocus" (presentation.explicitReport; report values list a roll's faces).`)),
   'ActionDef.requiresFeature': d2(p(true, 'rule.condition + expr:hasFeature', 'A2', `v1 hides a sheet action (when the sheet's own feature list lacks it: \`hasSheetFeature\`) and a roll option (\`hasFeature\`) without the feature; on a roll trigger only actionBlocker checks it, so it is disabled with "Required feature is not available". Where v1 only checks this in actionBlocker the row is shown disabled with its message, so the converter emits a leading \`require\` step (in actionBlocker order, before uses and costs); where v1 filters the row out it stays a rule condition and the row is hidden. Delivered by D2-a.`)),
   'ActionDef.excludesFeature': d2(p(true, 'rule.condition + expr:hasFeature', 'A2', `Sheet action and roll trigger: disabled with "This option has been replaced by another feature". Roll option: v1 filters the row out, so it stays a condition. Where v1 only checks this in actionBlocker the row is shown disabled with its message, so the converter emits a leading \`require\` step (in actionBlocker order, before uses and costs); where v1 filters the row out it stays a rule condition and the row is hidden. Delivered by D2-a.`)),
   'ActionDef.deathMove': c(false, DEATH, 'L2', 'Chooses a death move (risk or avoid); resolution stays code-owned.'),
@@ -432,7 +434,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'Automation.beastformFree': h(false, WILDSHAPE, 'J'),
   'Automation.channelBenefit': kid(p(false, 'step:applyEffect', 'I', 'Druid Channel element benefit.'), 'EffectDef', 'object', 'effect'),
   'Automation.unarmedWeapon': p(false, 'step:weaponProfile', 'F', 'Brawler unarmed weapon row.'),
-  'Automation.stances': kid(h(false, 'step:setMode + ' + STANCE, 'F'), 'EffectDef', 'object', '[].effect'),
+  'Automation.stances': f2(kid(p(true, 'step:state + step:setMode', 'F', `Declares the known stances as state.knownStances (string array, seeded from the legacy knownStances list); the stances themselves are the choices and setMode effects of the source's shiftStance actions. A shiftStance action of a source without stances rejects (v1-reference).`), 'EffectDef', 'object', '[].effect')),
   'Automation.criticalMelee': p(false, 'trigger:roll + step:change + step:modify', 'F', 'Brawler critical melee Hope, Stress and Proficiency.'),
   'Automation.grantsFeatures': h(false, PARTY, 'K'),
   'Automation.groupGrantedFeatures': h(false, PARTY, 'K'),

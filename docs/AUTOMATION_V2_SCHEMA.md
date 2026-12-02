@@ -167,7 +167,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `call` / `handler` | Invoke the validated template/signature above. `as` is invalid when no output is declared. |
 | `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` | Apply/remove typed effects subject to core ownership/protection. An effect is `{key, name, kind, duration, stacking, text?, bindings?, ends?, automation?}`. Each end condition has a lifecycle `event`, optional boolean `when`, optional `count` and optional `actor: "holder"|"source"`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. |
 | `createEntity`, `selectEntities`, `updateEntity`, `removeEntity`, `setMode`, `clearMode` | Describe bounded source-owned entities and mutually exclusive named modes; entity stats are declared and validated per source. They persist in the source's `entities`/`modes` (see [Persisted automation state](#persisted-automation-state)); these shapes do not introduce UI. |
-| `report {text, values?}` | Format explicit scalar substitutions using the existing brace escaping. Missing substitutions fail; report text never executes mechanics. |
+| `report {text, values?}` | Format explicit scalar substitutions using the existing brace escaping. A value may also be a bounded array of scalars, which is listed as its items joined by ", " (task F2; for example the faces of a roll collected with `forEach`). Missing substitutions fail; report text never executes mechanics. |
 
 `resource` references are `{track: "hp"|"stress"|"hope"|"armor"|"scars"|"permanentHp"}`, `{resource: "<local ID>"}` (a declared resource or a pool binding),
 or an expression returning a typed resource handle. Actor targets are expressions returning actor handles.
@@ -1119,7 +1119,7 @@ face is used only when it is a whole number in range. An inline choice has uncon
 options, exactly one selection, an optional literal/expression default, optional numeric option details
 and an optional accessible label. Controls appear beside the checkbox and bind before preview/staging,
 without another dialog. Other inline placements are rejected. Honors include
-`presentation.hidden` (including hidden automatic rules), `presentation.confirm`, `presentation.noReport` (true on an action: no "ACTION USED" report is logged when it completes, as v1 does for a resource-roll dialog),
+`presentation.hidden` (including hidden automatic rules), `presentation.confirm`, `presentation.noReport` (true on an action: no "ACTION USED" report is logged when it completes, as v1 does for a resource-roll dialog), `presentation.explicitReport` (true on an action, task F2: its report lists the leading cost line and its own `report` step lines only, not the lines generated for its other state changes),
 `presentation.cardOnly`, `presentation.hideProseControls`, `presentation.resourceLayout: "card"` (resources stay in the
 header and on the compact source card but leave the action row), `presentation.effectCounters` (read-only
 "value / dMax" or "Inactive" of the first active effect with that name, from its number state `counter` and the state
@@ -1140,8 +1140,15 @@ every other member of its group, computed by the runtime's own capacity rule (`r
 pool's group is the character's pools and v1 resources of that group, each key once; a local resource's is its own
 source's local resources; the input's `max` shows that room, `ResourceView.room`), and commits it with no report; without a callback, and on
 read-only sheets, the inputs stay read-only. Rest/downtime
-actions, v2 modes/entities and their display/reporting, item-use reports, and `adjustDamage` are not
-implemented in the sheet.
+actions, v2 entities and their display/reporting, and `adjustDamage` are not implemented in the sheet.
+
+**Modes (task F2).** The source row shows each mode group with an active mode as a read-only field: the group ID as its
+label (`elemental_form` reads "Elemental form") and the name of the effect the group's `setMode` step applies for that
+mode (else the mode ID); a group without an active mode shows nothing (`SourceView.modes`, `modeField`). An action
+report names a mode change instead of the effect it applied or removed for it: `entered <mode effect name>` for a
+`setMode`, `left <mode effect name>` for the previous mode's effect that `setMode` or `clearMode` ended (named by the
+source's `setMode` definitions when an earlier run applied it). Item use (`consumeItem`) adds no report line, as v1
+logs none when an action uses up a consumable.
 
 **Commit boundary and folded operations.** `SheetViewOptions.onV2Commit` receives the actual
 `V2CommitRequest { actor, sources, label, runs[] }`. Each run carries `source`, `rule`, `label`,
@@ -1232,8 +1239,8 @@ no triggers. The schema fields and their producer tests are in `roll-event.ts` a
 **Remaining gaps and backlog owners.** F1 delivered the atomic D1/G1 multi-run commit integration (including
 requested-roll batch safety), manual resource adjustment, chat display of G1 `automationRolls`, and party
 inputs for `selectTargets`. Party members known by identity only are not offered yet: acting on them needs
-host-linked actor data, which K owns. F owns mode display and
-item-use/mode-change reports; J owns entity display and entity-change reports. G2a added host-applied posted-roll
+host-linked actor data, which K owns. F2 delivered mode display and item-use/mode-change reports (see Modes above);
+J owns entity display and entity-change reports. G2a added host-applied posted-roll
 changes and decided the `RollDetail` kept/dropped semantics; G2b added host per-roll claims, the scope check and ally/any
 audiences; G2 must assess `RemoteCompatibility.VERSION` for any further protocol change. L owns rest/downtime actions and `adjustDamage`.
 M owns a public expression-evaluation API to replace the current trial-run probe. D2/G2 retain their
@@ -1417,6 +1424,22 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
   replaces the previous dice, even when there is no base `dice`. Sheet-condition dice replacement
   precedes its die-size override; a die-size-only condition does not create missing dice. Conditional
   counts and die sizes use generic sheet/feature conditions, not feature-specific runtime logic.
+- Martial stances (task F2). `Automation.stances` declares the source's `state.knownStances` (a string array, seeded from
+  the sheet's legacy `knownStances`). A `shiftStance` action of the same source becomes, after its gates, costs and
+  uses, a `require` ("Choose a known stance from your tier or below."), a `choose` of the stances whose name is known and
+  whose tier is at most `actor.tier`, for a `chooseTrait` stance a second `choose` of the Damage bonus trait, and a
+  `setMode` of group `stance` (mode ID = the stance name, which must be a local ID and equal its effect's name) whose
+  effect is the stance effect until the end of the scene, plus the chosen trait's `roll: "damage"` `traitValue` modifier.
+  The mode effect ends on `damage.after` with `event.damage.severity >= 3` and on `hp.marked` with all HP marked, the two
+  v1 drop rules; executing effect end conditions belongs to G3's effect lifecycle. The report is `Shifted into
+  <stance>[ (<trait>)]` under the source's name (`texts.reportTitle: "{source}"`; v1 always wrote "Stance Fighter",
+  the shipped feature's name) with `presentation.explicitReport`. A `refocus` action becomes a roll of
+  `max(0, Instinct)` d6, `change set` of the `focus` pool to the highest face (0 without dice) and v1's report line under
+  "Refocus". Both actions reject any other action field beside them; a `shiftStance` action of a source without stances
+  rejects (`v1-reference`). Differences from v1: the stance and trait are two choices (v1 shows one dialog with the
+  stance text), the v1 dialog's section that saves missing stance choices of an existing character has no v2 form, and v1
+  also drops a stance that is no longer known or above the character's tier, which v2 keeps until it ends. An effect's
+  `damageTypeChoice` (the Otherworldly stance, formerly found by name) becomes `damageRules {typeChoice: true}`.
 
 Unsupported fields/combinations fail at their original field path, including unimplemented
 preparation/consumption workflows,

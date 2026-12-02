@@ -3129,7 +3129,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   const damageType = el('select', { ariaLabel: 'Otherworldly damage type' },
     el('option', { value: 'physical' }, 'Physical damage'), el('option', { value: 'magic' }, 'Magic damage'));
   damageType.value = weapon?.damageType === 'magic' ? 'magic' : 'physical';
-  const otherworldly = !!weapon && (c.effects.some(e => e.stance && e.name === 'Otherworldly') || !!weapon.automation?.damageTypeChoice);
+  const otherworldly = !!weapon && (c.effects.some(e => e.damageTypeChoice) || !!weapon.automation?.damageTypeChoice);
   const damageText = (b: RollBonus) => {
     const base = damageContributions(c, weapon!, b, proficiencyExtra(), v2Pools())
       .map(part => part.expression.replace(/^0\+|^\+/, '')).filter(expression => expression !== '0')

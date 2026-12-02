@@ -91,6 +91,11 @@ export interface RulePresentation {
   optionOwnUses?: boolean;
   /** A sheet action logs no "ACTION USED" report for a completed run (v1 logs none for the resource-roll dialog). */
   noReport?: boolean;
+  /**
+   * A sheet action's report lists its leading cost line and the lines of its own `report` steps only, not the lines generated
+   * for its other state changes (task F2: v1 actions that wrote their own report wording, such as a stance shift).
+   */
+  explicitReport?: boolean;
 }
 
 export interface Rule {

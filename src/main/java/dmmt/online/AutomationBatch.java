@@ -361,11 +361,8 @@ final class AutomationBatch {
                                 Set.of("replaced", "removed", "mode changed", "holder removed"), actorId);
                         ArrayNode effects = array(target, "effects");
                         int index = findEffect(effects, id);
-                        // A v1 effect has no key; the runtime reads its name as the key (dispatch.ts actorSnapshot).
-                        JsonNode saved = index < 0 ? MAPPER.missingNode() : effects.get(index);
-                        String savedKey = saved.path("key").isTextual() && !saved.path("key").asText().isEmpty()
-                                ? saved.path("key").asText() : saved.path("name").asText();
-                        if (index < 0 || !key.equals(savedKey))
+                        // A v1 effect has no key: the browser runtime reads it by its name (dispatch.ts), so the host does too.
+                        if (index < 0 || !key.equals(effectKey(effects.get(index))))
                             reject(409, "The effect changed while this workflow was running. Reopen the action and try again.", actorId);
                         JsonNode effect = effects.get(index);
                         if (effect.path("dmManaged").asBoolean(false))
@@ -1217,6 +1214,12 @@ final class AutomationBatch {
         return label.isBlank() ? "" : label + ": " + roll.path("total").asText();
     }
 
+    /** An effect's key, or the name of a v1 effect, which has none (as the browser runtime reads it). */
+    private static String effectKey(JsonNode effect) {
+        String key = effect.path("key").asText("");
+        return key.isEmpty() ? effect.path("name").asText("") : key;
+    }
+
     private static void validateEffect(JsonNode effect, String actorId) {
         closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "text", "ends", "automation"),
                 Set.of("key", "name", "kind", "duration", "stacking"));
@@ -1282,7 +1285,7 @@ final class AutomationBatch {
         String stacking = added.path("stacking").asText();
         if (stacking.equals("stack")) return;
         for (JsonNode existing : effects) {
-            boolean sameKey = added.path("key").asText().equals(existing.path("key").asText());
+            boolean sameKey = added.path("key").asText().equals(effectKey(existing));
             boolean sameSource = added.path("sourceKey").asText().equals(existing.path("sourceKey").asText());
             if (sameKey && (stacking.equals("replaceKey") || stacking.equals("replaceSource") && sameSource)) {
                 if (existing.path("dmManaged").asBoolean(false))
