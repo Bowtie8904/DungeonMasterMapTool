@@ -933,7 +933,8 @@ final class AutomationBatch {
         boolean pool = false;
         if (ref.has("track")) {
             closed(ref, Set.of("actor", "track"), Set.of("actor", "track"));
-            target = oneOf(ref.path("track"), "track", Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold"), actorId);
+            target = oneOf(ref.path("track"), "track", Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold",
+                    "companionStress"), actorId);
             track = true;
         } else if (ref.has("pool")) {
             // A shared pool (task N1): the character-level value in the sheet's resources map, keyed by pool ID or by
@@ -970,6 +971,13 @@ final class AutomationBatch {
             if (type.equals("spend")) reject(400, "Scars and permanently marked HP cannot pay a cost.", actorId);
             if (target.equals("permanentHp") && !"mark".equals(op.path("operation").asText()))
                 reject(400, "Permanently marked HP can only be marked.", actorId);
+        } else if (track && target.equals("companionStress")) {
+            // Task J2: the companion's Stress (the sheet's companion.stress), while a source declares a companion and it exists.
+            JsonNode stress = sheet.path("companion").path("stress");
+            if (dmmt.online.automation.CompanionDeclarations.rules(sheet) == null || !stress.isObject())
+                reject(400, "This character has no companion.", actorId);
+            current = finiteNumber(stress.path("on"), "companion Stress value", actorId);
+            maximum = finiteNumber(stress.path("slots"), "companion Stress maximum", actorId);
         } else if (track && target.equals("gold")) {
             // Gold (task N2): the character's coins, an amount without a maximum (absent or null is 0).
             JsonNode value = sheet.path("gold");
@@ -1056,6 +1064,11 @@ final class AutomationBatch {
                 sheet.put("gold", (long) next);
             } else if (target.equals("scars")) {
                 sheet.put("scars", (int) next);
+            } else if (target.equals("companionStress")) {
+                // As v1's syncCompanion: a companion whose last Stress slot is marked becomes unavailable until the next long rest.
+                ObjectNode companion = (ObjectNode) sheet.get("companion");
+                ((ObjectNode) companion.get("stress")).put("on", (int) next);
+                if (next >= companion.path("stress").path("slots").asDouble()) companion.put("unavailable", true);
             } else if (target.equals("permanentHp")) {
                 // Permanently marking HP also marks that many HP, never beyond the HP slots.
                 sheet.put("permanentHp", (int) next);

@@ -177,7 +177,8 @@ public final class HostEvaluator {
     }
 
     /** Core track names ({@code TRACKS} in schema.ts). */
-    private static final java.util.Set<String> TRACKS = java.util.Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold");
+    private static final java.util.Set<String> TRACKS = java.util.Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold",
+            "companionStress");
 
     private record Evaluation(HostEnv env) {
         private static EvaluationException fail(String code, String message, Node at) {
@@ -404,6 +405,14 @@ public final class HostEvaluator {
                 case "hasEffectTag" -> {
                     arity(node, 1, 1);
                     return queries.hasEffectTag(string(args.get(0)));
+                }
+                case "companionAvailable" -> {
+                    arity(node, 0, 0);
+                    return queries.companionAvailable();
+                }
+                case "companionTraining" -> {
+                    arity(node, 1, 1);
+                    return queries.companionTraining(string(args.get(0)));
                 }
                 case "cardCount" -> {
                     arity(node, 1, 1);

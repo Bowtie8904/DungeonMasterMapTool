@@ -1117,7 +1117,8 @@ class Execution {
       // Gold (task N2) holds coins and has no maximum.
       if (target.track === 'gold') return { current: this.at(frame, path, () => optionalGold(actor)).current, marks: false };
       const name = target.track;
-      const track = name === 'scars' || name === 'permanentHp'
+      // Task J2: the companion's Stress exists only while the character has a companion.
+      const track = name === 'scars' || name === 'permanentHp' || name === 'companionStress'
         ? this.at(frame, path, () => optionalTrack(actor, name)) : actor.tracks[name];
       return { current: track.marked, max: track.max, marks: true };
     }
@@ -1149,7 +1150,8 @@ class Execution {
         const permanent = optionalTrack(actor, 'permanentHp');
         tracks.hp.marked = Math.min(tracks.hp.max, tracks.hp.marked + Math.max(0, value - permanent.marked));
         permanent.marked = value;
-      } else tracks[target.track].marked = value;
+      } else if (target.track === 'companionStress') optionalTrack(actor, 'companionStress').marked = value;
+      else tracks[target.track].marked = value;
     } else if ('pool' in target) (this.staged.pools ??= {})[target.pool] = value;
     else this.writeSlot(source!, frame, path, 'resources', target.resource, value);
   }

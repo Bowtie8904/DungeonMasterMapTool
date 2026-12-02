@@ -7,7 +7,7 @@ import {
 } from './engine';
 import { formatDamageReport } from './damage-summary';
 import { syncDeathState } from './death';
-import { companionAvailable, hasCompanionTraining, markCompanionDamage, resolveBonded } from './companion';
+import { armoredTraining, companionAvailable, hasCompanionTraining, markCompanionDamage, resolveBonded } from './companion';
 import { vengeanceReport } from './warlock';
 import { activeCardSources, activeCards } from './copycat';
 import { endEffects } from '../automation-v2/lifecycle';
@@ -615,8 +615,10 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
       notes.push(`${m.source}: cleared ${cleared} Stress.`);
     }
     if (m.option.patronDice === 'vengeance') notes.push(vengeanceReport(c, r.hp, roll));
+    // Task J2: a v2 option names the trained Armored option and its own source instead of v1's fixed names.
     if (m.option.companionIntercept) notes.push(m.option.companionArmored
-      ? 'Armored: marked one owner Armor Slot instead of companion Stress for Loyal Friend.'
+      ? m.v2 ? `${armoredTraining(c) ?? 'Armored'}: marked one owner Armor Slot instead of companion Stress for ${m.source}.`
+        : 'Armored: marked one owner Armor Slot instead of companion Stress for Loyal Friend.'
       : markCompanionDamage(c));
     if (m.option.reflectHp) notes.push(`Eye for an Eye: the adversary within Melee range marks ${r.hp} HP.`);
     if (m.option.recoveryChoice) {

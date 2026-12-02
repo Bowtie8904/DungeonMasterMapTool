@@ -99,6 +99,13 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent):
     seen.add(what);
   };
   rule.steps.forEach((step, index) => {
+    // Task J2: the companion takes the hit (v1 `companionIntercept`, `companionArmored`); its blockers are the rule's requires.
+    if (step.type === 'companionIntercept') {
+      once('companionIntercept');
+      option.companionIntercept = true;
+      if (step.armored) option.companionArmored = true;
+      return;
+    }
     const unreadable = consequenceProblem(step);
     if (unreadable) throw new Error(`${option.label}: ${unreadable}`);
     if (step.type === 'damageDice') {
@@ -153,7 +160,7 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent):
 }
 
 /** The step types the damage resolution reads (L1's declarations and L2a's dice), before the consequences below. */
-const DECLARATIONS = new Set<Step['type']>(['use', 'require', 'spend', 'damageGate', 'adjustDamage', 'damageDice']);
+const DECLARATIONS = new Set<Step['type']>(['use', 'require', 'spend', 'damageGate', 'adjustDamage', 'damageDice', 'companionIntercept']);
 
 /**
  * Task L2a: why the damage resolution cannot read a step of a `damage.before` rule, or undefined. Besides the declarations, it

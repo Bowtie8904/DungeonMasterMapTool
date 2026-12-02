@@ -2082,6 +2082,8 @@ class OnlineSessionServerTest {
             // Task H1: a v1-format Deathrun source keeps v1's host run until task M retires v1.
             "boneValorDeathrunCommitsFirstDiceThenReusesAndRejectsStaleCounters", "deathrunWithBrawlersStrikeRemovesDiceFromEitherOriginalPool",
             "banishHostRollMatchesTheSharedParityFixture",
+            // Task J2 rewrote the Beastbound entries as v2; the v1 host feature reaction stays for v1 sources until task M.
+            "companionHopeCommandOffersOnePersistedAdvantageReactionAndRejectsUnavailableCompanions",
             // Task K2 rewrote the Blood Hunter entry as v2 (the Warlock tests are listed above).
             "grimPsychometryRequiresSuccessfulFeatureRollAndChargesStressOnce",
             "banishRollStoresHighestDieAndRejectsInactiveCardAndNonpositiveTrait",
@@ -8259,6 +8261,40 @@ class OnlineSessionServerTest {
                     assertEquals(400, featureHttp(cookie, request).statusCode());
                 }
             }
+        } finally { ws.abort(); }
+    }
+
+    /**
+     * Task J2: the live v2 path of Beastbound's "Build on companion success" (the catalog entry is v2 since J2). The batch the
+     * browser runtime builds for the after-roll rule (pinned by j2-companion-parity.test.ts) commits through the batch endpoint on
+     * a posted companion command roll, persists the advantage effect, and a second claim of the same roll is refused.
+     */
+    @Test
+    void liveV2BuildOnCompanionSuccessPersistsTheAdvantageOnceForAPostedCompanionRoll() throws Exception {
+        JsonNode fixture = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/j2-companion-trigger.json").toFile());
+        campaign.getActors().add(Campaign.Actor.builder().id("beast-actor").name("Ranger").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "beast-actor", fixture.path("start").toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            ws.sendText("""
+                    {"type":"roll","kind":"duality","expression":"2d12","source":"companion,spellcast,action","actorId":"beast-actor"}
+                    """, true).join();
+            ObjectNode roll = (ObjectNode) inbox.next("roll");
+            roll.putArray("rolls").add(9).add(3);
+            roll.put("total", 12);
+            store.replaceHistoryEntry(campaign.getId(), roll.path("id").asLong(), roll.path("ts").asLong(), roll);
+            ObjectNode request = (ObjectNode) MAPPER.readTree(fixture.path("request").toString().replace("ACTOR", "beast-actor"));
+            ((ObjectNode) request.path("roll")).put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            var committed = automationBatchHttp(cookie, request);
+            assertEquals(200, committed.statusCode(), committed.body());
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "beast-actor"));
+            assertEquals(1, saved.path("effects").size());
+            assertEquals("Build on companion success", saved.path("effects").path(0).path("name").asText());
+            var repeated = automationBatchHttp(cookie, request);
+            assertEquals(409, repeated.statusCode(), repeated.body());
+            assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "beast-actor")).path("effects").size());
         } finally { ws.abort(); }
     }
 

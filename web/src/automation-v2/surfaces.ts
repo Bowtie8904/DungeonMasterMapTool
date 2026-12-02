@@ -119,9 +119,9 @@ const PROBE_RESULT = '__v2UiProbe';
 const STOPS = new Set<Step['type']>(['choose', 'requestAmount', 'selectTargets', 'selectEntities', 'requestRoll',
   'branch', 'forEach', 'call', 'handler', 'repostRoll', 'summonEntities', 'borrowCard']);
 const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', scars: 'Scar',
-  permanentHp: 'permanent HP', gold: 'gold coins' };
+  permanentHp: 'permanent HP', gold: 'gold coins', companionStress: 'companion Stress' };
 const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slots', hp: 'HP', scars: 'Scars',
-  permanentHp: 'permanent HP', gold: 'gold coins' };
+  permanentHp: 'permanent HP', gold: 'gold coins', companionStress: 'companion Stress' };
 /**
  * Roll-pipeline operations the roll owner folds into the roll itself, and the report-only record of a summon (task J0: which
  * entities the pool change before it added). A commit run lists them in `folded` and never in `result.operations`, so a commit

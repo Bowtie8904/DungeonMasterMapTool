@@ -11,6 +11,7 @@ import { syncBackgroundDetails } from './background';
 import { syncAutomationState } from './automation-state';
 import { automationKind } from '../automation-v2/catalog';
 import { convertStoredCopies } from './stored-copies';
+import { companionDeclaration } from './companion';
 
 /** Refresh copied rule metadata without rebuilding a character or resetting spent resources/advancements. */
 export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFile[]): void {
@@ -118,7 +119,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
       }
       const witchChart = ['Commune', 'Lunar Phases'].includes(feature.name)
         && candidates.some(e => (e.id === 'witch' || e.parent === 'Witch') && e.features?.includes(feature));
-      if (feature.automation?.stances || feature.automation?.grantsFeatures || feature.automation?.companion || witchChart) f.text = feature.text;
+      if (feature.automation?.stances || feature.automation?.grantsFeatures || companionDeclaration(feature.automation) || witchChart) f.text = feature.text;
       for (const name of feature.automation?.grantsFeatures ?? []) {
         const granted = candidates.flatMap(e => e.features ?? []).find(item => item.name === name);
         if (!granted) continue;

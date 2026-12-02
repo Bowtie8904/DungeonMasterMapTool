@@ -16,7 +16,7 @@ import java.util.function.Supplier;
 public record HostActor(String id, String name, double level, double tier, boolean hasSpellcast, double baseProficiency, double baseSpellcast,
                         Map<String, Double> baseTraits, Stats stats, Track hp, Track stress, Track armor,
                         double hopeCurrent, double hopeMax, Supplier<Track> scars, Supplier<Track> permanentHp,
-                        Supplier<Double> gold) {
+                        Supplier<Double> gold, Supplier<Track> companionStress) {
     /** Trait names in schema order. */
     public static final List<String> TRAITS = List.of("Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge");
 
@@ -68,6 +68,8 @@ public record HostActor(String id, String name, double level, double tier, boole
         tracks.put("permanentHp", () -> marked(permanentHp.get()));
         // The character's coins (task N2): an amount without a maximum.
         tracks.put("gold", () -> HostValues.record(Map.of("current", gold.get())));
+        // Task J2: the companion's Stress, only while a source declares a companion and the companion exists.
+        tracks.put("companionStress", () -> marked(companionStress.get()));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", id);
         out.put("name", name);
@@ -122,7 +124,19 @@ public record HostActor(String id, String name, double level, double tier, boole
                 () -> new Track(count(sheet, "scars", id), hopeTotal(sheet)),
                 () -> new Track(count(sheet, "permanentHp", id), number(sheet.path("hp"), "hp.slots", "slots")),
                 // Gold (task N2): an absent or null saved amount is 0, as the sheet code reads it.
-                () -> count(sheet, "gold", id));
+                () -> count(sheet, "gold", id),
+                () -> companionStress(sheet, id));
+    }
+
+    /**
+     * Task J2 (dispatch.ts {@code companionStress}): the companion's marked Stress and Stress slots while a source declares a
+     * companion and the companion exists; otherwise reading the track fails as an absent optional track.
+     */
+    public static Track companionStress(JsonNode sheet, String id) {
+        JsonNode stress = sheet.path("companion").get("stress");
+        if (CompanionDeclarations.rules(sheet) == null || !Js.truthy(sheet.get("companion")) || !Js.truthy(stress))
+            throw new EvaluationException("reference", "The companionStress track of actor \"" + id + "\" is not available");
+        return new Track(number(stress, "companion.stress.on", "on"), number(stress, "companion.stress.slots", "slots"));
     }
 
     /** {@code tierOf} in data.ts. */

@@ -10,10 +10,12 @@ export type Trait = typeof TRAITS[number];
  * Core character tracks. `scars` (crossed-out Hope slots, at most the Hope total) and `permanentHp` (permanently marked
  * HP, at most the HP slots) are ownerless character pools modelled as core tracks (task N1); they stay first-class sheet
  * fields. `gold` (the character's coins; task N2) is an ownerless core pool like Hope, but without a maximum. See
- * "Shared and cross-source pools" in docs/AUTOMATION_V2_SCHEMA.md.
+ * "Shared and cross-source pools" in docs/AUTOMATION_V2_SCHEMA.md. `companionStress` (task J2) is the Stress track of the
+ * character's companion (the sheet's `companion.stress`), present while an active source declares a companion and the
+ * companion exists; see "Companion lifecycle (J2)" in docs/AUTOMATION_V2_SCHEMA.md.
  */
-export type Track = 'hp' | 'stress' | 'hope' | 'armor' | 'scars' | 'permanentHp' | 'gold';
-export const TRACKS = ['hp', 'stress', 'hope', 'armor', 'scars', 'permanentHp', 'gold'] as const;
+export type Track = 'hp' | 'stress' | 'hope' | 'armor' | 'scars' | 'permanentHp' | 'gold' | 'companionStress';
+export const TRACKS = ['hp', 'stress', 'hope', 'armor', 'scars', 'permanentHp', 'gold', 'companionStress'] as const;
 /** Tracks that hold an amount (`current`) rather than marks: they are gained, cleared or set, never marked. */
 export const CURRENT_TRACKS: readonly Track[] = ['hope', 'gold'];
 /** Tracks that can never pay a cost (`spend`). */
@@ -247,6 +249,18 @@ export const DEATH_MOVE_KINDS = ['hopeBonus', 'hopeSpend', 'mask', 'undying', 's
 export const ROLL_TRAITS = [...TRAITS, 'highest', 'spellcast', 'beastform'] as const;
 export type StateType = 'number' | 'boolean' | 'string' | { enum: string[] } | { array: 'number' | 'boolean' | 'string'; maxItems: number };
 export type TableOutcome = { min: number; max?: number; text: string; steps?: Step[] };
+/**
+ * Task J2: a companion training option. `choose` asks for a companion Experience (+1) or an attack step (damage die or range);
+ * `stat` with `value` raises companion Stress slots or Evasion when trained, or (`hope`) gives the owner `value` extra Hope
+ * slots while trained; `armored` lets an owner Armor Slot replace companion Stress; `rescue` is the last-HP rescue (roll a d6
+ * per unmarked companion Stress slot, any 6 clears the last HP). `automation` is the option's own v2 source, active while
+ * trained (source kind `training`).
+ */
+export interface CompanionOptionDef {
+  id: string; name: string; text: string; max: number;
+  choose?: 'experience' | 'attack'; stat?: 'hope' | 'stress' | 'evasion'; value?: number;
+  armored?: true; rescue?: true; automation?: Automation;
+}
 
 export type Step =
   | { type: 'resource'; id: string; label: string; initial: NumberValue; max?: NumberValue;
@@ -271,6 +285,20 @@ export type Step =
    * unconditional passive rule. See "Entities (J0)" in the schema reference.
    */
   | { type: 'entityPool'; resource: string; name: string }
+  /**
+   * Task J2: the source gives the character a companion (the sheet's `companion` record) with these base statistics, damage
+   * die and range ladders and training options; the code-owned companion lifecycle reads it. A declaration: directly in an
+   * unconditional passive rule, at most one per source. See "Companion lifecycle (J2)" in the schema reference.
+   */
+  | { type: 'companion'; evasion: number; stress: number; maxStress: number; damage: string; range: string;
+      dice: string[]; ranges: string[]; options: CompanionOptionDef[] }
+  /** Task J2: extra companion training picks this source grants (v1 `companionTraining`). A declaration like `companion`. */
+  | { type: 'companionTraining'; count: number }
+  /**
+   * Task J2: in a `damage.before` rule, the option is the companion taking the hit: on apply the companion marks one Stress, or
+   * with `armored` the option's own cost (the owner's Armor Slot) replaces that Stress. At most one per rule.
+   */
+  | { type: 'companionIntercept'; armored?: true }
   | { type: 'state'; id: string; valueType: StateType; initial?: Value; reset?: Reset;
       /**
        * A clearable number state (task N2): it may hold no value; it reads as an optional number. initial is then optional.

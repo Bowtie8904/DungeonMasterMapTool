@@ -4,6 +4,7 @@
 
 import type { Reset, Step } from '../automation-v2/schema';
 import type { CharacterSheet } from './data';
+import { companionDeclaration } from './companion';
 
 export const AUTOMATION_STATE_VERSION = 1;
 /** Bound for every map, array and entity list in the persisted state. */
@@ -359,8 +360,10 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
     for (const row of fields.flatMap(field => rows(field)))
       push({ key: row.instanceId as string, kind, name: nameOf(row), legacyKey: `${tag}:${nameOf(row)}`, automation: row.automation });
 
-  const owner = rows('features').find(f => isRecord(f.automation) && f.automation.companion);
-  const rules = owner && isRecord(owner.automation) && isRecord(owner.automation.companion) ? owner.automation.companion : undefined;
+  // Task J2: the first feature row declaring a companion (v1 `companion` or a v2 `companion` step); its trained options' sources.
+  const owner = rows('features').find(f => isRecord(f.automation) && companionDeclaration(f.automation));
+  const declared = owner && companionDeclaration(owner.automation) as unknown;
+  const rules = isRecord(declared) ? declared : undefined;
   const trained = new Set<string>();
   for (const training of list(isRecord(sheet.companion) ? sheet.companion.training : undefined)) {
     if (!rules || !isRecord(training) || typeof training.id !== 'string' || trained.has(training.id)) continue;

@@ -123,7 +123,7 @@ function schemaSets() {
   };
 }
 
-const EXPRESSIONS = new Set(['weaponDie', 'weaponName', 'weaponRange', 'hasEffectTag',
+const EXPRESSIONS = new Set(['weaponDie', 'weaponName', 'weaponRange', 'hasEffectTag', 'companionAvailable', 'companionTraining',
   'actor', 'source', 'gm', 'resources', 'params', 'results', 'locals', 'event', 'state', 'entities', 'modes', 'character', 'equipped', 'hasCard',
   'inLoadout', 'hasFeature', 'hasEffect', 'hasPool', 'loadoutCount', 'cardCount', 'track', 'resource', 'sum', 'minOf', 'maxOf', 'anyOf', 'allOf', 'present',
   'coalesce', 'first', 'at', 'entityStat', 'min', 'max', 'floor', 'ceil', 'abs', 'clamp', 'count', 'contains', 'lower', 'optionTag',
@@ -223,8 +223,12 @@ describe('v1 inventory vocabulary', () => {
       .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I', 'H', 'J', 'L', 'Q'].includes(mapping.convertedBy!))).toBe(true);
     // Task J0 (entities and summons) and J4 (card vaulting, chosen effects) rows.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'J').map(([key]) => key).sort())
-      .toEqual(['ActionDef.channelRawPower', 'ActionDef.chooseEffects', 'ActionDef.codexSwap', 'ActionDef.copycat', 'ActionDef.summon', 'ActionDef.vaultSource',
-        'Automation.entity']);
+      .toEqual(['ActionDef.channelRawPower', 'ActionDef.chooseEffects', 'ActionDef.codexSwap', 'ActionDef.companion', 'ActionDef.copycat', 'ActionDef.requiresCompanion', 'ActionDef.summon', 'ActionDef.vaultSource', 'Automation.companion',
+        'Automation.companionTraining', 'Automation.entity', 'EffectDef.requiresCompanion',
+        // Task J2 (companion lifecycle) rows.
+        ...['automation', 'choose', 'id', 'max', 'name', 'stat', 'text', 'value'].map(key => `CompanionOption.${key}`),
+        ...['damage', 'dice', 'evasion', 'maxStress', 'options', 'range', 'ranges', 'stress'].map(key => `CompanionRules.${key}`),
+        'MitigationOption.companionArmored', 'MitigationOption.companionIntercept'].sort());
     // Task L1 (mitigation framework): the core MitigationOption fields, every MitigationWhen field, the option texts (L2b) and
     // the Automation containers (L2c), taken early so the converted options reach the catalogs. Task L2a: stored rolls and
     // effect-coupled options (every MitigationRoll field; endEffectIfNoHp, preserveEffect, preserveAfterIncomingDamage, storeRoll
@@ -271,7 +275,7 @@ describe('v1 inventory vocabulary', () => {
       && !key.startsWith('RollOption.') && !key.startsWith('RollTrigger.') && !key.startsWith('Automation.') && !key.startsWith('EffectDef.')
       // Task G3a converted the prepared-bonus modifier and the effect-bound resource; G3b2 the chat benefits; G3h the step fallback effect.
       && key !== 'Modifier.consume' && key !== 'ResourceDef.whileEffect' && !key.startsWith('ChatBenefit.')
-      && key !== 'Step.fallbackEffect' && !key.startsWith('Mitigation'))).toEqual([]);
+      && key !== 'Step.fallbackEffect' && !key.startsWith('Mitigation') && !key.startsWith('Companion'))).toEqual([]);
     expect(['RollOption.costConditions', 'RollOption.chatOnly', 'RollTrigger.chatOnly']
       .filter(key => OVERRIDES[key].convertedBy !== 'D')).toEqual([]);
     for (const key of ['RestBenefit.costConditions'])

@@ -597,11 +597,8 @@ public final class PassiveStatFold {
     }
 
     private List<JsonNode> companionFeatures() {
-        JsonNode rules = null;
-        for (JsonNode feature : sheet.path("features")) {
-            JsonNode companion = feature.path("automation").get("companion");
-            if (Js.truthy(companion)) { rules = companion; break; }
-        }
+        // Task J2: the companion rules of the first feature declaring them, v1 or v2.
+        JsonNode rules = CompanionDeclarations.rules(sheet);
         List<JsonNode> out = new ArrayList<>();
         if (rules == null) return out;
         JsonNode companion = sheet.get("companion");
@@ -808,12 +805,13 @@ public final class PassiveStatFold {
                 for (JsonNode row : instanceRows(field))
                     push.accept(new Instance(row.get("instanceId").textValue(), (String) group[1], nameOf(row), row.get("automation"), null));
         }
+        // Task J2: a v1 or v2 companion declaration (CompanionDeclarations) of the first feature row with an instance ID.
         JsonNode owner = null;
         for (JsonNode feature : instanceRows("features")) {
             JsonNode automation = feature.get("automation");
-            if (automation != null && automation.isObject() && Js.truthy(automation.get("companion"))) { owner = feature; break; }
+            if (automation != null && automation.isObject() && Js.truthy(CompanionDeclarations.of(automation))) { owner = feature; break; }
         }
-        JsonNode rules = owner == null ? null : owner.get("automation").get("companion");
+        JsonNode rules = owner == null ? null : CompanionDeclarations.of(owner.get("automation"));
         if (rules != null && !rules.isObject()) rules = null;
         Set<String> trained = new HashSet<>();
         JsonNode companion = sheet.get("companion");

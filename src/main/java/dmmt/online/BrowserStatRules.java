@@ -263,11 +263,8 @@ final class BrowserStatRules {
     private List<JsonNode> activeFeatures() {
         List<JsonNode> out = new ArrayList<>();
         sheet.path("features").forEach(out::add);
-        JsonNode rules = null;
-        for (JsonNode feature : sheet.path("features")) {
-            JsonNode companion = feature.path("automation").get("companion");
-            if (Js.truthy(companion)) { rules = companion; break; }
-        }
+        // Task J2: the companion rules of the first feature declaring them, v1 or v2.
+        JsonNode rules = dmmt.online.automation.CompanionDeclarations.rules(sheet);
         JsonNode companion = sheet.get("companion");
         if (rules != null && Js.truthy(companion))
             for (JsonNode option : rules.path("options"))

@@ -87,6 +87,14 @@ const DAMAGE_BEFORE = 'trigger:event + event:damage.before + step:adjustDamage';
 const DEATH = 'core:death-resolution';
 const WILDSHAPE = 'handler:wildshape-transformation';
 const COMPANION = 'handler:companion-lifecycle';
+/** Marks a converting field delivered by backlog task J (the companion lifecycle, subtask J2). */
+const j2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'J' });
+/**
+ * Task J2: the companion declaration the code-owned companion lifecycle (companion.ts, host CompanionDeclarations) reads; v1's
+ * CompanionRules fields keep their meaning one to one.
+ */
+const COMPANION_STEP = 'step:companion';
+const COMPANION_NOTE = 'Delivered by J2 with a declaration (no registered handler): the source\'s companion step, which companion.ts and the host\'s CompanionDeclarations read where they read v1 automation.companion (creation, level-up training, the companion weapon and page, sheet sources of trained options, stat folds).';
 const LINKED = 'handler:linked-grant';
 const HOST_ROLL = 'handler:host-roll-modifier';
 const PARTY = 'handler:party-grant';
@@ -162,7 +170,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'EffectDef.endOnDealtDamage': g3(p(true, 'effect.ends + event:damage.dealt', 'G3', 'Ends on damage.dealt, which the host produces when the holder\'s damage roll is posted; a preserving option of the effect becomes ends.unlessOption.')),
   'EffectDef.partyDowntimeGrant': h(false, PARTY, 'K'),
   'EffectDef.dicePool': p(false, 'expr:state', 'L', 'References the pool of Automation.dicePool by id; faces persist as number-array state pool-<id> on the declaring source. Reassigned from N to L2c (N2 review): each rolled die becomes an effect whose ally/any after-roll trigger spends it with endEffect (G2b) and whose mitigation reduces incoming damage with requiresEffect/endEffect (L1, L2a).'),
-  'EffectDef.requiresCompanion': h(false, COMPANION, 'J'),
+  'EffectDef.requiresCompanion': j2(p(true, 'effect.while + expr:companionAvailable', 'J', 'Delivered by J2: the effect lasts while companionAvailable() (v1 syncEffectDependencies removes it while the companion is unavailable); the host lifecycle evaluates it too.')),
   'EffectDef.counter': d2(p(true, 'step:state + effect.automation', 'D', 'Persisted as effect-owned number state counter (initial = the v1 value); the derived maximum, with its level thresholds, is the state step max and is never saved.')),
   'EffectDef.earthAuraGrant': h(false, LINKED, 'K', 'Druid Earth aura grant. Never authored in a catalog: the host (DruidEffects.synchronizeEarth) gives every saved player-owned sheet of the campaign, offline actors and the caster included, an "Elemental Aura: Earth - Strength" effect with an unchecked +1 Strength option while a druid holds both Elemental Aura: Earth and Channeling: Earth, and removes it when that druid\'s effects end. Blocked (I3): a cross-actor grant whose lifetime follows another actor\'s effects, applied to offline sheets without a workflow, is the linked-grant handler (K2: exclusiveSource, witchLinked, requiresSourceEffect); the aura that drives it converts (ActionDef.aura, task I7) and keeps the effect names synchronizeEarth reads. K2 delivered the primitive: the Earth aura feature could carry a host-applied watch rule on hasEffect("Elemental Aura: Earth") && hasEffect("Channeling: Earth") that applies (enter) and removes (exit) a grant effect whose effect.linked {to: party} is the Earth - Strength effect, which LinkedGrants gives every party sheet. Blocked: that is new catalog content beside synchronizeEarth, which already serves the v2 aura and channel effects by name and would grant twice; it converts when synchronizeEarth is retired for v2 druid effects (task M\'s host v1 removal) together with that catalog change.'),
   'EffectDef.group': i3(p(true, 'effect.group', 'I', 'Task I3: v2 Effect.group, a named group of mutually exclusive effects: applying one first removes the holder\'s other effects of that group (v1 and v2, any name or source; DM-managed effects stay), as v1\'s addEffect, then its stacking applies. The runtime emits the removals as removeEffect operations and the host batch refuses a group member that is still held (stale, 409); host watch rules remove the group too (EffectLifecycle.removeGroup), and v1\'s addEffect also replaces a stored v2 instance of its group. v1\'s host ignores the group of a host-run action\'s effect, so such an effect is rejected (v1-host-stacking).')),
@@ -265,9 +273,9 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.chooseEffects': kid(j4(p(true, 'step:choose + step:branch + step:applyEffect + step:report', 'J', 'Delivered by J4 (Sorcerer Transcendence, sorcerer.ts): a `choose` of exactly `count` different options, then for each option in order a `branch` on its choice that applies its effect and reports v1\'s line "Gained <effect>: <benefit>." (`presentation.explicitReport`). An option with `chooseTrait` also asks for a trait (a nested `choose`) and applies one effect per trait with `@choice` replaced in its modifiers and the trait appended to its name; only one option may ask for a trait (v1 shares one choice). v1 asked benefits and trait in one dialog; v2 asks the trait after the benefits and does not show v1\'s "They last until your next rest." sentence.')), 'EffectDef', 'object', 'options[].effect'),
   'ActionDef.rollDicePool': p(false, 'step:roll + step:setState', 'L', 'Rolls the persisted dice pool (Prayer Dice). Reassigned from N to L2c (N2 review): each rolled die becomes an effect whose ally/any after-roll trigger spends it with endEffect (G2b) and whose mitigation reduces incoming damage with requiresEffect/endEffect (L1, L2a).'),
   'ActionDef.weaponRanges': p(true, 'rule.condition + expr:event + expr:lower', 'A2', 'Only roll options (any selected weapon, not spell damage) and triggers (own active weapons only) read it, case-insensitively against event.roll.weaponRange; plain actions reject it as inert.'),
-  'ActionDef.requiresCompanion': h(false, COMPANION, 'J'),
+  'ActionDef.requiresCompanion': j2(p(true, 'step:require + expr:companionAvailable', 'J', 'Delivered by J2: a leading require "Your companion is unavailable", ranked after the Hope minimum and before the Druid aura as in v1\'s actionBlocker; on roll options and triggers the same row blocker.')),
   'ActionDef.confirm': d2(p(true, 'rule.presentation.confirm', 'A2')),
-  'ActionDef.companion': h(false, COMPANION, 'J', 'comfortHope / comfortStress companion actions.'),
+  'ActionDef.companion': j2(p(true, 'step:require + step:change + expr:companionAvailable', 'J', 'Delivered by J2 for sheet actions: the companion availability blocker, then (after cost and uses, before the steps, as v1 runAction) comfortHope gains one Hope and comfortStress clears one owner Stress and one companionStress (track) with v1\'s single report line (explicitReport; only fields v1 reports before it may sit beside it). v1 also runs it from roll options and local roll triggers (commitRollOptions, the chat card) but not on its host trigger path; those rows stay open (no catalog user).')),
   'ActionDef.beastform': h(false, WILDSHAPE, 'J'),
   'ActionDef.assumeBeastform': h(false, WILDSHAPE, 'J', 'Item transformation into a fixed Beastform category.'),
   'ActionDef.evolution': h(false, WILDSHAPE, 'J'),
@@ -456,8 +464,8 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'Automation.elementChoice': i3(p(true, 'step:state + automation.presentation.stateFields', 'I', 'Task I3 (Sorcerer Elementalist, not Druid): the optional enum state element (the reserved legacy slot of the sheet\'s element field, which seeds it) and a set-once "Element" choice field on the source row (presentation.stateFields once). The creation wizard and its validation read the choices from the state declaration (stateChoices), as they read v1 elementChoice. Class and subclass features only; each element is an ID.')),
   'Automation.dicePool': p(false, 'step:roll + step:setState', 'L', 'Persisted pool of rolled dice (Prayer Dice). Reassigned from N to L2c (N2 review): each rolled die becomes an effect whose ally/any after-roll trigger spends it with endEffect (G2b) and whose mitigation reduces incoming damage with requiresEffect/endEffect (L1, L2a).'),
   'Automation.hopeReward': p(false, 'trigger:roll + step:changeFear + step:change', 'I', `Blocked (I2, no existing primitive): an alternative reward that REPLACES the roll's Hope claim. v1 shows a second button on the roll card ("Gain a Favor instead of Hope", "Remove 1 Fear instead", "Gain a Slayer Die instead of Hope") that grants the reward and marks the roll's one claim used (\`/api/roll-reward\` reward "favor" | "removeFear" | "slayer", host \`rewardClaimed\`), so Hope can no longer be claimed; it needs a successful roll with Hope (Slayer: not critical; a known difficulty must be met except for Slayer). v2's \`rollReward\` only adds to the standard claim, and a manual after-roll rule that changes Favor or Fear cannot close the claim, so converting would let one roll pay both (lossy). Proposed reusable extension: an alternative claim rule, \`rollReward {instead: true}\` in an after-roll rule that is not automatic (audience self, a label and \`texts.chatButton\` for the button), whose other steps (\`change\`, \`changeFear\`) are the reward: the roll card paints it beside the claim button, the batch names the rule in the claim request (\`/api/roll-reward\` \`alternative: {source, rule}\`), and the host applies the rule's batch in the same transaction that sets \`rewardClaimed\`, refusing it on a claimed roll, a critical roll or a roll without Hope (the rule's condition decides the rest). It would replace the three v1 reads (\`hopeReward\` in OnlineSessionServer.handleRollReward, rollbuttons.ts, engine.ts) and the Slayer, Warlock and Seraph entries convert with no feature name in shared code.`),
-  'Automation.companion': kid(h(false, COMPANION, 'J'), 'CompanionRules'),
-  'Automation.companionTraining': h(false, COMPANION, 'J'),
+  'Automation.companion': kid(j2(p(true, COMPANION_STEP, 'J', COMPANION_NOTE)), 'CompanionRules'),
+  'Automation.companionTraining': j2(p(true, 'step:companionTraining', 'J', 'Delivered by J2: a companionTraining declaration of the extra picks (0 converts to nothing, as v1 adds nothing).')),
   'Automation.effectCounters': d2(p(true, 'automation.presentation.effectCounters', 'D', 'Read-only "value / dMax" or "Inactive" of the first active effect with that name, on the source row and (unless cardOnly) the sheet header.')),
   'Automation.beastforms': kid(h(false, WILDSHAPE, 'J'), 'BeastformDef', 'array'),
   'Automation.beastformFree': h(false, WILDSHAPE, 'J'),
@@ -581,8 +589,8 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'MitigationOption.preserveEffect': p(false, 'step:spend + step:removeEffect', 'L', 'Open (L2a blocker): every catalog user is an effect\'s own option (EffectDef.mitigation, rejected until L2c). Proposed: the effect\'s hp.marked end names the option in unlessOption (extended to the effect\'s damage.before rules), applyDamage passes the applied options\' tags as rollTags, and a damageGate with v1\'s "No HP will be marked; the effect is already maintained". An option naming another source\'s effect needs a cross-source lifecycle binding (as the G3a roll option).'),
   'MitigationOption.preserveAfterIncomingDamage': p(false, 'step:spend + step:removeEffect', 'L', 'Open (L2a blocker): as preserveEffect, on the damage.after end, with a damageGate for v1\'s "No damage is being taken; the effect is already maintained"; its only user (Conjure Swarm) is an effect\'s own option (EffectDef.mitigation, L2c).'),
   'MitigationOption.patronDice': p(false, 'step:adjustDamage + step:resource', 'L', 'Warlock Patron Dice (vengeance); a mitigation option, so L owns it with the other mitigation primitives.'),
-  'MitigationOption.companionIntercept': h(false, COMPANION, 'J'),
-  'MitigationOption.companionArmored': h(false, COMPANION, 'J'),
+  'MitigationOption.companionIntercept': j2(p(true, 'step:require + step:companionIntercept + expr:companionAvailable', 'J', 'Delivered by J2 on L1\'s damage.before interface: a require "Your companion is unavailable" before the use (v1 blocker order) and a companionIntercept declaration the dialog reads as v1\'s option (one intercept at a time; the companion marks one Stress on apply).')),
+  'MitigationOption.companionArmored': j2(p(true, 'step:require + step:companionIntercept + expr:companionTraining', 'J', 'Delivered by J2: a require companionTraining("armored") > 0 "Your companion has not learned Armored" (v1 reads the option ID), and companionIntercept.armored beside an intercept (the option\'s own cost marks the owner Armor Slot; the report names the trained Armored option and the source).')),
   'MitigationOption.markedHpOnly': l1(p(true, 'step:adjustDamage', 'L', 'Delivered by L1: with hp, adjustDamage markedHp (added after the HP cap); without hp v1 ignores it.')),
   'MitigationOption.reflectHp': p(false, 'step:adjustDamage', 'L', 'Uncertain: reflects the marked HP.'),
   'MitigationOption.finalSevere': l1(p(true, 'step:damageGate', 'L', 'Delivered by L1: damageGate finalSevere (only on Severe or worse final damage that is not negated).')),
@@ -625,22 +633,22 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'MitigationOption.markStress': p(false, 'step:change', 'L', 'Stress that cannot be marked marks HP instead.'),
 
   // ---- CompanionRules / CompanionOption (companion.ts) ----------------------------------------------------------
-  'CompanionRules.evasion': h(false, COMPANION, 'J'),
-  'CompanionRules.stress': h(false, COMPANION, 'J'),
-  'CompanionRules.maxStress': h(false, COMPANION, 'J'),
-  'CompanionRules.damage': h(false, COMPANION, 'J'),
-  'CompanionRules.range': h(false, COMPANION, 'J'),
-  'CompanionRules.dice': h(false, COMPANION, 'J'),
-  'CompanionRules.ranges': h(false, COMPANION, 'J'),
-  'CompanionRules.options': kid(h(false, COMPANION, 'J'), 'CompanionOption', 'array'),
-  'CompanionOption.id': h(false, COMPANION, 'J'),
-  'CompanionOption.name': h(false, COMPANION, 'J'),
-  'CompanionOption.text': h(false, COMPANION, 'J'),
-  'CompanionOption.max': h(false, COMPANION, 'J'),
-  'CompanionOption.choose': h(false, COMPANION, 'J'),
-  'CompanionOption.stat': h(false, COMPANION, 'J'),
-  'CompanionOption.value': h(false, COMPANION, 'J'),
-  'CompanionOption.automation': kid(h(false, COMPANION, 'J'), 'Automation'),
+  'CompanionRules.evasion': j2(p(true, COMPANION_STEP, 'J')),
+  'CompanionRules.stress': j2(p(true, COMPANION_STEP, 'J')),
+  'CompanionRules.maxStress': j2(p(true, COMPANION_STEP, 'J')),
+  'CompanionRules.damage': j2(p(true, COMPANION_STEP, 'J')),
+  'CompanionRules.range': j2(p(true, COMPANION_STEP, 'J')),
+  'CompanionRules.dice': j2(p(true, COMPANION_STEP, 'J', 'A ladder of 1-32 distinct steps; a repeated step rejects (v1 steps up from its first position only).')),
+  'CompanionRules.ranges': j2(p(true, COMPANION_STEP, 'J', 'A ladder of 1-32 distinct steps, as dice.')),
+  'CompanionRules.options': kid(j2(p(true, COMPANION_STEP, 'J')), 'CompanionOption', 'array'),
+  'CompanionOption.id': j2(p(true, COMPANION_STEP, 'J', 'The IDs v1 hard-coded become the option\'s declared capabilities: light-in-the-dark stat hope value 1, armored the armored flag, bonded the rescue flag (companion.ts optionCapabilities keeps the ID reading for v1 rules only).')),
+  'CompanionOption.name': j2(p(true, COMPANION_STEP, 'J')),
+  'CompanionOption.text': j2(p(true, COMPANION_STEP, 'J')),
+  'CompanionOption.max': j2(p(true, COMPANION_STEP, 'J')),
+  'CompanionOption.choose': j2(p(true, COMPANION_STEP, 'J')),
+  'CompanionOption.stat': j2(p(true, COMPANION_STEP, 'J', 'stress (default value 1) and evasion (default 0) as v1; hope only on light-in-the-dark (v1 ignores it elsewhere and adds Light in the Dark\'s Hope slot beside any other stat, both rejected).')),
+  'CompanionOption.value': j2(p(true, COMPANION_STEP, 'J')),
+  'CompanionOption.automation': kid(j2(p(true, COMPANION_STEP, 'J', 'The option\'s automation converts as its own source (kind training, category classes), run while the option is trained.')), 'Automation'),
 };
 
 /** Fields that appear in catalog data (and in the converter) but are not declared by any v1 TypeScript interface. */
@@ -735,6 +743,12 @@ export const OVERRIDES: Readonly<Record<string, FieldMapping>> = (() => {
   for (const type of ['RollOption', 'RollTrigger'])
     result[`${type}.summon`] = { ...withoutAttribution(INVENTORY['ActionDef.summon']), converts: false, owner: 'J',
       note: `v1 summons only from a sheet action; on a ${type === 'RollOption' ? 'roll option' : 'roll trigger'} summon only blocks the row while the Entity limit is reached, and the converter rejects it there.` };
+  // Task J2: v1 runs a roll option's and a local roll trigger's companion action through runAction (commitRollOptions, the chat
+  // card) but not on its host trigger path; the converter rejects it there (no maintained catalog writes it there).
+  for (const type of ['RollOption', 'RollTrigger'])
+    result[`${type}.companion`] = { ...withoutAttribution(INVENTORY['ActionDef.companion']), mapsTo: 'handler', target: COMPANION,
+      converts: false, owner: 'J',
+      note: `v1 runs a ${type === 'RollOption' ? 'roll option\'s companion action when the roll commits (commitRollOptions)' : 'roll trigger\'s companion action on its local chat card path but not on its host path'}; the converter rejects it there (no maintained catalog uses it).` };
   for (const [key, mapping] of Object.entries(INVENTORY))
     if (key.startsWith('ActionDef.') && mapping.converts)
       result[`RestBenefit.${key.slice('ActionDef.'.length)}`] = { ...withoutAttribution(mapping), converts: false, owner: 'L2', note: NOT_CONVERTED_REST };

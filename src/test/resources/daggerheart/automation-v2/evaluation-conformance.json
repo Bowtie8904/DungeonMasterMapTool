@@ -36,7 +36,9 @@
    "hasPool",
    "hasEffectTag",
    "weaponName",
-   "weaponRange"
+   "weaponRange",
+   "companionAvailable",
+   "companionTraining"
   ],
   "excludedFunctions": [],
   "operators": [
@@ -1678,6 +1680,320 @@
      "group": "channel"
     }
    ]
+  },
+  "familiar": {
+   "name": "Pet Keeper",
+   "level": 4,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Elf / Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 2,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": -1,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 3,
+     "marked": false,
+     "spellcast": true
+    }
+   ],
+   "features": [
+    {
+     "source": "Subclass",
+     "name": "Familiar",
+     "text": "",
+     "automation": {
+      "rules": [
+       {
+        "id": "companion",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "companion",
+          "evasion": 8,
+          "stress": 2,
+          "maxStress": 4,
+          "damage": "d4",
+          "range": "Close",
+          "dice": [
+           "d4",
+           "d6"
+          ],
+          "ranges": [
+           "Close",
+           "Far"
+          ],
+          "options": [
+           {
+            "id": "plated",
+            "name": "Plated",
+            "text": "",
+            "max": 2,
+            "armored": true
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "companion": {
+    "name": "Mote",
+    "animal": "Owl",
+    "attack": "Talon",
+    "damageType": "magic",
+    "experiences": [
+     "Watch",
+     "Fly"
+    ],
+    "experienceStats": [
+     {
+      "name": "Watch",
+      "mod": 2
+     },
+     {
+      "name": "Fly",
+      "mod": 2
+     }
+    ],
+    "training": [
+     {
+      "id": "plated"
+     },
+     {
+      "id": "plated"
+     }
+    ],
+    "stress": {
+     "slots": 2,
+     "total": 4,
+     "on": 2
+    },
+    "evasion": 8,
+    "damage": "d4",
+    "range": "Close",
+    "unavailable": true
+   },
+   "heritage": [
+    {
+     "source": "Elf",
+     "name": "Quick Reactions",
+     "text": ""
+    }
+   ],
+   "effects": [
+    {
+     "id": "e1",
+     "name": "Vulnerable Mark",
+     "key": "vulnerable",
+     "kind": "debuff",
+     "until": "rest"
+    },
+    {
+     "id": "e2",
+     "name": "Shield",
+     "kind": "buff",
+     "until": "rest"
+    },
+    {
+     "id": "e3",
+     "name": "Gifted",
+     "key": "",
+     "kind": "buff",
+     "until": "rest",
+     "sourceActorId": "ally-2",
+     "features": [
+      {
+       "source": "Gift",
+       "name": "Borrowed Grace",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "id": "e4",
+     "name": "Dm Boon",
+     "kind": "buff",
+     "until": "manual",
+     "dmManaged": true
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Longsword",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "d8+2",
+     "catalog": {
+      "category": "weapons",
+      "id": "longsword"
+     }
+    },
+    {
+     "name": "Dagger",
+     "slot": "Secondary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "1d4",
+     "catalog": {
+      "category": "weapons",
+      "id": "dagger"
+     }
+    }
+   ],
+   "activeArmor": {
+    "name": "Chainmail",
+    "baseThresholds": [
+     7,
+     15
+    ],
+    "baseScore": 4,
+    "feature": "",
+    "catalog": {
+     "category": "armor",
+     "id": "chainmail"
+    }
+   },
+   "inventory": [
+    {
+     "name": "Potion",
+     "qty": 2,
+     "catalog": {
+      "category": "consumables",
+      "id": "potion"
+     }
+    },
+    {
+     "name": "Rope",
+     "qty": 0,
+     "catalog": {
+      "category": "items",
+      "id": "rope"
+     }
+    }
+   ],
+   "loadout": [
+    {
+     "level": 1,
+     "domain": "Arcana",
+     "type": "Ability",
+     "name": "Rune Ward",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "rune-ward"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "arcana",
+     "type": "Ability",
+     "name": "Unleash Chaos",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "unleash-chaos"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Inspirational Words",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "inspirational-words"
+     }
+    }
+   ],
+   "vault": [
+    {
+     "level": 1,
+     "domain": "ARCANA",
+     "type": "Ability",
+     "name": "Book of Ava",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "book-of-ava"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Deft Maneuvers",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "deft-maneuvers"
+     }
+    }
+   ],
+   "permanentHp": 1,
+   "gold": 25
   }
  },
  "stats": {
@@ -6119,6 +6435,91 @@
    "verified": "spec",
    "expect": {
     "value": false
+   }
+  },
+  {
+   "name": "companionAvailable v1 companion",
+   "expr": "companionAvailable()",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "companionAvailable without a companion",
+   "expr": "companionAvailable()",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "companionAvailable v2 companion with every Stress slot marked",
+   "expr": "companionAvailable()",
+   "sheet": "familiar",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "companionTraining v1 picks",
+   "expr": "companionTraining(\"intelligent\") * 10 + companionTraining(\"vicious\")",
+   "verified": "spec",
+   "expect": {
+    "value": 10
+   }
+  },
+  {
+   "name": "companionTraining v2 picks",
+   "expr": "companionTraining(\"plated\")",
+   "sheet": "familiar",
+   "verified": "spec",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "companionTraining without a companion",
+   "expr": "companionTraining(\"intelligent\")",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "reference actor.tracks.companionStress",
+   "expr": "actor.tracks.companionStress",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "marked": 0,
+     "max": 3,
+     "available": 3
+    }
+   }
+  },
+  {
+   "name": "reference actor.tracks.companionStress (v2 companion)",
+   "expr": "actor.tracks.companionStress.available",
+   "sheet": "familiar",
+   "verified": "spec",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "reference actor.tracks.companionStress without a companion",
+   "expr": "actor.tracks.companionStress.marked",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "The companionStress track of actor \"self\" is not available"
+    }
    }
   }
  ]

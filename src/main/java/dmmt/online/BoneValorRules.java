@@ -265,8 +265,8 @@ final class BoneValorRules {
         }
         int expectedHp = Math.min(before.path("hp").path("slots").asInt(), before.path("hp").path("on").asInt() + hp);
         JsonNode companion = before.path("companion"), resolvedCompanion = next.path("companion");
-        boolean bonded = false;
-        for (JsonNode training : companion.path("training")) bonded |= "bonded".equals(training.path("id").asText());
+        // Task J2: the last-HP rescue training (v1 Bonded by its ID; a v2 option that declares `rescue`).
+        boolean bonded = dmmt.online.automation.CompanionDeclarations.trainedCapability(before, "rescue");
         if (bonded && expectedHp == before.path("hp").path("slots").asInt()
                 && !companion.path("bondedAttempted").asBoolean() && !companion.path("unavailable").asBoolean()
                 && companion.path("stress").path("on").asInt() < companion.path("stress").path("slots").asInt()

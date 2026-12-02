@@ -57,6 +57,12 @@ public interface SheetQueries {
     /** Task I7: the saved range text of the active weapon in the slot, or null when the slot is empty. */
     String weaponRange(String slot);
 
+    /** Task J2 ({@code companionAvailable} in dispatch.ts): {@link CompanionDeclarations#available}. */
+    boolean companionAvailable();
+
+    /** Task J2 ({@code companionTraining} in dispatch.ts): {@link CompanionDeclarations#training}. */
+    double companionTraining(String id);
+
     /**
      * Task I7 ({@code effectTags} in evaluate.ts): a v2 instance's stored {@code tags} (none without them); a v1 effect (no
      * {@code key}) of group {@code channel}
@@ -189,6 +195,16 @@ public interface SheetQueries {
             }
 
             @Override
+            public boolean companionAvailable() {
+                return CompanionDeclarations.available(sheet);
+            }
+
+            @Override
+            public double companionTraining(String id) {
+                return CompanionDeclarations.training(sheet, id);
+            }
+
+            @Override
             public double loadoutCount(String domain) {
                 return domainCount(sheet.path("loadout"), domain);
             }
@@ -212,13 +228,8 @@ public interface SheetQueries {
     private static List<JsonNode> activeFeatures(JsonNode sheet, Set<String> disabled) {
         List<JsonNode> features = new ArrayList<>();
         sheet.path("features").forEach(features::add);
-        JsonNode rules = null;
-        for (JsonNode feature : sheet.path("features")) {
-            if (Js.truthy(feature.path("automation").get("companion"))) {
-                rules = feature.path("automation").get("companion");
-                break;
-            }
-        }
+        // Task J2: the companion rules of the first feature declaring them, v1 or v2 (CompanionDeclarations).
+        JsonNode rules = CompanionDeclarations.rules(sheet);
         if (rules != null) {
             JsonNode companion = sheet.get("companion");
             for (JsonNode option : rules.path("options")) {

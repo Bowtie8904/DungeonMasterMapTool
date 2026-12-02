@@ -258,7 +258,7 @@
       "anyOf": [
         {
           "type": "object", "required": ["track"], "additionalProperties": false,
-          "properties": { "track": { "enum": ["hp", "stress", "hope", "armor", "scars", "permanentHp", "gold"] } }
+          "properties": { "track": { "enum": ["hp", "stress", "hope", "armor", "scars", "permanentHp", "gold", "companionStress"] } }
         },
         {
           "type": "object", "required": ["resource"], "additionalProperties": false,
@@ -328,7 +328,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "companion", "companionTraining", "companionIntercept", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -372,6 +372,9 @@
         { "if": { "properties": { "type": { "const": "counterMax" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/counterMaxStep" } },
         { "if": { "properties": { "type": { "const": "entityPool" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/entityPoolStep" } },
         { "if": { "properties": { "type": { "const": "summonEntities" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/summonEntitiesStep" } },
+        { "if": { "properties": { "type": { "const": "companion" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/companionStep" } },
+        { "if": { "properties": { "type": { "const": "companionTraining" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/companionTrainingStep" } },
+        { "if": { "properties": { "type": { "const": "companionIntercept" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/companionInterceptStep" } },
         { "if": { "properties": { "type": { "const": "modify" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/modifyStep" } },
         { "if": { "properties": { "type": { "const": "grant" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/grantStep" } },
         { "if": { "properties": { "type": { "const": "startCountdown" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/startCountdownStep" } },
@@ -698,6 +701,39 @@
     "entityPoolStep": {
       "type": "object", "required": ["type", "resource", "name"], "additionalProperties": false,
       "properties": { "type": { "const": "entityPool" }, "resource": { "$ref": "#/$defs/id" }, "name": { "$ref": "#/$defs/label" } }
+    },
+    "companionStep": {
+      "type": "object", "required": ["type", "evasion", "stress", "maxStress", "damage", "range", "dice", "ranges", "options"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "companion" },
+        "evasion": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "stress": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "maxStress": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "damage": { "$ref": "#/$defs/label" }, "range": { "$ref": "#/$defs/label" },
+        "dice": { "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": { "$ref": "#/$defs/label" } },
+        "ranges": { "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": { "$ref": "#/$defs/label" } },
+        "options": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/companionOption" } }
+      }
+    },
+    "companionOption": {
+      "type": "object", "required": ["id", "name", "text", "max"], "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "name": { "$ref": "#/$defs/label" }, "text": { "$ref": "#/$defs/text" },
+        "max": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "choose": { "enum": ["experience", "attack"] },
+        "stat": { "enum": ["hope", "stress", "evasion"] },
+        "value": { "type": "integer", "minimum": -100, "maximum": 100 },
+        "armored": { "const": true }, "rescue": { "const": true },
+        "automation": { "$ref": "#/$defs/automation" }
+      }
+    },
+    "companionTrainingStep": {
+      "type": "object", "required": ["type", "count"], "additionalProperties": false,
+      "properties": { "type": { "const": "companionTraining" }, "count": { "type": "integer", "minimum": 1, "maximum": 100 } }
+    },
+    "companionInterceptStep": {
+      "type": "object", "required": ["type"], "additionalProperties": false,
+      "properties": { "type": { "const": "companionIntercept" }, "armored": { "const": true } }
     },
     "summonEntitiesStep": {
       "type": "object", "required": ["type", "count"], "additionalProperties": false,
