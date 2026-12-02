@@ -7,7 +7,7 @@ import {
   rollOptionDice, rollOptionQuantityMax, runActionDetailed, withSelectedAmount,
   selectedRollBonus, type Automation as V1Automation, type RollBonus, type RollOption,
 } from '../daggerheart/engine';
-import { convertV1Catalog, convertV1Effect, withOptionTables } from './convert-v1';
+import { convertV1Catalog, convertV1Effect } from './convert-v1';
 import { validateCatalog } from './validate';
 import { CatalogValidationError } from './diagnostics';
 import { sheetContext } from './dispatch';
@@ -598,7 +598,7 @@ describe('D2 conversion parity', () => {
       const c = emptyCharacter('Parity');
       c.hope.slots = 6;
       c.stress.slots = 6;
-      const source = withOptionTables(() => convertedSource('omen', 'Omen', 'classes', auto as unknown as Record<string, unknown>));
+      const source = convertedSource('omen', 'Omen', 'classes', auto as unknown as Record<string, unknown>);
       const result = completed(await runRule({ ...sheetContext(c), rollDie: () => total }, source, 'option-omen', optionEvent));
       const changes = result.operations.filter(op => op.type === 'change');
       expect(changes.map(op => [((op.resource as { resource: { track: string } }).resource).track, op.amount])).toEqual(total === 1
@@ -680,13 +680,11 @@ describe('D2 conversion parity', () => {
       expect(costText(await ruleCost(sheetContext(c), source, rule, optionEvent, [], 'preview'))).toBe('');
     });
 
-    it('rejects a roll option table until the post-send commit path (F1) exists', () => {
+    it('converts a roll option table now that it runs in the post-send commit path (F1)', () => {
       const option = { id: 'omen', label: 'Omen', roll: 'action', table: { dice: '1d2', outcomes: [{ min: 1, max: 2, text: 'Calm' }] } };
-      try { convertedSource('omen', 'Omen', 'classes', { rollOptions: [option] }); expect.unreachable(); } catch (error) {
-        expect((error as CatalogValidationError).diagnostics[0]).toMatchObject({ path: expect.stringMatching(/\/table$/),
-          message: expect.stringContaining('F1') });
-      }
-      expect(() => withOptionTables(() => convertedSource('omen', 'Omen', 'classes', { rollOptions: [option] }))).not.toThrow();
+      const source = convertedSource('omen', 'Omen', 'classes', { rollOptions: [option] });
+      // The table is the rule's last top-level step, which validation requires of a roll option (its cost is paid before it).
+      expect(source.automation.rules[0].steps.at(-1)?.type).toBe('table');
     });
 
     it('leaves the G2-owned roll trigger action fields unconverted', () => {

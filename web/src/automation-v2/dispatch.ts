@@ -292,6 +292,8 @@ export function sheetContext(c: CharacterSheet, options: DispatchOptions & {
   interactions?: RuntimeContext['interactions'];
   rollDie?: RuntimeContext['rollDie'];
   createId?: RuntimeContext['createId'];
+  /** The party `selectTargets` offers; members also given in `actors` are offered with their snapshot. */
+  party?: RuntimeContext['party'];
 } = {}): RuntimeContext {
   const actor = options.actor ?? 'self';
   return contextFor(c, sheetActor(c, actor), options);
@@ -337,6 +339,7 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
     interactions: options.interactions,
     rollDie: options.rollDie,
     createId: options.createId,
+    ...options.party && { party: options.party },
   };
 }
 

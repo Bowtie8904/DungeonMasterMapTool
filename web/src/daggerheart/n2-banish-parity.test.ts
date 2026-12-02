@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { buildBatch } from '../automation-v2/batch';
+import { buildBatch, hostCommit, type AutomationBatch } from '../automation-v2/batch';
 import { runRule } from '../automation-v2/runtime';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { type FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
@@ -106,6 +106,19 @@ describe('N2 Banish difficulty field', () => {
       [{ type: 'setState', source: key, state: 'banishDifficulty', value: 11 }],
       [{ type: 'setState', source: key, state: 'banishDifficulty', clear: true }],
     ]);
+  });
+
+  it('edits silently like v1: the host batch carries no report, so the host posts no message (F1)', async () => {
+    const c = sheet(2, 9);
+    const transport = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const commit = vi.fn(hostCommit({ actors: () => ({ self: 'caster' }), notify: vi.fn(), transport }));
+    const { input } = await card(c, commit);
+    input.value = '12';
+    await input.dispatch('change');
+    await settle();
+    expect(commit.mock.calls[0][0].reports).toEqual([]);
+    const batch = JSON.parse(String(transport.mock.calls[0][1]!.body)) as AutomationBatch;
+    expect([batch.reports, batch.operations.map(op => op.type)]).toEqual([[], ['setState']]);
   });
 });
 

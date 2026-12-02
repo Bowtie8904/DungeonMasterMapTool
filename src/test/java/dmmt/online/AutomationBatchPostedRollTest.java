@@ -402,4 +402,84 @@ class AutomationBatchPostedRollTest {
         assertNull(result.postedRoll());
         assertTrue(result.reports().contains("Hi"));
     }
+    /** F1: the automatic triggers of one roll, two rules of two sources, change the roll in one batch with per-run authorization. */
+    @Test
+    void runsOfSeveralSourcesChangeOneRollInOneBatch() {
+        ObjectNode request = request(dualityRoll(),
+                "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"bonus\",\"die\":\"hope\",\"value\":1}",
+                "{\"type\":\"rollModifier\",\"source\":\"f2\",\"value\":2}");
+        ((ObjectNode) request.path("sources")).putObject("f2").putNull("expected").put("kind", "feature").put("name", "Ward");
+        ArrayNode runs = request.putArray("runs");
+        runs.addObject().put("source", "f1").put("rule", "r").put("operations", 1).put("label", "Trick");
+        runs.addObject().put("source", "f2").put("rule", "w").put("operations", 1).put("label", "Ward");
+        SourceAutomation.V2 trick = rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"bonus\",\"die\":\"hope\",\"value\":1}]"));
+        SourceAutomation.V2 ward = SourceAutomation.of(json("{\"rules\":[{\"id\":\"w\",\"label\":\"Ward\",\"trigger\":" + AFTER
+                + ",\"steps\":[{\"type\":\"rollModifier\",\"value\":2}]}]}")).v2("classes", "Ward");
+        java.util.function.Function<ObjectNode, AutomationBatch.Result> apply = batch -> {
+            Map<String, ObjectNode> sheets = new java.util.LinkedHashMap<>();
+            ObjectNode sheet = sheet();
+            ((ArrayNode) sheet.path("features")).addObject().put("instanceId", "f2").put("name", "Ward");
+            sheets.put("hero", sheet);
+            return AutomationBatch.apply(batch, "hero", sheets, 0, new AutomationBatch.PostedRoll(dualityRoll(), trick, MAX_DICE,
+                    new Random(1), key -> key.equals("f2") ? ward : null), java.util.Set.of());
+        };
+        AutomationBatch.Result result = apply.apply(request);
+        assertEquals(10, result.postedRoll().path("rolls").get(0).asInt());
+        assertEquals(18, result.postedRoll().path("total").asInt());
+        // The host's lines about the roll are kept per run, for the report of the run that made them.
+        assertEquals(2, result.postedReports().size());
+        assertTrue(!result.postedReports().get(0).isEmpty() && !result.postedReports().get(1).isEmpty());
+        assertTrue(result.postedReports().get(1).stream().noneMatch(line -> result.postedReports().get(0).contains(line)));
+
+        // Without runs the whole batch is the Trick run, which cannot authorize Ward's change.
+        ObjectNode single = request.deepCopy();
+        single.remove("runs");
+        assertEquals(400, status(() -> apply.apply(single)));
+        // Each run's change is checked against its own rule and source.
+        ObjectNode swapped = request.deepCopy();
+        ((ObjectNode) swapped.path("runs").get(1)).put("rule", "r");
+        assertEquals(403, status(() -> apply.apply(swapped)));
+        ObjectNode uncovered = request.deepCopy();
+        ((ObjectNode) uncovered.path("runs").get(1)).put("operations", 2);
+        assertEquals(400, status(() -> apply.apply(uncovered)));
+        ObjectNode notFirst = request.deepCopy();
+        ((ObjectNode) notFirst.path("runs").get(0)).put("rule", "w");
+        assertEquals(400, status(() -> apply.apply(notFirst)));
+    }
+    /** A source read afresh on every call, as the catalog hands out a deep copy: allowances must still add up per batch. */
+    @Test
+    void stepAllowancesAccumulateForARunSourceReadAsAFreshCopy() {
+        String wardAutomation = "{\"rules\":[{\"id\":\"w\",\"label\":\"Ward\",\"trigger\":" + AFTER
+                + ",\"steps\":[{\"type\":\"rollModifier\",\"value\":3}]}]}";
+        int[] reads = {0};
+        java.util.function.Function<String, SourceAutomation.V2> catalog = key -> {
+            reads[0]++;
+            return key.equals("f2") ? SourceAutomation.of(json(wardAutomation)).v2("classes", "Ward") : null;
+        };
+        SourceAutomation.V2 trick = rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"bonus\",\"die\":\"hope\",\"value\":1}]"));
+        java.util.function.BiFunction<Integer, int[], ObjectNode> batch = (count, layout) -> {
+            String[] ops = new String[count];
+            java.util.Arrays.fill(ops, "{\"type\":\"rollModifier\",\"source\":\"f2\",\"value\":3}");
+            ObjectNode request = request(dualityRoll(), ops);
+            ((ObjectNode) request.path("sources")).putObject("f2").putNull("expected").put("kind", "feature").put("name", "Ward");
+            ArrayNode runs = request.putArray("runs");
+            runs.addObject().put("source", "f1").put("rule", "r").put("operations", 0);
+            for (int size : layout) runs.addObject().put("source", "f2").put("rule", "w").put("operations", size);
+            return request;
+        };
+        java.util.function.Function<ObjectNode, AutomationBatch.Result> apply = request -> {
+            Map<String, ObjectNode> sheets = new java.util.LinkedHashMap<>();
+            ObjectNode sheet = sheet();
+            ((ArrayNode) sheet.path("features")).addObject().put("instanceId", "f2").put("name", "Ward");
+            sheets.put("hero", sheet);
+            return AutomationBatch.apply(request, "hero", sheets, 0, new AutomationBatch.PostedRoll(dualityRoll(), trick, MAX_DICE,
+                    new Random(1), catalog), java.util.Set.of());
+        };
+        assertEquals(18, apply.apply(batch.apply(1, new int[]{1})).postedRoll().path("total").asInt());
+        // Many uses of a one-use step in one run, or spread over repeated runs of the same rule, are refused.
+        reads[0] = 0;
+        assertEquals(403, status(() -> apply.apply(batch.apply(200, new int[]{200}))));
+        assertEquals(1, reads[0], "The run's source is read once per batch");
+        assertEquals(403, status(() -> apply.apply(batch.apply(3, new int[]{1, 1, 1}))));
+    }
 }

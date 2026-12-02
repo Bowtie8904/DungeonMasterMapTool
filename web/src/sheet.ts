@@ -7,6 +7,7 @@ import { applyFeatureState, applyInventory, autosave, featureTarget, isLifeWard,
 import { basicDeathOptions } from './daggerheart/death';
 import { refreshCharacterAutomation } from './daggerheart/persist';
 import { renderSheetView, SheetBus } from './daggerheart/view';
+import { v2HostSheetOptions } from './daggerheart/v2-host';
 import { setGmFear } from './daggerheart/engine';
 import { postCard, transferable } from './shared-cards';
 import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities, type CompendiumEntry } from './daggerheart/compendium';
@@ -97,6 +98,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
       if ((event as CustomEvent<string>).detail === actorId) bus.notify(false);
     });
     const view = renderSheetView({
+      ...v2HostSheetOptions(actorId, () => changed, () => store.state?.actors ?? [], playerId => connectedPlayers.has(playerId)),
       cardPreferences,
       character: sheet,
       supportsSpecialCardActions: () => conn.specialCardActions,

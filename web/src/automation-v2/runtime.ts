@@ -135,22 +135,48 @@ export interface DamageRequest { dice: { count: number; sides: number; bonus?: n
 export interface RollRequest { trait?: string; attack: boolean; reaction: boolean; difficulty?: number;
   origin?: { source: string; rule?: string; action?: string } }
 
+/**
+ * Runs made inside a roll that a workflow requests (the roll options selected in its roll or damage dialog). They start from
+ * the workflow's staged state and join it, so the workflow and its options commit as one batch. Valid only until the
+ * interaction answers.
+ */
+export interface NestedRuns {
+  /** A copy of the workflow's staged state, including runs joined so far. */
+  state(): WorkflowState;
+  /**
+   * Joins completed runs that started from `state()`: `state` becomes the workflow's staged state and `operations` (their
+   * state changes, in run order) follow the workflow's operations so far. Throws once the interaction has answered.
+   */
+  join(state: WorkflowState, operations: readonly Operation[]): void;
+  /**
+   * A copy of the workflow's operation log so far (joined runs included), in order. With `state()` it is the run's staged
+   * prefix, which the roll owner commits before it posts the roll (see the schema reference, "commit prefix").
+   */
+  operations(): Operation[];
+  /** True until the interaction answers; afterwards runs can no longer join. */
+  pending(): boolean;
+}
+
 /** UI/host providers. A missing provider fails the step that needs it; `CANCELLED` cancels the whole run. */
 export interface Interactions {
   choose?(request: ChoiceRequest): Answer<readonly string[]>;
   selectTargets?(request: TargetRequest): Answer<readonly string[]>;
   selectEntities?(request: EntityRequest): Answer<readonly string[]>;
   requestAmount?(request: AmountRequest): Answer<number>;
-  /** Returns the completed roll as documented roll data (validated before use). */
-  requestRoll?(request: RollRequest): Answer<unknown>;
+  /** Returns the completed roll as documented roll data (validated before use). Options run inside the roll join through `nested`. */
+  requestRoll?(request: RollRequest, nested?: NestedRuns): Answer<unknown>;
   /** Posts a plain roll to the chat. Resolves true once it was sent; the host rolls it, so the run never learns the result. */
   requestChatRoll?(request: ChatRollRequest): Answer<boolean>;
   /**
    * Opens the roll owner's damage dialog for a damage roll of the source and resolves true once the roll was sent. The owner
-   * rolls and posts it, so the run never learns the result; closing the dialog unsent cancels the run.
+   * rolls and posts it, so the run never learns the result; closing the dialog unsent cancels the run. Options run inside the
+   * dialog join through `nested`.
    */
-  requestDamage?(request: DamageRequest): Answer<boolean>;
+  requestDamage?(request: DamageRequest, nested?: NestedRuns): Answer<boolean>;
 }
+
+/** Another character of the party. It can be targeted only when the caller also supplies its snapshot in `state.actors`. */
+export interface PartyMember { id: string; name: string; connected: boolean }
 
 export interface HandlerApi {
   readonly actor: string;
@@ -187,6 +213,11 @@ export interface RuntimeContext {
   templates?: readonly Template[];
   handlers?: Readonly<Record<string, RegisteredHandler>>;
   interactions?: Interactions;
+  /**
+   * The party: whether each member's player is connected, for `selectTargets from: "connectedParty"`. Only members with a
+   * snapshot in `state.actors` are offered; members known by identity alone are hidden until host-linked actor data exists (K).
+   */
+  party?: readonly PartyMember[];
   rollAvailability?(request: RollRequest): string | undefined;
   /** Returns an integer in 1..sides. Defaults to a uniform cryptographic die. */
   rollDie?(sides: number): number;
@@ -346,6 +377,7 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
     return 'Inline controls require a before-roll trigger';
   if (step.type === 'requestChatRoll' && roll === 'before') return 'requestChatRoll cannot run in a before-roll rule';
   if (step.type === 'requestDamage' && roll === 'before') return 'requestDamage cannot run in a before-roll rule';
+  if (step.type === 'requestRoll' && trigger.type !== 'action') return 'requestRoll can only run in an action rule';
   if (step.type === 'outgoingDamage' && roll !== 'before') return 'outgoingDamage requires a before-roll trigger';
   if (step.type === 'experienceCost' && roll !== 'before') return 'Experience cost replacement requires a before-roll trigger';
   if (step.type === 'rollOutcome' && roll !== 'after') return 'rollOutcome requires an after-roll trigger';
@@ -559,6 +591,14 @@ class Execution {
     }
     const room = Math.max(0, cap - others);
     return own === undefined ? room : Math.min(own, room);
+  }
+
+  /** `capacity` of a declared resource as its source sees it: a shared pool by its key, a local resource in its source. */
+  roomOf(source: RuntimeSource, id: string): number | undefined {
+    const step = declarationsOf(source.automation).resources.get(id)?.step;
+    if (!step) throw new EvaluationError('reference', `Source "${source.name}" declares no resource "${id}"`);
+    if (step.pool === undefined) return this.capacity(source, id);
+    return this.poolByKey(resolvePool(this.poolSources(source), source, step.pool).key, source).max;
   }
 
   sourceOf(frame: Frame, key: string, path: string): RuntimeSource {
@@ -1127,6 +1167,35 @@ class Execution {
 
   // ---- interactions ----
 
+  /** A {@link NestedRuns} handle for one roll interaction; it accepts joins only while `during` waits for the answer. */
+  private nested(): { handle: NestedRuns; during<T>(work: () => Answer<T>): Promise<T | typeof CANCELLED> } {
+    let open = true;
+    const handle: NestedRuns = {
+      state: () => structuredClone(this.staged),
+      join: (state, operations) => {
+        if (!open) throw new Error('Runs can join a workflow only while its roll is pending');
+        if (!state || typeof state !== 'object' || !Object.hasOwn(state.actors ?? {}, this.ctx.actor))
+          throw new Error(`Joined runs must keep the acting actor "${this.ctx.actor}"`);
+        if (!Array.isArray(operations) || operations.some(op => !op || typeof op !== 'object' || typeof op.type !== 'string'))
+          throw new Error('Joined runs must hand over their operations as a list');
+        const copy = structuredClone(state);
+        this.staged.actors = copy.actors;
+        this.staged.fear = copy.fear;
+        this.staged.sources = copy.sources;
+        this.staged.quantities = copy.quantities;
+        for (const operation of operations) this.emit(structuredClone(operation));
+      },
+      operations: () => structuredClone(this.operations),
+      pending: () => open,
+    };
+    return {
+      handle,
+      during: async work => {
+        try { return await work(); } finally { open = false; }
+      },
+    };
+  }
+
   private provider<K extends keyof Interactions>(frame: Frame, name: K, path: string): NonNullable<Interactions[K]> {
     const provider = this.ctx.interactions?.[name];
     return provider ? provider.bind(this.ctx.interactions) as NonNullable<Interactions[K]>
@@ -1202,8 +1271,11 @@ class Execution {
 
   private async selectTargets(frame: Frame, step: Extract<Step, { type: 'selectTargets' }>, path: string): Promise<RuntimeValue> {
     const candidates: ActorSnapshot[] = [];
+    // Only actors with a snapshot are offered: a party member known by identity alone could be chosen but never acted on
+    // (host-linked actor data, task K). The party tells whether a snapshot actor's player is connected.
+    const connected = new Map((this.ctx.party ?? []).map(member => [member.id, member.connected]));
     for (const actor of Object.values(this.staged.actors)) {
-      if (step.from === 'connectedParty' && actor.connected !== true && actor.id !== this.ctx.actor) continue;
+      if (step.from === 'connectedParty' && (actor.connected ?? connected.get(actor.id)) !== true && actor.id !== this.ctx.actor) continue;
       if (actor.id === this.ctx.actor && !step.includeSelf) continue;
       if (step.filter !== undefined) {
         const scoped = child(frame, { candidate: new ActorRef(actor.id) });
@@ -1262,7 +1334,8 @@ class Execution {
       attack: step.attack === true, reaction: step.reaction === true, ...difficulty !== undefined && { difficulty } };
     const blocker = this.ctx.rollAvailability?.(request);
     if (blocker) this.fail(frame, path, 'unavailable', blocker);
-    const answer = await this.answer(path, this.provider(frame, 'requestRoll', path)(request));
+    const nested = this.nested();
+    const answer = await this.answer(path, nested.during(() => this.provider(frame, 'requestRoll', path)(request, nested.handle)));
     const roll = this.at(frame, path, () => checkRollData(answer, 'Requested roll'));
     const ref = new RollRef(this.nextRoll(), roll);
     this.emit({ type: 'requestRoll', roll: toJson(ref) });
@@ -1303,7 +1376,8 @@ class Execution {
       ...step.fixed !== undefined && { fixed: step.fixed }, ...step.extraDice !== undefined && { extraDice: step.extraDice },
       ...step.spellcastCount !== undefined && { spellcastCount: step.spellcastCount },
       origin: { source: frame.source.key, ...frame.rule && { rule: frame.rule } } };
-    const answer = await this.answer(path, this.provider(frame, 'requestDamage', path)(request));
+    const nested = this.nested();
+    const answer = await this.answer(path, nested.during(() => this.provider(frame, 'requestDamage', path)(request, nested.handle)));
     if (answer !== true) this.fail(frame, path, 'interaction', 'The damage roll was not sent');
     const { origin: _origin, ...fields } = request;
     this.emit({ type: 'requestDamage', ...fields });
@@ -1912,6 +1986,15 @@ export function sharedPoolInitials(ctx: RuntimeContext): Map<string, number | st
     if (ctx.state.pools?.[entry.key] !== entry.value) out.set(entry.key, entry.value);
   }
   return out;
+}
+
+/**
+ * The highest value a declared resource may hold now: the runtime's own capacity rule (v1 `resourceGroupRoom`, task N2), so
+ * the sheet's resource inputs and manual adjustment (F1) use the computation every change step uses. Undefined is uncapped.
+ * Throws an `EvaluationError` or runtime failure when a limit cannot be evaluated.
+ */
+export function resourceCapacity(ctx: RuntimeContext, source: RuntimeSource, id: string): number | undefined {
+  return new Execution({ ...ctx, interactions: undefined }, false).roomOf(source, id);
 }
 
 export function collectPassiveStats(ctx: RuntimeContext, sources: readonly RuntimeSource[], stats: readonly string[]):

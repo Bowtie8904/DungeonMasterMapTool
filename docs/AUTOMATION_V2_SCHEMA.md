@@ -138,15 +138,15 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `state {id, valueType, initial?, reset?, max?, optional?}` / `setState {state, value}` or `setState {state, clear: true}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). An `optional: true` state (task N2, numbers only) may hold no value: `initial` is then optional, the state reads as an optional number (`present`, `coalesce`), `setState` stores a plain number and `clear: true` (optional states only) removes the saved value. `initial` is required otherwise. |
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
 | `grant {stat, amount, lifetime}` | Capacity/stat grant. `lifetime: "source"` is passive and reversed on removal; `"permanent"` is an explicit non-passive grant. This declares intent, not a new persistence implementation. |
-| `spend {resource, amount, preview?}` | Pay a nonnegative cost: mark HP/Stress/Armor; subtract Hope/custom points. Unpayable costs fail, never clamp to a partial payment. Optional `preview` is a nonnegative number or expression that roll-option row text shows instead of `amount` (availability checks, combined-cost blocking and payment always use `amount`); v1 converts a roll option's `costConditions` with it because the v1 row keeps previewing the unconditioned base cost. Only a top-level spend of a before-roll rule honors it, so validation rejects it anywhere else (diagnostic code `preview`); a negative preview value shows as 0. v1 rolls an option table once after the send; v2 rolls it while staging, and the roll dialog replays the first faces of every staged option on any re-stage, so a retry never produces a new outcome. Table options are blocked inside requested rolls without rolling. |
+| `spend {resource, amount, preview?}` | Pay a nonnegative cost: mark HP/Stress/Armor; subtract Hope/custom points. Unpayable costs fail, never clamp to a partial payment. Optional `preview` is a nonnegative number or expression that roll-option row text shows instead of `amount` (availability checks, combined-cost blocking and payment always use `amount`); v1 converts a roll option's `costConditions` with it because the v1 row keeps previewing the unconditioned base cost. Only a top-level spend of a before-roll rule honors it, so validation rejects it anywhere else (diagnostic code `preview`); a negative preview value shows as 0. v1 rolls an option table once after the send and applies its outcome silently. v2 cuts a roll option's rule before its first top-level `table` step (task F1): the steps before it (roll changes, costs, uses) stage, commit or join, and fold into the roll like any option, so the bonus in chat is always paid; the steps from the table onward are dry-run for their roll changes only (nothing shown, chained or committed), then run again after a successful send from the then-current state, seeing the literal results the first part bound, and commit with no report, or join the requesting workflow while it still waits for its roll (a damage action has already committed, so there they commit on their own). So a before-roll rule's first `table` step must be a top-level step: a table nested in a `branch` or `forEach` before it is rejected (validation code `context`; the v1 converter always emits the option table as the rule's last top-level step). The roll dialog replays the first faces each part drew on every re-stage and in the post-send run, so a retried send or a retried declined commit never produces a new outcome. The part after the table may ask for nothing beyond the option's inline controls. |
 | `change {resource, operation, amount, target?, as?}` | `gain` adds Hope/custom points; `clear` reduces marks/Hope/custom points; `mark` marks HP/Stress/Armor or subtracts custom points; `set` assigns a bounded value. `"all"` is only for clear/mark. Respect track caps, HP healing floors and core state rules. `as` returns the actual nonnegative amount changed, not the requested amount. An explicit actor target requires an explicit core track, not an ambiguous local pool. |
 | `consumeItem {amount}` | Consume whole units of the inventory source after a successful invocation; invalid on non-inventory/effect sources. |
 | `roll {dice, label?, as}` | Roll the explicit pool, returning a `roll` handle. `dice` is `{count, sides, bonus?}`; no random expression functions or implicit Proficiency multiplication. |
 | `rollModifier {value?, dice?}` | Add a flat/dice contribution. Before-roll selection computes contributions against the pre-payment roll snapshot; combined costs/uses are checked before submission. |
 | `outgoingDamage {proficiency?, damageDie?, multiplier?, magic?, maximizeDie?, combo?, linkedDamage?}` | Directly in a before-roll rule, at most one per rule. Every setting but `linkedDamage` is a constant (`linkedDamage` is a number value evaluated when the option is staged, so it can read the option's quantity and the actor's traits). On a damage roll the roll owner adds `proficiency` Proficiency dice, doubles the damage total and every contribution when `multiplier` is 2 (a host without roll multipliers blocks the roll), labels and tags the damage `magic`, and with `maximizeDie` shows a Damage die control on the option row (the dice of the damage expression being built) and replaces the chosen die by its maximum before sending. On any other roll (an attack) it carries the summed `proficiency` and the largest `damageDie` as the `proficiency:N` and `damageDie:N` source tags that the chat card hands to the damage dialog; `damageDie` and `magic` do nothing on a damage roll or an attack respectively, as in v1. `combo: true` makes a weapon damage roll carry the Combo die (`damageRules.comboDie`), requires a host that rolls Combo Strike, and allows only one Combo option to be selected across v1 and v2 options; it does nothing on other rolls. `linkedDamage` is carried by an attack or any other duality roll as the `linkedDamage:N` source tag (the sum over the selected options; the tag is present whenever an option has the setting, even for 0), which its chat card hands to the damage dialog; it does nothing on a damage roll. |
 | `require {when, unavailable}` | Fails the run with diagnostic code `unavailable` and the message `unavailable` (`{source}` is replaced by the source's display name) when the boolean `when` is false. The sheet's pre-click and pre-selection dry runs report that message as the rule's blocker, so a row is shown disabled with it (a roll option row is a disabled, unticked checkbox with the message beneath; an after-roll trigger is a disabled button titled with it). `require` steps at the very start of a rule are the row's availability checks: the sheet reads them first, in order, before an exhausted use or an unpayable cost, which is the order of v1's `actionBlocker`. A `require` after any other step is checked only when the run reaches it, after those. Not allowed in passive rules. |
-| `requestChatRoll {label, count, sides?, keep?, base?, minimumCount?, unavailable?, damage?, bonus?, spent?}` | Post a plain roll to the chat through the roll owner (`Interactions.requestChatRoll`): `count` dice of `sides` (the highest `keep` kept) after an optional named `base` value, sourced like the rule. The host rolls it, so the run never learns the result and the step has no `as`. `count` below `minimumCount` fails the run with `unavailable` when the step is reached, before the roll owner is asked; the sheet's pre-click availability dry run reports that message unless an earlier `requestAmount` stops it. A declined or unsent roll fails the run before its later steps and spends are applied; the step reads the sheet before the rule's spends, as v1 sent the roll first. Not allowed in before-roll rules. `spent` makes the roll a resource roll: the roll owner posts `count` dice of `sides` (plus the flat `bonus` after them) with a single breakdown line `<count> <spent>`, tagged with the source's key; `spent` requires `sides` and excludes `keep` and `base`; `damage` and `bonus` (a whole number, never negative) require `spent`. With `damage` (`magic` or `physical`) it is a damage roll instead (damage label and `damage,magicdamage[,spelldamage]` or `damage,physicaldamage` tags, `spelldamage` for a domain card source) and carries no source key. |
-| `requestDamage {dice, damageType?, fixed?, extraDice?, spellcastCount?}` | Open the roll owner's damage dialog for a damage roll of the source (`Interactions.requestDamage`), as the sheet's own damage action does: `dice` is `{count, sides, bonus?}` with literal numbers, `damageType` is `physical` (the default) or `magic`, `fixed` keeps the dice from being scaled by Proficiency, `extraDice` adds that many dice to the pool and `spellcastCount` multiplies the dice count by the Spellcast trait total (no dice without a Spellcast trait). The dialog is titled and sourced like the rule's source row and enforces the cost and blocker of the rule while it is open: the roll is blocked when the rule can no longer run or its cost, added to the selected roll options' costs, cannot be paid. The owner rolls and posts the damage, so the run never learns the result and the step has no `as`; nothing is revealed before the send. Closing the dialog unsent cancels the run before any spend. The step is folded out of the host batch like `requestChatRoll`, and the sheet logs no action report for a run that contains it (the chat roll is the record). Not available in a before-roll rule. |
+| `requestChatRoll {label, count, sides?, keep?, base?, minimumCount?, unavailable?, damage?, bonus?, spent?}` | Post a plain roll to the chat through the roll owner (`Interactions.requestChatRoll`): `count` dice of `sides` (the highest `keep` kept) after an optional named `base` value, sourced like the rule. The host rolls it, so the run never learns the result and the step has no `as`. `count` below `minimumCount` fails the run with `unavailable` when the step is reached, before the roll owner is asked; the sheet's pre-click availability dry run reports that message unless an earlier `requestAmount` stops it. A declined or unsent roll fails the run before its later steps and spends are applied; the step reads the sheet before the rule's spends, as v1 sent the roll first. On the sheet the roll is posted only after the run's commit applied (task F1), so a posted roll is never left unpaid: the provider answers once the sheet can post it, and a post that fails after the commit offers the same roll again without paying twice. Not allowed in before-roll rules. `spent` makes the roll a resource roll: the roll owner posts `count` dice of `sides` (plus the flat `bonus` after them) with a single breakdown line `<count> <spent>`, tagged with the source's key; `spent` requires `sides` and excludes `keep` and `base`; `damage` and `bonus` (a whole number, never negative) require `spent`. With `damage` (`magic` or `physical`) it is a damage roll instead (damage label and `damage,magicdamage[,spelldamage]` or `damage,physicaldamage` tags, `spelldamage` for a domain card source) and carries no source key. |
+| `requestDamage {dice, damageType?, fixed?, extraDice?, spellcastCount?}` | Open the roll owner's damage dialog for a damage roll of the source (`Interactions.requestDamage`), as the sheet's own damage action does: `dice` is `{count, sides, bonus?}` with literal numbers, `damageType` is `physical` (the default) or `magic`, `fixed` keeps the dice from being scaled by Proficiency, `extraDice` adds that many dice to the pool and `spellcastCount` multiplies the dice count by the Spellcast trait total (no dice without a Spellcast trait). The dialog is titled and sourced like the rule's source row and enforces the cost and blocker of the rule while it is open: the roll is blocked when the rule can no longer run or its cost, added to the selected roll options' costs, cannot be paid. The owner rolls and posts the damage, so the run never learns the result and the step has no `as`; nothing is revealed before the send. Closing the dialog unsent cancels the run before any spend. When the player sends, the dialog first lets the run finish and commit (with the dialog's v2 options joined through `NestedRuns`), and posts the roll only once that commit applied; a rejected commit closes the dialog unsent, and a lost connection after it keeps the dialog open for a retry that does not pay again (task F1). The step is folded out of the host batch like `requestChatRoll`, and the sheet logs no action report for a run that contains it (the chat roll is the record). Not available in a before-roll rule. |
 | `experienceCost {resource: "stress", multiplier}` | Replace the cost and multiplier of a selected Experience, directly in a before-roll rule. Multiple replacements or a missing Experience block the roll. |
 | `experienceRefund {dice, diceText, min}` | Declare a passive Experience refund; its literal dice text must describe the same pool. The first active feature/heritage declaration rolls only when an Experience is used and reports its payment or refund. |
 | `rollTrait {trait}` | Before-roll rules only. The roll uses the named trait (`trait` is a trait name or a string expression that evaluates to one; any other value fails the run) instead of the trait it names: the roll dialog replaces the trait contribution and recomputes the roll bonus with the new `trait:<name>` tag, so passive and effect modifiers keyed to the trait follow it. The posted roll keeps its original tags. When several selected options set a trait, the first in source order wins, as in v1 (a v1 and a v2 option compare by source order; a tie goes to the v1 option). Staged runs fold it without committing it. |
@@ -198,12 +198,63 @@ The version-1 request is a closed JSON object:
       "name": "<source name>"
     }
   },
-  "operations": []
+  "operations": [],
+  "reports": [{ "title": "<report title>", "lines": ["<line>"], "rollSource": { "name": "", "text": "", "source": "" } }],
+  "requestId": "<client-generated ID>"
 }
 ```
 
 `expected` is the exact persisted source record read before the workflow, or `null` when the record
-was absent. Every source written by an operation must be included. `operations` preserves runtime
+was absent. Every source written by an operation must be included.
+
+**One batch per sheet commit request (task F1).** `buildRequestBatch` turns a whole `V2CommitRequest` (several
+chained runs, for example the selected roll options of one roll) into one batch, so the runs commit all or
+nothing: the first run's source and rule identify the workflow, every touched source is expected as it was
+before the first run, and operations keep run order. Runs that do not chain (a run's `before` is not the
+previous run's staged state) are refused before anything is sent. `hostCommit` is the sheet's commit callback
+on Online Play: it saves pending sheet edits, sends the batch, shows the committed sheet (or reloads it after
+a conflict), and resolves false after telling the player when nothing was applied. Operations of any declared
+source may appear in one batch; an applied effect is named after its own operation source's declared name, and a
+blank declared name for it rejects the batch.
+
+A request of several runs also sends `runs: [{source, rule, operations, label?}]` (at most 100; the first is the
+workflow source and rule; the counts cover `operations` exactly, in order; `label` labels that run's posted-roll
+changes). The host authorizes each run's posted-roll changes (G2a) by that run's own source and rule, so the automatic
+triggers of one roll, which share its roll reference, change the roll in one batch: the roll is checked once and their
+changes apply in order. A request whose runs change different rolls in chat is refused before sending. The requested
+roll's own run commits its rest before that roll's automatic triggers run (`RollGate.settled`), so the triggers' batch
+starts from the committed sheet. Shared-pool operations (N1, `{resource: {actor, pool}}`) need no source snapshot: the
+host checks their `before` values, so the prefix and remainder batches of a requested roll carry the pool values staged
+at each point, and manual adjustment of a pool resource sets the pool. Each run of a multi-run batch is the running
+source of its own operations' pool and state writes (N2's `poolWrite` and `stateWrite`), so each source writes only its
+own state and the pools it shares or write-binds.
+
+**Idempotency (`requestId`).** Every batch `buildRequestBatch` builds carries a new client-generated `requestId`
+(8-128 of `A-Z a-z 0-9 _ -`; validated after the version check, like `reports`, on the host's de-duplication path
+too). The host remembers the IDs of
+batches it applied, per campaign and acting character, bounded to the 1000 most recent: a request with a
+remembered ID returns success with the current sheet and applies and posts nothing. Rejected batches are not
+remembered (they applied nothing), so the same ID can still apply later. `hostCommit` treats an error answer from the
+host's batch handler (an HTTP error status with the host's JSON `error` body, other than 502, 503 or 504) as known:
+nothing was applied. A network error, an unreadable success response, a 502/503/504 and any error response whose body
+is not the host's JSON error (a proxy's page) are unknown outcomes: the sheet is reloaded and the player is asked whether to send the very same batch again (same
+`requestId`, so at most one of them applies); if they decline, the commit resolves false with a message that it is
+not known whether it applied, never "nothing was applied". The ID is optional on the wire and additive to the
+unreleased version-1 batch.
+
+The optional `reports` list (at most 20, each a non-blank title of at most 240 characters, at most 100 lines
+of at most 1000 characters, and an optional roll source `{name, text, source}`) replaces the host's default
+message: the host posts one "ACTION USED" message per report, in order, for the acting character, and the
+first carries the batch's `automationRolls`. An empty list posts no message (only a death-move result or the
+host's lines about a roll in chat that the batch changed still get the default one, titled by `label`), which is
+how roll-option payments, table options, resource adjustments and runs without a report (v1 posts nothing for
+them) commit silently. A declared nested source (a spell, a borrowed card, an effect feature) must carry the name
+of the sheet row it reaches; a spell the stored card does not hold yet (a legacy unlinked card) is accepted by the
+name its key carries only directly under a domain card row (`<card>/spell:<name>`, not under a borrowed card) and only
+when the catalog indexes that card's spell, exactly as the host reads such spells from the catalog. Writes to a declared source rely on that
+check. Without `reports` the host posts its default
+single message. The sheet sends its own report lines (the same text it would log), so with `hostCommit` it
+does not log them a second time (`SheetViewOptions.v2CommitReports`). `operations` preserves runtime
 order; supported entries are `spend`, `change`, `changeFear`, `use` (plus its `per` reset period),
 `consumeItem`, `setState`, `applyEffect`, `removeEffect`, `createEntity`, `updateEntity`,
 `removeEntity`, `setMode`, `clearMode`, `report`, and the roll/report operations `roll`, `chatRoll`,
@@ -233,7 +284,8 @@ operations in the action message's optional `automationRolls` field. Tests cover
 an internally inconsistent but structurally valid result and rejection of malformed roll data.
 
 The endpoint and optional chat field are additive to the existing HTTP/WebSocket contracts, so
-`OnlineProtocol.VERSION` remains unchanged. `RemoteCompatibility.VERSION` is unchanged because DM
+`OnlineProtocol.VERSION` remains unchanged. F1's optional `reports` field is part of the same unreleased
+version-1 batch (no released host has the endpoint), so it needs no version change either. `RemoteCompatibility.VERSION` is unchanged because DM
 Link contracts are unaffected. A client against a host without this endpoint receives an actionable
 "update the host" error. Since the staged runtime has no saved sheet revisions or HP healing floor,
 the host checks the values available in the batch against current sheets and independently enforces
@@ -312,7 +364,11 @@ which `buildBatch` uses to turn `editDice` indexes into face positions (the `rol
   with the same operation, or a `rollModifier`. Literal numbers of that step (a `rollModifier` value, dice count, sides
   and bonus, a `bonus` value, a `set` value) must equal the operation's; expression-valued ones are bounded by the schema
   limits (dice count by the host's dice limit, sides 2-1000, values and bonuses within 1000, a Duality bonus 1-100). Every
-  posted-roll operation must come from the workflow source. Each step authorizes only as many operations per batch as one
+  posted-roll operation must come from the workflow source. A batch of several rule runs (F1's `runs`, for example the
+  automatic triggers of one roll) is checked per run instead: each run's posted-roll operations must come from that run's
+  source and be authorized by its rule, read the same way and once per batch. Step allowances are counted per source and
+  rule across the whole batch, so repeating a rule in several runs does not renew them. The host's report lines about the
+  roll follow the report of the run that made them (the sheet sends one report per run, in order). Each step authorizes only as many operations per batch as one
   run can produce: one for a step outside any `forEach`, and inside a loop its `maxIterations` (multiplied through nested
   loops), where a loop over `event.roll.dice` or `event.roll.faces` runs at most once per die of the posted roll.
   Collections are expressions without array literals, so no other size is known statically. Two things stay outside this
@@ -935,7 +991,16 @@ host or DM Link path does.
 - Interactions (`choose`, `selectTargets`, `selectEntities`, `requestAmount`, `requestRoll`) are
   supplied by the caller. A missing provider fails the step; returning `CANCELLED` cancels the whole
   run without state. Answers are validated against the request (known distinct IDs, count/amount
-  within bounds, documented roll data).
+  within bounds, documented roll data). `requestRoll` and `requestDamage` also receive a `NestedRuns`
+  handle while they wait (task F1): `state()` is a copy of the run's staged state, and `join(state,
+  operations)` makes completed runs started from it (the options selected in the requested roll's
+  dialog) part of the run, replacing its staged state and appending their operations. Joining after the
+  interaction answered, or without the acting actor, throws; `pending()` tells whether joins are still
+  accepted, and `operations()` returns the run's operation log so far, so the roll owner can commit the
+  run's staged prefix before it posts the roll (see "Commit prefix" under Sheet UI surfaces).
+  `RuntimeContext.party` tells whether each party member's player is connected. `selectTargets` offers
+  only actors with a snapshot in `state.actors`; party members known by identity alone are not offered,
+  because the browser has no host-linked data to act on other characters (task K).
 - Bounds: each executed step—including template, branch and iteration bodies—charges the
   `MAX_EXPANDED_STEPS` budget; nested scopes are limited to `MAX_WORKFLOW_DEPTH`; `forEach` rejects
   collections longer than `maxIterations` (itself at most the runtime item cap) instead of
@@ -995,7 +1060,7 @@ Task D1's shared sheet surfaces are data-driven: they do not branch on feature, 
 `surfaces.ts` builds source/action/resource/counter read models and before/after roll views;
 `widgets.ts` renders the rows, option controls, reports, inline status and themed choice/amount dialogs.
 `view.ts` delegates v2 sources to `v2SourceRow`, adds v2 options to the roll dialog and displays v2
-resources read-only in the header. `ResourceView.group` is respected and `cardOnly` resources are
+resources in the header (adjustable by hand once a commit callback exists, see below). `ResourceView.group` is respected and `cardOnly` resources are
 omitted from the header. Read-only sheets disable v2 controls.
 
 **Interactions and display hints.** `choose`, `selectTargets`, `selectEntities`, ordinary `requestAmount`
@@ -1020,7 +1085,13 @@ original aggregate expression, while native rules retain their separate terms. `
 `optionOwnUses` retain selected source/option tags, including independent-use keys. Action amount selection precedes
 `presentation.confirm`; cancelling either stage does not pay, report or commit. Availability is checked
 before enabling controls and again at runtime. `keepItem` has no UI surface: v1 conversion preserves
-it by omitting the `consumeItem` step. V2 resources are not manually adjustable yet. Rest/downtime
+it by omitting the `consumeItem` step. With a commit callback, v2 resources are set by hand like v1 resource
+inputs (task F1): `resourceAdjustment` stages one `change {operation: set}` run, clamped like v1's
+`resourceGroupRoom` to 0, the resource maximum and, when the resource itself declares a `groupMax`, that limit minus
+every other member of its group, computed by the runtime's own capacity rule (`resourceCapacity`, task N2: a shared
+pool's group is the character's pools and v1 resources of that group, each key once; a local resource's is its own
+source's local resources; the input's `max` shows that room, `ResourceView.room`), and commits it with no report; without a callback, and on
+read-only sheets, the inputs stay read-only. Rest/downtime
 actions, v2 modes/entities and their display/reporting, item-use reports, and `adjustDamage` are not
 implemented in the sheet.
 
@@ -1031,15 +1102,42 @@ roll-option stage runs rules in order on chained state and sends all runs in one
 state-changing operations remain in `result`, while classified roll-pipeline operations are in
 `folded`. Before-roll modifier expressions read the panel's original pre-payment snapshot via
 `RuntimeContext.rollSnapshot`; costs and other ordered steps continue to read chained staged state.
-The default callback only shows a notice, returns `false` and applies nothing.
+The default callback only shows a notice, returns `false` and applies nothing. On Online Play the sheet uses
+`hostCommit` (task F1): every request becomes one atomic G1 batch, so several runs commit all or nothing. A
+request's optional `reports` are its chat records (the "ACTION USED" cards the sheet would log); an adapter
+that posts them with the commit sets `commitReports`, and the sheet then logs a report only for a run applied
+without the callback. Roll-option stages, table options and resource adjustments carry no report, as in v1.
+`SheetViewOptions.v2Party` supplies the party to `sheetContext` (`party`) for `selectTargets`.
 
 Before a roll, `rollModifier` contributions and `rollDifficulty` plus supported `dualityDice` changes
 are folded into the outgoing roll (difficulty and Duality changes apply to action/reaction rolls).
 Passive `damageRules` feed the outgoing damage request. `rollOutcome` before a roll, `damageRules`
 from a selected option, and `adjustDamage` are blocked; unsupported roll operations are not silently
-applied. The roll is not sent if its commit is declined or fails. State-changing v2 options are
-specifically blocked within a requested roll, because their separate nested commit would stale the
-outer run's G1 batch.
+applied. The roll is not sent if its commit is declined or fails. Inside a requested roll (and in the damage
+dialog of a `requestDamage` step) the options are previewed and staged from the requesting run's staged
+state and join it through `NestedRuns` instead of committing separately. Options that roll a table pay before
+the send like any option (see `spend` above).
+
+**Commit prefix (requested rolls, task F1).** A run cannot finish before its requested Duality roll is posted, since
+it continues with the result. So when the player sends the roll, the roll owner calls the `RollGate.beforeSend` the
+sheet attached to the `NestedRuns` handle: the run's staged prefix (its operations so far, the joined options
+included, folded roll operations left out) commits as one batch with no report, from the run's starting state. The
+roll is posted only once that applied; a rejected or stale prefix posts nothing and cancels the run. When the run
+completes, the rest of its operations commit as a second batch from the prefix's staged state, with the run's whole
+report (logged locally when nothing is left to commit). A cancel, a failing later step or a rejected second batch
+then leaves what v1 leaves: the paid costs and the posted roll. A send that fails after the prefix was paid offers
+to post the same roll again instead of paying twice. A run with several requested rolls commits one prefix per roll.
+A `requestDamage` run instead finishes and commits as one batch at the dialog's send, before the post, since the run
+never learns the damage result. `requestRoll` runs only in action rules (validation code `context`, checked again by the
+runtime for steps a template reaches): roll options and after-roll triggers commit with or after another roll, so they
+cannot gate a roll of their own, and v1 never requested a roll from them. The automatic after-roll triggers of a
+requested roll wait until the requesting run has committed its rest, so their batch starts from the committed sheet
+and neither batch is stale.
+
+Accepted difference from v1: if the send fails after the prefix was paid and the player declines "Try again", or
+declines resending a prefix whose commit had an unknown outcome and it had in fact applied, the costs stay paid with
+no roll in chat. v1 paid only once the roll was sent. The roll owner shows a batch's committed roll operations
+(`automationRolls`) on its action report as a collapsible "Rolls" breakdown with each roll's dice and total.
 
 After a roll, `rollModifier`, `rollOutcome`, the `dualityDice` `swap`, `bonus` and `reroll` operations and
 `editDice` of the event roll stay in the commit run's `result` with the run's `roll`, for the host to apply
@@ -1082,9 +1180,10 @@ expression. `RollDetail` does not transmit kept/dropped status; the browser and 
 expression and the current faces, including after host-applied edits ([Posted-roll changes](#posted-roll-changes-g2a)). Malformed rolls safely produce
 no triggers. The schema fields and their producer tests are in `roll-event.ts` and `roll-event.test.ts`.
 
-**Remaining gaps and backlog owners.** F owns the atomic D1/G1 multi-run commit integration (including
-requested-roll batch safety), manual resource adjustment, chat display of G1 `automationRolls`, and
-party inputs for `selectTargets`; host-linked targets move to K if needed. F owns mode display and
+**Remaining gaps and backlog owners.** F1 delivered the atomic D1/G1 multi-run commit integration (including
+requested-roll batch safety), manual resource adjustment, chat display of G1 `automationRolls`, and party
+inputs for `selectTargets`. Party members known by identity only are not offered yet: acting on them needs
+host-linked actor data, which K owns. F owns mode display and
 item-use/mode-change reports; J owns entity display and entity-change reports. G2a added host-applied posted-roll
 changes and decided the `RollDetail` kept/dropped semantics; G2 still owns durable claims and ally/any audiences, and
 must assess `RemoteCompatibility.VERSION` for any protocol change. L owns rest/downtime actions and `adjustDamage`.

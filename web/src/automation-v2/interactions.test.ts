@@ -74,11 +74,11 @@ describe('dialog interactions', () => {
     const ui = dialogInteractions({ title: 'Rally', rollSource, performRoll });
     const request = { trait: 'agility', attack: false, reaction: true, difficulty: 10 };
     expect(await ui.requestRoll!(request)).toEqual({ total: 12 });
-    expect(performRoll).toHaveBeenCalledWith(request, 'Rally', rollSource);
+    expect(performRoll).toHaveBeenCalledWith(request, 'Rally', rollSource, undefined);
     performRoll.mockResolvedValueOnce(undefined as never);
     expect(await ui.requestRoll!(request)).toBe(CANCELLED);
     await dialogInteractions({ title: 'Rally', rollTitle: 'Rally Roll', rollSource, performRoll }).requestRoll!(request);
-    expect(performRoll).toHaveBeenLastCalledWith(request, 'Rally Roll', rollSource);
+    expect(performRoll).toHaveBeenLastCalledWith(request, 'Rally Roll', rollSource, undefined);
   });
 });
 

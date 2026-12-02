@@ -199,9 +199,12 @@ describe('v1 inventory vocabulary', () => {
       expect(everyMapping.filter(([, mapping]) => mapping.owner === finished).map(([key]) => key), finished).toEqual([]);
   });
 
-  it('leaves no field owned by D2 and keeps F with its nine rows', () => {
+  it('leaves no field owned by D2, and F keeps its eight rows once F1 converted RollOption.table', () => {
     expect(everyMapping.filter(([, mapping]) => mapping.owner === 'D').map(([key]) => key)).toEqual([]);
-    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F')).toHaveLength(9);
+    expect(everyMapping.filter(([, mapping]) => mapping.owner === 'F').map(([key]) => key).sort()).toEqual([
+      'ActionDef.check', 'ActionDef.refocus', 'ActionDef.shiftStance', 'Automation.criticalMelee', 'Automation.stances',
+      'Automation.unarmedWeapon', 'EffectDef.stance', 'RollTrigger.advanceEffect']);
+    expect(everyMapping.find(([key]) => key === 'RollOption.table')?.[1]).toMatchObject({ converts: true, owner: 'A2' });
   });
 
   it('assigns finished task A2 exactly the fields that convert', () => {

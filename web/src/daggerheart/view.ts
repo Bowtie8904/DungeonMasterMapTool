@@ -62,8 +62,9 @@ import { effectCounterViews, resourceViews } from '../automation-v2/surfaces';
 import { inlineMessage, resourceField } from '../automation-v2/widgets';
 import type { V2Commit } from '../automation-v2/surfaces';
 import type { RollData } from '../automation-v2/evaluate';
-import type { RollRequest as V2RollRequest } from '../automation-v2/runtime';
-import { addRollParts, postedRoll, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
+import type { NestedRuns, PartyMember, RollRequest as V2RollRequest } from '../automation-v2/runtime';
+import type { RollGate } from '../automation-v2/interactions';
+import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
   requestedRollTrait, requestedRollTags, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
@@ -186,10 +187,14 @@ export interface SheetViewOptions {
   onQuickAccess?: (content: HTMLElement | null) => void;
   onEditControl?: (control: HTMLElement) => void;
   /**
-   * Applies staged automation v2 results. Until host commits are connected, the sheet shows an in-app
-   * notice instead and applies nothing.
+   * Applies staged automation v2 results (Online Play: `hostCommit`, one atomic host batch per request). Without it the
+   * sheet shows an in-app notice instead and applies nothing.
    */
   onV2Commit?: V2Commit;
+  /** `onV2Commit` posts each request's chat reports itself, with the commit; the sheet then does not log them. */
+  v2CommitReports?: boolean;
+  /** The party v2 `selectTargets` steps offer beside this character. */
+  v2Party?: () => readonly PartyMember[];
 }
 
 /**
@@ -550,10 +555,13 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     gmFear: () => opts.gmFear?.() ?? 0,
     readOnly: () => opts.readOnly?.() === true,
     ...opts.onV2Commit && { commit: opts.onV2Commit },
+    ...opts.v2CommitReports && { commitReports: true },
+    ...opts.v2Party && { party: opts.v2Party },
+    rollBlocker: () => c.pendingDeathRoll ? 'Resolve pending Risk It All recovery in chat before rolling.' : undefined,
   };
   /** v2 roll options for a roll dialog; `tags` are the dialog's current roll tags. */
-  const v2Roll = (input: Omit<SheetRollInput, 'tags'>, extraTags: (tags: string[]) => string[] = tags => tags, requested = false): V2RollSetup =>
-    Object.assign((tags: string[]): V2RollPanel | undefined => v2RollPanel(c, v2Options, { ...input, tags: extraTags(tags) }, requested),
+  const v2Roll = (input: Omit<SheetRollInput, 'tags'>, extraTags: (tags: string[]) => string[] = tags => tags, nested?: NestedRuns): V2RollSetup =>
+    Object.assign((tags: string[]): V2RollPanel | undefined => v2RollPanel(c, v2Options, { ...input, tags: extraTags(tags) }, nested),
       { rollInput: (tags: string[]) => ({ tags: extraTags(tags), ...input.rollSource && { rollSource: input.rollSource } }) });
 
   const sendRoll = (source: string, weapon?: string, rollSource?: RollSource, onRef?: (ref: string) => void,
@@ -574,8 +582,10 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     return typeof sent === 'boolean' ? remember(sent) : sent.then(remember);
   };
   /** A v2 rule's plain chat roll: the v1 `sendRoll` request, sent for this sheet with the source's own roll source. */
-  v2Options.performChatRoll = async (request, rollSource, sourceLabel) => {
+  v2Options.performChatRoll = async (request, rollSource, sourceLabel, paid = false) => {
     if (c.pendingDeathRoll) { opts.onLog?.('Resolve pending Risk It All recovery in chat before rolling.'); return false; }
+    // The run already paid for this roll, so a lost connection offers to post it again instead of saying nothing was spent.
+    const notSent = paid ? 'Not connected. The roll was not sent; its cost was already paid and is not paid again.' : 'Not connected. Nothing was spent.';
     if (request.spent !== undefined) {
       // A resource roll: the dice the player paid for, a damage roll when it has a type (v1's resource-roll dialog).
       const key = sourceInstances(c).find(instance => instance.key === request.origin.source)?.legacyKey;
@@ -588,17 +598,23 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       });
       // v1 keeps its amount dialog open with this message so the player can retry; the amount is already chosen here, so retry offers the same roll.
       while (!await post())
-        if (!await confirmDialog('Not connected. Nothing was spent.', request.label, 'Try again')) return false;
+        if (!await confirmDialog(notSent, request.label, 'Try again')) return false;
       return true;
     }
     const dice = request.count === 0 ? '0' : request.sides === undefined ? String(request.count)
       : `${request.count}d${request.sides}${request.keep === undefined ? '' : `kh${request.keep}`}`;
     const base = request.base?.value ?? 0;
-    const sent = await sendRoll('', undefined, rollSource, undefined, { tags: [], ...(rollSource && { rollSource }) })({
+    const post = () => sendRoll('', undefined, rollSource, undefined, { tags: [], ...(rollSource && { rollSource }) })({
       label: request.label.slice(0, 80), expression: `${base}+${dice}`,
       contributions: [...(request.base ? [{ label: request.base.label, expression: String(base) }] : []),
         { label: `${sourceLabel ?? rollSource?.name ?? request.label} ${dice}`.slice(0, 120), expression: dice }],
     });
+    if (paid) {
+      while (!await post())
+        if (!await confirmDialog(notSent, request.label, 'Try again')) return false;
+      return true;
+    }
+    const sent = await post();
     if (!sent) opts.onLog?.('Not connected. The roll was not sent and nothing was spent.');
     return sent;
   };
@@ -630,7 +646,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       openWeaponDamage(featureWeapon(sourceLabel ?? rollSource?.name ?? 'Damage', spec), false, ['damage'], () => { sent = true; }, rollSource,
         undefined, undefined, 0, 0, undefined, undefined, undefined,
         // The dialog closes before it reports a sent roll, so settle once that report had its turn.
-        { onClose: () => queueMicrotask(() => resolve(sent)), pending: { cost: () => paid, blocker: () => blocked, recheck } });
+        { onClose: () => queueMicrotask(() => resolve(sent)), nested: pending.nested,
+          pending: { cost: () => paid, blocker: () => blocked, recheck, ...pending.beforeSend && { beforeSend: pending.beforeSend } } });
     }, (error: Error) => { opts.onLog?.(`Could not use ${sourceLabel ?? 'this action'}: ${error.message}`); resolve(false); });
   });
   const rollDuality = (label: string, trait: TraitName | null, targets: string[], weapon?: Weapon, rollSource?: RollSource, difficulty?: number) => {
@@ -650,24 +667,30 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
    * A v2 rule's requested roll: opens the roll dialog titled `title` and resolves the roll once the host posts
    * this sheet's roll with the sent ref. Closing the dialog without sending, or losing the connection, cancels.
    */
-  const performRoll = (bus: SheetBus) => (request: V2RollRequest, title: string, requestedBy?: RollSource): Promise<RollData | undefined> => {
+  /** Requested rolls whose requesting run has not settled yet, by roll ref (see `RollGate.settled`). */
+  const rollHolds = new Map<string, Promise<void>>();
+  const performRoll = (bus: SheetBus) => (request: V2RollRequest, title: string, requestedBy?: RollSource, nested?: RollGate): Promise<RollData | undefined> => {
     let trait: TraitName | undefined;
     try { trait = requestedRollTrait(c, request.trait); }
     catch (error) { return Promise.reject(error); }
     const targets = requestedRollTags(c, request);
-    const v2 = v2Roll({ ...(requestedBy && { rollSource: requestedBy }) }, tags => tags, true);
+    const v2 = v2Roll({ ...(requestedBy && { rollSource: requestedBy }) }, tags => tags, nested);
     const bonus = rollBonus(c, targets, undefined, false, v2.rollInput(targets));
     return new Promise(resolve => {
       let ref: string | undefined;
       let sent = false;
       let done = false;
       let timeout: ReturnType<typeof setTimeout> | undefined;
+      // The dialog's post-send options join the requesting run before it continues with the posted roll.
+      let dialogSettled!: () => void;
+      const dialogDone = new Promise<void>(settle => { dialogSettled = settle; });
       const finish = (roll: RollData | undefined) => {
         if (done) return;
         done = true;
         if (timeout) clearTimeout(timeout);
         stop();
-        resolve(roll);
+        if (roll === undefined) resolve(roll);
+        else void dialogDone.then(() => resolve(roll));
       };
       const stop = bus.watchRolls(m => {
         if (!m) finish(undefined);
@@ -676,28 +699,46 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       });
       const send = sendRoll(targets.join(','), undefined, requestedBy, next => { ref = next; },
         { tags: targets, ...(requestedBy && { rollSource: requestedBy }) });
+      // The run commits what it staged so far (its costs and the joined options') before the roll is posted (`beforeSend`).
+      let paid = false;
+      const applied = () => paid ? 'its costs up to the roll were already paid' : 'nothing was applied';
       const roll = async (r: RollRequest) => {
         try {
-          const result = await send(r.difficulty !== undefined || request.difficulty === undefined ? r : { ...r, difficulty: request.difficulty });
+          if (nested?.beforeSend && !paid) {
+            if (!await nested.beforeSend()) { finish(undefined); return false; }
+            paid = true;
+          }
+          const outgoing = r.difficulty !== undefined || request.difficulty === undefined ? r : { ...r, difficulty: request.difficulty };
+          let result = await send(outgoing);
+          // Paid already: offer the same roll again rather than leaving the payment without its roll.
+          while (!result && paid
+            && await confirmDialog('Not connected. The requested roll was not sent; its costs were already paid and are not paid again.', title, 'Try again'))
+            result = await send(outgoing);
           sent = result;
+          if (result) nested?.posted?.();
+          if (result && ref && nested?.settled) {
+            const hold = ref;
+            rollHolds.set(hold, nested.settled);
+            void nested.settled.then(() => rollHolds.delete(hold));
+          }
           if (!result) {
-            void noticeDialog('The requested roll was rejected or could not be sent. The action was cancelled and nothing was applied.', title);
+            void noticeDialog(`The requested roll was rejected or could not be sent. The action was cancelled and ${applied()}.`, title);
             finish(undefined);
             return false;
           }
           if (!done) timeout = setTimeout(() => {
-            void noticeDialog('The requested roll was not received before the timeout. The action was cancelled and nothing was applied.', title);
+            void noticeDialog(`The requested roll was not received before the timeout. The action was cancelled and ${applied()}.`, title);
             finish(undefined);
           }, 30000);
           return true;
         } catch (error) {
-          void noticeDialog(`The requested roll could not be sent: ${(error as Error).message}. The action was cancelled and nothing was applied.`, title);
+          void noticeDialog(`The requested roll could not be sent: ${(error as Error).message}. The action was cancelled and ${applied()}.`, title);
           finish(undefined);
           return false;
         }
       };
-      openRollDialog(root, c, title, trait ? traitContributions(c, trait as TraitName) : [], bonus, roll, () => { consumeBonus(c, bonus); render(); }, targets, undefined, undefined, undefined, false, undefined, undefined, undefined, undefined, 0, undefined, undefined, opts.supportsDomainCardAutomation, undefined, false, undefined, undefined, opts.supportsHelpAlly,
-        v2, () => { if (!sent) finish(undefined); }, true);
+      openRollDialog(root, c, title, trait ? traitContributions(c, trait as TraitName) : [], bonus, roll, () => { dialogSettled(); consumeBonus(c, bonus); render(); }, targets, undefined, undefined, undefined, false, undefined, undefined, undefined, undefined, 0, undefined, undefined, opts.supportsDomainCardAutomation, undefined, false, undefined, undefined, opts.supportsHelpAlly,
+        v2, () => { dialogSettled(); if (!sent) finish(undefined); }, true);
     });
   };
   if (opts.bus) {
@@ -722,8 +763,14 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     };
     bus.v2RollPosted = m => {
       if (!m.ref || !bus.sent.has(m.ref)) return;
-      const posted = postedRoll(c, m, m.ref ? bus.sent.get(m.ref) : undefined);
-      if (posted) void v2AutomaticRollTriggers(c, v2Options, posted);
+      // A roll a v2 action requested: its own run commits the rest of its operations first, then the roll's automatic
+      // triggers run on the committed sheet, so neither batch stales the other.
+      const hold = rollHolds.get(m.ref) ?? Promise.resolve();
+      const ref = m.ref;
+      void hold.then(async () => {
+        const posted = postedRoll(c, m, bus.sent.get(ref));
+        if (posted) await v2AutomaticRollTriggers(c, v2Options, posted);
+      });
     };
   }
   const rollDamage = (label: string, expression: string, rollSource?: RollSource) =>
@@ -740,7 +787,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const title = `${w.name}${w.profile ? ` (${w.profile})` : ''}`;
     const tags = ['damage', ...(w.damageType === 'magic' ? ['magicdamage'] : []), ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(w.profile ? [`weaponProfile:${w.profile}`] : []), ...(w.dieOverride ? [`damageDie:${w.dieOverride}`] : [])];
     const source = rollSource ?? rollSourceFor(c, `weapon:${w.name}`);
-    const v2 = v2Roll({ weapon: w, ...(source ? { rollSource: source } : {}), ...(attackFear !== undefined && { attackFear }) }, () => tags);
+    const v2 = v2Roll({ weapon: w, ...(source ? { rollSource: source } : {}), ...(attackFear !== undefined && { attackFear }) }, () => tags, hooks?.nested);
     const bonus = rollBonus(c, targets, w, false, v2.rollInput(targets));
     if (linkedBonus) {
       bonus.value += linkedBonus;
@@ -839,7 +886,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   }
   function actionRow(key: string, a: Automation | undefined, label: string, hooks: { extraBlock?: () => string | null; after?: (action: ActionDef) => void } = {}): HTMLElement | null {
     if (automationKind(a) === 'v2')
-      return v2SourceRow(c, v2Options, { automation: a, label, register: refresh => actionRefreshers.push(refresh) })?.element ?? null;
+      return v2SourceRow(c, v2Options, { automation: a, label, register: refresh => actionRefreshers.push(refresh), onAdjusted: () => render(false) })?.element ?? null;
     const actions = sheetActions(a);
     if (!actions.length && (!a?.resources?.length || a.classResourceOnly) && !a?.effectCounters?.length && !a?.dicePool && !a?.uses) return null;
     const row = el('div', { class: 'row actions' });
@@ -1560,11 +1607,17 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
               groups.set(key, [...groups.get(key) ?? [], entry]);
             }
             const grouped = new Set([...groups.values()].flat());
+            // Set by hand like a v1 resource input, committed through the v2 commit path; read-only without one.
+            const field = (entry: (typeof resources)[number]) => resourceField(entry.resource,
+              opts.onV2Commit && !opts.readOnly?.() ? async (resource, value) => {
+                await v2AdjustResource(c, v2Options, entry.source.key, resource.id, value);
+                render(false);
+              } : undefined);
             host.replaceChildren(
-              ...resources.filter(entry => !grouped.has(entry)).map(({ resource }) => vital(resource.label, resourceField(resource))),
+              ...resources.filter(entry => !grouped.has(entry)).map(entry => vital(entry.resource.label, field(entry))),
               ...[...groups.values()].map(entries => vital(entries[0].resource.group!,
                 el('div', { class: 'dh-resource-group', role: 'group', ariaLabel: entries[0].resource.group },
-                  ...entries.map(({ resource }) => resourceField(resource))), 'resource-group-vital')),
+                  ...entries.map(field)), 'resource-group-vital')),
               ...rows.flatMap(row => row.counters.filter(counter => !counter.cardOnly))
                 .map(counter => vital(counter.label, el('output', { ariaLabel: counter.label }, counter.text))),
             );
@@ -2031,7 +2084,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     }
     if (actions) node.append(actions);
     if (quick && automationKind(f.automation) === 'v2' && (f.automation as { presentation?: { resourceLayout?: string } }).presentation?.resourceLayout === 'card') {
-      const resources = v2SourceRow(c, v2Options, { automation: f.automation, label: f.name, part: 'resources' });
+      const resources = v2SourceRow(c, v2Options, { automation: f.automation, label: f.name, part: 'resources', onAdjusted: () => render(false) });
       if (resources) node.append(resources.element);
     }
     if (quick && f.automation?.classResourceOnly) {
@@ -2797,8 +2850,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   return root;
 }
 
-/** What a v2 action needs from the damage dialog it opens: to hear when the dialog closes, and to have the action's cost and blocker enforced in it. */
-export interface DamageDialogHooks { onClose?: () => void; pending?: V2Pending }
+/**
+ * What a v2 action needs from the damage dialog it opens: to hear when the dialog closes, to have the action's cost and blocker
+ * enforced in it, and to have the dialog's v2 options join the action (`nested`) so they commit with it as one batch.
+ */
+export interface DamageDialogHooks { onClose?: () => void; pending?: V2Pending; nested?: NestedRuns }
 
 export interface PendingAction { key: string; automation: Automation; action: ActionDef; blocker?: () => string | null }
 
@@ -2806,7 +2862,13 @@ export interface PendingAction { key: string; automation: Automation; action: Ac
  * A v2 action a damage dialog pays for once its roll is sent: the cost v1 charges beside the selected options', and why the action can
  * no longer run. `recheck` re-reads the sheet (the dialog stays open while it changes) and refreshes `cost` and `blocker`.
  */
-export interface V2Pending { cost(): Record<string, number>; blocker(): string | undefined; recheck(): Promise<string | undefined> }
+export interface V2Pending { cost(): Record<string, number>; blocker(): string | undefined; recheck(): Promise<string | undefined>;
+  /**
+   * Called once when the player sends, after the dialog's options were staged and joined: the action commits its cost (with
+   * the joined options) and this resolves whether it was applied. The roll is posted only then; otherwise the dialog closes
+   * unsent. A retried send after a lost connection does not call it again.
+   */
+  beforeSend?(): Promise<boolean> }
 
 /** Dialog that splits exactly `total` Hope among other characters and submits the allocations. */
 export function openHopeDistribution(host: HTMLElement, title: string, total: number, actors: Array<{ id: string; name: string }>,
@@ -2873,6 +2935,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   v2?: V2RollPanelFactory, onClose?: () => void, lockRequestedReaction = false, v2Pending?: V2Pending): void {
   const mod = trait.reduce((n, s) => n + Number(s.expression), 0);
   let reaction = targets.includes('reaction');
+  /** The v2 action this dialog belongs to committed its cost (`v2Pending.beforeSend`); a retried send does not pay again. */
+  let actionPaid = false;
   const canChooseReaction = !lockRequestedReaction && !weapon && !pendingAction && !targets.includes('attack') && targets.some((target) => target.startsWith('trait:'));
   const currentTargets = () => weapon ? targets : rollTargets(targets, reaction);
   let advantage = '0';
@@ -3345,7 +3409,15 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         const problem = await panel.commit(staged);
         if (problem !== null) { error.textContent = problem; return; }
       }
-      const notSent = panel?.committed()
+      // A v2 action pays (with the options that joined it) before its roll is posted, so a posted roll is never left unpaid.
+      if (v2Pending?.beforeSend && !actionPaid) {
+        if (!await v2Pending.beforeSend()) { closeOnFailure = true; return; }
+        actionPaid = true;
+      }
+      const notSent = panel?.joined() && !actionPaid
+        // Joined options are paid only when the requesting action commits, so nothing was paid yet.
+        ? 'Not connected. The roll was not sent. The selected automation v2 options are kept for the action and are not paid twice when you retry.'
+        : panel?.committed() || actionPaid
         ? 'Not connected. The roll was not sent. Automation v2 costs were already applied and are not paid again when you retry.'
         : 'Not connected. The roll was not sent and no costs were paid.';
       const result = onRoll(request);
@@ -3357,6 +3429,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
           return current ? { ...option, item: current.item, prepared: current.prepared } : option;
         });
         commitRollOptions(c, refreshed, !!e, targets, refund?.refunded, replacement);
+        // v1 rolls an option table only after a successful send; v2 table options run (and commit) here.
+        if (panel && staged) await panel.afterSend(staged);
         setSending(false);
         close(); onSent();
       }

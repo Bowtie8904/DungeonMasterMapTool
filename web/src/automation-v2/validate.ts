@@ -7,6 +7,33 @@ import { CURRENT_TRACKS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type
   type Dice, type Effect, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
   type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
 
+export const NESTED_OPTION_TABLE = 'A roll option pays its steps before its first table step before the send and rolls the table after it, '
+  + 'so that table must be a top-level step of the rule, not nested in another step';
+
+/** Path of the first table step nested in `step` (its branches or loop body), if any. */
+function nestedTable(step: Step, at: string): string | undefined {
+  const fields: Array<[string, Step[] | undefined]> = step.type === 'branch' ? [['then', step.then], ['else', step.else]]
+    : step.type === 'forEach' ? [['steps', step.steps]] : [];
+  for (const [field, children] of fields)
+    for (const [k, child] of (Array.isArray(children) ? children : []).entries()) {
+      const path = `${at}/${field}/${k}`;
+      if (child.type === 'table') return path;
+      const deeper = nestedTable(child, path);
+      if (deeper) return deeper;
+    }
+  return undefined;
+}
+
+/** In a before-roll rule (a roll option) the first table step must be top level: no table may sit inside a step before it. */
+function optionTableAtTopLevel(rule: Rule, path: string): void {
+  if (rule.trigger.type !== 'roll' || rule.trigger.phase !== 'before') return;
+  for (const [j, step] of rule.steps.entries()) {
+    if (step.type === 'table') return;
+    const nested = nestedTable(step, `${path}/steps/${j}`);
+    if (nested) reject(nested, 'context', NESTED_OPTION_TABLE);
+  }
+}
+
 const ajv = new Ajv2020({ strict: true, strictRequired: false, allErrors: true, allowUnionTypes: true });
 const catalogShape = ajv.compile<Catalog>(sharedSchema);
 const signatureShape = ajv.compile<Signature>({ $ref: `${sharedSchema.$id}#/$defs/signature` });
@@ -310,6 +337,7 @@ class Validator {
       this.dice(rule.presentation.optionDice, `${path}/presentation/optionDice`, context);
     this.texts(rule.texts, `${path}/texts`);
     if (rule.condition !== undefined) this.value(rule.condition, `${path}/condition`, context, 'boolean');
+    optionTableAtTopLevel(rule, path);
     this.steps(rule.steps, `${path}/steps`, context, true);
   }
 
@@ -624,6 +652,10 @@ class Validator {
           break;
         }
         case 'requestRoll':
+          // A requested roll is paid before it is posted (the commit prefix of a sheet action); roll options and after-roll
+          // triggers commit with or after another roll, and v1 never requested a roll from them.
+          if (context.trigger && context.trigger.type !== 'action')
+            reject(at, 'context', 'requestRoll can only run in an action rule');
           if (typeof step.trait === 'object') this.value(step.trait, `${at}/trait`, context, 'string');
           if (step.difficulty !== undefined) this.value(step.difficulty, `${at}/difficulty`, context, 'number');
           output = 'roll';

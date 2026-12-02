@@ -1,8 +1,9 @@
 import { acceptSheetVersion, ApiError, hostFetch } from '../api';
 import type { SourceKind, SourceState } from '../daggerheart/automation-state';
+import type { RollSource } from '../protocol';
 import type { JsonValue } from './evaluate';
 import type { Operation, RuntimeResult, RuntimeSource, WorkflowState } from './runtime';
-import { isPostedRollChange, type PostedRollRef } from './surfaces';
+import { isPostedRollChange, type PostedRollRef, type V2Commit, type V2CommitRequest } from './surfaces';
 
 export interface AutomationBatch {
   version: 1;
@@ -14,7 +15,29 @@ export interface AutomationBatch {
   operations: ({ [key: string]: JsonValue })[];
   /** The roll in chat that the posted-roll operations change, with the faces and total the run read (stale check). */
   roll?: { id: string | number; ts: number; rolls: number[]; total: number };
+  /**
+   * The action messages that record the batch: one "ACTION USED" message per report, the first carrying the batch's roll
+   * operations. An empty list posts no message (unless the host adds death-move results). Absent: one message titled by
+   * `label` with the batch's report and roll lines.
+   */
+  reports?: BatchReport[];
+  /**
+   * Client-generated ID of this request (8-128 of A-Z, a-z, 0-9, `_` and `-`). The host applies a request ID at most once per
+   * session: a repeated ID returns success and applies and posts nothing, so a request whose answer was lost can be resent.
+   */
+  requestId?: string;
+  /**
+   * The rule runs of a multi-run request, in order: each run's source, rule, label and number of consecutive operations. The host
+   * authorizes each run's posted-roll changes by that run's own source and rule. Absent: the batch is one run of `source`/`rule`.
+   */
+  runs?: { source: string; rule: string; operations: number; label?: string }[];
 }
+
+export interface BatchReport { title: string; lines: string[]; rollSource?: RollSource }
+
+/** Limits of a batch report, matching the host. */
+export const MAX_BATCH_REPORTS = 20;
+export const MAX_REPORT_LINES = 100;
 
 export interface BatchOptions {
   /** Workflow actor ID for the character that initiated the run. */
@@ -35,11 +58,18 @@ export interface BatchCommitResponse {
 }
 
 export class AutomationBatchError extends ApiError {
+  /**
+   * `unknownOutcome`: the answer did not come from the host's batch handler (a gateway error or a body that is not the host's
+   * JSON error), so the batch may have been applied.
+   */
   constructor(message: string, status: number, public readonly latestSheet?: Record<string, unknown>,
-    public readonly version?: string) {
+    public readonly version?: string, public readonly unknownOutcome = false) {
     super(message, status);
   }
 }
+
+/** Gateway statuses a proxy answers with even when the host may have applied the request. */
+const GATEWAY_STATUSES = new Set([502, 503, 504]);
 
 type Completed = Extract<RuntimeResult, { status: 'completed' }>;
 type Transport = (url: string, options?: RequestInit) => Promise<Response>;
@@ -139,17 +169,140 @@ export function buildBatch(before: WorkflowState, result: Completed, options: Ba
   return batch;
 }
 
+/** A new request ID for a batch. */
+const requestId = (): string => crypto.randomUUID();
+
+const clip = (text: string, max: number) => text.length > max ? text.slice(0, max) : text;
+
+/** Same value, regardless of object key order. */
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length
+    && a.every((item, i) => sameJson(item, b[i]));
+  if (!isObject(a) || !isObject(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && sameJson(a[key], b[key]));
+}
+
+function batchReports(reports: NonNullable<V2CommitRequest['reports']>, fallback: string): BatchReport[] {
+  if (reports.length > MAX_BATCH_REPORTS) throw new Error(`A commit can post at most ${MAX_BATCH_REPORTS} action reports.`);
+  return reports.map(report => {
+    const lines = report.lines.length > MAX_REPORT_LINES ? [...report.lines.slice(0, MAX_REPORT_LINES - 1), '...'] : report.lines;
+    return { title: clip(report.title.trim() || fallback, 240), lines: lines.map(line => clip(line, 1000)),
+      ...report.rollSource && { rollSource: report.rollSource } };
+  });
+}
+
+/**
+ * Builds one batch for every run of a commit request, so they commit all or nothing (for example the selected roll options of
+ * one roll, or a workflow and the options of the roll it requested). The runs must chain: each starts from the previous run's
+ * staged state. The first run's source and rule identify the workflow, every touched source is expected as it was before the
+ * first run, and the operations keep run order. The request's reports become the batch's action messages.
+ */
+export function buildRequestBatch(request: V2CommitRequest, actors: Readonly<Record<string, string>>): AutomationBatch {
+  const [first, ...rest] = request.runs;
+  if (!first) throw new Error('A commit request needs at least one run.');
+  let previous = first;
+  for (const run of rest) {
+    if (run.before !== previous.result.state && !sameJson(run.before, previous.result.state))
+      throw new Error(`"${run.label}" does not continue from "${previous.label}", so they cannot be applied together.`);
+    previous = run;
+  }
+  const sources = new Map<string, RuntimeSource>(request.sources.map(source => [source.key, source]));
+  for (const run of request.runs) sources.set(run.source.key, run.source);
+  const merged: Completed = { ...previous.result, operations: request.runs.flatMap(run => run.result.operations) };
+  const label = clip(request.label.trim() || first.label.trim() || first.source.name, 240);
+  // All posted-roll changes of one interaction share the roll in chat and go in this one batch (the host checks the roll once).
+  const rolls = request.runs.flatMap(run => run.roll ? [run.roll] : []);
+  if (rolls.some(roll => roll.id !== rolls[0].id || roll.ts !== rolls[0].ts))
+    throw new Error('One commit can change only one roll in chat.');
+  const batch = buildBatch(first.before, merged, { actor: request.actor, actors, source: first.source, sources: [...sources.values()],
+    rule: first.rule, label, ...rolls.length && { roll: rolls[0] } });
+  if (request.runs.length > 1) {
+    for (const run of rest) if (!/^[A-Za-z0-9_-]{1,128}$/.test(run.rule) || ['__proto__', 'prototype', 'constructor'].includes(run.rule))
+      throw new Error('Automation rule ID must be a local ID.');
+    batch.runs = request.runs.map(run => ({ source: run.source.key, rule: run.rule, operations: run.result.operations.length,
+      ...run.label.trim() && { label: clip(run.label.trim(), 240) } }));
+  }
+  if (request.reports) batch.reports = batchReports(request.reports, label);
+  batch.requestId = requestId();
+  return batch;
+}
+
+export interface HostCommitOptions {
+  /** Maps workflow actor IDs (the acting character is "self") to Online Play character IDs. */
+  actors: () => Readonly<Record<string, string>>;
+  /** Saves pending sheet edits before the batch is sent, so the host checks it against the sheet the player sees. */
+  prepare?: () => Promise<void>;
+  /** Shows the committed sheet (the response's sheet state when present), or reloads it after a conflict or an unknown outcome. */
+  refresh?: (state?: BatchCommitResponse['sheetState']) => Promise<void>;
+  /** Tells the player what happened when the request did not apply (or may have). */
+  notify: (message: string, title: string) => Promise<void> | void;
+  /**
+   * Asks whether to send the same batch again after the host's answer was lost. The host applies a request ID at most once,
+   * so this is safe. Without it the outcome is reported as unknown.
+   */
+  confirm?: (message: string, title: string) => Promise<boolean>;
+  transport?: Transport;
+}
+
+/**
+ * The sheet's commit callback (`V2Commit`) backed by the host: each request becomes one atomic host batch, which also posts
+ * the request's reports. Resolves false, after telling the player, when nothing was applied: an invalid request or a host
+ * rejection (stale state included). When the host's answer is lost (a network error or an unreadable response), the batch
+ * may have been applied: the sheet is reloaded and the player may resend the same batch, which the host de-duplicates by its
+ * request ID; if they do not, this resolves false with a message that the outcome is unknown, never "nothing was applied".
+ */
+export function hostCommit(options: HostCommitOptions): V2Commit {
+  return async request => {
+    // A later part of an interaction whose earlier part already applied says so instead of claiming nothing was applied.
+    const nothing = request.partial ? `Nothing more was applied, but ${request.partial}` : 'Nothing was applied.';
+    let batch: AutomationBatch;
+    try {
+      batch = buildRequestBatch(request, options.actors());
+      await options.prepare?.();
+    } catch (error) {
+      await options.notify(`${(error as Error).message} ${nothing}`, request.label);
+      return false;
+    }
+    for (;;) {
+      try {
+        const response = await commitBatch(batch, options.transport);
+        await options.refresh?.(response?.sheetState);
+        return true;
+      } catch (error) {
+        const message = (error as Error).message;
+        if (error instanceof ApiError && !(error instanceof AutomationBatchError && error.unknownOutcome)) {
+          // The host answered: the batch was rejected as a whole.
+          if (error.status === 409) {
+            try { await options.refresh?.(); } catch { /* the conflict is reported below */ }
+          }
+          await options.notify(`${message} ${nothing}`, request.label);
+          return false;
+        }
+        try { await options.refresh?.(); } catch { /* the unknown outcome is reported below */ }
+        const unknown = `The host did not answer (${message}), so it is not known whether ${request.label} was applied.`;
+        if (await options.confirm?.(`${unknown} Sending it again is safe: the host applies it at most once.`, request.label)) continue;
+        await options.notify(`${unknown} Check the sheet and the chat before using it again.`, request.label);
+        return false;
+      }
+    }
+  };
+}
+
 async function responseError(response: Response): Promise<AutomationBatchError> {
   let body: { error?: unknown; sheet?: unknown; version?: unknown } = {};
+  let hostAnswer = false;
   try {
     body = await response.json() as typeof body;
+    hostAnswer = isObject(body) && typeof body.error === 'string';
   } catch {
-    // Older hosts may return an empty response body.
+    // Not the host's JSON error: a proxy or gateway answered, so the outcome is unknown.
   }
-  const message = typeof body.error === 'string' ? body.error : `Automation batch failed (${response.status}).`;
+  const message = hostAnswer ? String(body.error) : `Automation batch failed (${response.status}).`;
   const sheet = isObject(body.sheet) ? body.sheet : undefined;
   const version = typeof body.version === 'string' ? body.version : undefined;
-  return new AutomationBatchError(message, response.status, sheet, version);
+  return new AutomationBatchError(message, response.status, sheet, version, !hostAnswer || GATEWAY_STATUSES.has(response.status));
 }
 
 /** Sends at most one HTTP request; empty workflows do not create an action message. */

@@ -2491,6 +2491,23 @@ public final class OnlineSessionServer {
         deliver(report, null, false);
     }
 
+    /** Most request IDs of applied automation batches the server remembers (per campaign and character), oldest dropped first. */
+    static final int APPLIED_BATCH_MEMORY = 1000;
+    private final Set<String> appliedAutomationBatches = java.util.Collections.newSetFromMap(new java.util.LinkedHashMap<>() {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) { return size() > APPLIED_BATCH_MEMORY; }
+    });
+
+    /** An "ACTION USED" chat message of an automation batch, in the sheet's report format. */
+    private ObjectNode actionMessage(String playerId, String sender, String actorId, String title, String actorName,
+                                     List<String> lines, ObjectNode rollSource) {
+        String text = clip("ACTION USED\n" + title + "\n" + actorName
+                + lines.stream().map(line -> "\n• " + line).reduce("", String::concat));
+        ObjectNode message = chatMessage(playerId, sender, null, text);
+        message.put("actorId", actorId);
+        message.set("rollSource", rollSource.deepCopy());
+        return message;
+    }
+
     private synchronized void handleAutomationBatch(Context ctx) {
         String playerId = requirePlayer(ctx);
         if (playerId == null) return;
@@ -2513,6 +2530,15 @@ public final class OnlineSessionServer {
             }
             if (sourceActor.isDisabled())
                 throw new AutomationBatch.Rejection(403, "This character is disabled.", actorId);
+            // A request ID is applied at most once: a client resending a batch whose answer it lost gets success, and nothing
+            // is applied or posted again.
+            AutomationBatch.checkVersion(request, actorId);
+            String requestId = AutomationBatch.requestId(request, actorId);
+            String appliedKey = requestId == null ? null : c.getId() + "\n" + actorId + "\n" + requestId;
+            if (appliedKey != null && appliedAutomationBatches.contains(appliedKey)) {
+                actionResponse(ctx, playerId, sourceActor);
+                return;
+            }
 
             Map<String, ObjectNode> changedSheets = new java.util.LinkedHashMap<>();
             changedSheets.put(actorId, storedSheet(actorId));
@@ -2531,12 +2557,17 @@ public final class OnlineSessionServer {
             if (request.has("roll")) {
                 ObjectNode roll = findSessionRoll(request.path("roll"));
                 requireOwnVisibleRoll(sourceActor, roll);
-                posted = new AutomationBatch.PostedRoll(roll.deepCopy(), batchSourceRules(changedSheets.get(actorId),
+                ObjectNode acting = changedSheets.get(actorId);
+                // Other runs of the batch (the automatic triggers of one roll) are authorized by their own source's rules.
+                posted = new AutomationBatch.PostedRoll(roll.deepCopy(), batchSourceRules(acting,
                         request.path("source").path("key").asText(""), request.path("source").path("name").asText("")),
-                        config.maxDice(), diceRandom);
+                        config.maxDice(), diceRandom,
+                        key -> batchSourceRules(acting, key, request.path("sources").path(key).path("name").asText("")));
             }
+            // An unstored spell of a domain card is accepted only when the catalog indexes it, as batchSourceRules reads it.
             AutomationBatch.Result batch = AutomationBatch.apply(request, actorId, changedSheets, c.getFear(), posted,
-                    CharacterSheetRules.disabledActors(c));
+                    CharacterSheetRules.disabledActors(c),
+                    (card, spell) -> catalogAutomation("card:" + card + "/" + spell, spell, null) != null);
             List<String> deathReports = normalizeDeathChanges(changedSheets);
             for (ObjectNode sheet : changedSheets.values()) {
                 DmCustomEffects.reconcileCapacity(sheet);
@@ -2547,31 +2578,55 @@ public final class OnlineSessionServer {
             }
             String sourceName = request.path("source").path("name").asText("Automation");
             String label = request.path("label").asText(sourceName);
-            List<String> reportLines = new ArrayList<>(batch.reports());
-            reportLines.addAll(deathReports);
-            if (reportLines.isEmpty()) reportLines.add("Workflow completed.");
-            String text = clip("ACTION USED\n" + label + "\n" + sourceActor.getName()
-                    + reportLines.stream().map(line -> "\n• " + line).reduce("", String::concat));
             Campaign.Player player = c.player(playerId);
-            ObjectNode message = chatMessage(playerId, player == null ? sourceActor.getName() : player.getName(), null, text);
-            message.put("actorId", actorId);
-            ObjectNode sourceDescription = message.putObject("rollSource").put("name", sourceName);
-            sourceDescription.put("text", "");
-            sourceDescription.put("source", request.path("source").path("key").asText(""));
-            var rollOperations = message.putArray("automationRolls");
-            for (JsonNode operation : request.path("operations")) {
-                if (Set.of("roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll")
-                        .contains(operation.path("type").asText()) && operation.has("roll"))
-                    rollOperations.add(operation.deepCopy());
+            String sender = player == null ? sourceActor.getName() : player.getName();
+            ObjectNode defaultSource = MAPPER.createObjectNode().put("name", sourceName).put("text", "")
+                    .put("source", request.path("source").path("key").asText(""));
+            List<ObjectNode> messages = new ArrayList<>();
+            if (batch.messages() == null) {
+                // Without client reports: one message titled by the label, with the report and roll lines.
+                List<String> reportLines = new ArrayList<>(batch.reports());
+                reportLines.addAll(deathReports);
+                if (reportLines.isEmpty()) reportLines.add("Workflow completed.");
+                messages.add(actionMessage(playerId, sender, actorId, label, sourceActor.getName(), reportLines, defaultSource));
+            } else {
+                // The client's reports are the record; an empty list posts nothing unless a death move needs reporting.
+                // The host's lines about the posted roll it changed (new faces and totals the client cannot know) follow the
+                // report of the run that made them: the sheet sends one report per run, in run order. Lines of runs without
+                // a report of their own follow the last report.
+                List<AutomationBatch.Message> reports = batch.messages();
+                List<List<String>> postedLines = batch.postedReports();
+                for (int i = 0; i < reports.size(); i++) {
+                    AutomationBatch.Message report = reports.get(i);
+                    List<String> lines = new ArrayList<>(report.lines());
+                    if (i < postedLines.size()) lines.addAll(postedLines.get(i));
+                    if (i == reports.size() - 1) for (int j = reports.size(); j < postedLines.size(); j++) lines.addAll(postedLines.get(j));
+                    messages.add(actionMessage(playerId, sender, actorId, report.title(), sourceActor.getName(), lines,
+                            report.rollSource() == null ? defaultSource : report.rollSource()));
+                }
+                // Without a client report (an empty list), the host's posted-roll lines and death results still get the default message.
+                List<String> unreported = new ArrayList<>();
+                if (reports.isEmpty()) postedLines.forEach(unreported::addAll);
+                unreported.addAll(deathReports);
+                if (!unreported.isEmpty()) messages.add(actionMessage(playerId, sender, actorId, label,
+                        sourceActor.getName(), unreported, defaultSource));
+            }
+            if (!messages.isEmpty()) {
+                var rollOperations = messages.getFirst().putArray("automationRolls");
+                for (JsonNode operation : request.path("operations")) {
+                    if (Set.of("roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll")
+                            .contains(operation.path("type").asText()) && operation.has("roll"))
+                        rollOperations.add(operation.deepCopy());
+                }
             }
 
             if (batch.fearChanged()) {
-                store.saveFearReward(c.getId(), changedSheets, batch.postedRoll(), List.of(message), batch.fear());
+                store.saveFearReward(c.getId(), changedSheets, batch.postedRoll(), List.copyOf(messages), batch.fear());
                 c.setFear(batch.fear());
                 patchAllMaps(next -> next.put("fear", batch.fear()));
                 host.campaignChanged(c);
             } else {
-                store.saveSheetsAndResults(c.getId(), changedSheets, batch.postedRoll(), List.of(message));
+                store.saveSheetsAndResults(c.getId(), changedSheets, batch.postedRoll(), List.copyOf(messages));
             }
             if (batch.postedRoll() != null) broadcastRollUpdate(batch.postedRoll());
             batch.stockChanged().forEach(this::stockChanged);
@@ -2579,7 +2634,8 @@ public final class OnlineSessionServer {
                 Campaign.Actor actor = c.actor(entry.getKey());
                 if (actor != null) sendFeatureState(actor, entry.getValue());
             }
-            deliver(message, null, false);
+            if (appliedKey != null) appliedAutomationBatches.add(appliedKey);
+            for (ObjectNode message : messages) deliver(message, null, false);
             actionResponse(ctx, playerId, sourceActor);
         } catch (AutomationBatch.Rejection e) {
             ObjectNode body = errorBody(e.getMessage());

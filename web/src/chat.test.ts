@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { keptRolls, renderLogEntry, rollDetails } from './chat';
+import { automationRollsView, keptRolls, renderLogEntry, rollDetails } from './chat';
+import { installFakeDom, type FakeElement } from './automation-v2/test-dom';
 import type { ChatMessage, RollMessage } from './protocol';
 
 const message: RollMessage = {
@@ -384,4 +385,30 @@ describe('roll breakdowns', () => {
     expect(details.map(d => d.total)).toEqual([8, 2, -3, 0]);
     expect(details.flatMap(d => d.rolls)).toEqual([3, 5, 2]);
   });
+});
+
+it('shows the rolls an automation batch committed on its action report, and ignores malformed entries (F1)', () => {
+  installFakeDom();
+  try {
+    const die = (face: number, sides: number, kept = true) => ({ face, sides, kept, source: 'Omen', pool: 'dice' });
+    const roll = (total: number, dice: unknown[]) => ({ roll: { kind: 'plain', tags: [], total, dice } });
+    const m: ChatMessage = { id: 4, ts: 0, fromId: 'player', from: 'Mara', actorId: 'hero',
+      text: 'ACTION USED\nOmen\nMara\n• rolled 1d6 = 4: Calm', automationRolls: [
+        { type: 'table', text: 'Calm', outcome: 0, roll: roll(4, [die(4, 6)]) },
+        { type: 'chatRoll', label: 'Fortune', roll: roll(9, [die(6, 6), die(3, 6), die(1, 6, false)]) },
+        { type: 'damageRoll', damageType: 'magic', roll: roll(7, [die(7, 8)]) },
+        { type: 'requestRoll', roll: roll(15, []) },
+        { type: 'table', text: 'Broken', roll: { roll: { total: 'x' } } },
+        { type: 'unknown', roll: roll(1, []) },
+      ] };
+    const card = renderLogEntry({ kind: 'chat', m }, 'player') as unknown as FakeElement;
+    expect(card.className).toContain('action-report');
+    const rolls = card.querySelector('details.automation-rolls')!;
+    expect(rolls.querySelectorAll('div.roll-detail').map(row => row.text())).toEqual([
+      'Calm[d6: 4]4', 'Fortune[d6: 6, d6: 3, d6: 1 (dropped)]9', 'magic damage[d8: 7]7', 'Requested roll15']);
+    expect(automationRollsView(undefined)).toBeNull();
+    expect(automationRollsView([{ type: 'roll', roll: { roll: { total: Infinity } } }])).toBeNull();
+    const plain = renderLogEntry({ kind: 'chat', m: { ...m, automationRolls: undefined } }, 'player') as unknown as FakeElement;
+    expect(plain.querySelector('details.automation-rolls')).toBeNull();
+  } finally { vi.unstubAllGlobals(); }
 });

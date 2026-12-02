@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ActorSnapshot } from './evaluate';
 import { availableActions, CANCELLED, collectPassive, collectPassiveStats, rollMatches, runRule, watchTransitions, type Interactions,
-  type RegisteredHandler, type RuntimeContext, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
+  type NestedRuns, type RegisteredHandler, type RuntimeContext, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import type { Automation, Rule, Signature, Step, Template, Trigger } from './schema';
 import { validateCatalog } from './validate';
 
@@ -322,6 +322,63 @@ describe('v2 runtime: interactions', () => {
     expect(completed(await runRule(context({ interactions: { requestRoll: () => roll } }), src, 'act')).results.total).toBe(14);
     expect(failed(await runRule(context({ interactions: { requestRoll: () => ({ ...roll, total: 'x' }) } }), src, 'act')))
       .toMatchObject({ code: 'value', message: 'Requested roll: total must be a finite number' });
+  });
+
+  it('lets runs made inside a requested roll start from the staged state and join the run (F1)', async () => {
+    const src = source({ rules: [action([{ type: 'spend', resource: { track: 'hope' }, amount: 1 },
+      { type: 'requestRoll', trait: 'Agility', as: 'r' }, { type: 'spend', resource: { track: 'hope' }, amount: 1 }])] });
+    const roll = { kind: 'action', tags: [], weapon: false, magic: false, total: 14, hasDuality: true, hope: 8, fear: 4,
+      critical: false, outcome: 'hope', successKnown: true, success: false, difficulty: 0, dice: [] };
+    let late: NestedRuns | undefined;
+    const result = completed(await runRule(context({ interactions: { requestRoll: (_request, nested) => {
+      const start = nested!.state();
+      expect(start.actors.hero.tracks.hope.current).toBe(2);
+      start.actors.hero.tracks.hope.current = 1;
+      nested!.join(start, [{ type: 'spend', resource: { resource: { actor: 'hero', track: 'hope' } }, amount: 1, before: 2, after: 1 }]);
+      expect(nested!.state().actors.hero.tracks.hope.current).toBe(1);
+      late = nested;
+      return roll;
+    } } }), src, 'act'));
+    expect(result.operations.filter(op => op.type === 'spend').map(op => [op.before, op.after])).toEqual([[3, 2], [2, 1], [1, 0]]);
+    expect(result.operations.map(op => op.type)).toEqual(['spend', 'spend', 'requestRoll', 'spend']);
+    expect(() => late!.join(late!.state(), [])).toThrow('only while its roll is pending');
+    const lost = completed(await runRule(context({ interactions: { requestRoll: (_request, nested) => {
+      expect(() => nested!.join({ ...nested!.state(), actors: {} }, [])).toThrow('acting actor');
+      return roll;
+    } } }), src, 'act'));
+    expect(lost.operations.filter(op => op.type === 'spend')).toHaveLength(2);
+  });
+
+  it('runs requestRoll only in action rules, also when a template reaches it from a roll rule (F1)', async () => {
+    const templates: Template[] = [{ id: 'ask', parameters: {}, steps: [{ type: 'requestRoll', trait: 'Agility', as: 'r' }] }];
+    const requestRoll = () => { throw new Error('must not be asked'); };
+    for (const trigger of [{ type: 'roll', phase: 'before', on: 'action', activation: 'optional' },
+      { type: 'roll', phase: 'after', on: 'action', activation: 'optional' }] as Trigger[]) {
+      const src = source({ rules: [{ id: 'act', label: 'Act', trigger, steps: [{ type: 'call', template: 'ask', args: {} }] }] }, { templates });
+      const event = { roll: { kind: 'action', tags: [], weapon: false, magic: false, weaponName: '', weaponRange: '', ownWeapon: false,
+        damageSource: '', spellCard: '', spellDomain: '', total: 10, hasDuality: true, hope: 6, fear: 4, critical: false, outcome: 'hope',
+        successKnown: false, success: false, difficulty: 0, dice: [] } };
+      const roll = trigger.type === 'roll' && trigger.phase === 'before' ? { roll: { kind: 'action', tags: [], weapon: false, magic: false,
+        weaponName: '', weaponRange: '', ownWeapon: false, damageSource: '', spellCard: '', spellDomain: '' } } : event;
+      expect(failed(await runRule(context({ templates, interactions: { requestRoll } }), src, 'act', roll as never)))
+        .toMatchObject({ message: 'requestRoll can only run in an action rule' });
+    }
+  });
+
+  it('offers only party members with a snapshot, marked connected by the party; identity-only members stay hidden (K)', async () => {
+    const pick = source({ rules: [action([{ type: 'selectTargets', prompt: 'Who?', from: 'connectedParty', includeSelf: false,
+      min: 1, max: 1, as: 'who' }, { type: 'forEach', collection: expr('results.who'), item: 't', maxIterations: 1, steps: [
+        { type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: 1, target: expr('locals.t') }] }])] });
+    const offered: string[][] = [];
+    const interactions: Interactions = { selectTargets: request => {
+      offered.push(request.candidates.map(item => `${item.id}:${item.name}`));
+      return [request.candidates.at(-1)!.id];
+    } };
+    const party = [{ id: 'stranger', name: 'Stranger', connected: true }, { id: 'remote', name: 'Remote', connected: true },
+      { id: 'away', name: 'Away', connected: false }];
+    const result = completed(await runRule(context({ interactions, party }), pick, 'act'));
+    expect(offered[0]).toEqual(['ally:Ally', 'stranger:Stranger']);
+    expect(result.state.actors.stranger.tracks.hope.current).toBe(4);
   });
 });
 

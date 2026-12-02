@@ -2155,6 +2155,80 @@ class OnlineSessionServerTest {
     }
 
     @Test
+    void automationBatchPostsTheClientReportsWithItsRollsOrNothingForAnEmptyList() throws Exception {
+        Campaign.Actor actor = Campaign.Actor.builder().id("report-hero").name("Hero").ownerId(playerId()).build();
+        campaign.getActors().add(actor);
+        ObjectNode sheet = communitySheet("Seaborne");
+        sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Rally");
+        store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
+        String sessionCookie = cookie();
+        java.util.function.IntFunction<ObjectNode> request = hope -> {
+            ObjectNode body = MAPPER.createObjectNode().put("version", 1).put("actorId", actor.getId()).put("rule", "rally");
+            body.putObject("source").put("key", "feature-1").put("name", "Rally");
+            body.putObject("sources").putObject("feature-1").putNull("expected").put("kind", "feature").put("name", "Rally");
+            ObjectNode spend = body.putArray("operations").addObject().put("type", "spend");
+            spend.putObject("resource").putObject("resource").put("actor", actor.getId()).put("track", "hope");
+            spend.put("amount", 1).put("before", hope).put("after", hope - 1);
+            return body;
+        };
+        java.util.function.Supplier<java.util.List<JsonNode>> reports = () -> dmMessages.stream()
+                .filter(message -> "chat".equals(message.path("type").asText()) && message.path("text").asText().startsWith("ACTION USED"))
+                .toList();
+
+        ObjectNode reported = request.apply(5);
+        ObjectNode chatRoll = ((com.fasterxml.jackson.databind.node.ArrayNode) reported.path("operations")).addObject()
+                .put("type", "chatRoll").put("label", "Fortune");
+        ObjectNode roll = chatRoll.putObject("roll").putObject("roll");
+        roll.put("kind", "plain").putArray("tags");
+        roll.put("weapon", false).put("magic", false).put("weaponName", "").put("weaponRange", "")
+                .put("ownWeapon", false).put("damageSource", "").put("spellCard", "").put("spellDomain", "")
+                .put("total", 7).put("hasDuality", false).put("hope", 0).put("fear", 0)
+                .put("critical", false).put("outcome", "").put("successKnown", false).put("success", false).put("difficulty", 0);
+        roll.putArray("dice").addObject().put("face", 7).put("sides", 8).put("kept", true).put("source", "Rally").put("pool", "dice");
+        var list = reported.putArray("reports");
+        ObjectNode first = list.addObject().put("title", "Class - Rally");
+        first.putArray("lines").add("spent 1 Hope").add("Fortune: 7");
+        first.putObject("rollSource").put("name", "Rally").put("text", "Inspire your allies.").put("source", "Class feature");
+        list.addObject().put("title", "Ward").putArray("lines").add("gained Warded");
+        var committed = automationBatchHttp(sessionCookie, reported);
+        assertEquals(200, committed.statusCode(), committed.body());
+        assertEquals(2, reports.get().size());
+        JsonNode message = reports.get().getFirst();
+        assertEquals("ACTION USED\nClass - Rally\nHero\n• spent 1 Hope\n• Fortune: 7", message.path("text").asText());
+        assertEquals("Inspire your allies.", message.path("rollSource").path("text").asText());
+        assertEquals(7, message.path("automationRolls").get(0).path("roll").path("roll").path("total").asInt());
+        assertEquals("ACTION USED\nWard\nHero\n• gained Warded", reports.get().get(1).path("text").asText());
+        assertTrue(reports.get().get(1).path("automationRolls").isMissingNode());
+
+        ObjectNode silent = request.apply(4);
+        silent.putArray("reports");
+        assertEquals(200, automationBatchHttp(sessionCookie, silent).statusCode());
+        assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("hope").path("on").asInt());
+        assertEquals(2, reports.get().size());
+
+        ObjectNode invalid = request.apply(3);
+        invalid.putArray("reports").addObject().put("title", "").putArray("lines");
+        assertEquals(400, automationBatchHttp(sessionCookie, invalid).statusCode());
+        assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("hope").path("on").asInt());
+        assertEquals(2, reports.get().size());
+
+        // A request whose answer was lost is resent with the same ID: the host answers success and applies nothing twice.
+        ObjectNode once = request.apply(3).put("requestId", "lost-answer-0001");
+        once.putArray("reports").addObject().put("title", "Rally").putArray("lines").add("spent 1 Hope");
+        assertEquals(200, automationBatchHttp(sessionCookie, once).statusCode());
+        assertEquals(200, automationBatchHttp(sessionCookie, once).statusCode());
+        assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("hope").path("on").asInt());
+        assertEquals(3, reports.get().size());
+        // A rejected request is not remembered, so the same ID can still be applied once it is valid.
+        ObjectNode stale = request.apply(9).put("requestId", "retry-after-409");
+        assertEquals(409, automationBatchHttp(sessionCookie, stale).statusCode());
+        assertEquals(200, automationBatchHttp(sessionCookie, request.apply(2).put("requestId", "retry-after-409")).statusCode());
+        assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("hope").path("on").asInt());
+        assertEquals(400, automationBatchHttp(sessionCookie, request.apply(1).put("requestId", "short")).statusCode());
+        assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("hope").path("on").asInt());
+    }
+
+    @Test
     void automationBatchStoresStagedEntityStatsWithinBounds() throws Exception {
         Campaign.Actor actor = Campaign.Actor.builder().id("entity-hero").name("Hero").ownerId(playerId()).build();
         campaign.getActors().add(actor);
@@ -4272,6 +4346,21 @@ class OnlineSessionServerTest {
             ((ObjectNode) other.path("roll")).set("rolls", update.path("rolls").deepCopy());
             ((ObjectNode) other.path("operations").get(0)).put("operation", "reroll").put("die", "hope");
             assertEquals(403, automationBatchHttp(cookie, other).statusCode());
+
+            // F1: a run without a report of its own (reports: []) still shows the host's lines about the roll it changed.
+            ObjectNode silent = (ObjectNode) request.deepCopy();
+            ((ObjectNode) silent.path("roll")).set("rolls", update.path("rolls").deepCopy());
+            ((ObjectNode) silent.path("roll")).set("total", update.path("total").deepCopy());
+            silent.putArray("reports");
+            java.util.function.LongSupplier swaps = () -> dmMessages.stream()
+                    .filter(message -> message.path("text").asText().contains("Swapped the original Hope and Fear dice")).count();
+            long before = swaps.getAsLong();
+            var quiet = automationBatchHttp(cookie, silent);
+            assertEquals(200, quiet.statusCode(), quiet.body());
+            assertEquals(before + 1, swaps.getAsLong());
+            String lastAction = dmMessages.stream().filter(message -> message.path("text").asText().startsWith("ACTION USED"))
+                    .reduce((first, second) -> second).orElseThrow().path("text").asText();
+            assertTrue(lastAction.startsWith("ACTION USED\nNemesis: swap Hope and Fear\n") && lastAction.contains("Swapped"), lastAction);
         } finally { ws.abort(); }
     }
 

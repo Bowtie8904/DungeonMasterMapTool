@@ -185,6 +185,39 @@ function rollContent(m: RollMessage): HTMLElement {
   return body;
 }
 
+const record = (value: unknown): Record<string, unknown> | undefined =>
+  value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+
+/** One roll an automation batch committed with its action: label, dice faces and the client-trusted total. */
+function automationRollRow(operation: Record<string, unknown>): HTMLElement | null {
+  const roll = record(record(operation.roll)?.roll);
+  if (!roll || typeof roll.total !== 'number' || !Number.isFinite(roll.total)) return null;
+  const text = (value: unknown) => typeof value === 'string' && value.trim() ? value : undefined;
+  const label = operation.type === 'chatRoll' || operation.type === 'roll' ? text(operation.label) ?? 'Roll'
+    : operation.type === 'damageRoll' ? `${text(operation.damageType) ? `${text(operation.damageType)} ` : ''}damage`
+    : operation.type === 'table' ? text(operation.text) ?? 'Table'
+    : operation.type === 'editDice' ? 'Changed dice'
+    : operation.type === 'requestRoll' ? 'Requested roll' : undefined;
+  if (!label) return null;
+  const dice = (Array.isArray(roll.dice) ? roll.dice : []).flatMap(die => {
+    const item = record(die);
+    return item && typeof item.face === 'number' && typeof item.sides === 'number'
+      ? [`d${item.sides}: ${item.face}${item.kept === false ? ' (dropped)' : ''}`] : [];
+  });
+  return el('div', { class: 'roll-detail' },
+    el('div', { class: 'roll-detail-source' }, el('span', {}, label), ...(dice.length ? [el('small', {}, `[${dice.join(', ')}]`)] : [])),
+    el('strong', {}, String(roll.total)));
+}
+
+/** The rolls an automation batch committed with an action report (`automationRolls`), as a roll breakdown. */
+export function automationRollsView(operations: ChatMessage['automationRolls']): HTMLElement | null {
+  const rows = (Array.isArray(operations) ? operations : []).flatMap(operation => {
+    const row = record(operation) && automationRollRow(operation);
+    return row ? [row] : [];
+  });
+  return rows.length ? el('details', { class: 'roll-breakdown automation-rolls' }, el('summary', {}, 'Rolls'), ...rows) : null;
+}
+
 export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: SharedCard, quantity: GrabQuantity) => Promise<void>,
                                onError?: (message: string) => void,
                                rollActions?: (m: RollMessage | ChatMessage) => HTMLElement | null): HTMLElement {
@@ -264,6 +297,8 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
     card.append(el('div', { class: 'action-banner' }, el('strong', {}, action.title.startsWith('Death move - ') ? 'Death move' : 'Action used')),
       sourcePreview(el('div', { class: 'action-title' }, action.title), m.rollSource),
       el('ul', { class: 'action-lines' }, ...action.lines.map((l) => el('li', {}, l))));
+    const rolls = e.kind === 'chat' ? automationRollsView(e.m.automationRolls) : null;
+    if (rolls) card.append(rolls);
     if (e.kind === 'chat' && e.m.actionBenefits && rollActions) {
       const actions = rollActions(e.m);
       if (actions) card.append(actions);

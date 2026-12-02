@@ -367,6 +367,39 @@ final class AutomationValidator {
         }
     }
 
+    static final String NESTED_OPTION_TABLE = "A roll option pays its steps before its first table step before the send and rolls the table after it, "
+            + "so that table must be a top-level step of the rule, not nested in another step";
+
+    /** In a before-roll rule, the first table step must be top level: no table may sit inside a step before it. */
+    private static void optionTableAtTopLevel(JsonNode rule, String path) {
+        JsonNode trigger = rule.get("trigger");
+        if (!"roll".equals(type(trigger)) || !"before".equals(text(trigger, "phase"))) return;
+        List<JsonNode> steps = list(rule, "steps");
+        for (int j = 0; j < steps.size() && !"table".equals(type(steps.get(j))); j++) {
+            String nested = nestedTable(steps.get(j), path + "/steps/" + j);
+            if (nested != null) throw reject(nested, "context", NESTED_OPTION_TABLE);
+        }
+    }
+
+    /** Path of the first table step nested in `step` (its branches or loop body), or null. */
+    private static String nestedTable(JsonNode step, String at) {
+        List<String[]> fields = switch (String.valueOf(type(step))) {
+            case "branch" -> List.of(new String[]{"then"}, new String[]{"else"});
+            case "forEach" -> List.<String[]>of(new String[]{"steps"});
+            default -> List.of();
+        };
+        for (String[] field : fields) {
+            List<JsonNode> children = list(step, field[0]);
+            for (int k = 0; k < children.size(); k++) {
+                String child = at + "/" + field[0] + "/" + k;
+                if ("table".equals(type(children.get(k)))) return child;
+                String deeper = nestedTable(children.get(k), child);
+                if (deeper != null) return deeper;
+            }
+        }
+        return null;
+    }
+
     private void rule(JsonNode rule, String path, Context context) {
         JsonNode trigger = rule.get("trigger");
         String triggerType = type(trigger);
@@ -411,6 +444,7 @@ final class AutomationValidator {
         if (present(presentation, "optionDice")) dice(presentation.get("optionDice"), path + "/presentation/optionDice", context);
         texts(rule.get("texts"), path + "/texts");
         if (present(rule, "condition")) value(rule.get("condition"), path + "/condition", context, BOOLEAN);
+        optionTableAtTopLevel(rule, path);
         steps(list(rule, "steps"), path + "/steps", context, true);
     }
 
@@ -783,6 +817,8 @@ final class AutomationValidator {
                     output = NUMBER;
                 }
                 case "requestRoll" -> {
+                    if (context.trigger() != null && !"action".equals(type(context.trigger())))
+                        throw reject(at, "context", "requestRoll can only run in an action rule");
                     if (step.has("trait") && step.get("trait").isObject()) value(step.get("trait"), at + "/trait", context, STRING);
                     if (present(step, "difficulty")) value(step.get("difficulty"), at + "/difficulty", context, NUMBER);
                     output = ROLL;
