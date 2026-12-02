@@ -382,7 +382,7 @@ describe('cross-player roll buttons', () => {
       key: 'card:Glancing Blow', actionId: 'use', roll: { id: original.id, ts: original.ts },
       damage: { expression: '2d8+1d6' },
     });
-    expect(action.pending.blocker?.()).toContain('already used');
+    expect(action.pending?.blocker?.()).toContain('already used');
     fetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Not enough STRESS.' }), { status: 400 }));
     const retry = rollButtons({ ...attack, id: 22, featureUses: [] }, supported) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));

@@ -214,8 +214,10 @@ describe('D2-c1 sendRoll sheet parity', () => {
     expect(() => converted(action({ ...sendRoll }, { ...extra }))).toThrow(pattern);
   });
 
-  it('rejects a trigger sendRoll, which the host rolled in v1 (a roll option sendRoll is a no-op, see d2a-disabled-rows)', () => {
+  it('converts a trigger sendRoll as the roll the host made in v1 (G2c; a roll option sendRoll is a no-op, see d2a-disabled-rows)', () => {
     expect(() => converted({ rollTriggers: [{ id: 'a', label: 'A', on: 'action', sendRoll: { dice: '1d6', label: 'A' } }] } as unknown as Automation))
+      .not.toThrow();
+    expect(() => converted({ rollTriggers: [{ id: 'a', label: 'A', on: 'action', sendRoll: { dice: '@tier', label: 'A' } }] } as unknown as Automation))
       .toThrow(/sendRoll/);
     expect(() => converted({ rollOptions: [{ id: 'a', label: 'A', roll: 'action', sendRoll: { dice: '1d6', label: 'A' } }] } as unknown as Automation))
       .not.toThrow();
@@ -258,8 +260,12 @@ describe('D2-c1 sendRoll commit batch, report and guard', () => {
     expect(JSON.stringify(transcripts[0])).toMatch(/spent 1 Hope, 1 Stress|spent 1 Hope and 1 Stress|spent 1 Hope/);
   });
 
-  it.each(SEND_ROLL_PREEMPTED_BY.map(field => [field] as const))('rejects sendRoll beside %s, which v1 handles first', field => {
+  it.each(SEND_ROLL_PREEMPTED_BY.filter(field => field !== 'hostOwned').map(field => [field] as const))('rejects sendRoll beside %s, which v1 handles first', field => {
     expect(() => converted(action({ dice: '1d6', label: 'A' }, { [field]: true }))).toThrow(/sendRoll/);
+  });
+
+  it('converts sendRoll beside hostOwned to the roll v1\'s host makes (G2c)', () => {
+    expect(() => converted(action({ dice: '1d6', label: 'A' }, { hostOwned: true }))).not.toThrow();
   });
 });
 

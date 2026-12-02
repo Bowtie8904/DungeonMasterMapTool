@@ -98,9 +98,9 @@ describe('G2a field conversion', () => {
       .toBe('/rollTriggers/0/disadvantage: v1 rerolls with advantage and ignores disadvantage beside it; remove one of them');
     expect(rejection(trigger({ dualityDieBonus: { die: 'hope', value: 101 } }))).toBe('/rollTriggers/0/dualityDieBonus/value: A Duality die bonus must be a whole number from 1 to 100');
     expect(rejection(trigger({ containsDie: 0 }))).toBe('/rollTriggers/0/containsDie: containsDie must be a whole number from 1 to 1000');
-    expect(rejection(trigger({ reroll: 'duality', hostRollAction: true }))).toMatch(/^\/rollTriggers\/0\/hostRollAction: Unsupported v1 field/);
+    // G2c converts hostRollAction (beside reroll duality only) and halfProficiencyDamage.
+    expect(rejection(trigger({ reroll: 'hope', hostRollAction: true }))).toMatch(/^\/rollTriggers\/0\/hostRollAction: v1 rerolls a posted roll on the host only/);
     expect(rejection(trigger({ damageDice: 'reroll', damageDiceBelow: 3 }))).toMatch(/^\/rollTriggers\/0\/damageDice: Unsupported v1 field/);
-    expect(rejection(trigger({ halfProficiencyDamage: true }))).toMatch(/^\/rollTriggers\/0\/halfProficiencyDamage: Unsupported v1 field/);
   });
 });
 

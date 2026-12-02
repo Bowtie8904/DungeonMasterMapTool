@@ -167,19 +167,38 @@ export type Step =
   | { type: 'change'; resource: ResourceRef; operation: 'gain' | 'clear' | 'mark' | 'set';
       amount: NumberValue | 'all'; target?: Expression; as?: string }
   | { type: 'changeFear'; operation: 'gain' | 'clear' | 'set'; amount: NumberValue }
-  | { type: 'use'; counter: string }
+  | { type: 'use'; counter: string;
+      /** The run needs a use left but consumes none: a later rule of the source consumes it (v1 `deferSourceUse`, task G2c). */
+      deferred?: boolean }
   | { type: 'consumeItem'; amount: NumberValue }
   | { type: 'roll'; dice: Dice; label?: string; as: string }
   | { type: 'chatRoll'; dice: Dice; label: string; as?: string }
   | { type: 'requestChatRoll'; label: string; count: NumberValue; sides?: number; keep?: number;
       base?: { label: string; value: NumberValue }; minimumCount?: number; unavailable?: string;
       /** A damage roll of this type; `bonus` is a flat amount added after the dice; `spent` names what paid for the dice. */
-      damage?: 'magic' | 'physical'; bonus?: NumberValue; spent?: string }
+      damage?: 'magic' | 'physical'; bonus?: NumberValue; spent?: string;
+      /** Shown on the posted roll's card under the source's name; `{result}` becomes the roll's total (task G2c). */
+      consequence?: string;
+      /** The v1 action ID: the posted roll is also tagged `featureAction:<source key>:<action>`, as v1's host tags it (task G2c). */
+      action?: string }
   | { type: 'require'; when: BooleanValue; unavailable: string }
-  | { type: 'requestDamage'; dice: Dice; damageType?: 'physical' | 'magic'; fixed?: boolean; extraDice?: number; spellcastCount?: boolean }
+  | { type: 'requestDamage'; dice?: Dice; damageType?: 'physical' | 'magic'; fixed?: boolean; extraDice?: number; spellcastCount?: boolean;
+      /** The dialog opens as a critical hit when this is true (task G2c). */
+      critical?: BooleanValue;
+      /** A spell's damage: tagged `spelldamage` and titled by the rule's label, as v1's chat-card feature damage (task G2c). */
+      spell?: boolean;
+      /** `event`: the damage of the weapon of the roll the after-roll rule reacts to, instead of `dice` (task G2c). */
+      weapon?: 'event';
+      /** With `weapon`: the weapon's Proficiency dice use half the Proficiency, rounded up (v1 Glancing Blow). */
+      halfProficiency?: boolean }
   | { type: 'table'; dice: Dice; outcomes: TableOutcome[]; as?: string }
   | { type: 'requestRoll'; trait?: string | Expression; attack?: boolean; reaction?: boolean;
-      difficulty?: NumberValue; action?: string; as: string }
+      difficulty?: NumberValue; action?: string;
+      /**
+       * The ID of an action rule of the same source whose top-level `requestDamage` defines the roll's weapon (task G2c): the
+       * roll carries that generated feature weapon, and its chat card's Damage button runs the rule as the attack's damage.
+       */
+      weapon?: string; as: string }
   | { type: 'requestAmount'; prompt: string; min: NumberValue; max: NumberValue; maxLimit?: number; as: string;
       inline?: boolean; unavailable?: string; costSuffix?: string; bonusSuffix?: string;
       default?: number; initialFrom?: 'attackFear'; submit?: string }

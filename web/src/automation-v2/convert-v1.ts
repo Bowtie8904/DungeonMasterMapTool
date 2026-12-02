@@ -112,13 +112,17 @@ class SourceConverter {
   private banishState = false;
   /** True while converting a source that has an attack action roll, which v1 pairs with the source's damage action. */
   private attackRoll = false;
+  /** The rule ID of the damage action whose feature weapon the source's attack action rolls carry (task G2c). */
+  private attackDamage?: string;
   /** The stances this source declares (v1 `Automation.stances`, task F2), which its `shiftStance` actions offer. */
   private stances?: Stance[];
 
   /** `counter`: the converted effect declares number state `counter`; `die`: its `@die` placeholders read the application-time bindings. */
   constructor(private readonly category?: Category, private readonly effectContext?: { counter: boolean; die: boolean;
     /** The effect being converted: its name and, when it declares a counter, the counter's maximum (task F3, `advanceEffect`). */
-    name?: string; counterMax?: NumberValue }) {}
+    name?: string; counterMax?: NumberValue },
+  /** The name of the catalog entry whose own automation this is, when known (its `card:<name>` roll tag, task G2c). */
+  private readonly entryName?: string) {}
 
   /** Source roll triggers that advance an effect of this source (v1 `advanceEffect`); each moves into that effect's automation (task F3). */
   private readonly advancing = new Map<string, { trigger: unknown; path: string; consumed: boolean }[]>();
@@ -127,7 +131,8 @@ class SourceConverter {
     const input = object(value, path, ['modifiers', 'conditionalModifiers', 'resources', 'uses', 'actions',
       'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers',
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
-      'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances']);
+      'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
+      'spellcastSuccessSteps']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -293,6 +298,7 @@ class SourceConverter {
       this.limit(input.uses, `${path}/uses`, 'source');
       this.sourceLimit = true;
     }
+    if (input.spellcastSuccessSteps !== undefined) result.rules.push(this.spellcastSuccess(input, path));
     for (const key of ['modifiers', 'conditionalModifiers'] as const) {
       if (input[key] === undefined) continue;
       array(input[key], `${path}/${key}`).forEach((modifier, i) =>
@@ -307,6 +313,10 @@ class SourceConverter {
     }
     this.attackRoll = ['actions', 'conditionalActions'].some(key => Array.isArray(input[key]) && (input[key] as unknown[]).some(action =>
       isObject(action) && isObject(action.actionRoll) && action.actionRoll.attack === true));
+    // v1 gives an attack action roll the feature weapon of the source's first damage action (view.ts actionButton), whose damage the
+    // roll's chat Damage button opens again (task G2c: `requestRoll.weapon`).
+    const damageAction = Array.isArray(input.actions) ? input.actions.find(action => isObject(action) && action.damage !== undefined) : undefined;
+    this.attackDamage = this.attackRoll && isObject(damageAction) && typeof damageAction.id === 'string' ? `action-${damageAction.id}` : undefined;
     // v1 `advanceEffect` raises the number counter of a named effect. The counter is state owned by that effect, which only the
     // effect's own rules can write, so the trigger is converted inside the effect it names (task F3). An effect this source does
     // not define leaves the trigger unconverted.
@@ -524,7 +534,7 @@ class SourceConverter {
    * Spellcast dice), and rest or downtime `timing`. Those become leading `require` steps, the row's availability checks
    * (surfaces `ruleBlocker`), in v1's order, and a failing one shows the row disabled with its message.
    */
-  private rollRowBlockers(input: LegacyObject, path: string, kind: 'option' | 'trigger'): Gate[] {
+  private rollRowBlockers(input: LegacyObject, path: string): Gate[] {
     const blockers: Gate[] = [];
     if (input.chatOnly !== undefined) flag(input.chatOnly, `${path}/chatOnly`);
     // v1 reads hopeDice only in the sheet action button, so it is a documented no-op on roll options and triggers.
@@ -546,8 +556,8 @@ class SourceConverter {
         text(selection.label, `${at}/label`, true);
         amount = { resource, min: selection.min === undefined ? 1 : numeric(selection.min, `${at}/min`), path: `${at}/resource` };
       }
-      // A trigger's resourceRoll and sendRoll run on v1's host and are not accepted for triggers (G2 rows outside G2b).
-      if (kind === 'option' && input.resourceRoll !== undefined) {
+      // A trigger's resourceRoll also runs on v1's host (task G2c, `hostResourceRoll`); its blocker is the same.
+      if (input.resourceRoll !== undefined) {
         const at = `${path}/resourceRoll`;
         const spec = object(input.resourceRoll, at, ['resource', 'sides', 'bonusPerDie', 'type']);
         const resource = oneOf(spec.resource, ['hope', 'stress', 'gold'], `${at}/resource`);
@@ -975,7 +985,7 @@ class SourceConverter {
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger', active?: { name: string }): Rule {
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
       'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage', 'check',
-      'shiftStance', 'refocus']
+      'shiftStance', 'refocus', 'hostOwned', 'hostRollAction', 'deferSourceUse']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -983,15 +993,18 @@ class SourceConverter {
         'timing', 'chatOnly', 'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'magicOnly',
         'proficiency', 'damageDie', 'multiplier', 'magicDamage', 'maximizeDie', 'secondaryWeaponDie', 'hopeDice',
         'linkedDamageTrait', 'linkedDamageMultiplier', 'allResourceDice', 'combo', 'resourceRoll', 'sendRoll', 'check',
-        'keepItem', 'effect', 'matchingDice', 'requiresRollOutcome']
+        'keepItem', 'effect', 'matchingDice', 'requiresRollOutcome', 'hostOwned']
         : ['timing', 'chatOnly', 'magicOnly', 'hopeDice', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
+          'hostOwned', 'damage', 'sendRoll', 'resourceRoll', 'hostRollAction', 'halfProficiencyDamage',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain',
           'reroll', 'advantage', 'disadvantage', 'swapDuality', 'rerollDualityDie', 'dualityDieBonus', 'containsDie', 'weaponDamage', 'banishDifficulty',
           'exclusiveRollGroup', 'repeatable', 'spendHopeAmount', 'choices', 'tokenGain', 'endEffect', 'keepItem',
           'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'check', 'advanceEffect'];
+    // A host-owned action's sendRoll is rolled by v1's host instead of the sheet (task G2c, `hostSendRoll`).
+    const hostSent = kind === 'action' && isObject(value) && value.hostOwned === true && value.actionRoll === undefined;
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
-      const preempting = SEND_ROLL_PREEMPTED_BY.find(field => value[field] !== undefined);
+      const preempting = SEND_ROLL_PREEMPTED_BY.find(field => value[field] !== undefined && !(hostSent && field === 'hostOwned'));
       if (preempting)
         reject(`${path}/sendRoll`, 'v1-ambiguous', `v1 handles ${preempting} instead and never sends this roll; remove sendRoll or ${preempting}`);
     }
@@ -1004,14 +1017,17 @@ class SourceConverter {
     }
     const input = object(value, path, [...COMMON, ...extra]);
     const modeAction = kind === 'action' ? this.modeAction(input, path) : undefined;
-    if (kind === 'trigger' && input.sendRoll !== undefined)
-      reject(`${path}/sendRoll`, 'v1-unsupported', "v1 runs a roll trigger's sendRoll on the host, which posts the chat roll; the browser cannot reproduce that until the host reads are ported (task R)");
     if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges', 'magicOnly'])
       if (input[key] !== undefined)
         reject(pointer(path, key), 'v1-ambiguous', `${key} is only read by roll options and triggers; v1 actions ignore it, so remove it`);
-    const rowBlockers: Gate[] = kind === 'action' ? [] : this.rollRowBlockers(input, path, kind);
+    // v1 `hostOwned` (task G2c): the sheet sends a host-owned action without an action roll to its host, which pays it, applies it
+    // and rolls its damage or sendRoll itself; v2 batches are host transactions for every action, so only those host forms
+    // differ. On a roll option (paid with the roll) and a trigger (always run by the host) it selects nothing else.
+    const hostOwned = input.hostOwned !== undefined && flag(input.hostOwned, `${path}/hostOwned`);
+    const hostAction = kind === 'action' && hostOwned && input.actionRoll === undefined;
+    const rowBlockers: Gate[] = kind === 'action' ? [] : this.rollRowBlockers(input, path);
     this.hostRun = kind === 'action' && (input.target !== undefined || input.check !== undefined
-      || input.chatBenefits !== undefined && input.actionRoll === undefined);
+      || input.chatBenefits !== undefined && input.actionRoll === undefined || hostAction);
     const legacyId = identifier(input.id, `${path}/id`);
     const id = `${kind}-${legacyId}${active ? '-active' : ''}`;
     if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its action/option/trigger namespace in v2');
@@ -1104,16 +1120,19 @@ class SourceConverter {
       rule.steps.push(resourceRoll.amount, resourceRoll.roll);
       rule.presentation = { ...rule.presentation, noReport: true };
     }
+    // v1's host rolls a host-owned action's or a roll trigger's damage, sendRoll and resource roll itself, then pays (task G2c).
+    const hostRoll = kind === 'trigger' || hostAction ? this.hostRolls(input, path, kind, hostOwned, legacyId, rule) : undefined;
     // v1 sends the roll (reading the sheet as it is) before it pays anything, so the step precedes every spend and use.
-    if (kind === 'action' && input.sendRoll !== undefined) {
+    if (kind === 'action' && !hostAction && input.sendRoll !== undefined) {
       rule.steps.push(this.sendRoll(input.sendRoll, `${path}/sendRoll`));
     }
     // v1 opens the damage dialog before it pays anything, like the sheet's sendRoll, and charges the action once the roll was sent.
-    if (kind === 'action' && input.damage !== undefined) {
+    if (kind === 'action' && !hostAction && input.damage !== undefined) {
       rule.steps.push(this.damage(input, path));
       // v1 logs no report for a damage action: the roll card in the chat is its record.
       rule.presentation = { ...rule.presentation, noReport: true };
     }
+    if (kind === 'action') this.hostActionChecks(input, path, hostAction);
     if (kind === 'action' && input.confirm !== undefined)
       rule.presentation = { ...rule.presentation, confirm: text(input.confirm, `${path}/confirm`, true) };
     if (kind === 'option') {
@@ -1302,7 +1321,8 @@ class SourceConverter {
       }
       if (input.condition !== undefined) gates.push(...this.sheetCondition(input.condition, `${path}/condition`));
     }
-    const report = input.report === undefined ? undefined : object(input.report, `${path}/report`, ['text', 'amount', 'dice', 'resource', 'per']);
+    // A roll v1's host made replaces the action report (its lines are shown on the roll's card, `hostRolls`, or not at all).
+    const report = input.report === undefined || hostRoll ? undefined : object(input.report, `${path}/report`, ['text', 'amount', 'dice', 'resource', 'per']);
     if (report) {
       if (['amount', 'dice', 'resource'].filter(key => report[key] !== undefined).length > 1)
         reject(`${path}/report`, 'v1-ambiguous', 'A report must select only one amount source');
@@ -1321,9 +1341,12 @@ class SourceConverter {
     // row keeps previewing the unscaled, unconditioned base cost (spend.preview).
     // v1 pays the chosen amount of the roll's resource in place of any cost it declares for that resource.
     if (resourceRoll) costs.set(resourceRoll.resource, resourceRoll.cost);
-    // v1's host adds a roll trigger's selected amount to the cost of its resource (ArcanaSageRules.selectAmount).
-    if (chosen?.amount) costs.set(chosen.amount.resource, costs.has(chosen.amount.resource)
-      ? formula(`(${expression(costs.get(chosen.amount.resource)!)}) + results.amount`) : formula('results.amount'));
+    // v1's host adds a roll trigger's selected amount to the cost of its resource (ArcanaSageRules.selectAmount), and so it does
+    // for a host-owned action's selected amount and a roll trigger's resource roll (task G2c).
+    const hostAmount = chosen?.amount?.resource ?? hostRoll?.amount
+      ?? (hostAction && input.selectAmount !== undefined ? text(object(input.selectAmount, `${path}/selectAmount`).resource, `${path}/selectAmount/resource`) : undefined);
+    if (hostAmount !== undefined) costs.set(hostAmount, costs.has(hostAmount)
+      ? formula(`(${expression(costs.get(hostAmount)!)}) + results.amount`) : formula('results.amount'));
     const scaled = kind === 'option' && isObject(input.quantity);
     const base = new Map(costs);
     if (scaled) for (const [key, value] of costs) costs.set(key, formula(`(${expression(value)}) * results.quantity`));
@@ -1357,11 +1380,19 @@ class SourceConverter {
     }
     rule.steps.push(...spends);
     const usesSource = input.usesSource === undefined || flag(input.usesSource, `${path}/usesSource`);
+    // v1 `deferSourceUse` (task G2c): the action needs a source use left but leaves it to a later roll trigger of the source.
+    const deferred = kind === 'action' && input.deferSourceUse !== undefined && flag(input.deferSourceUse, `${path}/deferSourceUse`);
+    if (deferred && (input.uses !== undefined || !usesSource || !this.sourceLimit))
+      reject(`${path}/deferSourceUse`, 'v1-ambiguous', 'deferSourceUse defers the use of the source limit, so it needs a source uses limit and no uses or usesSource of its own');
     if (input.uses !== undefined) {
       this.limit(input.uses, `${path}/uses`, id);
       rule.steps.push({ type: 'use', counter: id });
-    } else if (usesSource && this.sourceLimit) rule.steps.push({ type: 'use', counter: 'source' });
+    } else if (usesSource && this.sourceLimit) rule.steps.push({ type: 'use', counter: 'source', ...deferred && { deferred: true } });
     if (chosen) rule.steps.push(...chosen.paid);
+    if (hostRoll?.paid) rule.steps.push(...hostRoll.paid);
+    // v1's host reports a host-owned action's selected amount ("Selected N <resource>.") unless a roll it made replaces the report.
+    if (hostAction && input.selectAmount !== undefined && !hostRoll)
+      rule.steps.push({ type: 'report', text: `Selected {amount} ${hostAmount}.`, values: { amount: formula('results.amount') } });
     if (report && report.resource === undefined) {
       if (report.dice !== undefined) {
         rule.steps.push({ type: 'roll', dice: this.dice(report.dice, `${path}/report/dice`), as: 'reportRoll' });
@@ -1376,12 +1407,19 @@ class SourceConverter {
     if (kind === 'action' && input.actionRoll !== undefined) {
       const at = `${path}/actionRoll`;
       const spec = object(input.actionRoll, at, ['trait', 'attack', 'reaction', 'difficulty']);
+      const attack = spec.attack !== undefined && flag(spec.attack, `${at}/attack`);
+      // v1 rolls an attack with the feature weapon of the source's damage action, or else of the damage of an effect the action
+      // applies (a pending effect, found again by the source's name); the second has no v2 form yet.
+      if (attack && !this.attackDamage && Array.isArray(input.steps) && input.steps.some(step => isObject(step) && isObject(step.effect)
+          && Array.isArray(step.effect.actions) && step.effect.actions.some(action => isObject(action) && action.damage !== undefined)))
+        reject(`${path}/actionRoll`, 'v1-chat-damage', "v1 passes the damage of the effect this attack applies as the roll's weapon and opens it again from the roll's chat damage button (by the source's name); a requested v2 roll can name a damage rule of its own source only");
       rule.steps.push({ type: 'requestRoll',
         action: legacyId,
         ...(spec.trait !== undefined ? { trait: oneOf(spec.trait, ROLL_TRAITS, `${at}/trait`) } : {}),
-        ...(spec.attack !== undefined ? { attack: flag(spec.attack, `${at}/attack`) } : {}),
+        ...(spec.attack !== undefined ? { attack } : {}),
         ...(spec.reaction !== undefined ? { reaction: flag(spec.reaction, `${at}/reaction`) } : {}),
         ...(spec.difficulty !== undefined ? { difficulty: numeric(spec.difficulty, `${at}/difficulty`) } : {}),
+        ...(attack && this.attackDamage ? { weapon: this.attackDamage } : {}),
         as: 'actionRoll' });
     }
     if (input.outcome !== undefined) {
@@ -1657,15 +1695,14 @@ class SourceConverter {
    */
   private damage(action: LegacyObject, path: string): Extract<Step, { type: 'requestDamage' }> {
     const at = `${path}/damage`;
-    if (this.effectContext)
-      reject(at, 'v1-chat-damage', "v1 opens an effect action's damage from the chat roll button of the effect (by its name); the button cannot find a v2 effect yet");
     if (action.actionRoll !== undefined)
       reject(`${path}/actionRoll`, 'v1-ambiguous', 'v1 opens the damage dialog instead of rolling actionRoll; remove actionRoll or damage');
-    if (this.attackRoll)
-      reject(at, 'v1-chat-damage', "v1 passes this damage as the weapon of the source's attack roll and opens it again from that roll's chat damage button (by feature name); a requested v2 attack roll carries no weapon and the button cannot find a v2 source yet");
     const input = object(action.damage, at, ['dice', 'fixed', 'extraDice', 'type', 'count']);
     // v1 substitutes a source resource (@name before the die) with its current value, at least 0, when it opens the dialog.
     const reference = typeof input.dice === 'string' ? /^@([A-Za-z_][\w-]*?)d(\d+)([+-]\d+)?$/.exec(input.dice.trim()) : null;
+    // The damage an attack roll of the source carries as its weapon (task G2c) is named by literal dice, which v1 rolls the same.
+    if (reference && this.attackDamage === `action-${String(action.id)}`)
+      reject(at, 'v1-chat-damage', "v1 passes this damage as the weapon of the source's attack roll; a weapon's dice count must be a number, not a resource");
     const dice: Dice = reference ? { ...this.dice(`1d${reference[2]}${reference[3] ?? ''}`, `${at}/dice`),
       count: nonnegative(this.amount(`@${reference[1]}`, `${at}/dice`)) } : this.dice(input.dice, `${at}/dice`);
     const step: Extract<Step, { type: 'requestDamage' }> = { type: 'requestDamage', dice };
@@ -1681,6 +1718,159 @@ class SourceConverter {
       if (extra > 0) step.extraDice = extra;
     }
     return step;
+  }
+
+  /**
+   * v1 `Automation.spellcastSuccessSteps` (task G2c, Flight): when the card's own Spellcast action roll (not a reaction) succeeds
+   * against the card's `spellcastDifficulty` or is critical, v1's host applies the steps silently (OnlineSessionServer
+   * applyDomainSuccess, host effect stacking). That is an automatic after-roll rule of the card on its own roll, with no report.
+   */
+  private spellcastSuccess(input: LegacyObject, path: string): Rule {
+    const at = `${path}/spellcastSuccessSteps`;
+    if (this.category !== 'domain-cards' || !this.entryName)
+      reject(at, 'v1-ambiguous', "v1 applies spellcastSuccessSteps only for a domain card's own Spellcast roll");
+    // v1's host refuses the roll itself when the card has no whole difficulty.
+    const difficulty = input.spellcastDifficulty === undefined ? NaN : numeric(input.spellcastDifficulty, `${path}/spellcastDifficulty`);
+    if (!Number.isInteger(difficulty)) reject(at, 'v1-ambiguous', "v1's host refuses the card's Spellcast roll without a whole spellcastDifficulty; add one");
+    const hostRun = this.hostRun;
+    this.hostRun = true;
+    const steps = this.steps(input.spellcastSuccessSteps, at);
+    this.hostRun = hostRun;
+    return { id: 'spellcast-success', label: this.entryName,
+      trigger: { type: 'roll', phase: 'after', on: this.rollTarget(`card:${this.entryName}`, at), activation: 'automatic', audience: 'self', scope: 'any' },
+      condition: formula(`event.roll.hasDuality && contains(event.roll.tags, "spellcast") && !contains(event.roll.tags, "reaction") && (event.roll.critical || event.roll.total >= ${difficulty})`),
+      steps, presentation: { noReport: true } };
+  }
+
+  /**
+   * v1 `hostOwned` and `hostRollAction` on a sheet action (task G2c). A host-owned action's host does not substitute `@amount`
+   * (the sheet does, for its own actions) and rolls only its own resource dice by card name, so neither converts. A
+   * `hostRollAction` makes the host pay the action's cost and its source's uses when it posts the action roll, and nothing else:
+   * the v2 requested roll's run pays the same after the send (task F1b), and fields the host would ignore are rejected.
+   */
+  private hostActionChecks(input: LegacyObject, path: string, hostAction: boolean): void {
+    if (hostAction && JSON.stringify(input).includes('@amount'))
+      reject(`${path}/hostOwned`, 'v1-ambiguous', "v1's host does not substitute @amount in a host-owned action; write the amount out or remove hostOwned");
+    if (hostAction && input.resourceRoll !== undefined)
+      reject(`${path}/resourceRoll`, 'v1-unsupported', "v1's host rolls a host-owned action's resource dice as damage, except for one card it rolls as a plain roll by name; no v2 data says which");
+    if (input.hostRollAction === undefined || !flag(input.hostRollAction, `${path}/hostRollAction`)) return;
+    if (input.actionRoll === undefined)
+      reject(`${path}/hostRollAction`, 'v1-ambiguous', 'v1 reads hostRollAction only beside actionRoll; remove it');
+    for (const field of ['steps', 'report', 'uses', 'usesSource', 'table', 'selectAmount', 'confirm'])
+      if (input[field] !== undefined)
+        reject(pointer(path, field), 'v1-ambiguous', `v1's host pays only the cost and the source's uses of a hostRollAction when it posts the roll and ignores ${field}; remove it`);
+  }
+
+  /**
+   * The rolls v1's host makes for a roll trigger or a host-owned action (task G2c), as v2 steps placed before the spends (the host
+   * rolls before it pays): fixed or host-owned `damage` is rolled at once with v1's host dice and posted as the feature's damage
+   * roll, a trigger's other `damage` opens the spell damage dialog from the chat card (critical when the roll is), `sendRoll` is a
+   * plain roll, and a trigger's `resourceRoll` asks for the amount and rolls that many dice as damage. The roll's card is the
+   * record: the rule reports nothing, and v1's host line under the source's name becomes the roll's `consequence`. Returns undefined
+   * when there is no host roll; `amount` names a resource whose cost grows by `results.amount`.
+   */
+  private hostRolls(input: LegacyObject, path: string, kind: 'action' | 'option' | 'trigger', hostOwned: boolean, action: string,
+    rule: Rule): { amount?: string; paid?: Step[] } | undefined {
+    const fields = (['damage', 'sendRoll', 'resourceRoll', 'halfProficiencyDamage'] as const).filter(field => input[field] !== undefined
+      && !(field === 'halfProficiencyDamage' && !flag(input[field], `${path}/${field}`)));
+    if (!fields.length) return undefined;
+    if (fields.length > 1)
+      reject(`${path}/${fields[1]}`, 'v1-ambiguous', `v1's host makes one roll for ${fields[0]} and drops the ${fields[1]} beside it; remove one of them`);
+    const label = text(input.label, `${path}/label`);
+    const description = input.description === undefined ? '' : text(input.description, `${path}/description`, true);
+    const consequence = (value: string, at: string) => {
+      if (/[{}]/.test(value.replaceAll('{result}', '')))
+        reject(at, 'v1-text', "This text is shown on the roll's card, where only {result} is replaced");
+      return value.trim() ? { consequence: value.slice(0, 1000) } : {};
+    };
+    rule.presentation = { ...rule.presentation, noReport: true };
+    // Report lines v1's host would put on the roll's card instead of the source's report; the steps' lines are dropped by the
+    // host's damage roll, so only a plain roll restricts them.
+    if (input.report !== undefined && fields[0] !== 'sendRoll') {
+      const report = object(input.report, `${path}/report`, ['text', 'amount', 'dice', 'resource', 'per']);
+      text(report.text, `${path}/report/text`, true);
+    }
+    if (fields[0] === 'halfProficiencyDamage') {
+      // v1 Glancing Blow: the damage dialog of the failed attack's weapon at half Proficiency (rounded up), paid on the send.
+      if (kind !== 'trigger') reject(`${path}/halfProficiencyDamage`, 'v1-ambiguous', 'v1 reads halfProficiencyDamage only from roll triggers');
+      rule.steps.push({ type: 'requestDamage', weapon: 'event', halfProficiency: true });
+      return {};
+    }
+    if (fields[0] === 'damage') {
+      const at = `${path}/damage`;
+      const spec = object(input.damage, at, ['dice', 'fixed', 'extraDice', 'type', 'count']);
+      const fixed = spec.fixed !== undefined && flag(spec.fixed, `${at}/fixed`);
+      const type = spec.type === undefined ? undefined : oneOf(spec.type, ['physical', 'magic'], `${at}/type`);
+      const spellcast = spec.count !== undefined && oneOf(spec.count, ['spellcast'], `${at}/count`) === 'spellcast';
+      const extra = spec.extraDice === undefined ? 0 : numeric(spec.extraDice, `${at}/extraDice`);
+      if (!Number.isInteger(extra) || extra < 0 || extra > 1000) reject(`${at}/extraDice`, 'v1-bounds', 'extraDice must be a whole number from 0 to 1000');
+      const dice = this.dice(spec.dice, `${at}/dice`);
+      if (kind === 'trigger' && !fixed && !hostOwned) {
+        // v1's chat card opens the spell damage dialog (magic unless typed, tagged spelldamage, critical like the roll) and pays the
+        // trigger once the damage was sent.
+        rule.steps.push({ type: 'requestDamage', dice, damageType: type ?? 'magic', spell: true, critical: formula('event.roll.critical'),
+          ...spellcast && { spellcastCount: true }, ...extra > 0 && { extraDice: extra } });
+        return {};
+      }
+      if (extra > 0) reject(`${at}/extraDice`, 'v1-ambiguous', "v1's host rolls this damage itself and ignores extraDice; remove it");
+      const bonus = dice.bonus ?? 0;
+      if (typeof bonus !== 'number' || bonus < 0)
+        reject(`${at}/dice`, 'v1-dice', "v1's host damage roll converts only a nonnegative flat bonus after the dice");
+      // v1's host keeps fixed dice; otherwise each dice term becomes Proficiency dice (Spellcast dice times the term's count).
+      const count: NumberValue = fixed ? dice.count : spellcast
+        ? formula(`max(0, actor.stats.spellcast)${dice.count === 1 ? '' : ` * ${expression(dice.count)}`}`)
+        : formula('max(0, actor.stats.proficiency)');
+      rule.steps.push({ type: 'requestChatRoll', label, count, sides: dice.sides as number, ...bonus > 0 && { bonus },
+        damage: type ?? 'physical', ...consequence(`${type ?? 'physical'} damage. ${description}`, `${path}/description`), action });
+      return {};
+    }
+    if (fields[0] === 'resourceRoll') {
+      // v1's chat card asks for the amount (ActionDef selectAmount's dialog), and its host adds it to the cost and rolls that many
+      // dice (plus the bonus per die) as fixed damage, magic unless typed.
+      const at = `${path}/resourceRoll`;
+      const spec = object(input.resourceRoll, at, ['resource', 'sides', 'bonusPerDie', 'type']);
+      const resource = oneOf(spec.resource, ['hope', 'stress'], `${at}/resource`);
+      const sides = numeric(spec.sides, `${at}/sides`);
+      const bonus = spec.bonusPerDie === undefined ? 0 : numeric(spec.bonusPerDie, `${at}/bonusPerDie`);
+      if (!Number.isInteger(bonus) || bonus < 0 || bonus > 1000) reject(`${at}/bonusPerDie`, 'v1-bounds', 'The bonus per die must be a whole number from 0 to 1000');
+      const type = spec.type === undefined ? 'magic' : oneOf(spec.type, ['physical', 'magic'], `${at}/type`);
+      for (const field of ['selectAmount', 'cost'] as const)
+        if (field === 'selectAmount' ? input.selectAmount !== undefined : isObject(input.cost) && input.cost[resource] !== undefined)
+          reject(pointer(path, field), 'v1-ambiguous', `v1's host adds the rolled amount to the ${resource} cost and reads one amount; remove ${field === 'cost' ? `the ${resource} cost` : field}`);
+      rule.steps.push({ type: 'requestAmount', prompt: resource === 'stress' ? 'Stress to mark' : 'Hope to spend', min: 1,
+        max: this.available(resource, `${at}/resource`), maxLimit: 1000, as: 'amount', unavailable: `Not enough ${resource}` },
+      { type: 'requestChatRoll', label, count: formula('results.amount'), sides, ...bonus > 0 && { bonus: formula(`results.amount * ${bonus}`) },
+        damage: type, ...consequence(`${type} damage. ${description}`, `${path}/description`), action });
+      return { amount: resource };
+    }
+    // sendRoll: v1's host substitutes only @total_proficiency and rolls the dice alone; Evasion (base) is named on the card.
+    const at = `${path}/sendRoll`;
+    const send = object(input.sendRoll, at, ['dice', 'base', 'label']);
+    text(send.label, `${at}/label`);
+    const dice = text(send.dice, `${at}/dice`);
+    const match = /^(?:(\d+)|@total_proficiency)(?:d(\d+)(?:kh(\d+))?)?$/.exec(dice);
+    if (!match) reject(`${at}/dice`, 'v1-dice', "v1's host rolls <count>[d<sides>[kh<keep>]] where the count is a whole number or @total_proficiency");
+    const [, literal, sides, keep] = match;
+    if (sides !== undefined && (Number(sides) < 2 || Number(sides) > 1000)) reject(`${at}/dice`, 'v1-dice', 'Dice require 2-1000 sides');
+    if (keep !== undefined && (Number(keep) < 1 || Number(keep) > 1000)) reject(`${at}/dice`, 'v1-dice', 'Kept dice must be from 1 to 1000');
+    if (literal !== undefined && Number(literal) > 1000) reject(`${at}/dice`, 'v1-dice', 'Dice require 0-1000 dice');
+    const evasion = send.base !== undefined && oneOf(send.base, ['evasion'], `${at}/base`) === 'evasion';
+    // The host's lines become the card's consequence, so fields that add more lines (in an order the card cannot keep) reject.
+    for (const field of ['steps', 'selectAmount', 'spendHopeAmount', 'tokenGain', 'choices', 'addDice', 'swapDuality', 'rerollDualityDie',
+      'dualityDieBonus', 'advanceEffect', 'banishDifficulty', 'check', 'table'])
+      if (input[field] !== undefined)
+        reject(pointer(path, field), 'v1-ambiguous', `v1's host shows its ${field} lines on the sendRoll's card with the report; remove one of them`);
+    let lines = '';
+    if (input.report !== undefined) {
+      const report = object(input.report, `${path}/report`, ['text', 'amount', 'dice', 'resource', 'per']);
+      if (report.amount !== undefined || report.dice !== undefined || report.resource !== undefined)
+        reject(`${path}/report`, 'v1-ambiguous', "v1's host shows the report on the sendRoll's card with an amount v2 cannot put there; remove the amount");
+      lines = text(report.text, `${path}/report/text`, true).replaceAll('{amount}', '0');
+    }
+    rule.steps.push({ type: 'requestChatRoll', label, count: literal !== undefined ? Number(literal) : formula('max(0, actor.stats.proficiency)'),
+      ...sides !== undefined && { sides: Number(sides) }, ...keep !== undefined && { keep: Number(keep) },
+      ...consequence(evasion ? '+{result} Evasion against this attack.' : lines, `${path}/report/text`), action });
+    return {};
   }
 
   private sendRoll(value: unknown, path: string): Extract<Step, { type: 'requestChatRoll' }> {
@@ -1807,14 +1997,29 @@ class SourceConverter {
     const paid: Step[] = [];
     const before: Step[] = [];
     let amount: { resource: string; addToRoll: boolean } | undefined;
+    let healed: Step[] | undefined;
     if (input.selectAmount !== undefined) {
       const at = `${path}/selectAmount`;
       const selection = object(input.selectAmount, at, ['resource', 'label', 'min', 'store', 'base', 'addToRoll', 'heal']);
-      if (selection.heal !== undefined && flag(selection.heal, `${at}/heal`))
-        reject(`${at}/heal`, 'v1-trigger-heal', "v1's host heals the amount of HP the adversary marked on the posted damage, which has no v2 step yet");
       const resource = text(selection.resource, `${at}/resource`);
       const min = selection.min === undefined ? 1 : numeric(selection.min, `${at}/min`);
       if (!Number.isInteger(min) || min < 0 || min > 1000) reject(`${at}/min`, 'v1-bounds', 'Amount minimum must be an integer from 0 to 1000');
+      if (selection.heal !== undefined && flag(selection.heal, `${at}/heal`)) {
+        // v1's host heals (clears) the chosen number of marked HP after the trigger's steps instead of charging it (task G2c, Siphon
+        // Essence); its dialog has no maximum, v2's stops at 1000.
+        if (resource !== 'hp') reject(`${at}/resource`, 'v1-ambiguous', "v1's host heals only marked Hit Points; use resource hp");
+        for (const field of ['store', 'base', 'addToRoll'])
+          if (selection[field] !== undefined) reject(`${at}/${field}`, 'v1-ambiguous', `v1 heals the amount and ignores ${field} beside heal; remove it`);
+        rule.steps.push({ type: 'requestAmount', prompt: text(selection.label, `${at}/label`), min, max: 1000, as: 'amount' });
+        paid.push({ type: 'report', text: 'Selected {amount} hp.', values: { amount: formula('results.amount') } });
+        healed = [{ type: 'change', resource: { track: 'hp' }, operation: 'clear', amount: formula('results.amount') }];
+      }
+    }
+    if (input.selectAmount !== undefined && !healed) {
+      const at = `${path}/selectAmount`;
+      const selection = object(input.selectAmount, at, ['resource', 'label', 'min', 'store', 'base', 'addToRoll', 'heal']);
+      const resource = text(selection.resource, `${at}/resource`);
+      const min = selection.min === undefined ? 1 : numeric(selection.min, `${at}/min`);
       const addToRoll = selection.addToRoll !== undefined && flag(selection.addToRoll, `${at}/addToRoll`);
       if (addToRoll && input.addDice !== undefined)
         reject(`${path}/addDice`, 'v1-ambiguous', 'v1 adds the selected amount to the roll instead of addDice; remove addDice');
@@ -1879,6 +2084,7 @@ class SourceConverter {
         ...before,
         ...choices ? choices.map((choice): Step => ({ type: 'branch', condition: formula(`contains(results.choice, ${JSON.stringify(choice.id)})`),
           then: [...choice.addDice ?? trigger ? [choice.addDice ?? trigger!] : [], ...choice.steps ?? actionSteps] })) : actionSteps,
+        ...healed ?? [],
       ],
     };
   }
@@ -1950,6 +2156,15 @@ class SourceConverter {
     }
     const advantage = input.advantage !== undefined && flag(input.advantage, `${path}/advantage`);
     const disadvantage = input.disadvantage !== undefined && flag(input.disadvantage, `${path}/disadvantage`);
+    if (input.hostRollAction !== undefined && flag(input.hostRollAction, `${path}/hostRollAction`)) {
+      // v1 `hostRollAction` on a reroll trigger (task G2c): the host rerolls the posted roll's Hope and Fear dice in place instead of
+      // the chat card posting the roll again. v1's host did that for the card it named (Reassurance); the field now says it.
+      if (input.reroll !== 'duality' || advantage || disadvantage)
+        reject(`${path}/hostRollAction`, 'v1-ambiguous', 'v1 rerolls a posted roll on the host only for reroll "duality" without advantage or disadvantage');
+      duality('This feature requires a Duality roll.');
+      dice.push({ type: 'dualityDice', operation: 'reroll', die: 'duality' });
+      return { leading, dice };
+    }
     if (input.reroll !== undefined) {
       const die = oneOf(input.reroll, ['hope', 'fear', 'duality'], `${path}/reroll`);
       // v1's chat card rolls only the Hope die again for "hope"; any other value repeats the whole roll.
@@ -2007,7 +2222,7 @@ export function convertV1Effect(value: unknown, hostRun: boolean, path = '/effec
 
 /** Converts one legacy source while preserving the catalog-wide identity check for v1 pools. */
 export function convertV1Automation(value: unknown, category: Category | undefined, path: string,
-  resourceOwners = new Map<string, string>()): Automation {
+  resourceOwners = new Map<string, string>(), entryName?: string): Automation {
   const input = object(value, path);
   if (Array.isArray(input.resources)) input.resources.forEach((resource: unknown, i: number) => {
     if (!isObject(resource) || typeof resource.id !== 'string') return;
@@ -2017,7 +2232,7 @@ export function convertV1Automation(value: unknown, category: Category | undefin
       reject(`${path}/resources/${i}/id`, 'v1-ambiguous', `Global v1 resource "${resource.id}" is also declared at ${owner}; choose an explicit shared-source binding`);
     resourceOwners.set(id, path);
   });
-  return new SourceConverter(category).convert(input, path);
+  return new SourceConverter(category, undefined, entryName).convert(input, path);
 }
 
 /** Converts only the documented, losslessly representable subset. Never wraps legacy payloads in a handler. */
@@ -2043,7 +2258,7 @@ export function convertV1Catalog(value: unknown, options: ValidationOptions = {}
             reject(`${path}/automation/resources/${i}/id`, 'v1-ambiguous', `Global v1 resource "${resource.id}" is also declared at ${owner}; choose an explicit shared-source binding`);
           resourceOwners.set(id, path);
         });
-        source.automation = new SourceConverter(category).convert(automation, `${path}/automation`);
+        source.automation = new SourceConverter(category, undefined, entry ? source.name as string : undefined).convert(automation, `${path}/automation`);
       }
       for (const key of ['features', 'spells'] as const) if (source[key] !== undefined)
         source[key] = array(source[key], `${path}/${key}`).map((child, i) => visit(child, `${path}/${key}/${i}`));

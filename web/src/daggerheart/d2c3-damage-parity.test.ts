@@ -398,20 +398,24 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
     expect(() => converted(action({ ...damage }, { ...extra }))).toThrow(pattern);
   });
 
-  it('rejects damage on roll options and triggers, which v1 opens from the chat card', () => {
-    expect(() => converted({ rollTriggers: [{ id: 'a', label: 'A', on: 'action', damage: { dice: 'd6' } }] } as unknown as Automation)).toThrow(/damage/);
+  it('rejects damage on roll options; a trigger\'s damage converts (G2c)', () => {
+    expect(() => converted({ rollTriggers: [{ id: 'a', label: 'A', on: 'action', damage: { dice: 'd6' } }] } as unknown as Automation)).not.toThrow();
     expect(() => converted({ rollOptions: [{ id: 'a', label: 'A', roll: 'action', damage: { dice: 'd6' } }] } as unknown as Automation)).toThrow(/damage/);
   });
 
-  it('rejects the damage of an effect action, which v1 opens from the chat roll button', () => {
+  it('converts the damage of an effect action no attack carries (G2c), and rejects a pending effect an attack carries', () => {
     expect(() => convertV1Effect({ name: 'Burning', kind: 'debuff', until: 'scene', text: 'x',
-      actions: [{ id: 'hit', label: 'Hit', damage: { dice: 'd6', type: 'magic' } }] }, false)).toThrow(/effect/);
+      actions: [{ id: 'hit', label: 'Hit', damage: { dice: 'd6', type: 'magic' } }] }, false)).not.toThrow();
+    expect(() => converted({ actions: [{ id: 'throw', label: 'Throw', actionRoll: { trait: 'Finesse', attack: true },
+      steps: [{ op: 'effect', effect: { name: 'Pending', kind: 'buff', until: 'manual', text: 'x',
+        actions: [{ id: 'hit', label: 'Hit', damage: { dice: 'd6' } }] } }] }] } as unknown as Automation)).toThrow(/effect this attack applies/);
   });
 
-  it('rejects the damage of a source whose attack action roll v1 pairs with it', () => {
+  it('gives a source\'s attack action roll the weapon of its damage action (G2c)', () => {
     const attack = { id: 'attack', label: 'Attack', actionRoll: { trait: 'Agility', attack: true } };
-    expect(() => converted({ actions: [attack, { id: 'hit', label: 'Hit', damage: { dice: 'd6', type: 'physical' } }] } as unknown as Automation))
-      .toThrow(/attack roll/);
+    const automation = converted({ actions: [attack, { id: 'hit', label: 'Hit', damage: { dice: 'd6', type: 'physical' } }] } as unknown as Automation) as unknown as
+      { rules: Array<{ id: string; steps: Array<Record<string, unknown>> }> };
+    expect(automation.rules.find(rule => rule.id === 'action-attack')!.steps).toContainEqual(expect.objectContaining({ type: 'requestRoll', weapon: 'action-hit' }));
     expect(() => converted({ actions: [{ ...attack, actionRoll: { trait: 'Agility' } }, { id: 'hit', label: 'Hit', damage: { dice: 'd6' } }] } as unknown as Automation))
       .not.toThrow();
   });

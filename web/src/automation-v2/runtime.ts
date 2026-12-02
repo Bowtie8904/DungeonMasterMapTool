@@ -128,12 +128,22 @@ export interface AmountRequest { prompt: string; min: number; max: number; bindi
 export interface ChatRollRequest { label: string; count: number; sides?: number; keep?: number;
   base?: { label: string; value: number }; origin: { source: string; rule?: string };
   /** A damage roll of this type, with a flat `bonus` after the dice, paid for by `spent` (named in the roll's breakdown). */
-  damage?: 'magic' | 'physical'; bonus?: number; spent?: string }
-/** A damage roll the roll owner makes in its damage dialog: `dice` as written, scaled and typed like the source's own damage action. */
-export interface DamageRequest { dice: { count: number; sides: number; bonus?: number }; damageType?: 'physical' | 'magic'; fixed?: boolean;
-  extraDice?: number; spellcastCount?: boolean; origin: { source: string; rule?: string } }
+  damage?: 'magic' | 'physical'; bonus?: number; spent?: string;
+  /** Shown on the posted roll's card; `{result}` becomes its total. */
+  consequence?: string;
+  /** The v1 action ID the roll is also tagged with (`featureAction:<source key>:<action>`). */
+  action?: string }
+/**
+ * A damage roll the roll owner makes in its damage dialog: `dice` as written, scaled and typed like the source's own damage action,
+ * or (`weapon`) the damage of the named weapon of the roll an after-roll rule reacts to, whose Fear die is `attackFear`.
+ */
+export interface DamageRequest { dice?: { count: number; sides: number; bonus?: number }; damageType?: 'physical' | 'magic'; fixed?: boolean;
+  extraDice?: number; spellcastCount?: boolean; origin: { source: string; rule?: string };
+  critical?: boolean; spell?: boolean; weapon?: string; halfProficiency?: boolean; attackFear?: number }
 export interface RollRequest { trait?: string; attack: boolean; reaction: boolean; difficulty?: number;
-  origin?: { source: string; rule?: string; action?: string } }
+  origin?: { source: string; rule?: string; action?: string };
+  /** The ID of the source's action rule whose `requestDamage` is the roll's weapon (task G2c). */
+  weapon?: string }
 
 /**
  * Runs made inside a roll that a workflow requests (the roll options selected in its roll or damage dialog). They start from
@@ -1019,6 +1029,8 @@ class Execution {
     const max = this.integer(declarationFrame, declaration.step.max, `${declaration.path}/max`, 0);
     const used = this.staged.sources[frame.source.key]?.counters?.[step.counter]?.used ?? 0;
     if (used >= max) this.fail(frame, path, 'exhausted', `"${step.counter}" has no uses left (${used} of ${max} used)`);
+    // A deferred use only requires a use left; a later rule of the source consumes it (task G2c, v1 deferSourceUse).
+    if (step.deferred) return undefined;
     this.writeSlot(frame.source, frame, path, 'counters', step.counter, { used: used + 1, per: declaration.step.per });
     this.emit({ type: 'use', source: frame.source.key, counter: step.counter, used: used + 1, max });
     return undefined;
@@ -1331,7 +1343,8 @@ class Execution {
     const difficulty = step.difficulty === undefined ? undefined : this.number(frame, step.difficulty, `${path}/difficulty`);
     const request: RollRequest = { ...trait !== undefined && { trait },
       origin: { source: frame.source.key, ...frame.rule && { rule: frame.rule }, ...step.action && { action: step.action } },
-      attack: step.attack === true, reaction: step.reaction === true, ...difficulty !== undefined && { difficulty } };
+      attack: step.attack === true, reaction: step.reaction === true, ...difficulty !== undefined && { difficulty },
+      ...step.weapon !== undefined && { weapon: step.weapon } };
     const blocker = this.ctx.rollAvailability?.(request);
     if (blocker) this.fail(frame, path, 'unavailable', blocker);
     const nested = this.nested();
@@ -1355,27 +1368,41 @@ class Execution {
       ...step.keep !== undefined && { keep: step.keep }, ...base && { base },
       ...step.damage !== undefined && { damage: step.damage }, ...bonus !== undefined && { bonus },
       ...step.spent !== undefined && { spent: step.spent },
+      ...step.consequence !== undefined && { consequence: step.consequence }, ...step.action !== undefined && { action: step.action },
       origin: { source: frame.source.key, ...frame.rule && { rule: frame.rule } } };
     const answer = await this.answer(path, this.provider(frame, 'requestChatRoll', path)(request));
     if (answer !== true) this.fail(frame, path, 'interaction', 'The roll was not sent');
     this.emit({ type: 'requestChatRoll', label: step.label, count, ...step.sides !== undefined && { sides: step.sides },
       ...step.keep !== undefined && { keep: step.keep }, ...base && { base },
       ...step.damage !== undefined && { damage: step.damage }, ...bonus !== undefined && { bonus },
-      ...step.spent !== undefined && { spent: step.spent } });
+      ...step.spent !== undefined && { spent: step.spent },
+      ...step.consequence !== undefined && { consequence: step.consequence }, ...step.action !== undefined && { action: step.action } });
     return undefined;
   }
 
   private async requestDamage(frame: Frame, step: Extract<Step, { type: 'requestDamage' }>, path: string): Promise<undefined> {
-    const { sides, bonus } = step.dice;
-    const count = this.number(frame, step.dice.count, `${path}/dice/count`);
-    if (!Number.isInteger(count) || count < 0 || count > 1000) this.fail(frame, `${path}/dice/count`, 'value', 'The dice count must be a whole number from 0 to 1000');
-    if (typeof sides !== 'number' || bonus !== undefined && typeof bonus !== 'number')
-      this.fail(frame, `${path}/dice`, 'value', 'The damage dice must be literal numbers');
-    const request: DamageRequest = { dice: { count, sides, ...bonus !== undefined && { bonus } },
-      ...step.damageType !== undefined && { damageType: step.damageType },
-      ...step.fixed !== undefined && { fixed: step.fixed }, ...step.extraDice !== undefined && { extraDice: step.extraDice },
-      ...step.spellcastCount !== undefined && { spellcastCount: step.spellcastCount },
-      origin: { source: frame.source.key, ...frame.rule && { rule: frame.rule } } };
+    const critical = step.critical === undefined ? undefined : this.boolean(frame, step.critical, `${path}/critical`);
+    const origin = { source: frame.source.key, ...frame.rule && { rule: frame.rule } };
+    let request: DamageRequest;
+    if (step.weapon !== undefined) {
+      // The damage of the posted roll's weapon (task G2c); its Fear die initializes options that read the attack's Fear.
+      const roll = this.eventRoll(frame)?.data;
+      if (!roll?.weapon || !roll.weaponName) this.fail(frame, `${path}/weapon`, 'unavailable', 'The roll has no weapon to roll damage for');
+      request = { weapon: roll.weaponName, ...roll.hasDuality && { attackFear: roll.fear },
+        ...step.halfProficiency && { halfProficiency: true }, ...critical !== undefined && { critical }, origin };
+    } else {
+      const dice = step.dice!;
+      const { sides, bonus } = dice;
+      const count = this.number(frame, dice.count, `${path}/dice/count`);
+      if (!Number.isInteger(count) || count < 0 || count > 1000) this.fail(frame, `${path}/dice/count`, 'value', 'The dice count must be a whole number from 0 to 1000');
+      if (typeof sides !== 'number' || bonus !== undefined && typeof bonus !== 'number')
+        this.fail(frame, `${path}/dice`, 'value', 'The damage dice must be literal numbers');
+      request = { dice: { count, sides, ...bonus !== undefined && { bonus } },
+        ...step.damageType !== undefined && { damageType: step.damageType },
+        ...step.fixed !== undefined && { fixed: step.fixed }, ...step.extraDice !== undefined && { extraDice: step.extraDice },
+        ...step.spellcastCount !== undefined && { spellcastCount: step.spellcastCount },
+        ...critical !== undefined && { critical }, ...step.spell && { spell: true }, origin };
+    }
     const nested = this.nested();
     const answer = await this.answer(path, nested.during(() => this.provider(frame, 'requestDamage', path)(request, nested.handle)));
     if (answer !== true) this.fail(frame, path, 'interaction', 'The damage roll was not sent');

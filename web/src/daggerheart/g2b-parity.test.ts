@@ -6,7 +6,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildBatch } from '../automation-v2/batch';
-import { loadCatalogSources } from '../automation-v2/catalog';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
@@ -102,10 +101,13 @@ describe('G2b field conversion', () => {
         values: { gained: { expr: 'resources["feed"] - results.tokensBefore' }, total: { expr: 'resources["feed"]' } } }]);
   });
 
-  it('leaves the selectAmount heal form open for G2 (G2c), not the finished A2', () => {
-    const { legacy } = loadCatalogSources({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards', entries: [{ id: 'x', name: 'X',
-      automation: trigger({ selectAmount: { resource: 'hp', label: 'HP', min: 0, heal: true } }) }] });
-    expect(legacy.map(source => [source.diagnostics[0].code, source.owners])).toEqual([['v1-trigger-heal', ['G2']]]);
+  it('converts the selectAmount heal form (G2c) to an uncharged amount whose marked HP are cleared after the steps', () => {
+    expect(steps(convert(trigger({ selectAmount: { resource: 'hp', label: 'HP', min: 0, heal: true }, steps: [{ op: 'gain', resource: 'hope', amount: 1 }] })))).toEqual([
+      { type: 'requestAmount', prompt: 'HP', min: 0, max: 1000, as: 'amount' },
+      { type: 'report', text: 'Selected {amount} hp.', values: { amount: { expr: 'results.amount' } } },
+      { type: 'change', operation: 'gain', resource: { track: 'hope' }, amount: 1 },
+      { type: 'change', resource: { track: 'hp' }, operation: 'clear', amount: { expr: 'results.amount' } }]);
+    expect(rejection(trigger({ selectAmount: { resource: 'stress', label: 'S', heal: true } }))).toMatch(/^\/rollTriggers\/0\/selectAmount\/resource: /);
   });
 
   it('applies tokenGain like v1\'s host: capped at max, lowering a pool already above it', async () => {
@@ -162,7 +164,6 @@ describe('G2b field conversion', () => {
       { type: 'spend', resource: { resource: 'fane' }, amount: { expr: 'results.amount' } },
       { type: 'report', text: 'Selected {amount} fane.', values: { amount: { expr: 'results.amount' } } },
       { type: 'rollModifier', value: { expr: 'results.amount' } }]);
-    expect(rejection(trigger({ selectAmount: { resource: 'hp', label: 'HP', min: 0, heal: true } }))).toMatch(/^\/rollTriggers\/0\/selectAmount\/heal: /);
     expect(rejection(trigger({ selectAmount: { resource: 'hope', label: 'H', addToRoll: true }, addDice: '1' })))
       .toBe('/rollTriggers/0/addDice: v1 adds the selected amount to the roll instead of addDice; remove addDice');
   });
