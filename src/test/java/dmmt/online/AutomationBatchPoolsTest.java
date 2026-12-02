@@ -285,6 +285,24 @@ class AutomationBatchPoolsTest {
     }
 
     @Test
+    void aStateClearRemovesTheSavedValue() throws Exception {
+        ObjectNode sheet = pooled();
+        sheet.putObject("automationState").put("version", 1).putObject("sources").putObject("feat-2")
+                .putObject("state").put("banishDifficulty", 14);
+        ((ObjectNode) sheet.path("automationState").path("sources").path("feat-2")).putObject("source").put("kind", "feature").put("name", "Dark Aegis");
+        String expected = sheet.path("automationState").path("sources").path("feat-2").toString();
+        String clear = "{\"type\": \"setState\", \"source\": \"feat-2\", \"state\": \"banishDifficulty\", \"clear\": true}";
+        ObjectNode request = (ObjectNode) MAPPER.readTree(request(clear, false, sheet).toString()
+                .replace("\"feat-2\":{\"expected\":null", "\"feat-2\":{\"expected\":" + expected));
+        AutomationBatch.apply(request, "pc-1", sheets(sheet), 0);
+        assertTrue(sheet.path("automationState").path("sources").path("feat-2").path("state").path("banishDifficulty").isMissingNode());
+        String bad = clear.replace("\"clear\": true", "\"clear\": false");
+        ObjectNode again = (ObjectNode) MAPPER.readTree(request(bad, false, sheet).toString()
+                .replace("\"feat-2\":{\"expected\":null", "\"feat-2\":{\"expected\":" + sheet.path("automationState").path("sources").path("feat-2")));
+        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(again, "pc-1", sheets(sheet), 0)).status());
+    }
+
+    @Test
     void goldIsSpentGainedAndNeverMarked() throws Exception {
         ObjectNode sheet = pooled();
         String spend = "{\"type\": \"spend\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"track\": \"gold\"}}, \"amount\": 20, \"before\": 25, \"after\": 5}";

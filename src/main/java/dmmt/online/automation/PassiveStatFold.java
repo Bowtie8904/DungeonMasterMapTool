@@ -1077,11 +1077,18 @@ public final class PassiveStatFold {
             Declaration declaration = declarationsOf(source).states().get(id);
             JsonNode stored = prepare().savedSources.path(source.key()).path("state").get(id);
             JsonNode type = declaration.step().get("valueType");
-            if (stored != null) return adapt(HostValues.fromJson(stored), type, "Saved state \"" + id + "\"");
+            // An optional state (task N2) reads as an optional value: absent while it holds none and declares no initial value.
+            boolean optional = Js.truthy(declaration.step().get("optional"));
+            if (stored != null) {
+                Object value = adapt(HostValues.fromJson(stored), type, "Saved state \"" + id + "\"");
+                return optional ? HostValues.Opt.of(value) : value;
+            }
+            if (!declaration.step().has("initial")) return HostValues.Opt.ABSENT;
             Declared all = declarationsOf(source);
             Frame frame = new Frame(new Declared(all.resources(), all.bindings(), Map.of(), all.modes()), new LinkedHashMap<>(), new LinkedHashMap<>(), 1);
             String path = declaration.path() + "/initial";
-            return at(path, () -> adapt(HostEvaluator.evaluateValue(declaration.step().get("initial"), env(frame)), type, "Value"));
+            Object initial = at(path, () -> adapt(HostEvaluator.evaluateValue(declaration.step().get("initial"), env(frame)), type, "Value"));
+            return optional ? HostValues.Opt.of(initial) : initial;
         }
     }
 

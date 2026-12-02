@@ -558,6 +558,8 @@ public final class OnlineSessionServer {
                 JsonNode definition = catalogDomainCard(borrowed.path("card").path("name").asText());
                 if (definition == null) { CopycatCards.clear(sheet, card); continue; }
                 ObjectNode canonical = CopycatCards.prepare(definition, sheet);
+                // The copied card's Banish difficulty is card data (v1 field; a v2 card migrates it into its saved state,
+                // task N2): it is kept whatever the automation version, never dropped.
                 if (borrowed.path("card").has("banishDifficulty"))
                     canonical.set("banishDifficulty", borrowed.path("card").get("banishDifficulty"));
                 borrowed.set("card", canonical);
@@ -2773,6 +2775,13 @@ public final class OnlineSessionServer {
                 return;
             }
             boolean hasRoll = request.path("roll").isObject();
+            // Task N2 (acceptance criterion 7): the v1 feature actions below, including the host-run Banish difficulty roll,
+            // are read through the P4 accessor with the same copy rule. A v2 source runs its actions and roll triggers in
+            // the browser and commits through the automation batch, so this v1 endpoint refuses it explicitly.
+            dmmt.online.automation.SourceAutomation view = key.startsWith("effect:") ? dmmt.online.automation.SourceAutomation.of(source.path("automation"))
+                    : dmmt.online.automation.SourceAutomation.resolve(catalogAutomation(key, source.path("name").asText(), null), source.path("automation"));
+            if (view.isV2())
+                throw new IllegalArgumentException("This source uses automation v2; use its sheet or chat controls, which apply through the automation batch.");
             JsonNode definition = featureDefinition(automation, actionId, hasRoll);
             if (definition == null) throw new IllegalArgumentException("This feature action is no longer available.");
             JsonNode followUpAction = null;
@@ -2988,6 +2997,7 @@ public final class OnlineSessionServer {
                 InvisibilityEffects.prepareCast(sourceSheet, key, tokens);
                 reportLines.add("Prepared " + Math.max(0, tokens) + " Invisibility tokens on the caster's card.");
             }
+            // v1 only (the accessor check above): a v2 Banish rolls in the browser and stores state.banishDifficulty.
             if (definition.path("banishDifficulty").asBoolean()) {
                 int count = CharacterSheetRules.spellcastTotal(sourceSheet, c);
                 if (count < 1) throw new IllegalArgumentException("Banish requires a positive Spellcast trait to roll d20s.");
@@ -4631,6 +4641,7 @@ public final class OnlineSessionServer {
                 JsonNode definition = catalogDomainCard(name);
                 if (definition == null) throw new IllegalArgumentException("The copied card is no longer in the domain catalog.");
                 ObjectNode canonical = CopycatCards.prepare(definition, sheet);
+                // Card data, kept for v1 and v2 copies alike (task N2; a v2 card reads state.banishDifficulty).
                 if (card.has("banishDifficulty")) canonical.set("banishDifficulty", card.get("banishDifficulty"));
                 ((ObjectNode) borrowed).set("card", canonical);
                 card = canonical;

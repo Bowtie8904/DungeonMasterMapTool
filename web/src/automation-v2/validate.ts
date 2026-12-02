@@ -240,7 +240,7 @@ class Validator {
         }
         if (local) declared.resources.add(declaration.id);
         else if (declaration.type === 'counter') declared.counters.add(declaration.id);
-        else declared.states.set(declaration.id, storable(declaration.valueType));
+        else declared.states.set(declaration.id, declaration.optional ? { optional: storable(declaration.valueType) } : storable(declaration.valueType));
       }
       walk(rule.steps, step => {
         if (step.type === 'createEntity') {
@@ -251,6 +251,17 @@ class Validator {
       });
     }
     this.texts(automation.texts, `${path}/texts`);
+    // Task N2: an editable state field names a declared number state (optional or not), once.
+    const fields = new Set<string>();
+    automation.presentation?.stateFields?.forEach((field, i) => {
+      const at = `${path}/presentation/stateFields/${i}/state`;
+      const type = declared.states.get(field.state);
+      if (!type) reject(at, 'reference', `Undeclared state "${field.state}"`);
+      if ((typeof type === 'object' && 'optional' in type ? type.optional : type) !== 'number')
+        reject(at, 'state', `State field "${field.state}" must be a number state`);
+      if (fields.has(field.state)) reject(at, 'duplicate', `Duplicate state field "${field.state}"`);
+      fields.add(field.state);
+    });
     const stats = new Set([...declared.entities.values()].flatMap(set => [...set]));
     automation.rules.forEach((rule, i) => {
       const rulePath = singleRulePath ?? `${path}/rules/${i}`;
@@ -499,7 +510,7 @@ class Validator {
           } else if (step.type === 'counter') this.value(step.max, `${at}/max`, context, 'number');
           else if (step.type === 'state') {
             const initial = { ...context, scope: { ...context.scope, state: { object: {} } } };
-            this.value(step.initial, `${at}/initial`, initial, storable(step.valueType));
+            if (step.initial !== undefined) this.value(step.initial, `${at}/initial`, initial, storable(step.valueType));
             if (step.max !== undefined) {
               if (step.valueType !== 'number') reject(`${at}/max`, 'state', 'Only a number state can have a maximum');
               this.value(step.max, `${at}/max`, context, 'number');
@@ -510,7 +521,11 @@ class Validator {
         case 'setState': {
           const type = context.declared.states.get(step.state);
           if (!type) reject(`${at}/state`, 'reference', `Undeclared state "${step.state}"`);
-          this.value(step.value, `${at}/value`, context, type);
+          const optional = typeof type === 'object' && 'optional' in type;
+          // Task N2: only an optional state can be cleared; a set always stores a value of the state's own type.
+          if (step.clear) {
+            if (!optional) reject(`${at}/clear`, 'state', `Only an optional state can be cleared; "${step.state}" is not optional`);
+          } else this.value(step.value!, `${at}/value`, context, optional ? type.optional : type);
           break;
         }
         case 'changeFear': this.value(step.amount, `${at}/amount`, context, 'number'); break;

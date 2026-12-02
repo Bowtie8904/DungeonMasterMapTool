@@ -43,6 +43,7 @@ const c = (converts: boolean, target: string, owner: Owner, note?: string) => ma
 const d2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'D' });
 /** Marks a converting field delivered by backlog task G2 (posted-roll changes, subtask G2a). */
 const g2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'G2' });
+const n2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'N' });
 const kid = (m: FieldMapping, type: string, shape: Shape = 'object', path?: string, ignore?: readonly string[]): FieldMapping => {
   const ref: ChildRef = { type, shape, ...(path ? { path } : {}), ...(ignore ? { ignore } : {}) };
   return m.child ? { ...m, more: [...(m.more ?? []), ref] } : { ...m, child: ref };
@@ -359,7 +360,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollTrigger.criticalOnly': p(true, 'rule.condition + expr:event', 'A2'),
   'RollTrigger.exclusiveRollGroup': p(false, 'rule.condition + expr:event', 'G2', 'Exclusivity is persisted per host roll through feature-use state; G owns that commit.'),
   'RollTrigger.successIfKnown': p(true, 'rule.condition + expr:event', 'A2'),
-  'RollTrigger.banishDifficulty': p(false, 'step:rollDifficulty + expr:state', 'N', 'Reads the difficulty stored on the loadout card.'),
+  'RollTrigger.banishDifficulty': n2(p(true, 'step:require + step:roll + step:forEach + step:setState + step:report', 'A2', 'Rolls Spellcast-total d20s and stores the highest in the optional state banishDifficulty of the same card, reporting "Banish difficulty: N." v1 ran it on the host from the chat button and showed its error on click; v2 runs it as a self after-roll trigger (client-staged roll, the G1 roll trust boundary) and disables the button with the same message.')),
   'RollTrigger.spendHopeAmount': p(false, 'step:requestAmount + step:spend', 'G2', 'The Hope amount is selected from a posted roll and must be applied with its host claim by G2.'),
   'RollTrigger.automatic': p(true, 'trigger:roll', 'A2'),
   'RollTrigger.failedOnly': p(true, 'rule.condition + expr:event', 'A2'),
@@ -406,7 +407,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
     'Step', 'array'),
   'Automation.unarmoredBase': c(false, 'core:unarmored-base', 'L', 'Inline {score,trait,thresholdsByTier}.'),
   'Automation.conditionalDamageRewards': p(false, 'trigger:event + event:damage.after + step:change', 'L', 'Hope or Armor clear after damage under HP and Armor conditions.'),
-  'Automation.banishDifficulty': p(false, 'step:requestAmount + step:setState', 'N', 'Stores a difficulty on the loadout card.'),
+  'Automation.banishDifficulty': n2(p(true, 'step:state + automation.presentation.stateFields', 'A2', 'The optional (clearable) number state banishDifficulty, edited as the "Banish difficulty" field of the card; the saved card field migrates into it (task B).')),
   'Automation.spellcastDifficulty': d2(p(true, 'automation.presentation.spellcastDifficulty', 'A2', 'Delivered generically by D2 (no longer deferred to G): supplies the outgoing prose Spellcast roll difficulty before sending, including nested spells; does not edit a posted roll.')),
   'Automation.automaticRestUse': p(false, 'trigger:event + event:rest.started + step:use', 'L2'),
   'Automation.automaticRestUseOnAttempt': p(false, 'trigger:event + event:rest.started + step:use', 'L2'),

@@ -117,6 +117,8 @@ class SourceConverter {
   private sourceLimit = false;
   /** The action being converted runs on the host (`target`, `check` or `chatBenefits`) rather than as a browser self action. */
   private hostRun = false;
+  /** The source declares the optional number state `banishDifficulty` (v1 `Automation.banishDifficulty`, task N2). */
+  private banishState = false;
   /** True while converting a source that has an attack action roll, which v1 pairs with the source's damage action. */
   private attackRoll = false;
 
@@ -127,7 +129,7 @@ class SourceConverter {
     const input = object(value, path, ['modifiers', 'conditionalModifiers', 'resources', 'uses', 'actions',
       'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers',
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
-      'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly']);
+      'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -147,8 +149,18 @@ class SourceConverter {
           ...counter.cardOnly !== undefined && { cardOnly: flag(counter.cardOnly, `${at}/${i}/cardOnly`) } };
       }) };
     }
+    if (input.banishDifficulty !== undefined && flag(input.banishDifficulty, `${path}/banishDifficulty`)) {
+      // v1 shows an editable "Banish difficulty" number on a domain card that a blank value clears (view.ts); the value is
+      // card data (migrated to state.banishDifficulty, task B). Task N2: a clearable number state edited as a state field.
+      if (this.category !== 'domain-cards')
+        reject(`${path}/banishDifficulty`, 'v1-ambiguous', 'v1 shows the Banish difficulty field only on domain cards; remove banishDifficulty');
+      this.banishState = true;
+      result.rules.push({ id: 'banish-difficulty', trigger: { type: 'passive' },
+        steps: [{ type: 'state', id: 'banishDifficulty', valueType: 'number', optional: true }] });
+      result.presentation = { ...result.presentation, stateFields: [{ state: 'banishDifficulty', label: 'Banish difficulty' }] };
+    }
     if (input.manual !== undefined)
-      result.notes = array(input.manual, `${path}/manual`).map((note, i) => text(note, `${path}/manual/${i}`, true));
+      result.notes =array(input.manual, `${path}/manual`).map((note, i) => text(note, `${path}/manual/${i}`, true));
     if (input.experienceRefund !== undefined) {
       const at = `${path}/experienceRefund`;
       if (this.category && !['classes', 'ancestries', 'communities', 'transformations'].includes(this.category))
@@ -894,7 +906,7 @@ class SourceConverter {
         : ['timing', 'chatOnly', 'magicOnly', 'hopeDice', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain',
-          'reroll', 'advantage', 'disadvantage', 'swapDuality', 'rerollDualityDie', 'dualityDieBonus', 'containsDie', 'weaponDamage'];
+          'reroll', 'advantage', 'disadvantage', 'swapDuality', 'rerollDualityDie', 'dualityDieBonus', 'containsDie', 'weaponDamage', 'banishDifficulty'];
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
       const preempting = SEND_ROLL_PREEMPTED_BY.find(field => value[field] !== undefined);
       if (preempting)
@@ -1272,6 +1284,19 @@ class SourceConverter {
     if (input.outcome !== undefined) {
       rule.steps.push({ type: 'rollOutcome', outcome: oneOf(input.outcome, ['hope', 'fear'], `${path}/outcome`) });
       gates.push('event.roll.hasDuality && !event.roll.critical');
+    }
+    if (kind === 'trigger' && input.banishDifficulty !== undefined && flag(input.banishDifficulty, `${path}/banishDifficulty`)) {
+      // v1 (the host's feature action) rolls Spellcast-total d20s, stores the highest as the card's Banish difficulty and
+      // reports it (task N2). The roll is staged like any v2 roll (the G1 roll trust boundary).
+      if (!this.banishState)
+        reject(`${path}/banishDifficulty`, 'v1-ambiguous', 'v1 stores the Banish difficulty on a card that shows the field; add Automation.banishDifficulty');
+      rule.steps.push(
+        { type: 'require', when: formula('actor.stats.spellcast >= 1'), unavailable: 'Banish requires a positive Spellcast trait to roll d20s.' },
+        { type: 'roll', dice: { count: formula('actor.stats.spellcast'), sides: 20 }, as: 'banishRoll' },
+        { type: 'forEach', collection: formula('results.banishRoll.dice'), item: 'banishDie', maxIterations: 1000, steps: [],
+          collect: formula('locals.banishDie.face'), as: 'banishFaces' },
+        { type: 'setState', state: 'banishDifficulty', value: formula('maxOf(results.banishFaces, 0)') },
+        { type: 'report', text: 'Banish difficulty: {amount}.', values: { amount: formula('maxOf(results.banishFaces, 0)') } });
     }
     const actionSteps = input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`, selectedAmount);
     if (kind !== 'trigger' && input.table !== undefined)

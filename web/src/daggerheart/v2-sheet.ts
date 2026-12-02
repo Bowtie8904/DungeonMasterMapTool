@@ -16,7 +16,7 @@ import { rollEventData } from '../automation-v2/roll-event';
 import { collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type Operation, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext,
   type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, rollModifierParts, rollModifierValues,
-  outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, sourceView,
+  outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, stateFieldEdit, type StateFieldView, sourceView,
   type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun } from '../automation-v2/surfaces';
 import type { Rule, Step } from '../automation-v2/schema';
@@ -167,13 +167,26 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     const view = await sourceView(context(c, opts, all), source, sourceLabels(c, source));
     if (mine !== generation) return;
     const filled = sourceRow(view, input.label, action => run(action.rule), row,
-      input.part ?? (view.resourceLayout === 'card' ? 'actions' : 'all'));
+      input.part ?? (view.resourceLayout === 'card' ? 'actions' : 'all'), editState);
     if (!filled) row.replaceChildren();
     if (opts.readOnly?.()) row.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input').forEach(control => { control.disabled = true; });
     if (!message.hidden) row.append(message);
     row.hidden = !filled && message.hidden;
   };
   const refresh = () => fill().catch((error: Error) => show(`Automation v2 actions are unavailable: ${error.message}`));
+  // A state field edit (task N2) commits a one-step setState rule through the same commit path as an action.
+  const editState = async (field: StateFieldView, value: number | undefined): Promise<string | undefined> => {
+    if (opts.readOnly?.()) return undefined;
+    const all = sheetSources(c).sources;
+    const current = all.find(item => item.key === initial.key);
+    if (!current) return `${field.label} changed. Try again.`;
+    const edit = stateFieldEdit(current, field, value);
+    const sources = all.map(item => item.key === current.key ? edit.source : item);
+    const outcome = await runAndCommit(context(c, opts, sources), sources, edit.source, edit.rule, sourceLabels(c, current),
+      opts.commit ?? unavailableCommit);
+    await refresh();
+    return outcome.status === 'failed' || outcome.status === 'blocked' ? outcome.message : undefined;
+  };
   const run = async (rule: Rule): Promise<void> => {
     if (opts.readOnly?.()) return;
     show('');

@@ -135,7 +135,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `resource {pool?}` / `bindPool {id, pool, access}` | Share the resource as the character pool `pool` (its value is the character's, stored in the sheet's `resources` map), or bind a shared pool under the local resource ID `id` with `access` `read` or `write`. See [Shared and cross-source pools](#shared-and-cross-source-pools). |
 | `resource {reset?, loss?, group?, groupMax?, cardOnly?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. |
 | `counter {id, max, per}` / `use {counter}` | Declare and consume a shared use limit. `per` is `rest`, `shortRest`, `longRest`, `scene` or `session`. A long rest satisfies short-rest/rest limits; scene limits also reset on rests/new sessions; session limits only on new sessions. Reconnects reset nothing. |
-| `state {id, valueType, initial, reset?, max?}` / `setState {state, value}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). |
+| `state {id, valueType, initial?, reset?, max?, optional?}` / `setState {state, value}` or `setState {state, clear: true}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). An `optional: true` state (task N2, numbers only) may hold no value: `initial` is then optional, the state reads as an optional number (`present`, `coalesce`), `setState` stores a plain number and `clear: true` (optional states only) removes the saved value. `initial` is required otherwise. |
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
 | `grant {stat, amount, lifetime}` | Capacity/stat grant. `lifetime: "source"` is passive and reversed on removal; `"permanent"` is an explicit non-passive grant. This declares intent, not a new persistence implementation. |
 | `spend {resource, amount, preview?}` | Pay a nonnegative cost: mark HP/Stress/Armor; subtract Hope/custom points. Unpayable costs fail, never clamp to a partial payment. Optional `preview` is a nonnegative number or expression that roll-option row text shows instead of `amount` (availability checks, combined-cost blocking and payment always use `amount`); v1 converts a roll option's `costConditions` with it because the v1 row keeps previewing the unconditioned base cost. Only a top-level spend of a before-roll rule honors it, so validation rejects it anywhere else (diagnostic code `preview`); a negative preview value shows as 0. v1 rolls an option table once after the send; v2 rolls it while staging, and the roll dialog replays the first faces of every staged option on any re-stage, so a retry never produces a new outcome. Table options are blocked inside requested rolls without rolling. |
@@ -621,6 +621,30 @@ converter keeps `presentation.optionId`. A borrowed card's selectors are namespa
 rewrite the v1 string (`option:card:X:` to `option:card:Copycat/X:`, likewise `card:` and `featureAction:` tags). Selectors
 for feature options (never tagged), effect options (the effect instance ID exists only at run time, so no catalog can name
 it) and a `:roll:` part that names another option reject.
+
+**Editable state fields (task N2).** `presentation.stateFields: [{state, label}]` on a source's automation shows each named
+number state (declared, optional or not, at most once) as an editable whole-number field on the source row, after its
+actions, shaped like v1's card number fields (`label.state-field` with an `input.state-field-input`). A blank value clears an
+optional state; any other value that is not a whole number shows "Enter a whole number or leave the <label> blank." (or
+"Enter a whole number.") and changes nothing. An edit commits through the ordinary commit path as a one-step rule of the
+source (`stateFieldEdit`, rule ID `state-field`, the probe's pattern): a `setState` of the number, or `setState {clear: true}`;
+it logs no report, as v1's fields do not. Read-only sheets disable the field. The batch operation is `setState {source, state,
+value}` or `setState {source, state, clear: true}` (additive; the host removes the saved value). The browser and Java
+validators check the declarations, `clear` and the fields with the same messages (`validation-conformance.json`); the host
+fold reads an optional state as an optional value (`OptionalStateTest`).
+
+**Banish (task N2).** v1 `Automation.banishDifficulty` (the editable "Banish difficulty" number of a domain card, cleared by a
+blank value) converts to the optional number state `banishDifficulty` and the state field "Banish difficulty"; the saved card
+field migrates into the state (task B's mapping). v1 `RollTrigger.banishDifficulty` (a chat button the host ran: Spellcast-total
+d20s, the highest stored on the card, "Banish difficulty: N.") converts to a self after-roll trigger: `require
+actor.stats.spellcast >= 1` ("Banish requires a positive Spellcast trait to roll d20s."), a `roll` of that many d20s, a `forEach`
+collecting the faces, `setState banishDifficulty` to the highest and a report. A trigger without the state on the same source
+rejects. Minor differences, each tested (`n2-banish-parity.test.ts`): v2 rolls in the browser under the G1 roll trust boundary
+and disables the button with v1's error instead of failing on click, and the field's error names its label ("the banish
+difficulty" for v1's "the difficulty"). On the host, `handleFeature` reads the source through `SourceAutomation` and refuses a
+v2 source explicitly (its actions apply through the batch), so the v1 Banish roll runs only for v1 copies;
+`CopycatCards.preserveSave` lets a player edit a copied card's difficulty field only for a v1 copy (a v2 copy keeps it in its
+saved state); the copied card's field itself is card data and is kept for both.
 
 ### Expression grammar, values and bounds
 

@@ -57,6 +57,8 @@ export interface SourceView {
   source: RuntimeSource;
   resources: ResourceView[];
   effectCounters: EffectCounterView[];
+  /** Editable number fields of the source's `presentation.stateFields` (task N2). */
+  stateFields: StateFieldView[];
   /** `card`: resources show in the header and on the compact card, not in the action row. */
   resourceLayout?: 'card';
   counters: CounterView[];
@@ -237,6 +239,40 @@ export async function resourceViews(ctx: RuntimeContext, source: RuntimeSource):
     }
   }
   return views;
+}
+
+/** An editable number state of a source (task N2): its value, or none for an optional state that holds none. */
+export interface StateFieldView { state: string; label: string; value?: number; optional: boolean }
+
+/** The `presentation.stateFields` of a source with their current values. A value that cannot be read is left out. */
+export async function stateFieldViews(ctx: RuntimeContext, source: RuntimeSource): Promise<StateFieldView[]> {
+  const views: StateFieldView[] = [];
+  for (const field of source.automation.presentation?.stateFields ?? []) {
+    const step = declarations(source.automation).states.find(item => item.id === field.state);
+    if (!step) continue;
+    const ref = `state[${JSON.stringify(field.state)}]`;
+    const optional = step.optional === true;
+    if (optional && await probe(ctx, source, { expr: `present(${ref})` }) !== true) {
+      views.push({ state: field.state, label: field.label, optional });
+      continue;
+    }
+    const value = number(await probe(ctx, source, { expr: optional ? `coalesce(${ref}, 0)` : ref }));
+    if (value !== undefined) views.push({ state: field.state, label: field.label, value, optional });
+  }
+  return views;
+}
+
+/** The rule id of a state field edit (see `stateFieldEdit`). */
+export const STATE_FIELD_RULE = 'state-field';
+
+/**
+ * A state field edit as a one-step rule of the source (the probe's pattern), so it commits through the ordinary commit
+ * path: `setState` of a whole number, or `clear` for a blank optional field. It logs no report, as v1's field does not.
+ */
+export function stateFieldEdit(source: RuntimeSource, view: StateFieldView, value: number | undefined): { source: RuntimeSource; rule: Rule } {
+  const rule: Rule = { id: STATE_FIELD_RULE, label: view.label, trigger: { type: 'action', visibility: 'chat' }, presentation: { noReport: true },
+    steps: [value === undefined ? { type: 'setState', state: view.state, clear: true } : { type: 'setState', state: view.state, value }] };
+  return { source: { ...source, automation: { ...source.automation, rules: [...source.automation.rules.filter(item => item.id !== STATE_FIELD_RULE), rule] } }, rule };
 }
 
 /** The counter of the first active effect with each `presentation.effectCounters` key. */
@@ -435,7 +471,8 @@ export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, lab
     members.forEach(action => grouped.add(action));
     groups.push({ counter, actions: members });
   }
-  return { source, resources, effectCounters: await effectCounterViews(ctx, source), counters, actions,
+  return { source, resources, effectCounters: await effectCounterViews(ctx, source), stateFields: await stateFieldViews(ctx, source),
+    counters, actions,
     ...source.automation.presentation?.resourceLayout && { resourceLayout: source.automation.presentation.resourceLayout },
     layout: { loose: actions.filter(action => !grouped.has(action)), groups, trailing } };
 }

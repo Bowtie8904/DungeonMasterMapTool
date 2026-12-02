@@ -142,10 +142,13 @@ export type Step =
   /** Binds the character pool `pool` (shared by exactly one other active source) under the local resource ID `id`. */
   | { type: 'bindPool'; id: string; pool: string; access: 'read' | 'write' }
   | { type: 'counter'; id: string; max: NumberValue; per: Reset }
-  | { type: 'state'; id: string; valueType: StateType; initial: Value; reset?: Reset;
+  | { type: 'state'; id: string; valueType: StateType; initial?: Value; reset?: Reset;
+      /** A clearable number state (task N2): it may hold no value; it reads as an optional number. initial is then optional. */
+      optional?: true;
       /** Derived (never saved) upper bound of a number state, shown beside its value. */
       max?: NumberValue }
-  | { type: 'setState'; state: string; value: Value }
+  /** Sets a declared state, or (clear, an optional state only) removes its value (task N2). */
+  | { type: 'setState'; state: string; value?: Value; clear?: true }
   | { type: 'modify'; stat: Stat; value: NumberValue }
   | { type: 'grant'; stat: 'hp' | 'stress' | 'hope' | 'armor' | Stat; amount: NumberValue;
       lifetime: 'source' | 'permanent' }
@@ -229,6 +232,8 @@ export interface AutomationPresentation {
   effectCounters?: { label: string; effect: string; cardOnly?: boolean }[];
   /** `card`: resources show in the sheet header and on the compact source card, not repeated in the action row. */
   resourceLayout?: 'card';
+  /** Editable number fields of declared number states on the source row (task N2); blank clears an optional state. */
+  stateFields?: { state: string; label: string }[];
 }
 
 export interface Automation {

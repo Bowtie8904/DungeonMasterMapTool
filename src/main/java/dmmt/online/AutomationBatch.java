@@ -168,12 +168,22 @@ final class AutomationBatch {
                     stockChanged.add(ownerActor(sheets, sheet));
                 }
                 case "setState" -> {
-                    closed(op, Set.of("type", "source", "state", "value"), Set.of("type", "source", "state", "value"));
+                    boolean clear = op.has("clear");
+                    // Task N2: {clear: true} removes the value of an optional state instead of setting one.
+                    if (clear) closed(op, Set.of("type", "source", "state", "clear"), Set.of("type", "source", "state", "clear"));
+                    else closed(op, Set.of("type", "source", "state", "value"), Set.of("type", "source", "state", "value"));
                     String key = sourceKey(op, sourceMetadata, actorId);
                     String id = localId(op.path("state"), "state", actorId);
                     ObjectNode sheet = sheetForSource(sheets, key, actorId);
                     ObjectNode record = sourceRecord(sheet, key, sourceMetadata, actorId);
                     ObjectNode states = map(record, "state", actorId);
+                    if (clear) {
+                        if (!op.path("clear").isBoolean() || !op.path("clear").booleanValue())
+                            reject(400, "A state clear must be {\"clear\": true}.", actorId);
+                        states.remove(id);
+                        changed.add(ownerActor(sheets, sheet));
+                        continue;
+                    }
                     validateStateValue(op.path("value"), "state value", actorId);
                     if (!states.has(id) && states.size() >= 1000) reject(400, "A source holds at most 1000 state entries.", actorId);
                     putBounded(states, id, op.path("value").deepCopy(), actorId, "state");

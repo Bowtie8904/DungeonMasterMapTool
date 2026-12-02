@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -60,6 +61,22 @@ class CopycatCardsTest {
         assertEquals("source:option:card:Copycat/Test Card:sig", copy.path("automation").path("rules").get(0).path("trigger").path("on").asText());
         assertEquals("source:card:Copycat/Test Card", copy.path("automation").path("rules").get(1).path("trigger").path("on").asText());
         assertEquals("source:featureAction:card:Copycat/Test Card:use", copy.path("automation").path("rules").get(2).path("trigger").path("on").asText());
+    }
+
+    @Test
+    void aCopiedCardsBanishDifficultyIsEditableOnTheCardOnlyForV1() throws Exception {
+        for (String automation : List.of("{\"banishDifficulty\": true}",
+                "{\"rules\": [{\"id\": \"banish-difficulty\", \"trigger\": {\"type\": \"passive\"}, \"steps\": [{\"type\": \"state\","
+                        + " \"id\": \"banishDifficulty\", \"valueType\": \"number\", \"optional\": true}]}],"
+                        + " \"presentation\": {\"stateFields\": [{\"state\": \"banishDifficulty\", \"label\": \"Banish difficulty\"}]}}")) {
+            String card = "{\"name\": \"Banish\", \"banishDifficulty\": 12, \"automation\": " + automation + "}";
+            ObjectNode previous = (ObjectNode) JSON.readTree("{\"loadout\": [{\"name\": \"Copycat\", \"borrowedCard\": {\"sourceActorId\": \"a\", \"card\": " + card + "}}]}");
+            ObjectNode saved = (ObjectNode) JSON.readTree("{\"loadout\": [{\"name\": \"Copycat\", \"borrowedCard\": {\"sourceActorId\": \"a\", \"card\": "
+                    + card.replace("\"banishDifficulty\": 12", "\"banishDifficulty\": 17") + "}}]}");
+            CopycatCards.preserveSave(saved, previous);
+            int expected = automation.contains("rules") ? 12 : 17;
+            assertEquals(expected, saved.path("loadout").get(0).path("borrowedCard").path("card").path("banishDifficulty").asInt(), automation);
+        }
     }
 
     @Test

@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 189 convert today, 307 do not (owners: F, G2, G3, H, I, J, K, L, L2, N, Q).
+Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 191 convert today, 305 do not (owners: F, G2, G3, H, I, J, K, L, L2, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -341,7 +341,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `criticalOnly` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `exclusiveRollGroup` | primitive | rule.condition + expr:event | G2 | no | Exclusivity is persisted per host roll through feature-use state; G owns that commit. |
 | `successIfKnown` | primitive | rule.condition + expr:event | A2 | yes |  |
-| `banishDifficulty` | primitive | step:rollDifficulty + expr:state | N | no | Reads the difficulty stored on the loadout card. |
+| `banishDifficulty` | primitive | step:require + step:roll + step:forEach + step:setState + step:report | A2 (converted in N) | yes | Rolls Spellcast-total d20s and stores the highest in the optional state banishDifficulty of the same card, reporting "Banish difficulty: N." v1 ran it on the host from the chat button and showed its error on click; v2 runs it as a self after-roll trigger (client-staged roll, the G1 roll trust boundary) and disables the button with the same message. |
 | `spendHopeAmount` | primitive | step:requestAmount + step:spend | G2 | no | The Hope amount is selected from a posted roll and must be applied with its host claim by G2. |
 | `automatic` | primitive | trigger:roll | A2 | yes |  |
 | `failedOnly` | primitive | rule.condition + expr:event | A2 | yes |  |
@@ -403,7 +403,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `spellcastSuccessSteps` | primitive | trigger:roll + step:rollOutcome | G2 | no | Success steps depend on a posted spellcast result and require G2 host-authoritative trigger processing. |
 | `unarmoredBase` | core | core:unarmored-base | L | no | Inline {score,trait,thresholdsByTier}. |
 | `conditionalDamageRewards` | primitive | trigger:event + event:damage.after + step:change | L | no | Hope or Armor clear after damage under HP and Armor conditions. |
-| `banishDifficulty` | primitive | step:requestAmount + step:setState | N | no | Stores a difficulty on the loadout card. |
+| `banishDifficulty` | primitive | step:state + automation.presentation.stateFields | A2 (converted in N) | yes | The optional (clearable) number state banishDifficulty, edited as the "Banish difficulty" field of the card; the saved card field migrates into it (task B). |
 | `spellcastDifficulty` | primitive | automation.presentation.spellcastDifficulty | A2 (converted in D2) | yes | Delivered generically by D2 (no longer deferred to G): supplies the outgoing prose Spellcast roll difficulty before sending, including nested spells; does not edit a posted roll. |
 | `automaticRestUse` | primitive | trigger:event + event:rest.started + step:use | L2 | no |  |
 | `automaticRestUseOnAttempt` | primitive | trigger:event + event:rest.started + step:use | L2 | no |  |

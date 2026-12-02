@@ -147,7 +147,14 @@
             "properties": { "label": { "$ref": "#/$defs/label" }, "effect": { "$ref": "#/$defs/label" }, "cardOnly": { "type": "boolean" } }
           }
         },
-        "resourceLayout": { "const": "card" }
+        "resourceLayout": { "const": "card" },
+        "stateFields": {
+          "type": "array", "minItems": 1, "maxItems": 64,
+          "items": {
+            "type": "object", "required": ["state", "label"], "additionalProperties": false,
+            "properties": { "state": { "$ref": "#/$defs/id" }, "label": { "$ref": "#/$defs/label" } }
+          }
+        }
       }
     },
     "rulePresentation": {
@@ -366,16 +373,20 @@
     },
     "trait": { "enum": ["Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge"] },
     "stateStep": {
-      "type": "object", "required": ["type", "id", "valueType", "initial"], "additionalProperties": false,
+      "type": "object", "required": ["type", "id", "valueType"], "additionalProperties": false,
       "properties": {
         "type": { "const": "state" }, "id": { "$ref": "#/$defs/id" }, "valueType": { "$ref": "#/$defs/stateType" },
         "initial": { "$ref": "#/$defs/value" }, "reset": { "enum": ["rest", "shortRest", "longRest", "scene", "session"] },
-        "max": { "$ref": "#/$defs/nonnegative" }
-      }
+        "max": { "$ref": "#/$defs/nonnegative" }, "optional": { "const": true }
+      },
+      "if": { "required": ["optional"] },
+      "then": { "properties": { "valueType": { "const": "number" } } },
+      "else": { "required": ["initial"] }
     },
     "setStateStep": {
-      "type": "object", "required": ["type", "state", "value"], "additionalProperties": false,
-      "properties": { "type": { "const": "setState" }, "state": { "$ref": "#/$defs/id" }, "value": { "$ref": "#/$defs/value" } }
+      "type": "object", "required": ["type", "state"], "additionalProperties": false,
+      "properties": { "type": { "const": "setState" }, "state": { "$ref": "#/$defs/id" }, "value": { "$ref": "#/$defs/value" }, "clear": { "const": true } },
+      "oneOf": [{ "required": ["value"] }, { "required": ["clear"] }]
     },
     "changeFearStep": {
       "type": "object", "required": ["type", "operation", "amount"], "additionalProperties": false,

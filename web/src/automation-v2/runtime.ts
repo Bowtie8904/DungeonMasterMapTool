@@ -7,7 +7,7 @@ import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_ST
 import { formatText, templatePlaceholders } from '../daggerheart/texts';
 import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, dieRecord, EffectRef, EntityRef, isRecord,
   evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
-  optionalGold, optionalTrack, toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
+  Optional, optionalGold, optionalTrack, toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
 import { CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type NumberValue, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
@@ -655,9 +655,16 @@ class Execution {
     if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no state "${id}"`);
     const stored = (this.evaluationState ?? this.staged).sources[source.key]?.state?.[id];
     const type = storable(declaration.step.valueType);
-    if (stored !== undefined) return adapt(freezeState(stored), type, `Saved state "${id}"`);
+    // An optional state (task N2) reads as an optional value: absent while it holds none and declares no initial value.
+    const optional = declaration.step.optional === true;
+    if (stored !== undefined) {
+      const value = adapt(freezeState(stored), type, `Saved state "${id}"`);
+      return optional ? new Optional(true, value) : value;
+    }
+    if (declaration.step.initial === undefined) return ABSENT;
     const frame = { ...this.sourceFrame(source), declared: { ...declarationsOf(source.automation), states: new Map() } };
-    return this.value(frame, declaration.step.initial, `${declaration.path}/initial`, type);
+    const initial = this.value(frame, declaration.step.initial, `${declaration.path}/initial`, type);
+    return optional ? new Optional(true, initial) : initial;
   }
 
   // ---- execution ----
@@ -994,7 +1001,15 @@ class Execution {
   private async setState(frame: Frame, step: Extract<Step, { type: 'setState' }>, path: string): Promise<undefined> {
     const declaration = frame.declared?.states.get(step.state);
     if (!declaration) return this.fail(frame, `${path}/state`, 'reference', `Undeclared state "${step.state}"`);
-    const value = this.value(frame, step.value, `${path}/value`, storable(declaration.step.valueType));
+    if (step.clear) {
+      // Task N2: clearing an optional state removes its saved value.
+      if (declaration.step.optional !== true) return this.fail(frame, `${path}/clear`, 'state', 'Only an optional state can be cleared');
+      const record = this.sourceRecord(frame.source, frame, path);
+      if (record.state) delete record.state[step.state];
+      this.emit({ type: 'setState', source: frame.source.key, state: step.state, clear: true });
+      return undefined;
+    }
+    const value = this.value(frame, step.value!, `${path}/value`, storable(declaration.step.valueType));
     const items = Array.isArray(value) ? value as readonly RuntimeValue[] : [value];
     if (items.some(item => typeof item === 'string' && item.length > MAX_STATE_STRING))
       this.fail(frame, `${path}/value`, 'range', `State strings hold at most ${MAX_STATE_STRING} characters`);
