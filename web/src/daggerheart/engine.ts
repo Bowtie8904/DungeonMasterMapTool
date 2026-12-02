@@ -1739,6 +1739,8 @@ export function applyRest(c: CharacterSheet, kind: RestKind): string[] {
   if (kind === 'long') for (const r of resourceDefinitions(c)) {
     if (r.longRestLoss) c.resources![r.id] = Math.max(0, c.resources![r.id] - r.longRestLoss);
   }
+  // v2 resources' `loss` at the same point: before the rest ends effects (Wild Surge's zeroing, effect.expired consequences).
+  if (kind === 'long') applyPeriodResourceResets(c, new Set(), true);
   const expiring: Until[] = kind === 'long' ? ['rest', 'shortRest', 'longRest', 'scene'] : ['shortRest', 'rest', 'scene'];
   for (const effect of c.effects.filter(e => e.surgeResource)) {
     c.stress.on = Math.min(c.stress.slots, c.stress.on + 1);
@@ -1753,9 +1755,9 @@ export function applyRest(c: CharacterSheet, kind: RestKind): string[] {
       c.resources![r.id] = Math.max(r.minimumReset ?? 0, evalValue(r.resetValue ?? r.initial, c));
     }
   }
-  // v2 sources: their resources' `loss` and `reset`, then their counters, by the same rest rules as v1 resources and usage.
+  // v2 sources: their resources' `reset`, then their counters, by the same rest rules as v1 resources and usage.
   const periods = resetPeriods(kind === 'long' ? 'longRest' : 'shortRest');
-  applyPeriodResourceResets(c, periods, kind === 'long');
+  applyPeriodResourceResets(c, periods, false);
   resetAutomationCounters(c, periods);
   for (const key of Object.keys(c.usage)) {
     const per = c.usage[key].per;
