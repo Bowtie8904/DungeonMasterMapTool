@@ -508,9 +508,9 @@ class Execution {
       entity: ref => this.entity(ref),
       queries: { ...this.ctx.queries, hasEffect: (key, includeProtected = true) => actor(this.ctx.actor).effects.some(effect => effect.key === key && (includeProtected || !effect.protected)),
         // Task I7: answered from the staged actor effects too, so an effect applied earlier in the run counts.
-        // The same derivation as the committed sheet (`effectTags`): a v1 instance's key is its name.
-        hasEffectTag: tag => actor(this.ctx.actor).effects.some(effect => effectTags({ tags: effect.tags, group: effect.group,
-          name: effect.key, key: effect.legacy ? undefined : effect.key }).includes(tag)) },
+        // The snapshot carries `effectTags` of each held instance (the committed sheet's derivation, dispatch.ts); an effect
+        // applied in the run carries its definition's tags, which `effectTags` keeps as they are.
+        hasEffectTag: tag => actor(this.ctx.actor).effects.some(effect => effectTags({ tags: effect.tags, key: effect.key }).includes(tag)) },
       track: (name: Track) => new ResourceHandle(this.ctx.actor, { track: name }),
       resource: id => {
         const binding = frame.declared?.bindings.get(id);

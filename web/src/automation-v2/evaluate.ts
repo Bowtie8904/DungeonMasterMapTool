@@ -88,8 +88,10 @@ export interface ActorSnapshot {
   /** Active effects by explicit key; `source` is the applying source instance key when known. */
   effects: { id: string; key: string; source?: string; /** DM-managed: never replaced by a stacking rule. */ protected?: boolean;
     /** The effect's named group (task I3, `Effect.group`; v1 `EffectDef.group`). */ group?: string;
-    /** The effect's tags (task I7, `Effect.tags`; see `effectTags`). */ tags?: readonly string[];
-    /** A v1 effect instance (no `key`): its tags may be derived from its group and name (`effectTags`). */ legacy?: true }[];
+    /**
+     * The effect's tags (task I7): `effectTags` of the held instance (stored `tags`, or the v1 channel derivation), or the
+     * definition's `tags` for an effect applied in the run.
+     */ tags?: readonly string[] }[];
   /** Whether the actor belongs to the connected party (for `selectTargets from: "connectedParty"`). */
   connected?: boolean;
 }

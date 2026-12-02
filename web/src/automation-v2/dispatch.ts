@@ -297,8 +297,8 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
         // A DM-managed effect, and (task I5) a permanent one that only sheet edit mode removes, is never replaced or removed by a rule.
         ...(effect.dmManaged || (effect.until as string | undefined) === 'permanent') && { protected: true },
         ...typeof effect.group === 'string' && effect.group && { group: effect.group },
-        ...Array.isArray((effect as { tags?: unknown }).tags) && { tags: effectTags(effect) },
-        ...!(typeof key === 'string' && key) && { legacy: true as const },
+        // Task I7: the tags `hasEffectTag` reads in a run, through the same derivation as the committed sheet (`effectTags`).
+        ...effectTags(effect).length && { tags: effectTags(effect) },
         ...(typeof effect.sourceKey === 'string' ? { source: effect.sourceKey }
           : effect.source !== undefined ? { source: effect.source } : {}) };
     }),

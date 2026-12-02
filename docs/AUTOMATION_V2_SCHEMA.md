@@ -1377,7 +1377,8 @@ counts), the G1 batch stores them on the instance (`AutomationBatch.validateEffe
 watch rule's `applyEffect` copies them. `hasEffectTag(tag)` (boolean; a string argument) is true while the actor holds an effect
 carrying the tag, DM-managed ones included: the runtime answers it from the staged actor effects, `dispatch.ts`'s queries and the
 host's `SheetQueries.hasEffectTag` from the sheet, all through one derivation (`effectTags` in evaluate.ts,
-`SheetQueries.effectTags`; the actor snapshot marks v1 instances `legacy` so the runtime derives as the committed sheet does). A v2
+`SheetQueries.effectTags`; the actor snapshot carries each held instance's derived tags, so a run reads them as the committed sheet
+does, and an untagged v2 channel effect carries none in either). A v2
 instance (it has a `key`) carries its stored `tags` only. A v1 instance has none except a channel effect: v1 (druid.ts) finds the live
 channel as the effect of group `channel` and reads its element from its name (`name.replace('Channeling: ', '')`, `activateAura`), so a
 v1 effect of group `channel` carries `channel` and `channel:<element>` read the same way (a v1-compatibility path only). That keeps v1 channel effects of live games working with v2 benefits and
