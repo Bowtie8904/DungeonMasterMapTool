@@ -1777,10 +1777,10 @@ Task J1 migrates v1's Wildshape (`Automation.beastforms`, `beastformFree`; `Acti
 every `BeastformDef` field; `EffectDef.beastform`, `weapon`, `features`) with **steps, not a registered handler**, as H1, J0 and K2
 did: the backlog's `wildshape-transformation` behavior is a form declaration and a transformation step whose family, label, forms,
 costs and durations are data, and the composed effect is an ordinary effect with three new fields. Nothing is keyed to the Druid,
-Beastform or a feature name in the runtime, the sheet or the host. Floor 835 (833 before J1, after L2a): Puddleduck's Fins and the Yeti Coat.
-The Druid class entry converts its Beastform and Evolution features but stays v1 for two categories whose features wait on other
-owners (Household Friend's `helpAllyDie`/`helpAlly`, K; Armored Sentry's Cannonball `featureAction`, G3, and Armored Shell's effect
-`mitigation`, L). Epic Aquatic Beast converts since L2a. Deadly Raptor converts with the Mythic Aerial Hunter form.
+Beastform or a feature name in the runtime, the sheet or the host. Floor 846 (844 before J1, after K1): Puddleduck's Fins and the Yeti Coat.
+The Druid class entry converts its Beastform and Evolution features but stays v1 for one category whose features wait on other
+owners (Armored Sentry's Cannonball `featureAction`, G3, and Armored Shell's effect `mitigation`, L). Epic Aquatic Beast converts
+since L2a and Household Friend since K1. Deadly Raptor converts with the Mythic Aerial Hunter form.
 
 **`form {group, name, tier, examples?, trait?, bonus?, evasion?, damage?, range?, advantages?, features?, evolved?, hybrid?}`** (a
 declaration: directly in an unconditional passive rule, code `context`, message `form and formWaiver must be directly in an
@@ -3430,8 +3430,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **844/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **846/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

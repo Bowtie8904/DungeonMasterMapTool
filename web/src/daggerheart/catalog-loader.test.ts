@@ -125,7 +125,7 @@ describe('live compendium loader (task R1)', () => {
       { id: 'all', name: 'All', features: [{ name: 'A', automation: { modifiers: [{ stat: 'evasion', value: 1 }] } },
         { name: 'B', automation: { uses: { max: 1, per: 'rest' }, actions: [{ id: 'go', label: 'Go' }] } }] },
       { id: 'some', name: 'Some', features: [{ name: 'C', automation: { modifiers: [{ stat: 'evasion', value: 1 }] } },
-        { name: 'D', automation: { beastformFree: true } }, { name: 'E', automation: v2() }] },
+        { name: 'D', automation: { grantsFeatures: [] } }, { name: 'E', automation: v2() }] },
     ]);
     const loaded = loadCompendiumFile(input, 'classes', { convert: true });
     expect(loaded.sources.map(source => [source.name, source.status, source.route])).toEqual([
@@ -133,7 +133,7 @@ describe('live compendium loader (task R1)', () => {
     const features = (i: number) => loaded.file.entries[i].features!.map(feature => feature.automation as unknown);
     expect(features(0).every(automation => Object.hasOwn(automation as object, 'rules'))).toBe(true);
     expect(features(1)).toEqual(structuredClone(input.entries[1] as { features: Array<{ automation: unknown }> }).features.map(feature => feature.automation));
-    expect(loaded.legacy).toEqual([expect.objectContaining({ path: '/entries/1/features/1/automation', name: 'D', owners: ['J'],
+    expect(loaded.legacy).toEqual([expect.objectContaining({ path: '/entries/1/features/1/automation', name: 'D', owners: ['K'],
       diagnostics: [expect.objectContaining({ entryId: 'some', entryName: 'Some' })] })]);
   });
 

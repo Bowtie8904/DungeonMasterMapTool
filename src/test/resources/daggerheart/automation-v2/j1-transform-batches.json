@@ -167,6 +167,84 @@
                   {
                     "type": "form",
                     "group": "beastform",
+                    "name": "Household Friend",
+                    "tier": 1,
+                    "examples": "Cat, Dog, Rabbit",
+                    "trait": "Instinct",
+                    "bonus": 1,
+                    "evasion": 2,
+                    "damage": "d6",
+                    "advantages": [
+                      "climb",
+                      "locate",
+                      "protect"
+                    ],
+                    "features": [
+                      {
+                        "name": "Companion",
+                        "text": "When you Help an Ally, roll a d8 as your advantage die.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "help-die",
+                              "trigger": {
+                                "type": "passive"
+                              },
+                              "steps": [
+                                {
+                                  "type": "helpDie",
+                                  "die": 8
+                                }
+                              ]
+                            },
+                            {
+                              "id": "action-help",
+                              "label": "Help an Ally",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "hope"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "helpAlly",
+                                  "die": 8
+                                }
+                              ],
+                              "texts": {
+                                "button": "Help an Ally",
+                                "chatButton": "Help an Ally",
+                                "roll": "Help an Ally"
+                              },
+                              "description": "Help your ally while in Familiar beastform."
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Fragile",
+                        "text": "When you take Major or greater damage, drop out of Beastform.",
+                        "ends": [
+                          {
+                            "event": "damage.after",
+                            "when": {
+                              "expr": "event.damage.amount > 0 && event.damage.severity >= 2"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
                     "name": "Nimble Grazer",
                     "tier": 1,
                     "examples": "Deer, Gazelle, Goat",
@@ -2347,6 +2425,57 @@
                 ]
               },
               {
+                "name": "Household Friend",
+                "tier": 1,
+                "examples": "Cat, Dog, Rabbit",
+                "trait": "Instinct",
+                "bonus": 1,
+                "evasion": 2,
+                "damage": "d6",
+                "advantages": [
+                  "climb",
+                  "locate",
+                  "protect"
+                ],
+                "features": [
+                  {
+                    "name": "Companion",
+                    "text": "When you Help an Ally, roll a d8 as your advantage die.",
+                    "automation": {
+                      "helpAllyDie": {
+                        "die": 8
+                      },
+                      "actions": [
+                        {
+                          "id": "help",
+                          "label": "Help an Ally",
+                          "helpAlly": {
+                            "die": 8,
+                            "description": "Help your ally while in Familiar beastform."
+                          },
+                          "texts": {
+                            "button": "Help an Ally",
+                            "chatButton": "Help an Ally",
+                            "roll": "Help an Ally"
+                          },
+                          "cost": {
+                            "hope": 1
+                          },
+                          "sendRoll": {
+                            "dice": "1d8",
+                            "label": "Companion - Help an Ally advantage die"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Fragile",
+                    "text": "When you take Major or greater damage, drop out of Beastform."
+                  }
+                ]
+              },
+              {
                 "name": "Nimble Grazer",
                 "tier": 1,
                 "examples": "Deer, Gazelle, Goat",
@@ -3558,6 +3687,84 @@
                                 "chatButton": "Move to Far range",
                                 "roll": "Move to Far range"
                               }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Fragile",
+                        "text": "When you take Major or greater damage, drop out of Beastform.",
+                        "ends": [
+                          {
+                            "event": "damage.after",
+                            "when": {
+                              "expr": "event.damage.amount > 0 && event.damage.severity >= 2"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
+                    "name": "Household Friend",
+                    "tier": 1,
+                    "examples": "Cat, Dog, Rabbit",
+                    "trait": "Instinct",
+                    "bonus": 1,
+                    "evasion": 2,
+                    "damage": "d6",
+                    "advantages": [
+                      "climb",
+                      "locate",
+                      "protect"
+                    ],
+                    "features": [
+                      {
+                        "name": "Companion",
+                        "text": "When you Help an Ally, roll a d8 as your advantage die.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "help-die",
+                              "trigger": {
+                                "type": "passive"
+                              },
+                              "steps": [
+                                {
+                                  "type": "helpDie",
+                                  "die": 8
+                                }
+                              ]
+                            },
+                            {
+                              "id": "action-help",
+                              "label": "Help an Ally",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "hope"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "helpAlly",
+                                  "die": 8
+                                }
+                              ],
+                              "texts": {
+                                "button": "Help an Ally",
+                                "chatButton": "Help an Ally",
+                                "roll": "Help an Ally"
+                              },
+                              "description": "Help your ally while in Familiar beastform."
                             }
                           ]
                         }
@@ -5757,6 +5964,57 @@
                 ]
               },
               {
+                "name": "Household Friend",
+                "tier": 1,
+                "examples": "Cat, Dog, Rabbit",
+                "trait": "Instinct",
+                "bonus": 1,
+                "evasion": 2,
+                "damage": "d6",
+                "advantages": [
+                  "climb",
+                  "locate",
+                  "protect"
+                ],
+                "features": [
+                  {
+                    "name": "Companion",
+                    "text": "When you Help an Ally, roll a d8 as your advantage die.",
+                    "automation": {
+                      "helpAllyDie": {
+                        "die": 8
+                      },
+                      "actions": [
+                        {
+                          "id": "help",
+                          "label": "Help an Ally",
+                          "helpAlly": {
+                            "die": 8,
+                            "description": "Help your ally while in Familiar beastform."
+                          },
+                          "texts": {
+                            "button": "Help an Ally",
+                            "chatButton": "Help an Ally",
+                            "roll": "Help an Ally"
+                          },
+                          "cost": {
+                            "hope": 1
+                          },
+                          "sendRoll": {
+                            "dice": "1d8",
+                            "label": "Companion - Help an Ally advantage die"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Fragile",
+                    "text": "When you take Major or greater damage, drop out of Beastform."
+                  }
+                ]
+              },
+              {
                 "name": "Nimble Grazer",
                 "tier": 1,
                 "examples": "Deer, Gazelle, Goat",
@@ -6968,6 +7226,84 @@
                                 "chatButton": "Move to Far range",
                                 "roll": "Move to Far range"
                               }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Fragile",
+                        "text": "When you take Major or greater damage, drop out of Beastform.",
+                        "ends": [
+                          {
+                            "event": "damage.after",
+                            "when": {
+                              "expr": "event.damage.amount > 0 && event.damage.severity >= 2"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
+                    "name": "Household Friend",
+                    "tier": 1,
+                    "examples": "Cat, Dog, Rabbit",
+                    "trait": "Instinct",
+                    "bonus": 1,
+                    "evasion": 2,
+                    "damage": "d6",
+                    "advantages": [
+                      "climb",
+                      "locate",
+                      "protect"
+                    ],
+                    "features": [
+                      {
+                        "name": "Companion",
+                        "text": "When you Help an Ally, roll a d8 as your advantage die.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "help-die",
+                              "trigger": {
+                                "type": "passive"
+                              },
+                              "steps": [
+                                {
+                                  "type": "helpDie",
+                                  "die": 8
+                                }
+                              ]
+                            },
+                            {
+                              "id": "action-help",
+                              "label": "Help an Ally",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "hope"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "helpAlly",
+                                  "die": 8
+                                }
+                              ],
+                              "texts": {
+                                "button": "Help an Ally",
+                                "chatButton": "Help an Ally",
+                                "roll": "Help an Ally"
+                              },
+                              "description": "Help your ally while in Familiar beastform."
                             }
                           ]
                         }
@@ -9109,6 +9445,57 @@
                 ]
               },
               {
+                "name": "Household Friend",
+                "tier": 1,
+                "examples": "Cat, Dog, Rabbit",
+                "trait": "Instinct",
+                "bonus": 1,
+                "evasion": 2,
+                "damage": "d6",
+                "advantages": [
+                  "climb",
+                  "locate",
+                  "protect"
+                ],
+                "features": [
+                  {
+                    "name": "Companion",
+                    "text": "When you Help an Ally, roll a d8 as your advantage die.",
+                    "automation": {
+                      "helpAllyDie": {
+                        "die": 8
+                      },
+                      "actions": [
+                        {
+                          "id": "help",
+                          "label": "Help an Ally",
+                          "helpAlly": {
+                            "die": 8,
+                            "description": "Help your ally while in Familiar beastform."
+                          },
+                          "texts": {
+                            "button": "Help an Ally",
+                            "chatButton": "Help an Ally",
+                            "roll": "Help an Ally"
+                          },
+                          "cost": {
+                            "hope": 1
+                          },
+                          "sendRoll": {
+                            "dice": "1d8",
+                            "label": "Companion - Help an Ally advantage die"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Fragile",
+                    "text": "When you take Major or greater damage, drop out of Beastform."
+                  }
+                ]
+              },
+              {
                 "name": "Nimble Grazer",
                 "tier": 1,
                 "examples": "Deer, Gazelle, Goat",
@@ -10347,6 +10734,84 @@
                                 "chatButton": "Move to Far range",
                                 "roll": "Move to Far range"
                               }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Fragile",
+                        "text": "When you take Major or greater damage, drop out of Beastform.",
+                        "ends": [
+                          {
+                            "event": "damage.after",
+                            "when": {
+                              "expr": "event.damage.amount > 0 && event.damage.severity >= 2"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
+                    "name": "Household Friend",
+                    "tier": 1,
+                    "examples": "Cat, Dog, Rabbit",
+                    "trait": "Instinct",
+                    "bonus": 1,
+                    "evasion": 2,
+                    "damage": "d6",
+                    "advantages": [
+                      "climb",
+                      "locate",
+                      "protect"
+                    ],
+                    "features": [
+                      {
+                        "name": "Companion",
+                        "text": "When you Help an Ally, roll a d8 as your advantage die.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "help-die",
+                              "trigger": {
+                                "type": "passive"
+                              },
+                              "steps": [
+                                {
+                                  "type": "helpDie",
+                                  "die": 8
+                                }
+                              ]
+                            },
+                            {
+                              "id": "action-help",
+                              "label": "Help an Ally",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "hope"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "helpAlly",
+                                  "die": 8
+                                }
+                              ],
+                              "texts": {
+                                "button": "Help an Ally",
+                                "chatButton": "Help an Ally",
+                                "roll": "Help an Ally"
+                              },
+                              "description": "Help your ally while in Familiar beastform."
                             }
                           ]
                         }
@@ -12542,6 +13007,57 @@
                 ]
               },
               {
+                "name": "Household Friend",
+                "tier": 1,
+                "examples": "Cat, Dog, Rabbit",
+                "trait": "Instinct",
+                "bonus": 1,
+                "evasion": 2,
+                "damage": "d6",
+                "advantages": [
+                  "climb",
+                  "locate",
+                  "protect"
+                ],
+                "features": [
+                  {
+                    "name": "Companion",
+                    "text": "When you Help an Ally, roll a d8 as your advantage die.",
+                    "automation": {
+                      "helpAllyDie": {
+                        "die": 8
+                      },
+                      "actions": [
+                        {
+                          "id": "help",
+                          "label": "Help an Ally",
+                          "helpAlly": {
+                            "die": 8,
+                            "description": "Help your ally while in Familiar beastform."
+                          },
+                          "texts": {
+                            "button": "Help an Ally",
+                            "chatButton": "Help an Ally",
+                            "roll": "Help an Ally"
+                          },
+                          "cost": {
+                            "hope": 1
+                          },
+                          "sendRoll": {
+                            "dice": "1d8",
+                            "label": "Companion - Help an Ally advantage die"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Fragile",
+                    "text": "When you take Major or greater damage, drop out of Beastform."
+                  }
+                ]
+              },
+              {
                 "name": "Nimble Grazer",
                 "tier": 1,
                 "examples": "Deer, Gazelle, Goat",
@@ -13753,6 +14269,84 @@
                                 "chatButton": "Move to Far range",
                                 "roll": "Move to Far range"
                               }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Fragile",
+                        "text": "When you take Major or greater damage, drop out of Beastform.",
+                        "ends": [
+                          {
+                            "event": "damage.after",
+                            "when": {
+                              "expr": "event.damage.amount > 0 && event.damage.severity >= 2"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
+                    "name": "Household Friend",
+                    "tier": 1,
+                    "examples": "Cat, Dog, Rabbit",
+                    "trait": "Instinct",
+                    "bonus": 1,
+                    "evasion": 2,
+                    "damage": "d6",
+                    "advantages": [
+                      "climb",
+                      "locate",
+                      "protect"
+                    ],
+                    "features": [
+                      {
+                        "name": "Companion",
+                        "text": "When you Help an Ally, roll a d8 as your advantage die.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "help-die",
+                              "trigger": {
+                                "type": "passive"
+                              },
+                              "steps": [
+                                {
+                                  "type": "helpDie",
+                                  "die": 8
+                                }
+                              ]
+                            },
+                            {
+                              "id": "action-help",
+                              "label": "Help an Ally",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "hope"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "helpAlly",
+                                  "die": 8
+                                }
+                              ],
+                              "texts": {
+                                "button": "Help an Ally",
+                                "chatButton": "Help an Ally",
+                                "roll": "Help an Ally"
+                              },
+                              "description": "Help your ally while in Familiar beastform."
                             }
                           ]
                         }
@@ -15915,6 +16509,57 @@
                           },
                           "report": {
                             "text": "Moved up to Far range without rolling."
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Fragile",
+                    "text": "When you take Major or greater damage, drop out of Beastform."
+                  }
+                ]
+              },
+              {
+                "name": "Household Friend",
+                "tier": 1,
+                "examples": "Cat, Dog, Rabbit",
+                "trait": "Instinct",
+                "bonus": 1,
+                "evasion": 2,
+                "damage": "d6",
+                "advantages": [
+                  "climb",
+                  "locate",
+                  "protect"
+                ],
+                "features": [
+                  {
+                    "name": "Companion",
+                    "text": "When you Help an Ally, roll a d8 as your advantage die.",
+                    "automation": {
+                      "helpAllyDie": {
+                        "die": 8
+                      },
+                      "actions": [
+                        {
+                          "id": "help",
+                          "label": "Help an Ally",
+                          "helpAlly": {
+                            "die": 8,
+                            "description": "Help your ally while in Familiar beastform."
+                          },
+                          "texts": {
+                            "button": "Help an Ally",
+                            "chatButton": "Help an Ally",
+                            "roll": "Help an Ally"
+                          },
+                          "cost": {
+                            "hope": 1
+                          },
+                          "sendRoll": {
+                            "dice": "1d8",
+                            "label": "Companion - Help an Ally advantage die"
                           }
                         }
                       ]

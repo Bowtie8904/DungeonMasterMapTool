@@ -39,7 +39,7 @@ const converts = (form: BeastformDef): boolean => {
   try { convertV1Automation({ beastforms: [form] }, 'classes', '/automation'); return true; }
   catch (error) { if (error instanceof CatalogValidationError) return false; throw error; }
 };
-/** The Druid's Beastform categories whose features convert today (Household Friend and Armored Sentry wait on K, G3 and L). */
+/** The Druid's Beastform categories whose features convert today (Armored Sentry waits on G3 and L). */
 const forms = v1Beastform.automation!.beastforms!.filter(converts);
 const formNames = (filter: (form: BeastformDef) => boolean) => forms.filter(filter).map(form => form.name);
 
@@ -170,9 +170,9 @@ describe('J1 conversion', () => {
       expect(() => validateCatalog({ format: 'dmmap-daggerheart', version: 2, category, entries: [{ id: 'x', name, automation }] })).not.toThrow();
   });
 
-  it('keeps the whole Druid class v1 only for the other owners\' fields of three categories', () => {
+  it('keeps the whole Druid class v1 only for the other owners\' fields of one category', () => {
     expect(v1Beastform.automation!.beastforms!.filter(form => !converts(form)).map(form => form.name))
-      .toEqual(['Household Friend', 'Armored Sentry']);
+      .toEqual(['Armored Sentry']);
   });
 
   it('rejects what v1 never reaches beside a transformation, and inert or ambiguous Beastform data', () => {
@@ -450,7 +450,7 @@ describe('J1 browser parity with v1 (druid.ts)', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
       const catalog = { entries: [{ id: 'c', name: 'C', features: [{ name: 'Wild', text: '', automation: { beastforms: [
-        { name: 'Odd Familiar', tier: 1, trait: 'Agility', damage: 'd4', features: [{ name: 'Bond', text: '', automation: { helpAllyDie: { die: 8 } } }] },
+        { name: 'Odd Familiar', tier: 1, trait: 'Agility', damage: 'd4', features: [{ name: 'Bond', text: '', automation: { actions: [{ id: 'm', label: 'M', mutagens: [] }] } }] },
         { name: 'Plain Fox', tier: 1, trait: 'Agility', damage: 'd4' }] } }] }] } as unknown as CompendiumFile;
       expect(catalogFormSteps(catalog, 'beastform').map(form => form.name)).toEqual(['Plain Fox']);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("The class catalog's Odd Familiar Beastform is not offered to v2 transformations"));
