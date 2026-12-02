@@ -288,6 +288,14 @@ never linked to its catalog entry and whose automation differs from it is treate
 its own v1 copy; every row of a sheet the host has saved is linked. Characters and external catalogs that still hold v1
 automation keep loading and running as v1.
 
+A row that no catalog names at all (a card, feature or piece of equipment from a removed, renamed or external catalog, or
+added to the sheet by hand) has no catalog copy to switch to. Since automation v2 task Q1, the browser converts such a row's
+v1 automation when the sheet loads, as a whole (a grimoire with all its spells), and saves it. The host then reads the same
+v2 copy. Its saved state carries over as above. A row whose automation cannot convert, or that uses a rest or downtime
+action, keeps its v1 copy unchanged and runs as before; the browser console names it and says why. Custom inventory, Copycat's
+borrowed card, active effects (including DM effects) and Customize-copy entries are not converted yet. The
+[schema reference](AUTOMATION_V2_SCHEMA.md#stored-copies-q1) lists the rules.
+
 ## Automation block
 
 The rest of this document describes the version-1 automation model, still used by every maintained entry that is not

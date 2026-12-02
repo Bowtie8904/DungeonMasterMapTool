@@ -98,6 +98,69 @@ Everything that reads catalog entries (the sheet refresh in `persist.ts`, creati
   modifier's dice as authored (`d4`), while the same converted v2 modifier shows `1d4`. The roll
   itself is the same.
 
+### Stored copies (Q1)
+
+Task Q1 converts v1 automation that a character sheet stores and no catalog refreshes. It runs in the browser on load,
+in `convertStoredCopies` (`web\src\daggerheart\stored-copies.ts`), which `refreshCharacterAutomation` (`persist.ts`) calls
+after the compendium refresh. That refresh runs only when a sheet loads (`loadCharacter`, the pop-out sheet), never on a
+save, a render or a roll.
+
+**Browser/host decision: the converted copy is persisted, and only where the host reads the stored copy.** The host has
+no v1 converter. A conversion the host never sees would run one source as v2 in the browser and as v1 on the host, which
+is why R1 kept on-load conversion off. Q1 therefore converts only rows the host reads through the stored copy in every
+scope. For such a row, its totals read the row (`SourceAutomation.of`), and its action-scope lookup
+(`HostCatalog.Snapshot.automation`, `SourceAutomation.resolve`) falls back to the row, because no catalog indexes the name.
+The converted row is saved with the sheet by the load's own first save: a loaded sheet that differs from the stored one
+starts dirty (`rememberLoadedCharacter`), and the sheet window saves it after load. Every host path that reads a source
+flushes pending sheet edits first (`useSheetAction`, and the v2 commit path's `prepare`), so the host already holds the v2
+copy when it validates a batch or runs an action. The host then reads that copy through P4 like any v2 source (R2). No
+host change, extra round trip or save-path work is needed, and no roll waits for anything. `Q1StoredCopiesTest` hydrates
+the browser's converted sheet (shared fixture `q1-stored-copies.json`) against the real catalogs. It checks that the host
+keeps every converted row and finds no catalog copy for any of them, and that its totals match the stored v1 sheet and the
+browser.
+
+**Which rows convert.** A row converts when all of the following hold:
+
+- It is in `features`, `heritage`, `loadout`, `vault`, `activeWeapons`, `carriedWeapons`, `activeArmor`, `carriedArmor` or `inventory`.
+- It holds a v1 source.
+- No catalog object anywhere in the served files carries its name or the name of one of its spells. This is a superset of
+  the host's name index, which covers every object with an `automation` in every file.
+- It has no `catalog` link. A linked row follows its entry through `CatalogSheets`.
+- It is not `custom`, `generated`, attached gear (`attachments`/`attachmentBase`), a paired row (`pairedItem`/`pairedWeapon`),
+  a `witchTalisman` item or a Copycat card with a `borrowedCard`.
+
+Nothing converts when no category is served (no compendium folder). The category whose converter rules the row follows
+is its list's: features as `classes` features, heritage as `ancestries` features, cards as `domain-cards` entries (with
+their spells), equipment as `weapons`, `armor`, `items` or `consumables` entries.
+
+**Whole rows, never half-converted.** A row converts exactly as `loadCompendiumFile(..., {convert: true})` converts an entry.
+Its own automation and every spell's convert, or none do. A row that cannot convert stays v1 byte for byte, with a
+`console.warn` naming it, the diagnostics and the owning tasks. `storedCopyReports(sheet)` lists the outcome (`converted`,
+`legacy`, or `held`) of every eligible row. A row that converts but would be held back by the catalog rewrite's
+`HOLD_BACK_RULES` (`hold-back.ts`, shared with `rewrite-catalogs.ts`) also stays v1, because a live path still reads
+only its v1 form. Results are cached by row content, so an unchanged copy converts and warns once per page. A converted
+row is v2 when it is saved, so later loads skip it.
+
+**State.** The row keeps its `instanceId`. The `syncAutomationState` that follows in the load path seeds the new v2
+source's counters, state and local resources from the legacy fields (`usage`, `resources`, `banishDifficulty`), as
+described in [Persisted automation state](#persisted-automation-state). Character pools stay in `resources`. Effects the
+row applied earlier stay v1 instances and keep running.
+
+**Not converted, with blockers.**
+
+| Stored copy | Why | Owner |
+|---|---|---|
+| Rows of a source a catalog names: linked rows, unlinked rows matching a name, and equipment overrides kept by `CatalogSheets`/`preferCatalogCopies` | The host reads the catalog copy for actions. A browser-converted override would be v2 for totals and the catalog's v1 for actions, or hydration would replace it with the catalog's v1 copy. Such rows already follow the catalog, which R3 rewrote. | Q2 (equipment overrides of a v2 entry) |
+| Copycat's borrowed card | Host-owned: `CopycatCards.preserveSave` keeps the host's copy, and hydration rebuilds it from the catalog. It is v2 exactly when its catalog entry is. | none |
+| Customize-copy catalog entries (`variantOf`) | They are catalog entries the host reads from the file. Converting them needs a rewrite of the DM's catalog file, which only the host may do (the Customize-copy API is append-only). New copies already copy a v2 base as v2. | Q2 |
+| Stored effect instances (campaign effects, including DM custom effects) | DM effects are host-protected (`DmEffectProtection` refuses a save that changes them), and the host still runs v1 DM options. The host can convert them itself (`DmCustomEffects.toV2`, `convertV1DmEffect`). Other instances carry effect-instance data (`sourceKey`, `sourceActorId`, `manualChanges`) whose rows do not convert yet. | Q2 (DM effects), Q3 (instance data) |
+| Demiplane import output | Built from catalog entries (`recreateDemiplane`), so its rows hold the catalog copies; unmatched custom items carry no automation. | none |
+
+Known gap: the host also indexes `*.json` files in the compendium folder whose names the compendium API does not serve
+(not matching `[a-z0-9-]{1,64}`). The browser cannot see names in such a file. A row named only there would be converted,
+and the host's next hydration would replace it with that file's copy. The save response hands that copy back to the browser
+(the flush adopts the host's sheet), so both sides run the host's copy again after the first save.
+
 ### Rules, source scope and templates
 
 An automation block is `{rules: Rule[], notes?: string[], texts?: Texts, presentation?}`. A rule is
