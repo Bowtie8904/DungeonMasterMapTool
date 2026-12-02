@@ -939,7 +939,9 @@ final class AutomationBatch {
                 if (foreign && !lowers && !amountTrack && amount > Math.max(0, maximum - current))
                     reject(409, "The inviting character has only " + (long) Math.max(0, maximum - current) + " free " + target
                             + " to mark. Reopen the claim and try again.", actorId);
-                next = lowers ? current - Math.min(amount, current)
+                // Clearing HP stops at the healing floor (permanently marked HP and locked HP), as v1 and the browser runtime do.
+                double floor = track && target.equals("hp") && operation.equals("clear") ? Math.min(current, DeathMoves.hpHealingFloor(sheet)) : 0;
+                next = lowers ? current - Math.min(amount, current - floor)
                         : current + Math.min(amount, Math.max(0, maximum - current));
             }
         }

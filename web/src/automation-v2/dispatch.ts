@@ -271,6 +271,7 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
     level: c.level,
     tier: tierOf(c.level),
     hasSpellcast: spellcast !== undefined,
+    lockedHp: c.effects.reduce((sum, effect) => sum + Math.max(0, effect.lockedHp ?? 0), 0),
     base: { proficiency: c.proficiency.on, spellcast: spellcast ? base(spellcast) : 0, traits: traitValues(base) },
     stats,
     tracks: {

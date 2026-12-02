@@ -1080,7 +1080,15 @@ class Execution {
       // v1 gains a custom resource to min(room, before + n) (engine.ts runAction), which lowers a value that is above its
       // current capacity (a lowered maximum, or a fuller group).
       next = Math.min(pool.max, pool.current + amount);
-    } else next = lowers ? pool.current - Math.min(amount, pool.current) : pool.current + Math.min(amount, room);
+    } else {
+      // Clearing HP stops at the healing floor: permanently marked HP plus locked HP, never above the HP slots (v1 hpHealingFloor).
+      let floor = 0;
+      if (track === 'hp' && operation === 'clear') {
+        const actor = this.actorSnapshot(frame, handle.actor, path);
+        floor = Math.min(pool.current, pool.max!, (actor.tracks.permanentHp?.marked ?? 0) + Math.max(0, actor.lockedHp ?? 0));
+      }
+      next = lowers ? pool.current - Math.min(amount, pool.current - floor) : pool.current + Math.min(amount, room);
+    }
     this.write(frame, handle, path, next, pool.source);
     const actual = Math.abs(next - pool.current);
     this.emit({ type: 'change', resource: toJson(handle), operation, requested: amount, amount: actual, before: pool.current, after: next });
