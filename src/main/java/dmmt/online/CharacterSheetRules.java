@@ -40,8 +40,8 @@ final class CharacterSheetRules {
      *
      * @throws IllegalArgumentException when no runnable v2 source of the sheet declares or write-binds the key
      */
-    static PassiveStatFold.PoolWrite poolWrite(JsonNode sheet, int fear, Set<String> disabledActors, String key) {
-        return new Totals(sheet, fear, disabledActors).fold.poolWrite(key);
+    static PassiveStatFold.PoolWrite poolWrite(JsonNode sheet, int fear, Set<String> disabledActors, String key, String runningSource) {
+        return new Totals(sheet, fear, disabledActors).fold.poolWrite(key, runningSource);
     }
 
     static String problem(JsonNode sheet, JsonNode previous, boolean testing, Campaign campaign) {

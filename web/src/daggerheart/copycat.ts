@@ -67,6 +67,8 @@ export function prepareBorrowedCard(card: DomainCard): DomainCard {
   borrowed.spells?.forEach(spell => discover(spell.automation));
   const rewrite = (value: unknown): unknown => {
     if (typeof value === 'string') {
+      // A v2 roll selector (`source:<v1 selector>`, task N2) names the same source tag as its v1 form.
+      if (value.startsWith('source:')) return `source:${rewrite(value.slice('source:'.length)) as string}`;
       for (const [from, to] of replacements) if (from.startsWith('card:')) {
         for (const kind of ['featureAction', 'option']) if (value.startsWith(`${kind}:${from}:`))
           return value.replace(`${kind}:${from}:`, `${kind}:${to}:`);

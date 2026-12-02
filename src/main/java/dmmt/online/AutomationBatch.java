@@ -114,7 +114,7 @@ final class AutomationBatch {
                 reject(400, "Automation operation \"" + type + "\" is not supported by this host.", actorId);
             switch (type) {
                 case "spend", "change" -> {
-                    validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId, nextFear, disabledActors);
+                    validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId, nextFear, disabledActors, sourceKey);
                 }
                 case "changeFear" -> {
                     closed(op, Set.of("type", "operation", "requested", "before", "after"),
@@ -361,7 +361,8 @@ final class AutomationBatch {
 
     private static void validateResourceOp(JsonNode op, String type, Map<String, ObjectNode> sheets,
                                            Map<String, SourceMeta> metadata, Map<String, Double> sourceResources,
-                                           Set<String> changed, String actorId, int fear, Set<String> disabledActors) {
+                                           Set<String> changed, String actorId, int fear, Set<String> disabledActors,
+                                           String workflowSource) {
         if (type.equals("spend"))
             closed(op, Set.of("type", "resource", "amount", "before", "after"),
                     Set.of("type", "resource", "amount", "before", "after"));
@@ -431,7 +432,7 @@ final class AutomationBatch {
             // check reads the sheet as this batch has changed it so far.
             dmmt.online.automation.PassiveStatFold.PoolWrite write;
             try {
-                write = CharacterSheetRules.poolWrite(sheet, fear, disabledActors, target);
+                write = CharacterSheetRules.poolWrite(sheet, fear, disabledActors, target, workflowSource);
             } catch (IllegalArgumentException e) {
                 throw new Rejection(400, e.getMessage(), actorId);
             }
@@ -470,6 +471,9 @@ final class AutomationBatch {
             if (operation.equals("set")) {
                 if (amount > maximum) reject(400, "The resource value exceeds its maximum.", actorId);
                 next = amount;
+            } else if (operation.equals("gain") && !track && maximum != Double.POSITIVE_INFINITY) {
+                // As v1 and the browser runtime: a gain sets min(capacity, before + n), lowering a value above the capacity.
+                next = Math.min(maximum, current + amount);
             } else next = lowers ? current - Math.min(amount, current)
                     : current + Math.min(amount, Math.max(0, maximum - current));
         }

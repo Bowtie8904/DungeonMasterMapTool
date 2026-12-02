@@ -796,7 +796,7 @@ describe('C2 roll-identity and report parity', () => {
       if (result.status !== 'completed') throw new Error(JSON.stringify(result));
       const label = `${testCase.name} ${kind}`;
       expect(result.reports, label).toEqual([v1Log[v1Log.length - 1]]);
-      expect(result.state.pools?.[corpses] ?? 3, label).toBe(v1After);
+      expect(result.state.pools?.[corpses], label).toBe(v1After);
     }
   });
 

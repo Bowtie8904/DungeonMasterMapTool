@@ -169,6 +169,13 @@ class AutomationBatchPoolsTest {
                 + ", \"before\": " + before + ", \"after\": " + after + "}";
     }
 
+    /** A request whose workflow source is Favor (feat-1), the source that shares favor, red and blue. */
+    private static ObjectNode fromFavor(String operation) throws Exception {
+        return (ObjectNode) MAPPER.readTree("{\"version\": 1, \"actorId\": \"pc-1\", \"source\": {\"key\": \"feat-1\", \"name\": \"Favor\"},"
+                + " \"rule\": \"use\", \"sources\": {\"feat-1\": {\"expected\": null, \"kind\": \"feature\", \"name\": \"Favor\"}},"
+                + " \"operations\": [" + operation + "]}");
+    }
+
     private static AutomationBatch.Rejection rejected(String operation, ObjectNode sheet) {
         return assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(request(operation, false, sheet), "pc-1", sheets(sheet), 0));
     }
@@ -234,9 +241,47 @@ class AutomationBatchPoolsTest {
         assertEquals(6, sheet.path("resources").path("favor").asInt());
         // Red and blue share a group of at most 4: with 3 red, blue gains at most 1.
         sheet.with("resources").put("red", 3);
-        assertEquals(400, rejected(pool("blue", "change", "gain", 2, 0, 2), sheet).status());
-        AutomationBatch.apply(request(pool("blue", "change", "gain", 2, 0, 1), false, sheet), "pc-1", sheets(sheet), 0);
+        String tooMuch = pool("blue", "change", "gain", 2, 0, 2);
+        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(fromFavor(tooMuch), "pc-1", sheets(sheet), 0)).status());
+        AutomationBatch.apply(fromFavor(pool("blue", "change", "gain", 2, 0, 1)), "pc-1", sheets(sheet), 0);
         assertEquals(1, sheet.path("resources").path("blue").asInt());
+    }
+
+    @Test
+    void onlyTheWorkflowSourceWritesThroughItsShareOrItsActiveWriteBinding() throws Exception {
+        // Dark Aegis binds favor but not red, which only Favor shares.
+        ObjectNode sheet = pooled();
+        assertTrue(rejected(pool("red", "change", "gain", 1, 0, 1), sheet).getMessage().contains("write access"));
+        AutomationBatch.apply(fromFavor(pool("red", "change", "gain", 1, 0, 1)), "pc-1", sheets(sheet), 0);
+        assertEquals(1, sheet.path("resources").path("red").asInt());
+        // A binder that is not active (a vault card) cannot write through its binding.
+        ObjectNode vaulted = pooled();
+        ObjectNode aegis = (ObjectNode) vaulted.withArray("features").remove(1);
+        vaulted.withArray("vault").add(aegis.put("instanceId", "feat-2").put("level", 1).put("domain", "Grace").put("type", "Ability"));
+        ObjectNode fromVault = (ObjectNode) MAPPER.readTree(request(pool("favor", "change", "gain", 1, 3, 4), false, vaulted).toString()
+                .replace("\"kind\":\"feature\",\"name\":\"Dark Aegis\"", "\"kind\":\"card\",\"name\":\"Dark Aegis\""));
+        AutomationBatch.Rejection rejection = assertThrows(AutomationBatch.Rejection.class,
+                () -> AutomationBatch.apply(fromVault, "pc-1", sheets(vaulted), 0));
+        assertTrue(rejection.getMessage().contains("while active"), rejection.getMessage());
+    }
+
+    @Test
+    void aGainOnAPoolAboveItsRoomLowersItAsV1Does() throws Exception {
+        // red 3 + blue 3 exceed the group maximum 4: gaining blue sets min(room 1, 3 + 1) = 1, as v1's runAction does.
+        ObjectNode sheet = pooled();
+        sheet.with("resources").put("red", 3).put("blue", 3);
+        AutomationBatch.apply(fromFavor(pool("blue", "change", "gain", 1, 3, 1)), "pc-1", sheets(sheet), 0);
+        assertEquals(1, sheet.path("resources").path("blue").asInt());
+    }
+
+    @Test
+    void fractionalSavedGoldIsADocumentedHostRejection() throws Exception {
+        // v1 accepts fractional coins; the host batch keeps tracks whole and rejects (schema reference, gold track).
+        ObjectNode sheet = pooled();
+        sheet.put("gold", 25.5);
+        String spend = "{\"type\": \"spend\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"track\": \"gold\"}}, \"amount\": 10, \"before\": 25.5, \"after\": 15.5}";
+        assertEquals(400, rejected(spend, sheet).status());
+        assertEquals(25.5, sheet.path("gold").asDouble());
     }
 
     @Test

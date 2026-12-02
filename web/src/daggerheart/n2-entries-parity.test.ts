@@ -7,10 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadCatalogSources } from '../automation-v2/catalog';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
-import type { Automation as V2Automation, Category } from '../automation-v2/schema';
+import type { Category } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
+import { prepareBorrowedCard } from './copycat';
+import { sheetSources } from '../automation-v2/dispatch';
 import { emptyCharacter, type DomainCard, type Weapon } from './data';
 import { availableRollTriggers, type Automation } from './engine';
 import { rollMatches } from '../automation-v2/runtime';
@@ -271,13 +273,27 @@ describe('N2 pool binding: Venomancer spends the poison tokens Toxic Concoctions
 });
 
 describe('N2 roll-option selector identity: Signature Move', () => {
-  async function playSignature(version: Version, apply: boolean) {
-    const { body } = installFakeDom();
+  /** The card as the sheet holds it: owned, or borrowed through Copycat (v1 prepareBorrowedCard rewrites its tags). */
+  function signatureCard(version: Version): DomainCard {
     const entry = entryOf('domain-cards.json', 'signature-move');
+    return { name: entry.name, level: 1, domain: 'Valor', type: 'Ability', recall: 0, text: '',
+      automation: pick(entry.automation, 'domain-cards', version) } as unknown as DomainCard;
+  }
+
+  function sheetWith(version: Version, borrowed: boolean): Sheet {
     const c = baseSheet();
-    c.loadout = [{ name: entry.name, level: entry.level, domain: entry.domain, type: entry.cardType, recall: entry.recall, text: entry.text,
-      automation: pick(entry.automation, 'domain-cards', version) } as unknown as DomainCard];
+    const card = signatureCard(version);
+    c.loadout = borrowed
+      ? [{ name: 'Copycat', level: 9, domain: 'Grace', type: 'Spell', recall: 0, text: '',
+        borrowedCard: { card: prepareBorrowedCard(card), sourceActorId: 'ally' } } as unknown as DomainCard]
+      : [card];
     expect(syncAutomationState(c)).toBeUndefined();
+    return c;
+  }
+
+  async function playSignature(version: Version, apply: boolean, borrowed = false) {
+    const { body } = installFakeDom();
+    const c = sheetWith(version, borrowed);
     const ui = render(c);
     await settle();
     await ui.root.querySelector('div.trait')!.click();
@@ -291,27 +307,27 @@ describe('N2 roll-option selector identity: Signature Move', () => {
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
     restoreDice();
-    return { rowText, request: summary(ui.rolls[0]), ui, c };
+    return { rowText, request: summary(ui.rolls[0]), c };
   }
 
-  it.each([true, false])('sends the same roll and tags the applied option (applied: %s)', async apply => {
-    const v1 = await playSignature(1, apply);
-    const v2 = await playSignature(2, apply);
-    expect([v2.rowText, v2.request]).toEqual([v1.rowText, v1.request]);
-    expect(v1.request!.source!.split(',').includes('option:card:Signature Move:signature')).toBe(apply);
-    if (apply) expect(v1.request!.expression).toContain('1d20');
-  });
+  /** Whether the success trigger is offered on the posted roll: v1's availableRollTriggers and v2's rollMatches, both on the real tags. */
+  function offered(c: Sheet, version: Version, source: string): boolean {
+    const tags = source.split(',');
+    if (version === 1)
+      return availableRollTriggers(c, { source, hope: 6, fear: 3, total: 12, kind: 'duality' }).some(trigger => trigger.trigger.id === 'success');
+    const v2 = sheetSources(c).sources.find(item => item.automation.rules.some(rule => rule.id === 'trigger-success'))!;
+    const rule = v2.automation.rules.find(item => item.id === 'trigger-success')!;
+    return rollMatches(rule.trigger, { kind: 'action', tags }, { actor: 'self' }, 'self', v2.key);
+  }
 
-  it.each([true, false])('offers the success trigger on a roll that applied the option, in v1 and v2 (applied: %s)', apply => {
-    const entry = entryOf('domain-cards.json', 'signature-move');
-    const tags = ['action', 'trait:Agility', ...apply ? ['option:card:Signature Move:signature'] : []];
-    const c = baseSheet();
-    c.loadout = [{ name: entry.name, level: 1, domain: 'Valor', type: 'Ability', recall: 0, text: '', automation: structuredClone(entry.automation) } as unknown as DomainCard];
-    const v1 = availableRollTriggers(c, { source: tags.join(','), hope: 6, fear: 3, total: 12, kind: 'duality' })
-      .filter(trigger => trigger.trigger.id === 'success');
-    const v2Rule = (converted(structuredClone(entry.automation!), 'domain-cards') as unknown as V2Automation).rules.find(rule => rule.id === 'trigger-success')!;
-    expect(v2Rule.trigger).toMatchObject({ type: 'roll', phase: 'after', on: 'source:option:card:Signature Move:signature' });
-    const v2 = rollMatches(v2Rule.trigger, { kind: 'action', tags }, { actor: 'self' }, 'self', 'card-1');
-    expect([v1.length === 1, v2]).toEqual([apply, apply]);
-  });
+  it.each([[true, false], [false, false], [true, true], [false, true]])(
+    'sends the same roll, tags the applied option and offers the success trigger on it (applied: %s, borrowed: %s)', async (apply, borrowed) => {
+      const v1 = await playSignature(1, apply, borrowed);
+      const v2 = await playSignature(2, apply, borrowed);
+      expect([v2.rowText, v2.request]).toEqual([v1.rowText, v1.request]);
+      const tag = `option:card:${borrowed ? 'Copycat/' : ''}Signature Move:signature`;
+      expect(v1.request!.source!.split(',').includes(tag)).toBe(apply);
+      if (apply) expect(v1.request!.expression).toContain('1d20');
+      expect([offered(v1.c, 1, v1.request!.source!), offered(v2.c, 2, v2.request!.source!)]).toEqual([apply, apply]);
+    });
 });

@@ -285,6 +285,16 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
     expect(spends).toEqual([expect.objectContaining({ resource: { resource: { actor: 'self', track: 'gold' } }, amount: 20, before: 35, after: 15 })]);
   });
 
+  it('with 1-9 coins: v1 opens a dialog that cannot be submitted, v2 disables the button (documented minor difference)', async () => {
+    const gold = action({ resourceRoll: { resource: 'gold', sides: 20, type: 'magic' } });
+    const v1 = await play(gold, 1, { setup: c => { c.gold = 9; }, cancel: true });
+    const v2 = await play(gold, 2, { setup: c => { c.gold = 9; }, cancel: true });
+    expect(v1.transcript.state).toEqual(['Roar', false, '']);
+    expect((v1.transcript.dialog as { buttons: unknown[] }).buttons).toContainEqual(['Spend handfuls of gold and roll', true]);
+    expect(v2.transcript.state).toEqual(['Roar', true, 'Not enough gold']);
+    for (const run of [v1, v2]) { expect(run.transcript.rolls).toEqual([]); expect(run.c.gold).toBe(9); }
+  });
+
   it.each([
     ['an unknown resource', { resourceRoll: { resource: 'mana', sides: 6 } }, /mana|resource/i],
     ['too few sides', { resourceRoll: { resource: 'hope', sides: 1 } }, /2-1000/],

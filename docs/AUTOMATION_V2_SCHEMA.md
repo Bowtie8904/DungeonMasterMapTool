@@ -551,22 +551,24 @@ batches were rejected as inconsistent). The `pool` reference is an additive batc
 batch with an actionable error, so `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
 
 **Host pool-write validation (task N2).** Before it applies a pool operation, the batch asks
-`PassiveStatFold.poolWrite(key)` (through `CharacterSheetRules.poolWrite`, with the session's disabled actors, on the
-acting sheet as the batch has changed it so far):
+`PassiveStatFold.poolWrite(key, runningSource)` (through `CharacterSheetRules.poolWrite`, with the session's disabled actors,
+on the acting sheet as the batch has changed it so far):
 
-- The key must be one that a *runnable* v2 source of the acting character (`sheetSources` on the host: valid automation,
-  valid saved state, no unusable saved value) shares (`resource {pool}`) or binds with `access: "write"`, resolved with the
-  runtime's key rules (`resolvePool`, including the Copycat `Copycat/<card>/` namespace). A v1-owned key, a key that no v2
-  source declares, a read-only binding and a borrowed-card namespace the character does not have are rejected (400,
-  "No v2 source of this character declares the shared pool ... or binds it with write access.").
+- The batch's workflow source (`source.key`) must be a *runnable* v2 source of the acting character (`sheetSources` on the
+  host: valid automation, valid saved state, no unusable saved value) that shares the key (`resource {pool}`) or, while it is
+  active, binds it with `access: "write"`, resolved with the runtime's key rules (`resolvePool`, including the Copycat
+  `Copycat/<card>/` namespace). A v1-owned key, a key the workflow source does not declare, a read-only binding, a binding of
+  an inactive source (a vault card) and a borrowed-card namespace the character does not have are rejected (400, "The
+  workflow's v2 source does not share the pool ... or bind it with write access while active.").
 - An active source must define the pool (the last active sharer in v1's resource order), else the change is rejected as
   `Resource unavailable`, as the runtime fails it.
 - The current value is the saved number; an absent or `null` value is the definition's initial value, evaluated on the host
   (the client's `before` is no longer trusted); a saved value that is not a number rejects and is kept. `before` must equal
   the current value (409 otherwise).
 - Results are whole numbers from 0 to the pool's capacity: the definition's maximum, lowered by its group's remaining
-  `groupMax` room (the other active pools of that `group`, by their saved or initial values). A gain stops at the capacity,
-  `set` above it rejects, and a value already above it may only fall.
+  `groupMax` room (the other active pools of that `group`, by their saved or initial values). A gain sets
+  `min(capacity, before + n)` (so, as in v1, it lowers a value above the capacity), `set` above the capacity rejects, and
+  any other result above it may only fall.
 
 Pool expressions (initial value, maximum, `groupMax`) are evaluated in the host evaluation subset with the host's derived
 totals; one that cannot be evaluated rejects the batch with the evaluation message.
@@ -574,10 +576,13 @@ totals; one that cannot be evaluated rejects the batch with the evaluation messa
 **Group caps and re-clamping (task N2).** The runtime enforces `groupMax` (v1 `resourceGroupRoom`): a resource's capacity is
 its maximum and the group maximum minus what the other members hold. A shared pool's members are the other pools that active
 sources define with the same `group` (character-level, like v1's one map); a local resource's members are its own source's
-local resources of that group. `materializeSharedPools`, which v1's `syncResources` calls, also re-clamps every pool an
-active v2 source defines, as v1 clamps its own resources: the stored (or initial) value is clamped to 0 and the current
-maximum, then, in v1's resource order, to the room its group has left. A pool whose values cannot be evaluated is left as it
-is. v1-defined resources of a group are clamped by v1 first; v2 capacity does not count v1-defined members of a group.
+local resources of that group. A gain sets `min(capacity, before + n)`, as v1's `runAction` does, so a value above its
+capacity is lowered. `materializeSharedPools`, which v1's `syncResources` calls, also re-clamps every pool an active v2
+source defines, as v1 clamps its own resources: the stored (or initial) value is clamped to 0 and the current maximum, then
+to the room its group has left, in v1's `resourceDefinitions` order: a pool keeps the position where its ID was first
+declared (source order, then declaration order) and takes its last definition's values. A pool whose values cannot be
+evaluated is left as it is. v1-defined resources of a group are clamped by v1 first; v2 capacity does not count v1-defined
+members of a group (to be unified with F1's manual-adjustment room).
 
 **Gold is a core track (task N2).** Gold has no declaring source either: it is the sheet's first-class `gold` field (coins),
 edited on the sheet, transferred between characters and imported from Demiplane by code-owned paths, and v1 already reads it
@@ -586,7 +591,9 @@ core field, so it is the core track `{track: "gold"}`, read as `actor.tracks.gol
 reads 0, any other non-number leaves it out of the snapshot so a read fails with `reference`, as for scars). Like Hope it
 holds an amount: `spend`, `gain`, `clear` and `set` apply, `mark` is rejected (validation, runtime, batch). The batch
 writes the sheet's `gold` field as a whole number from 0 to 1000000000. Costs read "10 gold coins"; a short gold cost
-blocks with v1's "Not enough gold (<n> coins needed)". The browser validator, JSON Schema, Java validator, host evaluator
+blocks with v1's "Not enough gold (<n> coins needed)". Minor differences, each with a test: with 1-9 coins v1 opens the
+gold roll's amount dialog with its button disabled, while v2 disables the action button ("Not enough gold"); v1 accepts
+fractional saved gold, while the host batch keeps tracks whole and rejects a change of it. The browser validator, JSON Schema, Java validator, host evaluator
 (`HostActor`) and batch carry it, with shared cases in `validation-conformance.json` and `evaluation-conformance.json`.
 
 **Conversion (task N2).** v1 keeps every custom resource in one character map keyed by ID, so the converter maps each v1
@@ -603,13 +610,17 @@ lost 1 HP slot"). Known divergences: a read of a pool that is neither stored nor
 where v1 read 0 (no maintained entry reads such a pool: every binder's pool is declared by a feature the same class always
 has); an external `@value` binds the exact ID, where v1 also matched a stored key case-insensitively.
 
-**Roll-option selector identity (task N2).** The roll owner tags each applied roll option of a card or item, v1 or v2, as
-`option:<legacy source key>[:roll:<option ID>]:<option ID>`: the legacy usage key of the source (`card:<name>`,
-`card:Copycat/<name>`, `item:<name>`), `:roll:<option ID>` when the option has its own uses, and the option ID, which is the
-v1 option `id` and the converted rule's `presentation.optionId`. A v1 trigger selector of that form (Signature Move's
-`option:card:Signature Move:signature`) converts to `on: "source:option:..."`, which matches a roll carrying exactly that
-tag, as v1's `targets.includes(on)` does; the option keeps its identity because the converter keeps `presentation.optionId`.
-Selectors for feature or effect options (never tagged) and a `:roll:` part that names another option reject.
+**Roll-option selector identity (task N2).** The roll owner tags each applied roll option of a card, item or active effect,
+v1 or v2, as `option:<legacy source key>[:roll:<option ID>]:<option ID>`: the legacy usage key of the source (`card:<name>`,
+`card:Copycat/<name>`, `item:<name>`, `effect:<effect instance ID>`), `:roll:<option ID>` when the option has its own uses,
+and the option ID, which is the v1 option `id` and the converted rule's `presentation.optionId`. A v1 trigger selector of a
+card or item form (Signature Move's `option:card:Signature Move:signature`) converts to `on: "source:option:..."`, which
+matches a roll carrying exactly that tag, as v1's `targets.includes(on)` does; the option keeps its identity because the
+converter keeps `presentation.optionId`. A borrowed card's selectors are namespaced like their v1 form: Copycat's
+`prepareBorrowedCard` (browser) and `CopycatCards.prepare` (host) rewrite the selector after `source:` exactly as they
+rewrite the v1 string (`option:card:X:` to `option:card:Copycat/X:`, likewise `card:` and `featureAction:` tags). Selectors
+for feature options (never tagged), effect options (the effect instance ID exists only at run time, so no catalog can name
+it) and a `:roll:` part that names another option reject.
 
 ### Expression grammar, values and bounds
 

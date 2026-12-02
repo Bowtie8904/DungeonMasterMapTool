@@ -113,6 +113,26 @@ describe('group caps and re-clamping', () => {
   });
 });
 
+describe('v1 resource order for group clamping', () => {
+  const declare = (key: string, order: number, id: string, max: number) => source(key, { rules: [passive(
+    { type: 'resource', id, label: id, initial: 0, max, group: 'G', groupMax: 3, pool: id })] }, key, { poolOrder: order });
+
+  it('clamps an ID at the position it was first declared, with its last definition\'s values (A(X), B(Y), C(X))', () => {
+    // v1 resourceDefinitions: X keeps A's position (first) but takes C's maximum 2; Y comes second.
+    const a = declare('a', 0, 'x', 5), b = declare('b', 1, 'y', 5), c = declare('c', 2, 'x', 2);
+    expect(sharedPoolInitials(context([a, b, c], { x: 3, y: 3 }))).toEqual(new Map([['x', 2], ['y', 1]]));
+    // Ranked by the defining (last) source instead, Y would be clamped first and keep 3.
+  });
+
+  it('a gain on a pool above its capacity sets min(capacity, before + n), as v1 does', async () => {
+    const grow = source('Grow', { rules: [passive({ type: 'resource', id: 'x', label: 'X', initial: 0, max: 5, group: 'G', groupMax: 3, pool: 'x' },
+      { type: 'resource', id: 'y', label: 'Y', initial: 0, max: 5, group: 'G', groupMax: 3, pool: 'y' }),
+    action('gain', { type: 'change', resource: { resource: 'y' }, operation: 'gain', amount: 1 })] }, 'g', { poolOrder: 0 });
+    const result = completed(await runRule(context([grow], { x: 2, y: 3 }), grow, 'gain'));
+    expect(result.operations[0]).toMatchObject({ before: 3, after: 1 });
+  });
+});
+
 describe('the gold core track', () => {
   const purse = source('Purse', { rules: [
     action('pay', { type: 'spend', resource: { track: 'gold' }, amount: 10 }),

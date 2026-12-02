@@ -70,6 +70,9 @@ final class CopycatCards {
     private static JsonNode rewrite(JsonNode value, Map<String, String> replacements) {
         if (value.isTextual()) {
             String text = value.asText();
+            // A v2 roll selector ("source:<v1 selector>", task N2) names the same source tag as its v1 form.
+            if (text.startsWith("source:"))
+                return TextNode.valueOf("source:" + rewrite(TextNode.valueOf(text.substring("source:".length())), replacements).asText());
             for (var replacement : replacements.entrySet())
                 if (replacement.getKey().startsWith("card:"))
                     for (String kind : List.of("featureAction", "option"))

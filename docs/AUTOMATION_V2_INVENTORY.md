@@ -78,7 +78,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `endOnMarkedHp` | primitive | effect.ends | G3 | no | Effect expiry is driven by the host hp.marked event; G owns the commit. |
 | `endOnDealtDamage` | primitive | effect.ends | G3 | no | Effect expiry is driven by the host damage.dealt event; G owns the commit. |
 | `partyDowntimeGrant` | handler | handler:party-grant | K | no |  |
-| `dicePool` | primitive | expr:state | N | no | References the pool of Automation.dicePool by id; faces persist as number-array state pool-&lt;id&gt; on the declaring source. |
+| `dicePool` | primitive | expr:state | L | no | References the pool of Automation.dicePool by id; faces persist as number-array state pool-&lt;id&gt; on the declaring source. Reassigned from N to L2c (N2 review): each rolled die becomes an effect whose ally/any after-roll trigger spends it with endEffect (G2b) and whose mitigation reduces incoming damage with requiresEffect/endEffect (L1, L2a). |
 | `requiresCompanion` | handler | handler:companion-lifecycle | J | no |  |
 | `counter` | primitive | step:state + effect.automation | A2 (converted in D2) | yes | Persisted as effect-owned number state counter (initial = the v1 value); the derived maximum, with its level thresholds, is the state step max and is never saved. |
 | `earthAuraGrant` | primitive | step:applyEffect + step:selectTargets | I | no | Druid Aura grant. |
@@ -188,7 +188,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `magicOnly` | primitive | rule.condition + expr:event | A2 (converted in D2) | yes | Roll options and triggers gate on event.roll.magic (magic damage or spell damage tags, or an own magic weapon). An option converts only on a damage roll, where every weapon (companion included) carries the magicdamage tag; plain actions reject it as inert. |
 | `channelRawPower` | primitive | step:applyEffect | I | no | Druid Channel: Raw Power effect. |
 | `chooseEffects` | primitive | step:choose + step:applyEffect | J | no | The selected effect definition participates in the Sorcerer/Mutagen effect workflow owned by J. |
-| `rollDicePool` | primitive | step:roll + step:setState | N | no | Rolls the persisted dice pool (Prayer Dice). |
+| `rollDicePool` | primitive | step:roll + step:setState | L | no | Rolls the persisted dice pool (Prayer Dice). Reassigned from N to L2c (N2 review): each rolled die becomes an effect whose ally/any after-roll trigger spends it with endEffect (G2b) and whose mitigation reduces incoming damage with requiresEffect/endEffect (L1, L2a). |
 | `weaponRanges` | primitive | rule.condition + expr:event + expr:lower | A2 | yes | Only roll options (any selected weapon, not spell damage) and triggers (own active weapons only) read it, case-insensitively against event.roll.weaponRange; plain actions reject it as inert. |
 | `requiresCompanion` | handler | handler:companion-lifecycle | J | no |  |
 | `confirm` | primitive | rule.presentation.confirm | A2 (converted in D2) | yes |  |
@@ -419,7 +419,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `classResourceOnly` | primitive | automation.presentation.resourceLayout | A2 (converted in D2) | yes | resourceLayout card keeps resources in the sheet header and on the compact source card but out of the action row; actions are never hidden. |
 | `entity` | primitive | step:createEntity | J | no | Entity circles and summon lifecycle are the named summon behavior family owned by J. |
 | `elementChoice` | primitive | step:choose + step:setState | I | no | Druid Channel element choice. |
-| `dicePool` | primitive | step:roll + step:setState | N | no | Persisted pool of rolled dice (Prayer Dice). |
+| `dicePool` | primitive | step:roll + step:setState | L | no | Persisted pool of rolled dice (Prayer Dice). Reassigned from N to L2c (N2 review): each rolled die becomes an effect whose ally/any after-roll trigger spends it with endEffect (G2b) and whose mitigation reduces incoming damage with requiresEffect/endEffect (L1, L2a). |
 | `hopeReward` | primitive | trigger:roll + step:changeFear + step:change | I | no | Slayer: reward on a roll. |
 | `companion` | handler | handler:companion-lifecycle | J | no |  |
 | `companionTraining` | handler | handler:companion-lifecycle | J | no |  |

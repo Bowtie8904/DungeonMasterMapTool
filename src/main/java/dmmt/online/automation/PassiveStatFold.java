@@ -144,26 +144,31 @@ public final class PassiveStatFold {
     public record PoolWrite(double current, Double capacity) { }
 
     /**
-     * Checks that {@code key} (a pool ID, or a Copycat borrowed card's {@code Copycat/<card>/<pool>}) is a pool this
-     * character's runnable v2 sources declare ({@code resource {pool}}) or bind with write access, resolved with the
+     * Checks that {@code key} (a pool ID, or a Copycat borrowed card's {@code Copycat/<card>/<pool>}) is a pool that the
+     * workflow's runnable v2 source {@code runningSource} (its instance key) shares ({@code resource {pool}}) or, while it is
+     * active, binds with write access, resolved with the
      * runtime's key rules, and that an active source defines it ({@code resolvePool}/{@code poolByKey} in runtime.ts).
      * Sources that cannot run (invalid automation or saved state, unusable saved values) count for nothing.
      *
      * @throws IllegalArgumentException naming why the key cannot be written
      */
-    public PoolWrite poolWrite(String key) {
+    public PoolWrite poolWrite(String key, String runningSource) {
         Setup prepared = prepare();
         boolean writable = false;
         for (Source source : prepared.ordered) {
+            // Only the workflow's own source writes: through its own shared resource, or (while it is active) through a
+            // write binding.
+            if (!source.key().equals(runningSource)) continue;
             for (SourceAutomation.Declaration resource : source.v2().declarations().resources())
                 if (resource.pool() != null && poolKey(source, resource.pool()).equals(key)) writable = true;
-            for (SourceAutomation.Declaration binding : source.v2().declarations().bindings())
-                if ("write".equals(binding.step().node().path("access").asText()) && poolKey(source, binding.pool()).equals(key))
-                    writable = true;
+            if (source.active())
+                for (SourceAutomation.Declaration binding : source.v2().declarations().bindings())
+                    if ("write".equals(binding.step().node().path("access").asText()) && poolKey(source, binding.pool()).equals(key))
+                        writable = true;
         }
         if (!writable)
-            throw new IllegalArgumentException("No v2 source of this character declares the shared pool \"" + key
-                    + "\" or binds it with write access.");
+            throw new IllegalArgumentException("The workflow's v2 source does not share the pool \"" + key
+                    + "\" or bind it with write access while active.");
         Definition definition = definition(key);
         if (definition == null)
             throw new IllegalArgumentException("Resource unavailable: no active v2 source shares the pool \"" + pool(key) + "\".");

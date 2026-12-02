@@ -49,6 +49,20 @@ class CopycatCardsTest {
     }
 
     @Test
+    void v2SourceSelectorsAreNamespacedLikeTheirV1Form() throws Exception {
+        ObjectNode catalog = (ObjectNode) JSON.readTree("""
+                {"name":"Test Card","cardType":"Ability","level":3,"domain":"Codex","automation":{"rules":[
+                 {"id":"a","trigger":{"type":"roll","phase":"after","on":"source:option:card:Test Card:sig"},"steps":[]},
+                 {"id":"b","trigger":{"type":"roll","phase":"after","on":"source:card:Test Card"},"steps":[]},
+                 {"id":"c","trigger":{"type":"roll","phase":"after","on":"source:featureAction:card:Test Card:use"},"steps":[]}]}}
+                """);
+        ObjectNode copy = CopycatCards.prepare(catalog, borrower());
+        assertEquals("source:option:card:Copycat/Test Card:sig", copy.path("automation").path("rules").get(0).path("trigger").path("on").asText());
+        assertEquals("source:card:Copycat/Test Card", copy.path("automation").path("rules").get(1).path("trigger").path("on").asText());
+        assertEquals("source:featureAction:card:Copycat/Test Card:use", copy.path("automation").path("rules").get(2).path("trigger").path("on").asText());
+    }
+
+    @Test
     void eitherRestClearsBorrowedAutomationAndPoolsButShortRestKeepsCopycatLongRestUse() throws Exception {
         for (String rest : new String[]{"shortRestsInRow", "longRestRevision"}) {
             ObjectNode sheet = borrower();

@@ -945,6 +945,10 @@ class Execution {
       if (pool.max !== undefined && amount > pool.max)
         this.fail(frame, `${path}/amount`, 'range', `Cannot set ${handle.id} to ${amount}; the maximum is ${pool.max}`);
       next = amount;
+    } else if (operation === 'gain' && !track && pool.max !== undefined) {
+      // v1 gains a custom resource to min(room, before + n) (engine.ts runAction), which lowers a value that is above its
+      // current capacity (a lowered maximum, or a fuller group).
+      next = Math.min(pool.max, pool.current + amount);
     } else next = lowers ? pool.current - Math.min(amount, pool.current) : pool.current + Math.min(amount, room);
     this.write(frame, handle, path, next, pool.source);
     const actual = Math.abs(next - pool.current);
@@ -1837,7 +1841,18 @@ export function sharedPoolInitials(ctx: RuntimeContext): Map<string, number | st
   const out = new Map<string, number | string>();
   const defined: { key: string; definition: PoolDefinition; value: number; rank: number }[] = [];
   const seen = new Set<string>();
+  // v1's resourceDefinitions is a Map keyed by ID: an ID keeps the position where it was first declared (source order,
+  // then declaration order) and takes the values of its last definition. Groups are clamped in that order.
+  const first = new Map<string, number>();
   sources.forEach((source, index) => {
+    if (source.inactive) return;
+    poolDeclarations(source.automation).shared.forEach(({ pool }, j) => {
+      const key = `${source.poolScope ?? ''}${pool}`;
+      const rank = (source.poolOrder ?? index) * MAX_STATE_ITEMS + j;
+      if (!first.has(key) || rank < first.get(key)!) first.set(key, rank);
+    });
+  });
+  sources.forEach(source => {
     if (source.inactive) return;
     for (const { pool } of poolDeclarations(source.automation).shared) {
       const key = `${source.poolScope ?? ''}${pool}`;
@@ -1848,7 +1863,7 @@ export function sharedPoolInitials(ctx: RuntimeContext): Map<string, number | st
         const stored = ctx.state.pools?.[key];
         const max = exec.resourceMax(definition.source, definition.resource);
         const value = Math.max(0, Math.min(max ?? Infinity, stored ?? exec.initialValue(definition.source, definition.resource)));
-        defined.push({ key, definition, value, rank: definition.source.poolOrder ?? index });
+        defined.push({ key, definition, value, rank: first.get(key)! });
       } catch (error) {
         if (!(error instanceof RuntimeFailure) && !(error instanceof EvaluationError)) throw error;
         out.set(key, error.message);
