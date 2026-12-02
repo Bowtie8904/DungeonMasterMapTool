@@ -1,8 +1,9 @@
-// I4: the Slayer and dice-selection fields stay v1 until the primitives named in the inventory notes exist. This pins the
-// blockers on the real catalog rows, so a conversion that starts to work (or fails differently) is noticed and the
-// inventory rows are revisited. See the I4 notes in inventory.ts.
+// I4 / I4b: the Slayer and dice-selection fields. I4b delivered selectDice, rollModifier.diceResource and
+// outgoingDamage.rerollBelow, so every I4 row of the real catalogs converts on its own. This pins that, and pins the other
+// owners' fields that still keep some of the target entries v1, so a change in either is noticed and the rows are revisited.
 import { describe, expect, it } from 'vitest';
 import { v1CatalogText } from '../catalog-fixtures';
+import { loadCatalogSources } from './catalog';
 import { convertV1Catalog } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
 import { INVENTORY } from './inventory';
@@ -20,21 +21,26 @@ function carriers(value: unknown, field: string, found: Row[] = []): Row[] {
   return found;
 }
 
+function entryOf(file: string, id: string): Row {
+  return (JSON.parse(v1CatalogText(file)).entries as Row[]).find(item => item.id === id)!;
+}
+
 function convertRow(file: string, category: Category, id: string, field: string, list: 'rollOptions' | 'rollTriggers'): string {
-  const entry = (JSON.parse(v1CatalogText(file)).entries as { id: string }[]).find(item => item.id === id);
-  const rows = carriers(entry, field);
+  const rows = carriers(entryOf(file, id), field);
   expect(rows.length, `${id} declares ${field}`).toBeGreaterThan(0);
   try {
     convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
-      entries: [{ id: 'x', name: 'X', automation: { [list]: [rows[0]] } }] });
+      entries: [{ id: 'x', name: 'X', automation: { [list]: rows.map(row => {
+        // Only the rows themselves: endEffect names an effect the trimmed entry no longer applies, which is not an I4 field.
+        const { endEffect: _ended, ...rest } = row;
+        return rest;
+      }) } }] });
   } catch (error) {
     if (error instanceof CatalogValidationError) return error.diagnostics[0].message;
     throw error;
   }
   return 'converted';
 }
-
-const I4_FIELDS = 'diceResource|rerollBelow|rerollBelowProficiency|rerollResourceDice|rerollAnyDie|damageDice|damageDiceBelow';
 
 describe('I4 blockers', () => {
   it.each([
@@ -47,17 +53,39 @@ describe('I4 blockers', () => {
     ['classes.json', 'classes', 'druid', 'rerollBelowProficiency', 'rollOptions'],
     ['consumables.json', 'consumables', 'foraged-charm', 'rerollAnyDie', 'rollTriggers'],
     ['domain-cards.json', 'domain-cards', 'not-good-enough', 'damageDiceBelow', 'rollTriggers'],
-  ] as const)('%s %s: %s declares %s, which is rejected', (file, category, id, field, list) => {
-    // The row's first unsupported field: any I4 field may lead, since the check runs in the row's own key order.
-    expect(convertRow(file, category, id, field, list))
-      .toMatch(new RegExp(`^Unsupported v1 field "(?:${I4_FIELDS})"; no lossless conversion is defined$`));
+  ] as const)('%s %s: the rows declaring %s convert (I4b)', (file, category, id, field, list) => {
+    expect(convertRow(file, category, id, field, list)).toBe('converted');
   });
 
-  it('names the I4 blocker on every unconverted field of the row', () => {
+  it.each([
+    // [file, entry, the first unconverted field, its inventory owner]
+    ['classes.json', 'warrior-call-of-the-slayer-foundation', 'hopeReward', 'I'],
+    ['classes.json', 'warrior-call-of-the-slayer-mastery', 'partyDowntime', 'K'],
+    ['classes.json', 'sorcerer', 'channelRawPower', 'J'],
+    ['classes.json', 'druid', 'evolution', 'J'],
+  ] as const)('%s %s stays v1 for %s (owner %s), not for an I4 field', (file, id, field, owner) => {
+    const raw = JSON.parse(v1CatalogText(file)) as Row;
+    const { legacy } = loadCatalogSources({ ...raw, entries: [entryOf(file, id)] });
+    expect(legacy.length).toBeGreaterThan(0);
+    expect(legacy[0].diagnostics[0].message).toBe(`Unsupported v1 field "${field}"; no lossless conversion is defined`);
+    expect(legacy.flatMap(source => source.owners)).toContain(owner);
+  });
+
+  it('converts the I4 entries that no other owner holds', () => {
+    for (const [file, id] of [['classes.json', 'sorcerer-primal-origin-foundation'], ['classes.json', 'warrior-call-of-the-slayer-specialization'],
+      // Fearsome Attack's card: I2 converted Deathless Embrace's patronDice.
+      ['classes.json', 'warlock-pact-of-the-wrathful-mastery'],
+      ['consumables.json', 'foraged-charm'], ['domain-cards.json', 'not-good-enough']] as const) {
+      const raw = JSON.parse(v1CatalogText(file)) as Row;
+      expect(loadCatalogSources({ ...raw, entries: [entryOf(file, id)] }).legacy, id).toEqual([]);
+    }
+  });
+
+  it('marks every I4 field as converted by task I', () => {
     for (const field of ['RollOption.rerollBelow', 'RollOption.rerollBelowProficiency', 'RollOption.diceResource', 'RollTrigger.damageDice',
       'RollTrigger.damageDiceBelow', 'RollTrigger.rerollAnyDie', 'RollTrigger.rerollResourceDice']) {
-      expect(INVENTORY[field].converts, field).toBe(false);
-      expect(INVENTORY[field].note, field).toContain('(I4)');
+      expect(INVENTORY[field].converts, field).toBe(true);
+      expect(INVENTORY[field].convertedBy, field).toBe('I');
     }
   });
 });

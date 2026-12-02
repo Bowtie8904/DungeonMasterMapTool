@@ -928,35 +928,95 @@
      "text": "You can wield multiple weapons with dangerous ease. When you succeed on an attack, you can **spend a Hope** to add one of the damage dice from your secondary weapon to the damage roll. Additionally, once per long rest when you roll your Slayer Dice, reroll any 1s.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "rollOptions": [
+      "rules": [
        {
-        "id": "secondary",
-        "label": "Add a secondary weapon die (successful attack)",
-        "roll": "damage",
-        "secondaryWeaponDie": true,
-        "cost": {
-         "hope": 1
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
         },
-        "usesSource": false,
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "option-secondary",
+        "label": "Add a secondary weapon die (successful attack)",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": 1,
+           "sides": {
+            "expr": "weaponDie(\"secondary\")"
+           }
+          }
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         }
+        ],
         "description": "After a successful attack with a secondary weapon equipped.",
         "texts": {
          "option": "Add a secondary weapon damage die"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "secondary"
+        },
+        "condition": {
+         "expr": "(weaponDie(\"secondary\") > 0)"
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "reroll",
+        "id": "trigger-reroll",
         "label": "Reroll Slayer Dice showing 1",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "any",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "editDice",
+          "roll": {
+           "expr": "event.roll"
+          },
+          "operation": "reroll",
+          "where": {
+           "expr": "die.resource == \"slayer-dice\" && die.face == 1"
+          }
+         }
+        ],
         "texts": {
          "chatButton": "Reroll Slayer Dice showing 1"
         },
-        "on": "any",
-        "rerollResourceDice": "slayer-dice"
+        "condition": {
+         "expr": "(contains(event.roll.tags, \"attack\") || contains(event.roll.tags, \"damage\"))"
+        }
        }
       ]
      }
@@ -4500,32 +4560,97 @@
      "text": "**Spend a Favor** to reroll any number of your damage dice. You can continue spending Favor to use this feature on the same damage roll.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "pool-bindings",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "bindPool",
+          "id": "favor",
+          "pool": "favor",
+          "access": "write"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Reroll damage dice",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Reroll damage dice",
          "chatButton": "Reroll damage dice",
          "roll": "Reroll damage dice"
-        },
-        "cost": {
-         "favor": 1
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "reroll",
+        "id": "trigger-reroll",
         "label": "Fearsome Attack",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any",
+         "repeatable": true
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "contains(event.roll.tags, \"damage\") && !event.roll.hasDuality"
+          },
+          "unavailable": "Select dice from a damage roll."
+         },
+         {
+          "type": "selectDice",
+          "roll": {
+           "expr": "event.roll"
+          },
+          "prompt": "Select any number of damage dice to reroll. New results replace the selected dice, even if lower.",
+          "where": {
+           "expr": "die.pool != \"combo\" && die.pool != \"subtracted\" && die.pool != \"maximized\""
+          },
+          "min": 1,
+          "max": 1000,
+          "as": "dice"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": 1
+         },
+         {
+          "type": "editDice",
+          "roll": {
+           "expr": "event.roll"
+          },
+          "operation": "reroll",
+          "where": {
+           "expr": "contains(results.dice, die.index)"
+          }
+         }
+        ],
         "texts": {
          "chatButton": "Fearsome Attack"
-        },
-        "on": "damage",
-        "damageDice": "reroll",
-        "repeatable": true,
-        "cost": {
-         "favor": 1
         }
        }
       ]
@@ -4536,20 +4661,135 @@
      "text": "Once per rest when you take damage, you can **spend any number of Favor** to roll that many Patron Dice and target a number of creatures within Close range equal to the highest result. Each target must mark a Hit Point.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "rest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
+       {
+        "id": "pool-bindings",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "bindPool",
+          "id": "favor",
+          "pool": "favor",
+          "access": "write"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Otherworldly Ire",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestAmount",
+          "prompt": "Favor to spend / Patron Dice to roll",
+          "min": 1,
+          "max": {
+           "expr": "resources[\"favor\"]"
+          },
+          "maxLimit": 1000,
+          "as": "amount",
+          "unavailable": "Not enough Favor",
+          "submit": "Otherworldly Ire"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": {
+           "expr": "results.amount"
+          }
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "let",
+          "as": "patronSides",
+          "value": {
+           "expr": "actor.level >= 5 ? 8 : 6"
+          }
+         },
+         {
+          "type": "roll",
+          "dice": {
+           "count": {
+            "expr": "results.amount"
+           },
+           "sides": {
+            "expr": "results.patronSides"
+           }
+          },
+          "label": "Patron Dice",
+          "as": "patronRoll"
+         },
+         {
+          "type": "forEach",
+          "collection": {
+           "expr": "results.patronRoll.dice"
+          },
+          "item": "patronDie",
+          "maxIterations": 1000,
+          "steps": [],
+          "collect": {
+           "expr": "locals.patronDie.face"
+          },
+          "as": "patronFaces"
+         },
+         {
+          "type": "report",
+          "text": "Rolled {amount}d{sides}: [{faces}].",
+          "values": {
+           "amount": {
+            "expr": "results.amount"
+           },
+           "sides": {
+            "expr": "results.patronSides"
+           },
+           "faces": {
+            "expr": "results.patronFaces"
+           }
+          }
+         },
+         {
+          "type": "report",
+          "text": "Highest result: {highest}. Target that many creatures within Close range; each target marks 1 HP.",
+          "values": {
+           "highest": {
+            "expr": "maxOf(results.patronFaces, 0)"
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Otherworldly Ire",
          "chatButton": "Otherworldly Ire",
          "roll": "Otherworldly Ire"
         },
-        "patronDice": "ire"
+        "presentation": {
+         "explicitReport": true
+        }
        }
       ]
      }
@@ -5225,60 +5465,160 @@
      "text": "Your primal origin allows you to modify the essence of magic itself. After you cast a spell or make an attack using a weapon that deals magic damage, you can **mark a Stress** to do one of the following:\n\n- Extend the spell or attack’s reach by one range\n\n- Gain a +2 bonus to the action roll’s result\n\n- Double a damage die of your choice\n\n- Hit an additional target within range",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Manipulate Magic",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Manipulate Magic",
          "chatButton": "Manipulate Magic",
          "roll": "Manipulate Magic"
-        },
-        "cost": {
-         "stress": 1
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "action",
+        "id": "trigger-action",
         "label": "Manipulate Magic",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "choose",
+          "prompt": "Manipulate Magic",
+          "options": [
+           {
+            "id": "reach",
+            "label": "Extend reach by one range"
+           },
+           {
+            "id": "bonus",
+            "label": "+2 to this roll"
+           },
+           {
+            "id": "target",
+            "label": "Hit an additional target within range"
+           }
+          ],
+          "min": 1,
+          "max": 1,
+          "as": "choice"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.choice, \"reach\")"
+          },
+          "then": []
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.choice, \"bonus\")"
+          },
+          "then": [
+           {
+            "type": "rollModifier",
+            "value": 2
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.choice, \"target\")"
+          },
+          "then": []
+         }
+        ],
         "texts": {
          "chatButton": "Manipulate Magic"
         },
-        "on": "action",
-        "magicAction": true,
-        "cost": {
-         "stress": 1
-        },
-        "choices": [
-         {
-          "id": "reach",
-          "label": "Extend reach by one range"
-         },
-         {
-          "id": "bonus",
-          "label": "+2 to this roll",
-          "addDice": "2"
-         },
-         {
-          "id": "target",
-          "label": "Hit an additional target within range"
-         }
-        ]
+        "condition": {
+         "expr": "(contains(event.roll.tags, \"spellcast\") || (contains(event.roll.tags, \"attack\") && event.roll.magic))"
+        }
        },
        {
-        "id": "damage",
+        "id": "trigger-damage",
         "label": "Manipulate Magic: double a die",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "contains(event.roll.tags, \"damage\") && !event.roll.hasDuality"
+          },
+          "unavailable": "Select dice from a damage roll."
+         },
+         {
+          "type": "selectDice",
+          "roll": {
+           "expr": "event.roll"
+          },
+          "prompt": "Select one damage die to double its value.",
+          "where": {
+           "expr": "die.pool != \"combo\" && die.pool != \"subtracted\" && die.pool != \"maximized\""
+          },
+          "min": 1,
+          "max": 1,
+          "as": "dice"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "editDice",
+          "roll": {
+           "expr": "event.roll"
+          },
+          "operation": "double",
+          "where": {
+           "expr": "contains(results.dice, die.index)"
+          }
+         }
+        ],
         "texts": {
          "chatButton": "Manipulate Magic: double a die"
         },
-        "on": "damage",
-        "magicOnly": true,
-        "cost": {
-         "stress": 1
-        },
-        "damageDice": "double"
+        "condition": {
+         "expr": "(event.roll.magic)"
+        }
        }
       ]
      }

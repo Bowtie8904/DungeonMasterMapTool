@@ -250,6 +250,60 @@ export function selectionDialog(request: SelectionRequest): Promise<string[] | u
   });
 }
 
+export interface DiceSelectionRequest { title: string; prompt: string;
+  dice: readonly { index: number; sides: number; face: number; kept: boolean; source: string }[]; min: number; max: number }
+
+/**
+ * Themed dice picker (task I4b, `selectDice`), laid out like v1's roll-modification dialog: each die is a toggle button showing its
+ * size and face, a discarded die is marked, and picking a die beyond `max` drops the earlier pick when only one may be picked.
+ * Resolves the picked die indexes in ascending order, or undefined when cancelled.
+ */
+export function diceSelectionDialog(request: DiceSelectionRequest): Promise<number[] | undefined> {
+  const previous = document.activeElement;
+  const selected = new Set<number>();
+  const error = el('div', { class: 'error', role: 'alert' });
+  const cancel = el('button', { type: 'button' }, 'Cancel');
+  const go = el('button', { type: 'button', class: 'primary', disabled: true }, 'Apply');
+  const buttons = request.dice.map(die => {
+    const button = el('button', { type: 'button', class: `roll-die${die.kept ? '' : ' discarded'}`, ariaPressed: 'false',
+      ariaLabel: `${die.source}, die ${die.index + 1}: d${die.sides}, rolled ${die.face}${die.kept ? '' : ', discarded'}` },
+    el('span', { class: 'roll-die-name' }, `d${die.sides}`), el('strong', {}, String(die.face)));
+    button.dataset.index = String(die.index);
+    button.addEventListener('click', () => {
+      const had = selected.has(die.index);
+      if (request.max === 1) selected.clear();
+      if (had) selected.delete(die.index);
+      else if (selected.size < request.max) selected.add(die.index);
+      buttons.forEach(item => item.setAttribute('aria-pressed', String(selected.has(Number(item.dataset.index)))));
+      go.disabled = selected.size < Math.max(1, request.min);
+      error.textContent = '';
+    });
+    return button;
+  });
+  const dialog = modal(request.title, el('p', { class: 'muted' }, request.prompt), el('div', { class: 'dh-roll-options' },
+    el('div', { class: 'roll-dice' }, ...buttons)), error, el('div', { class: 'acts' }, cancel, go));
+  dialog.classList.add('dh-sorcerer-dialog', 'dh-option-rolldlg');
+  return new Promise(resolve => {
+    let picked: number[] | undefined;
+    cancel.addEventListener('click', () => dialog.close());
+    go.addEventListener('click', () => {
+      if (selected.size < request.min || selected.size > request.max) {
+        error.textContent = `Select ${countText(request.min, request.max)} ${request.max === 1 ? 'die' : 'dice'}.`;
+        return;
+      }
+      picked = [...selected].sort((a, b) => a - b);
+      dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+      resolve(picked);
+    }, { once: true });
+    dialog.showModal();
+    (buttons[0] ?? cancel).focus();
+  });
+}
+
 export interface AmountRequestView { title: string; prompt: string; min: number; max: number; submit?: string }
 
 /** Themed whole-number dialog with the v1 amount wording. Resolves the amount, or undefined when cancelled. */

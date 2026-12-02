@@ -4681,13 +4681,19 @@ public final class OnlineSessionServer {
     }
 
     private void editDamageDice(ObjectNode roll, JsonNode definition, JsonNode request, List<String> reportLines) {
+        editDamageDice(roll, definition, request, reportLines, config.maxDice(), diceRandom);
+    }
+
+    /** v1's damageDice roll trigger edit of the posted roll; static so the I4b host parity test runs this v1 path itself. */
+    static void editDamageDice(ObjectNode roll, JsonNode definition, JsonNode request, List<String> reportLines, int maxDice,
+                               java.util.Random diceRandom) {
         if (!roll.path("rolls").equals(request.path("expectedDice")))
             throw new IllegalArgumentException("The damage dice changed. Reopen this action from the updated roll.");
         JsonNode selection = request.path("dice");
         if (definition.path("rerollAnyDie").asBoolean() && selection.size() != 1)
             throw new IllegalArgumentException("Select exactly one die for the luck charm.");
         boolean reroll = "reroll".equals(definition.path("damageDice").asText());
-        if (!selection.isArray() || selection.isEmpty() || selection.size() > config.maxDice() || !reroll && selection.size() != 1)
+        if (!selection.isArray() || selection.isEmpty() || selection.size() > maxDice || !reroll && selection.size() != 1)
             throw new IllegalArgumentException(reroll ? "Select at least one damage die." : "Select exactly one damage die.");
         java.util.Set<Integer> selected = new java.util.HashSet<>();
         for (JsonNode index : selection) {
@@ -4703,7 +4709,7 @@ public final class OnlineSessionServer {
         List<Integer> order = new ArrayList<>();
         for (JsonNode index : selection) order.add(index.asInt());
         int delta = PostedRollEdits.editDice(roll, order, reroll ? "reroll" : "double", List.of(), definition.path("label").asText(),
-                anyDie, anyDie ? "die" : "damage die", config.maxDice(), diceRandom, reportLines,
+                anyDie, anyDie ? "die" : "damage die", maxDice, diceRandom, reportLines,
                 detail -> anyDie || !detail.path("label").asText().startsWith("Combo Strike"));
         delta = PostedRollEdits.doubleIntoDoublingEntry(roll, delta);
         int previousTotal = roll.path("total").asInt();

@@ -5,7 +5,7 @@ import { noticeDialog } from '../dialogs';
 import { el } from '../login';
 import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type RollRequest } from './runtime';
 import type { CostPart, V2Commit } from './surfaces';
-import { amountDialog, reportView, selectionDialog } from './widgets';
+import { amountDialog, diceSelectionDialog, reportView, selectionDialog } from './widgets';
 
 export const ROLL_REQUEST_UNAVAILABLE = 'Rolls requested by automation v2 rules are not available yet. Nothing was applied.';
 export const COMMIT_UNAVAILABLE = 'Applying automation v2 results is not available yet. Nothing was applied or spent.';
@@ -76,6 +76,7 @@ export function dialogInteractions(options: DialogInteractionOptions): Interacti
       request.min, request.max),
     selectEntities: request => select(request.prompt, request.candidates.map(item => ({ id: item.id, label: item.name, detail: item.kind })),
       request.min, request.max),
+    selectDice: async request => await diceSelectionDialog({ title: options.title, ...request }) ?? CANCELLED,
     requestAmount: async request => await amountDialog({ title: options.title, ...request }) ?? CANCELLED,
     requestRoll: async (request, nested) => {
       if (!options.performRoll) {

@@ -153,7 +153,7 @@ describe('conformance fixtures cover every validator diagnostic', () => {
 
   it('finds the validator calls it guards', () => {
     expect(rejects.length).toBeGreaterThan(100);
-    expect(boundsMessages).toHaveLength(4);
+    expect(boundsMessages).toHaveLength(5);
     expect(textMessages.length).toBeGreaterThanOrEqual(4);
     expect(expressionMessages.length).toBeGreaterThan(30);
     expect(literalFragments('`${a} expects ${b ? c : `${d}-${e}`} arguments`')).toEqual([['', ' expects ', ' arguments']]);

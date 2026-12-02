@@ -1220,8 +1220,13 @@ final class AutomationBatch {
                 }
             }
             case "editDice" -> {
-                closed(op, Set.of("type", "source", "from", "operation", "dice", "values"), Set.of("type", "source", "from", "operation", "dice"));
+                closed(op, Set.of("type", "source", "from", "operation", "dice", "values", "anyPool"), Set.of("type", "source", "from", "operation", "dice"));
                 if (!"event-roll".equals(op.path("from").asText())) reject(400, "Only the roll that triggered the rule can be edited in chat.", actorId);
+                // Task I4b: an edit whose step allows any die (anyPool, v1's luck charm) may change Combo Strike and subtracted dice too;
+                // the authorizing step matched it, so the rule declares it.
+                if (op.has("anyPool") && !op.path("anyPool").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
+                    reject(400, "anyPool must be true when present.", actorId);
+                boolean anyPool = op.path("anyPool").asBoolean(false);
                 String edit = oneOf(op.path("operation"), "dice edit", Set.of("reroll", "double", "set"), actorId);
                 if (!op.path("dice").isArray() || op.path("dice").isEmpty() || op.path("dice").size() > posted.maxDice())
                     reject(400, "Select dice of the roll in chat.", actorId);
@@ -1237,8 +1242,8 @@ final class AutomationBatch {
                 } else if (op.has("values")) reject(400, "Only set takes die values.", actorId);
                 if (edit.equals("double") && dice.size() != 1) reject(400, "Double exactly one die of the roll in chat.", actorId);
                 int previous = roll.path("total").asInt();
-                int delta = PostedRollEdits.editDice(roll, dice, edit, values, label, false, "die", posted.maxDice(), posted.random(),
-                        reports, detail -> !detail.path("label").asText().startsWith("Combo Strike"));
+                int delta = PostedRollEdits.editDice(roll, dice, edit, values, label, anyPool, "die", posted.maxDice(), posted.random(),
+                        reports, detail -> anyPool || !detail.path("label").asText().startsWith("Combo Strike"));
                 // A damage roll doubled by a feature records the doubling as its own entry; the edit is doubled into it, as in v1.
                 delta = PostedRollEdits.doubleIntoDoublingEntry(roll, delta);
                 roll.put("total", Math.addExact(previous, delta));
@@ -1433,7 +1438,9 @@ final class AutomationBatch {
                 case "dualityDice" -> step.path("operation").equals(op.path("operation"))
                         && (!step.has("die") || step.path("die").equals(op.path("die"))) && literal(step.path("value"), op.path("value"));
                 case "rollOutcome" -> step.path("outcome").equals(op.path("outcome"));
-                case "editDice" -> step.path("operation").equals(op.path("operation")) && (!"set".equals(op.path("operation").asText())
+                case "editDice" -> step.path("operation").equals(op.path("operation"))
+                        && step.path("anyPool").asBoolean(false) == op.path("anyPool").asBoolean(false)
+                        && (!"set".equals(op.path("operation").asText())
                         || !step.path("value").isNumber() || java.util.stream.StreamSupport.stream(op.path("values").spliterator(), false)
                             .allMatch(value -> value.isNumber() && value.asDouble() == step.path("value").asDouble()));
                 case "rollModifier" -> literal(step.path("value"), op.path("value"))
@@ -1530,9 +1537,11 @@ final class AutomationBatch {
         }
         for (JsonNode die : roll.path("dice")) {
             // option (task G2e): the option: roll tag of the roll option whose contribution rolled the die.
-            closed(die, Set.of("face", "sides", "kept", "source", "pool", "option"),
+            // resource (task I4b): the pool whose dice the die's contribution rolled.
+            closed(die, Set.of("face", "sides", "kept", "source", "pool", "option", "resource"),
                     Set.of("face", "sides", "kept", "source", "pool"));
             if (die.has("option")) text(die.path("option"), "die option", 0, 600);
+            if (die.has("resource")) text(die.path("resource"), "die resource", 0, 128);
             double face = finiteNumber(die.path("face"), "die face", actorId);
             if (Math.abs(face) > 1_000_000) reject(400, "Die faces must be within +/-1000000.", actorId);
             boundedInt(die.path("sides"), "die sides", 1, 1000000, actorId);

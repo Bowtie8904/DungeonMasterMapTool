@@ -3230,7 +3230,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     const v2Blocker = v2Panel?.blocker(selected().flatMap(selection => selection.option.exclusive ?? []));
     if (v2Blocker) return v2Blocker;
     if (weapon && damagePool(c, weapon, v2Pools())?.dropLowest && !supportsKeptDice?.()) return 'This host does not support kept damage dice. Update the host to use this weapon feature.';
-    if (selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow) && !supportsDruidAutomation?.()) return 'Update the host to use damage-die rerolls.';
+    if ((selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow) || v2Outgoing().some(s => s.rerollBelow))
+        && !supportsDruidAutomation?.()) return 'Update the host to use damage-die rerolls.';
     if ((selected().some(s => s.option.matchingDice) || v2Outgoing().some(s => s.matchingDice)) && !supportsSeraphAutomation?.()) return 'Update the host to use Sacred Resonance.';
     if (weapon && (damagePool(c, weapon, v2Pools())?.maximumOnes || combos() > 0) && !supportsBrawlerRolls?.()) return 'Update the host to roll Combo Strike or Exacting damage.';
     if (weapon && weaponDamageRules(c, weapon, v2Pools()) && !supportsWeaponAutomation?.()) return `Update the host to roll ${weaponDamageRules(c, weapon, v2Pools())!.label} damage.`;
@@ -3527,13 +3528,15 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         ...(magicDamage() || damageOptionTags().length ? { source: ['damage', ...(magicDamage() || weapon.damageType === 'magic' ? ['magicdamage'] : []), ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(weapon.profile ? [`weaponProfile:${weapon.profile}`] : []), ...(weapon.dieOverride ? [`damageDie:${weapon.dieOverride}`] : []),
           // Task H1: the tags of the selected v2 options whose source reads them (the weapon damage roll's tags are otherwise v1's).
           ...damageOptionTags()].join(',') } : {}),
-        ...(combos() > 0 || selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow || s.option.matchingDice) || v2Outgoing().some(s => s.matchingDice) || damagePool(c, weapon, pools)?.maximumOnes || weaponRules ? { damageRules: {
+        ...(combos() > 0 || selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow || s.option.matchingDice) || v2Outgoing().some(s => s.matchingDice) || staged?.rerollBelow !== undefined || damagePool(c, weapon, pools)?.maximumOnes || weaponRules ? { damageRules: {
           ...(selected().some(s => s.option.matchingDice) || v2Outgoing().some(s => s.matchingDice) ? { matchingDice: true } : {}),
           ...(combos() > 0 ? { comboDie: comboDie(c) } : {}),
           ...(damagePool(c, weapon, pools)?.maximumOnes ? { maximumOnes: true } : {}),
           ...(weaponRules ? { weaponRules: { ...weaponRules, rollSource: ruleSource } } : {}),
-          ...(selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow) ? { rerollBelow: Math.max(
-            ...selected().map(s => s.option.rerollBelowProficiency ? derivedStats(c).proficiency : s.option.rerollBelow ?? 0)) } : {}),
+          // v1 sends the largest selected value; v2 options add theirs, evaluated when they were staged (task I4b).
+          ...(selected().some(s => s.option.rerollBelowProficiency || s.option.rerollBelow) || staged?.rerollBelow !== undefined ? { rerollBelow: Math.max(
+            ...selected().map(s => s.option.rerollBelowProficiency ? derivedStats(c).proficiency : s.option.rerollBelow ?? 0),
+            ...staged?.rerollBelow !== undefined ? [staged.rerollBelow] : []) } : {}),
         } } : {}),
         ...damageParts(b),
         ...(halfProficiency ? { weaponDamage: {

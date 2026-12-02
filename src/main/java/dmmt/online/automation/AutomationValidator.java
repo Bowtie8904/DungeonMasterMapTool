@@ -1155,12 +1155,13 @@ final class AutomationValidator {
                     if (present(step, "matchingDice") && !step.get("matchingDice").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE))
                         throw reject(at + "/matchingDice", "value", "matchingDice must be true when present");
                     if (present(step, "linkedDamage")) value(step.get("linkedDamage"), at + "/linkedDamage", context, NUMBER);
+                    if (present(step, "rerollBelow")) value(step.get("rerollBelow"), at + "/rerollBelow", context, NUMBER);
                     if (present(step, "critical") && (!step.get("critical").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE)
                             || !present(step, "proficiency")))
                         throw reject(at + "/critical", "value", "critical must be true and requires proficiency");
                     boolean any = false;
                     for (String field : List.of("proficiency", "damageDie", "multiplier", "magic", "maximizeDie", "combo", "matchingDice", "linkedDamage",
-                            "minimumProficiency")) any |= present(step, field);
+                            "minimumProficiency", "rerollBelow")) any |= present(step, field);
                     if (!any) throw reject(at, "value", "outgoingDamage requires at least one setting");
                 }
                 case "experienceRefund" -> {
@@ -1253,6 +1254,16 @@ final class AutomationValidator {
                 case "rollModifier" -> {
                     if (present(step, "value")) value(step.get("value"), at + "/value", context, NUMBER);
                     if (Js.truthy(step.get("dice"))) dice(step.get("dice"), at + "/dice", context);
+                    // Task I4b: dice of a pool are marked on the roll the rule's options build, so only before a roll and only with dice.
+                    if (present(step, "diceResource") && (context.trigger() == null || !"roll".equals(type(context.trigger()))
+                            || !"before".equals(text(context.trigger(), "phase")) || !Js.truthy(step.get("dice"))))
+                        throw reject(at + "/diceResource", "context", "diceResource marks the dice a before-roll rule adds to the roll");
+                }
+                case "selectDice" -> {
+                    // Task I4b: a dice picker over the dice of a roll, binding the chosen die indexes.
+                    value(step.get("roll"), at + "/roll", context, ROLL);
+                    if (present(step, "where")) value(step.get("where"), at + "/where", context.with("die", Expressions.rollDie()), BOOLEAN);
+                    output = new ArrayType(NUMBER, bounds(step, at, context, 1000.0, "Dice maximum must be at least the minimum"));
                 }
                 case "editDice" -> {
                     value(step.get("roll"), at + "/roll", context, ROLL);

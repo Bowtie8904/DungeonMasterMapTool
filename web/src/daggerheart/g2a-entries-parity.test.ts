@@ -100,7 +100,8 @@ describe('G2a field conversion', () => {
     expect(rejection(trigger({ containsDie: 0 }))).toBe('/rollTriggers/0/containsDie: containsDie must be a whole number from 1 to 1000');
     // G2c converts hostRollAction (beside reroll duality only) and halfProficiencyDamage.
     expect(rejection(trigger({ reroll: 'hope', hostRollAction: true }))).toMatch(/^\/rollTriggers\/0\/hostRollAction: v1 rerolls a posted roll on the host only/);
-    expect(rejection(trigger({ damageDice: 'reroll', damageDiceBelow: 3 }))).toMatch(/^\/rollTriggers\/0\/damageDice: Unsupported v1 field/);
+    // I4b converts damageDice and damageDiceBelow (selectDice + editDice).
+    expect(rejection(trigger({ damageDice: 'reroll', damageDiceBelow: 3 }))).toBe('converted');
   });
 });
 
