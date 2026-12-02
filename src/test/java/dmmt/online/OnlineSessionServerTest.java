@@ -1951,6 +1951,86 @@ class OnlineSessionServerTest {
         assertEquals(1, saved.path("usage").path("card:Night Terror").path("used").asInt());
     }
 
+    /**
+     * Task I5: the live (v2) Mass Disguise. v1's special card path refuses it; its batch marks the Stress and starts the countdown
+     * in one transaction, saved with the campaign as v1's special card journal saved it, and Night Terror's batch clears the Fear.
+     */
+    @Test
+    void v2MassDisguiseAndNightTerrorCommitTheCountdownAndFearThroughTheBatch() throws Exception {
+        compendiumDir = catalogs;
+        var actor = Campaign.Actor.builder().id("special-v2").name("Ana").ownerId(playerId()).build();
+        campaign.getActors().add(actor);
+        ObjectNode sheet = witchHostSheet();
+        var cards = sheet.putArray("loadout");
+        for (JsonNode card : MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile()).path("entries"))
+            if (List.of("Mass Disguise", "Night Terror").contains(card.path("name").asText()))
+                cards.add(((ObjectNode) card.deepCopy()).put("instanceId", "Mass Disguise".equals(card.path("name").asText()) ? "c1" : "c2"));
+        store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
+        campaign.setFear(3);
+        store.save(campaign);
+        String cookie = cookie();
+        ObjectNode legacy = MAPPER.createObjectNode().put("actorId", actor.getId()).put("key", "card:Mass Disguise").put("actionId", "use");
+        var refused = featureHttp(cookie, legacy);
+        assertEquals(400, refused.statusCode());
+        assertTrue(refused.body().contains("automation v2"), refused.body());
+
+        int stress = sheet.path("stress").path("on").asInt();
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actor.getId()).put("rule", "action-use");
+        request.putObject("source").put("key", "c1").put("name", "Mass Disguise");
+        request.putObject("sources").putObject("c1").putNull("expected").put("kind", "card").put("name", "Mass Disguise");
+        var operations = request.putArray("operations");
+        operations.addObject().put("type", "spend").put("amount", 1).put("before", stress).put("after", stress + 1)
+                .putObject("resource").putObject("resource").put("actor", actor.getId()).put("track", "stress");
+        operations.addObject().put("type", "startCountdown").put("source", "c1").put("name", "Mass Disguise — Ana").put("start", 8);
+        request.putArray("reports").addObject().put("title", "Mass Disguise").putArray("lines").add("spent 1 Stress");
+        var committed = automationBatchHttp(cookie, request);
+        assertEquals(200, committed.statusCode(), committed.body());
+        assertEquals("Mass Disguise — Ana", campaign.getCountdowns().getLast().name());
+        assertEquals(8, campaign.getCountdowns().getLast().value());
+        Campaign reloaded = new CampaignStore(temp.resolve("campaigns")).load(campaign.getId());
+        assertEquals(campaign.getCountdowns(), reloaded.getCountdowns());
+        assertEquals(3, reloaded.getFear());
+        assertEquals(stress + 1, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("stress").path("on").asInt());
+
+        // Night Terror: the dialog read 3 Fear, then another roll gave the GM 2 more before the player submitted. The one request
+        // steals 2 from the live pool, pays the use and has the host post one roll that reads the Fear it left.
+        ObjectNode terror = MAPPER.createObjectNode().put("version", 1).put("actorId", actor.getId()).put("rule", "action-use");
+        terror.putObject("source").put("key", "c2").put("name", "Night Terror");
+        terror.putObject("sources").putObject("c2").putNull("expected").put("kind", "card").put("name", "Night Terror");
+        var terrorOps = terror.putArray("operations");
+        terrorOps.addObject().put("type", "use").put("source", "c2").put("counter", "source").put("used", 1).put("max", 1).put("per", "longRest");
+        terrorOps.addObject().put("type", "changeFear").put("operation", "clear").put("requested", 2).put("before", 3).put("after", 1);
+        terrorOps.addObject().put("type", "hostRoll").put("source", "c2").put("label", "Night Terror damage").put("count", 2).put("sides", 6)
+                .put("damage", "physical")
+                .put("consequence", "Stole and discarded 2 GM Fear (remaining: {fear}). Damage to each Horrified target: {result}.");
+        terror.putArray("reports");
+        campaign.setFear(5);
+        long rollsBefore = dmMessages.stream().filter(message -> "roll".equals(message.path("type").asText())).count();
+        committed = automationBatchHttp(cookie, terror);
+        assertEquals(200, committed.statusCode(), committed.body());
+        assertEquals(3, campaign.getFear());
+        assertEquals(3, new CampaignStore(temp.resolve("campaigns")).load(campaign.getId()).getFear());
+        List<JsonNode> rolls = dmMessages.stream().filter(message -> "roll".equals(message.path("type").asText())).skip(rollsBefore).toList();
+        assertEquals(1, rolls.size());
+        JsonNode posted = rolls.getFirst();
+        assertEquals(2, posted.path("rolls").size());
+        assertEquals("damage", posted.path("source").asText());
+        assertEquals("Night Terror damage", posted.path("label").asText());
+        assertEquals("Stole and discarded 2 GM Fear (remaining: 3). Damage to each Horrified target: " + posted.path("total").asInt() + ".",
+                posted.path("featureRoll").path("consequence").asText());
+        assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()))
+                .path("automationState").path("sources").path("c2").path("counters").path("source").path("used").asInt());
+        // With the pool now below what is asked, the request is refused and nothing is posted or paid.
+        campaign.setFear(1);
+        terrorOps.remove(0);
+        ((ObjectNode) terror.path("sources").path("c2")).set("expected", MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()))
+                .path("automationState").path("sources").path("c2").deepCopy());
+        var refused2 = automationBatchHttp(cookie, terror);
+        assertEquals(409, refused2.statusCode(), refused2.body());
+        assertEquals(rollsBefore + 1, dmMessages.stream().filter(message -> "roll".equals(message.path("type").asText())).count());
+        assertEquals(1, campaign.getFear());
+    }
+
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @TempDir
@@ -2025,6 +2105,8 @@ class OnlineSessionServerTest {
             "sanguineFeastChoicesShareOnePaymentAndRefundOnlyTheirCasterOnce",
             "shadowedGritRejectsReactionsButAllowsFearActionRolls",
             "shareTheBurdenTransfersStressAndHopeAtomicallyToOnlyOneClaimant",
+            // Task I5: Mass Disguise and Night Terror are v2 in the live catalog; this keeps testing v1's special card path.
+            "specialCardsCommitPermanentChoicesCountdownAndLiveFearWithRestLimit",
             "stealthExpertiseRejectsOwnAndAllyAttacksButAcceptsNonAttackFearActions",
             "thoughtDelverPublishesSpellcastFollowUpOnlyAfterHopePayment",
             "thriveInChaosRequiresDamagePaysStressAndPostsOneFeatureReport",

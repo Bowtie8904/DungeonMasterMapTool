@@ -11585,6 +11585,25 @@
      ]
     }
    },
+   "mass-disguise": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Mass Disguise",
+       "texts": {
+        "button": "Mass Disguise",
+        "chatButton": "Mass Disguise",
+        "roll": "Mass Disguise"
+       },
+       "specialAction": "massDisguise",
+       "cost": {
+        "stress": 1
+       }
+      }
+     ]
+    }
+   },
    "mass-enrapture": {
     "/automation": {
      "actions": [
@@ -11856,6 +11875,26 @@
         "trait": "Instinct",
         "difficulty": 12
        }
+      }
+     ]
+    }
+   },
+   "night-terror": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Night Terror",
+       "texts": {
+        "button": "Night Terror",
+        "chatButton": "Night Terror",
+        "roll": "Night Terror"
+       },
+       "specialAction": "nightTerror"
       }
      ]
     }

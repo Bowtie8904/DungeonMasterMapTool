@@ -122,10 +122,16 @@ final class SpecialCardActions {
                 throw new IllegalArgumentException("Remove Vitality in sheet edit mode on the latest sheet.");
             for (String stat : List.of("hp", "stress")) {
                 int adjustment = oldEffect.path("manualChanges").path(stat).asInt();
+                int totalChange = oldEffect.path("vitalityTotalChanges").path(stat).asInt();
+                // Task I5: a converted Vitality effect (v2, until "permanent") records its slots as permanentGrants.
+                for (JsonNode grant : oldEffect.path("permanentGrants"))
+                    if (stat.equals(grant.path("stat").asText())) {
+                        adjustment += grant.path("slots").asInt();
+                        totalChange += grant.path("total").asInt();
+                    }
                 if (adjustment == 0) continue;
                 int slots = Math.max(0, previous.path(stat).path("slots").asInt() - adjustment);
-                int total = Math.max(slots, previous.path(stat).path("total").asInt()
-                        - oldEffect.path("vitalityTotalChanges").path(stat).asInt());
+                int total = Math.max(slots, previous.path(stat).path("total").asInt() - totalChange);
                 if (sheet.path(stat).path("slots").asInt() != slots || sheet.path(stat).path("total").asInt() != total)
                     throw new IllegalArgumentException("Vitality removal must reverse its granted slots. Refresh and retry.");
                 if (sheet.path(stat) instanceof ObjectNode track)

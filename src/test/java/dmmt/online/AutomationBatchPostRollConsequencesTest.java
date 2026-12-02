@@ -89,10 +89,11 @@ class AutomationBatchPostRollConsequencesTest {
     }
 
     @Test
-    void aStaleItemFearOrPaymentRejectsTheWholeBatch() {
+    void aStaleItemOrPaymentRejectsTheWholeBatch() {
+        // Task I5: a Fear gain applies to the campaign's live pool (v1's host gave Fear to the pool as it was), so changed Fear no
+        // longer rejects the batch (AutomationBatchEffectToggleAndFearTest covers it).
         for (String[] operations : new String[][] {
                 {MODIFIER, SPEND, item(5), FEAR}, // the item quantity changed
-                {MODIFIER, SPEND, item(3), FEAR.replace("\"before\":4", "\"before\":3")}, // Fear changed
                 {MODIFIER, SPEND.replace("\"before\":3", "\"before\":4"), item(3), FEAR}}) { // Hope changed
             Map<String, ObjectNode> sheets = new LinkedHashMap<>(Map.of("hero", sheet()));
             ObjectNode failed = request(roll(), operations);

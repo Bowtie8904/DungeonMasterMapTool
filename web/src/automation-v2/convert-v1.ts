@@ -1046,6 +1046,10 @@ class SourceConverter {
     // Task H1: v1's host writes the pool of a Deathrun in progress onto the stored effect; a source never authors it.
     if (isObject(value)) for (const field of ['deathrunRoll', 'deathrunRemaining']) if (value[field] !== undefined)
       reject(pointer(path, field), 'v1-unsupported', `${field} is the pool of a run in progress that v1's host writes on a stored effect; a converted run keeps its dice in its chat rolls, so remove it`);
+    // Task I5: only Vitality's card action writes these on the stored effect (convertV1VitalityEffect converts it); v1's host refuses a
+    // save that adds the effect ("Use Vitality's card action"), so an effect a source applies never carries them.
+    if (isObject(value)) for (const field of ['vitality', 'vitalityTotalChanges']) if (value[field] !== undefined)
+      reject(pointer(path, field), 'v1-unsupported', `${field} is written by the host on the effect Vitality's card action creates; v1 refuses a sheet that adds one, so remove it`);
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
       'blocksMovement', 'surgeResource', 'group', 'deathrun', ...LIFECYCLE_FIELDS]);
@@ -1537,7 +1541,9 @@ class SourceConverter {
       // Task G3b2: chat benefits and their invitation fields.
       'chatBenefits', 'allowSourceOwner', 'chatBenefitLimit', 'excludeSourceActor',
       // Task I2: the Warlock's Patron Dice and Favor spending.
-      'patronDice', 'spendFavor']
+      'patronDice', 'spendFavor',
+      // Task I5: the special card actions v1's host resolves by kind.
+      'specialAction']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -1576,6 +1582,7 @@ class SourceConverter {
         reject(`${path}/${ignored}`, 'v1-ambiguous', `v1 handles ${ignored} on its own path around the ${value.resourceRoll !== undefined ? 'resourceRoll' : 'hopeDice'} dialog (before it, or not at all), which v2 cannot reproduce in one rule; remove it`);
     }
     const input = object(value, path, [...COMMON, ...extra]);
+    const special = kind === 'action' && input.specialAction !== undefined ? this.specialAction(input, path) : undefined;
     const modeAction = kind === 'action' ? this.modeAction(input, path) : undefined;
     if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges', 'magicOnly'])
       if (input[key] !== undefined)
@@ -1908,6 +1915,8 @@ class SourceConverter {
     const costs = new Map<string, NumberValue>();
     if (input.cost !== undefined) for (const [key, value] of Object.entries(object(input.cost, `${path}/cost`)))
       costs.set(key, this.amount(value, pointer(`${path}/cost`, key), false, selectedAmount));
+    // v1's host marks one Stress for Mass Disguise whether or not the action declares that cost (task I5).
+    if (special?.kind === 'massDisguise') costs.set('stress', 1);
     // v1 scales only the base cost by an option's quantity; a matched condition cost replaces it unscaled, and the roll
     // row keeps previewing the unscaled, unconditioned base cost (spend.preview).
     // v1 pays the chosen amount of the roll's resource in place of any cost it declares for that resource.
@@ -2019,7 +2028,9 @@ class SourceConverter {
         { type: 'setState', state: 'banishDifficulty', value: formula('maxOf(results.banishFaces, 0)') },
         { type: 'report', text: 'Banish difficulty: {amount}.', values: { amount: formula('maxOf(results.banishFaces, 0)') } });
     }
-    let actionSteps = input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`, selectedAmount);
+    let actionSteps = special ? special.steps : input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`, selectedAmount);
+    // Night Terror's damage roll card carries its lines; only the branch without Fear stolen reports (task I5).
+    if (special?.kind === 'nightTerror') rule.presentation = { ...rule.presentation, explicitReport: true };
     if (effectOption) actionSteps = [...actionSteps, effectOption.step];
     // v1's sheet runs endEffect after the steps (every effect of the name that is not DM-managed ends); its host removes it before
     // the steps (a roll trigger's too, `triggerInputs`), which is the order of a host-run action.
@@ -2704,6 +2715,56 @@ class SourceConverter {
    * v1 reads only a host-owned action without an action roll (the sheet runs any other action without it), and the host's other
    * rolls and lines of the action would share its card in an order v2 cannot reproduce.
    */
+  /**
+   * v1 `specialAction` (task I5), a card action v1's host resolves by kind (`SpecialCardActions.apply`): it pays the source's uses
+   * (never the action's own `uses` or its declared `cost`) and applies the kind. Returns the steps that replace the action's steps.
+   *
+   * - `massDisguise`: v1 marks one Stress (the declared cost is only the button's preview, so it must be absent or one Stress) and
+   *   starts the countdown "Mass Disguise — <character>" at 8: a Stress spend, `startCountdown` and v1's guidance line.
+   * - `nightTerror`: v1 asks how much GM Fear is stolen (0 to the GM's pool), discards it and rolls that many d6 as the damage to
+   *   each Horrified target, posted by the host with the commit (`requestChatRoll.host`, one request as v1's; the host refuses
+   *   more Fear than its live pool holds, so a refusal posts nothing) as a damage roll card that carries v1's lines (the remaining
+   *   Fear is the host's, `{fear}`); with no Fear stolen it posts v1's two lines as
+   *   the action's report. The roll card is the record (`presentation.explicitReport`, no report steps on that branch).
+   * - `vitality` stays v1: it moves the card to the vault for good, which needs card vaulting (task J4, `handler:card-vaulting`).
+   */
+  private specialAction(input: LegacyObject, path: string): { kind: 'massDisguise' | 'nightTerror'; steps: Step[] } {
+    const at = `${path}/specialAction`;
+    const kind = oneOf(input.specialAction, ['vitality', 'massDisguise', 'nightTerror'], at);
+    if (kind === 'vitality')
+      reject(at, 'v1-card-vault', 'Vitality places its card in the vault permanently; that needs the card-vaulting step of task J4 (handler:card-vaulting)');
+    const allowed = ['id', 'label', 'description', 'texts', 'cost', 'specialAction', 'requiresResource', 'resourceEmpty', 'requiresEffect',
+      'excludesEffect', 'requiresFeature', 'excludesFeature', 'minimumHope', 'requiresZeroHope', 'loadoutDomain'];
+    const ignored = Object.keys(input).find(key => !allowed.includes(key));
+    if (ignored !== undefined)
+      reject(pointer(path, ignored), 'v1-ambiguous', `v1's host resolves a special card action by its kind and ignores ${ignored}; remove it`);
+    if (kind === 'massDisguise') {
+      const cost = input.cost === undefined ? undefined : object(input.cost, `${path}/cost`);
+      if (cost && (Object.keys(cost).length !== 1 || cost.stress !== 1))
+        reject(`${path}/cost`, 'v1-ambiguous', "v1's host marks exactly one Stress for Mass Disguise whatever the cost says; declare a cost of one Stress or none");
+      return { kind, steps: [
+        { type: 'startCountdown', name: 'Mass Disguise — {actor}', values: { actor: formula('actor.name') }, start: 8 },
+        { type: 'report', text: 'The GM ticks it down as a consequence; the disguises drop when it triggers.' },
+      ] };
+    }
+    if (input.cost !== undefined)
+      reject(`${path}/cost`, 'v1-ambiguous', "v1's host never pays a cost for Night Terror; remove it");
+    const damage = 'Damage to each Horrified target:';
+    return { kind, steps: [
+      { type: 'requestAmount', prompt: 'Fear stolen (number of Horrified targets)', min: 0, max: formula('gm.fear'), maxLimit: 1000,
+        as: 'stolen', submit: 'Steal Fear and roll' },
+      { type: 'changeFear', operation: 'clear', amount: formula('results.stolen') },
+      { type: 'branch', condition: formula('results.stolen > 0'),
+        // v1's host checks the stolen Fear against the live pool, discards it and rolls in one request: the host posts the roll
+        // with the commit (`host`), and the card reads the Fear the commit left (`{fear}`).
+        then: [{ type: 'requestChatRoll', label: 'Night Terror damage', count: formula('results.stolen'), sides: 6, damage: 'physical',
+          host: true, consequence: `Stole and discarded {stolen} GM Fear (remaining: {fear}). ${damage} {result}.`,
+          values: { stolen: formula('results.stolen') } }],
+        else: [{ type: 'report', text: 'Stole and discarded 0 GM Fear (remaining: {remaining}).', values: { remaining: formula('gm.fear') } },
+          { type: 'report', text: `${damage} 0 (no Fear stolen).` }] },
+    ] };
+  }
+
   private layerRoll(input: LegacyObject, path: string, hostAction: boolean, rule: Rule): void {
     const at = `${path}/layerRoll`;
     const pool = this.customResource(input.layerRoll, at);
@@ -3306,6 +3367,67 @@ export function convertV1DmEffect(value: unknown, path = '/effect'): DmEffectIns
     effect.while = current === undefined ? formula(uses)
       : formula(`(${typeof current === 'object' ? current.expr : String(current)}) && ${uses}`);
     return { ...effect, id: instanceId, until: duration, dmManaged: true };
+  } catch (error) {
+    if (!(error instanceof CatalogValidationError)) throw error;
+    throw new CatalogValidationError(error.diagnostics, value);
+  }
+}
+
+/** A permanent slot grant's reversal record on a permanent effect instance (task I5, `grant.record`). */
+export interface PermanentGrant { stat: 'hp' | 'stress'; slots: number; total: number }
+
+/** A stored v2 permanent effect instance (task I5): the effect without `duration`, plus `id`, `until` and its grant records. */
+export type PermanentEffectInstance = Omit<Effect, 'duration'> & { id: string; until: 'permanent'; source?: string;
+  permanentGrants: PermanentGrant[];
+  /**
+   * The v1 Vitality marker, kept on a converted Vitality effect: the sheet's `vitalityBenefits` stays, and every `migrateVitality`
+   * (browser load and render, host save) recognizes the effect by it and does not create a second one.
+   */
+  vitality?: true };
+
+/**
+ * Task I5: converts the stored v1 Vitality effect (`vitality: true`, written by v1's host card action or `migrateVitality`) to the
+ * v2 permanent effect instance a recorded permanent grant leaves. The effect's own fields convert as any effect's (its +2
+ * threshold modifier becomes a passive `modify`); `manualChanges` (the HP/Stress slots v1 already added to the tracks) and
+ * `vitalityTotalChanges` (how much the tracks' totals rose) become its `permanentGrants`, and `until: "permanent"` makes it
+ * removable only in sheet edit mode, which reverses them exactly as v1's `removeVitality` does (permanent-effect.ts).
+ */
+export function convertV1VitalityEffect(value: unknown, path = '/effect'): PermanentEffectInstance {
+  try {
+    const input = object(value, path, ['id', 'name', 'kind', 'until', 'source', 'text', 'modifiers', 'vitality', 'manualChanges',
+      'vitalityTotalChanges']);
+    if (input.vitality !== true) reject(`${path}/vitality`, 'v1-shape', 'Expected the Vitality effect instance (vitality: true)');
+    if (input.until !== undefined && input.until !== 'manual')
+      reject(`${path}/until`, 'v1-ambiguous', 'v1 keeps the Vitality effect until it is removed in edit mode; its until must be manual');
+    const instanceId = identifier(input.id, `${path}/id`);
+    const changes = input.manualChanges === undefined ? {} : object(input.manualChanges, `${path}/manualChanges`, ['hp', 'stress']);
+    const totals = input.vitalityTotalChanges === undefined ? {}
+      : object(input.vitalityTotalChanges, `${path}/vitalityTotalChanges`, ['hp', 'stress']);
+    const whole = (field: string, entry: unknown, min: number): number => {
+      const amount = numeric(entry, `${path}/${field}`);
+      if (!Number.isInteger(amount) || amount < min || amount > 100)
+        reject(`${path}/${field}`, 'v1-bounds', `${field} must be a whole number from ${min} to 100`);
+      return amount;
+    };
+    const permanentGrants: PermanentGrant[] = [];
+    for (const stat of ['hp', 'stress'] as const) {
+      if (changes[stat] === undefined) {
+        if (totals[stat] !== undefined)
+          reject(`${path}/vitalityTotalChanges/${stat}`, 'v1-ambiguous', `v1 lowers the ${stat} total only with the slots it granted; remove it`);
+        continue;
+      }
+      const slots = whole(`manualChanges/${stat}`, changes[stat], 1);
+      const total = totals[stat] === undefined ? 0 : whole(`vitalityTotalChanges/${stat}`, totals[stat], 0);
+      if (total > slots) reject(`${path}/vitalityTotalChanges/${stat}`, 'v1-bounds', `The ${stat} total rose by more than the slots granted`);
+      permanentGrants.push({ stat, slots, total });
+    }
+    const definition = { name: input.name, kind: input.kind, ...input.text !== undefined && { text: input.text },
+      ...input.modifiers !== undefined && { modifiers: input.modifiers } };
+    const { duration: _manual, ...effect } = convertV1Effect(definition, false, path);
+    // The marker stays so that v1's `migrateVitality` (which re-creates a Vitality effect for a sheet with `vitalityBenefits` and
+    // none marked) and the host's Vitality save checks keep recognizing it.
+    return { ...effect, stacking: 'stack', id: instanceId, until: 'permanent',
+      ...typeof input.source === 'string' && { source: input.source }, permanentGrants, vitality: true };
   } catch (error) {
     if (!(error instanceof CatalogValidationError)) throw error;
     throw new CatalogValidationError(error.diagnostics, value);

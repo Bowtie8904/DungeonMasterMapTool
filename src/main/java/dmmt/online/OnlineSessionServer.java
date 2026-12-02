@@ -2801,11 +2801,29 @@ public final class OnlineSessionServer {
                 copy.put("id", nextChatId()).put("type", "roll").put("ts", System.currentTimeMillis());
                 reposted.add(copy);
             }
+            // Task I5: chat rolls the host rolls itself (requestChatRoll {host: true}) are posted with the batch, in its transaction, so a
+            // rejected batch posts no roll; their card line reads the Fear the batch left ({fear}) and the total ({result}). Like
+            // reposted rolls they are session rolls that after-roll rules can name.
+            for (AutomationBatch.HostRoll hostRoll : batch.hostRolls())
+                reposted.add(hostRollMessage(sourceActor, acting, hostRoll, defaultSource, batch.fear()));
             List<ObjectNode> persisted = new ArrayList<>(messages);
             persisted.addAll(reposted);
             // A claim's report message, with the claim recorded, is saved in the same transaction as the sheets (G3b2).
             ObjectNode replacement = batch.postedRoll() != null ? batch.postedRoll() : claim == null ? null : claim.message();
-            if (batch.fearChanged()) {
+            if (!batch.countdowns().isEmpty()) {
+                // Task I5: countdowns the batch starts join the session's in the same transaction (v1 Mass Disguise's journal).
+                List<Campaign.Countdown> countdowns = new ArrayList<>(c.getCountdowns());
+                for (AutomationBatch.NewCountdown started : batch.countdowns())
+                    countdowns.add(new Campaign.Countdown(java.util.UUID.randomUUID().toString(), started.name(), started.start(), started.start()));
+                store.saveSheetsResultsAndCountdowns(c.getId(), changedSheets, replacement, List.copyOf(persisted), batch.fear(), countdowns);
+                c.setFear(batch.fear());
+                c.setCountdowns(countdowns);
+                patchAllMaps(next -> {
+                    next.put("fear", batch.fear());
+                    next.set("countdowns", MAPPER.valueToTree(countdowns));
+                });
+                host.campaignChanged(c);
+            } else if (batch.fearChanged()) {
                 store.saveFearReward(c.getId(), changedSheets, replacement, List.copyOf(persisted), batch.fear());
                 c.setFear(batch.fear());
                 patchAllMaps(next -> next.put("fear", batch.fear()));
@@ -6476,6 +6494,26 @@ public final class OnlineSessionServer {
         ObjectNode out = featureRollMessage(actor, source, label, result);
         out.putObject("featureRoll").put("name", source.path("name").asText()).put("result", result.total()).put("consequence", consequence);
         deliver(out, null);
+    }
+
+    /**
+     * Task I5: the roll card of a host-posted chat roll of an automation batch, as v1's host posted a special card's feature roll
+     * ({@code featureRollMessage}, tagged {@code damage} for a damage roll, the consequence under the source's name).
+     */
+    private ObjectNode hostRollMessage(Campaign.Actor actor, ObjectNode sheet, AutomationBatch.HostRoll roll, ObjectNode fallbackSource, int fear) {
+        ObjectNode row = AutomationBatch.findRow(sheet, roll.source().split("/", 2)[0]);
+        JsonNode source = row != null ? row : fallbackSource;
+        DiceRoller.Result result = DiceRoller.roll(roll.count() + "d" + roll.sides() + (roll.bonus() > 0 ? "+" + roll.bonus() : ""),
+                config.maxDice(), diceRandom);
+        ObjectNode message = featureRollMessage(actor, source, roll.label(), result);
+        List<String> tags = new ArrayList<>();
+        if (roll.damage() != null) tags.add("magic".equals(roll.damage()) ? "damage,magicdamage" : "damage");
+        if (!tags.isEmpty()) message.put("source", String.join(",", tags));
+        if (roll.consequence() != null)
+            message.putObject("featureRoll").put("name", source.path("name").asText()).put("result", result.total())
+                    .put("consequence", roll.consequence().replace("{result}", String.valueOf(result.total()))
+                            .replace("{fear}", String.valueOf(fear)));
+        return message;
     }
 
     private ObjectNode featureRollMessage(Campaign.Actor actor, JsonNode source, String label, DiceRoller.Result result) {

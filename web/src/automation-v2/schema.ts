@@ -18,8 +18,12 @@ export const TRACKS = ['hp', 'stress', 'hope', 'armor', 'scars', 'permanentHp', 
 export const CURRENT_TRACKS: readonly Track[] = ['hope', 'gold'];
 /** Tracks that can never pay a cost (`spend`). */
 export const UNSPENDABLE_TRACKS: readonly Track[] = ['scars', 'permanentHp'];
-export type Duration = 'manual' | 'rest' | 'shortRest' | 'longRest' | 'scene' | 'session';
-export type Reset = Exclude<Duration, 'manual'>;
+/**
+ * `permanent` (task I5): the effect never expires and no rule removes it; only sheet edit mode removes it, which reverses the
+ * permanent grants recorded on it (`permanentGrants`, see `grant.record`).
+ */
+export type Duration = 'manual' | 'rest' | 'shortRest' | 'longRest' | 'scene' | 'session' | 'permanent';
+export type Reset = Exclude<Duration, 'manual' | 'permanent'>;
 export type Expression = { expr: string };
 export type NumberValue = number | Expression;
 export type BooleanValue = boolean | Expression;
@@ -237,7 +241,13 @@ export type Step =
   | { type: 'setState'; state: string; value?: Value; clear?: true }
   | { type: 'modify'; stat: Stat; value: NumberValue }
   | { type: 'grant'; stat: 'hp' | 'stress' | 'hope' | 'armor' | Stat; amount: NumberValue;
-      lifetime: 'source' | 'permanent' }
+      lifetime: 'source' | 'permanent';
+      /**
+       * Task I5: the reversal record of a permanent HP or Stress slot grant, an effect handle of a `permanent` effect this run
+       * applied to the actor. The host raises the track's slots (and its total to at least the slots) and records the change on
+       * that effect (`permanentGrants`); removing the effect in sheet edit mode reverses it. Only a recorded grant commits.
+       */
+      record?: Expression }
   | { type: 'spend'; resource: ResourceRef; amount: NumberValue; preview?: NumberValue }
   | { type: 'change'; resource: ResourceRef; operation: 'gain' | 'clear' | 'mark' | 'set';
       amount: NumberValue | 'all'; target?: Expression; as?: string }
@@ -254,6 +264,14 @@ export type Step =
       damage?: 'magic' | 'physical'; bonus?: NumberValue; spent?: string;
       /** Shown on the posted roll's card under the source's name; `{result}` becomes the roll's total (task G2c). */
       consequence?: string;
+      /** Task I5: substitutions for the consequence's other placeholders, formatted like `report.values` when the step runs. */
+      values?: Record<string, Value>;
+      /**
+       * Task I5: the host rolls and posts the roll with the run's commit (one request, in its transaction) instead of the roll owner
+       * posting it first, so a refused commit posts nothing. Action rules only; the consequence may also read `{fear}`, the GM's Fear
+       * after the commit.
+       */
+      host?: true;
       /** The v1 action ID: the posted roll is also tagged `featureAction:<source key>:<action>`, as v1's host tags it (task G2c). */
       action?: string }
   | { type: 'require'; when: BooleanValue; unavailable: string }
@@ -365,7 +383,12 @@ export type Step =
   | { type: 'removeEntity'; entity: Expression }
   | { type: 'setMode'; group: string; mode: string; effect: Effect }
   | { type: 'clearMode'; group: string }
-  | { type: 'report'; text: string; values?: Record<string, Value> };
+  | { type: 'report'; text: string; values?: Record<string, Value> }
+  /**
+   * Task I5: start a GM countdown of the session at `start` (a whole number from 1 to 100), named by `name` (formatted with
+   * `values` like a report, at most 100 characters once formatted; the host clips longer names). Applied by the host batch.
+   */
+  | { type: 'startCountdown'; name: string; start: NumberValue; values?: Record<string, Value> };
 
 export interface AutomationPresentation {
   hideProseControls?: boolean;

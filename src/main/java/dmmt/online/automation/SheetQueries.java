@@ -77,7 +77,9 @@ public interface SheetQueries {
             @Override
             public boolean hasEffect(String key, boolean includeProtected) {
                 for (JsonNode effect : sheet.path("effects")) {
-                    if (!includeProtected && effect.path("dmManaged").asBoolean(false)) continue;
+                    // A DM-managed effect and (task I5) a permanent one are protected, as dispatch.ts marks them.
+                    if (!includeProtected && (effect.path("dmManaged").asBoolean(false)
+                            || "permanent".equals(effect.path("until").asText()))) continue;
                     JsonNode own = effect.get("key");
                     JsonNode effectKey = own != null && own.isTextual() && !own.textValue().isEmpty() ? own : effect.get("name");
                     if (effectKey != null && effectKey.isTextual() && effectKey.textValue().equals(key)) return true;

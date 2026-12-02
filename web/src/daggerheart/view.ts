@@ -36,6 +36,7 @@ import { useConsumableUnit, withSelectedAmount } from './engine';
 import { resourceGroupRoom, summonCircles, summonEntities, summonLimits, summonProblem } from './engine';
 import { attachmentDef, attachItem, attachTargets, detachItem } from './attachments';
 import { isVitalityEffect, removeVitality } from './vitality';
+import { isPermanentEffect, removePermanentEffect } from './permanent-effect';
 import { openDemiplaneImport } from './demiplane-view';
 
 import { openCompanionMancer, openLevelUp, openMancer, openTransformation } from './mancer';
@@ -2116,20 +2117,22 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   function effectsPage(): HTMLElement {
     const untilText = (e: ActiveEffect) => isVitalityEffect(e) ? 'Permanent (edit mode removal)'
       : e.dmManaged && (!e.until || e.until === 'manual') ? 'Until removed by the DM'
-        : ({ manual: 'Until dismissed', rest: 'Until your next rest', shortRest: 'Until a short rest', longRest: 'Until a long rest', scene: 'Until the end of the scene', session: 'Until the end of the session' })[e.until ?? 'manual'];
+        : ({ manual: 'Until dismissed', rest: 'Until your next rest', shortRest: 'Until a short rest', longRest: 'Until a long rest', scene: 'Until the end of the scene', session: 'Until the end of the session', permanent: 'Permanent (edit mode removal)' })[e.until ?? 'manual'];
     const rows = c.effects.filter(e => !e.dicePool).map((e) => {
       const dismiss = el('button', { class: 'small', type: 'button' }, 'Remove');
       const manual = isManualOverride(e);
-      const vitality = isVitalityEffect(e);
+      // A v1 Vitality effect and (task I5) any v2 permanent effect are removed only in edit mode, which reverses their grants.
+      const vitality = isVitalityEffect(e) || isPermanentEffect(e);
       dismiss.disabled = !!e.dmManaged || !!e.lockedHp || !!e.earthAuraGrant || (manual || vitality) && !canEdit();
       if (e.dmManaged) dismiss.title = 'Only the DM can remove this effect.';
       if (manual && !canEdit()) dismiss.title = 'Enable edit mode to remove the manual adjustments.';
-      if (vitality && !canEdit()) dismiss.title = 'Enable edit mode to remove Vitality and reverse its benefits.';
+      if (vitality && !canEdit()) dismiss.title = `Enable edit mode to remove ${e.name} and reverse its benefits.`;
       if (e.earthAuraGrant) dismiss.title = 'Ends automatically with the granting druid\'s Earth aura; select the roll option only when in range.';
       if (e.lockedHp) dismiss.title = 'This HP lock ends only when you rest.';
       dismiss.addEventListener('click', () => {
         if (e.dmManaged || (manual || vitality) && !canEdit()) return;
-        if (vitality) removeVitality(c, e, canEdit());
+        if (isPermanentEffect(e)) removePermanentEffect(c, e, canEdit());
+        else if (vitality) removeVitality(c, e, canEdit());
         else if (manual) removeManualOverride(c, e);
         else c.effects.splice(c.effects.indexOf(e), 1);
         render();

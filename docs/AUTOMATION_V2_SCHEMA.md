@@ -377,7 +377,8 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `counter {id, max, per}` / `use {counter, deferred?}` | Declare and consume a shared use limit. A `deferred: true` use (task G2c, v1 `deferSourceUse`) fails the run with `exhausted` when no use is left, which blocks the row like any use, but consumes nothing and emits no operation: a later rule of the source consumes it. `per` is `rest`, `shortRest`, `longRest`, `scene` or `session`. A long rest satisfies short-rest/rest limits; scene limits also reset on rests/new sessions; session limits only on new sessions. Reconnects reset nothing. |
 | `state {id, valueType, initial?, reset?, max?, optional?}` / `setState {state, value}` or `setState {state, clear: true}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). An `optional: true` state (task N2 for numbers; task I3 adds `string` and `enum` states) may hold no value: `initial` is then optional, the state reads as an optional value of its type (`present`, `coalesce`), `setState` stores a plain value and `clear: true` (optional states only) removes the saved value. `initial` is required otherwise. A `boolean` or array state cannot be optional (JSON Schema). See [Effect groups and element choice (I3)](#effect-groups-and-element-choice-i3). |
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
-| `grant {stat, amount, lifetime}` | Capacity/stat grant. `lifetime: "source"` is passive and reversed on removal; `"permanent"` is an explicit non-passive grant. This declares intent, not a new persistence implementation. |
+| `grant {stat, amount, lifetime, record?}` | Capacity/stat grant. `lifetime: "source"` is passive and reversed on removal; `"permanent"` is an explicit non-passive grant. A permanent HP/Stress slot grant with a `record` (an effect handle of a `permanent` effect the run applied) is a host batch operation (task I5, see [Special card actions and permanent effects (I5)](#special-card-actions-and-permanent-effects-i5)); without one it declares intent only and the host refuses it. |
+| `startCountdown {name, start, values?}` | Task I5: start a GM countdown of the session at `start` (1-100), named by `name` formatted with `values` like a report (at most 100 characters; the host clips a longer formatted name and replaces control characters). A host batch operation. |
 | `spend {resource, amount, preview?}` | Pay a nonnegative cost: mark HP/Stress/Armor; subtract Hope/custom points. Unpayable costs fail, never clamp to a partial payment. Optional `preview` is a nonnegative number or expression that roll-option row text shows instead of `amount` (availability checks, combined-cost blocking and payment always use `amount`); v1 converts a roll option's `costConditions` with it because the v1 row keeps previewing the unconditioned base cost. Only a top-level spend of a before-roll rule honors it, so validation rejects it anywhere else (diagnostic code `preview`); a negative preview value shows as 0. v1 rolls an option table once after the send and applies its outcome silently. v2 cuts a roll option's rule before its first top-level `table` step (task F1): the steps before it (roll changes, costs, uses) stage, fold into the roll and commit (after the send, task F1b) or join like any option; the steps from the table onward are dry-run for their roll changes only (nothing shown, chained or committed), then run again after a successful send from the then-current state, seeing the literal results the first part bound, and commit with no report after the option stage, or join the requesting workflow while it still waits for its roll (a requested roll's or damage action's run, which then commits them with its own operations). So a before-roll rule's first `table` step must be a top-level step: a table nested in a `branch` or `forEach` before it is rejected (validation code `context`; the v1 converter always emits the option table as the rule's last top-level step). The roll dialog replays the first faces each part drew on every re-stage and in the post-send run, so a retried send or a retried declined commit never produces a new outcome. The part after the table may ask for nothing beyond the option's inline controls. |
 | `change {resource, operation, amount, target?, as?}` | `gain` adds Hope/custom points; `clear` reduces marks/Hope/custom points; `mark` marks HP/Stress/Armor or subtracts custom points; `set` assigns a bounded value. `"all"` is only for clear/mark. Respect track caps, HP healing floors and core state rules. `as` returns the actual nonnegative amount changed, not the requested amount. An explicit actor target requires an explicit core track, not an ambiguous local pool. |
 | `consumeItem {amount}` | Consume whole units of the inventory source after a successful invocation; invalid on non-inventory/effect sources. |
@@ -499,7 +500,7 @@ when the catalog indexes that card's spell, exactly as the host reads such spell
 check. Without `reports` the host posts its default
 single message. The sheet sends its own report lines (the same text it would log), so with `hostCommit` it
 does not log them a second time (`SheetViewOptions.v2CommitReports`). `operations` preserves runtime
-order; supported entries are `spend`, `change`, `changeFear`, `use` (plus its `per` reset period),
+order; supported entries are `spend`, `change`, `changeFear`, `startCountdown` and recorded permanent `grant` (task I5), `use` (plus its `per` reset period),
 `consumeItem`, `setState`, `applyEffect`, `removeEffect`, `createEntity`, `updateEntity`,
 `removeEntity`, `setMode`, `clearMode`, `report`, and the roll/report operations `roll`, `chatRoll`,
 `damageRoll`, `table`, `editDice` and `requestRoll`. Passive operations and unknown or handler-emitted
@@ -830,7 +831,7 @@ operations), so the host has no code of its own for them.
 |---|---|
 | `endEffect` on a sheet action, an effect's action or a roll option | a `removeEffect` of the effect's key (its name) after the rule's steps, as v1's `runAction`; an option's removal commits with the roll's other options after the send. On a host-run action (`hostOwned`, `chatBenefits`) it comes first, as v1's host removes it before applying the steps. DM-managed effects stay. A roll trigger's `endEffect` is G2b's. Rejected beside `check` (v1 never reaches it). The row of an option v1 shows as active (`RollOption.effect`) does not end it, as v1 skips the active selection. |
 | `toggleEffect` on a sheet action | a leading `branch hasEffect(<key>, false)` (the second argument leaves out DM-managed effects, as v1 tests only others): `removeEffect` when active, else `applyEffect` (stacking `replaceKey`, as v1's `addEffect`); the cost is paid either way. |
-| `giveFear: 1` / `removeFear: 1` on a roll trigger | `changeFear gain 1` / `require gm.fear >= 1` ("There is no GM Fear to remove.") then `changeFear clear 1`, committed with the rest of the trigger's batch against the campaign's Fear (the host compares `before`). Any other amount, both fields together, and the fields on a sheet action or option (v1 ignores them) are rejected. |
+| `giveFear: 1` / `removeFear: 1` on a roll trigger | `changeFear gain 1` / `require gm.fear >= 1` ("There is no GM Fear to remove.") then `changeFear clear 1`, committed with the rest of the trigger's batch against the campaign's live Fear (since task I5 a gain or clear applies to the live pool and a clear of more Fear than it holds is refused, as v1's host did; see [Special card actions and permanent effects (I5)](#special-card-actions-and-permanent-effects-i5)). Any other amount, both fields together, and the fields on a sheet action or option (v1 ignores them) are rejected. |
 | `bloodAutomation` | nothing: v1's flag only made the client ask the host for its Blood capability; every v2 run is a host batch, which an older host refuses with its own "update the host" error. |
 
 **Differences from v1.** A removal of an effect that already ended is a no-op (v1's host rejected an option roll whose prepared
@@ -1096,6 +1097,56 @@ visibly ("Resource unavailable"), as every v2 binding of a v1-only pool does.
 - `EffectDef.unloadedWeapon`: no catalog user; only the host creates the reload debuff and the browser's attack blocker reads it by
   weapon name, so converting it needs a generic weapon block read by both attack blockers (G3a's proposal, a passive
   `weaponRestriction` variant naming the blocked weapon).
+
+### Special card actions and permanent effects (I5)
+
+Task I5 converts v1 `ActionDef.specialAction` (resolved by kind by v1's host, `SpecialCardActions.apply`) and the stored v1 Vitality
+effect (`EffectDef.vitality`, `vitalityTotalChanges`). Floor 769 (767 after I3 and H1, plus Mass Disguise and Night Terror).
+
+**New reusable primitives.**
+
+| Primitive | Contract |
+|---|---|
+| `startCountdown {name, start, values?}` | Runtime operation `{type: "startCountdown", source, name, start}` (name already formatted). `AutomationBatch` collects it (`Result.countdowns`); `handleAutomationBatch` adds each with a new ID to the campaign's countdowns, saved in the batch's store transaction (`CampaignStore.saveSheetsResultsAndCountdowns`, the `$countdowns` journal entry v1's special card action used) and broadcast with the Fear. Refused in a claim batch. |
+| `requestChatRoll.values` | Substitutions for the consequence's placeholders other than `{result}` (which stays for the host's total), evaluated when the step runs and formatted like `report.values`. Requires `consequence`; a `result` key is rejected. Without `values` the consequence may still only hold `{result}`. |
+| `requestChatRoll.host: true` | The host rolls and posts the roll with the run's commit instead of the roll owner posting it first: the runtime emits a `hostRoll` batch operation `{source, label, count (1-1000), sides, bonus?, damage?, consequence?}`, `AutomationBatch` collects it (`Result.hostRolls`) and `handleAutomationBatch` rolls it and adds its roll card (`hostRollMessage`: v1's feature roll card, tagged `damage`/`damage,magicdamage`, the consequence under the source row's name) to the batch's messages, saved in its transaction. A refused batch posts nothing. The consequence may also read `{fear}`, the GM's Fear after the batch. Action rules only; a plain pool (no `spent`, `base`, `keep`, `minimumCount` or `action`; `sides` required). This is the one round trip before the roll v1's host-run special actions also had. |
+| `changeFear` (host) | A `gain` or `clear` applies to the campaign's live Fear (gain capped at the maximum); a `clear` of more than the live pool is refused (409), as v1's host refused it. `before`/`after` are the browser's view and must be consistent with each other; they are no longer compared with the live pool (GM Fear is shared state others change constantly). `set` is absolute. G3e's `giveFear`/`removeFear` keep v1's behavior (v1 gave Fear up to the maximum and refused to remove Fear the pool lacks). |
+| effect `duration: "permanent"` | Stored as `until: "permanent"`. Never expires; the runtime (`dispatch.ts`, `protected`), `hasEffect(key, false)` (browser and `SheetQueries`), host watch removals (`EffectLifecycle`) and the batch (`removeEffect` and a replacing `applyEffect`, 403) treat it as protected like a DM-managed effect. A permanent effect has no `ends` or `while` (validator code `effect`; the batch refuses it too). The sheet's Effects list shows it as "Permanent (edit mode removal)" and removes it only in edit mode (`removePermanentEffect`, permanent-effect.ts), reversing its `permanentGrants`. |
+| `grant {lifetime: "permanent", record}` | `stat` `hp` or `stress`, `amount` a whole number 1-100, `record` an effect handle held by the acting character. Operation `{type: "grant", source, stat, lifetime, amount, holder, effect}`. The host requires the record effect on the acting character, `until: "permanent"` and applied by the same source (so normally earlier in the same batch); it adds the slots, raises `total` to at least the slots and appends `{stat, slots, total}` (how much the total rose) to the effect's `permanentGrants` (at most 16). Edit-mode removal subtracts the slots (never below 0, marks capped), and lowers `total` by the recorded rise (never below the slots), which is v1's `removeVitality`. |
+
+**Decisions.** Edit-mode removal is a plain sheet save: the host adds no check on the save path (no work before a roll), and trusts the
+player's reversal (the game is played among friends). v1's own Vitality save checks (`SpecialCardActions.preserveSave`) keep serving the
+v1 effect.
+
+**Conversions.**
+
+- `massDisguise`: a one-Stress `spend` (v1's host marks exactly one Stress, so a declared cost must be absent or one Stress), `startCountdown
+  "Mass Disguise — {actor}"` at 8 and v1's guidance line as a report.
+- `nightTerror`: `requestAmount` (0 to `gm.fear`, button "Steal Fear and roll"), `changeFear clear`, then with Fear stolen a host-posted
+  (`host: true`) physical damage `requestChatRoll` "Night Terror damage" of that many d6 whose consequence carries v1's two lines
+  (`values` for the stolen amount, `{fear}` for the remaining Fear), else v1's two lines as reports. One request, as v1's: the host
+  checks the stolen Fear against its live pool, discards it, pays the use and posts the roll together. `presentation.explicitReport` now also means that a run without a cost line or report step of its own posts no report
+  (its chat roll is the record): `actionReport` returns no lines and the sheet action sends no report (`silentRun`, v2-sheet.ts).
+- Fields v1's host ignores beside a kind (steps, report, action `uses`/`usesSource`, other action fields, a Night Terror cost) reject.
+- `convertV1VitalityEffect` turns the stored v1 Vitality effect into the permanent instance (`manualChanges` → `permanentGrants[].slots`,
+  `vitalityTotalChanges` → `.total`, its threshold modifier a passive `modify`); an authored effect carrying `vitality` or
+  `vitalityTotalChanges` is rejected (v1's host refuses a save that adds it). The instance keeps v1's `vitality: true` marker and the
+  sheet keeps `vitalityBenefits`, so `migrateVitality` (browser `normalizeSheet` and engine sync, host `SpecialCardActions`) recognizes
+  it and creates no second effect. `removePermanentEffect` of a marked effect sets v1's removal markers (`vitalityEffectRemoved`,
+  `vitalityRemoval {effectId, editMode}`), and the host's v1 Vitality save check (`preserveSave`) reads the instance's `permanentGrants`
+  as the reversal it expects. The converter is not called by any live path yet: saved-sheet hydration (task Q, Q2/Q3) should run it on
+  a stored v1 Vitality effect.
+
+**Named blocker.** `specialAction: "vitality"` (the Vitality card) stays v1: v1 moves the card to the vault for good (and keeps it in a
+testing character's fixed loadout), which needs card vaulting (task J4, `handler:card-vaulting`). The converter rejects it with code
+`v1-card-vault`, which `loadCatalogSources` attributes to owner J. With that step the card converts to: `require` no saved
+`state.vitalityBenefits`, `choose` two of hp/stress/thresholds, `setState`, an `applyEffect` of a permanent effect (thresholds `modify`
+when chosen) and a recorded permanent `grant` per chosen track, then the vaulting step.
+
+**Differences from v1.** Mass Disguise reports "spent 1 Stress", "started the countdown Mass Disguise — <name> (8)" and the guidance line
+instead of v1's one combined line. Night Terror's amount dialog shows a prompt instead of v1's guidance paragraph and does not poll the
+live Fear pool (the host checks the live pool, as v1's); with no Fear stolen its "remaining" line shows the Fear the sheet read. The v1 special card paths (host
+`SpecialCardActions`, browser `special-card-view.ts`) are kept for v1 sources until task M.
 
 ### Chat claims (G3b2)
 

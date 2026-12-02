@@ -208,6 +208,14 @@ function chatReport(c: CharacterSheet, report: { title: string; lines: string[] 
 }
 
 /** Logs a run's report, unless the commit callback already posted it with the commit (`commitReports`). */
+/**
+ * Whether a sheet action's run posts no report: its rule has none (`presentation.noReport`), or (task I5) its rule reports only its
+ * own lines (`presentation.explicitReport`) and this run had none, so its chat roll is its record.
+ */
+function silentRun(rule: Rule, report: { lines: string[] }): boolean {
+  return rule.presentation?.noReport === true || rule.presentation?.explicitReport === true && report.lines.length === 0;
+}
+
 function logReport(c: CharacterSheet, opts: V2SheetOptions, report: { title: string; lines: string[] }, rollSource: RollSource | undefined,
   request: V2CommitRequest): void {
   if (opts.commitReports && needsCommit(request)) return;
@@ -631,7 +639,7 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
     try {
       outcome = await runAndCommit({ ...ctx, interactions }, all, source, latest, labels,
         commitRest, { confirm: text => confirmDialog(text, label),
-          reports: run => latest.presentation?.noReport ? [] : [chatReport(c, run.report, input.rollSource ?? rollSource, { source, rule: latest })] });
+          reports: run => silentRun(latest, run.report) ? [] : [chatReport(c, run.report, input.rollSource ?? rollSource, { source, rule: latest })] });
     } catch (error) {
       const after = await afterRoll();
       settle();
@@ -645,7 +653,7 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
     else chatRolls.length = 0;
     const after = await afterRoll();
     settle();
-    if (outcome.status === 'applied' && !latest.presentation?.noReport)
+    if (outcome.status === 'applied' && !silentRun(latest, outcome.request.runs[0].report))
       logReport(c, opts, outcome.request.runs[0].report, input.rollSource ?? rollSource, outcome.request);
     // A run stopped after its roll was posted leaves that roll in chat (and its paid prefix), which the player must know: a
     // notice instead of the row message, since the sheet may redraw the row once the payment arrives.

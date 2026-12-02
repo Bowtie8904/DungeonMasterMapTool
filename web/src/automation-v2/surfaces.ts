@@ -792,7 +792,8 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
   const reported = applyReportLines(rule.texts, lines, vars, costLine);
   return {
     title: title ? formatText(title, vars) : sourceActionLabel(labels.origin, source.name, rule.label ?? source.name),
-    lines: reported.length || !operations.some(op => op.type === 'requestChatRoll') ? reported : ['used'],
+    // `explicitReport` (task I5): a run without a cost line or report step of its own reports nothing; its chat roll is its record.
+    lines: reported.length || rule.presentation?.explicitReport || !operations.some(op => op.type === 'requestChatRoll') ? reported : ['used'],
   };
 }
 
@@ -863,6 +864,11 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       return `rolled ${result}: ${String(op.text)}`;
     }
     case 'report': return typeof op.text === 'string' ? op.text : undefined;
+    // Task I5: a GM countdown the host starts, and a permanent slot grant.
+    case 'startCountdown': return `started the countdown ${String(op.name)} (${number(op.start) ?? 0})`;
+    case 'grant':
+      if (op.lifetime !== 'permanent' || (op.stat !== 'hp' && op.stat !== 'stress')) return undefined;
+      return `permanently gained ${amount} ${op.stat === 'hp' ? 'Hit Point' : 'Stress'} slot${amount === 1 ? '' : 's'}`;
     default: return undefined;
   }
 }

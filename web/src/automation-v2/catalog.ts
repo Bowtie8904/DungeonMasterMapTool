@@ -150,6 +150,8 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
         // A roll trigger's `selectAmount.heal` (Siphon Essence) heals the HP the adversary marked on the posted damage; the row
         // converts otherwise, and G2 (G2c, with Siphon Essence's hostOwned damage follow-up) owns the heal form.
         if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-trigger-heal') && !owners.includes('G2')) owners.push('G2');
+        // Task I5: `specialAction: "vitality"` converts but for its permanent card vaulting, which J (J4, handler:card-vaulting) owns.
+        if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-card-vault') && !owners.includes('J')) owners.push('J');
         legacy.push({ ...identity, status: 'legacy', automation: structuredClone(automation),
           diagnostics: error.diagnostics, fields, owners: owners.length ? owners.sort() : ['A2'] });
         sources.push({ ...identity, status: 'legacy' });
