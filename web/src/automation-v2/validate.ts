@@ -94,8 +94,9 @@ const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
   'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove']);
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
+/** `extraDie` is in neither set: before a roll it adds a die of `size`, after a roll (task G2e) the host rolls an extra Hope or Fear die. */
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
-  'disadvantageDie', 'replaceDie', 'extraDie']);
+  'disadvantageDie', 'replaceDie']);
 const AFTER_ROLL_DICE = new Set<string>(['bonus', 'swap', 'reroll', 'repeat']);
 const DAMAGE_AMOUNT = new Set<string>(['reduce', 'thresholds', 'severity', 'hp', 'armorSlots', 'armorSeverity', 'saveArmor']);
 const DAMAGE_SCOPE: ValueType = { object: { amount: 'number', severity: 'number', markedHp: 'number', type: 'string' } };
@@ -351,9 +352,27 @@ class Validator {
     if (rule.presentation?.optionDice !== undefined)
       this.dice(rule.presentation.optionDice, `${path}/presentation/optionDice`, context);
     this.texts(rule.texts, `${path}/texts`);
+    if (rule.followUp !== undefined) this.followUp(rule, path, context);
     if (rule.condition !== undefined) this.value(rule.condition, `${path}/condition`, context, 'boolean');
     optionTableAtTopLevel(rule, path);
     this.steps(rule.steps, `${path}/steps`, context, true);
+  }
+
+  /**
+   * A chat follow-up (task G2e): a rule that posts a chat report (an action or an after-roll rule, with a report) names another
+   * action rule of the same source that is offered in the chat (`visibility` `chat` or `both`). A template rule has no source rules.
+   */
+  private followUp(rule: Rule, path: string, context: Context): void {
+    const at = `${path}/followUp`;
+    if (rule.trigger.type !== 'action' && !(rule.trigger.type === 'roll' && rule.trigger.phase === 'after'))
+      reject(at, 'context', 'A chat follow-up belongs to the chat report of an action or an after-roll rule');
+    if (rule.presentation?.noReport) reject(at, 'context', 'A rule without a report has no chat report to carry its follow-up');
+    // Rules are validated within their automation, so the source's rules are always known here.
+    const target = (context.rules ?? []).find(item => item.id === rule.followUp);
+    if (!target) reject(at, 'reference', `Unknown rule "${rule.followUp}"`);
+    if (target.id === rule.id) reject(at, 'reference', 'A rule cannot be its own follow-up');
+    if (target.trigger.type !== 'action' || (target.trigger.visibility ?? 'sheet') === 'sheet')
+      reject(at, 'reference', `Rule "${rule.followUp}" must be an action rule offered in the chat (visibility "chat" or "both")`);
   }
 
   private texts(texts: Automation['texts'], path: string): void {
@@ -705,10 +724,21 @@ class Validator {
             reject(at, 'context', 'requestRoll can only run in an action rule');
           if (typeof step.trait === 'object') this.value(step.trait, `${at}/trait`, context, 'string');
           if (step.difficulty !== undefined) this.value(step.difficulty, `${at}/difficulty`, context, 'number');
+          if (step.weaponEffect !== undefined && step.weapon === undefined)
+            reject(`${at}/weaponEffect`, 'value', 'weaponEffect requires weapon');
           if (step.weapon !== undefined) {
-            // The weapon is the damage of another action rule of the same source (task G2c); a template has no source rules.
-            const target = context.rules?.find(rule => rule.id === step.weapon);
+            // The weapon is the damage of another action rule of the same source (task G2c), or (task G2e, `weaponEffect`) of an
+            // action rule of the effect a top-level applyEffect step of this rule applies; a template has no source rules.
             if (!context.rules) reject(`${at}/weapon`, 'context', 'A requested roll in a template cannot name a weapon rule of its source');
+            let rules: readonly Rule[] = context.rules;
+            if (step.weaponEffect !== undefined) {
+              const owner = context.rules.find(rule => rule.steps.includes(step));
+              const applied = owner?.steps.find((item): item is Extract<Step, { type: 'applyEffect' }> =>
+                item.type === 'applyEffect' && item.effect.key === step.weaponEffect);
+              if (!applied) reject(`${at}/weaponEffect`, 'reference', `No top-level applyEffect step of this rule applies the effect "${step.weaponEffect}"`);
+              rules = applied.effect.automation?.rules ?? [];
+            }
+            const target = rules.find(rule => rule.id === step.weapon);
             if (!target) reject(`${at}/weapon`, 'reference', `Unknown rule "${step.weapon}"`);
             if (target.trigger.type !== 'action'
                 || !target.steps.some(item => item.type === 'requestDamage' && typeof item.dice?.count === 'number'))
@@ -776,7 +806,9 @@ class Validator {
             if (required && step[field] === undefined) reject(`${at}/${field}`, 'value', `${operation} requires ${field}`);
             if (!required && step[field] !== undefined) reject(`${at}/${field}`, 'value', `${operation} does not accept ${field}`);
           };
-          needs('size', ['advantageDie', 'disadvantageDie', 'replaceDie', 'extraDie'].includes(operation));
+          // After a roll, an extra die has the size of the posted Duality die it competes with (task G2e).
+          const afterRoll = context.trigger?.type === 'roll' && context.trigger.phase === 'after';
+          needs('size', ['advantageDie', 'disadvantageDie', 'replaceDie'].includes(operation) || operation === 'extraDie' && !afterRoll);
           needs('value', operation === 'bonus');
           needs('die', ['replaceDie', 'extraDie', 'bonus', 'reroll', 'repeat'].includes(operation));
           if (step.die === 'duality' && operation !== 'reroll' && operation !== 'repeat')

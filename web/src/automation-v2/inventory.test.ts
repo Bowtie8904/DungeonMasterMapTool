@@ -238,10 +238,11 @@ describe('v1 inventory vocabulary', () => {
       expect(OVERRIDES[key].convertedBy, key).toBeUndefined();
   });
 
-  it('attributes the posted-roll conversions of G2a, the claim and trigger rows of G2b, the option rows of G2d and the chat follow-up rows of G2c to G2', () => {
+  it('attributes the posted-roll conversions of G2a, the claim and trigger rows of G2b, the option rows of G2d and the chat follow-up rows of G2c and G2e to G2', () => {
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'G2').map(([key]) => key).sort()).toEqual([
-      'ActionDef.deferSourceUse', 'ActionDef.hostOwned', 'ActionDef.hostRollAction', 'Automation.spellcastSuccessSteps',
-      'RollOption.effect', 'RollOption.keepItem', 'RollOption.matchingDice', 'RollOption.requiresRollOutcome',
+      'ActionDef.chatDamage', 'ActionDef.deferSourceUse', 'ActionDef.followUpAction', 'ActionDef.hostOwned', 'ActionDef.hostRollAction',
+      'Automation.spellcastSuccessSteps', 'RollOption.damage', 'RollOption.effect', 'RollOption.expendOn', 'RollOption.extraHopeDie',
+      'RollOption.keepItem', 'RollOption.matchingDice', 'RollOption.requiresRollOutcome',
       'RollTrigger.actionRoll', 'RollTrigger.advantage', 'RollTrigger.choices', 'RollTrigger.confirm', 'RollTrigger.containsDie',
       'RollTrigger.costConditions', 'RollTrigger.damage', 'RollTrigger.disadvantage', 'RollTrigger.dualityDieBonus', 'RollTrigger.endEffect',
       'RollTrigger.exclusiveRollGroup', 'RollTrigger.halfProficiencyDamage', 'RollTrigger.keepItem', 'RollTrigger.repeatable',

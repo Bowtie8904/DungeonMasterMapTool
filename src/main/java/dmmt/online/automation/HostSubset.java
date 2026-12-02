@@ -30,7 +30,7 @@ public final class HostSubset {
             "count", "contains", "sum", "anyOf", "allOf", "minOf", "maxOf", "first", "at", "present", "coalesce",
             "hasFeature", "hasSheetFeature", "hasEffect", "hasCard", "inLoadout", "equipped", "weaponDie", "loadoutCount", "cardCount");
     /** Functions of evaluate.ts outside the subset: they return or take handles the host does not model. */
-    public static final List<String> EXCLUDED_FUNCTIONS = List.of("track", "resource", "entityStat");
+    public static final List<String> EXCLUDED_FUNCTIONS = List.of("track", "resource", "entityStat", "optionTag");
     /** Operators of evaluate.ts; all are in the subset. */
     public static final List<String> OPERATORS = List.of("!", "unary -", "unary +", "&&", "||", "==", "!=", "+", "-", "*",
             "/", "%", "<", "<=", ">", ">=", "?:");

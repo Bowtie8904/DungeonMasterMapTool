@@ -174,7 +174,7 @@
         "id": { "$ref": "#/$defs/id" }, "trigger": { "$ref": "#/$defs/trigger" },
         "condition": { "$ref": "#/$defs/boolean" }, "label": { "$ref": "#/$defs/label" },
         "description": { "$ref": "#/$defs/text" }, "texts": { "$ref": "#/$defs/texts" },
-        "presentation": { "$ref": "#/$defs/rulePresentation" },
+        "presentation": { "$ref": "#/$defs/rulePresentation" }, "followUp": { "$ref": "#/$defs/id" },
         "steps": { "$ref": "#/$defs/steps" }
       }
     },
@@ -452,7 +452,7 @@
         "type": { "const": "requestRoll" },
         "trait": { "anyOf": [{ "enum": ["Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge", "highest", "spellcast", "beastform"] }, { "$ref": "#/$defs/expression" }] },
         "attack": { "type": "boolean" }, "reaction": { "type": "boolean" }, "difficulty": { "$ref": "#/$defs/number" },
-        "action": { "$ref": "#/$defs/id" }, "weapon": { "$ref": "#/$defs/id" },
+        "action": { "$ref": "#/$defs/id" }, "weapon": { "$ref": "#/$defs/id" }, "weaponEffect": { "$ref": "#/$defs/label" },
         "as": { "$ref": "#/$defs/binding" }
       }
     },

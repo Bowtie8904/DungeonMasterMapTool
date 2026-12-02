@@ -1,0 +1,13 @@
+{
+  "description": "Shared expendOn parity cases (task G2e): Superior Alconite Crystal (option label 'Superior Alconite Crystal', face 4) on a Spellcast roll. Java asserts v1's host check (OnlineSessionServer.optionDieShows) gives 'expends'; TypeScript asserts the converted v2 rule empties the pool exactly then. 'crystal' is the option's own d4 (absent: the option was not selected), 'extra' an unrelated d4 of another source.",
+  "label": "Superior Alconite Crystal",
+  "face": 4,
+  "cases": [
+    { "name": "the option's die shows 4", "hope": 9, "fear": 4, "crystal": 4, "expends": true },
+    { "name": "only the Hope die shows 4", "hope": 4, "fear": 7, "crystal": 2, "expends": false },
+    { "name": "only the Fear die shows 4", "hope": 9, "fear": 4, "crystal": 1, "expends": false },
+    { "name": "Hope and option dice show 4", "hope": 4, "fear": 4, "crystal": 4, "expends": true },
+    { "name": "another source's d4 shows 4", "hope": 1, "fear": 2, "crystal": 3, "extra": 4, "expends": false },
+    { "name": "the option was not selected", "hope": 4, "fear": 4, "extra": 4, "expends": false }
+  ]
+}

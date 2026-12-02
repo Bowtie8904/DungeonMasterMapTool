@@ -139,7 +139,7 @@ export const ROLL_CONTEXT: ValueType = { object: {
   spellCard: 'string', spellDomain: 'string', attackOutcome: 'string',
 } };
 export const ROLL_DIE: ValueType = { object: {
-  face: 'number', sides: 'number', kept: 'boolean', source: 'string', pool: 'string',
+  face: 'number', sides: 'number', kept: 'boolean', source: 'string', pool: 'string', option: 'string',
 } };
 export const ROLL_RESULT: ValueType = { object: {
   ...ROLL_CONTEXT.object, total: 'number', hasDuality: 'boolean', hope: 'number', fear: 'number',
@@ -285,6 +285,12 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
       }
       if (node.name === 'lower') {
         arity(1); check(node.args[0], 'string');
+        return 'string';
+      }
+      if (node.name === 'optionTag') {
+        // The `option:` roll tag of one of the source's own before-roll options, by its option ID (task G2e).
+        arity(1);
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(literal(0))) return error('optionTag requires a literal option ID');
         return 'string';
       }
       if (node.name === 'weaponDie') {

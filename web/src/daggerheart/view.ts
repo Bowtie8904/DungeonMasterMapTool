@@ -29,7 +29,8 @@ import { sourceInstances } from './automation-state';
 import { characterFeatureGroups } from './feature-groups';
 import { isManualOverride, removeManualOverride, setManualStat } from './engine';
 import { weaponAttackBlocker, weaponDamageRules, weaponProfiles, weaponWithProfile } from './engine';
-import { rerollRequestFor, v2WeaponTag } from './rollbuttons';
+import { rerollRequestFor, v2WeaponEffectTag, v2WeaponTag } from './rollbuttons';
+import type { Step as V2Step } from '../automation-v2/schema';
 import { useConsumableUnit, withSelectedAmount } from './engine';
 import { resourceGroupRoom, summonCircles, summonEntities, summonLimits, summonProblem } from './engine';
 import { attachmentDef, attachItem, attachTargets, detachItem } from './attachments';
@@ -65,7 +66,7 @@ import type { RollData } from '../automation-v2/evaluate';
 import type { NestedRuns, PartyMember, RollRequest as V2RollRequest } from '../automation-v2/runtime';
 import type { RollGate } from '../automation-v2/interactions';
 import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
-  requestedRollTrait, requestedRollTags, v2DamageRule, v2RunAction, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
+  requestedRollTrait, requestedRollTags, v2DamageRule, v2RunAction, v2OptionTag, v2FollowUp, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
 export interface RollRequest {
@@ -94,6 +95,9 @@ export interface RollRequest {
   weapon?: string;
 }
 
+/** A host update of a roll in chat. */
+export type RollUpdate = Extract<import('../protocol').ServerMessage, { type: 'rollUpdate' }>;
+
 /** Lets other parts of the page (the compendium) change a sheet and have an open view refresh. */
 export class SheetBus {
   artwork?: string;
@@ -109,7 +113,7 @@ export class SheetBus {
     if (this.sent.size > 60) this.sent.delete(this.sent.keys().next().value!);
   }
   /** Opens the damage dialog for an equipped weapon; set by the rendered sheet. */
-  damage?: (weapon: string, critical?: boolean, attackFear?: number, proficiencyBonus?: number, linkedBonus?: number, action?: WeaponDamageAction, outcome?: 'hope' | 'fear' | 'critical', attack?: { profile?: string; damageDie?: number; v2Weapon?: { source: string; rule: string } }, linkedSource?: RollSource) => boolean;
+  damage?: (weapon: string, critical?: boolean, attackFear?: number, proficiencyBonus?: number, linkedBonus?: number, action?: WeaponDamageAction, outcome?: 'hope' | 'fear' | 'critical', attack?: { profile?: string; damageDie?: number; v2Weapon?: { source: string; rule: string; effect?: string } }, linkedSource?: RollSource) => boolean;
   /** Opens the damage dialog for a spell; onSent runs once the roll was sent. */
   spellDamage?: (label: string, spec: NonNullable<ActionDef['damage']>, critical: boolean, onSent: () => void, rollSource?: RollSource, pendingAction?: PendingAction) => boolean;
   subscribe(fn: (save?: boolean) => void): void { this.listeners.push(fn); }
@@ -125,8 +129,20 @@ export class SheetBus {
     [...this.rollWatchers].forEach(listener => listener(m));
     if (m) this.v2RollPosted?.(m);
   }
+  private rollUpdateWatchers = new Set<(update: RollUpdate) => void>();
+  /** Calls `listener` with each host update of a roll in chat (task G2e). Returns an unsubscribe. */
+  watchRollUpdates(listener: (update: RollUpdate) => void): () => void {
+    this.rollUpdateWatchers.add(listener);
+    return () => { this.rollUpdateWatchers.delete(listener); };
+  }
+  /** Delivers a host update of a roll in chat (its changed dice, total, outcome or claims). */
+  deliverRollUpdate(update: RollUpdate): void {
+    [...this.rollUpdateWatchers].forEach(listener => listener(update));
+  }
   /** Automation v2 after-roll controls for this sheet's own roll in chat; set by the rendered sheet. */
   v2RollActions?: (m: RollMessage) => Promise<V2ChatAction[]>;
+  /** A v2 chat follow-up button of a report (task G2e, `actionFollowUp` with a source and rule); set by the rendered sheet. */
+  v2FollowUp?: (source: string, rule: string) => Promise<import('./v2-sheet').V2FollowUp | undefined>;
   /** Runs automatic v2 after-roll triggers once this sheet's own roll is posted; set by the rendered sheet. */
   v2RollPosted?: (m: RollMessage) => void;
 }
@@ -719,8 +735,13 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
    * The feature weapon a v2 source's damage rule makes (G2c, `requestRoll.weapon`), named like v1's feature weapon after the source's
    * row; undefined when the source or rule is gone.
    */
-  const v2FeatureWeapon = (sourceKey: string, ruleId: string, label: string): Weapon | undefined => {
-    const rule = sheetSources(c).sources.find(source => source.key === sourceKey)?.automation.rules.find(item => item.id === ruleId);
+  const v2FeatureWeapon = (sourceKey: string, ruleId: string, label: string, effect?: { rule?: string; key: string }): Weapon | undefined => {
+    const own = sheetSources(c).sources.find(source => source.key === sourceKey)?.automation.rules;
+    // Task G2e: the weapon rule of the effect the requesting rule applies (`requestRoll.weaponEffect`).
+    const rules = effect ? own?.find(item => item.id === effect.rule)?.steps
+      .find((step): step is Extract<V2Step, { type: 'applyEffect' }> => step.type === 'applyEffect' && step.effect.key === effect.key)?.effect.automation?.rules
+      : own;
+    const rule = rules?.find(item => item.id === ruleId);
     const damage = rule?.steps.find(step => step.type === 'requestDamage' && typeof step.dice?.count === 'number');
     if (damage?.type !== 'requestDamage' || !damage.dice) return undefined;
     const { count, sides } = damage.dice;
@@ -737,10 +758,13 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     // A requested attack carries the feature weapon of the source's damage rule, as v1's action roll does (G2c).
     const sourceName = sourceInstances(c).find(instance => instance.key === request.origin?.source)?.name;
     const weapon = request.weapon !== undefined && request.origin
-      ? v2FeatureWeapon(request.origin.source, request.weapon, sourceName ?? requestedBy?.name ?? title) : undefined;
+      ? v2FeatureWeapon(request.origin.source, request.weapon, sourceName ?? requestedBy?.name ?? title,
+        request.weaponEffect !== undefined ? { rule: request.origin.rule, key: request.weaponEffect } : undefined) : undefined;
     if (request.weapon !== undefined && !weapon) return Promise.reject(new Error('The damage of this attack is no longer available.'));
-    // The roll names the damage rule by source instance key, so its chat Damage button runs exactly that rule (G2c).
-    if (weapon && request.origin && request.weapon !== undefined) targets.push(v2WeaponTag(request.origin.source, request.weapon));
+    // The roll names the damage rule by source instance key, so its chat Damage button runs exactly that rule (G2c); a rule of an
+    // effect the action applies is named with the effect's key, and the button runs it on the applied effect (G2e).
+    if (weapon && request.origin && request.weapon !== undefined) targets.push(v2WeaponTag(request.origin.source, request.weapon),
+      ...request.weaponEffect !== undefined ? [v2WeaponEffectTag(request.weaponEffect)] : []);
     const v2 = v2Roll({ ...(weapon && { weapon }), ...(requestedBy && { rollSource: requestedBy }) }, tags => tags, nested);
     const bonus = rollBonus(c, targets, weapon, false, v2.rollInput(targets));
     return new Promise(resolve => {
@@ -824,9 +848,20 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       const ref = m.ref;
       void hold.then(async () => {
         const posted = postedRoll(c, m, bus.sent.get(ref));
-        if (posted) await v2AutomaticRollTriggers(c, v2Options, posted);
+        if (posted) await v2AutomaticRollTriggers(c, v2Options, posted, next => postedRoll(c, next, bus.sent.get(ref)));
       });
     };
+    // The next host update of a roll in chat (task G2e): automatic rules that do not change the roll wait for the ones that do.
+    v2Options.rollUpdated = m => new Promise(resolve => {
+      const stop = bus.watchRollUpdates(update => {
+        if (update.id !== m.id || update.ts !== m.ts) return;
+        clearTimeout(timer);
+        stop();
+        const { type: _type, ...changes } = update;
+        resolve({ ...m, ...changes });
+      });
+      const timer = setTimeout(() => { stop(); resolve(undefined); }, 15000);
+    });
   }
   const rollDamage = (label: string, expression: string, rollSource?: RollSource) =>
     sendRoll('damage', undefined, rollSource, undefined, { tags: ['damage'], ...(rollSource && { rollSource }) })({ label, expression });
@@ -919,6 +954,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       render(save);
     });
   });
+  if (opts.bus) opts.bus.v2FollowUp = (source, rule) => v2FollowUp(c, v2Options, source, rule);
   if (opts.bus) opts.bus.featureAction = (name, id) => {
     const card = activeCardSources(c).find(source => source.name === name);
     const cardAction = card?.auto?.actions?.find(a => a.id === id);
@@ -3113,10 +3149,9 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     }));
     const modern = (staged?.options ?? []).flatMap(option => {
       const key = instances.find(source => source.key === option.source.key)?.legacyKey;
-      return key && /^(?:card|effect|item):/.test(key) ? [{
-        rank: rollOptionSourceIndex(c, currentTargets(), { key, automation: option.source.automation }),
-        tag: `option:${key}${option.ownUses ? `:roll:${option.optionId}` : ''}:${option.optionId}`,
-      }] : [];
+      // As v1: options of cards, items and effects; a feature's option too when a rule of it reads the tag (task G2e, `optionTag`).
+      const tag = key ? v2OptionTag(c, option.source, option.optionId) : undefined;
+      return key && tag ? [{ rank: rollOptionSourceIndex(c, currentTargets(), { key, automation: option.source.automation }), tag }] : [];
     });
     return [...legacy, ...modern].sort((a, b) => a.rank - b.rank).map(item => item.tag);
   };

@@ -125,6 +125,10 @@ class SourceConverter {
   private attackDamage?: string;
   /** The stances this source declares (v1 `Automation.stances`, task F2), which its `shiftStance` actions offer. */
   private stances?: Stance[];
+  /** The source's v1 `actions` (a `followUpAction` names one of them, task G2e). */
+  private actionsInput: unknown[] = [];
+  /** Rules generated beside the converted ones (task G2e: chat damage follow-ups and option after-roll checks), appended last. */
+  private readonly extraRules: Rule[] = [];
 
   /** `counter`: the converted effect declares number state `counter`; `die`: its `@die` placeholders read the application-time bindings. */
   constructor(private readonly category?: Category, private readonly effectContext?: { counter: boolean; die: boolean;
@@ -350,6 +354,7 @@ class SourceConverter {
         this.advancing.set(name, [...this.advancing.get(name) ?? [], { trigger, path: at, consumed: false }]);
       });
     }
+    this.actionsInput = Array.isArray(input.actions) ? input.actions : [];
     for (const key of ['actions', 'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers'] as const) {
       if (input[key] === undefined) continue;
       const kind = key.endsWith('Actions') || key === 'actions' ? 'action'
@@ -364,6 +369,7 @@ class SourceConverter {
         }
       });
     }
+    result.rules.push(...this.extraRules);
     for (const [name, list] of this.advancing) for (const entry of list) if (!entry.consumed)
       reject(`${entry.path}/advanceEffect`, 'v1-reference', `Effect "${name}" with a counter is not defined by an action of this automation; v1 advances the counter of an effect of any source, which needs an explicit binding`);
     if (Array.isArray(input.actions) && input.actions.some(action => isObject(action)
@@ -1111,7 +1117,7 @@ class SourceConverter {
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger', active?: { name: string }): Rule {
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
       'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage', 'check',
-      'shiftStance', 'refocus', 'hostOwned', 'hostRollAction', 'deferSourceUse']
+      'shiftStance', 'refocus', 'hostOwned', 'hostRollAction', 'deferSourceUse', 'followUpAction', 'chatDamage']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -1119,7 +1125,7 @@ class SourceConverter {
         'timing', 'chatOnly', 'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'magicOnly',
         'proficiency', 'damageDie', 'multiplier', 'magicDamage', 'maximizeDie', 'secondaryWeaponDie', 'hopeDice',
         'linkedDamageTrait', 'linkedDamageMultiplier', 'allResourceDice', 'combo', 'resourceRoll', 'sendRoll', 'check',
-        'keepItem', 'effect', 'matchingDice', 'requiresRollOutcome', 'hostOwned',
+        'keepItem', 'effect', 'matchingDice', 'requiresRollOutcome', 'hostOwned', 'expendOn', 'extraHopeDie', 'damage',
         // Task G3a: read by the enclosing effect's lifecycle (`ends[].unlessOption`); the option itself is unchanged.
         ...this.effectContext ? ['preserveEffect'] : []]
         : ['timing', 'chatOnly', 'magicOnly', 'hopeDice', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
@@ -1128,7 +1134,7 @@ class SourceConverter {
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain',
           'reroll', 'advantage', 'disadvantage', 'swapDuality', 'rerollDualityDie', 'dualityDieBonus', 'containsDie', 'weaponDamage', 'banishDifficulty',
           'exclusiveRollGroup', 'repeatable', 'spendHopeAmount', 'choices', 'tokenGain', 'endEffect', 'keepItem',
-          'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'check', 'advanceEffect'];
+          'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll', 'check', 'advanceEffect', 'followUpAction', 'chatDamage'];
     // A host-owned action's sendRoll is rolled by v1's host instead of the sheet (task G2c, `hostSendRoll`).
     const hostSent = kind === 'action' && isObject(value) && value.hostOwned === true && value.actionRoll === undefined;
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
@@ -1536,18 +1542,23 @@ class SourceConverter {
       const at = `${path}/actionRoll`;
       const spec = object(input.actionRoll, at, ['trait', 'attack', 'reaction', 'difficulty']);
       const attack = spec.attack !== undefined && flag(spec.attack, `${at}/attack`);
-      // v1 rolls an attack with the feature weapon of the source's damage action, or else of the damage of an effect the action
-      // applies (a pending effect, found again by the source's name); the second has no v2 form yet.
-      if (attack && !this.attackDamage && Array.isArray(input.steps) && input.steps.some(step => isObject(step) && isObject(step.effect)
-          && Array.isArray(step.effect.actions) && step.effect.actions.some(action => isObject(action) && action.damage !== undefined)))
-        reject(`${path}/actionRoll`, 'v1-chat-damage', "v1 passes the damage of the effect this attack applies as the roll's weapon and opens it again from the roll's chat damage button (by the source's name); a requested v2 roll can name a damage rule of its own source only");
+      // v1 rolls an attack with the feature weapon of the source's damage action, or else (task G2e) of the first damage action of
+      // the first effect the action applies (a pending effect, found again by the source's name): `weaponEffect` names that effect.
+      const pending = attack && !this.attackDamage && Array.isArray(input.steps) ? input.steps
+        .map(step => isObject(step) && isObject(step.effect) && Array.isArray(step.effect.actions) ? step.effect : undefined)
+        .find(effect => effect?.actions && (effect.actions as unknown[]).some(action => isObject(action) && action.damage !== undefined)) : undefined;
+      const pendingAction = pending ? (pending.actions as unknown[]).find(action => isObject(action) && action.damage !== undefined) as LegacyObject : undefined;
+      const pendingWeapon = pending && pendingAction && typeof pending.name === 'string' && typeof pendingAction.id === 'string'
+        ? { weapon: `action-${pendingAction.id}`, weaponEffect: pending.name } : undefined;
+      if (pending && !pendingWeapon)
+        reject(`${path}/actionRoll`, 'v1-chat-damage', "The damage of the effect this attack applies has no named effect or damage action ID");
       rule.steps.push({ type: 'requestRoll',
         action: legacyId,
         ...(spec.trait !== undefined ? { trait: oneOf(spec.trait, ROLL_TRAITS, `${at}/trait`) } : {}),
         ...(spec.attack !== undefined ? { attack } : {}),
         ...(spec.reaction !== undefined ? { reaction: flag(spec.reaction, `${at}/reaction`) } : {}),
         ...(spec.difficulty !== undefined ? { difficulty: numeric(spec.difficulty, `${at}/difficulty`) } : {}),
-        ...(attack && this.attackDamage ? { weapon: this.attackDamage } : {}),
+        ...(attack && this.attackDamage ? { weapon: this.attackDamage } : {}), ...pendingWeapon,
         as: 'actionRoll' });
     }
     if (input.outcome !== undefined) {
@@ -1593,7 +1604,102 @@ class SourceConverter {
       rule.steps.push({ type: 'consumeItem', amount: 1 });
     else if (input.keepItem !== undefined) flag(input.keepItem, `${path}/keepItem`);
     if (gates.length) rule.condition = formula(gates.map(gate => `(${gate})`).join(' && '));
+    if (kind !== 'option' && (input.followUpAction !== undefined || input.chatDamage !== undefined)) this.chatFollowUp(input, path, kind, rule);
+    if (kind === 'option' && !active) this.optionConsequences(input, path, rule, legacyId);
     return rule;
+  }
+
+  /**
+   * v1 `followUpAction` and `chatDamage` (task G2e): v1's host attaches a follow-up button (`actionFollowUp`, a chat-only action
+   * roll of the source) or a spell damage button (`actionDamage`) to the report of an action or roll trigger it runs. v2: the
+   * rule's `followUp` names a chat action rule (for `chatDamage` a generated one whose spell damage dialog is titled by the source
+   * and costs nothing), and the host attaches it to the run's report.
+   */
+  private chatFollowUp(input: LegacyObject, path: string, kind: 'action' | 'trigger', rule: Rule): void {
+    if (input.followUpAction !== undefined && input.chatDamage !== undefined)
+      reject(`${path}/chatDamage`, 'v1-ambiguous', 'v1 attaches both buttons to one report, which v2 cannot; keep followUpAction or chatDamage');
+    const field = input.followUpAction !== undefined ? 'followUpAction' : 'chatDamage';
+    // v1's sheet sends only these actions to its host, which alone attaches the button; other actions run in the sheet without it.
+    if (kind === 'action' && !this.hostRun)
+      reject(`${path}/${field}`, 'v1-ambiguous', `v1 attaches ${field} only to the report of an action its host runs (hostOwned, target, check or chatBenefits); remove it`);
+    if (rule.presentation?.noReport)
+      reject(`${path}/${field}`, 'v1-ambiguous', `v1 attaches ${field} to the action's report, which a roll the host makes for it replaces; remove it`);
+    if (field === 'followUpAction') {
+      const id = identifier(input.followUpAction, `${path}/followUpAction`);
+      const target = this.actionsInput.find(action => isObject(action) && action.id === id);
+      // v1's host refuses the action unless the follow-up is a chat-only action roll of the same automation.
+      if (!isObject(target) || target.chatOnly !== true || !isObject(target.actionRoll))
+        reject(`${path}/followUpAction`, 'v1-reference', `The follow-up "${id}" must be a chatOnly action with actionRoll in the same automation`);
+      rule.followUp = `action-${id}`;
+      return;
+    }
+    const at = `${path}/chatDamage`;
+    const damage = this.damage({ chatDamage: input.chatDamage }, path, 'chatDamage');
+    const id = `${rule.id}-chat-damage`;
+    if (this.ids.has(id)) reject(at, 'v1-ambiguous', `The generated chat damage rule "${id}" collides with another rule`);
+    this.ids.add(id);
+    // v1: bus.spellDamage(<the source's name>, chatDamage, false, () => {}) - magic unless typed, tagged spelldamage, not critical,
+    // titled by the source, and nothing is paid after the send.
+    this.extraRules.push({ id, label: 'Damage', trigger: { type: 'action', visibility: 'chat' },
+      texts: { chatButton: 'Damage', roll: '{source}' }, presentation: { noReport: true },
+      steps: [{ ...damage, damageType: damage.damageType ?? 'magic', spell: true }] });
+    rule.followUp = id;
+  }
+
+  /**
+   * Roll option fields that act after the roll (task G2e). `damage` is a documented no-op: neither v1's sheet nor its host reads
+   * a roll option's damage. `expendOn` (v1's host, for an item's own option) empties the option's `requiresResource` pool when
+   * the option's own die shows that face; `extraHopeDie` (v1's host, for a host-owned option) rolls an extra Hope die, keeps the
+   * higher and clears the `dismiss` pool once the resource is empty. Both become an automatic after-roll rule of the source that
+   * finds the option on the posted roll by its `option:` tag (`optionTag`).
+   */
+  private optionConsequences(input: LegacyObject, path: string, rule: Rule, legacyId: string): void {
+    if (input.damage !== undefined) {
+      const spec = object(input.damage, `${path}/damage`, ['dice', 'fixed', 'extraDice', 'type', 'count']);
+      this.dice(spec.dice, `${path}/damage/dice`);
+      if (spec.fixed !== undefined) flag(spec.fixed, `${path}/damage/fixed`);
+      if (spec.type !== undefined) oneOf(spec.type, ['physical', 'magic'], `${path}/damage/type`);
+      if (spec.count !== undefined) oneOf(spec.count, ['spellcast'], `${path}/damage/count`);
+      if (spec.extraDice !== undefined) numeric(spec.extraDice, `${path}/damage/extraDice`);
+    }
+    const tag = `optionTag(${JSON.stringify(legacyId)})`;
+    const after = (id: string, steps: Step[], repeatable: boolean, condition = `contains(event.roll.tags, ${tag})`): Rule => {
+      const ruleId = `${rule.id}-${id}`;
+      if (this.ids.has(ruleId)) reject(path, 'v1-ambiguous', `The generated rule "${ruleId}" collides with another rule`);
+      this.ids.add(ruleId);
+      return { id: ruleId, label: rule.label, trigger: { type: 'roll', phase: 'after', on: 'any', activation: 'automatic', audience: 'self', scope: 'any',
+        ...repeatable && { repeatable: true } }, condition: formula(condition), steps };
+    };
+    if (input.expendOn !== undefined) {
+      const face = numeric(input.expendOn, `${path}/expendOn`);
+      if (!Number.isInteger(face) || face < 1 || face > 1000) reject(`${path}/expendOn`, 'v1-bounds', 'expendOn must be a whole face from 1 to 1000');
+      // v1's host reads expendOn only from the top-level rollOptions of an inventory item (applyExpendingOptions) with a pool to empty.
+      const read = (this.category === 'items' || this.category === 'consumables') && !this.effectContext
+        && /\/rollOptions\/\d+$/.test(path) && input.requiresResource !== undefined;
+      if (read) this.extraRules.push(after('expend', [
+        { type: 'forEach', collection: formula('event.roll.dice'), item: 'die', maxIterations: 1000, steps: [],
+          collect: formula(`locals.die.option == ${tag} && locals.die.face == ${face}`), as: 'expended' },
+        { type: 'branch', condition: formula('anyOf(results.expended)'), then: [
+          { type: 'change', resource: this.resource(input.requiresResource, `${path}/requiresResource`, true), operation: 'set', amount: 0 },
+          { type: 'report', text: `{name} rolled ${face}: its energy is expended until it is recharged as a downtime move.`,
+            values: { name: formula('source.name') } }] }], true));
+    }
+    if (input.extraHopeDie !== undefined) {
+      const at = `${path}/extraHopeDie`;
+      const spec = object(input.extraHopeDie, at, ['resource', 'dismiss']);
+      if (input.hostOwned !== true)
+        reject(at, 'v1-ambiguous', "v1's host rolls the extra Hope die only for a hostOwned option; add hostOwned or remove extraHopeDie");
+      if (input.roll !== 'duality' && input.roll !== 'action' && input.roll !== 'reaction')
+        reject(at, 'v1-ambiguous', "v1's host refuses an extra Hope die on a roll without Duality dice; select a Duality roll");
+      const resource = this.customResource(spec.resource, `${at}/resource`);
+      const steps: Step[] = [{ type: 'dualityDice', operation: 'extraDie', die: 'hope' }];
+      if (spec.dismiss !== undefined) steps.push({ type: 'branch', condition: formula(`resources[${JSON.stringify(resource)}] <= 0`), then: [
+        { type: 'change', resource: this.resource(spec.dismiss, `${at}/dismiss`, true), operation: 'set', amount: 0 },
+        { type: 'report', text: 'No extra Hope dice remain; the Divine Manifestation disappears.' }] });
+      // A repeat of the roll (tagged `reroll`) copies the option's tag but pays nothing: v1's host charges the option again for
+      // its extra die (the resent hostOptions), which a v2 repeat does not, so the extra die is not rolled on a repeat.
+      this.extraRules.push(after('extra-hope-die', steps, false, `contains(event.roll.tags, ${tag}) && !contains(event.roll.tags, "reroll")`));
+    }
   }
 
   /** v1 `Automation.stances`: named stances with a tier, an effect and an optional damage-trait choice (task F2). */
@@ -1822,11 +1928,11 @@ class SourceConverter {
    * v1 `damage` on a sheet action: the sheet opens the damage dialog of a feature weapon built from it (view.ts openFeatureDamage) and
    * charges the action once the roll was sent. The dialog rolls and posts the damage, so the result is revealed only by the send.
    */
-  private damage(action: LegacyObject, path: string): Extract<Step, { type: 'requestDamage' }> {
-    const at = `${path}/damage`;
+  private damage(action: LegacyObject, path: string, field: 'damage' | 'chatDamage' = 'damage'): Extract<Step, { type: 'requestDamage' }> {
+    const at = `${path}/${field}`;
     if (action.actionRoll !== undefined)
       reject(`${path}/actionRoll`, 'v1-ambiguous', 'v1 opens the damage dialog instead of rolling actionRoll; remove actionRoll or damage');
-    const input = object(action.damage, at, ['dice', 'fixed', 'extraDice', 'type', 'count']);
+    const input = object(action[field], at, ['dice', 'fixed', 'extraDice', 'type', 'count']);
     // v1 substitutes a source resource (@name before the die) with its current value, at least 0, when it opens the dialog.
     const reference = typeof input.dice === 'string' ? /^@([A-Za-z_][\w-]*?)d(\d+)([+-]\d+)?$/.exec(input.dice.trim()) : null;
     // The damage an attack roll of the source carries as its weapon (task G2c) is named by literal dice, which v1 rolls the same.

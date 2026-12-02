@@ -218,7 +218,8 @@ export interface ChatMessage {
   restDice?: import('./daggerheart/rest').RestDie[];
   actionBenefits?: { options: import('./daggerheart/engine').ChatBenefit[]; actorIds: string[]; claimedBy: string[]; sessionId: string; allowSourceOwner?: boolean; stressCapacity?: number; maxClaims?: number; excludeSourceActor?: boolean };
   actionDamage?: { label: string; damage: NonNullable<import('./daggerheart/engine').ActionDef['damage']> };
-  actionFollowUp?: { name: string; id: string; label: string };
+  /** `source` and `rule` (task G2e): a v2 follow-up, the source instance key and chat action rule its button runs. */
+  actionFollowUp?: { name: string; id: string; label: string; source?: string; rule?: string };
   /** Client-trusted v2 roll operations committed in the same automation batch as this action. */
   automationRolls?: Array<Record<string, unknown>>;
   rollSource?: RollSource;
@@ -238,6 +239,11 @@ export interface RollContribution {
   expression: string;
   rollSource?: RollSource;
   notes?: Array<{ label: string; impact: string }>;
+  /**
+   * The `option:` roll tag of the roll option this contribution comes from (automation v2, task G2e); the host keeps it on the
+   * breakdown entry, so after-roll rules can tell which option rolled which die (`event.roll.dice[].option`).
+   */
+  option?: string;
 }
 
 export interface RollDetail extends RollContribution {
