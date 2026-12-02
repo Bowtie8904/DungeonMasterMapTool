@@ -104,6 +104,38 @@ class PairedEquipmentTest {
     }
 
     @Test
+    void aV2RowIsLeftUntouchedAndNonObjectAutomationIsReplaced() throws Exception {
+        List<ObjectNode> files = v2Files();
+        JsonNode expected = files.get(1).path("entries").get(0).path("automation");
+        String own = "{\"rules\":[{\"id\":\"mine\",\"trigger\":{\"type\":\"passive\"},\"steps\":[]}]}";
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"inventory":[{"name":"Torch","type":"gear","qty":3}],"activeWeapons":[],
+                 "carriedWeapons":[{"name":"Torch","automation":%s},{"name":"Torch","automation":"x"},{"name":"Torch","automation":[1]}]}
+                """.formatted(own));
+        CatalogSheets.refresh(sheet, files);
+        assertEquals(MAPPER.readTree(own), sheet.path("carriedWeapons").get(0).path("automation"));
+        assertEquals(expected, sheet.path("carriedWeapons").get(1).path("automation"));
+        assertEquals(expected, sheet.path("carriedWeapons").get(2).path("automation"));
+    }
+
+    @Test
+    void aV2CatalogWeaponWithoutATokenLightStepKeepsV1LightRows() throws Exception {
+        List<ObjectNode> files = v2Files();
+        for (JsonNode entry : files.get(1).path("entries"))
+            if ("torch".equals(entry.path("id").asText()))
+                ((ObjectNode) entry).set("automation", MAPPER.readTree("{\"rules\":[{\"id\":\"other\",\"trigger\":{\"type\":\"passive\"},\"steps\":[]}]}"));
+        JsonNode other = files.get(1).path("entries").get(0).path("automation");
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"inventory":[{"name":"Torch","type":"gear","qty":2}],"activeWeapons":[],
+                 "carriedWeapons":[{"name":"Torch","automation":{"tokenLight":"torch"}},{"name":"Torch"}]}
+                """);
+        CatalogSheets.refresh(sheet, files);
+        assertEquals("torch", sheet.path("carriedWeapons").get(0).path("automation").path("tokenLight").asText());
+        assertFalse(sheet.path("carriedWeapons").get(0).path("automation").has("rules"));
+        assertEquals(other, sheet.path("carriedWeapons").get(1).path("automation"));
+    }
+
+    @Test
     void deletingFromEitherSurfaceDoesNotResurrectInventory() throws Exception {
         ObjectNode sheet = hero(3), before = sheet.deepCopy();
         sheet.withArray("carriedWeapons").remove(0);

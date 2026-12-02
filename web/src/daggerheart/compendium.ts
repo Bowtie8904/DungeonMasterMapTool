@@ -273,7 +273,8 @@ export function addToSheet(c: CharacterSheet, category: string, e: CompendiumEnt
  * override that differs from the step stays, as v1 kept it).
  */
 function carriesOnlyCatalogLight(row: Automation | undefined, catalog: Automation): boolean {
-  if (!row) return true;
+  // Not an object (absent, a string, a list): nothing a v1 row could mean, as on the host.
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return true;
   const keys = Object.keys(row);
   if (!keys.length) return true;
   if (keys.some(key => key !== 'tokenLight' && key !== 'tokenLightSettings')) return false;

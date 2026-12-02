@@ -170,6 +170,30 @@ describe('paired torches with a v2 catalog weapon', () => {
     expect(c.inventory[0].qty).toBe(4);
   });
 
+  it('replaces a row whose automation is not an object, as the host does', () => {
+    const c = emptyCharacter('Hero');
+    const text = weaponFrom(torch), list = weaponFrom(torch);
+    text.automation = 'x' as never;
+    list.automation = [1] as never;
+    c.activeWeapons = [text, list];
+    syncV2(c);
+    expect(text.automation).toEqual(fixture.automation);
+    expect(list.automation).toEqual(fixture.automation);
+  });
+
+  it('keeps a v1 light row when the v2 catalog weapon has no tokenLight step', () => {
+    const copy = v2Files();
+    copy[1].entries.find(entry => entry.id === 'torch')!.automation = { rules: [{ id: 'other', trigger: { type: 'passive' }, steps: [] }] } as never;
+    const c = emptyCharacter('Hero');
+    const light = weaponFrom(torch), bare = weaponFrom(torch);
+    light.automation = { tokenLight: 'torch' };
+    delete bare.automation;
+    c.activeWeapons = [light, bare];
+    syncPairedEquipment(c, undefined, copy);
+    expect(light.automation).toEqual({ tokenLight: 'torch' });
+    expect(bare.automation).toEqual({ rules: [{ id: 'other', trigger: { type: 'passive' }, steps: [] }] });
+  });
+
   it('never writes into a v2 row and is idempotent', () => {
     const c = emptyCharacter('Hero');
     const row = weaponFrom(torch);
