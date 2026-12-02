@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 497 fields in 20 interfaces; 405 primitive, 79 handler, 13 core; 264 convert today, 233 do not (owners: G3, H, I, J, K, L, L2, Q).
+Totals: 497 fields in 20 interfaces; 408 primitive, 76 handler, 13 core; 267 convert today, 230 do not (owners: G3, H, I, J, K, L, L2, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -453,12 +453,12 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `damageTypeChoice` | primitive | step:damageRules | A2 | yes | damageRules typeChoice. |
 | `requirement` | primitive | step:weaponRestriction | A2 | yes |  |
 | `reloading` | primitive | step:reloading | A2 | yes |  |
-| `overflowHope` | handler | handler:resource-overflow | K | no | Armor clear that exceeds the marked slots gains Hope. |
+| `overflowHope` | handler | handler:resource-overflow | K | no | Armor clear that exceeds the marked slots gains Hope. K5 blocker: needs an armor-clear event carrying the requested and cleared counts, emitted by every armor clear path (see AUTOMATION_V2_SCHEMA.md K5). |
 | `equipEffect` | primitive | trigger:watch + step:applyEffect + step:removeEffect + expr:equipped | A2 (converted in G3) | yes | Task G3h: two host-applied watch rules on equipped("armor", source.id): enter applies the effect unless hasEffect(&lt;name&gt;), exit removes the effect of that key the armor applied (removeEffect fromSource). The host runs them from HostEffectLifecycle.afterChange on every normalized sheet change, as v1 ArmorFeatureRules.normalize. |
-| `armorFullEffect` | handler | handler:reactive-armor | K | no | Declarative surface is trigger:watch + step:applyEffect; host enforces it. |
-| `armorHalfEffect` | handler | handler:reactive-armor | K | no |  |
-| `armorFullHeldEffect` | handler | handler:reactive-armor | K | no |  |
-| `zeroHopeClearArmor` | handler | handler:reactive-armor | K | no | Armor Slots cleared when Hope drops to 0. |
+| `armorFullEffect` | primitive | trigger:watch + step:applyEffect + step:removeEffect + expr:equipped + expr:actor | A2 (converted in K) | yes | Task K5: host-applied watch rules (G3h producer) on equipped("armor", source.id) and the Armor track: enter (the track becomes full) applies the effect unless hasEffect(&lt;name&gt;); exit (the armor stops being equipped) removes the one the armor applied. |
+| `armorHalfEffect` | primitive | trigger:watch + step:applyEffect + step:removeEffect + expr:equipped + expr:actor | A2 (converted in K) | yes | Task K5: host-applied watch rules (G3h producer) on equipped("armor", source.id) and the Armor track: enter (at least half the Armor Slots marked) applies the effect, exit removes the one the armor applied. |
+| `armorFullHeldEffect` | primitive | trigger:watch + step:applyEffect + step:removeEffect + expr:equipped + expr:actor | A2 (converted in K) | yes | Task K5: host-applied watch rules (G3h producer) on equipped("armor", source.id) and the Armor track: enter (every Armor Slot marked) applies the effect, exit (a slot is cleared or the armor is unequipped) removes the one the armor applied. |
+| `zeroHopeClearArmor` | handler | handler:reactive-armor | K | no | Armor Slots cleared when Hope drops to 0. K5 blocker: the clear must run on the host for every Hope drop (v1 normalizes each stored sheet), but a host-applied watch rule admits only applyEffect/removeEffect; a browser-run rule would miss host-made Hope changes. Needs the host-literal change step extension (see AUTOMATION_V2_SCHEMA.md K5). |
 | `manual` | primitive | automation.notes | A2 | yes | (Undeclared in the TypeScript interface; found in catalog data.) Prose notes shown with the source; not declared in the v1 interface. |
 
 ## AttachmentDef

@@ -249,7 +249,7 @@ class SourceConverter {
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
       'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'actionBenefits', 'usesOverrides',
-      'equipEffect']);
+      'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -457,6 +457,8 @@ class SourceConverter {
     }
     if (input.usesOverrides !== undefined) result.rules.push(usesOverrides(input.usesOverrides, `${path}/usesOverrides`));
     if (input.equipEffect !== undefined) result.rules.push(...this.equipEffect(input.equipEffect, `${path}/equipEffect`));
+    for (const key of ['armorHalfEffect', 'armorFullHeldEffect', 'armorFullEffect'] as const)
+      if (input[key] !== undefined) result.rules.push(...this.armorStateEffect(key, input[key], `${path}/${key}`));
     if (input.spellcastSuccessSteps !== undefined) result.rules.push(this.spellcastSuccess(input, path));
     this.damageDuplicates(input, path);
     for (const key of ['modifiers', 'conditionalModifiers'] as const) {
@@ -1120,6 +1122,33 @@ class SourceConverter {
       { id: 'unequip-effect', trigger: { type: 'watch', condition: structuredClone(equipped), edge: 'exit' },
         steps: [{ type: 'removeEffect', key: effect.key, fromSource: true }] },
     ];
+  }
+
+  /**
+   * Task K5: v1 `armorHalfEffect`, `armorFullHeldEffect` and `armorFullEffect` (armor only; `ArmorFeatureRules.normalize` on every
+   * saved sheet change). All three become host-applied watch rules (the G3h producer) on the equipped armor's Armor track:
+   * - Half (Beacon of Despair): the effect is kept while at least half of the Armor Slots are marked (`marked * 2 >= max`, v1's
+   *   `on >= (slots + 1) / 2`): `enter` applies it, `exit` removes the one this armor applied.
+   * - FullHeld (Reinforced): the same while every Armor Slot is marked.
+   * - Full (Last Bastion): applied when the track becomes full (unless an effect of that name is held, so ending it early while
+   *   full does not recreate it) and removed when the armor stops being the equipped armor.
+   * Each condition includes `equipped("armor", source.id)`, so equipping a full armor enters and unequipping exits. Every enter
+   * rule applies only unless an effect of that name is held, so an effect v1 added before the entry became v2 is never doubled.
+   */
+  private armorStateEffect(key: 'armorHalfEffect' | 'armorFullHeldEffect' | 'armorFullEffect', value: unknown, path: string): Rule[] {
+    if (this.category !== 'armor') reject(path, 'v1-ambiguous', `v1 applies ${key} only from the equipped armor; remove it`);
+    const effect: Effect = { ...this.effect(value, path), stacking: 'stack' };
+    const marked = key === 'armorHalfEffect' ? 'actor.tracks.armor.marked * 2 >= actor.tracks.armor.max'
+      : 'actor.tracks.armor.marked >= actor.tracks.armor.max';
+    const when = () => formula(`equipped("armor", source.id) && actor.tracks.armor.max > 0 && ${marked}`);
+    const id = key === 'armorHalfEffect' ? 'armor-half' : key === 'armorFullHeldEffect' ? 'armor-full-held' : 'armor-full';
+    const apply: Rule = { id: `${id}-enter`, trigger: { type: 'watch', condition: when(), edge: 'enter' },
+      condition: formula(`!hasEffect(${JSON.stringify(effect.key)})`),
+      steps: [{ type: 'applyEffect', effect }] };
+    const gone = key === 'armorFullEffect' ? formula('equipped("armor", source.id)') : when();
+    const remove: Rule = { id: `${id}-exit`, trigger: { type: 'watch', condition: gone, edge: 'exit' },
+      steps: [{ type: 'removeEffect', key: effect.key, fromSource: true }] };
+    return [apply, remove];
   }
 
   /**

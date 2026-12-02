@@ -297,14 +297,40 @@ public final class EffectLifecycle {
         for (JsonNode effect : current.path("effects"))
             if (effect.path("id").isTextual()) effects.put(effect.get("id").textValue(), effect.get("automation"));
         ObjectNode copy = previous.deepCopy();
+        // Task K5: a row the stored sheet holds without an instanceId (only the browser assigns them) is the same source as the
+        // current row with an ID of the same catalog ID (or name): it takes that ID and definition, so its state is read rather
+        // than lost and the first save after an upgrade does not read the source as absent before (every enter would fire).
+        java.util.Set<String> previousIds = new java.util.HashSet<>();
         for (String field : ROW_FIELDS)
             for (JsonNode row : rowsOf(copy, field))
-                if (row instanceof ObjectNode object && row.path("instanceId").isTextual() && rows.containsKey(row.get("instanceId").textValue()))
-                    replaceAutomation(object, rows.get(row.get("instanceId").textValue()));
+                if (row.path("instanceId").isTextual()) previousIds.add(row.get("instanceId").textValue());
+        Map<String, java.util.ArrayDeque<JsonNode>> unmatched = new java.util.HashMap<>();
+        for (String field : ROW_FIELDS)
+            for (JsonNode row : rowsOf(current, field))
+                if (row.path("instanceId").isTextual() && !previousIds.contains(row.get("instanceId").textValue()))
+                    unmatched.computeIfAbsent(identity(row), k -> new java.util.ArrayDeque<>()).add(row);
+        for (String field : ROW_FIELDS)
+            for (JsonNode row : rowsOf(copy, field)) {
+                if (!(row instanceof ObjectNode object)) continue;
+                if (row.path("instanceId").isTextual()) {
+                    if (rows.containsKey(row.get("instanceId").textValue())) replaceAutomation(object, rows.get(row.get("instanceId").textValue()));
+                    continue;
+                }
+                java.util.ArrayDeque<JsonNode> candidates = unmatched.get(identity(row));
+                JsonNode match = candidates == null ? null : candidates.poll();
+                if (match == null) continue;
+                object.set("instanceId", match.get("instanceId"));
+                replaceAutomation(object, match.get("automation"));
+            }
         for (JsonNode effect : copy.path("effects"))
             if (effect instanceof ObjectNode object && effect.path("id").isTextual() && effects.containsKey(effect.get("id").textValue()))
                 replaceAutomation(object, effects.get(effect.get("id").textValue()));
         return copy;
+    }
+
+    private static String identity(JsonNode row) {
+        JsonNode id = row.path("catalog").path("id");
+        return id.isTextual() ? id.textValue() : row.path("name").asText("");
     }
 
     private static List<JsonNode> rowsOf(JsonNode sheet, String field) {
