@@ -3,7 +3,7 @@ import sharedSchema from '../../../src/main/resources/daggerheart/automation-v2.
 import { templatePlaceholders, validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, isObject, pointer, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
-import { BUILT_IN_TOKEN_CONDITIONS, CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
+import { BUILT_IN_TOKEN_CONDITIONS, CURRENT_TRACKS, MOVED_CARD, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
   type Dice, type Effect, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
   type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
 
@@ -1296,6 +1296,8 @@ class Validator {
             reject(`${at}/group`, 'reference', `No setMode step of this source uses the mode group "${step.group}"`);
           break;
         case 'report': this.substitutions(step.values ?? {}, step.text, `${at}/text`, at, context); break;
+        // Task J4: a card move binds the card that went to the vault.
+        case 'moveCard': output = MOVED_CARD; break;
       }
       if ('as' in step && step.as) {
         if (!output) reject(`${at}/as`, 'output', 'This operation does not return a value');

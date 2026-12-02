@@ -42,9 +42,9 @@ async function run(c: CharacterSheet, name: string, fear: number, answers: { amo
 }
 
 describe('I5 conversion of specialAction', () => {
-  it('converts the maintained Mass Disguise and Night Terror and leaves Vitality to card vaulting (J)', () => {
+  it('converts the maintained Vitality, Mass Disguise and Night Terror (Vitality since J4)', () => {
     const { legacy } = loadCatalogSources({ ...domainCards, entries: ['mass-disguise', 'night-terror', 'vitality'].map(entry) });
-    expect(legacy.map(item => [item.entryId, item.owners, item.diagnostics[0].code])).toEqual([['vitality', ['J'], 'v1-card-vault']]);
+    expect(legacy).toEqual([]);
   });
 
   it('rejects fields v1\'s host ignores beside the kind', () => {

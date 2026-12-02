@@ -1469,6 +1469,8 @@ final class AutomationValidator {
                 }
                 case "report" -> substitutions(step.has("values") ? step.get("values") : MAPPER.createObjectNode(),
                         text(step, "text"), at + "/text", at, context);
+                // Task J4: a card move binds the card that went to the vault.
+                case "moveCard" -> output = ValueType.object("name", STRING, "level", NUMBER, "domain", STRING);
                 default -> { }
             }
             if (Js.truthy(step.get("as"))) {

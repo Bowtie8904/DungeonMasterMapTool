@@ -1,0 +1,2428 @@
+[
+  {
+    "name": "Channel Raw Power vaults Beta for Hope",
+    "start": {
+      "mancer": {
+        "done": false
+      },
+      "levelUps": [],
+      "name": "Sorcerer",
+      "pronouns": "",
+      "className": "Sorcerer",
+      "subclass": "Elemental Origin",
+      "domains": [],
+      "ancestry": "",
+      "community": "",
+      "player": "",
+      "level": 8,
+      "evasion": 0,
+      "effects": [],
+      "usage": {},
+      "armorTrack": {
+        "slots": 0,
+        "total": 12,
+        "on": 0
+      },
+      "hp": {
+        "slots": 0,
+        "total": 12,
+        "on": 0
+      },
+      "stress": {
+        "slots": 6,
+        "total": 12,
+        "on": 0
+      },
+      "hope": {
+        "slots": 6,
+        "total": 6,
+        "on": 2
+      },
+      "proficiency": {
+        "slots": 6,
+        "total": 6,
+        "on": 1
+      },
+      "traits": [
+        {
+          "name": "Agility",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Strength",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Finesse",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Instinct",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Presence",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Knowledge",
+          "mod": 0,
+          "marked": false
+        }
+      ],
+      "experiences": [],
+      "features": [
+        {
+          "name": "Transcendence",
+          "text": "Once per long rest, you can transform into a physical manifestation of your element. When you do, describe your transformation and choose two of the following benefits to gain until your next rest:\n\n- +4 bonus to your Severe threshold\n\n- +1 bonus to a character trait of your choice\n\n- +1 bonus to your Proficiency\n\n- +2 bonus to your Evasion",
+          "type": "subclass",
+          "automation": {
+            "rules": [
+              {
+                "id": "limits",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "counter",
+                    "id": "source",
+                    "max": 1,
+                    "per": "longRest"
+                  }
+                ]
+              },
+              {
+                "id": "action-use",
+                "label": "Transcendence",
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
+                },
+                "steps": [
+                  {
+                    "type": "use",
+                    "counter": "source"
+                  },
+                  {
+                    "type": "choose",
+                    "prompt": "Choose exactly 2 different benefits.",
+                    "min": 2,
+                    "max": 2,
+                    "as": "benefits",
+                    "options": [
+                      {
+                        "id": "severe",
+                        "label": "+4 Severe threshold"
+                      },
+                      {
+                        "id": "trait",
+                        "label": "+1 to a trait"
+                      },
+                      {
+                        "id": "proficiency",
+                        "label": "+1 Proficiency"
+                      },
+                      {
+                        "id": "evasion",
+                        "label": "+2 Evasion"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "branch",
+                    "condition": {
+                      "expr": "contains(results.benefits, \"severe\")"
+                    },
+                    "then": [
+                      {
+                        "type": "applyEffect",
+                        "effect": {
+                          "key": "Transcendence: Severe threshold",
+                          "name": "Transcendence: Severe threshold",
+                          "kind": "buff",
+                          "duration": "rest",
+                          "stacking": "replaceKey",
+                          "automation": {
+                            "rules": [
+                              {
+                                "id": "modifiers-0",
+                                "trigger": {
+                                  "type": "passive"
+                                },
+                                "steps": [
+                                  {
+                                    "type": "modify",
+                                    "stat": "severeThreshold",
+                                    "value": 4
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "report",
+                        "text": "Gained Transcendence: Severe threshold: +4 Severe threshold."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "branch",
+                    "condition": {
+                      "expr": "contains(results.benefits, \"trait\")"
+                    },
+                    "then": [
+                      {
+                        "type": "choose",
+                        "prompt": "Choose a trait to increase.",
+                        "options": [
+                          {
+                            "id": "Agility",
+                            "label": "Agility"
+                          },
+                          {
+                            "id": "Strength",
+                            "label": "Strength"
+                          },
+                          {
+                            "id": "Finesse",
+                            "label": "Finesse"
+                          },
+                          {
+                            "id": "Instinct",
+                            "label": "Instinct"
+                          },
+                          {
+                            "id": "Presence",
+                            "label": "Presence"
+                          },
+                          {
+                            "id": "Knowledge",
+                            "label": "Knowledge"
+                          }
+                        ],
+                        "min": 1,
+                        "max": 1,
+                        "as": "trait"
+                      },
+                      {
+                        "type": "branch",
+                        "condition": {
+                          "expr": "contains(results.trait, \"Agility\")"
+                        },
+                        "then": [
+                          {
+                            "type": "applyEffect",
+                            "effect": {
+                              "key": "Transcendence: Trait (Agility)",
+                              "name": "Transcendence: Trait (Agility)",
+                              "kind": "buff",
+                              "duration": "rest",
+                              "stacking": "replaceKey",
+                              "automation": {
+                                "rules": [
+                                  {
+                                    "id": "modifiers-0",
+                                    "trigger": {
+                                      "type": "passive"
+                                    },
+                                    "steps": [
+                                      {
+                                        "type": "modify",
+                                        "stat": "trait.Agility",
+                                        "value": 1
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "type": "report",
+                            "text": "Gained Transcendence: Trait (Agility): +1 to a trait (Agility)."
+                          }
+                        ]
+                      },
+                      {
+                        "type": "branch",
+                        "condition": {
+                          "expr": "contains(results.trait, \"Strength\")"
+                        },
+                        "then": [
+                          {
+                            "type": "applyEffect",
+                            "effect": {
+                              "key": "Transcendence: Trait (Strength)",
+                              "name": "Transcendence: Trait (Strength)",
+                              "kind": "buff",
+                              "duration": "rest",
+                              "stacking": "replaceKey",
+                              "automation": {
+                                "rules": [
+                                  {
+                                    "id": "modifiers-0",
+                                    "trigger": {
+                                      "type": "passive"
+                                    },
+                                    "steps": [
+                                      {
+                                        "type": "modify",
+                                        "stat": "trait.Strength",
+                                        "value": 1
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "type": "report",
+                            "text": "Gained Transcendence: Trait (Strength): +1 to a trait (Strength)."
+                          }
+                        ]
+                      },
+                      {
+                        "type": "branch",
+                        "condition": {
+                          "expr": "contains(results.trait, \"Finesse\")"
+                        },
+                        "then": [
+                          {
+                            "type": "applyEffect",
+                            "effect": {
+                              "key": "Transcendence: Trait (Finesse)",
+                              "name": "Transcendence: Trait (Finesse)",
+                              "kind": "buff",
+                              "duration": "rest",
+                              "stacking": "replaceKey",
+                              "automation": {
+                                "rules": [
+                                  {
+                                    "id": "modifiers-0",
+                                    "trigger": {
+                                      "type": "passive"
+                                    },
+                                    "steps": [
+                                      {
+                                        "type": "modify",
+                                        "stat": "trait.Finesse",
+                                        "value": 1
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "type": "report",
+                            "text": "Gained Transcendence: Trait (Finesse): +1 to a trait (Finesse)."
+                          }
+                        ]
+                      },
+                      {
+                        "type": "branch",
+                        "condition": {
+                          "expr": "contains(results.trait, \"Instinct\")"
+                        },
+                        "then": [
+                          {
+                            "type": "applyEffect",
+                            "effect": {
+                              "key": "Transcendence: Trait (Instinct)",
+                              "name": "Transcendence: Trait (Instinct)",
+                              "kind": "buff",
+                              "duration": "rest",
+                              "stacking": "replaceKey",
+                              "automation": {
+                                "rules": [
+                                  {
+                                    "id": "modifiers-0",
+                                    "trigger": {
+                                      "type": "passive"
+                                    },
+                                    "steps": [
+                                      {
+                                        "type": "modify",
+                                        "stat": "trait.Instinct",
+                                        "value": 1
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "type": "report",
+                            "text": "Gained Transcendence: Trait (Instinct): +1 to a trait (Instinct)."
+                          }
+                        ]
+                      },
+                      {
+                        "type": "branch",
+                        "condition": {
+                          "expr": "contains(results.trait, \"Presence\")"
+                        },
+                        "then": [
+                          {
+                            "type": "applyEffect",
+                            "effect": {
+                              "key": "Transcendence: Trait (Presence)",
+                              "name": "Transcendence: Trait (Presence)",
+                              "kind": "buff",
+                              "duration": "rest",
+                              "stacking": "replaceKey",
+                              "automation": {
+                                "rules": [
+                                  {
+                                    "id": "modifiers-0",
+                                    "trigger": {
+                                      "type": "passive"
+                                    },
+                                    "steps": [
+                                      {
+                                        "type": "modify",
+                                        "stat": "trait.Presence",
+                                        "value": 1
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "type": "report",
+                            "text": "Gained Transcendence: Trait (Presence): +1 to a trait (Presence)."
+                          }
+                        ]
+                      },
+                      {
+                        "type": "branch",
+                        "condition": {
+                          "expr": "contains(results.trait, \"Knowledge\")"
+                        },
+                        "then": [
+                          {
+                            "type": "applyEffect",
+                            "effect": {
+                              "key": "Transcendence: Trait (Knowledge)",
+                              "name": "Transcendence: Trait (Knowledge)",
+                              "kind": "buff",
+                              "duration": "rest",
+                              "stacking": "replaceKey",
+                              "automation": {
+                                "rules": [
+                                  {
+                                    "id": "modifiers-0",
+                                    "trigger": {
+                                      "type": "passive"
+                                    },
+                                    "steps": [
+                                      {
+                                        "type": "modify",
+                                        "stat": "trait.Knowledge",
+                                        "value": 1
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "type": "report",
+                            "text": "Gained Transcendence: Trait (Knowledge): +1 to a trait (Knowledge)."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "branch",
+                    "condition": {
+                      "expr": "contains(results.benefits, \"proficiency\")"
+                    },
+                    "then": [
+                      {
+                        "type": "applyEffect",
+                        "effect": {
+                          "key": "Transcendence: Proficiency",
+                          "name": "Transcendence: Proficiency",
+                          "kind": "buff",
+                          "duration": "rest",
+                          "stacking": "replaceKey",
+                          "automation": {
+                            "rules": [
+                              {
+                                "id": "modifiers-0",
+                                "trigger": {
+                                  "type": "passive"
+                                },
+                                "steps": [
+                                  {
+                                    "type": "modify",
+                                    "stat": "proficiency",
+                                    "value": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "report",
+                        "text": "Gained Transcendence: Proficiency: +1 Proficiency."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "branch",
+                    "condition": {
+                      "expr": "contains(results.benefits, \"evasion\")"
+                    },
+                    "then": [
+                      {
+                        "type": "applyEffect",
+                        "effect": {
+                          "key": "Transcendence: Evasion",
+                          "name": "Transcendence: Evasion",
+                          "kind": "buff",
+                          "duration": "rest",
+                          "stacking": "replaceKey",
+                          "automation": {
+                            "rules": [
+                              {
+                                "id": "modifiers-0",
+                                "trigger": {
+                                  "type": "passive"
+                                },
+                                "steps": [
+                                  {
+                                    "type": "modify",
+                                    "stat": "evasion",
+                                    "value": 2
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "report",
+                        "text": "Gained Transcendence: Evasion: +2 Evasion."
+                      }
+                    ]
+                  }
+                ],
+                "texts": {
+                  "button": "Transcendence",
+                  "chatButton": "Transcendence",
+                  "roll": "Transcendence"
+                },
+                "presentation": {
+                  "explicitReport": true
+                }
+              }
+            ]
+          },
+          "source": "Subclass mastery - Elemental Origin",
+          "instanceId": "feat-1"
+        },
+        {
+          "name": "Natural Evasion",
+          "text": "You can call forth your element to protect you from harm. When an attack roll against you succeeds, you can **mark a Stress** and describe how you use your element to defend you. When you do, roll a **d6** and add its result to your Evasion against the attack.",
+          "type": "subclass",
+          "automation": {
+            "rules": [
+              {
+                "id": "action-use",
+                "label": "Natural Evasion",
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
+                },
+                "steps": [
+                  {
+                    "type": "requestChatRoll",
+                    "label": "Natural Evasion: add to Evasion against this attack",
+                    "count": 1,
+                    "sides": 6
+                  },
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "track": "stress"
+                    },
+                    "amount": 1
+                  }
+                ],
+                "texts": {
+                  "button": "Natural Evasion",
+                  "chatButton": "Natural Evasion",
+                  "roll": "Natural Evasion"
+                }
+              }
+            ]
+          },
+          "source": "Subclass specialization - Elemental Origin",
+          "instanceId": "feat-2"
+        },
+        {
+          "name": "Elementalist",
+          "text": "Choose one of the following elements at character creation: air, earth, fire, lightning, water.\nYou can shape this element into harmless effects. Additionally, **spend a Hope** and describe how your control over this element helps an action roll you’re about to make, then either gain a +2 bonus to the roll or a +3 bonus to the roll’s damage.",
+          "type": "subclass",
+          "automation": {
+            "rules": [
+              {
+                "id": "element-choice",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "state",
+                    "id": "element",
+                    "valueType": {
+                      "enum": [
+                        "Air",
+                        "Earth",
+                        "Fire",
+                        "Lightning",
+                        "Water"
+                      ]
+                    },
+                    "optional": true
+                  }
+                ]
+              },
+              {
+                "id": "option-elemental-action",
+                "label": "Elemental aid: action",
+                "trigger": {
+                  "type": "roll",
+                  "phase": "before",
+                  "on": "action",
+                  "activation": "optional",
+                  "audience": "self",
+                  "scope": "any"
+                },
+                "steps": [
+                  {
+                    "type": "rollModifier",
+                    "value": 2
+                  },
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "track": "hope"
+                    },
+                    "amount": 1
+                  }
+                ],
+                "texts": {
+                  "option": "Shape your element to help an action"
+                },
+                "presentation": {
+                  "mergeRollModifier": true,
+                  "optionId": "elemental-action"
+                }
+              },
+              {
+                "id": "option-elemental-damage",
+                "label": "Elemental aid: damage",
+                "trigger": {
+                  "type": "roll",
+                  "phase": "before",
+                  "on": "damage",
+                  "activation": "optional",
+                  "audience": "self",
+                  "scope": "any"
+                },
+                "steps": [
+                  {
+                    "type": "rollModifier",
+                    "value": 3
+                  },
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "track": "hope"
+                    },
+                    "amount": 1
+                  }
+                ],
+                "texts": {
+                  "option": "Shape your element to add damage"
+                },
+                "presentation": {
+                  "mergeRollModifier": true,
+                  "optionId": "elemental-damage"
+                }
+              }
+            ],
+            "presentation": {
+              "stateFields": [
+                {
+                  "state": "element",
+                  "label": "Element",
+                  "once": true
+                }
+              ]
+            }
+          },
+          "source": "Subclass foundation - Elemental Origin",
+          "instanceId": "feat-3"
+        },
+        {
+          "name": "Volatile Magic",
+          "text": "**Spend 3 Hope** to reroll any number of your damage dice on an attack that deals magic damage.",
+          "type": "hope",
+          "automation": {
+            "rules": [
+              {
+                "id": "action-use",
+                "label": "Volatile Magic",
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
+                },
+                "steps": [
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "track": "hope"
+                    },
+                    "amount": 3
+                  }
+                ],
+                "texts": {
+                  "button": "Volatile Magic",
+                  "chatButton": "Volatile Magic",
+                  "roll": "Volatile Magic"
+                }
+              },
+              {
+                "id": "trigger-reroll",
+                "label": "Volatile Magic",
+                "trigger": {
+                  "type": "roll",
+                  "phase": "after",
+                  "on": "damage",
+                  "activation": "optional",
+                  "audience": "self",
+                  "scope": "any"
+                },
+                "steps": [
+                  {
+                    "type": "require",
+                    "when": {
+                      "expr": "contains(event.roll.tags, \"damage\") && !event.roll.hasDuality"
+                    },
+                    "unavailable": "Select dice from a damage roll."
+                  },
+                  {
+                    "type": "selectDice",
+                    "roll": {
+                      "expr": "event.roll"
+                    },
+                    "prompt": "Select any number of damage dice to reroll. New results replace the selected dice, even if lower.",
+                    "where": {
+                      "expr": "die.pool != \"combo\" && die.pool != \"subtracted\" && die.pool != \"maximized\""
+                    },
+                    "min": 1,
+                    "max": 1000,
+                    "as": "dice"
+                  },
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "track": "hope"
+                    },
+                    "amount": 3
+                  },
+                  {
+                    "type": "editDice",
+                    "roll": {
+                      "expr": "event.roll"
+                    },
+                    "operation": "reroll",
+                    "where": {
+                      "expr": "contains(results.dice, die.index)"
+                    }
+                  }
+                ],
+                "texts": {
+                  "chatButton": "Volatile Magic"
+                },
+                "condition": {
+                  "expr": "(event.roll.magic)"
+                }
+              }
+            ]
+          },
+          "source": "Class feature - Sorcerer",
+          "instanceId": "feat-4"
+        },
+        {
+          "name": "Arcane Sense",
+          "text": "You can sense the presence of magical people and objects within Close range.",
+          "type": "class",
+          "source": "Class feature - Sorcerer",
+          "instanceId": "feat-5"
+        },
+        {
+          "name": "Minor Illusion",
+          "text": "Make a **Spellcast Roll (10)**. On a success, you create a minor visual illusion no larger than yourself within Close range. This illusion is convincing to anyone at Close range or farther.",
+          "type": "class",
+          "automation": {
+            "rules": [
+              {
+                "id": "action-spellcast",
+                "label": "Spellcast (10)",
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
+                },
+                "steps": [
+                  {
+                    "type": "requestRoll",
+                    "action": "spellcast",
+                    "trait": "spellcast",
+                    "difficulty": 10,
+                    "as": "actionRoll"
+                  }
+                ],
+                "texts": {
+                  "button": "Spellcast (10)",
+                  "chatButton": "Spellcast (10)",
+                  "roll": "Spellcast (10)"
+                }
+              }
+            ],
+            "presentation": {
+              "hideProseControls": true
+            }
+          },
+          "source": "Class feature - Sorcerer",
+          "instanceId": "feat-6"
+        },
+        {
+          "name": "Channel Raw Power",
+          "text": "Once per long rest, you can place a domain card from your loadout into your vault and choose to either:\n\n- Gain Hope equal to the level of the card.\n\n- Enhance a spell that deals damage, gaining a bonus to your damage roll equal to twice the level of the card.",
+          "type": "class",
+          "automation": {
+            "rules": [
+              {
+                "id": "limits",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "counter",
+                    "id": "source",
+                    "max": 1,
+                    "per": "longRest"
+                  }
+                ]
+              },
+              {
+                "id": "action-use",
+                "label": "Channel Raw Power",
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
+                },
+                "steps": [
+                  {
+                    "type": "use",
+                    "counter": "source"
+                  },
+                  {
+                    "type": "moveCard",
+                    "operation": "vault",
+                    "prompt": "Choose a card from your loadout to move into the vault.",
+                    "as": "card"
+                  },
+                  {
+                    "type": "choose",
+                    "prompt": "Choose the benefit of the vaulted card.",
+                    "min": 1,
+                    "max": 1,
+                    "as": "benefit",
+                    "options": [
+                      {
+                        "id": "hope",
+                        "label": "Gain Hope equal to the card level"
+                      },
+                      {
+                        "id": "damage",
+                        "label": "Prepare a bonus of twice the card level to a damaging spell"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "branch",
+                    "condition": {
+                      "expr": "contains(results.benefit, \"hope\")"
+                    },
+                    "then": [
+                      {
+                        "type": "change",
+                        "resource": {
+                          "track": "hope"
+                        },
+                        "operation": "gain",
+                        "amount": {
+                          "expr": "results.card.level"
+                        }
+                      }
+                    ],
+                    "else": [
+                      {
+                        "type": "applyEffect",
+                        "effect": {
+                          "key": "Channel Raw Power",
+                          "name": "Channel Raw Power",
+                          "kind": "buff",
+                          "duration": "manual",
+                          "stacking": "replaceKey",
+                          "text": "{card} (level {level}): +{bonus} damage on one spell.",
+                          "automation": {
+                            "rules": [
+                              {
+                                "id": "option-damage",
+                                "label": "Channel Raw Power",
+                                "trigger": {
+                                  "type": "roll",
+                                  "phase": "before",
+                                  "on": "damage",
+                                  "activation": "optional",
+                                  "audience": "self",
+                                  "scope": "any"
+                                },
+                                "steps": [
+                                  {
+                                    "type": "rollModifier",
+                                    "value": {
+                                      "expr": "params.bonus"
+                                    }
+                                  },
+                                  {
+                                    "type": "removeEffect",
+                                    "key": "Channel Raw Power"
+                                  }
+                                ],
+                                "description": "One damaging spell.",
+                                "texts": {
+                                  "option": "Add the bonus to a damaging spell"
+                                },
+                                "presentation": {
+                                  "mergeRollModifier": true,
+                                  "optionId": "damage"
+                                },
+                                "condition": {
+                                  "expr": "(event.roll.magic)"
+                                }
+                              }
+                            ]
+                          },
+                          "bindings": {
+                            "card": {
+                              "expr": "results.card.name"
+                            },
+                            "level": {
+                              "expr": "results.card.level"
+                            },
+                            "bonus": {
+                              "expr": "results.card.level * 2"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "texts": {
+                  "button": "Channel Raw Power",
+                  "chatButton": "Channel Raw Power",
+                  "roll": "Channel Raw Power"
+                }
+              }
+            ]
+          },
+          "source": "Class feature - Sorcerer",
+          "instanceId": "feat-7"
+        }
+      ],
+      "heritage": [],
+      "activeWeapons": [],
+      "carriedWeapons": [],
+      "carriedArmor": [],
+      "gold": 0,
+      "inventory": [],
+      "loadout": [
+        {
+          "name": "Alpha",
+          "level": 2,
+          "domain": "Arcana",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "instanceId": "card-8"
+        },
+        {
+          "name": "Beta",
+          "level": 5,
+          "domain": "Midnight",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "instanceId": "card-9"
+        },
+        {
+          "name": "Gamma",
+          "level": 9,
+          "domain": "Codex",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "instanceId": "card-10"
+        }
+      ],
+      "vault": [],
+      "description": {
+        "Name": "Sorcerer",
+        "Pronouns": "",
+        "Age": "",
+        "Height": "",
+        "Physique": "",
+        "Eyes": "",
+        "Hair": "",
+        "Skin / Fur": "",
+        "Attire": "",
+        "Attitude": ""
+      },
+      "otherDetails": "",
+      "notes": "",
+      "backgroundQuestions": [],
+      "connections": [],
+      "permanentHp": 0,
+      "scars": 0,
+      "resources": {},
+      "nextInstanceId": 11
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-7",
+        "name": "Channel Raw Power"
+      },
+      "rule": "action-use",
+      "sources": {
+        "feat-7": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Channel Raw Power"
+        }
+      },
+      "operations": [
+        {
+          "type": "use",
+          "source": "feat-7",
+          "counter": "source",
+          "used": 1,
+          "max": 1,
+          "per": "longRest"
+        },
+        {
+          "type": "moveCard",
+          "source": "feat-7",
+          "operation": "vault",
+          "card": "Beta",
+          "at": 1
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hope"
+            }
+          },
+          "operation": "gain",
+          "requested": 5,
+          "amount": 4,
+          "before": 2,
+          "after": 6
+        }
+      ],
+      "label": "Channel Raw Power"
+    },
+    "expected": {
+      "loadout": [
+        "Alpha",
+        "Gamma"
+      ],
+      "vault": [
+        "Beta"
+      ],
+      "hopeOn": 6
+    }
+  },
+  {
+    "name": "Codex-Touched swaps with Spark",
+    "start": {
+      "mancer": {
+        "done": false
+      },
+      "levelUps": [],
+      "name": "Caster",
+      "pronouns": "",
+      "className": "",
+      "subclass": "",
+      "domains": [],
+      "ancestry": "",
+      "community": "",
+      "player": "",
+      "level": 1,
+      "evasion": 0,
+      "effects": [],
+      "usage": {},
+      "armorTrack": {
+        "slots": 0,
+        "total": 12,
+        "on": 0
+      },
+      "hp": {
+        "slots": 6,
+        "total": 12,
+        "on": 0
+      },
+      "stress": {
+        "slots": 6,
+        "total": 12,
+        "on": 2
+      },
+      "hope": {
+        "slots": 6,
+        "total": 6,
+        "on": 2
+      },
+      "proficiency": {
+        "slots": 6,
+        "total": 6,
+        "on": 1
+      },
+      "traits": [
+        {
+          "name": "Agility",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Strength",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Finesse",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Instinct",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Presence",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Knowledge",
+          "mod": 0,
+          "marked": false
+        }
+      ],
+      "experiences": [],
+      "features": [],
+      "heritage": [],
+      "activeWeapons": [],
+      "carriedWeapons": [],
+      "carriedArmor": [],
+      "gold": 0,
+      "inventory": [],
+      "loadout": [
+        {
+          "name": "Codex-Touched",
+          "level": 7,
+          "domain": "Codex",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "cardType": "Ability",
+          "automation": {
+            "rules": [
+              {
+                "id": "limits",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "counter",
+                    "id": "action-swap",
+                    "max": 1,
+                    "per": "rest"
+                  }
+                ]
+              },
+              {
+                "id": "action-swap",
+                "label": "Codex-Touched: swap with vault",
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
+                },
+                "steps": [
+                  {
+                    "type": "require",
+                    "when": {
+                      "expr": "loadoutCount(\"Codex\") >= 4"
+                    },
+                    "unavailable": "Requires more matching domain cards in the active loadout"
+                  },
+                  {
+                    "type": "use",
+                    "counter": "action-swap"
+                  },
+                  {
+                    "type": "moveCard",
+                    "operation": "swap",
+                    "prompt": "Choose a card from your vault."
+                  }
+                ],
+                "texts": {
+                  "button": "Swap with vault"
+                }
+              },
+              {
+                "id": "option-proficiency",
+                "label": "Codex-Touched",
+                "trigger": {
+                  "type": "roll",
+                  "phase": "before",
+                  "on": "spellcast",
+                  "activation": "optional",
+                  "audience": "self",
+                  "scope": "any"
+                },
+                "steps": [
+                  {
+                    "type": "rollModifier",
+                    "value": {
+                      "expr": "actor.stats.proficiency"
+                    }
+                  },
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "track": "stress"
+                    },
+                    "amount": 1
+                  }
+                ],
+                "presentation": {
+                  "mergeRollModifier": true,
+                  "optionId": "proficiency",
+                  "optionValue": 0
+                },
+                "condition": {
+                  "expr": "(loadoutCount(\"Codex\") >= 4)"
+                }
+              }
+            ]
+          },
+          "instanceId": "card-1"
+        },
+        {
+          "name": "C2",
+          "level": 1,
+          "domain": "Codex",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "instanceId": "card-2"
+        },
+        {
+          "name": "C3",
+          "level": 2,
+          "domain": "Codex",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "instanceId": "card-3"
+        },
+        {
+          "name": "C4",
+          "level": 3,
+          "domain": "Codex",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "instanceId": "card-4"
+        }
+      ],
+      "vault": [
+        {
+          "name": "Fireball",
+          "level": 4,
+          "domain": "Arcana",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "instanceId": "card-5"
+        },
+        {
+          "name": "Spark",
+          "level": 1,
+          "domain": "Arcana",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "instanceId": "card-6"
+        }
+      ],
+      "description": {
+        "Name": "Caster",
+        "Pronouns": "",
+        "Age": "",
+        "Height": "",
+        "Physique": "",
+        "Eyes": "",
+        "Hair": "",
+        "Skin / Fur": "",
+        "Attire": "",
+        "Attitude": ""
+      },
+      "otherDetails": "",
+      "notes": "",
+      "backgroundQuestions": [],
+      "connections": [],
+      "permanentHp": 0,
+      "scars": 0,
+      "spectralBlocked": false,
+      "resources": {},
+      "nextInstanceId": 7
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-1",
+        "name": "Codex-Touched"
+      },
+      "rule": "action-swap",
+      "sources": {
+        "card-1": {
+          "expected": null,
+          "kind": "card",
+          "name": "Codex-Touched"
+        }
+      },
+      "operations": [
+        {
+          "type": "use",
+          "source": "card-1",
+          "counter": "action-swap",
+          "used": 1,
+          "max": 1,
+          "per": "rest"
+        },
+        {
+          "type": "moveCard",
+          "source": "card-1",
+          "operation": "swap",
+          "card": "Codex-Touched",
+          "at": 0,
+          "take": "Spark",
+          "takeAt": 1
+        }
+      ],
+      "label": "Codex-Touched"
+    },
+    "expected": {
+      "loadout": [
+        "Spark",
+        "C2",
+        "C3",
+        "C4"
+      ],
+      "vault": [
+        "Fireball",
+        "Codex-Touched"
+      ]
+    }
+  },
+  {
+    "name": "Counterspell vaults itself",
+    "start": {
+      "mancer": {
+        "done": false
+      },
+      "levelUps": [],
+      "name": "Caster",
+      "pronouns": "",
+      "className": "",
+      "subclass": "",
+      "domains": [],
+      "ancestry": "",
+      "community": "",
+      "player": "",
+      "level": 1,
+      "evasion": 0,
+      "effects": [],
+      "usage": {},
+      "armorTrack": {
+        "slots": 0,
+        "total": 12,
+        "on": 0
+      },
+      "hp": {
+        "slots": 6,
+        "total": 12,
+        "on": 0
+      },
+      "stress": {
+        "slots": 6,
+        "total": 12,
+        "on": 2
+      },
+      "hope": {
+        "slots": 6,
+        "total": 6,
+        "on": 2
+      },
+      "proficiency": {
+        "slots": 6,
+        "total": 6,
+        "on": 1
+      },
+      "traits": [
+        {
+          "name": "Agility",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Strength",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Finesse",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Instinct",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Presence",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Knowledge",
+          "mod": 0,
+          "marked": false
+        }
+      ],
+      "experiences": [],
+      "features": [],
+      "heritage": [],
+      "activeWeapons": [],
+      "carriedWeapons": [],
+      "carriedArmor": [],
+      "gold": 0,
+      "inventory": [],
+      "loadout": [
+        {
+          "name": "Alpha",
+          "level": 1,
+          "domain": "Arcana",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "instanceId": "card-1"
+        },
+        {
+          "name": "Counterspell",
+          "level": 3,
+          "domain": "Arcana",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "automation": {
+            "rules": [
+              {
+                "id": "action-reaction",
+                "label": "Counterspell: Spellcast Reaction",
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
+                },
+                "steps": [
+                  {
+                    "type": "requestRoll",
+                    "action": "reaction",
+                    "trait": "spellcast",
+                    "reaction": true,
+                    "as": "actionRoll"
+                  }
+                ],
+                "texts": {
+                  "button": "Spellcast Reaction",
+                  "chatButton": "Counterspell: Spellcast Reaction",
+                  "roll": "Counterspell: Spellcast Reaction"
+                }
+              },
+              {
+                "id": "trigger-stop",
+                "label": "Successful Counterspell: stop effect and vault",
+                "trigger": {
+                  "type": "roll",
+                  "phase": "after",
+                  "on": "source:featureAction:card:Counterspell:reaction",
+                  "activation": "optional",
+                  "audience": "self",
+                  "scope": "any"
+                },
+                "steps": [
+                  {
+                    "type": "let",
+                    "as": "reportAmount",
+                    "value": 0
+                  },
+                  {
+                    "type": "report",
+                    "text": "The magical effect stops and its consequences are avoided.",
+                    "values": {
+                      "amount": {
+                        "expr": "max(0, results.reportAmount)"
+                      }
+                    }
+                  },
+                  {
+                    "type": "moveCard",
+                    "operation": "vault"
+                  }
+                ],
+                "condition": {
+                  "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                }
+              }
+            ],
+            "presentation": {
+              "hideProseControls": true
+            }
+          },
+          "instanceId": "card-2"
+        },
+        {
+          "name": "Beta",
+          "level": 2,
+          "domain": "Arcana",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "instanceId": "card-3"
+        }
+      ],
+      "vault": [],
+      "description": {
+        "Name": "Caster",
+        "Pronouns": "",
+        "Age": "",
+        "Height": "",
+        "Physique": "",
+        "Eyes": "",
+        "Hair": "",
+        "Skin / Fur": "",
+        "Attire": "",
+        "Attitude": ""
+      },
+      "otherDetails": "",
+      "notes": "",
+      "backgroundQuestions": [],
+      "connections": [],
+      "permanentHp": 0,
+      "scars": 0,
+      "spectralBlocked": false,
+      "resources": {},
+      "nextInstanceId": 4
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-2",
+        "name": "Counterspell"
+      },
+      "rule": "trigger-stop",
+      "sources": {
+        "card-2": {
+          "expected": null,
+          "kind": "card",
+          "name": "Counterspell"
+        }
+      },
+      "operations": [
+        {
+          "type": "report",
+          "source": "card-2",
+          "text": "The magical effect stops and its consequences are avoided."
+        },
+        {
+          "type": "moveCard",
+          "source": "card-2",
+          "operation": "vault",
+          "card": "Counterspell",
+          "at": 1,
+          "own": true
+        }
+      ],
+      "label": "Counterspell"
+    },
+    "expected": {
+      "loadout": [
+        "Alpha",
+        "Beta"
+      ],
+      "vault": [
+        "Counterspell"
+      ]
+    }
+  },
+  {
+    "name": "Vitality: Hit Point and Stress slots",
+    "start": {
+      "mancer": {
+        "done": false
+      },
+      "levelUps": [],
+      "name": "Caster",
+      "pronouns": "",
+      "className": "",
+      "subclass": "",
+      "domains": [],
+      "ancestry": "",
+      "community": "",
+      "player": "",
+      "level": 1,
+      "evasion": 0,
+      "effects": [],
+      "usage": {},
+      "armorTrack": {
+        "slots": 0,
+        "total": 12,
+        "on": 0
+      },
+      "hp": {
+        "slots": 6,
+        "total": 12,
+        "on": 0
+      },
+      "stress": {
+        "slots": 6,
+        "total": 12,
+        "on": 2
+      },
+      "hope": {
+        "slots": 6,
+        "total": 6,
+        "on": 2
+      },
+      "proficiency": {
+        "slots": 6,
+        "total": 6,
+        "on": 1
+      },
+      "traits": [
+        {
+          "name": "Agility",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Strength",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Finesse",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Instinct",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Presence",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Knowledge",
+          "mod": 0,
+          "marked": false
+        }
+      ],
+      "experiences": [],
+      "features": [],
+      "heritage": [],
+      "activeWeapons": [],
+      "carriedWeapons": [],
+      "carriedArmor": [],
+      "gold": 0,
+      "inventory": [],
+      "loadout": [
+        {
+          "name": "Alpha",
+          "level": 1,
+          "domain": "Arcana",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "instanceId": "card-1"
+        },
+        {
+          "name": "Vitality",
+          "level": 5,
+          "domain": "Blade",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "automation": {
+            "rules": [
+              {
+                "id": "action-choose",
+                "label": "Choose two permanent benefits",
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
+                },
+                "steps": [
+                  {
+                    "type": "require",
+                    "when": {
+                      "expr": "count(state.vitalityBenefits) == 0 && !hasEffect(\"Vitality\")"
+                    },
+                    "unavailable": "Vitality has already been used permanently."
+                  },
+                  {
+                    "type": "choose",
+                    "prompt": "Choose exactly two distinct benefits.",
+                    "options": [
+                      {
+                        "id": "hp",
+                        "label": "One Hit Point slot"
+                      },
+                      {
+                        "id": "stress",
+                        "label": "One Stress slot"
+                      },
+                      {
+                        "id": "thresholds",
+                        "label": "+2 bonus to your damage thresholds"
+                      }
+                    ],
+                    "min": 2,
+                    "max": 2,
+                    "as": "benefits"
+                  },
+                  {
+                    "type": "branch",
+                    "condition": {
+                      "expr": "!contains(results.benefits, \"thresholds\")"
+                    },
+                    "then": [
+                      {
+                        "type": "applyEffect",
+                        "effect": {
+                          "key": "Vitality",
+                          "name": "Vitality",
+                          "kind": "buff",
+                          "duration": "permanent",
+                          "stacking": "stack",
+                          "text": "Permanent benefits: +1 HP slot, +1 Stress slot. Removable only in sheet edit mode; removal reverses these benefits."
+                        },
+                        "as": "vitality"
+                      },
+                      {
+                        "type": "grant",
+                        "stat": "hp",
+                        "amount": 1,
+                        "lifetime": "permanent",
+                        "record": {
+                          "expr": "results.vitality"
+                        }
+                      },
+                      {
+                        "type": "grant",
+                        "stat": "stress",
+                        "amount": 1,
+                        "lifetime": "permanent",
+                        "record": {
+                          "expr": "results.vitality"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "branch",
+                    "condition": {
+                      "expr": "!contains(results.benefits, \"stress\")"
+                    },
+                    "then": [
+                      {
+                        "type": "applyEffect",
+                        "effect": {
+                          "key": "Vitality",
+                          "name": "Vitality",
+                          "kind": "buff",
+                          "duration": "permanent",
+                          "stacking": "stack",
+                          "text": "Permanent benefits: +1 HP slot, +2 to both damage thresholds. Removable only in sheet edit mode; removal reverses these benefits.",
+                          "automation": {
+                            "rules": [
+                              {
+                                "id": "thresholds",
+                                "trigger": {
+                                  "type": "passive"
+                                },
+                                "steps": [
+                                  {
+                                    "type": "modify",
+                                    "stat": "thresholds",
+                                    "value": 2
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        "as": "vitality"
+                      },
+                      {
+                        "type": "grant",
+                        "stat": "hp",
+                        "amount": 1,
+                        "lifetime": "permanent",
+                        "record": {
+                          "expr": "results.vitality"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "branch",
+                    "condition": {
+                      "expr": "!contains(results.benefits, \"hp\")"
+                    },
+                    "then": [
+                      {
+                        "type": "applyEffect",
+                        "effect": {
+                          "key": "Vitality",
+                          "name": "Vitality",
+                          "kind": "buff",
+                          "duration": "permanent",
+                          "stacking": "stack",
+                          "text": "Permanent benefits: +1 Stress slot, +2 to both damage thresholds. Removable only in sheet edit mode; removal reverses these benefits.",
+                          "automation": {
+                            "rules": [
+                              {
+                                "id": "thresholds",
+                                "trigger": {
+                                  "type": "passive"
+                                },
+                                "steps": [
+                                  {
+                                    "type": "modify",
+                                    "stat": "thresholds",
+                                    "value": 2
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        "as": "vitality"
+                      },
+                      {
+                        "type": "grant",
+                        "stat": "stress",
+                        "amount": 1,
+                        "lifetime": "permanent",
+                        "record": {
+                          "expr": "results.vitality"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "moveCard",
+                    "operation": "vault",
+                    "permanent": true
+                  }
+                ],
+                "texts": {
+                  "button": "Choose two permanent benefits",
+                  "chatButton": "Choose two permanent benefits",
+                  "roll": "Choose two permanent benefits",
+                  "reportTitle": "{source} - Choose two permanent benefits"
+                }
+              },
+              {
+                "id": "vitality-state",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "state",
+                    "id": "vitalityBenefits",
+                    "valueType": {
+                      "array": "string",
+                      "maxItems": 3
+                    },
+                    "initial": []
+                  }
+                ]
+              }
+            ]
+          },
+          "instanceId": "card-2"
+        }
+      ],
+      "vault": [],
+      "description": {
+        "Name": "Caster",
+        "Pronouns": "",
+        "Age": "",
+        "Height": "",
+        "Physique": "",
+        "Eyes": "",
+        "Hair": "",
+        "Skin / Fur": "",
+        "Attire": "",
+        "Attitude": ""
+      },
+      "otherDetails": "",
+      "notes": "",
+      "backgroundQuestions": [],
+      "connections": [],
+      "permanentHp": 0,
+      "scars": 0,
+      "spectralBlocked": false,
+      "resources": {},
+      "nextInstanceId": 3
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-2",
+        "name": "Vitality"
+      },
+      "rule": "action-choose",
+      "sources": {
+        "card-2": {
+          "expected": null,
+          "kind": "card",
+          "name": "Vitality"
+        }
+      },
+      "operations": [
+        {
+          "type": "applyEffect",
+          "holder": "ACTOR",
+          "id": "effect-1",
+          "source": "card-2",
+          "effect": {
+            "key": "Vitality",
+            "name": "Vitality",
+            "kind": "buff",
+            "duration": "permanent",
+            "stacking": "stack",
+            "text": "Permanent benefits: +1 HP slot, +1 Stress slot. Removable only in sheet edit mode; removal reverses these benefits."
+          },
+          "params": {}
+        },
+        {
+          "type": "grant",
+          "source": "card-2",
+          "stat": "hp",
+          "lifetime": "permanent",
+          "amount": 1,
+          "holder": "ACTOR",
+          "effect": "effect-1"
+        },
+        {
+          "type": "grant",
+          "source": "card-2",
+          "stat": "stress",
+          "lifetime": "permanent",
+          "amount": 1,
+          "holder": "ACTOR",
+          "effect": "effect-1"
+        },
+        {
+          "type": "moveCard",
+          "source": "card-2",
+          "operation": "vault",
+          "card": "Vitality",
+          "at": 1,
+          "own": true,
+          "permanent": true
+        }
+      ],
+      "label": "Vitality"
+    },
+    "choices": [
+      "hp",
+      "stress"
+    ]
+  },
+  {
+    "name": "Vitality: Stress and thresholds",
+    "start": {
+      "mancer": {
+        "done": false
+      },
+      "levelUps": [],
+      "name": "Caster",
+      "pronouns": "",
+      "className": "",
+      "subclass": "",
+      "domains": [],
+      "ancestry": "",
+      "community": "",
+      "player": "",
+      "level": 1,
+      "evasion": 0,
+      "effects": [],
+      "usage": {},
+      "armorTrack": {
+        "slots": 0,
+        "total": 12,
+        "on": 0
+      },
+      "hp": {
+        "slots": 6,
+        "total": 12,
+        "on": 0
+      },
+      "stress": {
+        "slots": 6,
+        "total": 12,
+        "on": 2
+      },
+      "hope": {
+        "slots": 6,
+        "total": 6,
+        "on": 2
+      },
+      "proficiency": {
+        "slots": 6,
+        "total": 6,
+        "on": 1
+      },
+      "traits": [
+        {
+          "name": "Agility",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Strength",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Finesse",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Instinct",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Presence",
+          "mod": 0,
+          "marked": false
+        },
+        {
+          "name": "Knowledge",
+          "mod": 0,
+          "marked": false
+        }
+      ],
+      "experiences": [],
+      "features": [],
+      "heritage": [],
+      "activeWeapons": [],
+      "carriedWeapons": [],
+      "carriedArmor": [],
+      "gold": 0,
+      "inventory": [],
+      "loadout": [
+        {
+          "name": "Alpha",
+          "level": 1,
+          "domain": "Arcana",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "instanceId": "card-1"
+        },
+        {
+          "name": "Vitality",
+          "level": 5,
+          "domain": "Blade",
+          "type": "Spell",
+          "text": "",
+          "recall": 1,
+          "automation": {
+            "rules": [
+              {
+                "id": "action-choose",
+                "label": "Choose two permanent benefits",
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
+                },
+                "steps": [
+                  {
+                    "type": "require",
+                    "when": {
+                      "expr": "count(state.vitalityBenefits) == 0 && !hasEffect(\"Vitality\")"
+                    },
+                    "unavailable": "Vitality has already been used permanently."
+                  },
+                  {
+                    "type": "choose",
+                    "prompt": "Choose exactly two distinct benefits.",
+                    "options": [
+                      {
+                        "id": "hp",
+                        "label": "One Hit Point slot"
+                      },
+                      {
+                        "id": "stress",
+                        "label": "One Stress slot"
+                      },
+                      {
+                        "id": "thresholds",
+                        "label": "+2 bonus to your damage thresholds"
+                      }
+                    ],
+                    "min": 2,
+                    "max": 2,
+                    "as": "benefits"
+                  },
+                  {
+                    "type": "branch",
+                    "condition": {
+                      "expr": "!contains(results.benefits, \"thresholds\")"
+                    },
+                    "then": [
+                      {
+                        "type": "applyEffect",
+                        "effect": {
+                          "key": "Vitality",
+                          "name": "Vitality",
+                          "kind": "buff",
+                          "duration": "permanent",
+                          "stacking": "stack",
+                          "text": "Permanent benefits: +1 HP slot, +1 Stress slot. Removable only in sheet edit mode; removal reverses these benefits."
+                        },
+                        "as": "vitality"
+                      },
+                      {
+                        "type": "grant",
+                        "stat": "hp",
+                        "amount": 1,
+                        "lifetime": "permanent",
+                        "record": {
+                          "expr": "results.vitality"
+                        }
+                      },
+                      {
+                        "type": "grant",
+                        "stat": "stress",
+                        "amount": 1,
+                        "lifetime": "permanent",
+                        "record": {
+                          "expr": "results.vitality"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "branch",
+                    "condition": {
+                      "expr": "!contains(results.benefits, \"stress\")"
+                    },
+                    "then": [
+                      {
+                        "type": "applyEffect",
+                        "effect": {
+                          "key": "Vitality",
+                          "name": "Vitality",
+                          "kind": "buff",
+                          "duration": "permanent",
+                          "stacking": "stack",
+                          "text": "Permanent benefits: +1 HP slot, +2 to both damage thresholds. Removable only in sheet edit mode; removal reverses these benefits.",
+                          "automation": {
+                            "rules": [
+                              {
+                                "id": "thresholds",
+                                "trigger": {
+                                  "type": "passive"
+                                },
+                                "steps": [
+                                  {
+                                    "type": "modify",
+                                    "stat": "thresholds",
+                                    "value": 2
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        "as": "vitality"
+                      },
+                      {
+                        "type": "grant",
+                        "stat": "hp",
+                        "amount": 1,
+                        "lifetime": "permanent",
+                        "record": {
+                          "expr": "results.vitality"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "branch",
+                    "condition": {
+                      "expr": "!contains(results.benefits, \"hp\")"
+                    },
+                    "then": [
+                      {
+                        "type": "applyEffect",
+                        "effect": {
+                          "key": "Vitality",
+                          "name": "Vitality",
+                          "kind": "buff",
+                          "duration": "permanent",
+                          "stacking": "stack",
+                          "text": "Permanent benefits: +1 Stress slot, +2 to both damage thresholds. Removable only in sheet edit mode; removal reverses these benefits.",
+                          "automation": {
+                            "rules": [
+                              {
+                                "id": "thresholds",
+                                "trigger": {
+                                  "type": "passive"
+                                },
+                                "steps": [
+                                  {
+                                    "type": "modify",
+                                    "stat": "thresholds",
+                                    "value": 2
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        "as": "vitality"
+                      },
+                      {
+                        "type": "grant",
+                        "stat": "stress",
+                        "amount": 1,
+                        "lifetime": "permanent",
+                        "record": {
+                          "expr": "results.vitality"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "moveCard",
+                    "operation": "vault",
+                    "permanent": true
+                  }
+                ],
+                "texts": {
+                  "button": "Choose two permanent benefits",
+                  "chatButton": "Choose two permanent benefits",
+                  "roll": "Choose two permanent benefits",
+                  "reportTitle": "{source} - Choose two permanent benefits"
+                }
+              },
+              {
+                "id": "vitality-state",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "state",
+                    "id": "vitalityBenefits",
+                    "valueType": {
+                      "array": "string",
+                      "maxItems": 3
+                    },
+                    "initial": []
+                  }
+                ]
+              }
+            ]
+          },
+          "instanceId": "card-2"
+        }
+      ],
+      "vault": [],
+      "description": {
+        "Name": "Caster",
+        "Pronouns": "",
+        "Age": "",
+        "Height": "",
+        "Physique": "",
+        "Eyes": "",
+        "Hair": "",
+        "Skin / Fur": "",
+        "Attire": "",
+        "Attitude": ""
+      },
+      "otherDetails": "",
+      "notes": "",
+      "backgroundQuestions": [],
+      "connections": [],
+      "permanentHp": 0,
+      "scars": 0,
+      "spectralBlocked": false,
+      "resources": {},
+      "nextInstanceId": 3
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-2",
+        "name": "Vitality"
+      },
+      "rule": "action-choose",
+      "sources": {
+        "card-2": {
+          "expected": null,
+          "kind": "card",
+          "name": "Vitality"
+        }
+      },
+      "operations": [
+        {
+          "type": "applyEffect",
+          "holder": "ACTOR",
+          "id": "effect-1",
+          "source": "card-2",
+          "effect": {
+            "key": "Vitality",
+            "name": "Vitality",
+            "kind": "buff",
+            "duration": "permanent",
+            "stacking": "stack",
+            "text": "Permanent benefits: +1 Stress slot, +2 to both damage thresholds. Removable only in sheet edit mode; removal reverses these benefits.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "thresholds",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "modify",
+                      "stat": "thresholds",
+                      "value": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "params": {}
+        },
+        {
+          "type": "grant",
+          "source": "card-2",
+          "stat": "stress",
+          "lifetime": "permanent",
+          "amount": 1,
+          "holder": "ACTOR",
+          "effect": "effect-1"
+        },
+        {
+          "type": "moveCard",
+          "source": "card-2",
+          "operation": "vault",
+          "card": "Vitality",
+          "at": 1,
+          "own": true,
+          "permanent": true
+        }
+      ],
+      "label": "Vitality"
+    },
+    "choices": [
+      "stress",
+      "thresholds"
+    ]
+  }
+]

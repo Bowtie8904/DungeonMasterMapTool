@@ -469,7 +469,20 @@ export type Step =
    * character's name). The host then gives the acting character's source a copy of the catalog card, ending the one it held before.
    * The source's own steps pay for it (the cost may read `results.<as>.level`) and report it. Action rules only, top level.
    */
-  | { type: 'borrowCard'; prompt: string; maxLevel: number; as: string };
+  | { type: 'borrowCard'; prompt: string; maxLevel: number; as: string }
+  /**
+   * Task J4 (card vaulting): moves a domain card between the character's active loadout and its vault; the host applies it with
+   * the run's commit. `vault` moves a loadout card to the vault: without `prompt` the card of the running source itself (a card
+   * source, or the loadout card a borrowed source lives on), with `prompt` a loadout card the player picks. `permanent` marks the
+   * vaulted card permanently vaulted (it can no longer return to the loadout); a character with a fixed testing loadout keeps the
+   * card in place, marked. `swap` (requires `prompt`) asks for a vault card that is not permanently vaulted and exchanges it with
+   * the source's own card in the loadout, without a Recall cost; a fixed testing loadout cannot swap. `as` binds the card that went
+   * to the vault (`{name, level, domain}`).
+   */
+  | { type: 'moveCard'; operation: 'vault' | 'swap'; prompt?: string; permanent?: true; as?: string };
+
+/** The card a `moveCard` step binds. */
+export const MOVED_CARD: ValueType = { object: { name: 'string', level: 'number', domain: 'string' } };
 
 export interface AutomationPresentation {
   hideProseControls?: boolean;

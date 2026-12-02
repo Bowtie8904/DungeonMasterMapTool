@@ -384,6 +384,13 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
       weaponName: slot => slotWeapon(c, slot)?.name,
       weaponRange: slot => slotWeapon(c, slot)?.range,
       hasEffectTag: tag => c.effects.some(effect => effectTags(effect).includes(tag)),
+      // Task J4: the card source's own row is the one holding its instance ID (a spell's or borrowed card's key extends it).
+      cards: source => {
+        const rowKey = source.key.split('/')[0];
+        const view = (card: CharacterSheet['loadout'][number]) => ({ name: card.name, level: Number.isInteger(card.level) ? card.level : 0,
+          domain: card.domain, permanent: card.permanentlyVaulted === true, own: card.instanceId === rowKey });
+        return { loadout: c.loadout.map(view), vault: c.vault.map(view), fixed: c.testingCharacter === true };
+      },
       loadoutCount: domain => c.loadout.filter(card => sameDomain(card.domain, domain)).length,
       cardCount: domain => cards().filter(card => sameDomain(card.domain, domain)).length,
       // Task G3h: a v1 resource definition or an active v2 shared pool (the keys group rooms count, `groupMembers`).

@@ -61,7 +61,6 @@ describe('I4 blockers', () => {
     // [file, entry, the first unconverted field, its inventory owner]
     ['classes.json', 'warrior-call-of-the-slayer-foundation', 'hopeReward', 'I'],
     ['classes.json', 'warrior-call-of-the-slayer-mastery', 'partyDowntime', 'K'],
-    ['classes.json', 'sorcerer', 'channelRawPower', 'J'],
     ['classes.json', 'druid', 'evolution', 'J'],
   ] as const)('%s %s stays v1 for %s (owner %s), not for an I4 field', (file, id, field, owner) => {
     const raw = JSON.parse(v1CatalogText(file)) as Row;
@@ -75,7 +74,9 @@ describe('I4 blockers', () => {
     for (const [file, id] of [['classes.json', 'sorcerer-primal-origin-foundation'], ['classes.json', 'warrior-call-of-the-slayer-specialization'],
       // Fearsome Attack's card: I2 converted Deathless Embrace's patronDice.
       ['classes.json', 'warlock-pact-of-the-wrathful-mastery'],
-      ['consumables.json', 'foraged-charm'], ['domain-cards.json', 'not-good-enough']] as const) {
+      ['consumables.json', 'foraged-charm'], ['domain-cards.json', 'not-good-enough'],
+      // Volatile Magic: J4 converted the sorcerer class entry's channelRawPower.
+      ['classes.json', 'sorcerer']] as const) {
       const raw = JSON.parse(v1CatalogText(file)) as Row;
       expect(loadCatalogSources({ ...raw, entries: [entryOf(file, id)] }).legacy, id).toEqual([]);
     }

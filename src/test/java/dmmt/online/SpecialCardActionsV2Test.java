@@ -319,12 +319,11 @@ class SpecialCardActionsV2Test {
     void theMaintainedMassDisguiseAndNightTerrorAreValidV2SourcesOnTheHost() throws Exception {
         Files.copy(Path.of("dmmap-daggerheart", "domain-cards.json"), directory.resolve("domain-cards.json"));
         HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
-        for (String name : List.of("Mass Disguise", "Night Terror")) {
+        // Vitality converted with card vaulting (task J4).
+        for (String name : List.of("Mass Disguise", "Night Terror", "Vitality")) {
             SourceAutomation resolved = SourceAutomation.resolve(snapshot.automation("card:" + name, name, MAPPER.nullNode()), MAPPER.nullNode());
             assertTrue(resolved.isV2(), name);
             assertTrue(resolved.validate("domain-cards", name).valid(), resolved.validate("domain-cards", name).problem());
         }
-        // Vitality stays v1 until card vaulting (J4) converts.
-        assertTrue(SourceAutomation.resolve(snapshot.automation("card:Vitality", "Vitality", MAPPER.nullNode()), MAPPER.nullNode()).isV1());
     }
 }
