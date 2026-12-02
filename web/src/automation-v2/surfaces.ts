@@ -9,7 +9,8 @@ import { noUsesLeftText, signedDice, sourceActionLabel, type ExtraDamagePool } f
 import { applyReportLines, formatText, type TextVars } from '../daggerheart/texts';
 import type { RollSource } from '../protocol';
 import type { JsonValue, RollContextData, RollData } from './evaluate';
-import { CANCELLED, collectPassive, counterOverride, isPassiveRollModifier, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
+import { CANCELLED, collectPassive, counterOverride, isPassiveRollModifier, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule,
+  summonUnavailable, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
 import { isRollRewardRule } from './validate';
@@ -60,11 +61,16 @@ export interface EffectCounterView { label: string; text: string; cardOnly?: boo
 /** The active mode of one of a source's mode groups (task F2): the group and the name of the mode's effect. */
 export interface ModeView { group: string; mode: string; label: string }
 
+/** Task J0: one entity a source holds (`createEntity`): its name and its stats, as saved. */
+export interface EntityView { id: string; kind: string; name: string; stats: Record<string, number> }
+
 export interface SourceView {
   source: RuntimeSource;
   resources: ResourceView[];
   /** Active modes of the source's `setMode` groups, in group order; a group without an active mode is omitted. */
   modes: ModeView[];
+  /** Task J0: the entities the source holds, in the order they were created. */
+  entities: EntityView[];
   effectCounters: EffectCounterView[];
   /** Editable number fields of the source's `presentation.stateFields` (task N2). */
   stateFields: StateFieldView[];
@@ -111,17 +117,18 @@ export interface RollRuleView {
 const PROBE_RULE = '__v2-ui-probe';
 const PROBE_RESULT = '__v2UiProbe';
 const STOPS = new Set<Step['type']>(['choose', 'requestAmount', 'selectTargets', 'selectEntities', 'requestRoll',
-  'branch', 'forEach', 'call', 'handler', 'repostRoll']);
+  'branch', 'forEach', 'call', 'handler', 'repostRoll', 'summonEntities']);
 const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', scars: 'Scar',
   permanentHp: 'permanent HP', gold: 'gold coins' };
 const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slots', hp: 'HP', scars: 'Scars',
   permanentHp: 'permanent HP', gold: 'gold coins' };
 /**
- * Roll-pipeline operations the roll owner folds into the roll itself. A commit run lists them in `folded`
- * and never in `result.operations`, so a commit adapter does not send them as state changes.
+ * Roll-pipeline operations the roll owner folds into the roll itself, and the report-only record of a summon (task J0: which
+ * entities the pool change before it added). A commit run lists them in `folded` and never in `result.operations`, so a commit
+ * adapter does not send them as state changes.
  */
 export const FOLDED_OPERATIONS: ReadonlySet<string> = new Set(['rollModifier', 'rollDifficulty', 'rollTrait', 'rollOutcome',
-  'dualityDice', 'damageRules', 'experienceCost', 'outgoingDamage', 'requestChatRoll', 'requestDamage']);
+  'dualityDice', 'damageRules', 'experienceCost', 'outgoingDamage', 'requestChatRoll', 'requestDamage', 'summonEntities']);
 /** Advantage and disadvantage die sizes the roll dialog can roll. */
 const ADVANTAGE_DICE = new Set([4, 6, 8, 10, 12, 20, 100]);
 const isAdvantageDie = (size: number | undefined): size is AdvantageDie => size !== undefined && ADVANTAGE_DICE.has(size);
@@ -132,6 +139,7 @@ const DUALITY_KINDS = new Set(['action', 'reaction']);
 const CANCEL_ALL: Interactions = {
   choose: () => CANCELLED, selectTargets: () => CANCELLED, selectEntities: () => CANCELLED, selectDice: () => CANCELLED,
   requestAmount: () => CANCELLED, requestRoll: () => CANCELLED, requestChatRoll: () => CANCELLED, requestDamage: () => CANCELLED,
+  summonEntities: () => CANCELLED,
 };
 
 const number = (value: JsonValue | undefined): number | undefined => typeof value === 'number' ? value : undefined;
@@ -386,6 +394,12 @@ export function modeViews(ctx: RuntimeContext, source: RuntimeSource): ModeView[
   });
 }
 
+/** Task J0: the entities the source holds, read from its saved state (its `entities`, as `createEntity` steps made them). */
+export function entityViews(ctx: RuntimeContext, source: RuntimeSource): EntityView[] {
+  return (ctx.state.sources[source.key]?.entities ?? []).map(entity =>
+    ({ id: entity.id, kind: entity.kind, name: entity.name, stats: { ...entity.stats } }));
+}
+
 /** Remaining uses of a declared counter. */
 export async function counterView(ctx: RuntimeContext, source: RuntimeSource, step: CounterStep): Promise<CounterView | undefined> {
   const declared = number(await probe(ctx, source, step.max));
@@ -474,6 +488,12 @@ async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule
     if (typeof step.trait === 'object') continue;
     const blocker = ctx.rollAvailability?.({ trait: step.trait, attack: !!step.attack, reaction: !!step.reaction,
       origin: { source: source.key, action: step.action } });
+    if (blocker) return blocker;
+  }
+  // Task J0: v1 reports a full Entity limit before the uses and the cost.
+  for (const step of rule.steps) {
+    if (step.type !== 'summonEntities') continue;
+    const blocker = summonUnavailable(ctx, source, step);
     if (blocker) return blocker;
   }
   const counters = declarations(source.automation).counters;
@@ -576,7 +596,7 @@ export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, lab
     members.forEach(action => grouped.add(action));
     groups.push({ counter, actions: members });
   }
-  return { source, resources, modes: modeViews(ctx, source), effectCounters: await effectCounterViews(ctx, source), stateFields: await stateFieldViews(ctx, source),
+  return { source, resources, modes: modeViews(ctx, source), entities: entityViews(ctx, source), effectCounters: await effectCounterViews(ctx, source), stateFields: await stateFieldViews(ctx, source),
     counters, actions,
     ...source.automation.presentation?.resourceLayout && { resourceLayout: source.automation.presentation.resourceLayout },
     layout: { loose: actions.filter(action => !grouped.has(action)), groups, trailing } };
@@ -798,12 +818,20 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
     for (const step of walkSteps(item.steps)) if (step.type === 'setMode') effectNames.set(step.effect.key, step.effect.name);
   // A mode change (task F2) reports the mode it entered and left, not the effect it applied and removed for it.
   const modeEffects = new Set(operations.flatMap(op => op.type === 'setMode' && typeof op.effect === 'string' ? [op.effect] : []));
-  for (const op of operations.slice(index)) {
+  // Task J0: a summon reports the entities it added ("summoned 2 Fate Spirits (First Circle)"), not the pool change before it.
+  const summoned = new Set(operations.flatMap((op, i) => op.type === 'summonEntities' && operations[i - 1]?.type === 'change' ? [i - 1] : []));
+  // Entity names for entity-change lines: as the run left them, else as they were before it (a removed entity).
+  const entityName = (source: JsonValue | undefined, id: JsonValue | undefined) => {
+    const find = (state: WorkflowState) => state.sources[String(source)]?.entities?.find(entity => entity.id === id)?.name;
+    return find(result.state) ?? find(ctx.state) ?? String(id);
+  };
+  operations.slice(index).forEach((op, i) => {
     // `presentation.explicitReport`: only the cost line and the rule's own report steps.
-    if (rule.presentation?.explicitReport && op.type !== 'report') continue;
-    const line = operationLine(ctx, op, effectNames, prefix, modeEffects);
+    if (rule.presentation?.explicitReport && op.type !== 'report') return;
+    if (summoned.has(index + i)) return;
+    const line = operationLine(ctx, op, effectNames, prefix, modeEffects, entityName);
     if (line) lines.push(line);
-  }
+  });
   // v1 reports a sheet action that changed nothing visible as "used"; an action roll posts its own roll card instead.
   const reported = applyReportLines(rule.texts, lines, vars, costLine);
   return {
@@ -813,8 +841,15 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
   };
 }
 
+/** Task J0: "hp 3, stress 1" for an entity's stats. */
+function statText(stats: JsonValue | undefined): string {
+  return stats && typeof stats === 'object' && !Array.isArray(stats)
+    ? Object.entries(stats).map(([key, value]) => `${key} ${String(value)}`).join(', ') : '';
+}
+
 function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<string, string>,
-  prefix: (actor: string) => string, modeEffects: ReadonlySet<string>): string | undefined {
+  prefix: (actor: string) => string, modeEffects: ReadonlySet<string>,
+  entityName: (source: JsonValue | undefined, id: JsonValue | undefined) => string): string | undefined {
   const amount = number(op.amount) ?? 0;
   const total = (roll: JsonValue | undefined) => roll && typeof roll === 'object' && !Array.isArray(roll)
     && roll.roll && typeof roll.roll === 'object' && !Array.isArray(roll.roll) ? number(roll.roll.total) : undefined;
@@ -851,6 +886,14 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       if (op.reason === 'mode changed') return `${prefix(String(op.holder))}left ${effectNames.get(String(op.key)) ?? String(op.key)}`;
       return `${prefix(String(op.holder))}ended ${effectNames.get(String(op.key)) ?? String(op.key)}`;
     case 'setMode': return `entered ${effectNames.get(`id:${String(op.effect)}`) ?? String(op.mode)}`;
+    // Task J0: v1's summon line, and the generic entity changes.
+    case 'summonEntities': {
+      const count = number(op.count) ?? 0;
+      return `summoned ${count} ${String(op.name)}${count === 1 ? '' : 's'} (${String(op.label)})`;
+    }
+    case 'createEntity': return `added ${String(op.name)}${statText(op.stats) ? ` (${statText(op.stats)})` : ''}`;
+    case 'updateEntity': return `updated ${entityName(op.source, op.id)}${statText(op.stats) ? `: ${statText(op.stats)}` : ''}`;
+    case 'removeEntity': return `removed ${entityName(op.source, op.id)}`;
     case 'roll': return typeof op.label === 'string' ? `rolled ${op.label} = ${total(op.roll) ?? 0}` : undefined;
     case 'chatRoll': return `${String(op.label)}: ${total(op.roll) ?? 0}`;
     case 'damageRoll': return `rolled ${typeof op.damageType === 'string' ? `${op.damageType} ` : ''}damage = ${total(op.roll) ?? 0}`;
@@ -999,6 +1042,31 @@ export function commitRun(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
   };
 }
 
+/**
+ * The commit runs of a completed result (`commitRun`). A run with parts that ran as another source (task J0: the pool changes and
+ * `entities.summoned` rules of a summon, `result.segments`) becomes one chained run per part, so the host checks each part's pool
+ * and state writes as its own source's; the first run carries the whole run's report and the others none.
+ */
+export function commitRuns(ctx: RuntimeContext, sources: readonly RuntimeSource[], source: RuntimeSource, rule: Rule, result: Completed,
+  labels: SurfaceLabels, options: { label?: string; event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef } = {}): V2CommitRun[] {
+  const whole = commitRun(ctx, source, rule, result, labels, options);
+  if (!result.segments) return [whole];
+  const runs: V2CommitRun[] = [];
+  let before = ctx.state;
+  let start = 0;
+  for (const segment of result.segments) {
+    const part = result.operations.slice(start, start + segment.operations);
+    start += segment.operations;
+    const owner = segment.source === source.key ? source : sources.find(item => item.key === segment.source);
+    if (!owner) throw new Error(`Automation source "${segment.source}" of this run is not available.`);
+    runs.push({ ...whole, source: owner, before,
+      result: { ...result, state: segment.state, operations: part.filter(op => !FOLDED_OPERATIONS.has(op.type)), segments: undefined },
+      folded: part.filter(op => FOLDED_OPERATIONS.has(op.type)), report: runs.length ? { title: whole.report.title, lines: [] } : whole.report });
+    before = segment.state;
+  }
+  return runs;
+}
+
 export type RunOutcome =
   | { status: 'applied'; request: V2CommitRequest }
   | { status: 'notApplied'; request: V2CommitRequest }
@@ -1040,9 +1108,9 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   if (result.status === 'failed') return { status: 'failed', message: `Could not use ${label}: ${result.diagnostics[0]?.message ?? 'unknown error'}` };
   const blocker = options.check?.(result);
   if (blocker) return { status: 'blocked', message: blocker };
-  const run = commitRun(ctx, source, rule, result, labels, { event: options.event, phase: options.phase, roll: options.roll });
-  const request: V2CommitRequest = { actor: ctx.actor, sources, label, runs: [run],
-    ...options.reports && { reports: options.reports(run) } };
+  const runs = commitRuns(ctx, sources, source, rule, result, labels, { event: options.event, phase: options.phase, roll: options.roll });
+  const request: V2CommitRequest = { actor: ctx.actor, sources, label, runs,
+    ...options.reports && { reports: options.reports(runs[0]) } };
   if (!needsCommit(request)) return { status: 'applied', request };
   return await commit(request) ? { status: 'applied', request } : { status: 'notApplied', request };
 }

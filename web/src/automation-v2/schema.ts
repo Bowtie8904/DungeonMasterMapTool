@@ -58,7 +58,8 @@ export interface Texts {
 
 export const TRIGGER_EVENTS = ['source.acquired', 'source.removed', 'character.created', 'character.leveled',
   'rest.started', 'rest.move', 'rest.completed', 'scene.ended', 'session.started', 'damage.before', 'damage.after',
-  'damage.dealt', 'hp.marked', 'action.used', 'attack.made', 'effect.applied', 'effect.expired', 'effect.removed'] as const;
+  'damage.dealt', 'hp.marked', 'action.used', 'attack.made', 'effect.applied', 'effect.expired', 'effect.removed',
+  'entities.summoned'] as const;
 export const END_EVENTS = ['rest.started', 'rest.move', 'rest.completed', 'scene.ended', 'session.started',
   'damage.before', 'damage.after', 'damage.dealt', 'hp.marked', 'action.used', 'attack.made', 'effect.applied',
   'effect.removed'] as const;
@@ -238,6 +239,12 @@ export type Step =
    * marker: directly in an unconditional passive rule.
    */
   | { type: 'counterMax'; source: string; counter: string; max: number }
+  /**
+   * Task J0: this source's entities named `name` are counted in its resource `resource` (a local resource, or a pool it shares
+   * or binds with write access), which a `summonEntities` step of any active source adds to. A declaration: directly in an
+   * unconditional passive rule. See "Entities (J0)" in the schema reference.
+   */
+  | { type: 'entityPool'; resource: string; name: string }
   | { type: 'state'; id: string; valueType: StateType; initial?: Value; reset?: Reset;
       /**
        * A clearable number state (task N2): it may hold no value; it reads as an optional number. initial is then optional.
@@ -408,6 +415,11 @@ export type Step =
   | { type: 'applyEffect'; effect: Effect; target?: Expression; as?: string }
   /** `fromSource` (task G3h): only the effects of that key the running source applied (v1 `equipEffect` removed only its own). */
   | { type: 'removeEffect'; key: string; target?: Expression; fromSource?: true }
+  /**
+   * Task J0: asks how many entities to add to each `entityPool` of the active sources (at most `count` in all, within each pool's
+   * maximum and its group's `groupMax`), adds them and runs each declaring source's `entities.summoned` rules. Action rules only.
+   */
+  | { type: 'summonEntities'; count: NumberValue; unavailable?: string }
   | { type: 'createEntity'; kind: string; name: string; stats: Record<string, NumberValue>; as: string }
   | { type: 'updateEntity'; entity: Expression; operation: 'set' | 'add'; stats: Record<string, NumberValue> }
   | { type: 'removeEntity'; entity: Expression }

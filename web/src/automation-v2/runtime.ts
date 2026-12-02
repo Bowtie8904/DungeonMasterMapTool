@@ -11,7 +11,7 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, die
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
 import { CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type NumberValue, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
-import { CLAIM_STEPS, eventScope, isClaimSourceTarget, MAX_EXPANDED_STEPS, MAX_WORKFLOW_DEPTH } from './validate';
+import { CLAIM_STEPS, eventScope, isClaimSourceTarget, MAX_EXPANDED_STEPS, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL } from './validate';
 
 /** Largest die count and die size a runtime roll accepts. */
 export const MAX_DICE = 1000;
@@ -77,6 +77,35 @@ export function counterOverride(ctx: Pick<RuntimeContext, 'sources' | 'legacyUse
   }
   if (counter === 'source') max = Math.max(max, ctx.legacyUsesOverrides?.[source.legacyKey] ?? 0);
   return max;
+}
+
+/** Task J0: the `entityPool` declarations of a v2 automation, directly in its unconditional passive rules. */
+export function entityPoolSteps(automation: Automation): Extract<Step, { type: 'entityPool' }>[] {
+  return automation.rules.filter(rule => rule.trigger.type === 'passive' && rule.condition === undefined)
+    .flatMap(rule => rule.steps.filter((step): step is Extract<Step, { type: 'entityPool' }> => step.type === 'entityPool'));
+}
+
+const plural = (n: number, one: string, many: string) => n === 1 ? one : many;
+
+/**
+ * Task J0: why `additions` (entities per pool ID) cannot be summoned, in v1 `summonProblem`'s words, or null when they can.
+ * Empty selections are not a problem (the summon itself requires at least one entity).
+ */
+export function summonProblem(request: Pick<SummonRequest, 'pools' | 'perAction' | 'total' | 'room'>,
+  additions: Readonly<Record<string, number>>): string | null {
+  let sum = 0;
+  for (const [id, n] of Object.entries(additions)) {
+    if (n === 0) continue;
+    const pool = request.pools.find(item => item.id === id);
+    if (!pool) return 'That circle is not unlocked.';
+    if (!Number.isInteger(n) || n < 0) return 'Enter whole numbers of Entities.';
+    if (n > pool.space) return `${pool.label} can hold ${pool.space} more ${pool.name}${plural(pool.space, '', 's')}.`;
+    sum += n;
+  }
+  if (sum > request.perAction) return `One summon adds at most ${request.perAction} Entit${plural(request.perAction, 'y', 'ies')}.`;
+  if (request.room !== null && request.total !== null && sum > request.room)
+    return `You can hold ${request.total} Entit${plural(request.total, 'y', 'ies')} in total; ${request.room} more fit.`;
+  return null;
 }
 
 /** The pools a source shares (its `resource {pool}` declarations) and binds (`bindPool`), in declaration order. */
@@ -157,6 +186,16 @@ export interface EntityRequest { prompt: string; candidates: { id: string; kind:
  */
 export interface DiceRequest { prompt: string; dice: { index: number; sides: number; face: number; kept: boolean; source: string }[];
   min: number; max: number }
+/**
+ * Task J0: one entity pool a summon may add to: its key (`<source key>/<resource>`), the entity name, the pool's label, the
+ * entities it holds and how many more its own maximum leaves room for (its group's limit is the request's `total`/`room`).
+ */
+export interface SummonPool { id: string; name: string; label: string; held: number; space: number }
+/**
+ * Task J0: how many entities to add to each pool (`summonEntities`): at most `perAction` in all and, when the pools share a group
+ * limit, `room` more of `total` (`held` are held now). Infinite limits are `null`. Answered with a count per pool ID.
+ */
+export interface SummonRequest { prompt: string; pools: SummonPool[]; perAction: number; total: number | null; held: number; room: number | null }
 export interface AmountRequest { prompt: string; min: number; max: number; binding?: string;
   /** Label of the dialog's confirming button; the default is "Continue". */
   submit?: string;
@@ -217,6 +256,8 @@ export interface Interactions {
   /** Task I4b: the indexes of the dice the player picked. */
   selectDice?(request: DiceRequest): Answer<readonly number[]>;
   requestAmount?(request: AmountRequest): Answer<number>;
+  /** Task J0: how many entities to add to each pool (`summonEntities`), by pool ID; pools left out add none. */
+  summonEntities?(request: SummonRequest): Answer<Readonly<Record<string, number>>>;
   /** Returns the completed roll as documented roll data (validated before use). Options run inside the roll join through `nested`. */
   requestRoll?(request: RollRequest, nested?: NestedRuns): Answer<unknown>;
   /** Posts a plain roll to the chat. Resolves true once it was sent; the host rolls it, so the run never learns the result. */
@@ -309,8 +350,17 @@ export interface RuntimeDiagnostic {
 
 export type Operation = { type: string } & { [key: string]: JsonValue };
 
+/**
+ * Task J0: a part of a completed run that ran as another source (the `entities.summoned` rules a summon runs for the sources whose
+ * entity pools it added to): its source, the operations it covers (`operations`, consecutive, in order) and the staged state after
+ * them. A commit splits the run at these parts, so each part is checked as its own source's run (see `commitRun`).
+ */
+export interface RunSegment { source: string; operations: number; state: WorkflowState }
+
 export type RuntimeResult =
-  | { status: 'completed'; state: WorkflowState; operations: Operation[]; reports: string[]; results: Record<string, JsonValue> }
+  | { status: 'completed'; state: WorkflowState; operations: Operation[]; reports: string[]; results: Record<string, JsonValue>;
+      /** Task J0: the run's parts by source, in order, when a part ran as another source; absent otherwise. */
+      segments?: RunSegment[] }
   | { status: 'skipped'; reason: string }
   | { status: 'cancelled'; path: string }
   | { status: 'failed'; diagnostics: RuntimeDiagnostic[] };
@@ -426,7 +476,8 @@ export function cryptoDie(sides: number): number {
 }
 
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
-  'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax']);
+  'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax',
+  'entityPool']);
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
   'disadvantageDie', 'replaceDie', 'extraDie']);
@@ -458,6 +509,7 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   if (step.type === 'requestChatRoll' && roll === 'before') return 'requestChatRoll cannot run in a before-roll rule';
   if (step.type === 'requestDamage' && roll === 'before') return 'requestDamage cannot run in a before-roll rule';
   if (step.type === 'requestRoll' && trigger.type !== 'action') return 'requestRoll can only run in an action rule';
+  if (step.type === 'summonEntities' && trigger.type !== 'action') return SUMMON_CONTEXT;
   if (step.type === 'outgoingDamage' && roll !== 'before') return 'outgoingDamage requires a before-roll trigger';
   if (step.type === 'experienceCost' && roll !== 'before') return 'Experience cost replacement requires a before-roll trigger';
   if (step.type === 'rollOutcome' && roll !== 'after') return 'rollOutcome requires an after-roll trigger';
@@ -476,6 +528,11 @@ class Execution {
   private evaluationState?: WorkflowState;
   readonly operations: Operation[] = [];
   readonly reports: string[] = [];
+  /** Task J0: finished parts of the run that ran as another source (see `RunSegment`), and where the current part starts. */
+  readonly segments: RunSegment[] = [];
+  private segment?: { source: string; start: number };
+  /** A roll was requested in this run; a summon cannot then split it into parts (and the other way round). */
+  private requestedRoll = false;
   private executed = 0;
   private rolls = 0;
   private readonly templates = new Map<string, Template>();
@@ -885,6 +942,7 @@ class Execution {
       case 'createEntity': return this.createEntity(frame, step, path);
       case 'updateEntity': return this.updateEntity(frame, step, path);
       case 'removeEntity': return this.removeEntity(frame, step, path);
+      case 'summonEntities': return this.summonEntities(frame, step, path);
       case 'setMode': return this.setMode(frame, step, path);
       case 'clearMode': return this.clearMode(frame, step, path);
       case 'report': return this.report(frame, step, path);
@@ -994,6 +1052,7 @@ class Execution {
         ...step.stress !== undefined && { stress: step.stress } }); break;
       case 'reloading': this.emit({ ...structuredClone(step) as unknown as Operation, source, dice: dice(step.dice, `${path}/dice`) }); break;
       case 'weaponRestriction': case 'attach': case 'restConfig': case 'deathMove': case 'tokenLight': case 'tokenMovement': case 'counterMax':
+      case 'entityPool':
         this.emit({ ...structuredClone(step) as unknown as Operation, source }); break;
       default: this.fail(frame, path, 'unsupported', `Unsupported step type "${(step as { type: unknown }).type}"`);
     }
@@ -1535,6 +1594,8 @@ class Execution {
       ...step.weapon !== undefined && { weapon: step.weapon }, ...step.weaponEffect !== undefined && { weaponEffect: step.weaponEffect } };
     const blocker = this.ctx.rollAvailability?.(request);
     if (blocker) this.fail(frame, path, 'unavailable', blocker);
+    if (this.segment) this.fail(frame, path, 'context', SUMMON_REQUESTED_ROLL);
+    this.requestedRoll = true;
     const nested = this.nested();
     const answer = await this.answer(path, nested.during(() => this.provider(frame, 'requestRoll', path)(request, nested.handle)));
     const roll = this.at(frame, path, () => checkRollData(answer, 'Requested roll'));
@@ -1867,6 +1928,122 @@ class Execution {
     return out;
   }
 
+  /**
+   * Task J0: the entity pools of the active sources, as v1 `summonCircles` finds them: the first source that counts entities in a
+   * pool names them, a pool no active source defines is skipped, and pools follow v1's resource order. `room` is the group limit
+   * (v1 `summonLimits`) of the first pool whose resource declares a `groupMax`.
+   */
+  entityPools(from: RuntimeSource): { pools: (SummonPool & { source: RuntimeSource; resource: string })[];
+    total: number | null; held: number; room: number | null } {
+    const sources = this.poolSources(from);
+    const members = groupMembers(sources, this.ctx.legacyResources);
+    const stored = (this.evaluationState ?? this.staged).pools ?? {};
+    const found = new Map<string, SummonPool & { source: RuntimeSource; resource: string; rank: number;
+      group?: { source: RuntimeSource; resource: string; name: string; key?: string } }>();
+    sources.forEach((source, index) => {
+      if (source.inactive) return;
+      const declared = declarationsOf(source.automation);
+      for (const step of entityPoolSteps(source.automation)) {
+        const own = declared.resources.get(step.resource)?.step;
+        const pool = own ? own.pool : declared.bindings.get(step.resource)?.step.pool;
+        let id: string, label: string, held: number, max: number | undefined, rank: number;
+        let group: { source: RuntimeSource; resource: string; name: string; key?: string } | undefined;
+        if (pool !== undefined) {
+          const { key, definition } = this.resolve(source, pool);
+          if (!definition || found.has(`pool:${key}`)) continue;
+          const defined = declarationsOf(definition.source.automation).resources.get(definition.resource)!.step;
+          id = `pool:${key}`; label = defined.label;
+          held = stored[key] ?? this.initialValue(definition.source, definition.resource);
+          max = this.resourceMax(definition.source, definition.resource);
+          rank = members.get(key)?.rank ?? Number.MAX_SAFE_INTEGER;
+          if (defined.group !== undefined && defined.groupMax !== undefined)
+            group = { source: definition.source, resource: definition.resource, name: defined.group, key };
+        } else if (own) {
+          id = `local:${source.key}/${step.resource}`;
+          if (found.has(id)) continue;
+          label = own.label; held = this.resourceValue(source, step.resource); max = this.resourceMax(source, step.resource);
+          rank = (source.poolOrder ?? index) * MAX_STATE_ITEMS + [...declared.resources.keys()].indexOf(step.resource);
+          if (own.group !== undefined && own.groupMax !== undefined) group = { source, resource: step.resource, name: own.group };
+        } else continue;
+        found.set(id, { id, name: step.name, label, held, space: Math.max(0, (max ?? Infinity) - held), source, resource: step.resource, rank, group });
+      }
+    });
+    const pools = [...found.values()].sort((a, b) => a.rank - b.rank);
+    const first = pools.find(pool => pool.group);
+    if (!first) return { pools, total: null, held: 0, room: null };
+    const { source, resource, name, key } = first.group!;
+    const total = Math.max(0, Math.floor(this.groupMax(source, resource)));
+    let held = 0;
+    // v1 counts every resource of the group by its stored value (absent is 0).
+    if (key !== undefined) { for (const [other, member] of members) if (member.group === name) held += stored[other] ?? 0; }
+    else for (const [other, entry] of declarationsOf(source.automation).resources)
+      if (entry.step.pool === undefined && entry.step.group === name) held += this.resourceValue(source, other);
+    return { pools, total, held, room: Math.max(0, total - held) };
+  }
+
+  /** Starts a part of the run that runs as `source` (see `RunSegment`); the run's own source ends the part. */
+  private switchSegment(source: string, main: string): void {
+    const current = this.segment ?? { source: main, start: 0 };
+    if (current.source === source) return;
+    this.segments.push({ source: current.source, operations: this.operations.length - current.start, state: structuredClone(this.staged) });
+    this.segment = { source, start: this.operations.length };
+  }
+
+  /** The run's parts by source (task J0), or undefined when it ran as its own source only. */
+  runSegments(main: string): RunSegment[] | undefined {
+    if (!this.segment) return undefined;
+    const parts = [...this.segments, { source: this.segment.source, operations: this.operations.length - this.segment.start, state: this.staged }];
+    // Parts without operations change nothing; consecutive parts of one source are one part.
+    const merged: RunSegment[] = [];
+    for (const part of parts) {
+      if (!part.operations) { if (merged.length) merged[merged.length - 1].state = part.state; continue; }
+      const last = merged[merged.length - 1];
+      if (last?.source === part.source) { last.operations += part.operations; last.state = part.state; }
+      else merged.push({ ...part });
+    }
+    return merged.length > 1 || merged[0]?.source !== main ? merged : undefined;
+  }
+
+  private async summonEntities(frame: Frame, step: Extract<Step, { type: 'summonEntities' }>, path: string): Promise<undefined> {
+    if (this.requestedRoll) this.fail(frame, path, 'context', SUMMON_REQUESTED_ROLL);
+    const perAction = Math.max(0, Math.floor(this.number(frame, step.count, `${path}/count`)));
+    const { pools, total, held, room } = this.at(frame, path, () => this.entityPools(frame.source));
+    // v1 actionBlocker: "Your Entity limit is reached" when the group is full or no pool has room.
+    if (room !== null && room <= 0 || !pools.some(pool => pool.space > 0))
+      this.fail(frame, path, 'unavailable', (step.unavailable ?? 'Your Entity limit is reached').replaceAll('{source}', frame.source.name));
+    const rule = frame.rule === undefined ? undefined : frame.source.automation.rules.find(item => item.id === frame.rule);
+    const request: SummonRequest = { prompt: rule?.label ?? frame.source.name,
+      pools: pools.map(({ id, name, label, held: count, space }) => ({ id, name, label, held: count, space })), perAction, total, held, room };
+    const answer = await this.answer(path, this.provider(frame, 'summonEntities', path)(request));
+    if (typeof answer !== 'object' || answer === null || Array.isArray(answer))
+      this.fail(frame, path, 'interaction', 'Expected a number of entities per pool');
+    const additions = answer as Readonly<Record<string, number>>;
+    const problem = summonProblem(request, additions);
+    if (problem) this.fail(frame, path, 'interaction', problem);
+    const picked = pools.filter(pool => (additions[pool.id] ?? 0) !== 0);
+    if (!picked.length) this.fail(frame, path, 'interaction', 'Choose at least one Entity to summon.');
+    const main = frame.source.key;
+    for (const pool of picked) {
+      const count = additions[pool.id];
+      // The pool's source adds them (it can change the resource) and reacts to them, as its own part of the run.
+      this.switchSegment(pool.source.key, main);
+      const own = { ...this.frame(pool.source, frame.trigger), rule: frame.rule };
+      await this.change(own, { type: 'change', resource: { resource: pool.resource }, operation: 'gain', amount: count }, path);
+      this.emit({ type: 'summonEntities', source: pool.source.key, name: pool.name, label: pool.label, count });
+      const event: RuntimeEvent = { entities: { resource: pool.resource, count } };
+      for (const [index, item] of pool.source.automation.rules.entries()) {
+        if (item.trigger.type !== 'event' || item.trigger.event !== 'entities.summoned') continue;
+        const at = `/rules/${index}`;
+        const scope = this.at(own, `${at}/trigger`, () => eventValue(item.trigger, event));
+        const reacting = { ...this.frame(pool.source, item.trigger, scope), rule: item.id };
+        if (item.condition !== undefined && !this.boolean(reacting, item.condition, `${at}/condition`)) continue;
+        await this.steps(reacting, item.steps, `${at}/steps`);
+      }
+    }
+    this.switchSegment(main, main);
+    return undefined;
+  }
+
   private async createEntity(frame: Frame, step: Extract<Step, { type: 'createEntity' }>, path: string): Promise<EntityRef> {
     if (!isLocalId(step.kind)) this.fail(frame, `${path}/kind`, 'value', `"${step.kind}" is not a valid entity kind`);
     const name = typeof step.name === 'string' ? step.name.trim() : '';
@@ -2109,8 +2286,9 @@ export async function runRule(ctx: RuntimeContext, source: RuntimeSource, ruleId
     if (rule.trigger.type === 'action' && source.inventory === true && exec.staged.quantities[source.key] === 0)
       return { status: 'failed', diagnostics: [{ path: `${path}/trigger`, code: 'unavailable', source: source.key, message: 'None left' }] };
     await exec.steps(frame, rule.steps, `${path}/steps`);
+    const segments = exec.runSegments(source.key);
     return { status: 'completed', state: exec.staged, operations: exec.operations, reports: exec.reports,
-      results: Object.fromEntries([...frame.results].map(([key, value]) => [key, toJson(value)])) };
+      results: Object.fromEntries([...frame.results].map(([key, value]) => [key, toJson(value)])), ...segments && { segments } };
   } catch (error) {
     if (error instanceof Cancelled) return { status: 'cancelled', path: error.path };
     return { status: 'failed', diagnostics: [diagnosticOf(error, source)] };
@@ -2270,6 +2448,29 @@ export function sharedPoolInitials(ctx: RuntimeContext): Map<string, number | st
  * the sheet's resource inputs and manual adjustment (F1) use the computation every change step uses. Undefined is uncapped.
  * Throws an `EvaluationError` or runtime failure when a limit cannot be evaluated.
  */
+/**
+ * Task J0: why a `summonEntities` step of `source` cannot run now (v1's actionBlocker reads it before the uses and the cost): the
+ * group of the entity pools is full, or no pool has room. Undefined when it can; a limit that cannot be read gives its message.
+ */
+export function summonUnavailable(ctx: RuntimeContext, source: RuntimeSource, step: Extract<Step, { type: 'summonEntities' }>): string | undefined {
+  try {
+    const { pools, room } = new Execution({ ...ctx, interactions: undefined }, false).entityPools(source);
+    if (room !== null && room <= 0 || !pools.some(pool => pool.space > 0))
+      return (step.unavailable ?? 'Your Entity limit is reached').replaceAll('{source}', source.name);
+    return undefined;
+  } catch (error) {
+    if (error instanceof RuntimeFailure) return error.detail;
+    if (error instanceof EvaluationError) return error.message;
+    throw error;
+  }
+}
+
+/** Task J0: the entity pools a summon of `source` would offer now (`SummonRequest.pools`), for display and tests. */
+export function summonPools(ctx: RuntimeContext, source: RuntimeSource): Omit<SummonRequest, 'prompt' | 'perAction'> {
+  const { pools, ...limits } = new Execution({ ...ctx, interactions: undefined }, false).entityPools(source);
+  return { pools: pools.map(({ id, name, label, held, space }) => ({ id, name, label, held, space })), ...limits };
+}
+
 export function resourceCapacity(ctx: RuntimeContext, source: RuntimeSource, id: string): number | undefined {
   return new Execution({ ...ctx, interactions: undefined }, false).roomOf(source, id);
 }

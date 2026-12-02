@@ -301,7 +301,8 @@ and confirmation text for user-invoked rules, and hiding prose controls; they de
 | `{type: "passive"}` | Collect declarations and reversible modifiers while the source is active; never spend, roll or perform an action on a render. |
 | `{type: "action", timing?, visibility?}` | Explicit invocation. `timing` is `action` (default), `downtime` or `rest`; `visibility` is `sheet` (default), `chat` or `both`. Timing and presentation do not grant extra rest slots. |
 | `{type: "roll", phase, on, activation, audience?, scope?, defaultOn?, section?, repeatable?, group?, groupScope?}` | `phase` is `before` or `after`; `activation` is `automatic`, `optional` or before-roll `required`. `audience` defaults to `self`, with `ally` and `any` supported. `defaultOn` is only for optional before-roll choices; `section` (`result`, `feature`, `other`) is only for after-roll controls. `repeatable: true`, `group` (a label) and `groupScope` (`source`, the default, or `actor`; requires `group`) configure the per-roll claims of an after-roll rule ([Per-roll claims](#per-roll-claims-and-audiences-g2b)) and are rejected before a roll (code `trigger`). |
-| `{type: "event", event}` | Core-owned notifications: `source.acquired`, `source.removed`, `character.created`, `character.leveled`, `rest.started`, `rest.move`, `rest.completed`, `scene.ended`, `session.started`, `damage.before`, `damage.after`, `damage.dealt`, `hp.marked`, `action.used`, `attack.made`, `effect.applied`, `effect.expired`, `effect.removed`. They configure extensions, not replacement core state transitions. |
+| `{type: "event", event}` | Core-owned notifications: `source.acquired`, `source.removed`, `character.created`, `character.leveled`, `rest.started`, `rest.move`, `rest.completed`, `scene.ended`, `session.started`, `damage.before`, `damage.after`, `damage.dealt`, `hp.marked`, `action.used`, `attack.made`, `effect.applied`, `effect.expired`, `effect.removed`, and `entities.summoned` (task J0, run by a
+`summonEntities` step, see [Entities (J0)](#entities-j0)). They configure extensions, not replacement core state transitions. |
 | `{type: "event", event, activation?, defaultOn?}` | Optional/default activation is valid only for the choice events `damage.before` and `rest.started`. Other events remain automatic. |
 | `{type: "watch", condition, edge}` | Observes a typed boolean state condition on `enter` or `exit`; it does not poll arbitrary expressions or replace core lifecycle events. Task G3h runs them: the host applies host-applied watch rules on every normalized sheet change, the browser runs the others after each saved local change ([Reusable G3 extensions](#reusable-g3-extensions-g3h)). |
 
@@ -412,7 +413,8 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `forEach {collection, item, maxIterations, steps, collect?, as?}` | Iterate a finite typed collection. Optional `collect` plus `as` returns a bounded array from body scope; both are required together. If the collection exceeds its cap, fail rather than truncate. There is no `while`, recursive call or unbounded repeat. |
 | `call` / `handler` | Invoke the validated template/signature above. `as` is invalid when no output is declared. |
 | `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` | Apply/remove typed effects subject to core ownership/protection. An effect is `{key, name, kind, duration, stacking, text?, bindings?, ends?, while?, onlineCondition?, automation?}`. Each end condition has a lifecycle `event`, optional boolean `when`, optional `count`, optional `actor: "holder"|"source"` and optional `unlessOption`; the [effect lifecycle](#effect-lifecycle-g3a) runs them and `while`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. An optional `group` (an ID, task I3) first replaces the holder's other effects of that group, whatever their key or source ([Effect groups and element choice (I3)](#effect-groups-and-element-choice-i3)). |
-| `createEntity`, `selectEntities`, `updateEntity`, `removeEntity`, `setMode`, `clearMode` | Describe bounded source-owned entities and mutually exclusive named modes; entity stats are declared and validated per source. They persist in the source's `entities`/`modes` (see [Persisted automation state](#persisted-automation-state)); these shapes do not introduce UI. |
+| `createEntity`, `selectEntities`, `updateEntity`, `removeEntity`, `setMode`, `clearMode` | Describe bounded source-owned entities and mutually exclusive named modes; entity stats are declared and validated per source. They persist in the source's `entities`/`modes` (see [Persisted automation state](#persisted-automation-state)); the sheet shows them on the source row and reports their changes (F2, [Entities (J0)](#entities-j0)). |
+| `entityPool {resource, name}` / `summonEntities {count, unavailable?}` | Task J0: counted entities in a resource pool, and the action step that adds them to the active sources' entity pools within their limits, running each pool's source's `entities.summoned` rules. See [Entities (J0)](#entities-j0). |
 | `report {text, values?}` | Format explicit scalar substitutions using the existing brace escaping. A value may also be a bounded array of scalars, which is listed as its items joined by ", " (task F2; for example the faces of a roll collected with `forEach`). Missing substitutions fail; report text never executes mechanics. |
 
 `resource` references are `{track: "hp"|"stress"|"hope"|"armor"|"scars"|"permanentHp"}`, `{resource: "<local ID>"}` (a declared resource or a pool binding),
@@ -1506,6 +1508,87 @@ Menacing Reach cases (the effect text, or the refusal). No rule runs before a vi
 `"auraElement": "Water"`, "Elemental Aura: Air" `"auraElement": "Air"`. v1 ignores the field (engine.ts's `Automation.channelBenefit`
 declares it optional; `i7-tags-weapons.test.ts` shows `activateAura` unchanged). The four features convert; the entry stays held by K4.
 
+### Entities (J0)
+
+Task J0 defines the generic v2 entity interface that the J subtasks (beastform J1, companion J2, Copycat J3, card vaulting J4,
+mutagens J5) build on, and migrates v1's Summoner entities (`Automation.entity`, `ActionDef.summon`) with **primitives, not a
+registered handler**. Floor 779 (775 before J0): the four Summoner subclass entries that only these fields held now convert,
+though the catalog keeps them v1 for now (see "v1 conversion" below). There are two kinds of entity, and a source may use either:
+
+- **Counted entities** live in a resource pool: the pool's value is how many the character holds. Every reader of the pool
+  (costs, `requiresResource`/`resources.<id>` conditions, `@<pool>` values, group limits) keeps its meaning. v1's Summoner circles
+  are counted entities: the circles stay the character pools N2 made of them, and no legacy shape fills `entities`.
+- **Individual entities** are records in the source's saved `entities` (`createEntity`, `selectEntities`, `updateEntity`,
+  `removeEntity`, see [Persisted automation state](#persisted-automation-state)), each with an ID, kind, name and declared
+  stats. Use them when each entity has its own stats (a companion, a summoned creature with HP).
+
+**`entityPool {resource, name}`** declares that this source's entities named `name` (1-240 characters) are counted in its local
+resource `resource`: a resource it declares, or a pool it binds with `access: "write"` (validation code `reference`; a source
+counts each resource once, code `duplicate`). A declaration: directly in an unconditional passive rule (code `context`, message
+`entityPool must be directly in an unconditional passive rule`).
+
+**`summonEntities {count, unavailable?}`** (action rules only, code `context`) adds counted entities to the entity pools of all
+active sources, as v1's summon did:
+
+1. The pools are the active sources' `entityPool` declarations (`summonPools`): the first source that counts entities in a
+   pool names them and owns its reaction; a pool no active source defines is skipped; pools follow v1's resource order. Each
+   pool shows its resource's label, the entities it holds and how many more its own maximum leaves room for (`space`). The
+   group limit is that of the first pool whose resource declares `group` and `groupMax` (v1 `summonLimits`): `total` is the
+   group maximum, `held` what every member of the group holds (absent counts 0) and `room` the difference.
+2. With the group full or no pool with space, the run fails with `unavailable` (default `Your Entity limit is reached`, `{source}`
+   is the source's name). The sheet reports it as the row's blocker after the leading `require` steps and before an exhausted
+   use or an unpayable cost (`summonUnavailable`), the order of v1's `actionBlocker`.
+3. It asks the `summonEntities` interaction (`SummonRequest {prompt (the rule label), pools, perAction, total, held, room}`,
+   `null` for no group) for a whole number per pool ID, at most `floor(count)` in all. The answer is checked with v1's messages
+   (`summonProblem`: `<label> can hold N more <name>s.`, `One summon adds at most N Entities.`, `You can hold N Entities in
+   total; M more fit.`, `Enter whole numbers of Entities.`, `Choose at least one Entity to summon.`); a breach fails the run
+   (code `interaction`). The sheet's dialog is v1's summon dialog (`summonDialog`): title and heading the action label,
+   "Summoning S of up to P this action; holding H of T in total.", one "<name> - <label> (N held)" number row per pool, the live
+   problem and Cancel/Summon.
+4. For each pool with a count, in pool order, the pool's own source gains its resource by the count (a `change gain`), the run
+   emits the report-only operation `{type: "summonEntities", source, name, label, count}` (folded, never sent to the host),
+   and every `entities.summoned` rule of that source whose condition holds runs with `event.entities {resource, count}` (the
+   local resource ID and the count). v1 ran an entity's `steps` once per circle a summon added to.
+
+**Run parts.** The pool changes and reactions run *as the pool's source*, so a summon can touch pools only those sources may
+write (Divine Manifestation's extra Hope dice). The runtime records the run's parts by source (`RuntimeResult.segments`: each
+part's source, operation count and staged state after it), and `commitRuns` turns a completed run into one chained commit run
+per part; the first carries the whole run's report. The G1 batch already checks each run's pool and state writes as its own
+source's (`AutomationBatch` `runs`), and `buildRequestBatch` puts every run's source in the batch snapshot. Nothing host-bound
+comes before a roll: a summon requests no roll, and a rule cannot hold both a summon and a `requestRoll` (validation code
+`context`, `summonEntities cannot run in a rule that requests a roll`; the runtime fails either order too), because a requested
+roll's paid prefix commits one run.
+
+**Display and reports.** The source row shows each individual entity the source holds as a read-only field beside its modes
+(F2): its name and its stats ("hp 3, armor 1"; `SourceView.entities`, `entityField`). Counted entities show as their resource,
+as v1 showed the circles. An action report names entity changes: `summoned N <name>s (<label>)` for a summon (v1's line,
+instead of the pool change), `added <name> (<stats>)` for `createEntity`, `updated <name>: <stats after>` for `updateEntity` and
+`removed <name>` for `removeEntity` (the name as the run left the entity, else as it was before). A mode change keeps F2's
+`entered`/`left` lines.
+
+**v1 conversion.** `Automation.entity {resource, name, steps?}` becomes a write `bindPool` of the circle (unless the source
+declares it), `entityPool {resource, name}` (rule `entity`) and, for non-empty `steps`, the rule `entity-summoned` (event
+`entities.summoned`) with the converted steps. `ActionDef.summon {count}` becomes a `summonEntities` step after the action's
+cost, uses, steps and report (v1 runs the action, then adds the Entities); only the common action fields may sit beside it
+(v1's sheet handles summon before `confirm`, rolls and every later field, and the help, Splendor, amount, host, special,
+Copycat and Witch fields instead of it), else `v1-ambiguous`. v1 never summons from a roll option or trigger (there `summon`
+only blocks the row), so it rejects there. The Summoner subclass entries convert but stay v1 in the maintained catalogs
+(`HELD_BACK` in `rewrite-catalogs.ts`): they bind the circle pools, which only the `summoner` class entry shares, and that entry
+stays v1 until its `distributeHope` converts (K); a v2 binder of a pool no v2 source shares cannot spend or gain it (N1). v1
+Summoner sources keep running on the v1 engine (`summonCircles`, `summonEntities`, the view's summon dialog) until task M.
+
+**Differences from v1.** The summon's pool changes and the entity reactions commit as runs of the sources that count the
+entities (one atomic batch), where v1 wrote the circles from the summoning action. On a mixed sheet v1's own summon dialog counts
+only v1-defined group members (N2's transitional note).
+
+**Pilot pattern for J1-J5.** Model an entity the character holds as a counted pool when only its number matters, otherwise as an
+individual entity with declared stats; react to it with rules of the source that owns it (an event rule, as `entities.summoned`),
+and let a step that touches several sources' state split its run into parts rather than widening one source's write access.
+Reuse fixture: "Beast Caller" in `j0-entities.test.ts` (two local resources in a group, its own names, limit, unavailable text and
+a conditional `entities.summoned` rule). Parity: `j0-entities.test.ts` runs v1's `summonCircles`, `summonLimits`, `summonProblem`,
+`actionBlocker` and `summonEntities` on the same Summoner sheets; `AutomationBatchJ0Test` replays the pinned batches
+(`j0-summon-batches.json`) on the host and checks v1's resulting circles, Stress and extra Hope dice.
+
 ### Persisted automation state
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
@@ -2247,7 +2330,8 @@ every other member of its group, computed by the runtime's own capacity rule (`r
 pool's group is the character's pools and v1 resources of that group, each key once; a local resource's is its own
 source's local resources; the input's `max` shows that room, `ResourceView.room`), and commits it with no report; without a callback, and on
 read-only sheets, the inputs stay read-only. Rest/downtime
-actions, v2 entities and their display/reporting, and `adjustDamage` are not implemented in the sheet.
+actions and `adjustDamage` are not implemented in the sheet. Entity display and entity-change reports are task J0's (see
+[Entities (J0)](#entities-j0)).
 
 **Modes (task F2).** The source row shows each mode group with an active mode as a read-only field: the group ID as its
 label (`elemental_form` reads "Elemental form") and the name of the effect the group's `setMode` step applies for that
@@ -2360,7 +2444,7 @@ no triggers. The schema fields and their producer tests are in `roll-event.ts` a
 requested-roll batch safety), manual resource adjustment, chat display of G1 `automationRolls`, and party
 inputs for `selectTargets`. Party members known by identity only are not offered yet: acting on them needs
 host-linked actor data, which K owns. F2 delivered mode display and item-use/mode-change reports (see Modes above);
-J owns entity display and entity-change reports. G2a added host-applied posted-roll
+J0 delivered entity display and entity-change reports ([Entities (J0)](#entities-j0)). G2a added host-applied posted-roll
 changes and decided the `RollDetail` kept/dropped semantics; G2b added host per-roll claims, the scope check and ally/any
 audiences; G2 must assess `RemoteCompatibility.VERSION` for any further protocol change. L owns rest/downtime actions and `adjustDamage`.
 M owns a public expression-evaluation API to replace the current trial-run probe. D2/G2 retain their

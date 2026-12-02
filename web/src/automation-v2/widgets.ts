@@ -2,7 +2,8 @@
 // same structure, classes and wording as the v1 sheet controls, and never look at feature names or IDs.
 
 import { el } from '../login';
-import type { ActionView, CounterView, EffectCounterView, ModeView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
+import type { ActionView, CounterView, EffectCounterView, EntityView, ModeView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
+import { summonProblem, type SummonRequest } from './runtime';
 import { signed } from '../daggerheart/data';
 
 export const RESOURCE_READ_ONLY = 'Adjusting automation v2 resources is not available here';
@@ -45,6 +46,13 @@ export function modeField(view: ModeView): HTMLElement {
   const label = group[0].toUpperCase() + group.slice(1);
   return el('span', { class: 'muted mode-field', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, label,
     el('output', { ariaLabel: label }, view.label));
+}
+
+/** Task J0: a read-only entity the source holds, beside its modes: its name and its stats ("hp 3, stress 1"). */
+export function entityField(view: EntityView): HTMLElement {
+  const stats = Object.entries(view.stats).map(([key, value]) => `${key} ${value}`).join(', ');
+  return el('span', { class: 'muted entity-field', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, view.name,
+    el('output', { ariaLabel: view.name }, stats));
 }
 
 /**
@@ -119,9 +127,10 @@ export function sourceRow(view: SourceView, label: string, run: (view: ActionVie
     return row;
   }
   const fields = editState ? view.stateFields : [];
-  if (!resources.length && !view.modes.length && !view.effectCounters.length && !layout.loose.length && !layout.groups.length
-    && !layout.trailing.length && !fields.length) return null;
-  row.replaceChildren(...resources.map(field), ...view.modes.map(modeField), ...view.effectCounters.map(effectCounterField),
+  if (!resources.length && !view.modes.length && !view.entities.length && !view.effectCounters.length && !layout.loose.length
+    && !layout.groups.length && !layout.trailing.length && !fields.length) return null;
+  row.replaceChildren(...resources.map(field), ...view.modes.map(modeField), ...view.entities.map(entityField),
+    ...view.effectCounters.map(effectCounterField),
     ...layout.loose.map(action => actionButton(action, run)));
   for (const group of layout.groups)
     row.append(el('span', { class: 'row actions', ariaLabel: `${label} limited actions` },
@@ -301,6 +310,57 @@ export function diceSelectionDialog(request: DiceSelectionRequest): Promise<numb
     }, { once: true });
     dialog.showModal();
     (buttons[0] ?? cancel).focus();
+  });
+}
+
+/**
+ * Task J0: v1's summon dialog for a `summonEntities` step: one whole-number input per entity pool ("<entity> - <pool> (N held)"),
+ * the running total against the per-summon and group limits, and v1's problems. Resolves the entities per pool ID, or undefined
+ * when cancelled.
+ */
+export function summonDialog(request: SummonRequest): Promise<Record<string, number> | undefined> {
+  const previous = document.activeElement;
+  const dialog = el('dialog', { class: 'dh dh-rolldlg dh-summon', ariaLabel: request.prompt });
+  const error = el('div', { class: 'error', role: 'alert' });
+  const status = el('p', { class: 'muted' });
+  const inputs = new Map<string, HTMLInputElement>();
+  const rows = request.pools.map(pool => {
+    const input = el('input', { type: 'number', min: '0', max: String(pool.space), step: '1', value: '0', ariaLabel: `${pool.label} - ${pool.name}` });
+    inputs.set(pool.id, input as HTMLInputElement);
+    return el('label', { class: 'dh-summon-row' }, el('span', {}, `${pool.name} - ${pool.label} (${pool.held} held)`), input);
+  });
+  const cancel = el('button', { type: 'button' }, 'Cancel');
+  const go = el('button', { type: 'button', class: 'primary' }, 'Summon');
+  const chosen = () => Object.fromEntries(request.pools.map(pool => [pool.id, inputs.get(pool.id)!.valueAsNumber || 0]));
+  const refresh = () => {
+    const additions = chosen();
+    const sum = Object.values(additions).reduce((n, v) => n + v, 0);
+    const problem = summonProblem(request, additions);
+    status.textContent = `Summoning ${sum} of up to ${request.perAction} this action; holding ${request.held} of ${request.total ?? Infinity} in total.`;
+    error.textContent = problem ?? '';
+    go.disabled = sum === 0 || problem !== null;
+  };
+  for (const input of inputs.values()) input.addEventListener('input', refresh);
+  dialog.append(el('h4', {}, request.prompt), status, ...rows, error, el('div', { class: 'acts' }, cancel, go));
+  document.body.append(dialog);
+  return new Promise(resolve => {
+    let selected: Record<string, number> | undefined;
+    cancel.addEventListener('click', () => dialog.close());
+    go.addEventListener('click', () => {
+      const additions = chosen();
+      const problem = summonProblem(request, additions);
+      if (problem) { error.textContent = problem; return; }
+      if (!Object.values(additions).some(n => n !== 0)) { error.textContent = 'Choose at least one Entity to summon.'; return; }
+      selected = additions;
+      dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+      resolve(selected);
+    }, { once: true });
+    dialog.showModal();
+    refresh();
   });
 }
 

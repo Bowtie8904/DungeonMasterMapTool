@@ -220,7 +220,10 @@ describe('v1 inventory vocabulary', () => {
     const attributed = everyMapping.filter(([, mapping]) => mapping.convertedBy === 'D');
     // D2, G2 and N2 (Banish difficulty) attribute the conversions they delivered.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy)
-      .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I', 'H'].includes(mapping.convertedBy!))).toBe(true);
+      .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I', 'H', 'J'].includes(mapping.convertedBy!))).toBe(true);
+    // Task J0 (entities and summons) rows.
+    expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'J').map(([key]) => key).sort())
+      .toEqual(['ActionDef.summon', 'Automation.entity']);
     // Tasks I3 (Druid and effect groups), I4b (dice selection, dice of a pool and damage rerolls), I5 (special card actions and
     // Vitality) and I7 (effect tags, weapon expressions).
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'I').map(([key]) => key).sort())
