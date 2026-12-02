@@ -46,6 +46,25 @@ public final class HostValues {
         private ActorHandle() { }
     }
 
+    /**
+     * A resource handle ({@code ResourceHandle} in evaluate.ts, task R2): a core track ({@code kind} {@code track}, target the
+     * track name), a shared pool ({@code pool}, target the pool key) or a source-local resource ({@code source}, target
+     * {@code <source key>} and {@code resource} the resource ID). Its only field is {@code id}; handles compare by identity.
+     */
+    public record ResourceHandle(String actor, String kind, String target, String resource) {
+        public static ResourceHandle track(String actor, String name) { return new ResourceHandle(actor, "track", name, null); }
+
+        public static ResourceHandle pool(String actor, String key) { return new ResourceHandle(actor, "pool", key, null); }
+
+        public static ResourceHandle local(String actor, String source, String id) { return new ResourceHandle(actor, "source", source, id); }
+
+        /** {@code ResourceHandle.id}: the track name, the pool key or the local resource ID. */
+        public String id() { return "source".equals(kind) ? resource : target; }
+    }
+
+    /** An entity handle ({@code EntityRef} in evaluate.ts, task R2): the declaring source's instance key and the entity ID. */
+    public record EntityHandle(String source, String id) { }
+
     /** Records built by this class; their field values are already normalized (see {@link #normalize}). */
     private abstract static class Normalized implements Fields { }
 
@@ -83,7 +102,7 @@ public final class HostValues {
      */
     public static Object normalize(Object value, String where) {
         if (value instanceof Double || value instanceof Boolean || value instanceof String || value instanceof Normalized
-                || value instanceof ActorHandle) return value;
+                || value instanceof ActorHandle || value instanceof ResourceHandle || value instanceof EntityHandle) return value;
         if (value instanceof Integer || value instanceof Long || value instanceof Short || value instanceof Byte)
             return ((Number) value).doubleValue();
         if (value instanceof JsonNode json) {
@@ -127,6 +146,8 @@ public final class HostValues {
         if (value instanceof String text) return "string " + Js.quote(text.length() > 40 ? text.substring(0, 40) + "…" : text);
         if (value instanceof List<?> list) return "array of " + list.size();
         if (value instanceof ActorHandle) return "actor";
+        if (value instanceof EntityHandle) return "entity";
+        if (value instanceof ResourceHandle) return "resource";
         if (value instanceof Opt opt) return opt.present() ? "present optional " + describe(opt.value()) : "absent optional";
         if (value instanceof Fields) return "object";
         throw new IllegalStateException("Not a host runtime value: " + value.getClass().getName());

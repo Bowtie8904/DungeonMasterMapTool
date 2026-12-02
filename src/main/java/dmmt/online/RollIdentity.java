@@ -3,6 +3,7 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.PassiveStatFold;
 import dmmt.online.automation.SourceAutomation;
 
 import java.util.ArrayList;
@@ -31,6 +32,11 @@ final class RollIdentity {
      * its source actor is not in {@code disabledActors} (the session's, `CharacterSheetRules.disabledActors`).
      */
     static ObjectNode derive(JsonNode sheet, JsonNode roll, java.util.Set<String> disabledActors) {
+        return derive(sheet, roll, disabledActors, 0);
+    }
+
+    /** {@link #derive(JsonNode, JsonNode, java.util.Set)} with the GM's Fear, which a v2 weapon profile's expressions may read. */
+    static ObjectNode derive(JsonNode sheet, JsonNode roll, java.util.Set<String> disabledActors, int fear) {
         ObjectNode out = MAPPER.createObjectNode();
         List<String> tags = List.of(roll.path("source").asText("").split(","));
         String name = roll.path("weapon").asText("");
@@ -57,6 +63,21 @@ final class RollIdentity {
                             if (alternate.hasNonNull("damageType")) damageType = alternate.path("damageType").asText();
                             break;
                         }
+                // Task R2: a v2 weapon's alternate profiles are its passive weaponProfile steps (read on the stored copy, which
+                // hydration keeps equal to a v2 catalog copy). A profile whose source cannot run (no instance ID yet, invalid)
+                // leaves the base statistics, as the browser does.
+                if (profile != null && automation.isV2() && found.path("instanceId").isTextual()) {
+                    PassiveStatFold fold = CharacterSheetRules.lifecycleFold(sheet, fear, disabledActors);
+                    String key = fold.sourceKey(found.get("automation"));
+                    if (key != null) for (PassiveStatFold.PassiveOperation operation : fold.passiveOperations("weaponProfile",
+                            (source, kind) -> source.equals(key))) {
+                        JsonNode alternate = operation.operation();
+                        if (!profile.equals(alternate.path("label").asText())) continue;
+                        range = alternate.path("range").asText(range);
+                        if (alternate.hasNonNull("damageType")) damageType = alternate.path("damageType").asText();
+                        break;
+                    }
+                }
                 // A generated companion or feature weapon reports its range and damage type but is not own (`selectedWeapon`).
                 boolean ownWeapon = !List.of("companion", "feature").contains(found.path("generated").asText(""));
                 identity.put("range", range).put("damageType", damageType).put("own", ownWeapon);

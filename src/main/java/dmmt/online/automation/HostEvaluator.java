@@ -160,8 +160,24 @@ public final class HostEvaluator {
         }
         if (left instanceof ActorHandle)
             throw new EvaluationException("unsupported", "Comparing actor handles is outside the host evaluation subset");
+        // Task R2: resource and entity handles compare by identity, as in evaluate.ts.
+        if (left instanceof HostValues.ResourceHandle resource) {
+            if (!(right instanceof HostValues.ResourceHandle other)) throw mismatch(left, right);
+            return resource.equals(other);
+        }
+        if (left instanceof HostValues.EntityHandle entity) {
+            if (!(right instanceof HostValues.EntityHandle other)) throw mismatch(left, right);
+            return entity.equals(other);
+        }
         throw new EvaluationException("type", "Equality requires scalar values or identity handles, not " + HostValues.describe(left));
     }
+
+    private static EvaluationException mismatch(Object left, Object right) {
+        return new EvaluationException("type", "Cannot compare " + HostValues.describe(left) + " with " + HostValues.describe(right));
+    }
+
+    /** Core track names ({@code TRACKS} in schema.ts). */
+    private static final java.util.Set<String> TRACKS = java.util.Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp", "gold");
 
     private record Evaluation(HostEnv env) {
         private static EvaluationException fail(String code, String message, Node at) {
@@ -234,6 +250,13 @@ public final class HostEvaluator {
         private Fields fieldsOf(Object value) {
             if (value instanceof Fields fields) return fields;
             if (value instanceof ActorHandle) return env.actor().fields();
+            if (value instanceof HostValues.ResourceHandle resource) return HostValues.record(Map.of("id", resource.id()));
+            if (value instanceof HostValues.EntityHandle entity) {
+                Fields saved = env.entity(entity);
+                Map<String, Object> out = new LinkedHashMap<>();
+                for (String key : List.of("id", "kind", "name")) out.put(key, saved.get(key));
+                return HostValues.record(out);
+            }
             return null;
         }
 
@@ -430,8 +453,35 @@ public final class HostEvaluator {
                     Opt item = optional(args.get(0));
                     return item.present() ? item.value() : value(args.get(1));
                 }
-                case "track", "resource", "entityStat", "optionTag" ->
-                        throw fail("unsupported", "Function \"" + node.name() + "\" is outside the host evaluation subset", node);
+                // Task R2: handle functions, as evaluate.ts evaluates them in a sheet runtime.
+                case "track" -> {
+                    arity(node, 1, 1);
+                    String key = string(args.get(0));
+                    if (!TRACKS.contains(key)) throw fail("value", "Unknown core track \"" + key + "\"", args.get(0));
+                    return env.track(key);
+                }
+                case "resource" -> {
+                    arity(node, 1, 1);
+                    return env.resource(string(args.get(0)));
+                }
+                case "entityStat" -> {
+                    arity(node, 2, 2);
+                    Object entity = value(args.get(0));
+                    if (!(entity instanceof HostValues.EntityHandle handle))
+                        throw fail("type", "Expected an entity, got " + HostValues.describe(entity), args.get(0));
+                    String key = string(args.get(1));
+                    Fields saved = env.entity(handle);
+                    Fields stats = saved.has("stats") && saved.get("stats") instanceof Fields record ? record : null;
+                    if (stats == null || !stats.has(key))
+                        throw fail("reference", "Entity \"" + handle.id() + "\" has no stat \"" + key + "\"", args.get(1));
+                    return stats.get(key);
+                }
+                case "optionTag" -> {
+                    arity(node, 1, 1);
+                    String tag = env.optionTag(string(args.get(0)));
+                    if (tag == null) throw fail("reference", "This source has no roll option tag here", args.get(0));
+                    return tag;
+                }
                 default -> throw fail("function", "Function \"" + node.name() + "\" is not allowed", node);
             }
         }

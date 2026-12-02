@@ -1248,11 +1248,16 @@ the transaction boundary in `AUTOMATION_V2.md`), so it supports a subset of the 
   includes a source's pool bindings and shared resources, read from the sheet's `resources` map as in the browser; other
   host callers supply `resources` themselves (see
   [Shared and cross-source pools](#shared-and-cross-source-pools)).
-- Outside the subset: `track`, `resource` and `entityStat` (handles and entities), a bare `actor` handle, and the
-  roots `event`, `entities`, `candidate` and `die`. The check is static over the whole expression, including
-  branches that would not run, and fails with code `unsupported` and the construct's column before evaluation
-  starts; for step data every `{expr}` in the value is checked before any of it is evaluated. Unknown functions
-  and roots are not subset decisions; they fail as in TypeScript (`function`, `reference`).
+- Task R2 closed the subset gaps P3 left: `track` and `resource` return resource handles (field `id`, compared by
+  identity), `entityStat` and the `entities` root read the running source's saved entities (`PassiveStatFold` lists the
+  kinds the source creates), `optionTag` fails with `evaluate.ts`'s own `reference` error (the host is never a roll
+  owner), and `event`, `candidate` and `die` are ordinary roots: where the caller supplies none (a passive rule has no
+  event) the read fails as an unavailable `reference`, exactly as in the browser. `actor.stats.evasion`, `armorScore`,
+  `majorThreshold` and `severeThreshold` are computed with the browser's rules (`BrowserStatRules`, below).
+- Outside the subset: only a bare `actor` handle (actor handles are read through their fields). The check is static
+  over the whole expression, including branches that would not run, and fails with code `unsupported` and the
+  construct's column before evaluation starts; for step data every `{expr}` in the value is checked before any of it
+  is evaluated. Unknown functions and roots are not subset decisions; they fail as in TypeScript (`function`, `reference`).
 - Caller-supplied roots are normalized when the environment is built (`HostEnv.of`) or a root is read: boxed
   integers become doubles, maps become records, and any other type (including null, and JSON null at any depth)
   fails with a `value` error rather than being coerced. A sheet environment (`HostEnv.forSheet`) reads nothing when
@@ -1277,16 +1282,21 @@ plus the v2 passive `modify`/`grant` operations folded by `dmmt.online.automatio
 O1: the browser's active-source walk (`namedSources`, with companion training, effect features and the borrowed card
 of disabled actors excluded), its source instances, validation and saved-state checks (`sheetSources`), the
 synchronous passive step runner (`collectPassiveStats`), the whole-number rule and the order-independent cycle
-handling of `passiveFoldSession`, with the same problem messages. `actor.stats` reads these totals lazily; the host
-does not compute Evasion, Armor Score or thresholds, so reading them fails that source with `unsupported`. A source
+handling of `passiveFoldSession`, with the same problem messages. `actor.stats` reads these totals lazily. Task R2 adds
+Evasion, Armor Score and the damage thresholds (`dmmt.online.BrowserStatRules`, a port of `derivedStat` with the
+browser's v1 rules: `namedSources`, `modifierActive`, `modifierValue`, `evalValue`, `unarmoredBase`), which had no host
+value before, so v2 modifiers can read them; `host-stat-parity.json` pins them (`derived`) for every case. A source
 that cannot be evaluated contributes nothing to totals other modifiers read, as in the browser, but a total the
 server requests (or the save check's capacity, when it is exceeded) fails with the source's problem instead of
-returning a partial value. The host's v1 rules were not changed by P3 and still differ from the browser's v1 engine
-for some modifier forms (`hopeMin`, `requiresArmor`, `armorFull`, marked HP/Stress values, `min`/`max`, `@hope` and
-`@total_*` values, companion training, disabled source actors, conditional capacity bonuses); a source converted to v2
-matches the browser. The shared fixture `host-stat-parity.json` (v1-only, all-v2 and mixed sheets converted with
-`convert-v1.ts`, plus problem cases) is asserted by `p3-host-stat-parity.test.ts` and `CharacterSheetRulesParityTest`;
-a case's `host` block records the reviewed host outcome where the host differs for one of those reasons.
+returning a partial value. P3 left the host's own v1 rules in place, which differed from the browser's v1 engine for
+some modifier forms (`hopeMin`, `requiresArmor`, `armorFull`, marked HP/Stress values, `min`/`max`, `@hope` and
+`@total_*` values, companion training, disabled source actors, conditional capacity bonuses, a Proficiency floor of 0).
+R2's v1 fold fix replaced them with `BrowserStatRules`, so v1, v2 and mixed totals all equal the browser's: Proficiency is
+`derivedStat(c, 'proficiency')` (at least 1), except Deathrun's `deathrunProficiency` (at least 0), and a trait's
+modifiers count even without a row of that name. The shared fixture `host-stat-parity.json` (v1-only, all-v2 and mixed
+sheets converted with `convert-v1.ts`, plus problem cases) is asserted by `p3-host-stat-parity.test.ts` and
+`CharacterSheetRulesParityTest`; a case's `host` block would record a reviewed host outcome where the host differs, and
+none does.
 
 ### Host automation accessor
 
@@ -1299,15 +1309,28 @@ this way, and R2 ports A2's fields.
 
 | Read | Source identified by | Copy read | Accessor |
 |---|---|---|---|
-| Sheet scope: stat totals, save checks (`CharacterSheetRules`, `PassiveStatFold`) | the row, effect instance or borrowed card the sheet walk visits | the stored copy, which `CatalogSheets` refreshes from the catalog on every save | `SourceAutomation.of(row.automation)`; a v1 effect instance passes the effect object, whose `EffectDef` fields sit on it |
+| Sheet scope: stat totals, save checks (`CharacterSheetRules`, `PassiveStatFold`) | the row, effect instance or borrowed card the sheet walk visits | the stored copy, which hydration refreshes from the catalog (`CatalogSheets`, and since R2 `preferCatalogCopies`: the catalog copy replaces any differing stored copy of an indexed source when either is v2) | `SourceAutomation.of(row.automation)`; a v1 effect instance passes the effect object, whose `EffectDef` fields sit on it |
 | Action scope: actions, roll triggers, uses, reloading (`OnlineSessionServer.catalogAutomation`) | the legacy usage key (`feat:`, `card:`, `weapon:`, `armor:`, `item:<name>`, `card:<card>/<spell>`) and the source's name | the catalog copy when the catalog indexes that name, else the stored copy (Copycat's borrowed card and effects always use the stored copy) | `SourceAutomation.resolve(catalogCopy, storedCopy)` |
 
 The catalog index keeps v2 blocks (P1), so a source migrated to v2 in the catalog wins over a stale v1 copy on the
 sheet. Pass `catalogAutomation(key, name, null)` as `catalogCopy`: with a `null` fallback it returns null exactly
-when today's rule uses the stored copy (no compendium folder, a Copycat key, a name the catalog does not index, or a
-catalog read error), and `resolve` then reads the stored copy. Passing the stored copy as the fallback instead would
+when the stored copy is used (no compendium folder, a Copycat key, or a name the catalog does not index), and `resolve`
+then reads the stored copy. Since R2 a category catalog file (one `refresh` reads) that cannot be read fails the request
+with a visible error instead of falling back, since it may hold a newer (v2) copy; other unreadable `*.json` files keep
+the pre-R2 fallback. Death moves keep their pre-R2 rule (with a compendium folder, only the catalog copy by name).
+A v2 weapon source that cannot run contributes no reload check, profiles or damage pools, as `collectPassive` drops it. Passing the stored copy as the fallback instead would
 give the same automation but report `origin() == CATALOG` for what is really the stored copy. The accessor never falls back from a v2 copy to a v1 copy and never converts: v2 state is keyed by the source
 instance key (see [Persisted automation state](#persisted-automation-state)), which the caller derives as before.
+
+**R2 ports.** `OnlineSessionServer.sourceAutomation(key, name, stored)` is the action-scope accessor, `v1Automation` its v1
+view (a missing node for a v2 source, whose behaviour runs through its rules and the automation batch) and `storedV1`
+the v1 view of a copy read directly. Every host read of a converted (A2) field goes through them; the v1 feature-action
+path (`handleFeature`, including `check` and `advanceEffect`) refuses a v2 source with a visible message (G2a). Converted
+fields the host itself acts on read their v2 form through `HostWeaponRules` and `PassiveStatFold.passiveOperations`
+(`collectPassive`'s passive operations of the sheet's runnable sources): `reloading`, `alternateProfiles`
+(`weaponProfile`, also in `RollIdentity`), the weapon and effect damage pools (`damageRules`, as `passiveDamagePools`
+adds them) and a weapon's `damageDie` options (`outgoingDamage`). The half-Proficiency weapon-damage request names its
+selected v2 options in `weaponDamage.v2Options` (`[{source, rule}]`), whose `outgoingDamage` settings the host adds.
 
 **The view.** `version()` is `V1` (an automation object without `rules`, including `{}`), `V2` (an object with
 `rules`) or `NONE` (absent, null or any other non-object value), and `origin()` says whether the stored or the

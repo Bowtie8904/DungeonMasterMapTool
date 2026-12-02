@@ -23,6 +23,30 @@ public interface HostEnv {
 
     SheetQueries queries();
 
+    /** {@code track(name)} (task R2): a handle of the acting actor's core track; the name is already checked. */
+    default Object track(String name) {
+        HostActor actor = actor();
+        return HostValues.ResourceHandle.track(actor == null ? "" : actor.id(), name);
+    }
+
+    /**
+     * {@code resource(id)} (task R2): a handle of a resource the running source declares or binds. Without a running source
+     * no resource is declared, so this fails as evaluate.ts's runtime does for an undeclared one.
+     */
+    default Object resource(String id) {
+        throw new EvaluationException("reference", "Undeclared source resource \"" + id + "\"; pass a resource handle explicitly");
+    }
+
+    /** An entity's saved record ({@code entity(ref)} in evaluate.ts, task R2): {@code id}, {@code kind}, {@code name}, {@code stats}. */
+    default HostValues.Fields entity(HostValues.EntityHandle ref) {
+        throw new EvaluationException("reference", "Entity \"" + ref.id() + "\" no longer exists");
+    }
+
+    /** {@code optionTag(id)} (task R2): the roll option tag of the running source, or null where there is none (the host never has one). */
+    default String optionTag(String optionId) {
+        return null;
+    }
+
     /** An environment with fixed roots, normalized now with {@link HostValues#normalize} (bad roots fail here). */
     static HostEnv of(HostActor actor, SheetQueries queries, Map<String, ?> roots) {
         Map<String, Object> copy = new LinkedHashMap<>();

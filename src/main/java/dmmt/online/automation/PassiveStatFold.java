@@ -290,6 +290,59 @@ public final class PassiveStatFold {
         return keys;
     }
 
+    // ---- passive operations other than stats (task R2) ----
+
+    /**
+     * One passive operation of a step type other than a stat ({@code damageRules}, {@code weaponProfile}, {@code reloading}),
+     * as {@code collectPassive} in runtime.ts emits it: the step's fields with every value evaluated in the source's scope
+     * ({@code type} kept). {@code source} is the source instance key and {@code path} the step's JSON Pointer.
+     */
+    public record PassiveOperation(String source, String name, String kind, String path, ObjectNode operation) { }
+
+    /**
+     * Task R2: the passive operations of {@code stepType} of the runnable v2 sources that {@code sources} accepts (by instance
+     * key and kind), in sheet and rule order, as {@code collectPassive} runs every passive rule: a rule whose condition is false
+     * emits nothing, steps inside {@code branch}, {@code forEach} and {@code let} run as in the stat fold, and a rule that
+     * fails (an evaluation error, a step that cannot run passively) emits nothing, as the browser drops it.
+     */
+    public List<PassiveOperation> passiveOperations(String stepType, java.util.function.BiPredicate<String, String> sources) {
+        List<PassiveOperation> out = new ArrayList<>();
+        for (Source source : prepare().ordered) {
+            if (!sources.test(source.key(), source.kind())) continue;
+            for (SourceAutomation.Rule rule : source.v2().rules("passive")) {
+                Exec exec = new Exec(source);
+                exec.collecting = stepType;
+                try {
+                    Frame frame = exec.frame();
+                    JsonNode condition = rule.condition();
+                    if (condition != null && !exec.bool(frame, condition, rule.path() + "/condition")) continue;
+                    exec.steps(frame, rule.steps(), rule.path() + "/steps", Set.of());
+                } catch (Failure | EvaluationException failed) {
+                    continue;
+                }
+                for (Map.Entry<String, ObjectNode> operation : exec.collected)
+                    out.add(new PassiveOperation(source.key(), source.name(), source.kind(), operation.getKey(), operation.getValue()));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Task R2: throws {@link IllegalArgumentException} with the browser's problem text when the v2 automation object
+     * {@code automation} (from this fold's sheet) is not a runnable source: no instance ID yet, invalid automation or saved
+     * state, or a replacement weapon carried on an effect.
+     */
+    public void requireRunnable(JsonNode automation, String name) {
+        if (prepare().byAutomation.containsKey(automation)) return;
+        throw new IllegalArgumentException((name == null || name.isBlank() ? "A v2 source" : name) + ": " + unrunnable(automation));
+    }
+
+    /** The runnable source instance key of the v2 automation object {@code automation} of this fold's sheet, or null. */
+    public String sourceKey(JsonNode automation) {
+        Source source = prepare().byAutomation.get(automation);
+        return source == null ? null : source.key();
+    }
+
     private record Definition(Source source, String id) { }
 
     private static String pool(String key) {
@@ -343,10 +396,7 @@ public final class PassiveStatFold {
                 }
             }
         }
-        for (JsonNode item : sheet.path("inventory")) {
-            JsonNode qty = item.get("qty");
-            if (qty != null && qty.isNumber() && qty.doubleValue() > 0) ordered.add(item.get("automation"));
-        }
+        for (JsonNode item : sheet.path("inventory")) if (hasQuantity(item)) ordered.add(item.get("automation"));
         ordered.addAll(copied);
         sheet.path("effects").forEach(ordered::add);
         Map<String, String> out = new LinkedHashMap<>();
@@ -400,8 +450,7 @@ public final class PassiveStatFold {
             }
         }
         for (JsonNode item : sheet.path("inventory")) {
-            JsonNode qty = item.get("qty");
-            if (qty != null && qty.isNumber() && qty.doubleValue() > 0) add(out, name(item), item.get("automation"));
+            if (hasQuantity(item)) add(out, name(item), item.get("automation"));
         }
         for (JsonNode effect : sheet.path("effects")) add(out, name(effect), effect.get("automation"));
         named = List.copyOf(out);
@@ -441,8 +490,26 @@ public final class PassiveStatFold {
         sheet.path("features").forEach(features::add);
         features.addAll(companionFeatures());
         for (JsonNode effect : sheet.path("effects"))
-            if (actorAutomationAvailable(effect.get("sourceActorId"))) effect.path("features").forEach(features::add);
+            if (actorAutomationAvailable(effect.get("sourceActorId"))) features.addAll(flatMapped(effect.get("features")));
         return features;
+    }
+
+    /**
+     * {@code flatMap(e => e.features ?? [])} (task R2, carried P3 malformed-data item): an array contributes its elements, an
+     * absent or null value nothing, and any other value (a malformed object) is itself one element, as JavaScript's
+     * {@code flatMap} flattens only arrays. (Iterating a Jackson object node would yield its field values instead.)
+     */
+    public static List<JsonNode> flatMapped(JsonNode value) {
+        List<JsonNode> out = new ArrayList<>();
+        if (value == null || value.isMissingNode() || value.isNull()) return out;
+        if (value.isArray()) value.forEach(out::add);
+        else out.add(value);
+        return out;
+    }
+
+    /** {@code item.qty > 0} with JavaScript's coercion (task R2): a numeric string counts by its number, as in the browser. */
+    static boolean hasQuantity(JsonNode item) {
+        return Js.toNumber(item.get("qty")) > 0;
     }
 
     private List<JsonNode> companionFeatures() {
@@ -580,10 +647,7 @@ public final class PassiveStatFold {
                 }
             }
         }
-        for (JsonNode item : sheet.path("inventory")) {
-            JsonNode qty = item.get("qty");
-            if (qty != null && qty.isNumber() && qty.doubleValue() > 0) ordered.add(item.get("automation"));
-        }
+        for (JsonNode item : sheet.path("inventory")) if (hasQuantity(item)) ordered.add(item.get("automation"));
         ordered.addAll(copied);
         for (JsonNode effect : sheet.path("effects")) ordered.add(effect.get("automation"));
         Map<JsonNode, Integer> out = new IdentityHashMap<>();
@@ -932,6 +996,9 @@ public final class PassiveStatFold {
     private final class Exec {
         final Source source;
         final List<Operation> operations = new ArrayList<>();
+        /** Task R2: a passive step type other than a stat to collect ({@link #passiveOperations}), by step path; else null. */
+        String collecting;
+        final List<Map.Entry<String, ObjectNode>> collected = new ArrayList<>();
         private int executed;
         /** Resources being computed, shared with the Execs of pool owners this one reads (TypeScript's one {@code computing} set). */
         private final Set<String> computing;
@@ -1017,6 +1084,14 @@ public final class PassiveStatFold {
 
         private Object step(Frame frame, JsonNode step, String path, Set<String> wanted) {
             String type = step.get("type").textValue();
+            if (type.equals(collecting)) {
+                ObjectNode operation = JsonNodeFactory.instance.objectNode();
+                for (String field : Js.keys(step))
+                    operation.set(field, field.equals("type") ? step.get(field)
+                            : HostValues.toJson(value(frame, step.get(field), path + "/" + field)));
+                collected.add(Map.entry(path, operation));
+                return null;
+            }
             switch (type) {
                 case "resource", "bindPool", "counter", "state" -> {
                     if (frame.depth != 1) throw fail(path, "declaration", "Declarations belong directly in an unconditional passive rule");
@@ -1097,7 +1172,25 @@ public final class PassiveStatFold {
                 @Override public HostActor actor() { return hostActor(); }
                 @Override public Object root(String name) { return Exec.this.root(frame, name); }
                 @Override public SheetQueries queries() { return sheetQueries(); }
+                @Override public Object resource(String id) { return Exec.this.resource(frame, id); }
+                @Override public HostValues.Fields entity(HostValues.EntityHandle ref) { return savedEntity(ref); }
             };
+        }
+
+        /**
+         * {@code resource(id)} of the runtime env (task R2): a pool binding's or a sharing resource's pool handle, else the
+         * source-local resource; an undeclared ID fails as in runtime.ts.
+         */
+        private Object resource(Frame frame, String id) {
+            String actor = hostActor().id();
+            Declaration binding = frame.declared.bindings().get(id);
+            if (binding != null) return HostValues.ResourceHandle.pool(actor, poolKey(source, binding.step().path("pool").asText()));
+            Declaration declaration = declarationsOf(source).resources().get(id);
+            if (declaration == null)
+                throw new EvaluationException("reference", "Undeclared source resource \"" + id + "\"; pass a resource handle explicitly");
+            JsonNode pool = declaration.step().get("pool");
+            if (pool != null && pool.isTextual()) return HostValues.ResourceHandle.pool(actor, poolKey(source, pool.textValue()));
+            return HostValues.ResourceHandle.local(actor, source.key(), id);
         }
 
         private Object root(Frame frame, String name) {
@@ -1139,6 +1232,18 @@ public final class PassiveStatFold {
                     Map<String, Supplier<Object>> getters = new LinkedHashMap<>();
                     for (String id : frame.declared.states().keySet()) getters.put(id, () -> stateValue(id));
                     return HostValues.lazy(getters);
+                }
+                case "entities" -> {
+                    // Task R2: the source's saved entities of each kind it creates, as entity handles (runtime.ts root).
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    for (String kind : entityKinds(source)) {
+                        List<Object> handles = new ArrayList<>();
+                        for (JsonNode entity : saved.path("entities"))
+                            if (kind.equals(entity.path("kind").asText(null)))
+                                handles.add(new HostValues.EntityHandle(source.key(), entity.path("id").asText()));
+                        out.put(kind, Collections.unmodifiableList(handles));
+                    }
+                    return HostValues.record(out);
                 }
                 case "modes" -> {
                     Map<String, Object> out = new LinkedHashMap<>();
@@ -1288,6 +1393,39 @@ public final class PassiveStatFold {
             }
         }
         throw new EvaluationException("unsupported", where + ": the host does not read values of type " + (type == null ? "undefined" : Js.stringify(type)));
+    }
+
+    /** The entity kinds a source creates ({@code createEntity} at any depth; {@code declarationsOf} in runtime.ts). */
+    private static Set<String> entityKinds(Source source) {
+        Set<String> kinds = new LinkedHashSet<>();
+        for (SourceAutomation.Rule rule : source.v2().rules()) entityKinds(rule.steps(), kinds);
+        return kinds;
+    }
+
+    private static void entityKinds(JsonNode steps, Set<String> kinds) {
+        if (steps == null || !steps.isArray()) return;
+        for (JsonNode step : steps) {
+            if ("createEntity".equals(step.path("type").asText(null)) && step.path("kind").isTextual()) kinds.add(step.get("kind").textValue());
+            for (JsonNode nested : SourceAutomation.nestedSteps(step)) entityKinds(nested, kinds);
+        }
+    }
+
+    /** An entity's saved record ({@code entity(ref)} in runtime.ts): its ID, kind, name and stats; a missing one fails. */
+    private HostValues.Fields savedEntity(HostValues.EntityHandle ref) {
+        for (JsonNode entity : prepare().savedSources.path(ref.source()).path("entities")) {
+            if (!ref.id().equals(entity.path("id").asText(null))) continue;
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("id", entity.path("id").asText());
+            out.put("kind", entity.path("kind").asText(""));
+            out.put("name", entity.path("name").asText(""));
+            Map<String, Object> stats = new LinkedHashMap<>();
+            JsonNode saved = entity.path("stats");
+            if (saved.isObject()) for (String key : Js.keys(saved))
+                if (saved.get(key).isNumber()) stats.put(key, saved.get(key).doubleValue());
+            out.put("stats", stats);
+            return HostValues.record(out);
+        }
+        throw new EvaluationException("reference", "Entity \"" + ref.id() + "\" no longer exists");
     }
 
     private HostActor hostActor() {

@@ -77,7 +77,19 @@ class CharacterSheetRulesParityTest {
             ArrayNode list = problems.putArray(String.join(",", group.stream().sorted().toList()));
             for (PassiveStatFold.Contribution row : rows) list.addObject().put("label", row.label()).put("problem", row.problem());
         }
+        // Task R2: the browser's Evasion, Armor Score and thresholds, computed on the host (BrowserStatRules).
+        BrowserStatRules browser = CharacterSheetRules.browserRules(sheet, fear, disabled);
+        out.putObject("derived").put("evasion", browser.evasion()).put("armorScore", browser.armorScore())
+                .put("majorThreshold", browser.majorThreshold()).put("severeThreshold", browser.severeThreshold());
         return out;
+    }
+
+    /** The host outcome a case expects: its {@code host} block where present, with the browser's derived values. */
+    static JsonNode expected(JsonNode item) {
+        if (!item.has("host")) return item.get("expect");
+        ObjectNode host = item.get("host").deepCopy();
+        host.set("derived", item.get("expect").get("derived"));
+        return host;
     }
 
     private static boolean hostDiffers(JsonNode item) {
@@ -98,7 +110,7 @@ class CharacterSheetRulesParityTest {
             tests.add(DynamicTest.dynamicTest(item.get("name").textValue(), () -> {
                 assertEquals(hostDiffers(item), item.has("host"), "a case has a host block exactly when it names why the host differs");
                 if (item.has("host")) assertFalse(Js.deepEqual(item.get("host"), item.get("expect")), "a host block must differ from expect");
-                JsonNode expected = item.has("host") ? item.get("host") : item.get("expect");
+                JsonNode expected = expected(item);
                 JsonNode actual = outcome(item);
                 assertTrue(Js.deepEqual(expected, actual), () -> "expected " + expected + "\n but got " + actual);
             }));
@@ -119,28 +131,56 @@ class CharacterSheetRulesParityTest {
         assertTrue(matched >= 8, "mixed and all-v2 cases must match the browser on the host");
     }
 
+    /**
+     * Task R2's v1 fold fix (user-approved bug fix): v1-only totals now equal the browser's, and differ from the pre-R2 host
+     * rules ({@link LegacyCharacterSheetRules}) exactly where the fixture's browser values differ from them. The save
+     * check's capacity is the browser's {@code derivedStat(c, 'loadoutMax')}.
+     */
     @Test
-    void v1OnlyTotalsAreUnchangedFromBeforeP3() throws IOException {
-        int compared = 0;
+    void v1OnlyTotalsEqualTheBrowserAfterTheV1FoldFix() throws IOException {
+        int compared = 0, changed = 0;
         for (JsonNode item : fixture().get("cases")) {
             if (!item.has("v2") || item.get("v2").size() > 0) continue;
             ObjectNode sheet = (ObjectNode) item.get("sheet");
             int fear = item.get("fear").intValue();
             Set<String> disabled = disabled(item);
-            for (String trait : HostActor.TRAITS)
-                assertEquals(LegacyCharacterSheetRules.traitTotal(sheet, trait, fear), CharacterSheetRules.traitTotal(sheet, trait, fear, disabled));
-            assertEquals(LegacyCharacterSheetRules.spellcastTotal(sheet, fear), CharacterSheetRules.spellcastTotal(sheet, fear, disabled));
-            assertEquals(LegacyCharacterSheetRules.proficiencyTotal(sheet, fear), CharacterSheetRules.proficiencyTotal(sheet, fear, disabled));
+            JsonNode expect = item.get("expect");
+            for (String trait : HostActor.TRAITS) {
+                assertEquals(expect.get("traits").get(trait).intValue(), CharacterSheetRules.traitTotal(sheet, trait, fear, disabled));
+                if (LegacyCharacterSheetRules.traitTotal(sheet, trait, fear) != expect.get("traits").get(trait).intValue()) changed++;
+            }
+            assertEquals(expect.get("spellcast").intValue(), CharacterSheetRules.spellcastTotal(sheet, fear, disabled));
+            // The fixture's proficiency is deathrunProficiency(c, 1) = max(0, total); derivedStat floors it at 1.
+            assertEquals(expect.get("proficiency").intValue(), CharacterSheetRules.deathrunProficiency(sheet, fear, disabled));
+            assertEquals(Math.max(1, expect.get("proficiency").intValue()), CharacterSheetRules.proficiencyTotal(sheet, fear, disabled));
             ObjectNode crowded = sheet.deepCopy();
             for (int i = 0; i < 12; i++) {
                 ObjectNode previous = JSON.createObjectNode();
-                assertEquals(LegacyCharacterSheetRules.problem(crowded, previous, false, fear),
-                        CharacterSheetRules.problem(crowded, previous, false, fear, disabled), item.get("name") + " with " + crowded.path("loadout").size() + " cards");
-                crowded.withArray("loadout").addObject().put("name", "Extra " + i).put("domain", "Blade");
+                boolean fits = crowded.path("loadout").size() <= expect.get("loadoutMax").doubleValue();
+                assertEquals(fits, CharacterSheetRules.problem(crowded, previous, false, fear, disabled) == null,
+                        item.get("name") + " with " + crowded.path("loadout").size() + " cards");
+                // A domain no modifier counts, so the capacity stays the fixture's.
+                crowded.withArray("loadout").addObject().put("name", "Extra " + i).put("domain", "Arcana");
             }
             compared++;
         }
         assertEquals(4, compared);
+        assertTrue(changed > 0, "the v1-only scenarios exercise the v1 fold fix");
+    }
+
+    /**
+     * The v1 fold fix's Proficiency floor: base 1 with a -2 modifier is derivedStat's 1 (the pre-R2 host gave 0), while
+     * Deathrun keeps deathrunProficiency's floor of 0.
+     */
+    @Test
+    void proficiencyFloorIsTheBrowsersOneExceptForDeathrun() throws IOException {
+        ObjectNode sheet = (ObjectNode) JSON.readTree("""
+                {"name":"Low","level":1,"proficiency":{"on":1},"traits":[],"hp":{"on":0,"slots":6},"stress":{"on":0,"slots":6},
+                 "hope":{"on":2,"slots":6},"armorTrack":{"on":0,"slots":0},
+                 "features":[{"name":"Burden","automation":{"modifiers":[{"stat":"proficiency","value":-2}]}}]}""");
+        assertEquals(1, CharacterSheetRules.proficiencyTotal(sheet, 0, Set.of()));
+        assertEquals(0, CharacterSheetRules.deathrunProficiency(sheet, 0, Set.of()));
+        assertEquals(0, LegacyCharacterSheetRules.proficiencyTotal(sheet, 0));
     }
 
     @Test

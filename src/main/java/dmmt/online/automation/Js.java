@@ -72,6 +72,36 @@ public final class Js {
         return true;
     }
 
+    /**
+     * JavaScript {@code Number(x)} of a saved JSON value (task R2): undefined (absent) is NaN, null and false 0, true 1,
+     * strings parsed as {@code Number(string)} does, a one-element array by its element, anything else NaN.
+     */
+    public static double toNumber(JsonNode value) {
+        if (value == null || value.isMissingNode()) return Double.NaN;
+        if (value.isNull()) return 0;
+        if (value.isNumber()) return value.doubleValue();
+        if (value.isBoolean()) return value.booleanValue() ? 1 : 0;
+        if (value.isTextual()) return toNumber(value.textValue());
+        if (value.isArray()) return value.isEmpty() ? 0 : value.size() == 1 && !value.get(0).isContainerNode() ? toNumber(value.get(0)) : Double.NaN;
+        return Double.NaN;
+    }
+
+    /** JavaScript {@code Number(string)}: a trimmed decimal, {@code Infinity} or a {@code 0x}/{@code 0o}/{@code 0b} literal; else NaN. */
+    public static double toNumber(String text) {
+        String trimmed = trim(text);
+        if (trimmed.isEmpty()) return 0;
+        if (trimmed.matches("[+-]?Infinity")) return trimmed.startsWith("-") ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
+        try {
+            if (trimmed.matches("0[xX][0-9a-fA-F]+")) return new java.math.BigInteger(trimmed.substring(2), 16).doubleValue();
+            if (trimmed.matches("0[oO][0-7]+")) return new java.math.BigInteger(trimmed.substring(2), 8).doubleValue();
+            if (trimmed.matches("0[bB][01]+")) return new java.math.BigInteger(trimmed.substring(2), 2).doubleValue();
+            if (trimmed.matches("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?")) return Double.parseDouble(trimmed);
+        } catch (NumberFormatException ignored) {
+            return Double.NaN;
+        }
+        return Double.NaN;
+    }
+
     /** {@code value !== undefined} for an object field. */
     public static boolean has(JsonNode object, String field) {
         return object != null && object.isObject() && object.has(field);

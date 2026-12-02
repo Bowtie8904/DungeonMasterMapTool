@@ -76,7 +76,9 @@ export interface RollRequest {
   hostAction?: { key: string; id: string; amount?: number };
   deathrun?: { effectId: string; count: number };
   deathrunRemove?: number;
-  weaponDamage?: { proficiency: number; proficiencyBonus: number; maximizeDie?: number; multiplier: number; options: Array<{ key: string; id: string }> };
+  weaponDamage?: { proficiency: number; proficiencyBonus: number; maximizeDie?: number; multiplier: number; options: Array<{ key: string; id: string }>;
+    /** The selected v2 options' source instance keys and rule IDs, whose outgoingDamage settings the host reads (task R2). */
+    v2Options?: Array<{ source: string; rule: string }> };
   damageRules?: { comboDie?: number; maximumOnes?: boolean; rerollBelow?: number; matchingDice?: boolean;
     weaponRules?: { onesAs?: number; onesBonus?: number; explode?: 'once' | 'repeat'; label?: string; rollSource?: RollSource } };
   label: string;
@@ -3496,6 +3498,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
           ...(maximizing() ? { maximizeDie: maximizedDie() } : {}),
           multiplier: selected().some(s => s.option.multiplier === 2) || v2Outgoing().some(s => s.multiplier === 2) ? 2 : 1,
           options: selected().map(s => ({ key: s.key, id: s.option.id })),
+          ...v2Outgoing().some(s => s.source && s.rule)
+            ? { v2Options: v2Outgoing().flatMap(s => s.source && s.rule ? [{ source: s.source, rule: s.rule }] : []) } : {},
         } } : {}),
       } : {
         label,

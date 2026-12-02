@@ -76,19 +76,24 @@ function v1Sheet(s: Scenario): CharacterSheet {
   c.traits.find(t => t.name === 'Knowledge')!.mod = -1;
   c.traits.find(t => t.name === 'Knowledge')!.spellcast = true;
   c.features = [
+    // Task R2: the evasion, armorScore and threshold modifiers feed the browser's derived values the host now computes.
     { source: 'Class', name: 'Steady Footing', text: '', automation: {
-      modifiers: [{ stat: 'trait.Agility', value: 1 }, { stat: 'proficiency', value: '@tier' }, { stat: 'loadoutMax', value: 1 }],
+      modifiers: [{ stat: 'trait.Agility', value: 1 }, { stat: 'proficiency', value: '@tier' }, { stat: 'loadoutMax', value: 1 },
+        { stat: 'evasion', value: 1 }],
     } },
     { source: 'Class', name: 'Hopeful', text: '', automation: {
-      conditionalModifiers: [{ stat: 'traits', value: 1, hopeMin: 3 }, { stat: 'trait.Strength', value: '@tier', requiresArmor: true }],
+      conditionalModifiers: [{ stat: 'traits', value: 1, hopeMin: 3 }, { stat: 'trait.Strength', value: '@tier', requiresArmor: true },
+        { stat: 'thresholds', value: 1, hopeMin: 3 }, { stat: 'armorScore', value: 1, requiresArmor: true }],
     } },
     { source: 'Subclass', name: 'Reckoning', text: '', automation: {
-      modifiers: [{ stat: 'trait.Presence', value: '@total_knowledge' }, { stat: 'trait.Instinct', value: '@hope', max: 2 }],
+      modifiers: [{ stat: 'trait.Presence', value: '@total_knowledge' }, { stat: 'trait.Instinct', value: '@hope', max: 2 },
+        { stat: 'severeThreshold', value: '@armor_score', max: 3 }],
     } },
     { source: 'Subclass', name: 'Companion', text: '', automation: { companion: {
       evasion: 10, stress: 2, maxStress: 6, damage: 'd6', range: 'Melee', dice: ['d6', 'd8'], ranges: ['Melee'],
       options: [
-        { id: 'keen', name: 'Keen Senses', text: '', max: 1, automation: { modifiers: [{ stat: 'trait.Instinct', value: 1 }] } },
+        { id: 'keen', name: 'Keen Senses', text: '', max: 1, automation: { modifiers: [{ stat: 'trait.Instinct', value: 1 },
+          { stat: 'evasion', value: 2 }] } },
         { id: 'loyal', name: 'Loyal', text: '', max: 1, automation: { modifiers: [{ stat: 'proficiency', value: 5 }] } },
       ] } } as unknown as Automation },
   ];
@@ -102,6 +107,9 @@ function v1Sheet(s: Scenario): CharacterSheet {
       { stat: 'trait.Strength', value: 1, loadoutDomain: { domain: 'blade', min: 2 } },
       { stat: 'loadoutMax', value: 1, loadoutDomain: { domain: 'blade', min: 2 } }] }),
     ...Array.from({ length: s.blades }, (_, i) => card(`Blade ${i + 1}`, 'Blade')),
+    // An unconverted (task L) unarmored base: the host's Armor Score and thresholds read it without armor, as the browser does.
+    card('Bare Guard', 'Valor', { unarmoredBase: { score: 2, trait: 'Strength',
+      thresholdsByTier: { 1: [5, 10], 2: [6, 12], 3: [7, 14], 4: [8, 16] } } } as unknown as Automation),
     { ...card('Copycat', 'Midnight'), borrowedCard: { sourceActorId: 'ally', level: 1,
       card: card('Mirror Image', 'Grace', { modifiers: [{ stat: 'trait.Knowledge', value: 1 }] }) } } as unknown as DomainCard,
   ];
@@ -111,18 +119,21 @@ function v1Sheet(s: Scenario): CharacterSheet {
   c.armorTrack = { slots: s.armor ? 5 : 0, total: 12, on: Math.min(s.armorMarked, s.armor ? 5 : 0) };
   c.activeWeapons = [{ name: 'Rapier', slot: 'Primary', damageType: 'phys', trait: 'Presence', range: 'Melee', damage: 'd8',
     hands: 1, tier: 1, feature: { name: 'Quick', text: '' },
-    automation: { modifiers: [{ stat: 'proficiency', traitValue: 'Agility', divisor: 2, min: 1, max: 1 }] } }];
+    automation: { modifiers: [{ stat: 'proficiency', traitValue: 'Agility', divisor: 2, min: 1, max: 1 },
+      { stat: 'majorThreshold', traitValue: 'Strength', min: 1, max: 2 }] } }];
   c.carriedWeapons = [{ name: 'Spare Blade', slot: 'Primary', damageType: 'phys', trait: 'Agility', range: 'Melee', damage: 'd6',
     hands: 1, tier: 1, automation: { modifiers: [{ stat: 'traits', value: 10 }] } }];
   c.inventory = [
     { name: 'Charm', note: '', type: 'gear', qty: 1, automation: { modifiers: [{ stat: 'trait.Presence', markedHpDivisor: 2 },
-      { stat: 'trait.Strength', markedStressMultiplier: 1 }] } },
+      { stat: 'trait.Strength', markedStressMultiplier: 1 }, { stat: 'evasion', markedHpMultiplier: 1 }] } },
     { name: 'Spent Charm', note: '', type: 'gear', qty: 0, automation: { modifiers: [{ stat: 'proficiency', value: 10 }] } },
   ] as CharacterSheet['inventory'];
   if (s.rage) c.effects.push({ id: 'rage-1', name: 'Rage', kind: 'buff', until: 'scene',
-    modifiers: [{ stat: 'trait.Strength', value: 2 }, { stat: 'traits', value: 1, armorFull: true }] } as ActiveEffect);
+    modifiers: [{ stat: 'trait.Strength', value: 2 }, { stat: 'traits', value: 1, armorFull: true },
+      { stat: 'evasion', value: 1, armorFull: true }] } as ActiveEffect);
   c.effects.push({ id: 'ward-1', name: 'Ward', kind: 'buff', until: 'manual',
-    modifiers: [{ stat: 'loadoutMax', value: 1 }, { stat: 'trait.Instinct', value: '@fear', divisor: 4 }] } as ActiveEffect);
+    modifiers: [{ stat: 'loadoutMax', value: 1 }, { stat: 'trait.Instinct', value: '@fear', divisor: 4 },
+      { stat: 'majorThreshold', value: '@hope' }] } as ActiveEffect);
   c.effects.push({ id: 'bless-1', name: 'Blessing', kind: 'buff', until: 'scene', sourceActorId: 'ally',
     features: [{ source: 'Effect', name: 'Blessed', text: '', automation: { modifiers: [{ stat: 'proficiency', value: 1 },
       { stat: 'trait.Presence', value: 1 }] } }] } as ActiveEffect);
@@ -156,6 +167,12 @@ interface Outcome {
   proficiency: number;
   loadoutMax: number;
   problems: Record<string, Array<{ label: string; problem: string }>>;
+  /**
+   * Task R2: Evasion, Armor Score and the thresholds (derivedStat 'evasion', 'armorSlots', 'major', 'severe'), which the host
+   * computes with the browser's rules (BrowserStatRules) so v2 expressions can read them. A case's `host` block never
+   * replaces these: they are always the browser's values.
+   */
+  derived: { evasion: number; armorScore: number; majorThreshold: number; severeThreshold: number };
 }
 
 interface Case {
@@ -188,17 +205,17 @@ function browserOutcome(c: CharacterSheet): Outcome {
     proficiency: deathrunProficiency(c, 1),
     loadoutMax: derivedStat(c, 'loadoutMax'),
     problems,
+    derived: { evasion: derivedStat(c, 'evasion'), armorScore: derivedStat(c, 'armorSlots'),
+      majorThreshold: derivedStat(c, 'major'), severeThreshold: derivedStat(c, 'severe') },
   };
 }
 
 function scenarioCase(name: string, s: Scenario, convert: readonly string[]): Omit<Case, 'expect'> {
   const set = new Set(convert);
   const sheet = withV2(v1Sheet(s), set);
-  const divergence = SOURCES.filter(ref => !set.has(ref.id) && ref.hostV1).map(ref => `${ref.id}: ${ref.hostV1}`);
-  if (s.allyDisabled)
-    divergence.push(...DISABLED_DIVERGENT.filter(id => !set.has(id)).map(id => `${id}: v1 host reads ignore disabled source actors`));
-  return { name, fear: s.fear, disabledActors: s.allyDisabled ? ['ally'] : [], v2: [...convert], sheet,
-    ...divergence.length && { hostV1Divergence: divergence } };
+  // Task R2's v1 fold fix: the host reads v1 modifiers with the browser's rules, so no case has a host v1 divergence any
+  // more (the `hostV1` notes above name what the fix changed, for the record).
+  return { name, fear: s.fear, disabledActors: s.allyDisabled ? ['ally'] : [], v2: [...convert], sheet };
 }
 
 const SCENARIOS: Array<[string, Scenario]> = [
@@ -241,10 +258,9 @@ const modify = (stat: string, expr: string, condition?: string): Rule =>
 function problemCases(): Array<Omit<Case, 'expect'>> {
   const base = { fear: 2, disabledActors: [] as string[] };
   return [
-    { ...base, name: 'problem: expression outside the host subset', hostOnly: 'track() is outside the host evaluation subset',
-      sheet: problemSheet({ Tracker: [modify('trait.Agility', 'track("hope") != track("stress") ? 1 : 0')] }) },
-    { ...base, name: 'problem: actor.stats.evasion is not computed on the host', hostOnly: 'the host computes no Evasion',
-      sheet: problemSheet({ Nimble: [modify('proficiency', 'actor.stats.evasion > 0 ? 1 : 0')] }) },
+    // Task R2: track() handles and actor.stats.evasion are evaluated on the host (they were outside the P3 host subset).
+    { ...base, name: 'host subset: track() handles', sheet: problemSheet({ Tracker: [modify('trait.Agility', 'track("hope") != track("stress") ? 1 : 0')] }) },
+    { ...base, name: 'host subset: actor.stats.evasion', sheet: problemSheet({ Nimble: [modify('proficiency', 'actor.stats.evasion > 0 ? 1 : 0')] }) },
     { ...base, name: 'problem: non-integer value', sheet: problemSheet({ Half: [modify('proficiency', '3 / 2')] }) },
     { ...base, name: 'problem: modifier reads its own total', sheet: problemSheet({ Loop: [modify('trait.Agility', 'actor.stats.traits.Agility')] }) },
     { ...base, name: 'problem: cycle across two stats', sheet: problemSheet({
@@ -384,7 +400,8 @@ describe('P3 host stat parity fixture', () => {
       const host = new Map(previous.filter(item => item.host).map(item => [item.name, item.host]));
       const fixture: Fixture = {
         description: 'P3 browser/host stat parity. expect: browser totals (engine.ts traitTotal, deathrunProficiency(c, 1), '
-          + "derivedStat(c, 'loadoutMax')) and statProblems rows per stat group. host: reviewed host outcome where it differs, "
+          + "derivedStat(c, 'loadoutMax')) and statProblems rows per stat group, plus derived: Evasion, Armor Score and thresholds "
+          + '(task R2; the host always matches these). host: reviewed host outcome of the other values where it differs, '
           + 'only for cases with hostV1Divergence (host v1 rules unchanged by P3) or hostOnly (outside the host subset).',
         cases: built.map(item => ({ ...item, ...host.has(item.name) && (item.hostV1Divergence || item.hostOnly) && { host: host.get(item.name) } })),
       };
@@ -424,7 +441,12 @@ describe('P3 host stat parity fixture', () => {
     expect(problems('problem: saved automation state is invalid')).toEqual([expect.stringContaining('Saved automation state is invalid')]);
     expect(problems('problem: v2 source without an instance ID')).toEqual([expect.stringContaining('no instance ID')]);
     expect(problems('problem: v2 replacement weapon carried on an effect')).toEqual([expect.stringContaining('replacement weapon')]);
-    expect(byName.get('problem: expression outside the host subset')!.host?.problems).toBeTruthy();
+    // Task R2: the former host-only cases match the browser, and the derived values exercise their gates and the unarmored base.
+    expect(byName.get('host subset: track() handles')!.host).toBeUndefined();
+    expect(byName.get('host subset: actor.stats.evasion')!.host).toBeUndefined();
+    expect(v2.derived.evasion).toBeGreaterThan(quiet.derived.evasion);
+    expect(byName.get('unarmored / v1-only')!.expect.derived.armorScore).toBeGreaterThan(0);
+    expect(byName.get('unarmored / v1-only')!.expect.derived).toEqual(byName.get('unarmored / all-v2')!.expect.derived);
     const disabled = byName.get('disabled actor: v2 effect feature and borrowed card do not count')!.expect;
     expect(disabled.proficiency).toBe(1 + 1);
     expect(disabled.traits.Knowledge).toBe(2);

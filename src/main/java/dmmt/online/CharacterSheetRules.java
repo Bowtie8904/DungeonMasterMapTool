@@ -9,16 +9,16 @@ import dmmt.online.automation.SourceAutomation;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
  * Keeps testing-only privileges out of ordinary browser sheet saves, and computes the host's derived stat totals.
  *
- * <p>Totals add three parts: the sheet's base value, v1 {@code modifiers} (host rules, unchanged since before v2) and
- * the v2 passive {@code modify}/{@code grant} operations of the active v2 sources, folded by {@link PassiveStatFold}
- * at parity with the browser (task P3). Both read each source's stored automation through {@link SourceAutomation}
- * (task P4): v1 modifiers only from v1 sources, v2 rules only from validated v2 sources. A v2 source whose
+ * <p>Totals add three parts: the sheet's base value, v1 {@code modifiers} and the v2 passive {@code modify}/{@code grant}
+ * operations of the active v2 sources, folded by {@link PassiveStatFold} at parity with the browser (task P3). Task R2's
+ * v1 fold fix reads the v1 modifiers with the browser's rules too ({@link BrowserStatRules}: its source walk, gates and
+ * values), so every host total equals the browser's. Both read each source's stored automation through
+ * {@link SourceAutomation} (task P4): v1 modifiers only from v1 sources, v2 rules only from validated v2 sources. A v2 source whose
  * operations cannot be evaluated contributes nothing to the total another v2 modifier reads (as in the browser), but
  * a host total requested by the server fails visibly with the source's problem instead of returning a value that
  * silently leaves it out.
@@ -93,8 +93,8 @@ final class CharacterSheetRules {
             }
         }
         Totals totals = new Totals(sheet, fear, disabledActors);
-        double capacity = legacyCapacity(sheet, fear) + totals.fold.total(List.of("loadoutMax"));
-        if (sheet.path("loadout").size() <= Math.max(0, capacity)) return null;
+        double capacity = totals.browserRules().loadoutMax();
+        if (sheet.path("loadout").size() <= capacity) return null;
         String message = "The loadout exceeds this character's capacity. Only testing characters have unlimited active cards.";
         List<PassiveStatFold.Contribution> problems = totals.fold.problems(List.of("loadoutMax"));
         return problems.isEmpty() ? message : message + " Some capacity bonuses could not be evaluated: " + describe(problems);
@@ -103,32 +103,8 @@ final class CharacterSheetRules {
     /** The loadout capacity the save check enforces: {@code max(0, 5 + bonuses)}, as {@code derivedStat(c, 'loadoutMax')}. */
     static double loadoutCapacity(JsonNode sheet, int fear, Set<String> disabledActors) {
         Totals totals = new Totals(sheet, fear, disabledActors);
-        double capacity = legacyCapacity(sheet, fear) + totals.fold.total(List.of("loadoutMax"));
+        double capacity = totals.browserRules().loadoutMax();
         totals.require("loadout capacity", List.of("loadoutMax"));
-        return Math.max(0, capacity);
-    }
-
-    /** 5 plus the v1 {@code loadoutMax} modifiers, read as the save check always has. */
-    private static double legacyCapacity(JsonNode sheet, int fear) {
-        double capacity = 5;
-        List<JsonNode> sources = new ArrayList<>();
-        sources.add(sheet.path("activeArmor").path("automation"));
-        for (String field : List.of("activeWeapons", "features", "heritage", "loadout", "inventory")) {
-            for (JsonNode entry : sheet.path(field)) {
-                if (!"inventory".equals(field) || entry.path("qty").asInt() > 0) sources.add(entry.path("automation"));
-            }
-        }
-        for (JsonNode effect : sheet.path("effects")) sources.add(effect);
-        sources.addAll(CopycatCards.borrowedAutomation(sheet));
-        for (JsonNode source : sources) {
-            SourceAutomation automation = SourceAutomation.of(source);
-            if (!automation.isV1()) continue; // v2 blocks are folded by PassiveStatFold; NONE has no modifiers
-            for (JsonNode modifier : automation.v1().path("modifiers")) {
-                if ("loadoutMax".equals(modifier.path("stat").asText())) {
-                    capacity += value(modifier.path("value"), sheet, fear);
-                }
-            }
-        }
         return capacity;
     }
 
@@ -136,9 +112,10 @@ final class CharacterSheetRules {
         return spellcastTotal(sheet, campaign.getFear(), disabledActors(campaign));
     }
 
+    /** {@code spellcast ? traitTotal(c, spellcast) : 0} (a missing or empty Spellcast trait name is 0), truncated. */
     static int spellcastTotal(JsonNode sheet, int fear, Set<String> disabledActors) {
         String name = spellcastName(sheet);
-        if (name == null) return 0;
+        if (name == null || name.isEmpty()) return 0;
         Totals totals = new Totals(sheet, fear, disabledActors);
         int total = totals.traitInt(name);
         totals.require("Spellcast trait total", traitStats(name));
@@ -149,7 +126,23 @@ final class CharacterSheetRules {
         return proficiencyTotal(sheet, campaign.getFear(), disabledActors(campaign));
     }
 
+    /** {@code derivedStat(c, 'proficiency')}: at least 1, as the browser's sheet, rolls and {@code @total_proficiency} read it. */
     static int proficiencyTotal(JsonNode sheet, int fear, Set<String> disabledActors) {
+        Totals totals = new Totals(sheet, fear, disabledActors);
+        int total = (int) totals.browserRules().proficiency();
+        totals.require("Proficiency", List.of("proficiency"));
+        return total;
+    }
+
+    static int deathrunProficiency(JsonNode sheet, Campaign campaign) {
+        return deathrunProficiency(sheet, campaign.getFear(), disabledActors(campaign));
+    }
+
+    /**
+     * The Proficiency before Deathrun's count, {@code max(0, base + modifiers)} as {@code deathrunProficiency(c, 1)} reads it
+     * (floor 0, unlike {@link #proficiencyTotal}'s 1).
+     */
+    static int deathrunProficiency(JsonNode sheet, int fear, Set<String> disabledActors) {
         Totals totals = new Totals(sheet, fear, disabledActors);
         int total = Math.max(0, totals.proficiencyInt());
         totals.require("Proficiency", List.of("proficiency"));
@@ -177,10 +170,9 @@ final class CharacterSheetRules {
         java.util.Map<String, Integer> traits = new java.util.LinkedHashMap<>();
         for (String trait : HostActor.TRAITS) traits.put(trait, new Totals(sheet, fear, disabledActors).traitInt(trait));
         String spellcast = spellcastName(sheet);
-        Totals totals = new Totals(sheet, fear, disabledActors);
-        return new HostTotals(traits, spellcast == null ? 0 : new Totals(sheet, fear, disabledActors).traitInt(spellcast),
+        return new HostTotals(traits, spellcast == null || spellcast.isEmpty() ? 0 : new Totals(sheet, fear, disabledActors).traitInt(spellcast),
                 Math.max(0, new Totals(sheet, fear, disabledActors).proficiencyInt()),
-                Math.max(0, legacyCapacity(sheet, fear) + totals.fold.total(List.of("loadoutMax"))));
+                new Totals(sheet, fear, disabledActors).browserRules().loadoutMax());
     }
 
     /** v2 sources that could not be evaluated for these stats (v2 stat names), as the browser's {@code statProblems}. */
@@ -194,6 +186,14 @@ final class CharacterSheetRules {
      */
     static double v2StatContribution(JsonNode sheet, int fear, Set<String> disabledActors, List<String> stats) {
         return new Totals(sheet, fear, disabledActors).fold.total(stats);
+    }
+
+    /**
+     * The browser's derived values of the sheet (Evasion, Armor Score, thresholds; task R2), computed with the browser's v1
+     * rules and this session's v2 fold. These are the values {@code actor.stats} reads for them in v2 expressions.
+     */
+    static BrowserStatRules browserRules(JsonNode sheet, int fear, Set<String> disabledActors) {
+        return new Totals(sheet, fear, disabledActors).browserRules();
     }
 
     private static List<String> traitStats(String name) {
@@ -219,11 +219,13 @@ final class CharacterSheetRules {
     private static final class Totals implements HostActor.Stats {
         final JsonNode sheet;
         final int fear;
+        final Set<String> disabledActors;
         final PassiveStatFold fold;
 
         Totals(JsonNode sheet, int fear, Set<String> disabledActors) {
             this.sheet = sheet;
             this.fear = fear;
+            this.disabledActors = disabledActors;
             this.fold = new PassiveStatFold(sheet, fear, disabledActors, this);
         }
 
@@ -234,136 +236,49 @@ final class CharacterSheetRules {
                 throw new IllegalArgumentException(what + " cannot be computed on the host: " + describe(problems));
         }
 
-        /** The host's trait total: 0 without a trait row of that name, else the truncated sum. */
+        /** {@code traitTotal(c, name)} truncated to a whole number (its modifiers count without a trait row of that name too). */
         int traitInt(String name) {
-            for (JsonNode trait : sheet.path("traits"))
-                if (name.equals(trait.path("name").asText()))
-                    return (int) (trait.path("mod").asDouble() + legacy("trait." + name) + fold.total(traitStats(name)));
-            return 0;
+            return (int) browserRules().trait(name);
         }
 
+        /** The sheet's base Proficiency plus its modifiers, before any floor, truncated. */
         int proficiencyInt() {
-            return (int) (sheet.path("proficiency").path("on").asDouble() + legacy("proficiency") + fold.total(List.of("proficiency")));
+            return (int) (BrowserStatRules.number(sheet.path("proficiency").get("on")) + browserRules().statTotal("proficiency"));
         }
 
         // ---- actor.stats for v2 expressions (browser derived values) ----
 
-        @Override public double proficiency() {
-            return Math.max(1, sheet.path("proficiency").path("on").asDouble() + legacy("proficiency") + fold.total(List.of("proficiency")));
-        }
+        @Override public double proficiency() { return browser(rules -> rules.proficiency()); }
 
         @Override public double spellcast() {
             String name = spellcastName(sheet);
             return name == null || name.isEmpty() ? 0 : trait(name);
         }
 
-        @Override public double trait(String name) {
-            double base = 0;
-            for (JsonNode trait : sheet.path("traits"))
-                if (name.equals(trait.path("name").asText())) { base = trait.path("mod").asDouble(); break; }
-            return base + legacy("trait." + name) + fold.total(traitStats(name));
+        @Override public double trait(String name) { return browser(rules -> rules.trait(name)); }
+
+        // Task R2: Evasion, Armor Score and the thresholds are computed on the host as the browser computes them
+        // (BrowserStatRules), so a v2 modifier that reads them works on the host. A v1 modifier that reads its own total fails
+        // with IllegalArgumentException; it surfaces as an evaluation problem of the v2 source that read the stat.
+        @Override public double evasion() { return browser(rules -> rules.evasion()); }
+        @Override public double armorScore() { return browser(rules -> rules.armorScore()); }
+        @Override public double majorThreshold() { return browser(rules -> rules.majorThreshold()); }
+        @Override public double severeThreshold() { return browser(rules -> rules.severeThreshold()); }
+
+        private BrowserStatRules browserRules;
+
+        BrowserStatRules browserRules() {
+            if (browserRules == null) browserRules = new BrowserStatRules(sheet, fear, disabledActors, fold);
+            return browserRules;
         }
 
-        @Override public double evasion() { throw notComputed("evasion"); }
-        @Override public double armorScore() { throw notComputed("armorScore"); }
-        @Override public double majorThreshold() { throw notComputed("majorThreshold"); }
-        @Override public double severeThreshold() { throw notComputed("severeThreshold"); }
-
-        private static EvaluationException notComputed(String stat) {
-            return new EvaluationException("unsupported", "actor.stats." + stat + " is not computed on the Online Play host");
-        }
-
-        /** Sum of the v1 modifiers of a stat, read exactly as before v2 (v2 blocks have no v1 modifiers). */
-        private double legacy(String stat) {
-            List<JsonNode> sources = new ArrayList<>();
-            sources.add(sheet.path("activeArmor").path("automation"));
-            JsonNode replacementWeapon = null;
-            for (JsonNode effect : sheet.path("effects"))
-                if (effect.path("weapon").isObject()) { replacementWeapon = effect.path("weapon"); break; }
-            if (replacementWeapon != null) sources.add(replacementWeapon.path("automation"));
-            else for (JsonNode weapon : sheet.path("activeWeapons")) sources.add(weapon.path("automation"));
-            for (String field : List.of("features", "heritage", "loadout", "inventory")) {
-                for (JsonNode entry : sheet.path(field))
-                    if (!"inventory".equals(field) || entry.path("qty").asInt() > 0) sources.add(entry.path("automation"));
-            }
-            for (JsonNode effect : sheet.path("effects")) {
-                sources.add(effect);
-                for (JsonNode feature : effect.path("features")) sources.add(feature.path("automation"));
-            }
-            double total = 0;
-            sources.addAll(CopycatCards.borrowedAutomation(sheet));
-            List<JsonNode> modifiers = new ArrayList<>();
-            for (JsonNode source : sources) {
-                SourceAutomation automation = SourceAutomation.of(source);
-                if (!automation.isV1()) continue;
-                for (JsonNode modifier : automation.v1().path("modifiers")) modifiers.add(modifier);
-                for (JsonNode modifier : automation.v1().path("conditionalModifiers")) modifiers.add(modifier);
-            }
-            for (JsonNode modifier : modifiers) {
-                if (!stat.equals(modifier.path("stat").asText())
-                        && !(stat.startsWith("trait.") && "traits".equals(modifier.path("stat").asText()))) continue;
-                if (modifier.has("requiresEffect") && !hasEffect(modifier.path("requiresEffect").asText())) continue;
-                JsonNode required = modifier.path("loadoutDomain");
-                if (required.isObject()) {
-                    int count = 0;
-                    for (JsonNode card : sheet.path("loadout"))
-                        if (card.path("domain").asText().equalsIgnoreCase(required.path("domain").asText())) count++;
-                    if (count < required.path("min").asInt()) continue;
-                }
-                double amount = modifier.has("traitValue") ? traitInt(modifier.path("traitValue").asText())
-                        : value(modifier.path("value"), sheet, fear);
-                if (modifier.path("divisor").asDouble() > 0) {
-                    amount /= modifier.path("divisor").asDouble();
-                    amount = "up".equals(modifier.path("round").asText()) ? Math.ceil(amount) : Math.floor(amount);
-                }
-                total += amount;
-            }
-            return total;
-        }
-
-        /** {@code DruidEffects.hasEffect}, which takes an ObjectNode. */
-        private boolean hasEffect(String name) {
-            for (JsonNode effect : sheet.path("effects"))
-                if (name.equals(effect.path("name").asText())) return true;
-            return false;
-        }
-    }
-
-    private static double value(JsonNode value, JsonNode sheet, int fear) {
-        if (value.isNumber()) return value.asDouble();
-        String expression = value.asText("").trim().toLowerCase(Locale.ROOT);
-        int sign = expression.startsWith("-") ? -1 : 1;
-        String key = expression.replaceFirst("^[+-]?@", "");
-        if (!expression.matches("[+-]?@\\w+")) {
+        private double browser(java.util.function.ToDoubleFunction<BrowserStatRules> stat) {
             try {
-                double numeric = Double.parseDouble(expression);
-                return Double.isFinite(numeric) ? numeric : 0;
-            } catch (NumberFormatException ignored) {
-                return 0; // Same unsupported-value semantics as the browser's evalValue.
+                return stat.applyAsDouble(browserRules());
+            } catch (IllegalArgumentException error) {
+                throw new EvaluationException("value", error.getMessage());
             }
         }
-        int level = sheet.path("level").asInt();
-        double amount = switch (key) {
-            case "level" -> level;
-            case "tier" -> level <= 1 ? 1 : level <= 4 ? 2 : level <= 7 ? 3 : 4;
-            case "proficiency" -> sheet.path("proficiency").path("on").asInt();
-            case "fear" -> fear;
-            default -> 0;
-        };
-        for (JsonNode trait : sheet.path("traits")) {
-            if (key.equals(trait.path("name").asText("").toLowerCase(Locale.ROOT))
-                    || ("spellcast".equals(key) && trait.path("spellcast").asBoolean())) {
-                amount = trait.path("mod").asDouble();
-                break;
-            }
-        }
-        if (key.startsWith("cards_")) {
-            for (String field : List.of("loadout", "vault")) {
-                for (JsonNode card : sheet.path(field)) {
-                    if (key.substring(6).equals(card.path("domain").asText("").toLowerCase(Locale.ROOT))) amount++;
-                }
-            }
-        }
-        return sign * amount;
+
     }
 }
