@@ -4,7 +4,7 @@
 // selections, and must give the same arithmetic, thresholds, Armor Slot use, costs, uses, blockers, order and report. The host
 // half is MitigationV2Test / OnlineSessionServerTest.
 import { describe, expect, it } from 'vitest';
-import { v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { convertV1Automation } from '../automation-v2/convert-v1';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
 import type { Automation as V2Automation, Category } from '../automation-v2/schema';
@@ -13,7 +13,9 @@ import { prepareBorrowedCard } from './copycat';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText as costText, type DamageInput,
   type DamageResult } from './damage';
-import { syncResources, type Automation } from './engine';
+import { applyRest, syncResources, type Automation } from './engine';
+
+const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 
 const convert = (automation: unknown, category: Category = 'classes') =>
   convertV1Automation(structuredClone(automation), category, '/automation') as unknown as V2Automation;
@@ -237,6 +239,55 @@ describe('L1 mitigation framework: v2 damage.before rules resolve like their v1 
     });
     expect([...slots].sort()).toEqual(['armor', 'card', 'copied', 'feature', 'heritage', 'item', 'weapon']);
   }, 120_000);
+
+  it('makes a spent v2 mitigation use available again after the rest that refreshes it, exactly like v1', () => {
+    // Live L1 entries with limited uses of each period: a long-rest, a short-rest and a scene limit.
+    const picks: { category: Category; id: string; slot: Slot; per: string }[] = [
+      { category: 'items', id: 'ring-of-resistance', slot: 'item', per: 'longRest' },
+      { category: 'armor', id: 'dragonscale-armor', slot: 'armor', per: 'shortRest' },
+      { category: 'armor', id: 'slipphase-carapace', slot: 'armor', per: 'scene' },
+    ];
+    for (const pick of picks) {
+      const entry = (text: string) => (JSON.parse(text).entries as { id: string; name: string; automation: Automation }[])
+        .find(item => item.id === pick.id)!;
+      const v1 = entry(v1CatalogText(pick.category)), live = entry(liveCatalogText(pick.category));
+      expect(isV2(live.automation), `${pick.id} ships as v2`).toBe(true);
+      expect(isV2(v1.automation)).toBe(false);
+      const sheets = [v1, live].map(source => {
+        const c = mockCharacter();
+        c.heritage = []; c.features = []; c.loadout = []; c.vault = []; c.inventory = []; c.effects = []; c.usage = {}; c.resources = {};
+        c.activeArmor = undefined; c.activeWeapons = [];
+        c.hp.slots = 6; c.hp.on = 5; c.stress.slots = 6; c.stress.on = 0; c.hope.on = 3; c.armorTrack.slots = 6; c.armorTrack.on = 0;
+        mount(c, pick.slot, source.name, structuredClone(source.automation));
+        expect(syncAutomationState(c)).toBeUndefined();
+        return c;
+      });
+      const blockers = () => sheets.map(c => availableMitigations(c).map(m => mitigationBlocker(c, m, 'physical', 20)));
+      const [before1, before2] = blockers();
+      expect(before2).toEqual(before1);
+      expect(before1).toEqual([null]);
+      // Spend the use through the damage dialog's own path.
+      for (const c of sheets) {
+        const [option] = availableMitigations(c);
+        const result = computeDamage(c, [option], { damage: 20, type: 'physical', armor: false, selected: new Set([option.id]) }, () => 1);
+        expect(result.applied.map(m => m.id), pick.id).toEqual([option.id]);
+        expect(applyDamage(c, result, 'physical', () => 1)).toBeTruthy();
+        c.hp.on = 5; c.armorTrack.on = 0; c.stress.on = 0;
+      }
+      const [spent1, spent2] = blockers();
+      expect(spent2).toEqual(spent1);
+      expect(spent1[0]).toMatch(/^No uses left/);
+      // A short rest refreshes rest, shortRest and scene limits; a long rest every rest limit, as in v1.
+      for (const c of sheets) applyRest(c, 'short');
+      const [short1, short2] = blockers();
+      expect(short2, `${pick.id} after a short rest`).toEqual(short1);
+      expect(short1[0] === null, `${pick.id} after a short rest`).toBe(pick.per !== 'longRest');
+      for (const c of sheets) applyRest(c, 'long');
+      const [long1, long2] = blockers();
+      expect(long2, `${pick.id} after a long rest`).toEqual(long1);
+      expect(long1).toEqual([null]);
+    }
+  });
 
   it('lists the options of v2 sources in v1\'s source order beside v1 sources', () => {
     const next = random(9);
