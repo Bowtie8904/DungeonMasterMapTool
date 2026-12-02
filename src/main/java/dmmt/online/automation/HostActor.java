@@ -113,7 +113,7 @@ public record HostActor(String id, String name, double level, double tier, boole
                 number(sheet.path("hope"), "hope.on", "on"), number(sheet.path("hope"), "hope.slots", "slots"),
                 // As dispatch.ts: scars count against the Hope total, permanently marked HP against the HP slots;
                 // an absent saved count is 0 ("?? 0" in the sheet code).
-                () -> new Track(count(sheet, "scars", id), number(sheet.path("hope"), "hope.total", "total")),
+                () -> new Track(count(sheet, "scars", id), hopeTotal(sheet)),
                 () -> new Track(count(sheet, "permanentHp", id), number(sheet.path("hp"), "hp.slots", "slots")));
     }
 
@@ -145,6 +145,12 @@ public record HostActor(String id, String name, double level, double tier, boole
 
     private static double number(JsonNode sheet, String field) {
         return number(sheet, field, field);
+    }
+
+    /** The Hope total scars count against: the saved number truncated to a whole number, else 6 ({@code DeathMoves.hopeTotal}). */
+    private static double hopeTotal(JsonNode sheet) {
+        JsonNode total = sheet.path("hope").get("total");
+        return total != null && total.isNumber() ? Math.max(0, (int) total.doubleValue()) : 6;
     }
 
     /**

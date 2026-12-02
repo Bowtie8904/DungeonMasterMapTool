@@ -17251,6 +17251,297 @@
     {
       "fear": 2,
       "disabledActors": [],
+      "name": "pools: v1 resource order picks the defining source, and owned card spells define nothing",
+      "sheet": {
+        "mancer": {
+          "done": false
+        },
+        "levelUps": [],
+        "name": "Problems",
+        "pronouns": "",
+        "className": "Wizard",
+        "subclass": "",
+        "domains": [],
+        "ancestry": "",
+        "community": "",
+        "player": "",
+        "level": 3,
+        "evasion": 0,
+        "effects": [],
+        "usage": {},
+        "armorTrack": {
+          "slots": 0,
+          "total": 12,
+          "on": 0
+        },
+        "hp": {
+          "slots": 0,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 1
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 1,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Instinct",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 2,
+            "marked": false,
+            "spellcast": true
+          }
+        ],
+        "experiences": [],
+        "features": [
+          {
+            "source": "Class",
+            "name": "Plain",
+            "text": "",
+            "automation": {
+              "modifiers": [
+                {
+                  "stat": "trait.Agility",
+                  "value": 1
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          },
+          {
+            "source": "Class",
+            "name": "Warden",
+            "text": "",
+            "automation": {
+              "rules": [
+                {
+                  "id": "decl",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "resource",
+                      "id": "ward",
+                      "label": "Ward",
+                      "initial": 1,
+                      "pool": "ward"
+                    }
+                  ]
+                }
+              ]
+            },
+            "instanceId": "feat-2"
+          },
+          {
+            "source": "Class",
+            "name": "Reader",
+            "text": "",
+            "automation": {
+              "rules": [
+                {
+                  "id": "decl",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "ward",
+                      "pool": "ward",
+                      "access": "read"
+                    },
+                    {
+                      "type": "bindPool",
+                      "id": "glyphs",
+                      "pool": "glyphs",
+                      "access": "read"
+                    }
+                  ]
+                },
+                {
+                  "id": "m-proficiency",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "modify",
+                      "stat": "proficiency",
+                      "value": {
+                        "expr": "resources.ward"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "m-loadoutMax",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "modify",
+                      "stat": "loadoutMax",
+                      "value": {
+                        "expr": "resources.glyphs"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "instanceId": "feat-3"
+          }
+        ],
+        "heritage": [],
+        "activeWeapons": [],
+        "carriedWeapons": [],
+        "carriedArmor": [],
+        "gold": 0,
+        "inventory": [],
+        "loadout": [
+          {
+            "level": 1,
+            "domain": "Codex",
+            "type": "Grimoire",
+            "name": "Grimoire",
+            "text": "",
+            "recall": 0,
+            "spells": [
+              {
+                "name": "Glyph",
+                "text": "",
+                "automation": {
+                  "rules": [
+                    {
+                      "id": "decl",
+                      "trigger": {
+                        "type": "passive"
+                      },
+                      "steps": [
+                        {
+                          "type": "resource",
+                          "id": "glyphs",
+                          "label": "Glyphs",
+                          "initial": 2,
+                          "pool": "glyphs"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "instanceId": "card-4"
+          }
+        ],
+        "vault": [],
+        "description": {
+          "Name": "Problems",
+          "Pronouns": "",
+          "Age": "",
+          "Height": "",
+          "Physique": "",
+          "Eyes": "",
+          "Hair": "",
+          "Skin / Fur": "",
+          "Attire": "",
+          "Attitude": ""
+        },
+        "otherDetails": "",
+        "notes": "",
+        "backgroundQuestions": [],
+        "connections": [],
+        "activeArmor": {
+          "name": "Warded Mail",
+          "score": 4,
+          "major": 7,
+          "severe": 15,
+          "tier": 1,
+          "automation": {
+            "rules": [
+              {
+                "id": "decl",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "resource",
+                    "id": "ward",
+                    "label": "Ward",
+                    "initial": 5,
+                    "pool": "ward"
+                  }
+                ]
+              }
+            ]
+          },
+          "instanceId": "armor-5"
+        },
+        "nextInstanceId": 6
+      },
+      "expect": {
+        "traits": {
+          "Agility": 2,
+          "Strength": 0,
+          "Finesse": 0,
+          "Instinct": 0,
+          "Presence": 0,
+          "Knowledge": 2
+        },
+        "spellcast": 2,
+        "proficiency": 2,
+        "loadoutMax": 5,
+        "problems": {
+          "loadoutMax": [
+            {
+              "label": "Reader",
+              "problem": "Passive modifier at /rules/2/steps/0/value could not be evaluated: Resource unavailable: no active v2 source shares the pool \"glyphs\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fear": 2,
+      "disabledActors": [],
       "name": "pools: a legacy pool value that cannot migrate",
       "sheet": {
         "mancer": {

@@ -128,22 +128,24 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
     sources.push({ key: instance.key, kind: instance.kind, id, name: instance.name, category,
       automation: instance.automation as Automation, inventory: category === 'items' || category === 'consumables',
       ...effectParams(instance.effect), ...instance.prefix && { poolScope: instance.prefix },
-      ...!active.has(instance.automation) && { inactive: true } });
+      ...active.has(instance.automation) ? { poolOrder: active.get(instance.automation) } : { inactive: true } });
   }
   return { sources, problems };
 }
 
 /**
- * The automation objects of the sheet's active sources, as v1's `resourceDefinitions` reads them: equipped armor and
- * weapons, features (with companion training and effect features), heritage, loadout cards with their spells and an
- * available borrowed card, items with quantity, and active effects.
+ * The automation objects of the sheet's active sources with their position in v1's `resourceDefinitions` order, which
+ * decides the last (defining) source of a shared pool: equipped armor, weapons, features (with companion training and
+ * effect features), heritage, loadout cards and an available borrowed card, items with quantity, then the borrowed
+ * card and its spells again (v1's `copied`), then effects. A source listed twice takes its last position. Spells of
+ * owned cards are not active here, as v1 reads no resources from them.
  */
-function activeAutomations(c: CharacterSheet): Set<unknown> {
-  const out = new Set<unknown>(automationSources(c));
-  for (const source of activeCardSources(c)) out.add(source.auto);
-  for (const effect of c.effects) out.add((effect as { automation?: unknown }).automation);
-  out.delete(undefined);
-  return out;
+function activeAutomations(c: CharacterSheet): Map<unknown, number> {
+  const order = new Map<unknown, number>();
+  const copied = activeCardSources(c).filter(source => source.key.startsWith('card:Copycat/')).map(source => source.auto);
+  const effects = c.effects.map(effect => (effect as { automation?: unknown }).automation);
+  [...automationSources(c), ...copied, ...effects].forEach((automation, i) => { if (automation !== undefined) order.set(automation, i); });
+  return order;
 }
 
 /** The sheet's shared pool values (its character-level `resources` map) that the runtime can read: finite numbers only. */
@@ -153,15 +155,6 @@ function poolValues(c: CharacterSheet): Record<string, number> {
   if (saved && typeof saved === 'object' && !Array.isArray(saved))
     for (const [key, value] of Object.entries(saved)) if (typeof value === 'number' && Number.isFinite(value)) out[key] = value;
   return out;
-}
-
-/**
- * Writes a completed run's staged shared pool values back to the sheet's character-level `resources` map, which v1
- * reads too (task N1). A commit applies this together with the staged source records.
- */
-export function applyPoolValues(c: CharacterSheet, pools: Readonly<Record<string, number>> | undefined): void {
-  if (!pools || !Object.keys(pools).length) return;
-  c.resources = { ...c.resources, ...pools };
 }
 
 let materializing = false;
@@ -220,6 +213,12 @@ function lazyActor(c: CharacterSheet, id: string): ActorSnapshot {
   }));
 }
 
+/** The Hope total scars count against: a saved whole number, else 6, as the host's `DeathMoves.hopeTotal`. */
+function hopeTotal(c: CharacterSheet): number {
+  const total: unknown = c.hope?.total;
+  return typeof total === 'number' && Number.isFinite(total) ? Math.max(0, Math.trunc(total)) : 6;
+}
+
 /** An optional saved count: absent or null is 0; any other non-number is unusable (undefined). */
 function savedCount(value: unknown): number | undefined {
   if (value === undefined || value === null) return 0;
@@ -244,7 +243,7 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
       hope: { current: c.hope.on, max: c.hope.slots },
       // Ownerless core pools (task N1); absent saved values read as 0, as everywhere in the sheet code. A saved value
       // that is not a number leaves the track out, so reading it fails visibly (as on the host).
-      ...savedCount(c.scars) !== undefined && { scars: { marked: savedCount(c.scars)!, max: c.hope.total } },
+      ...savedCount(c.scars) !== undefined && { scars: { marked: savedCount(c.scars)!, max: hopeTotal(c) } },
       ...savedCount(c.permanentHp) !== undefined && { permanentHp: { marked: savedCount(c.permanentHp)!, max: c.hp.slots } },
     },
     effects: c.effects.map(effect => {

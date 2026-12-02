@@ -35,6 +35,14 @@ class HostSheetDataErrorsTest {
     }
 
     @Test
+    void scarsCountAgainstTheDefaultHopeTotalWhenTheSheetHasNone() throws Exception {
+        ObjectNode sheet = (ObjectNode) heroSheet().deepCopy();
+        sheet.with("hope").remove("total");
+        HostEnv env = HostEnv.forSheet(sheet, "self", STATS, Set.of(), Map.of());
+        assertEquals(6.0, HostEvaluator.evaluate("actor.tracks.scars.max", env));
+    }
+
+    @Test
     void nestedJsonNullIsAValueError() throws Exception {
         EvaluationException error = assertThrows(EvaluationException.class,
                 () -> HostValues.fromJson(JSON.readTree("{\"a\":[1,{\"b\":null}]}")));

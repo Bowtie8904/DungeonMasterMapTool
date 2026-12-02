@@ -4,7 +4,7 @@
 // tracks (scars, permanentHp) that stay first-class sheet fields. Contract: docs/AUTOMATION_V2_SCHEMA.md,
 // "Shared and cross-source pools".
 import { describe, expect, it } from 'vitest';
-import { applyPoolValues, runSheetRule, sheetActor, sheetSources } from '../automation-v2/dispatch';
+import { runSheetRule, sheetActor, sheetSources } from '../automation-v2/dispatch';
 import type { RuntimeResult } from '../automation-v2/runtime';
 import { automationMigrationProblems, syncAutomationState } from './automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem } from './data';
@@ -20,7 +20,8 @@ const passive = (...steps: unknown[]) => ({ id: 'pools', trigger: { type: 'passi
 const shares = (id: string, pool: string, initial = 0) => ({ rules: [passive({ type: 'resource', id, label: id, initial, pool })] });
 const binds = (id: string, pool: string) => ({ rules: [passive({ type: 'bindPool', id, pool, access: 'write' }),
   { id: 'spend', label: 'Spend', trigger: { type: 'action' }, steps: [{ type: 'spend', resource: { resource: id }, amount: 1 },
-    { type: 'let', value: { expr: `resources.${id}` }, as: 'left' }] }] });
+    { type: 'let', value: { expr: `resources.${id}` }, as: 'left' }] },
+  { id: 'read', label: 'Read', trigger: { type: 'action' }, steps: [{ type: 'let', value: { expr: `resources.${id}` }, as: 'held' }] }] });
 
 function sheet(): CharacterSheet {
   const c = emptyCharacter('Hero');
@@ -58,7 +59,8 @@ describe('shared pools live in the sheet\'s resources map', () => {
     const c = normalizeSheet(JSON.parse(JSON.stringify(sheet())), 'Hero');
     const result = completed(await runSheetRule(c, key(c, 'Dark Aegis'), 'spend'));
     expect(result.state.pools).toEqual({ favor: 1, poison: 4 });
-    applyPoolValues(c, result.state.pools);
+    // The host batch writes the staged pool values into the sheet's resources map.
+    c.resources = { ...c.resources, ...result.state.pools };
     expect(evalValue('@favor', c)).toBe(1);
     const json = JSON.stringify(c);
     const reloaded = normalizeSheet(JSON.parse(json), 'Hero');
@@ -74,6 +76,32 @@ describe('shared pools live in the sheet\'s resources map', () => {
     expect(c.resources).toEqual({ favor: 3, poison: 0 });
     expect(evalValue('@favor', c)).toBe(3);
     expect(automationMigrationProblems(c)).toEqual([]);
+  });
+
+  it('a pool only an owned card\'s spell shares is not defined, as v1 reads no resources from such spells', async () => {
+    const c = emptyCharacter('Hero');
+    c.mancer = { done: true };
+    c.loadout = [card('Grimoire', { type: 'Grimoire', spells: [{ name: 'Glyph', text: '', automation: auto(shares('glyphs', 'glyphs', 2)) }] } as Partial<DomainCard>)];
+    c.features = [feature('Scribe', binds('glyphs', 'glyphs'))];
+    expect(syncAutomationState(c)).toBeUndefined();
+    syncResources(c);
+    expect(c.resources).toEqual({});
+    expect(await runSheetRule(c, key(c, 'Scribe'), 'read')).toMatchObject({ status: 'failed',
+      diagnostics: [{ message: 'Resource unavailable: no active v2 source shares the pool "glyphs"' }] });
+  });
+
+  it('the last sharing source in v1\'s resource order defines the pool: a feature after armor', async () => {
+    const c = emptyCharacter('Hero');
+    c.mancer = { done: true };
+    c.activeArmor = { name: 'Warded Mail', score: 4, major: 7, severe: 15, tier: 1,
+      automation: auto({ rules: [passive({ type: 'resource', id: 'ward', label: 'Ward', initial: 5, max: 9, pool: 'ward' })] }) };
+    c.features = [feature('Warden', { rules: [passive({ type: 'resource', id: 'ward', label: 'Ward', initial: 1, max: 2, pool: 'ward' })] }),
+      feature('Reader', binds('ward', 'ward'))];
+    expect(syncAutomationState(c)).toBeUndefined();
+    // Sheet instance order lists features before armor; v1 reads armor first, so the feature's definition wins.
+    expect(completed(await runSheetRule(c, key(c, 'Reader'), 'read')).results.held).toBe(1);
+    syncResources(c);
+    expect(c.resources).toEqual({ ward: 1 });
   });
 
   it('two features sharing one pool and two copies of the same item share one value', async () => {
@@ -96,6 +124,7 @@ describe('shared pools live in the sheet\'s resources map', () => {
     expect(syncAutomationState(c)).toBeUndefined();
     syncResources(c);
     expect(c.resources).toEqual({ favor: 2 });
+    expect(completed(await runSheetRule(c, key(c, 'Dark Aegis'), 'read')).results.held).toBe(2);
     expect(await runSheetRule(c, key(c, 'Dark Aegis'), 'spend')).toMatchObject({ status: 'failed',
       diagnostics: [{ code: 'reference', message: 'Resource unavailable: no active v2 source shares the pool "favor"' }] });
     // Equipping it again makes the kept value usable.
@@ -152,6 +181,9 @@ describe('scars and permanently marked HP stay first-class core tracks', () => {
     expect(sheetActor(loaded, 'self').tracks).toMatchObject({ scars: { marked: 2, max: 6 }, permanentHp: { marked: 1, max: 6 },
       hope: { current: 2, max: 4 } });
     expect(sheetActor(emptyCharacter('Fresh'), 'self').tracks).toMatchObject({ scars: { marked: 0 }, permanentHp: { marked: 0 } });
+    const noTotal = emptyCharacter('No Total');
+    delete (noTotal.hope as { total?: number }).total;
+    expect(sheetActor(noTotal, 'self').tracks.scars).toEqual({ marked: 0, max: 6 });
     const odd = emptyCharacter('Odd');
     odd.scars = 'two' as unknown as number;
     expect(sheetActor(odd, 'self').tracks.scars).toBeUndefined();

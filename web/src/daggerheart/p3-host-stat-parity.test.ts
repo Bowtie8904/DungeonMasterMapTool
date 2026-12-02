@@ -330,6 +330,17 @@ function problemCases(): Array<Omit<Case, 'expect'>> {
         { type: 'resource', id: 'favor', label: 'Favor', initial: 3, pool: 'favor' },
         { type: 'resource', id: 'spare', label: 'Spare', initial: 3, pool: 'spare' }] }] } as unknown as Automation)];
     }) },
+    { ...base, name: 'pools: v1 resource order picks the defining source, and owned card spells define nothing', sheet: problemSheet({
+      Warden: [{ id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'resource', id: 'ward', label: 'Ward', initial: 1, pool: 'ward' }] }] as unknown as Rule[],
+      Reader: [{ id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'bindPool', id: 'ward', pool: 'ward', access: 'read' },
+        { type: 'bindPool', id: 'glyphs', pool: 'glyphs', access: 'read' }] },
+        modify('proficiency', 'resources.ward'), modify('loadoutMax', 'resources.glyphs')] as unknown as Rule[],
+    }, c => {
+      c.activeArmor = { name: 'Warded Mail', score: 4, major: 7, severe: 15, tier: 1, automation: { rules: [{ id: 'decl',
+        trigger: { type: 'passive' }, steps: [{ type: 'resource', id: 'ward', label: 'Ward', initial: 5, pool: 'ward' }] }] } as unknown as Automation };
+      c.loadout = [{ ...card('Grimoire', 'Codex'), type: 'Grimoire', spells: [{ name: 'Glyph', text: '', automation: { rules: [{ id: 'decl',
+        trigger: { type: 'passive' }, steps: [{ type: 'resource', id: 'glyphs', label: 'Glyphs', initial: 2, pool: 'glyphs' }] }] } }] } as unknown as DomainCard];
+    }) },
     { ...base, name: 'pools: a legacy pool value that cannot migrate', sheet: problemSheet({
       Patron: [{ id: 'decl', trigger: { type: 'passive' }, steps: [{ type: 'resource', id: 'favor', label: 'Favor', initial: 3, pool: 'favor' }] },
         modify('loadoutMax', 'resources.favor')] as unknown as Rule[],

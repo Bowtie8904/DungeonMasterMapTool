@@ -44,7 +44,9 @@ public final class PassiveStatFold {
 
     /** {@code RuntimeSource}; {@code v2} is the validated automation read through {@link SourceAutomation}. */
     private record Source(String key, String kind, String id, String name, String category, SourceAutomation.V2 v2,
-                          boolean inventory, Map<String, Object> params, String poolScope, boolean active) {
+                          boolean inventory, Map<String, Object> params, String poolScope, int poolOrder) {
+        /** Whether this source is active and so can define a shared pool. */
+        boolean active() { return poolOrder >= 0; }
         JsonNode automation() { return v2.raw(); }
     }
 
@@ -252,7 +254,7 @@ public final class PassiveStatFold {
         }
         JsonNode saved = sheet.get("automationState");
         boolean stateProblem = saved != null && !SavedAutomationState.valid(saved);
-        Set<JsonNode> active = activeAutomations();
+        Map<JsonNode, Integer> active = activeAutomations();
         out.savedSources = stateProblem || saved == null ? JsonNodeFactory.instance.objectNode() : saved.get("sources");
         for (Instance instance : sourceInstances()) {
             if (instance.automation() != null && !out.instances.containsKey(instance.automation()))
@@ -278,7 +280,7 @@ public final class PassiveStatFold {
             String id = catalogId != null && catalogId.isTextual() && !catalogId.textValue().isEmpty() ? catalogId.textValue() : instance.name();
             Source source = new Source(instance.key(), instance.kind(), id, instance.name(), category,
                     checked.automation(), category.equals("items") || category.equals("consumables"), effectParams(instance.effect()),
-                    instance.prefix(), active.contains(instance.automation()));
+                    instance.prefix(), active.getOrDefault(instance.automation(), -1));
             out.ordered.add(source);
             out.byAutomation.putIfAbsent(instance.automation(), source);
         }
@@ -314,35 +316,39 @@ public final class PassiveStatFold {
     }
 
     /**
-     * {@code activeAutomations} (dispatch.ts): the automation objects of the active sources, as v1's
-     * {@code resourceDefinitions} reads them (armor, weapons, features, heritage, loadout cards with spells and an
-     * available borrowed card, items with quantity, effects).
+     * {@code activeAutomations} (dispatch.ts): the automation objects of the active sources with their position in v1's
+     * {@code resourceDefinitions} order (armor, weapons, features, heritage, loadout cards and an available borrowed card,
+     * items with quantity, then the borrowed card and its spells again, then effects); a source listed twice takes its last
+     * position. Spells of owned cards are not active.
      */
-    private Set<JsonNode> activeAutomations() {
-        Set<JsonNode> out = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
-        java.util.function.Consumer<JsonNode> add = automation -> { if (automation != null) out.add(automation); };
+    private Map<JsonNode, Integer> activeAutomations() {
+        List<JsonNode> ordered = new ArrayList<>();
         JsonNode armor = sheet.get("activeArmor");
-        if (Js.truthy(armor)) add.accept(armor.get("automation"));
-        for (JsonNode weapon : activeWeapons()) add.accept(weapon.get("automation"));
-        for (JsonNode feature : activeFeatures()) add.accept(feature.get("automation"));
-        for (JsonNode feature : sheet.path("heritage")) add.accept(feature.get("automation"));
+        if (Js.truthy(armor)) ordered.add(armor.get("automation"));
+        for (JsonNode weapon : activeWeapons()) ordered.add(weapon.get("automation"));
+        for (JsonNode feature : activeFeatures()) ordered.add(feature.get("automation"));
+        for (JsonNode feature : sheet.path("heritage")) ordered.add(feature.get("automation"));
+        List<JsonNode> copied = new ArrayList<>();
         for (JsonNode card : sheet.path("loadout")) {
-            add.accept(card.get("automation"));
-            for (JsonNode spell : card.path("spells")) add.accept(spell.get("automation"));
+            ordered.add(card.get("automation"));
             JsonNode borrowed = card.get("borrowedCard");
             if ("Copycat".equals(card.path("name").asText(null)) && Js.truthy(borrowed) && copiedCardAvailable(borrowed)) {
-                JsonNode copied = borrowed.get("card");
-                if (copied != null && copied.isObject()) {
-                    add.accept(copied.get("automation"));
-                    for (JsonNode spell : copied.path("spells")) add.accept(spell.get("automation"));
+                JsonNode card2 = borrowed.get("card");
+                if (card2 != null && card2.isObject()) {
+                    ordered.add(card2.get("automation"));
+                    copied.add(card2.get("automation"));
+                    for (JsonNode spell : card2.path("spells")) copied.add(spell.get("automation"));
                 }
             }
         }
         for (JsonNode item : sheet.path("inventory")) {
             JsonNode qty = item.get("qty");
-            if (qty != null && qty.isNumber() && qty.doubleValue() > 0) add.accept(item.get("automation"));
+            if (qty != null && qty.isNumber() && qty.doubleValue() > 0) ordered.add(item.get("automation"));
         }
-        for (JsonNode effect : sheet.path("effects")) add.accept(effect.get("automation"));
+        ordered.addAll(copied);
+        for (JsonNode effect : sheet.path("effects")) ordered.add(effect.get("automation"));
+        Map<JsonNode, Integer> out = new IdentityHashMap<>();
+        for (int i = 0; i < ordered.size(); i++) if (ordered.get(i) != null) out.put(ordered.get(i), i);
         return out;
     }
 
@@ -889,12 +895,13 @@ public final class PassiveStatFold {
             String key = family ? scope + pool : pool;
             JsonNode stored = sheet.path("resources").get(key);
             if (stored != null && stored.isNumber()) return stored.doubleValue();
+            // The last active source sharing the pool in v1's resource order defines it.
             Source definition = null;
             String id = null;
             for (Source candidate : prepare().ordered) {
                 if (!candidate.active() || !(candidate.poolScope() + pool).equals(key)) continue;
                 String shared = sharedId(candidate, pool);
-                if (shared != null) { definition = candidate; id = shared; }
+                if (shared != null && (definition == null || candidate.poolOrder() >= definition.poolOrder())) { definition = candidate; id = shared; }
             }
             if (definition == null)
                 throw new EvaluationException("reference", "Resource unavailable: no active v2 source shares the pool \"" + pool + "\"");

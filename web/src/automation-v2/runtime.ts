@@ -43,6 +43,8 @@ export interface RuntimeSource {
    * resources define no pool, as v1's `resourceDefinitions` reads only active sources.
    */
   inactive?: boolean;
+  /** An active source's position in v1's resource order (see `activeAutomations` in dispatch.ts); absent, list order. */
+  poolOrder?: number;
 }
 
 /** The pools a source shares (its `resource {pool}` declarations) and binds (`bindPool`), in declaration order. */
@@ -75,14 +77,17 @@ export function resolvePool(sources: Iterable<RuntimeSource>, from: RuntimeSourc
   return { key, ...definition && { definition } };
 }
 
-/** The active source that defines the pool stored under `key` (the last in sheet order), if any. */
+/** The active source that defines the pool stored under `key` (the last in v1's resource order), if any. */
 export function poolDefinitionByKey(sources: Iterable<RuntimeSource>, key: string): PoolDefinition | undefined {
   const pool = key.slice(key.lastIndexOf('/') + 1);
   let definition: PoolDefinition | undefined;
+  let rank = -Infinity;
+  let index = 0;
   for (const source of sources) {
+    const position = source.poolOrder ?? index++;
     if (source.inactive || `${source.poolScope ?? ''}${pool}` !== key) continue;
     const shared = poolDeclarations(source.automation).shared.find(item => item.pool === pool);
-    if (shared) definition = { source, resource: shared.id };
+    if (shared && position >= rank) { definition = { source, resource: shared.id }; rank = position; }
   }
   return definition;
 }

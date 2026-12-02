@@ -389,17 +389,19 @@ read and write the same value, saved v1 values keep their meaning with nothing t
   `Copycat/<card>/<pool>`, as v1 prefixed only the resources the borrowed card itself declares; every other pool the
   borrowed card binds is the character's.
 - Any number of active sources may share one pool, for example two copies of an item or two features: they share one
-  value. The last active sharing source in sheet order **defines** the pool (label, initial value, maximum), as v1's
-  `resourceDefinitions` keeps the last definition of an ID. Active means what v1 reads: equipped armor and weapons,
-  features (with companion training and effect features), heritage, loadout cards with their spells and an available
-  borrowed card, items with quantity, and active effects (`RuntimeSource.inactive` marks the rest).
+  value. The last active sharing source in v1's resource order **defines** the pool (label, initial value, maximum), as
+  v1's `resourceDefinitions` keeps the last definition of an ID. Active sources and their order are exactly v1's: equipped
+  armor, weapons, features (with companion training and effect features), heritage, loadout cards and an available
+  borrowed card, items with quantity, then the borrowed card and its spells again, then active effects; a source listed
+  twice takes its last position. Spells of owned cards are not active, as v1 reads no resources from them.
+  `RuntimeSource.poolOrder` carries the position and `RuntimeSource.inactive` marks the rest.
 - Reading returns the stored value; an absent (or `null`) value is the defining source's initial value. The stored value
   persists while no sharing source is active (v1 never deletes it), and reads keep returning it, but nothing can then
   change the pool: a change needs a definition for its maximum and fails with code `reference` and `Resource unavailable:
   no active v2 source shares the pool "<pool>"`, which is also the read failure when nothing is stored either.
-- The runtime keeps the values in `WorkflowState.pools` (the sheet's finite `resources` values). A completed run's staged
-  `pools` are written back to the sheet's `resources` map (`applyPoolValues` in `dispatch.ts`), beside its source records.
-  Operations name the pool by key, `{resource: {actor, pool: "<key>"}}`, and only for the acting character.
+- The runtime keeps the values in `WorkflowState.pools` (the sheet's finite `resources` values). Operations name the pool
+  by key, `{resource: {actor, pool: "<key>"}}`, and only for the acting character; the host batch writes them into the
+  sheet's `resources` map.
 - **v1 readers see v2 values.** Because both use the same map, a v1 `@<pool>` value, `requiresResource`, `resourceEmpty`,
   `allResourceDice`, `tokenResource` or damage read after a v2 change sees the new value, in the browser and on the host.
   `syncResources` also stores the initial value of every pool an active v2 source defines that the sheet does not hold
@@ -423,7 +425,7 @@ non-number leaves the track out of the actor snapshot, so reading it fails with 
 
 | Track | `marked` | `max` | Operations |
 |---|---|---|---|
-| `scars` | `scars` | the Hope total (`hope.total`; 6 on the host when absent, as `DeathMoves`) | `mark` adds scars, `clear` heals them, `set` assigns them. Each scar crosses out a Hope slot: the Hope maximum becomes `total - scars` and Hope above it is lost; healing a scar grants no Hope. |
+| `scars` | `scars` | the Hope total (`hope.total` as a whole number, 6 when it is not a number, as `DeathMoves.hopeTotal`; browser, host evaluator and batch alike) | `mark` adds scars, `clear` heals them, `set` assigns them. Each scar crosses out a Hope slot: the Hope maximum becomes `total - scars` and Hope above it is lost; healing a scar grants no Hope. |
 | `permanentHp` | `permanentHp` | the HP slots | Only `mark`. Marking also marks that many HP, never beyond the slots. Permanent HP is never cleared. |
 
 Neither pays a cost (`spend` is rejected), `gain` is rejected as for HP, and a cross-actor `target` is allowed as for
