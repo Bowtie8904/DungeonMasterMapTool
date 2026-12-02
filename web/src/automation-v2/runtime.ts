@@ -967,6 +967,7 @@ class Execution {
       case 'report': return this.report(frame, step, path);
       case 'startCountdown': return this.startCountdown(frame, step, path);
       case 'borrowCard': return this.borrowCard(frame, step, path);
+      case 'moveCard': return this.moveCard(frame, step, path);
       default: return this.declarative(frame, step, path);
     }
   }
@@ -2195,6 +2196,44 @@ class Execution {
       this.fail(frame, path, 'interaction', `Expected a card of level 1 to ${step.maxLevel} and the character that lends it`);
     this.emit({ type: 'borrowCard', source: frame.source.key, actor: answer.actor, card: answer.name, level: answer.level, maxLevel: step.maxLevel });
     return record({ name: answer.name, level: answer.level, from: answer.from });
+  }
+
+  /**
+   * Task J4: a card moves between the loadout and the vault. The player's pick (a `choose` interaction over the cards the step
+   * computes) or the source's own card is named in the emitted operation by name and position, which the host checks against the
+   * saved sheet; the step binds the card that went to the vault.
+   */
+  private async moveCard(frame: Frame, step: Extract<Step, { type: 'moveCard' }>, path: string): Promise<RuntimeValue> {
+    const zones = this.ctx.queries.cards?.({ key: frame.source.key, kind: frame.source.kind, name: frame.source.name });
+    if (!zones) this.fail(frame, path, 'unavailable', 'The character\'s cards are not available to this workflow');
+    const own = zones.loadout.findIndex(card => card.own);
+    const summary = (card: { name: string; level: number; domain: string }) =>
+      record({ name: card.name, level: card.level, domain: card.domain });
+    const pick = async (cards: readonly { name: string; level: number; domain: string }[], eligible: (index: number) => boolean,
+      prompt: string, empty: string): Promise<number> => {
+      const options = cards.flatMap((card, index) => eligible(index)
+        ? [{ id: String(index), label: `${card.name} (level ${card.level}, ${card.domain})` }] : []);
+      if (!options.length) this.fail(frame, path, 'unavailable', empty);
+      const answer = await this.answer(path, this.provider(frame, 'choose', path)({ prompt, options, min: 1, max: 1 }));
+      return Number(this.selection(frame, answer, options.map(option => option.id), 1, 1, path)[0]);
+    };
+    if (step.operation === 'swap') {
+      if (zones.fixed) this.fail(frame, path, 'unavailable', 'The testing loadout cannot be changed.');
+      if (own < 0) this.fail(frame, path, 'reference', 'This card is no longer in your active loadout.');
+      const take = await pick(zones.vault, index => !zones.vault[index].permanent, step.prompt!, 'No cards in the vault.');
+      const out = zones.loadout[own];
+      this.emit({ type: 'moveCard', source: frame.source.key, operation: 'swap', card: out.name, at: own,
+        take: zones.vault[take].name, takeAt: take });
+      return summary(out);
+    }
+    let index = own;
+    if (step.prompt !== undefined) {
+      index = await pick(zones.loadout, () => true, step.prompt, 'No cards in your active loadout.');
+    } else if (own < 0) this.fail(frame, path, 'reference', 'This card is no longer in your active loadout.');
+    const card = zones.loadout[index];
+    this.emit({ type: 'moveCard', source: frame.source.key, operation: 'vault', card: card.name, at: index,
+      ...step.prompt === undefined && { own: true }, ...step.permanent && { permanent: true } });
+    return summary(card);
   }
 
   /** Task I5: a GM countdown of the session, started by the host when the run commits. */

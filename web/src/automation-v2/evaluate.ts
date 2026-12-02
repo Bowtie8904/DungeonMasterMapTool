@@ -98,6 +98,10 @@ export interface ActorSnapshot {
   connected?: boolean;
 }
 
+/** Task J4: a domain card of the sheet as `moveCard` reads it. `permanent`: permanently vaulted. */
+export interface CardView { name: string; level: number; domain: string; permanent: boolean; own: boolean }
+export interface CardZones { loadout: CardView[]; vault: CardView[]; fixed: boolean }
+
 /** Character queries of the acting actor. Domain counts are case-insensitive. */
 export interface CharacterQueries {
   hasFeature(name: string): boolean;
@@ -123,6 +127,12 @@ export interface CharacterQueries {
    * `channel` and `channel:<element>`, see `effectTags` in dispatch.ts). Optional like `hasPool`.
    */
   hasEffectTag?(tag: string): boolean;
+  /**
+   * Task J4: the character's domain cards, for `moveCard`: the active loadout and the vault in order, each card's `own` flag marking
+   * the loadout card the given source lives on (a card source, or the row a borrowed source was borrowed on). `fixed` is a testing
+   * character's fixed loadout. Optional like `hasPool`.
+   */
+  cards?(source: { key: string; kind: string; name: string }): CardZones;
   /** Task I7: the name of the active weapon in the slot (as `weaponDie` finds it), or undefined when the slot is empty. */
   weaponName?(slot: 'primary' | 'secondary'): string | undefined;
   /** Task I7: the range text of the active weapon in the slot, as saved, or undefined when the slot is empty. */

@@ -31,7 +31,7 @@ final class AutomationBatch {
     private static final Set<String> OPERATIONS = Set.of("spend", "change", "changeFear", "use", "consumeItem",
             "setState", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode",
             "clearMode", "report", "roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll",
-            "rollModifier", "rollOutcome", "dualityDice", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard");
+            "rollModifier", "rollOutcome", "dualityDice", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard", "moveCard");
     /** Task I5: the effect lifetime that only sheet edit mode ends (it reverses the effect's {@code permanentGrants}). */
     static final String PERMANENT = "permanent";
     /** Task I5: the most slots one recorded permanent grant adds, and the most a track holds after it. */
@@ -473,6 +473,11 @@ final class AutomationBatch {
                 case "grant" -> {
                     if (claim != null) reject(400, "A claim cannot grant permanent slots.", actorId);
                     applyPermanentGrant(op, sheets, sourceMetadata, actorId);
+                    changed.add(actorId);
+                }
+                case "moveCard" -> {
+                    if (claim != null) reject(400, "A claim cannot move cards.", actorId);
+                    applyCardMove(op, sheets, sourceMetadata, actorId);
                     changed.add(actorId);
                 }
                 case "startCountdown" -> {
@@ -1733,6 +1738,55 @@ final class AutomationBatch {
         ArrayNode grants = record.withArray("permanentGrants");
         if (grants.size() >= 16) reject(400, "An effect records at most 16 permanent grants.", actorId);
         grants.addObject().put("stat", stat).put("slots", amount).put("total", raised - total);
+    }
+
+    /**
+     * Task J4 ({@code moveCard}): moves a card of the acting character between its loadout and vault, or swaps the source's own
+     * loadout card with a vault card. The browser names each card by position and name, which must still match the saved sheet.
+     * {@code own} states that the card is the source's own row (a card source, or the row a borrowed source lives on).
+     * {@code permanent} marks the vaulted card permanently vaulted; a fixed testing loadout keeps it in place, marked, and cannot swap.
+     */
+    private static void applyCardMove(JsonNode op, Map<String, ObjectNode> sheets, Map<String, SourceMeta> metadata, String actorId) {
+        closed(op, Set.of("type", "source", "operation", "card", "at", "own", "permanent", "take", "takeAt"),
+                Set.of("type", "source", "operation", "card", "at"));
+        String key = sourceKey(op, metadata, actorId);
+        ObjectNode sheet = sheetForSource(sheets, key, actorId);
+        String operation = oneOf(op.path("operation"), "card operation", Set.of("vault", "swap"), actorId);
+        String name = text(op.path("card"), "card name", 1, 240);
+        ArrayNode loadout = array(sheet, "loadout");
+        ArrayNode vault = array(sheet, "vault");
+        int at = boundedInt(op.path("at"), "loadout position", 0, 1000, actorId);
+        String changed = "The cards changed while this workflow was running. Reopen the action and try again.";
+        if (at >= loadout.size() || !name.equals(loadout.get(at).path("name").asText()))
+            reject(409, op.path("own").asBoolean(false) ? "This card is no longer in your active loadout." : changed, actorId);
+        if (op.path("own").asBoolean(false) && !key.split("/", 2)[0].equals(loadout.get(at).path("instanceId").asText()))
+            reject(400, "Only the card a source lives on can be moved as its own.", actorId);
+        boolean testing = sheet.path("testingCharacter").asBoolean(false);
+        if (operation.equals("swap")) {
+            if (op.has("permanent")) reject(400, "A swapped card cannot be permanent.", actorId);
+            if (!op.has("take") || !op.has("takeAt")) reject(400, "A swap names the vault card it takes.", actorId);
+            if (testing) reject(409, "The testing loadout cannot be changed.", actorId);
+            int takeAt = boundedInt(op.path("takeAt"), "vault position", 0, 1000, actorId);
+            if (takeAt >= vault.size() || !text(op.path("take"), "card name", 1, 240).equals(vault.get(takeAt).path("name").asText()))
+                reject(409, changed, actorId);
+            if (vault.get(takeAt).path("permanentlyVaulted").asBoolean(false))
+                reject(409, "A permanently vaulted card cannot return to the loadout.", actorId);
+            JsonNode out = loadout.get(at);
+            loadout.set(at, vault.get(takeAt));
+            vault.set(takeAt, out);
+        } else {
+            if (op.has("take") || op.has("takeAt")) reject(400, "Only a swap takes a vault card.", actorId);
+            boolean permanent = op.path("permanent").asBoolean(false);
+            if (permanent && testing) {
+                if (!(loadout.get(at) instanceof ObjectNode card)) reject(400, "The saved loadout is invalid.", actorId);
+                else card.put("permanentlyVaulted", true);
+            } else {
+                JsonNode moved = loadout.remove(at);
+                if (permanent && moved instanceof ObjectNode flagged) flagged.put("permanentlyVaulted", true);
+                vault.add(moved);
+            }
+        }
+        sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
     }
 
     private static void rejectStackConflict(ArrayNode effects, ObjectNode added, String actorId) {

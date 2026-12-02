@@ -431,6 +431,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
 | `grant {stat, amount, lifetime, record?}` | Capacity/stat grant. `lifetime: "source"` is passive and reversed on removal; `"permanent"` is an explicit non-passive grant. A permanent HP/Stress slot grant with a `record` (an effect handle of a `permanent` effect the run applied) is a host batch operation (task I5, see [Special card actions and permanent effects (I5)](#special-card-actions-and-permanent-effects-i5)); without one it declares intent only and the host refuses it. |
 | `borrowCard {prompt, maxLevel, as}` | Task J3 ([Card borrowing](#card-borrowing-j3)): the player picks a domain card of another active character's loadout of printed level 1 to `maxLevel` (1-12); binds `{name, level, from}` (the card, its level and its lender's name) to `as`. A top-level step of an action rule (code `context`). A host batch operation. |
+| `moveCard {operation, prompt?, permanent?, as?}` | Task J4: move a domain card between the loadout and the vault, or swap the source's own card with a vault card; see [Card vaulting (J4)](#card-vaulting-j4). A host batch operation; binds the vaulted card as `{name, level, domain}`. |
 | `startCountdown {name, start, values?}` | Task I5: start a GM countdown of the session at `start` (1-100), named by `name` formatted with `values` like a report (at most 100 characters; the host clips a longer formatted name and replaces control characters). A host batch operation. |
 | `spend {resource, amount, preview?}` | Pay a nonnegative cost: mark HP/Stress/Armor; subtract Hope/custom points. Unpayable costs fail, never clamp to a partial payment. Optional `preview` is a nonnegative number or expression that roll-option row text shows instead of `amount` (availability checks, combined-cost blocking and payment always use `amount`); v1 converts a roll option's `costConditions` with it because the v1 row keeps previewing the unconditioned base cost. Only a top-level spend of a before-roll rule honors it, so validation rejects it anywhere else (diagnostic code `preview`); a negative preview value shows as 0. v1 rolls an option table once after the send and applies its outcome silently. v2 cuts a roll option's rule before its first top-level `table` step (task F1): the steps before it (roll changes, costs, uses) stage, fold into the roll and commit (after the send, task F1b) or join like any option; the steps from the table onward are dry-run for their roll changes only (nothing shown, chained or committed), then run again after a successful send from the then-current state, seeing the literal results the first part bound, and commit with no report after the option stage, or join the requesting workflow while it still waits for its roll (a requested roll's or damage action's run, which then commits them with its own operations). So a before-roll rule's first `table` step must be a top-level step: a table nested in a `branch` or `forEach` before it is rejected (validation code `context`; the v1 converter always emits the option table as the rule's last top-level step). The roll dialog replays the first faces each part drew on every re-stage and in the post-send run, so a retried send or a retried declined commit never produces a new outcome. The part after the table may ask for nothing beyond the option's inline controls. |
 | `change {resource, operation, amount, target?, as?}` | `gain` adds Hope/custom points; `clear` reduces marks/Hope/custom points; `mark` marks HP/Stress/Armor or subtracts custom points; `set` assigns a bounded value. `"all"` is only for clear/mark. Respect track caps, HP healing floors and core state rules. `as` returns the actual nonnegative amount changed, not the requested amount. An explicit actor target requires an explicit core track, not an ambiguous local pool. |
@@ -1242,11 +1243,13 @@ v1 effect.
   as the reversal it expects. The converter is not called by any live path yet: saved-sheet hydration (task Q, Q2/Q3) should run it on
   a stored v1 Vitality effect.
 
-**Named blocker.** `specialAction: "vitality"` (the Vitality card) stays v1: v1 moves the card to the vault for good (and keeps it in a
-testing character's fixed loadout), which needs card vaulting (task J4, `handler:card-vaulting`). The converter rejects it with code
-`v1-card-vault`, which `loadCatalogSources` attributes to owner J. With that step the card converts to: `require` no saved
-`state.vitalityBenefits`, `choose` two of hp/stress/thresholds, `setState`, an `applyEffect` of a permanent effect (thresholds `modify`
-when chosen) and a recorded permanent `grant` per chosen track, then the vaulting step.
+**Vitality (task J4).** `specialAction: "vitality"` (the Vitality card) converts with card vaulting (see [Card vaulting (J4)](#card-vaulting-j4)):
+`require` the saved `state.vitalityBenefits` is empty and the character holds no effect "Vitality" ("Vitality has already been used permanently."; the
+state is the reserved legacy slot of the sheet's `vitalityBenefits`, so a v1-used card stays used), `choose` exactly two of `hp`/`stress`/`thresholds`
+("Choose exactly two distinct benefits."), one `branch` per
+combination that applies the permanent effect "Vitality" (the +2 thresholds a passive `modify` of that effect, its text v1's "Permanent benefits: ...")
+and a recorded permanent `grant` of one slot per chosen track, then `moveCard {operation: "vault", permanent: true}`. The converted card runs only on a
+domain card and takes no declared cost (v1 pays only the source's uses).
 
 **Differences from v1.** Mass Disguise reports "spent 1 Stress", "started the countdown Mass Disguise — <name> (8)" and the guidance line
 instead of v1's one combined line. Night Terror's amount dialog shows a prompt instead of v1's guidance paragraph and does not poll the
@@ -1373,8 +1376,7 @@ in the sheet's `element` field.
 - `EffectDef.earthAuraGrant`: never authored; the host grants every saved player-owned sheet an Earth aura option while a druid holds
   both Earth effects (`DruidEffects.synchronizeEarth`). A cross-actor grant following another actor's effects is K2's linked-grant
   handler (owner K).
-- `ActionDef.channelRawPower`: choosing a loadout card and vaulting it is J4's card-vaulting handler (owner J); the Sorcerer entry is
-  also held by `damageDice` (I4).
+- `ActionDef.channelRawPower`: converted by task J4 (see [Card vaulting (J4)](#card-vaulting-j4)).
 - `ActionDef.menacingReach`: converted by task I7 (below).
 - `EffectDef.features`: every catalog user is Beastform data (the form's temporary features, Cannonball's granted feature); effect
   sources carrying named features are defined with the wildshape handler (J1, owner J).
@@ -1703,6 +1705,70 @@ once-per-long-rest limit beside the converted entry and pins the batch it builds
 the card on the lender's vaulting with its v2 state keys) and runs v1's host action borrowing a live v2 Flight through `/api/copycat`
 (`aV1CopycatBorrowsALiveV2Card...`, the R3 test). `AutomationBatchBorrowCardTest` and `CopycatCardsTest` cover the operation and the
 namespacing and clearing.
+
+### Card vaulting (J4)
+
+Task J4 migrates v1's card vaulting (`ActionDef.vaultSource`, `ActionDef.codexSwap`), Sorcerer Channel Raw Power (`ActionDef.channelRawPower`),
+chosen effects (`ActionDef.chooseEffects`, Sorcerer Transcendence) and the Vitality card with **primitives, not a registered handler**: one new step,
+`moveCard`, plus the existing `choose`, `branch`, `applyEffect`, `change` and `grant`. Floor 822 (817 before J4): the `sorcerer` class entry (Channel
+Raw Power, with Volatile Magic, which `channelRawPower` held), the Elemental Origin mastery entry (Transcendence), Counterspell, Codex-Touched and
+Vitality convert and the maintained catalogs are rewritten.
+
+**`moveCard {operation, prompt?, permanent?, as?}`** (a host batch operation `{type: "moveCard", source, operation, card, at, own?, permanent?,
+take?, takeAt?}`; not in a passive or claim rule) moves a card of the acting character:
+
+- `vault` without `prompt` moves the source's **own** card from the loadout to the vault: the loadout row holding the source's instance ID (a
+  card source's row, or, for a borrowed source or a card's spell, the row it lives on; `own: true`). A source with no loadout row fails the run
+  ("This card is no longer in your active loadout.").
+- `vault` with `prompt` asks (the `choose` interaction, one option per loadout card, "<name> (level N, <domain>)") for any loadout card and moves it
+  ("No cards in your active loadout." when there is none).
+- `permanent` (only with `vault`) also marks the vaulted card `permanentlyVaulted`: it cannot return to the loadout. A character with a fixed
+  testing loadout (`testingCharacter`) keeps the card in place, marked, as v1's Vitality did.
+- `swap` (requires `prompt`, cannot be `permanent`) asks for a vault card that is not `permanentlyVaulted` ("No cards in the vault.") and exchanges
+  it with the source's own loadout card in that card's position, without a Recall cost. A fixed testing loadout cannot swap ("The testing loadout
+  cannot be changed.").
+- `as` binds the card that went to the vault (for a swap, the source's own card), as `{name, level, domain}`. A step cannot read other card fields.
+
+The browser reads the cards through `CharacterQueries.cards(source)` (`dispatch.ts`); a run without it fails with `unavailable`. The operation names
+each card by position and name, and the host (`AutomationBatch.applyCardMove`) checks both against the saved loadout and vault (409 "The cards changed
+while this workflow was running" or "This card is no longer in your active loadout."), that `own` names the row the source's instance ID names (400),
+refuses a swap on a fixed testing loadout or with a permanently vaulted card (409), moves the card and raises `compendiumRevision` (as v1's
+`vaultSource` did). A claim batch cannot move cards. Nothing host-bound precedes a roll: a move commits with the run that reads the posted roll.
+
+The report line reads "moved <card> to the vault" ("... permanently"), or "replaced <own> with <card> without Recall cost" (v1's wording).
+
+**v1 conversion.**
+
+- `vaultSource: true` on a roll trigger of a domain card (Counterspell) appends `moveCard {operation: "vault"}` after the trigger's other steps
+  (v1's host vaults the card after the feature action's roll; the trigger's own gates, such as `successIfKnown`, decide whether it runs). On an action,
+  an option or a source that is not a domain card it is rejected (v1 ignores it there).
+- `codexSwap: true` on an action of a domain card appends `moveCard {operation: "swap", prompt: "Choose a card from your vault."}` after the action's
+  cost, uses, steps and report. v1 handled it before every other action field, so only the common fields and `confirm` may sit beside it, else
+  `v1-ambiguous`. The action's `uses` and `loadoutDomain` gate convert as any action's.
+- `channelRawPower {effect}` appends `moveCard {operation: "vault", prompt, as: "card"}`, a `choose` of "hope" or "damage", and a `branch`: Hope
+  equal to the card's level (`change gain`, capped by the Hope track) or the effect, applied with the bindings `card`, `level` and `bonus` (twice the
+  level), its text replaced by v1's "<card> (level N): +B damage on one spell." and each roll option's `@cardLevel` read as `params.bonus`. Every
+  roll option must declare `value: "@cardLevel"` (v1 overwrites each value), else `v1-ambiguous`.
+- `chooseEffects {count, options}` becomes a `choose` of exactly `count` different options and, per option in order, a `branch` applying its effect
+  and reporting v1's "Gained <effect>: <benefit>." line (`presentation.explicitReport`). An option with `chooseTrait` asks a nested `choose` of the six
+  traits and applies one effect per trait (`@choice` replaced in its modifiers' stats, the trait appended to its name); at most one option may ask.
+- `specialAction: "vitality"`: see [Special card actions and permanent effects (I5)](#special-card-actions-and-permanent-effects-i5).
+
+**Differences from v1.** Channel Raw Power and Transcendence ask their choices one after the other (v1 asked card and benefit, or benefits and trait,
+in one dialog); Transcendence's dialog does not show v1's "They last until your next rest." sentence. Reports use the generic lines above. A converted
+Vitality marks its card `permanentlyVaulted` (v1 recognized a used Vitality by the saved `vitalityBenefits`). The action never writes the state
+`vitalityBenefits`: its legacy slot mirrors the sheet field, and v1's `migrateVitality` (host and browser) would add a second, marked `vitality-permanent`
+effect to a sheet that has the benefits but no marked effect (double thresholds, double slot removal). The v2 effect carries no `vitality` marker, so
+v1's Vitality save checks and removal markers do not apply to it; removing it in edit mode reverses its recorded grants (`removePermanentEffect`) and,
+as nothing records the benefits, the card stays vaulted and its action is available again only to a fixed testing loadout. The v1 paths (`sorcerer.ts`, `view.ts`'s Codex swap, the host's `vaultSource` and
+`SpecialCardActions`) stay for v1 sources until task M.
+
+**Pilot pattern.** A workflow that moves a card is one `moveCard` step with the primitives around it, not a handler. Reuse fixtures in
+`j4-card-vaulting.test.ts`: "Stone Pact" (a class feature vaults a chosen card and clears Stress equal to its level), "Mirror Gate" (a card of another
+domain swaps with a vault card), "Mirror Ward" (a roll trigger vaults its card for good) and "Primal Boon" (chosen effects as `choose` + `branch` +
+`applyEffect`, one choice). Parity: `j4-card-vaulting.test.ts` runs v1's `channelRawPower` and `chooseActionEffects` and the v2 runtime on the same
+sheets; `AutomationBatchJ4Test` replays the pinned batches (`j4-card-batches.json`) on the host and compares Vitality with v1's
+`SpecialCardActions`. The Counterspell scenario applies its card move without the posted roll the real batch names.
 
 ### Linked grants and source ends (K2)
 
@@ -3010,8 +3076,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **818/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **823/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 823 after J4). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

@@ -925,6 +925,10 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
     case 'report': return typeof op.text === 'string' ? op.text : undefined;
     // Task I5: a GM countdown the host starts, and a permanent slot grant.
     case 'startCountdown': return `started the countdown ${String(op.name)} (${number(op.start) ?? 0})`;
+    // Task J4: a card moved to the vault, or swapped with a vault card.
+    case 'moveCard':
+      return op.operation === 'swap' ? `replaced ${String(op.card)} with ${String(op.take)} without Recall cost`
+        : `moved ${String(op.card)} to the vault${op.permanent ? ' permanently' : ''}`;
     case 'grant':
       if (op.lifetime !== 'permanent' || (op.stat !== 'hp' && op.stat !== 'stress')) return undefined;
       return `permanently gained ${amount} ${op.stat === 'hp' ? 'Hit Point' : 'Stress'} slot${amount === 1 ? '' : 's'}`;

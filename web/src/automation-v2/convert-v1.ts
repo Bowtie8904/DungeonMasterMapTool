@@ -232,6 +232,8 @@ class SourceConverter {
   private actionsInput: unknown[] = [];
   /** Rules generated beside the converted ones (task G2e: chat damage follow-ups and option after-roll checks), appended last. */
   private readonly extraRules: Rule[] = [];
+  /** Task J4: the effect being converted is a `channelRawPower` effect (see `channelRawPower`). */
+  private cardLevelEffect = false;
   /** The converted initial value of every resource this source declares (task G3d, the refill value of a portion pool). */
   private readonly resourceInitial = new Map<string, NumberValue>();
   /**
@@ -242,6 +244,8 @@ class SourceConverter {
 
   /** `counter`: the converted effect declares number state `counter`; `die`: its `@die` placeholders read the application-time bindings. */
   constructor(private readonly category?: Category, private readonly effectContext?: { counter: boolean; die: boolean;
+    /** Task J4: the effect Channel Raw Power applies; its `@cardLevel` reads the twice-the-level bonus binding `bonus`. */
+    cardLevel?: boolean;
     /** The effect being converted: its name and, when it declares a counter, the counter's maximum (task F3, `advanceEffect`). */
     name?: string; counterMax?: NumberValue },
   /** The name of the catalog entry whose own automation this is, when known (its `card:<name>` roll tag, task G2c). */
@@ -611,7 +615,8 @@ class SourceConverter {
     };
     let expr: string;
     const trait = TRAITS.find(trait => trait.toLowerCase() === key.replace(/^total_/, ''));
-    if (Object.hasOwn(values, key)) expr = values[key];
+    if (key === 'cardlevel' && this.effectContext?.cardLevel) expr = 'params.bonus';
+    else if (Object.hasOwn(values, key)) expr = values[key];
     else if (trait) expr = `actor.${key.startsWith('total_') || report && input === `@${trait}` ? 'stats' : 'base'}.traits.${trait}`;
     else if (key.startsWith('cards_') && key.length > 6) expr = `cardCount(${JSON.stringify(key.slice(6))})`;
     else {
@@ -1262,7 +1267,8 @@ class SourceConverter {
     if (effect.bindings && effect.text !== undefined) effect.text = effect.text.replace(/[{}]/g, brace => brace + brace);
     let converted: Automation | undefined;
     const effectConverter = () => {
-      const converter = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined, name, counterMax: counter?.max });
+      const converter = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined, name, counterMax: counter?.max,
+        ...this.cardLevelEffect && { cardLevel: true } });
       // The token pool the effect lasts on is read through the effect's own scope: declared by it or bound (task G3a).
       if (lifecycle.tokenResource && !declaresResource(input, lifecycle.tokenResource.id))
         converter.bind(lifecycle.tokenResource.id, lifecycle.tokenResource.path, false);
@@ -1738,7 +1744,9 @@ class SourceConverter {
       // Task J0: summon Entities into the circles the sheet's `entity` sources unlock.
       'summon',
       // Task J3: Copycat's card borrowing.
-      'copycat']
+      'copycat',
+      // Task J4: card vaulting (the Codex swap, Channel Raw Power) and chosen effects (Transcendence).
+      'codexSwap', 'channelRawPower', 'chooseEffects']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -1765,7 +1773,9 @@ class SourceConverter {
           // Task I2: the Warlock's Favor spending after a roll.
           'spendFavor',
           // Task I4b: picked dice of the posted roll (selectDice + editDice) and a pool's dice showing 1 (RollDie.resource).
-          'damageDice', 'damageDiceBelow', 'rerollAnyDie', 'rerollResourceDice'];
+          'damageDice', 'damageDiceBelow', 'rerollAnyDie', 'rerollResourceDice',
+          // Task J4: the source's card goes to the vault after a roll (Counterspell).
+          'vaultSource'];
     // A host-owned action's sendRoll is rolled by v1's host instead of the sheet (task G2c, `hostSendRoll`).
     const hostSent = kind === 'action' && isObject(value) && value.hostOwned === true && value.actionRoll === undefined;
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
@@ -1787,6 +1797,18 @@ class SourceConverter {
       for (const key of Object.keys(input))
         if (key !== 'summon' && !COMMON.includes(key))
           reject(pointer(path, key), 'v1-ambiguous', `v1 handles summon and ignores ${key} beside it (or ${key} instead of the summon); remove one of them`);
+    // Task J4: v1's sheet runs a Codex swap, Channel Raw Power or chosen effects on its own path (after `confirm`), ignoring every
+    // other action field, and requires a domain card (swap) or the sheet's loadout.
+    if (kind === 'action') for (const field of ['codexSwap', 'channelRawPower', 'chooseEffects'] as const) if (input[field] !== undefined) {
+      for (const key of Object.keys(input))
+        if (key !== field && key !== 'confirm' && !COMMON.includes(key))
+          reject(pointer(path, key), 'v1-ambiguous', `v1 handles ${field} and ignores ${key} beside it (or ${key} instead of ${field}); remove one of them`);
+    }
+    if (kind === 'action' && input.codexSwap !== undefined) {
+      if (!flag(input.codexSwap, `${path}/codexSwap`)) reject(`${path}/codexSwap`, 'v1-ambiguous', 'codexSwap is only read when true; remove it');
+      if (this.category !== 'domain-cards')
+        reject(`${path}/codexSwap`, 'v1-ambiguous', 'v1 swaps the card the action lives on; only a domain card has one');
+    }
     const special = kind === 'action' && input.specialAction !== undefined ? this.specialAction(input, path) : undefined;
     const copycat = kind === 'action' && input.copycat !== undefined ? this.copycatAction(input, path) : undefined;
     const modeAction = kind === 'action' ? this.modeAction(input, path) : undefined;
@@ -2304,6 +2326,22 @@ class SourceConverter {
     if (kind === 'action' && input.summon !== undefined) {
       const summon = object(input.summon, `${path}/summon`, ['count']);
       rule.steps.push({ type: 'summonEntities', count: this.amount(summon.count, `${path}/summon/count`) });
+    }
+    // Task J4: card vaulting and chosen effects run after the action's cost, uses, steps and report (v1's runActionDetailed).
+    if (kind === 'action' && input.codexSwap !== undefined)
+      rule.steps.push({ type: 'moveCard', operation: 'swap', prompt: 'Choose a card from your vault.' });
+    if (kind === 'action' && input.channelRawPower !== undefined) rule.steps.push(...this.channelRawPower(input.channelRawPower, `${path}/channelRawPower`));
+    if (kind === 'action' && input.chooseEffects !== undefined) {
+      rule.steps.push(...this.chooseEffects(input.chooseEffects, `${path}/chooseEffects`));
+      // The report lists v1's "Gained <effect>: <benefit>." lines, not the applied effects.
+      rule.presentation = { ...rule.presentation, explicitReport: true };
+    }
+    if (kind === 'trigger' && input.vaultSource !== undefined) {
+      if (!flag(input.vaultSource, `${path}/vaultSource`)) reject(`${path}/vaultSource`, 'v1-ambiguous', 'vaultSource is only read when true; remove it');
+      // v1's host vaults the card of a feature action after its roll (a card source, or the Copycat row a borrowed card lives on).
+      if (this.category !== 'domain-cards')
+        reject(`${path}/vaultSource`, 'v1-ambiguous', 'v1 vaults a domain card after its roll; only a domain card can be vaulted');
+      rule.steps.push({ type: 'moveCard', operation: 'vault' });
     }
     // v1 sends the reroll from the chat card once the host has paid for the trigger.
     if (posted?.repeat) rule.steps.push(posted.repeat);
@@ -3092,18 +3130,17 @@ class SourceConverter {
    *   more Fear than its live pool holds, so a refusal posts nothing) as a damage roll card that carries v1's lines (the remaining
    *   Fear is the host's, `{fear}`); with no Fear stolen it posts v1's two lines as
    *   the action's report. The roll card is the record (`presentation.explicitReport`, no report steps on that branch).
-   * - `vitality` stays v1: it moves the card to the vault for good, which needs card vaulting (task J4, `handler:card-vaulting`).
+   * - `vitality` (task J4): see `vitality`.
    */
-  private specialAction(input: LegacyObject, path: string): { kind: 'massDisguise' | 'nightTerror'; steps: Step[] } {
+  private specialAction(input: LegacyObject, path: string): { kind: 'vitality' | 'massDisguise' | 'nightTerror'; steps: Step[] } {
     const at = `${path}/specialAction`;
     const kind = oneOf(input.specialAction, ['vitality', 'massDisguise', 'nightTerror'], at);
-    if (kind === 'vitality')
-      reject(at, 'v1-card-vault', 'Vitality places its card in the vault permanently; that needs the card-vaulting step of task J4 (handler:card-vaulting)');
     const allowed = ['id', 'label', 'description', 'texts', 'cost', 'specialAction', 'requiresResource', 'resourceEmpty', 'requiresEffect',
       'excludesEffect', 'requiresFeature', 'excludesFeature', 'minimumHope', 'requiresZeroHope', 'loadoutDomain'];
     const ignored = Object.keys(input).find(key => !allowed.includes(key));
     if (ignored !== undefined)
       reject(pointer(path, ignored), 'v1-ambiguous', `v1's host resolves a special card action by its kind and ignores ${ignored}; remove it`);
+    if (kind === 'vitality') return this.vitality(input, path);
     if (kind === 'massDisguise') {
       const cost = input.cost === undefined ? undefined : object(input.cost, `${path}/cost`);
       if (cost && (Object.keys(cost).length !== 1 || cost.stress !== 1))
@@ -3154,6 +3191,116 @@ class SourceConverter {
       steps: [{ type: 'report', text: 'Copied {card} from {from}; ends on any rest or when that actor vaults the original card.',
         values: { card: formula('results.copied.name'), from: formula('results.copied.from') } }],
     };
+  }
+
+  /**
+   * v1 `specialAction: "vitality"` (task J4), the Vitality card: once, the player chooses two distinct permanent benefits (one HP
+   * slot, one Stress slot, +2 to both damage thresholds); the slots are granted for good, the benefits are recorded on the
+   * permanent effect "Vitality" (removable only in sheet edit mode, which reverses the slots) and the card moves to the vault for
+   * good (a fixed testing loadout keeps it, marked permanently used). The state `vitalityBenefits` (the reserved legacy slot of the
+   * sheet field) is only read, so a legacy-used card cannot be used again; a use leaves the effect, which blocks it too. The effect of each combination is its own `applyEffect` (the
+   * +2 thresholds are a passive `modify` of the effect), as an effect's modifiers are static. v1 pays the source's uses only and
+   * never an action cost.
+   */
+  private vitality(input: LegacyObject, path: string): { kind: 'vitality'; steps: Step[] } {
+    if (this.category !== 'domain-cards')
+      reject(`${path}/specialAction`, 'v1-ambiguous', 'v1 vaults the card Vitality lives on; only a domain card has one');
+    if (input.cost !== undefined) reject(`${path}/cost`, 'v1-ambiguous', "v1's host never pays a cost for Vitality; remove it");
+    this.extraRules.push({ id: 'vitality-state', trigger: { type: 'passive' },
+      steps: [{ type: 'state', id: 'vitalityBenefits', valueType: { array: 'string', maxItems: 3 }, initial: [] }] });
+    const benefits = [{ id: 'hp', label: 'One Hit Point slot', text: '+1 HP slot' }, { id: 'stress', label: 'One Stress slot', text: '+1 Stress slot' },
+      { id: 'thresholds', label: '+2 bonus to your damage thresholds', text: '+2 to both damage thresholds' }];
+    const combos = [[0, 1], [0, 2], [1, 2]].map(([a, b]) => {
+      const chosen = [benefits[a], benefits[b]];
+      const other = benefits.find(benefit => !chosen.includes(benefit))!;
+      const thresholds = chosen.some(benefit => benefit.id === 'thresholds');
+      const effect: Effect = { key: 'Vitality', name: 'Vitality', kind: 'buff', duration: 'permanent', stacking: 'stack',
+        text: `Permanent benefits: ${chosen.map(benefit => benefit.text).join(', ')}. Removable only in sheet edit mode; removal reverses these benefits.`,
+        ...thresholds && { automation: { rules: [{ id: 'thresholds', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'thresholds', value: 2 }] }] } } };
+      return { type: 'branch', condition: formula(`!contains(results.benefits, ${JSON.stringify(other.id)})`),
+        then: [{ type: 'applyEffect', effect, as: 'vitality' },
+          ...chosen.filter(benefit => benefit.id !== 'thresholds').map((benefit): Step => ({ type: 'grant', stat: benefit.id as 'hp' | 'stress',
+            amount: 1, lifetime: 'permanent', record: formula('results.vitality') }))] } as Step;
+    });
+    return { kind: 'vitality', steps: [
+      // A sheet saved by v1 (or migrated from it) holds the benefits in the state; a use of this action leaves the effect instead. The
+      // action never writes the state: its legacy slot mirrors the sheet's `vitalityBenefits`, which v1's `migrateVitality` (host and
+      // browser) turns into a second, marked Vitality effect when it finds none marked.
+      { type: 'require', when: formula('count(state.vitalityBenefits) == 0 && !hasEffect("Vitality")'), unavailable: 'Vitality has already been used permanently.' },
+      { type: 'choose', prompt: 'Choose exactly two distinct benefits.', options: benefits.map(({ id, label }) => ({ id, label })),
+        min: 2, max: 2, as: 'benefits' },
+      ...combos,
+      { type: 'moveCard', operation: 'vault', permanent: true },
+    ] };
+  }
+
+  /**
+   * v1 `channelRawPower` (task J4, Sorcerer Channel Raw Power): the player picks a card of the active loadout and a benefit; the
+   * card goes to the vault and the benefit is either Hope equal to its level (capped at the Hope slots) or the defined effect
+   * with `@cardLevel` as twice the level and its text naming the card. The effect's own `text` is replaced by v1's line and every
+   * option's `value` must be `@cardLevel` (v1 overwrites all of them).
+   */
+  private channelRawPower(value: unknown, path: string): Step[] {
+    const input = object(value, path);
+    if (!Array.isArray(input.rollOptions) || input.rollOptions.some(option => !isObject(option) || option.value !== '@cardLevel'))
+      reject(`${path}/rollOptions`, 'v1-ambiguous', 'v1 gives every roll option of the effect twice the card level; declare each value as "@cardLevel"');
+    this.cardLevelEffect = true;
+    let effect: Effect;
+    try { effect = this.effect(input, path); } finally { this.cardLevelEffect = false; }
+    effect.text = '{card} (level {level}): +{bonus} damage on one spell.';
+    effect.bindings = { card: formula('results.card.name'), level: formula('results.card.level'), bonus: formula('results.card.level * 2') };
+    return [
+      { type: 'moveCard', operation: 'vault', prompt: 'Choose a card from your loadout to move into the vault.', as: 'card' },
+      { type: 'choose', prompt: 'Choose the benefit of the vaulted card.', min: 1, max: 1, as: 'benefit', options: [
+        { id: 'hope', label: 'Gain Hope equal to the card level' }, { id: 'damage', label: 'Prepare a bonus of twice the card level to a damaging spell' }] },
+      { type: 'branch', condition: formula('contains(results.benefit, "hope")'),
+        then: [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: formula('results.card.level') }],
+        else: [{ type: 'applyEffect', effect }] },
+    ];
+  }
+
+  /**
+   * v1 `chooseEffects` (task J4, Transcendence): the player chooses exactly `count` different options and each chosen option's
+   * effect is applied, in the options' order; an option with `chooseTrait` also asks for a trait and replaces `@choice` of its
+   * modifiers' stats by it and appends it to the effect's name (one effect per trait; v1 shares one trait choice, so at most
+   * one option may ask). The report lists v1's "Gained <effect>: <benefit>." lines.
+   */
+  private chooseEffects(value: unknown, path: string): Step[] {
+    const input = object(value, path, ['count', 'options']);
+    const options = array(input.options, `${path}/options`);
+    const count = numeric(input.count, `${path}/count`);
+    if (!Number.isInteger(count) || count < 1 || count > options.length || options.length > 32)
+      reject(`${path}/count`, 'v1-bounds', 'count must be a whole number from 1 to the number of options (at most 32)');
+    const brace = (line: string) => line.replace(/[{}]/g, char => char + char);
+    const ids = new Set<string>();
+    let traitOptions = 0;
+    const branches = options.map((entry, i): Step => {
+      const at = `${path}/options/${i}`;
+      const option = object(entry, at, ['id', 'label', 'texts', 'effect', 'chooseTrait']);
+      const id = identifier(option.id, `${at}/id`);
+      if (ids.has(id)) reject(`${at}/id`, 'v1-ambiguous', `Duplicate option ID "${id}"`);
+      ids.add(id);
+      const label = text(option.label, `${at}/label`);
+      const effect = object(option.effect, `${at}/effect`);
+      const applied = (definition: unknown, line: string): Step[] => [{ type: 'applyEffect', effect: this.effect(definition, `${at}/effect`) },
+        { type: 'report', text: brace(line) }];
+      let then: Step[];
+      if (option.chooseTrait !== undefined && flag(option.chooseTrait, `${at}/chooseTrait`)) {
+        if (++traitOptions > 1)
+          reject(`${at}/chooseTrait`, 'v1-ambiguous', 'v1 shares one trait choice between options; only one option may ask for a trait');
+        const name = text(effect.name, `${at}/effect/name`);
+        if (!Array.isArray(effect.modifiers) || !effect.modifiers.some(modifier => isObject(modifier) && typeof modifier.stat === 'string' && modifier.stat.includes('@choice')))
+          reject(`${at}/effect/modifiers`, 'v1-ambiguous', 'A trait option replaces "@choice" in a modifier stat; none names it');
+        then = [{ type: 'choose', prompt: 'Choose a trait to increase.', options: TRAITS.map(trait => ({ id: trait, label: trait })), min: 1, max: 1, as: 'trait' },
+          ...TRAITS.map((trait): Step => ({ type: 'branch', condition: formula(`contains(results.trait, ${JSON.stringify(trait)})`),
+            then: applied({ ...effect, name: `${name} (${trait})`, modifiers: (effect.modifiers as unknown[]).map(modifier =>
+              isObject(modifier) && typeof modifier.stat === 'string' ? { ...modifier, stat: modifier.stat.replace('@choice', trait) } : modifier) },
+            `Gained ${name} (${trait}): ${label} (${trait}).`) }))];
+      } else then = applied(effect, `Gained ${text(effect.name, `${at}/effect/name`)}: ${label}.`);
+      return { type: 'branch', condition: formula(`contains(results.benefits, ${JSON.stringify(id)})`), then };
+    });
+    return [{ type: 'choose', prompt: `Choose exactly ${count} different benefits.`, min: count, max: count, as: 'benefits',
+      options: options.map(entry => ({ id: String((entry as LegacyObject).id), label: String((entry as LegacyObject).label) })) }, ...branches];
   }
 
   private layerRoll(input: LegacyObject, path: string, hostAction: boolean, rule: Rule): void {

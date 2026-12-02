@@ -1298,84 +1298,459 @@
      "text": "Once per long rest, you can transform into a physical manifestation of your element. When you do, describe your transformation and choose two of the following benefits to gain until your next rest:\n\n- +4 bonus to your Severe threshold\n\n- +1 bonus to a character trait of your choice\n\n- +1 bonus to your Proficiency\n\n- +2 bonus to your Evasion",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Transcendence",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "choose",
+          "prompt": "Choose exactly 2 different benefits.",
+          "min": 2,
+          "max": 2,
+          "as": "benefits",
+          "options": [
+           {
+            "id": "severe",
+            "label": "+4 Severe threshold"
+           },
+           {
+            "id": "trait",
+            "label": "+1 to a trait"
+           },
+           {
+            "id": "proficiency",
+            "label": "+1 Proficiency"
+           },
+           {
+            "id": "evasion",
+            "label": "+2 Evasion"
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefits, \"severe\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Transcendence: Severe threshold",
+             "name": "Transcendence: Severe threshold",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "severeThreshold",
+                  "value": 4
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Gained Transcendence: Severe threshold: +4 Severe threshold."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefits, \"trait\")"
+          },
+          "then": [
+           {
+            "type": "choose",
+            "prompt": "Choose a trait to increase.",
+            "options": [
+             {
+              "id": "Agility",
+              "label": "Agility"
+             },
+             {
+              "id": "Strength",
+              "label": "Strength"
+             },
+             {
+              "id": "Finesse",
+              "label": "Finesse"
+             },
+             {
+              "id": "Instinct",
+              "label": "Instinct"
+             },
+             {
+              "id": "Presence",
+              "label": "Presence"
+             },
+             {
+              "id": "Knowledge",
+              "label": "Knowledge"
+             }
+            ],
+            "min": 1,
+            "max": 1,
+            "as": "trait"
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "contains(results.trait, \"Agility\")"
+            },
+            "then": [
+             {
+              "type": "applyEffect",
+              "effect": {
+               "key": "Transcendence: Trait (Agility)",
+               "name": "Transcendence: Trait (Agility)",
+               "kind": "buff",
+               "duration": "rest",
+               "stacking": "replaceKey",
+               "automation": {
+                "rules": [
+                 {
+                  "id": "modifiers-0",
+                  "trigger": {
+                   "type": "passive"
+                  },
+                  "steps": [
+                   {
+                    "type": "modify",
+                    "stat": "trait.Agility",
+                    "value": 1
+                   }
+                  ]
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "type": "report",
+              "text": "Gained Transcendence: Trait (Agility): +1 to a trait (Agility)."
+             }
+            ]
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "contains(results.trait, \"Strength\")"
+            },
+            "then": [
+             {
+              "type": "applyEffect",
+              "effect": {
+               "key": "Transcendence: Trait (Strength)",
+               "name": "Transcendence: Trait (Strength)",
+               "kind": "buff",
+               "duration": "rest",
+               "stacking": "replaceKey",
+               "automation": {
+                "rules": [
+                 {
+                  "id": "modifiers-0",
+                  "trigger": {
+                   "type": "passive"
+                  },
+                  "steps": [
+                   {
+                    "type": "modify",
+                    "stat": "trait.Strength",
+                    "value": 1
+                   }
+                  ]
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "type": "report",
+              "text": "Gained Transcendence: Trait (Strength): +1 to a trait (Strength)."
+             }
+            ]
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "contains(results.trait, \"Finesse\")"
+            },
+            "then": [
+             {
+              "type": "applyEffect",
+              "effect": {
+               "key": "Transcendence: Trait (Finesse)",
+               "name": "Transcendence: Trait (Finesse)",
+               "kind": "buff",
+               "duration": "rest",
+               "stacking": "replaceKey",
+               "automation": {
+                "rules": [
+                 {
+                  "id": "modifiers-0",
+                  "trigger": {
+                   "type": "passive"
+                  },
+                  "steps": [
+                   {
+                    "type": "modify",
+                    "stat": "trait.Finesse",
+                    "value": 1
+                   }
+                  ]
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "type": "report",
+              "text": "Gained Transcendence: Trait (Finesse): +1 to a trait (Finesse)."
+             }
+            ]
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "contains(results.trait, \"Instinct\")"
+            },
+            "then": [
+             {
+              "type": "applyEffect",
+              "effect": {
+               "key": "Transcendence: Trait (Instinct)",
+               "name": "Transcendence: Trait (Instinct)",
+               "kind": "buff",
+               "duration": "rest",
+               "stacking": "replaceKey",
+               "automation": {
+                "rules": [
+                 {
+                  "id": "modifiers-0",
+                  "trigger": {
+                   "type": "passive"
+                  },
+                  "steps": [
+                   {
+                    "type": "modify",
+                    "stat": "trait.Instinct",
+                    "value": 1
+                   }
+                  ]
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "type": "report",
+              "text": "Gained Transcendence: Trait (Instinct): +1 to a trait (Instinct)."
+             }
+            ]
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "contains(results.trait, \"Presence\")"
+            },
+            "then": [
+             {
+              "type": "applyEffect",
+              "effect": {
+               "key": "Transcendence: Trait (Presence)",
+               "name": "Transcendence: Trait (Presence)",
+               "kind": "buff",
+               "duration": "rest",
+               "stacking": "replaceKey",
+               "automation": {
+                "rules": [
+                 {
+                  "id": "modifiers-0",
+                  "trigger": {
+                   "type": "passive"
+                  },
+                  "steps": [
+                   {
+                    "type": "modify",
+                    "stat": "trait.Presence",
+                    "value": 1
+                   }
+                  ]
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "type": "report",
+              "text": "Gained Transcendence: Trait (Presence): +1 to a trait (Presence)."
+             }
+            ]
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "contains(results.trait, \"Knowledge\")"
+            },
+            "then": [
+             {
+              "type": "applyEffect",
+              "effect": {
+               "key": "Transcendence: Trait (Knowledge)",
+               "name": "Transcendence: Trait (Knowledge)",
+               "kind": "buff",
+               "duration": "rest",
+               "stacking": "replaceKey",
+               "automation": {
+                "rules": [
+                 {
+                  "id": "modifiers-0",
+                  "trigger": {
+                   "type": "passive"
+                  },
+                  "steps": [
+                   {
+                    "type": "modify",
+                    "stat": "trait.Knowledge",
+                    "value": 1
+                   }
+                  ]
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "type": "report",
+              "text": "Gained Transcendence: Trait (Knowledge): +1 to a trait (Knowledge)."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefits, \"proficiency\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Transcendence: Proficiency",
+             "name": "Transcendence: Proficiency",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "proficiency",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Gained Transcendence: Proficiency: +1 Proficiency."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefits, \"evasion\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Transcendence: Evasion",
+             "name": "Transcendence: Evasion",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "evasion",
+                  "value": 2
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Gained Transcendence: Evasion: +2 Evasion."
+           }
+          ]
+         }
+        ],
         "texts": {
          "button": "Transcendence",
          "chatButton": "Transcendence",
          "roll": "Transcendence"
         },
-        "chooseEffects": {
-         "count": 2,
-         "options": [
-          {
-           "id": "severe",
-           "label": "+4 Severe threshold",
-           "effect": {
-            "name": "Transcendence: Severe threshold",
-            "kind": "buff",
-            "until": "rest",
-            "modifiers": [
-             {
-              "stat": "severeThreshold",
-              "value": 4
-             }
-            ]
-           }
-          },
-          {
-           "id": "trait",
-           "label": "+1 to a trait",
-           "chooseTrait": true,
-           "effect": {
-            "name": "Transcendence: Trait",
-            "kind": "buff",
-            "until": "rest",
-            "modifiers": [
-             {
-              "stat": "trait.@choice",
-              "value": 1
-             }
-            ]
-           }
-          },
-          {
-           "id": "proficiency",
-           "label": "+1 Proficiency",
-           "effect": {
-            "name": "Transcendence: Proficiency",
-            "kind": "buff",
-            "until": "rest",
-            "modifiers": [
-             {
-              "stat": "proficiency",
-              "value": 1
-             }
-            ]
-           }
-          },
-          {
-           "id": "evasion",
-           "label": "+2 Evasion",
-           "effect": {
-            "name": "Transcendence: Evasion",
-            "kind": "buff",
-            "until": "rest",
-            "modifiers": [
-             {
-              "stat": "evasion",
-              "value": 2
-             }
-            ]
-           }
-          }
-         ]
+        "presentation": {
+         "explicitReport": true
         }
        }
       ]
@@ -9228,33 +9603,86 @@
      "text": "**Spend 3 Hope** to reroll any number of your damage dice on an attack that deals magic damage.",
      "type": "hope",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Volatile Magic",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         }
+        ],
         "texts": {
          "button": "Volatile Magic",
          "chatButton": "Volatile Magic",
          "roll": "Volatile Magic"
-        },
-        "cost": {
-         "hope": 3
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "reroll",
+        "id": "trigger-reroll",
         "label": "Volatile Magic",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "contains(event.roll.tags, \"damage\") && !event.roll.hasDuality"
+          },
+          "unavailable": "Select dice from a damage roll."
+         },
+         {
+          "type": "selectDice",
+          "roll": {
+           "expr": "event.roll"
+          },
+          "prompt": "Select any number of damage dice to reroll. New results replace the selected dice, even if lower.",
+          "where": {
+           "expr": "die.pool != \"combo\" && die.pool != \"subtracted\" && die.pool != \"maximized\""
+          },
+          "min": 1,
+          "max": 1000,
+          "as": "dice"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         },
+         {
+          "type": "editDice",
+          "roll": {
+           "expr": "event.roll"
+          },
+          "operation": "reroll",
+          "where": {
+           "expr": "contains(results.dice, die.index)"
+          }
+         }
+        ],
         "texts": {
          "chatButton": "Volatile Magic"
         },
-        "on": "damage",
-        "magicOnly": true,
-        "cost": {
-         "hope": 3
-        },
-        "damageDice": "reroll"
+        "condition": {
+         "expr": "(event.roll.magic)"
+        }
        }
       ]
      }
@@ -9269,21 +9697,34 @@
      "text": "Make a **Spellcast Roll (10)**. On a success, you create a minor visual illusion no larger than yourself within Close range. This illusion is convincing to anyone at Close range or farther.",
      "type": "class",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "spellcast",
+        "id": "action-spellcast",
         "label": "Spellcast (10)",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestRoll",
+          "action": "spellcast",
+          "trait": "spellcast",
+          "difficulty": 10,
+          "as": "actionRoll"
+         }
+        ],
         "texts": {
          "button": "Spellcast (10)",
          "chatButton": "Spellcast (10)",
          "roll": "Spellcast (10)"
-        },
-        "actionRoll": {
-         "trait": "spellcast",
-         "difficulty": 10
         }
        }
-      ]
+      ],
+      "presentation": {
+       "hideProseControls": true
+      }
      }
     },
     {
@@ -9291,38 +9732,143 @@
      "text": "Once per long rest, you can place a domain card from your loadout into your vault and choose to either:\n\n- Gain Hope equal to the level of the card.\n\n- Enhance a spell that deals damage, gaining a bonus to your damage roll equal to twice the level of the card.",
      "type": "class",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Channel Raw Power",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "moveCard",
+          "operation": "vault",
+          "prompt": "Choose a card from your loadout to move into the vault.",
+          "as": "card"
+         },
+         {
+          "type": "choose",
+          "prompt": "Choose the benefit of the vaulted card.",
+          "min": 1,
+          "max": 1,
+          "as": "benefit",
+          "options": [
+           {
+            "id": "hope",
+            "label": "Gain Hope equal to the card level"
+           },
+           {
+            "id": "damage",
+            "label": "Prepare a bonus of twice the card level to a damaging spell"
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefit, \"hope\")"
+          },
+          "then": [
+           {
+            "type": "change",
+            "resource": {
+             "track": "hope"
+            },
+            "operation": "gain",
+            "amount": {
+             "expr": "results.card.level"
+            }
+           }
+          ],
+          "else": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Channel Raw Power",
+             "name": "Channel Raw Power",
+             "kind": "buff",
+             "duration": "manual",
+             "stacking": "replaceKey",
+             "text": "{card} (level {level}): +{bonus} damage on one spell.",
+             "automation": {
+              "rules": [
+               {
+                "id": "option-damage",
+                "label": "Channel Raw Power",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "damage",
+                 "activation": "optional",
+                 "audience": "self",
+                 "scope": "any"
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "value": {
+                   "expr": "params.bonus"
+                  }
+                 },
+                 {
+                  "type": "removeEffect",
+                  "key": "Channel Raw Power"
+                 }
+                ],
+                "description": "One damaging spell.",
+                "texts": {
+                 "option": "Add the bonus to a damaging spell"
+                },
+                "presentation": {
+                 "mergeRollModifier": true,
+                 "optionId": "damage"
+                },
+                "condition": {
+                 "expr": "(event.roll.magic)"
+                }
+               }
+              ]
+             },
+             "bindings": {
+              "card": {
+               "expr": "results.card.name"
+              },
+              "level": {
+               "expr": "results.card.level"
+              },
+              "bonus": {
+               "expr": "results.card.level * 2"
+              }
+             }
+            }
+           }
+          ]
+         }
+        ],
         "texts": {
          "button": "Channel Raw Power",
          "chatButton": "Channel Raw Power",
          "roll": "Channel Raw Power"
-        },
-        "channelRawPower": {
-         "name": "Channel Raw Power",
-         "kind": "buff",
-         "until": "manual",
-         "text": "Spend this bonus on one damaging spell.",
-         "rollOptions": [
-          {
-           "id": "damage",
-           "label": "Channel Raw Power",
-           "roll": "damage",
-           "magicOnly": true,
-           "value": "@cardLevel",
-           "endEffect": "Channel Raw Power",
-           "description": "One damaging spell.",
-           "texts": {
-            "option": "Add the bonus to a damaging spell"
-           }
-          }
-         ]
         }
        }
       ]
