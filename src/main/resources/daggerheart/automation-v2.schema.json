@@ -526,7 +526,7 @@
     "rollRewardStep": {
       "type": "object", "required": ["type"], "additionalProperties": false, "minProperties": 2,
       "properties": { "type": { "const": "rollReward" }, "hope": { "type": "integer", "minimum": 1, "maximum": 100 },
-        "stress": { "type": "integer", "minimum": 1, "maximum": 100 } }
+        "stress": { "type": "integer", "minimum": 1, "maximum": 100 }, "instead": { "const": true } }
     },
     "experienceRefundStep": {
       "type": "object", "required": ["type", "dice", "diceText", "min"], "additionalProperties": false,

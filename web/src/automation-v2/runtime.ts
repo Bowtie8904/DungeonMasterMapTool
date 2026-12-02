@@ -1086,7 +1086,7 @@ class Execution {
         break;
       }
       case 'rollReward': this.emit({ type: 'rollReward', source, ...step.hope !== undefined && { hope: step.hope },
-        ...step.stress !== undefined && { stress: step.stress } }); break;
+        ...step.stress !== undefined && { stress: step.stress }, ...step.instead && { instead: true } }); break;
       case 'reloading': this.emit({ ...structuredClone(step) as unknown as Operation, source, dice: dice(step.dice, `${path}/dice`) }); break;
       case 'weaponRestriction': case 'attach': case 'restConfig': case 'deathMove': case 'tokenLight': case 'tokenMovement': case 'counterMax':
       case 'entityPool': case 'helpDie': case 'helpExperiences': case 'helpEvasion':

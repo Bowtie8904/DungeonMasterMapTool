@@ -401,8 +401,11 @@ export type Step =
   /**
    * Task F4: a bonus on the claimed roll reward (the Hope, and on a critical the Stress, the player claims from a successful roll
    * with Hope). Only in a roll-reward rule (`isRollRewardRule`): it is folded into the roll's one reward claim, never run as a trigger.
+   * Task I8: `instead: true` marks an alternative claim: an optional after-roll rule of the roller (`isInsteadRewardRule`) whose
+   * other steps are the reward, offered beside the claim button. Running it closes the roll's one reward claim in the same host
+   * transaction as the rule's other changes, so the roll pays either the Hope claim or this reward, never both.
    */
-  | { type: 'rollReward'; hope?: number; stress?: number }
+  | { type: 'rollReward'; hope?: number; stress?: number; instead?: true }
   | { type: 'rollOutcome'; outcome: 'hope' | 'fear' }
   /**
    * Before a roll: advantage and Duality die settings. After a roll, the host applies `swap`, `bonus`, `reroll` and `extraDie` (task

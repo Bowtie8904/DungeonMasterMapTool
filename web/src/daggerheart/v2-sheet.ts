@@ -22,7 +22,7 @@ import { commitRun, costText, DICE_RESOURCE_NOTE, emptyBeforeRollFold, FOLDED_OP
   rollRewardBonus, type RollRewardBonus, walkSteps, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun, type V2Report } from '../automation-v2/surfaces';
 import { CATEGORIES, type Automation, type Category, type Rule, type Step } from '../automation-v2/schema';
-import { NESTED_OPTION_TABLE, validateCatalog } from '../automation-v2/validate';
+import { isInsteadRewardRule, NESTED_OPTION_TABLE, validateCatalog } from '../automation-v2/validate';
 import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
 import { formatActionReport, parseActionReport } from './action-summary';
 import { sourceInstances } from './automation-state';
@@ -1649,7 +1649,12 @@ export function v2RollRewardBonus(c: CharacterSheet, opts: V2SheetOptions, poste
  * its trigger is repeatable; a claim the host recorded (also before a reconnect) hides the button.
  */
 export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll): Promise<V2ChatAction[]> {
-  const views = (await triggerViews(c, opts, posted)).filter(view => view.activation !== 'automatic');
+  // Task I8: an alternative roll reward (`rollReward {instead}`) is offered while the roll's one reward claim is open: a Hope (or
+  // critical) result of a duality roll that is not a reaction, whose reward nobody claimed yet (the claim button's own conditions).
+  const claimable = posted.message.rewardClaimed === false && posted.roll.hasDuality && !posted.roll.tags.includes('reaction')
+    && (posted.roll.critical || posted.roll.outcome === 'hope');
+  const views = (await triggerViews(c, opts, posted)).filter(view => view.activation !== 'automatic'
+    && (claimable || !isInsteadRewardRule(view.rule)));
   return views.map(view => {
     const key = claimKey(posted, view);
     const existing = manualActions.get(key);

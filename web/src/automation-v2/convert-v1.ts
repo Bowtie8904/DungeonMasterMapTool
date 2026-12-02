@@ -230,6 +230,8 @@ interface Gate { rank: number; step: Step }
 class SourceConverter {
   private readonly resources = new Set<string>();
   private readonly resourceLabels = new Map<string, string>();
+  /** The declared maximum of each pool this source declares (task I8: an alternative reward into a full pool is unavailable). */
+  private readonly resourceMaxes = new Map<string, NumberValue>();
   /** Pools this source references but does not declare, by ID, with the access its references need (task N2). */
   private readonly bindings = new Map<string, 'read' | 'write'>();
   private readonly counters: Step[] = [];
@@ -282,7 +284,7 @@ class SourceConverter {
       'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers',
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
-      'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'actionBenefits', 'usesOverrides',
+      'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'hopeReward', 'actionBenefits', 'usesOverrides',
       'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice', 'channelBenefit', 'entity',
       'mitigation', 'conditionalMitigation', 'companion', 'companionTraining', 'helpAllyDie', 'helpAllyEvasion', 'helpAllyExperience']);
     const result: Automation = { rules: [] };
@@ -369,6 +371,7 @@ class SourceConverter {
           label: text(definition.label, `${at}/label`), initial: nonnegative(initial), pool: id };
         if (definition.max !== undefined) {
           step.max = nonnegative(this.amount(definition.max, `${at}/max`));
+          this.resourceMaxes.set(id, step.max);
           // v1 initializes through syncResources, which clamps to the declared cap.
           if (typeof step.initial === 'number' && typeof step.max === 'number') step.initial = Math.min(step.initial, step.max);
           else step.initial = formula(`min(${expression(step.initial)}, ${expression(step.max)})`);
@@ -543,6 +546,7 @@ class SourceConverter {
     }
     if (input.unarmedWeapon !== undefined) result.rules.push(unarmedWeapon(input.unarmedWeapon, `${path}/unarmedWeapon`));
     if (input.criticalMelee !== undefined) result.rules.push(...criticalMelee(input.criticalMelee, `${path}/criticalMelee`));
+    if (input.hopeReward !== undefined) result.rules.push(this.hopeReward(input.hopeReward, `${path}/hopeReward`));
     this.attackRoll = ['actions', 'conditionalActions'].some(key => Array.isArray(input[key]) && (input[key] as unknown[]).some(action =>
       isObject(action) && isObject(action.actionRoll) && action.actionRoll.attack === true));
     // v1 gives an attack action roll the feature weapon of the source's first damage action (view.ts actionButton), whose damage the
@@ -1311,6 +1315,58 @@ class SourceConverter {
     if (option && target.length <= 505 && (option[1] === undefined || option[1] === option[2]))
       return `source:${target}`;
     return reject(path, 'v1-reference', 'Source-tag roll selectors require an explicit identity mapping; only standard roll/trait targets convert automatically');
+  }
+
+  /**
+   * v1 `hopeReward` (task I8): on a successful roll with Hope the roller may take a reward instead of the Hope claim, from a second
+   * button on the roll card ("Gain a Slayer Die instead of Hope", "Gain 1 Favor instead of Hope", "Remove 1 Fear instead") that
+   * marks the roll's one claim used. It becomes an optional after-roll rule whose first step is `rollReward {instead: true}` (the
+   * host closes the claim in the run's transaction) and whose other steps are the reward. v1 offers it on a roll that is not
+   * critical, with its `roll` tag, and (Favor, Fear) only when the roll's known difficulty is met; the Slayer pool and the GM's Fear
+   * refuse a reward there is no room or Fear for. v1 reads only the `slayer-dice` pool and the `favor` pool, so those are the pools
+   * that convert; a reward with other fields has no v1 behaviour to keep and rejects.
+   */
+  private hopeReward(value: unknown, path: string): Rule {
+    const input = object(value, path, ['removeFear', 'favor', 'resource', 'amount', 'roll']);
+    const kinds = ['removeFear', 'favor', 'resource'].filter(key => input[key] !== undefined);
+    if (kinds.length !== 1) reject(path, 'v1-ambiguous', 'A hopeReward grants exactly one of removeFear, favor or resource');
+    const on = this.rollTarget(input.roll, `${path}/roll`);
+    const whole = (key: string, field: unknown): number => {
+      const n = numeric(field, `${path}/${key}`);
+      if (!Number.isInteger(n) || n < 1 || n > 100) reject(`${path}/${key}`, 'v1-bounds', `${key} must be a whole number from 1 to 100`);
+      return n;
+    };
+    const successful = '!event.roll.critical && (!event.roll.successKnown || event.roll.success)';
+    const trigger: Extract<Trigger, { type: 'roll' }> = { type: 'roll', phase: 'after', on, activation: 'optional', audience: 'self',
+      scope: 'any', section: 'result' };
+    const claim: Step = { type: 'rollReward', instead: true };
+    if (input.removeFear !== undefined) {
+      const amount = whole('removeFear', input.removeFear);
+      const label = `Remove ${amount} Fear instead`;
+      return { id: 'hope-reward-fear', trigger, condition: formula(successful), label, texts: { chatButton: label, reportTitle: '{source}' },
+        steps: [{ type: 'require', when: formula(`gm.fear >= ${amount}`), unavailable: 'There is not enough GM Fear to remove.' }, claim,
+          { type: 'changeFear', operation: 'clear', amount },
+          { type: 'report', text: 'Instead of gaining Hope from this roll.' }] };
+    }
+    if (input.favor !== undefined) {
+      const amount = whole('favor', input.favor);
+      const label = `Gain ${amount} Favor instead of Hope`;
+      return { id: 'hope-reward-favor', trigger, condition: formula(successful), label, texts: { chatButton: label, reportTitle: 'Favor' },
+        steps: [claim, { type: 'change', resource: this.resource('favor', `${path}/favor`, true), operation: 'gain', amount },
+          { type: 'report', text: 'Instead of gaining Hope from the successful action roll.' }] };
+    }
+    const id = text(input.resource, `${path}/resource`);
+    if (id !== 'slayer-dice') reject(`${path}/resource`, 'v1-unsupported', 'v1 offers only the slayer-dice pool as a roll reward');
+    const amount = whole('amount', input.amount);
+    const pool = this.resource(id, `${path}/resource`, true);
+    const max = this.resourceMaxes.get(id);
+    const label = 'Gain a Slayer Die instead of Hope';
+    return { id: 'hope-reward-pool', trigger, condition: formula('!event.roll.critical'), label,
+      texts: { chatButton: label, reportTitle: 'Slayer' },
+      steps: [...max === undefined ? [] : [{ type: 'require', when: formula(`resources[${JSON.stringify(id)}] < ${expression(max)}`),
+        unavailable: 'The Slayer Dice pool is full.' } satisfies Step],
+        claim, { type: 'change', resource: pool, operation: 'gain', amount },
+        { type: 'report', text: 'Instead of gaining Hope from this roll.' }] };
   }
 
   private modifier(value: unknown, path: string, id: string): Rule {

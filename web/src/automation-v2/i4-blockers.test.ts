@@ -59,7 +59,8 @@ describe('I4 blockers', () => {
 
   it.each([
     // [file, entry, the first unconverted field, its inventory owner]
-    ['classes.json', 'warrior-call-of-the-slayer-foundation', 'hopeReward', 'I'],
+    // I8 converted hopeReward; the pool's session reset (ResourceDef.session, L2) still holds the foundation.
+    ['classes.json', 'warrior-call-of-the-slayer-foundation', 'session', 'L2'],
     ['classes.json', 'warrior-call-of-the-slayer-mastery', 'partyDowntime', 'K'],
     ['classes.json', 'druid', 'evolution', 'J'],
   ] as const)('%s %s stays v1 for %s (owner %s), not for an I4 field', (file, id, field, owner) => {

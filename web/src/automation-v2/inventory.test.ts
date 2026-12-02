@@ -246,11 +246,11 @@ describe('v1 inventory vocabulary', () => {
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'Q').map(([key]) => key).sort())
       .toEqual(['EffectDef.manualChanges', 'EffectDef.sourceActorId', 'EffectDef.sourceKey']);
     expect(everyMapping.filter(([, mapping]) => mapping.owner === 'Q').map(([key]) => key)).toEqual([]);
-    // Tasks I3 (Druid and effect groups), I4b (dice selection, dice of a pool and damage rerolls), I5 (special card actions and
+    // Tasks I3 (Druid and effect groups), I4b (dice selection, dice of a pool and damage rerolls), I8 (hopeReward), I5 (special card actions and
     // Vitality) and I7 (effect tags, weapon expressions).
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'I').map(([key]) => key).sort())
       .toEqual(['ActionDef.aura', 'ActionDef.channel', 'ActionDef.menacingReach', 'ActionDef.specialAction', 'Automation.channelBenefit',
-        'Automation.elementChoice', 'EffectDef.group', 'EffectDef.vitality', 'EffectDef.vitalityTotalChanges',
+        'Automation.elementChoice', 'Automation.hopeReward', 'EffectDef.group', 'EffectDef.vitality', 'EffectDef.vitalityTotalChanges',
         'RollOption.diceResource', 'RollOption.rerollBelow', 'RollOption.rerollBelowProficiency', 'RollTrigger.damageDice',
         'RollTrigger.damageDiceBelow', 'RollTrigger.rerollAnyDie', 'RollTrigger.rerollResourceDice']);
     // Task H1 (multi-target dice) rows.
