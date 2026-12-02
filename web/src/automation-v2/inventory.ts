@@ -169,16 +169,16 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'EffectDef.actions': kid(p(true, 'effect.automation + trigger:action', 'A2'), 'ActionDef', 'array'),
 
   // ---- ChatBenefit ----------------------------------------------------------------------------------------------
-  'ChatBenefit.texts': p(false, 'rule.texts', 'G3'),
-  'ChatBenefit.cost': p(false, 'step:spend', 'G3'),
-  'ChatBenefit.sourceOnly': p(false, 'rule.condition + expr:source', 'G3', 'Restricts the claim to the source actor.'),
-  'ChatBenefit.report': p(false, 'step:report', 'G3'),
-  'ChatBenefit.transferStress': p(false, 'step:selectTargets + step:change', 'G3', 'Host-validated exclusive paired-sheet Stress transaction.'),
-  'ChatBenefit.id': p(false, 'rule.id', 'G3'),
-  'ChatBenefit.label': p(false, 'rule.label', 'G3'),
-  'ChatBenefit.steps': kid(p(false, 'rule.steps', 'G3'), 'Step', 'array'),
-  'ChatBenefit.featureAction': p(false, 'rule.id + expr:source', 'G3', 'Source tag featureAction:<key>:<id>; becomes the originating rule reference.'),
-  'ChatBenefit.exclusiveClaim': p(false, 'step:selectTargets + step:change', 'G3', 'Only one claimant per invitation; host validates the claim.'),
+  'ChatBenefit.texts': g3(p(true, 'rule.texts', 'G3', 'The claim rule\'s texts: chatButton words the claim button, reportTitle the claim report.')),
+  'ChatBenefit.cost': g3(p(true, 'trigger:claim + step:spend', 'G3', 'The claimant pays it from their core tracks before the steps. A paid claim whose benefit first clears a fixed amount of HP clears it before paying and requires that something was cleared, with v1\'s message (v1 refuses it before paying when no HP can be recovered); other paid HP claims reject.')),
+  'ChatBenefit.sourceOnly': g3(p(true, 'trigger:claim', 'G3', 'trigger.sourceOnly: only the character whose rule posted the report may claim it (the host checks it, as v1).')),
+  'ChatBenefit.report': g3(p(true, 'step:report', 'G3', 'Its text is a report step after the benefit\'s steps.')),
+  'ChatBenefit.transferStress': p(false, 'step:selectTargets + step:change', 'G3', 'Host-validated exclusive paired-sheet Stress transaction. Blocked on G3c (cross-actor transfers): a claim rule changes only the claimant (G3b2), and the transfer also marks the source character\'s Stress and gains its Hope.'),
+  'ChatBenefit.id': g3(p(true, 'rule.id', 'G3', 'The claim rule ID <inviting rule>-claim-<id> (actionBenefits: claim-<source tag>-<id>), which is also the chat option ID.')),
+  'ChatBenefit.label': g3(p(true, 'rule.label', 'G3', 'The claim button and report title.')),
+  'ChatBenefit.steps': kid(g3(p(true, 'trigger:claim + rule.steps', 'G3', 'Run by the claimant\'s sheet for the claimant (host effect stacking: replaceSource unless unique). An effect the source\'s own rules also apply rejects (v1 keeps the two apart).')), 'Step', 'array'),
+  'ChatBenefit.featureAction': p(false, 'rule.id + expr:source', 'G3', 'Source tag featureAction:<key>:<id>; becomes the originating rule reference. Its only catalog user (Cannonball) opens the action of an effect-granted feature (EffectDef.features, I) inside a druid Beastform (J1), so G3b2 left it unconverted.'),
+  'ChatBenefit.exclusiveClaim': g3(p(true, 'trigger:claim', 'G3', 'trigger.exclusive: the first claim of the report closes the others; the host checks it with the claims (G3b2).')),
 
   // ---- Step -----------------------------------------------------------------------------------------------------
   'Step.itemId': c(false, 'core:rest-lifecycle', 'L2', 'Host adds an approved consumable to the inventory (rest-chat craft); no catalog uses it.'),
@@ -271,8 +271,8 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.requiresEffect': d2(p(true, 'rule.condition + expr:hasEffect', 'A2', `Sheet action: disabled with "Required effect is not active". Roll option and trigger: v1 filters the row out, so it stays a condition. Where v1 only checks this in actionBlocker the row is shown disabled with its message, so the converter emits a leading \`require\` step (in actionBlocker order, before uses and costs); where v1 filters the row out it stays a rule condition and the row is hidden. Delivered by D2-a.`)),
   'ActionDef.damage': d2(p(true, 'step:requestDamage', 'D', 'A sheet action opens the damage dialog of a feature weapon built from {dice, fixed, extraDice, type, count: "spellcast"} (literal dice only), titled and sourced like the action, with the cost and blocker of the action enforced inside it. The dialog rolls and posts the damage, so nothing is revealed before the send; the action is charged after the send and v1 logs no report. Only sheet actions convert: v1 opens the damage of a trigger, option or effect action from the chat card, and reads the damage of a source with an attack action roll as the weapon of that attack.')),
   'ActionDef.target': p(false, 'step:selectTargets', 'G3', 'actor, anyActor, party or allActors targeting. Blocked (G3e): the browser has no snapshots of other characters, so `selectTargets` offers nobody (SCHEMA "Remaining gaps"); v1 resolves the targets on the host, and party/allActors apply to everyone without a prompt, which `selectTargets` cannot (it always asks). Proposed extension: host-resolved target sets for an action (a `targets` source of party, allActors or a chosen ally id list that needs no browser snapshot) plus a `selectTargets` mode that offers identities only; K\'s host-linked actor data covers the snapshot half.'),
-  'ActionDef.chatBenefits': kid(p(false, 'trigger:action + step:selectTargets', 'G3', 'Chat-claimed benefits.'), 'ChatBenefit', 'array'),
-  'ActionDef.allowSourceOwner': p(false, 'step:selectTargets', 'G3', 'Reassigned from G2 by G2e: it only parameterizes who may claim chatBenefits (G3b, chat benefits).'),
+  'ActionDef.chatBenefits': kid(g3(p(true, 'rule.invite + trigger:claim', 'G3', 'Delivered by G3b2: each benefit becomes a claim rule of the source that the action\'s or roll trigger\'s rule invites (rule.invite). The host attaches v1\'s actionBenefits to the run\'s report, and another character\'s claim is a batch the host checks (eligibility, one claim per player, exclusive and maxClaims) and records in the same transaction, authorized against the claim rules stored with the report. An action roll\'s benefits are offered on the run\'s report that follows the roll (v1: on the roll card). Not on a rule without a report.')), 'ChatBenefit', 'array'),
+  'ActionDef.allowSourceOwner': g3(p(true, 'rule.invite', 'G3', 'Delivered by G3b2: invite.allowSourceOwner (read only beside chatBenefits, as v1).')),
   'ActionDef.transferHope': p(false, 'step:selectTargets + step:requestAmount + step:change', 'G3', 'Ask for an ally and a positive amount.'),
   'ActionDef.distributeHope': p(false, 'step:selectTargets + step:requestAmount + step:change', 'G3', 'Host-validated allocation of 1 to N Hope among PCs.'),
   'ActionDef.check': p(true, 'step:roll + step:branch + step:change', 'F', 'Delivered by F3: a host-rolled single die, then the steps (success), a gain, or a marked track (unless). Effect-applying steps, and a roll option\x27s check (v1 never reads it), are documented below.'),
@@ -440,7 +440,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'Automation.grantsFeatures': h(false, PARTY, 'K'),
   'Automation.groupGrantedFeatures': h(false, PARTY, 'K'),
   'Automation.usesOverrides': p(false, 'resource.max + expr:state', 'G3', 'Cross-source use maxima modify host-persisted source state and must commit atomically; G owns it. G3g blocker: v1 raises another source\x27s use maximum (browser usesMax, host effectiveFeatureUses); no primitive lets one source contribute to another source\x27s counter maximum, and a converted base source cannot know its overriders without breaking mixed v1/v2 sheets.'),
-  'Automation.actionBenefits': kid(p(false, 'trigger:action + step:selectTargets', 'G3', 'Map from action key to chat benefits (map keys are walked as *).'), 'ChatBenefit', 'map'),
+  'Automation.actionBenefits': kid(g3(p(true, 'trigger:claim', 'G3', 'Map from action key to chat benefits (map keys are walked as *). Delivered by G3b2: each benefit becomes a claim rule with trigger.invitedBy set to the key (a source tag such as feat:Rally); the host offers it on the reports of that source of the same character, read from the character\'s class features as v1 does. Only on class features.')), 'ChatBenefit', 'map'),
   'Automation.deathMove': p(false, 'step:deathMove', 'L2', 'Death-state resolution stays code-owned (core:death-resolution).'),
   'Automation.restReroll': p(false, 'trigger:event + event:rest.move + step:rollOutcome', 'L2', 'Reroll a downtime die and keep the higher result.'),
   'Automation.rest': kid(kid(p(false, 'step:restConfig + trigger:event + event:rest.started + event:rest.move + event:rest.completed', 'L2', REST_PASSIVE_NOTE), 'RestBenefit', 'array', 'passives'), 'RestMoveModifier', 'array', 'modifiers'),
@@ -692,6 +692,11 @@ export const OVERRIDES: Readonly<Record<string, FieldMapping>> = (() => {
       ? d2({ ...INVENTORY['ActionDef.sendRoll'], converts: true, owner: 'A2', note: INHERITED_ACTION_NOTES[type].sendRoll })
       : g2({ ...withoutAttribution(INVENTORY['ActionDef.sendRoll']), converts: true, owner: 'A2', note: INHERITED_ACTION_NOTES[type].sendRoll });
   }
+  // Task G3b2: v1 offers chat benefits only from the report of an action its host runs or a roll trigger; it never reads them on a
+  // roll option, and the converter rejects them there. No maintained catalog writes them on an option.
+  for (const key of ['chatBenefits', 'allowSourceOwner'])
+    result[`RollOption.${key}`] = { ...withoutAttribution(INVENTORY[`ActionDef.${key}`]), converts: false, owner: 'G3',
+      note: 'v1 offers chat benefits only from an action report or a roll trigger and never reads them on a roll option; the converter rejects them there (no maintained catalog uses them).' };
   for (const [key, mapping] of Object.entries(INVENTORY))
     if (key.startsWith('ActionDef.') && mapping.converts)
       result[`RestBenefit.${key.slice('ActionDef.'.length)}`] = { ...withoutAttribution(mapping), converts: false, owner: 'L2', note: NOT_CONVERTED_REST };

@@ -200,6 +200,15 @@ export interface Actor {
   disabled?: boolean;
 }
 
+/**
+ * A benefit a chat report offers: v1's `ChatBenefit`, or (task G3b2) a v2 claim rule, which names its source instance key and
+ * rule (its `steps` are empty) and which the claimant's sheet runs with `ActionBenefitSource` of the report.
+ */
+export type ActionBenefitOption = import('./daggerheart/engine').ChatBenefit & { source?: string; rule?: string };
+
+/** The source of v2 claim rules a chat report offers (task G3b2): its name, kind, category and the offered claim rules. */
+export interface ActionBenefitSource { name: string; kind: string; category: string; automation: { rules: unknown[] } }
+
 export interface ChatMessage {
   helpAlly?: { helper: string; ally: string; die: number; feature?: string; spellcastOnly?: boolean; hopeSpent: number; evasion?: number };
   incomingDamage?: boolean;
@@ -216,7 +225,9 @@ export interface ChatMessage {
   sharedCard?: import('./shared-cards').SharedCard;
   actorId?: string;
   restDice?: import('./daggerheart/rest').RestDie[];
-  actionBenefits?: { options: import('./daggerheart/engine').ChatBenefit[]; actorIds: string[]; claimedBy: string[]; sessionId: string; allowSourceOwner?: boolean; stressCapacity?: number; maxClaims?: number; excludeSourceActor?: boolean };
+  actionBenefits?: { options: ActionBenefitOption[]; actorIds: string[]; claimedBy: string[]; sessionId: string; allowSourceOwner?: boolean; stressCapacity?: number; maxClaims?: number; excludeSourceActor?: boolean;
+    /** Task G3b2: the v2 claim rules the v2 options name, by source instance key (the inviting character's source). */
+    sources?: Record<string, ActionBenefitSource> };
   actionDamage?: { label: string; damage: NonNullable<import('./daggerheart/engine').ActionDef['damage']> };
   /** `source` and `rule` (task G2e): a v2 follow-up, the source instance key and chat action rule its button runs. */
   actionFollowUp?: { name: string; id: string; label: string; source?: string; rule?: string };

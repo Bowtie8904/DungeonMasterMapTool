@@ -11,7 +11,7 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, die
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
 import { CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type NumberValue, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
-import { eventScope, MAX_EXPANDED_STEPS, MAX_WORKFLOW_DEPTH } from './validate';
+import { CLAIM_STEPS, eventScope, MAX_EXPANDED_STEPS, MAX_WORKFLOW_DEPTH } from './validate';
 
 /** Largest die count and die size a runtime roll accepts. */
 export const MAX_DICE = 1000;
@@ -390,6 +390,14 @@ const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDi
 function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boolean): string | undefined {
   if (step.type === 'consumeItem' && !inventory) return 'consumeItem requires an inventory source, not a feature or effect';
   if (!trigger) return undefined;
+  // Task G3b2: the claimant runs a claim rule of another character's source; it changes only the claimant's tracks and effects.
+  if (trigger.type === 'claim') {
+    if (!CLAIM_STEPS.has(step.type)) return `${step.type} cannot run in a claim rule`;
+    if ((step.type === 'spend' || step.type === 'change') && !(typeof step.resource === 'object' && 'track' in step.resource))
+      return 'A claim rule changes only the claimant\'s core tracks';
+    if ((step.type === 'change' || step.type === 'applyEffect' || step.type === 'removeEffect') && step.target !== undefined)
+      return 'A claim rule changes only the claimant';
+  }
   const passive = trigger.type === 'passive';
   if (PASSIVE_ONLY.has(step.type) && !passive) return `${step.type} requires a passive rule`;
   if (passive && !PASSIVE_STEPS.has(step.type)) return `${step.type} cannot run in a passive rule`;

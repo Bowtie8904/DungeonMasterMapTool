@@ -735,6 +735,69 @@ pending-effect attack damage converts to it (the first damage action of the firs
   cast is `requestAmount` + `requestRoll {record: {tokens: results.amount}}` + `spend` and the damage trigger a `requestChatRoll` of
   `event.roll.recorded.tokens` d10. Unleash Chaos is also held by `session` resources (L2).
 
+### Chat claims (G3b2)
+
+**Data.** A rule's `invite: {rules, allowSourceOwner?, maxClaims?, excludeSourceActor?}` names claim rules of the same source
+(`rules`: up to 20 IDs, may be empty) that other characters claim from the rule's chat report. Only an action or after-roll rule
+with a report may invite (validation code `context`; `reference` for an unknown rule or one that is not a claim). A claim rule has
+`trigger: {type: "claim", exclusive?, sourceOnly?, invitedBy?}` and a label. `exclusive`: the first claim of the report closes every
+other one (v1 `exclusiveClaim`); `sourceOnly`: only the character whose rule posted the report may claim it, and the report then
+offers it to that character (v1 `sourceOnly`); `invitedBy` (an exact source tag such as `feat:Rally`) offers the rule on the
+reports of that source of the same character (v1 `Automation.actionBenefits`). A claim rule runs for the claimant: it may use only
+`spend`, `change`, `applyEffect`, `removeEffect`, `report`, `roll`, `let`, `branch`, `forEach`, `call`, `require`,
+`requestAmount` and `choose`, its `spend`/`change` steps change core tracks only, and no step names a `target` (code `context`,
+checked again by the runtime). So a claim never writes the source's counters, state, pools or the posted roll.
+
+**Invitation.** The sheet adds `invite: {rule, source}` to the inviting run's report (`V2Report`, the batch's `reports[]`): the rule
+that invites and the run's source instance key. The host resolves it against that run through the source's v2 automation (P4) and
+rejects a report whose run rule declares no invitation (400). It attaches v1's `actionBenefits` wire shape to that report's chat
+message with v1's eligibility (`attachActionBenefits`): `options: [{id, label, texts?, exclusiveClaim?, sourceOnly?, steps: [],
+source, rule}]` (the option ID is the claim rule ID), `allowSourceOwner`, `maxClaims`, `excludeSourceActor`, `actorIds`,
+`claimedBy: []`, `sessionId`, plus `sources: {<source key>: {name, kind, category, automation: {rules}}}` with the offered claim
+rules, which the claimant's sheet runs. Instance keys are per sheet, so the host keys a report's source (and the options'
+`source`) as `claim:<inviting character ID>:<instance key>`: two characters' sources never share a key, an effect a claim applies
+carries that key as its `sourceKey` (so `replaceSource` stacking is per inviting character, as v1's claim stacking filters by the
+caster), and the claimed source never shadows a source of the claimant's own sheet. The invitation names its source as the sheet
+was before the batch, since a consumable's last use removes its row in the same batch (G3d). It then offers the claim rules other class features of the character invite by the
+inviting source's tag. v1's host path offers a v2 feature's `invitedBy` claim rules on v1 action reports too (`actionBenefits`,
+read through `SourceAutomation`), so a v2 Maestro works with a v1 Rally. A report with an invitation is committed even without
+operations (`needsCommit`, `commitBatch`).
+
+**Claim.** A v2 option's button runs `bus.v2Claim(message, option)` on the claimant's sheet (`v2Claim` in `v2-sheet.ts`): it
+validates the report's source automation, runs the claim rule with the claimant as actor (the foreign source is an inactive source
+of the run; its blocker disables the button like v1's `actionBlocker`), titles the report with the rule's label (or
+`texts.reportTitle`) and commits with `claim: {message: {id, ts}, benefit}`. The batch's `source` and `rule` are the option's, its
+one declared source is the inviting character's with `expected: null`, and it has no `runs` or `roll`. The host checks, in v1's
+order and with v1's messages (409): the report is from this session and offers benefits, the claimant is eligible, its player has
+not claimed one, `maxClaims`, `excludeSourceActor`, the option, `sourceOnly`, an exclusive claim; then that the option is a v2
+claim rule the batch runs, read (validated) from the claim rules the host stored with the report, whose kind and name the batch
+must declare. As v1 carries a benefit's steps in its report, the inviting character's current sheet is not read: a used-up
+consumable, or a card or item dropped since, still has its claims honoured. The claim's operations may change only the
+claimant's own tracks and effects (403 otherwise); an applied effect names the inviting character as `sourceActorId` and the
+source's key and name. A claim that leaves the claimant's sheet unchanged is refused as v1 refuses it ("No benefit available").
+`claimedBy` is written to the report in the same store transaction as the sheets and broadcast as a chat (or roll) update. v1's
+claim request refuses a v2 option.
+
+**Conversion.** Each v1 `ChatBenefit` becomes a claim rule `<inviting rule>-claim-<id>` (`claim-<source tag>-<id>` for
+`actionBenefits`): `cost` becomes `spend` steps of core tracks, `steps` convert with host effect stacking (`replaceSource` unless
+`unique`), `report.text` a final `report` step, `texts` the rule's texts. The action or roll trigger with `chatBenefits` gets
+`invite`, with `allowSourceOwner`, `chatBenefitLimit` (`maxClaims`) and `excludeSourceActor`. The benefits of an action roll invite
+from the run's report, which follows the roll (v1 shows them on the roll's own card). A paid claim whose benefit clears HP
+(Bloodbath) clears it first (`change ... as: claimedHp`) and then `require`s that something was cleared, with v1's message "There
+is no recoverable HP to clear. No Stress was marked.", before the spends, so v1's refusal before paying holds; it is rejected when
+the clear is not the benefit's first step, its amount is not a fixed number, or the cost is HP. Rejected: a rule without a report,
+custom resources, `actionBenefits` outside class features, and an effect that both a claim rule and another rule of the source
+apply (v1 keeps them apart: carried item D2-b). `transferStress` (G3c) and `featureAction` stay unconverted.
+
+**Differences from v1.** The claim's chat report and its lines follow the v2 runtime's wording; a claimed effect's `source` is the
+source's name, not the benefit's label, and its `sourceKey` is `claim:<caster>:<key>` (v1 stored ""); the host refuses a claim
+with 409 where v1 answered 400; an action roll's benefits are offered on the report that follows the roll, not on the roll's card. As v1, an inviting report without
+other lines says "Used <label>." The sheet and the host check the same limits; the host is authoritative.
+
+**Wire and compatibility.** Additive: `invite` is a new optional report field and `claim` a new optional batch field (an older host
+rejects both with its error), `sources`, `source` and `rule` are new optional fields of `actionBenefits` (an older client shows a
+v2 option's button, whose v1 claim the host refuses). `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
+
 ### Persisted automation state
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
@@ -1810,8 +1873,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **740/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **758/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

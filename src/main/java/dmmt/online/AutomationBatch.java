@@ -54,9 +54,26 @@ final class AutomationBatch {
         }
     }
     /** A client-supplied action report; {@code rollSource} is null or a validated {name, text, source} object. */
-    record Message(String title, List<String> lines, ObjectNode rollSource, ObjectNode followUp) {
-        Message(String title, List<String> lines, ObjectNode rollSource) { this(title, lines, rollSource, null); }
+    record Message(String title, List<String> lines, ObjectNode rollSource, ObjectNode followUp, Invite invite) {
+        Message(String title, List<String> lines, ObjectNode rollSource) { this(title, lines, rollSource, null, null); }
+        Message(String title, List<String> lines, ObjectNode rollSource, ObjectNode followUp) { this(title, lines, rollSource, followUp, null); }
     }
+
+    /**
+     * A report's invitation (task G3b2), resolved against the batch's runs: the inviting run's source key and name, its rule's
+     * {@code invite} and the claim rules it names (read through the source's v2 automation, P4). The caller attaches them to the
+     * report's chat message as v1's {@code actionBenefits}.
+     */
+    record Invite(String source, String name, String rule, JsonNode invite, List<JsonNode> claims) { }
+
+    /**
+     * A claim batch (task G3b2): the acting character claims a benefit of another character's chat report. {@code sourceActorId}
+     * is the inviting character; {@code rules}, {@code kind} and {@code name} are the claim rules the host stored with the report
+     * (validated v2 automation) and their source's kind and name, which the batch's workflow source must declare. The batch may
+     * change only the claimant's own tracks and effects; effects it applies come from the inviting character.
+     */
+    record Claim(String sourceActorId, dmmt.online.automation.SourceAutomation.V2 rules, String kind, String name) { }
+    private static final Set<String> CLAIM_OPERATIONS = Set.of("spend", "change", "applyEffect", "removeEffect", "report", "roll");
     static final int MAX_MESSAGES = 20;
     static final int MAX_MESSAGE_LINES = 100;
 
@@ -174,8 +191,17 @@ final class AutomationBatch {
     static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted,
                         Set<String> disabledActors, CatalogSpells catalogSpells,
                         java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> rulesOfSource) {
-        closed(request, Set.of("version", "actorId", "source", "rule", "sources", "operations", "label", "roll", "reports", "requestId", "runs"),
+        return apply(request, actorId, sheets, fear, posted, disabledActors, catalogSpells, rulesOfSource, null);
+    }
+
+    /** @param claim a claim batch's inviting character and source (task G3b2), or null for an ordinary batch */
+    static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted,
+                        Set<String> disabledActors, CatalogSpells catalogSpells,
+                        java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> rulesOfSource, Claim claim) {
+        closed(request, Set.of("version", "actorId", "source", "rule", "sources", "operations", "label", "roll", "reports", "requestId", "runs", "claim"),
                 Set.of("version", "actorId", "source", "rule", "sources", "operations"));
+        if (request.has("claim") != (claim != null))
+            reject(400, request.has("claim") ? "This host cannot resolve that claim." : "A claim needs its claimed benefit.", actorId);
         checkVersion(request, actorId);
         requestId(request, actorId);
         List<Message> messages = request.has("reports") ? messages(request.path("reports"), actorId) : null;
@@ -192,17 +218,22 @@ final class AutomationBatch {
         ObjectNode actingSheet = sheets.get(actorId);
         Map<String, ObjectNode> originals = new LinkedHashMap<>();
         sheets.forEach((id, sheet) -> originals.put(id, sheet.deepCopy()));
-        Map<String, SourceMeta> sourceMetadata = validateSources(request.path("sources"), actingSheet, sourceKey, actorId, catalogSpells);
+        Map<String, SourceMeta> sourceMetadata = claim == null
+                ? validateSources(request.path("sources"), actingSheet, sourceKey, actorId, catalogSpells)
+                : claimSources(request.path("sources"), claim, sourceKey, ruleId, actorId);
         JsonNode operations = request.path("operations");
         if (!operations.isArray()) reject(400, "Automation batch operations must be an array.", actorId);
         if (operations.size() > MAX_OPERATIONS)
             reject(413, "Automation batch contains more than " + MAX_OPERATIONS + " operations.", actorId);
+        if (claim != null) checkClaimOperations(request, operations, actorId);
         if (request.has("roll")) checkRollReference(request, posted, actorId);
         List<Run> runs = runs(request, operations.size(), sourceKey, ruleId, label, sourceMetadata, actorId);
         if (messages != null) {
             final PostedRoll roll = posted;
-            messages = resolveFollowUps(messages, runs, sourceKey, sourceName, sourceMetadata,
-                    roll != null ? key -> roll.rulesOf(key, sourceKey) : rulesOfSource, actorId);
+            java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> reader = claim != null ? key -> null
+                    : roll != null ? key -> roll.rulesOf(key, sourceKey) : rulesOfSource;
+            messages = resolveFollowUps(messages, runs, sourceKey, sourceName, sourceMetadata, reader, actorId);
+            messages = resolveInvites(messages, runs, sourceKey, sourceName, sourceMetadata, reader, actorId);
         }
         // G2b: every run of an after-roll rule claims the roll in chat, all in its one featureUses list, so two runs that share a
         // claim or claim group reject the batch; a batch whose runs include one must name the roll.
@@ -338,7 +369,8 @@ final class AutomationBatch {
                         closed(op, Set.of("type", "holder", "id", "source", "effect", "params"),
                                 Set.of("type", "holder", "id", "source", "effect", "params"));
                         String key = sourceKey(op, sourceMetadata, actorId);
-                        validateSourceOwner(sheets, key, sourceMetadata, actorId);
+                        // A claim's source is the inviting character's, checked against their sheet (claimSources).
+                        if (claim == null) validateSourceOwner(sheets, key, sourceMetadata, actorId);
                         String id = text(op.path("id"), "effect id", 1, 300);
                         JsonNode definition = op.path("effect");
                         validateEffect(definition, actorId);
@@ -354,7 +386,8 @@ final class AutomationBatch {
                         if (effectSource.isBlank())
                             reject(400, "An effect's source must be declared with a name.", actorId);
                         effect.put("source", effectSource);
-                        effect.put("sourceActorId", actorId);
+                        // A claimed benefit's effect comes from the inviting character, as v1's claim names its caster.
+                        effect.put("sourceActorId", claim == null ? actorId : claim.sourceActorId());
                         effect.put("sourceKey", key);
                         if (!op.path("params").isObject() || op.path("params").size() > 1000)
                             reject(400, "Effect parameters must be an object with at most 1000 entries.", actorId);
@@ -453,7 +486,7 @@ final class AutomationBatch {
         List<Message> out = new ArrayList<>();
         for (JsonNode report : value) {
             ObjectNode node = object(report, "report");
-            closed(node, Set.of("title", "lines", "rollSource", "followUp"), Set.of("title", "lines"));
+            closed(node, Set.of("title", "lines", "rollSource", "followUp", "invite"), Set.of("title", "lines"));
             String title = text(node.path("title"), "report title", 1, 240);
             if (title.isBlank()) reject(400, "Report title cannot be blank.", actorId);
             JsonNode lines = node.path("lines");
@@ -479,7 +512,15 @@ final class AutomationBatch {
                 followUp = MAPPER.createObjectNode().put("rule", localId(requested.path("rule"), "follow-up rule", actorId))
                         .put("source", text(requested.path("source"), "follow-up source", 1, 300));
             }
-            out.add(new Message(title, List.copyOf(content), rollSource, followUp));
+            Invite invite = null;
+            if (node.has("invite")) {
+                // Task G3b2: {rule, source}, resolved against the batch's runs and their sources' v2 rules by resolveInvites.
+                ObjectNode requested = object(node.path("invite"), "report invitation");
+                closed(requested, Set.of("rule", "source"), Set.of("rule", "source"));
+                invite = new Invite(text(requested.path("source"), "invitation source", 1, 300), null,
+                        localId(requested.path("rule"), "invitation rule", actorId), null, null);
+            }
+            out.add(new Message(title, List.copyOf(content), rollSource, followUp, invite));
         }
         return List.copyOf(out);
     }
@@ -521,9 +562,98 @@ final class AutomationBatch {
                 break;
             }
             if (resolved == null) reject(400, "The report's follow-up is not a chat action of a rule this batch ran.", actorId);
-            out.add(new Message(message.title(), message.lines(), message.rollSource(), resolved));
+            out.add(new Message(message.title(), message.lines(), message.rollSource(), resolved, message.invite()));
         }
         return List.copyOf(out);
+    }
+
+    /**
+     * A report's invitation (task G3b2): {@code {rule, source}} names the run that produced the report; that run's rule (read through
+     * its source's v2 automation, P4) must declare {@code invite}, whose claim rules of the same source are resolved here.
+     */
+    private static List<Message> resolveInvites(List<Message> messages, List<Run> runs, String workflowSource, String workflowName,
+                                                Map<String, SourceMeta> metadata,
+                                                java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> rulesOf,
+                                                String actorId) {
+        if (messages.stream().noneMatch(message -> message.invite() != null)) return messages;
+        List<Message> out = new ArrayList<>();
+        for (Message message : messages) {
+            if (message.invite() == null) { out.add(message); continue; }
+            String source = message.invite().source();
+            String id = message.invite().rule();
+            Invite resolved = null;
+            for (Run run : runs) {
+                if (!run.source().equals(source) || !run.rule().equals(id)) continue;
+                dmmt.online.automation.SourceAutomation.V2 rules = rulesOf == null ? null : rulesOf.apply(run.source());
+                if (rules == null) continue;
+                JsonNode declaring = null;
+                Map<String, JsonNode> byId = new LinkedHashMap<>();
+                for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules()) {
+                    byId.put(rule.id(), rule.node());
+                    if (rule.id().equals(id)) declaring = rule.node();
+                }
+                if (declaring == null || !declaring.path("invite").isObject()) continue;
+                List<JsonNode> claims = new ArrayList<>();
+                for (JsonNode claim : declaring.path("invite").path("rules")) {
+                    JsonNode target = byId.get(claim.asText());
+                    if (target == null || !"claim".equals(target.path("trigger").path("type").asText())) {
+                        claims = null;
+                        break;
+                    }
+                    claims.add(target);
+                }
+                if (claims == null) continue;
+                String name = run.source().equals(workflowSource) ? workflowName : metadata.get(run.source()).name();
+                resolved = new Invite(run.source(), name, id, declaring.path("invite"), List.copyOf(claims));
+                break;
+            }
+            if (resolved == null) reject(400, "The report's invitation is not a rule this batch ran.", actorId);
+            out.add(new Message(message.title(), message.lines(), message.rollSource(), message.followUp(), resolved));
+        }
+        return List.copyOf(out);
+    }
+
+    /**
+     * The source declaration of a claim batch (task G3b2): exactly the workflow source, the inviting character's source as the
+     * report stored it (kind and name). The claimant holds no state of it, so its expected record is null and nothing of it is
+     * written.
+     */
+    private static Map<String, SourceMeta> claimSources(JsonNode sources, Claim claim, String workflowSource, String ruleId, String actorId) {
+        if (!sources.isObject() || sources.size() != 1 || !sources.has(workflowSource))
+            reject(400, "A claim declares only the source of the claimed benefit.", actorId);
+        ObjectNode declaration = object(sources.path(workflowSource), "source declaration");
+        closed(declaration, Set.of("expected", "kind", "name"), Set.of("expected", "kind", "name"));
+        String kind = oneOf(declaration.path("kind"), "source kind", SOURCE_KINDS, actorId);
+        String name = text(declaration.path("name"), "source name", 1, 1024);
+        if (!declaration.path("expected").isNull()) reject(400, "A claim does not change the state of the claimed benefit's source.", actorId);
+        if (!kind.equals(claim.kind()) || !name.equals(claim.name()))
+            reject(400, "The declared source does not match the claimed benefit's source.", actorId);
+        boolean found = false;
+        for (dmmt.online.automation.SourceAutomation.Rule rule : claim.rules().rules())
+            if (rule.id().equals(ruleId) && "claim".equals(rule.triggerType())) found = true;
+        if (!found) reject(403, "That benefit is not a claim of its source.", actorId);
+        Map<String, SourceMeta> metadata = new LinkedHashMap<>();
+        metadata.put(workflowSource, new SourceMeta(kind, name));
+        return metadata;
+    }
+
+    /**
+     * A claim batch (task G3b2) runs one claim rule for the claimant: it changes only the claimant's own core tracks and effects
+     * (the operations a claim rule's steps produce), names no roll in chat and has no other runs.
+     */
+    private static void checkClaimOperations(JsonNode request, JsonNode operations, String actorId) {
+        if (request.has("roll") || request.has("runs")) reject(400, "A claim runs only the claimed benefit.", actorId);
+        for (JsonNode op : operations) {
+            String type = op.path("type").asText("");
+            if (!CLAIM_OPERATIONS.contains(type)) reject(400, "A claim cannot run \"" + type + "\".", actorId);
+            if (type.equals("spend") || type.equals("change")) {
+                JsonNode ref = op.path("resource").path("resource");
+                if (!ref.has("track") || !actorId.equals(ref.path("actor").asText()))
+                    reject(403, "A claim changes only the claimant's own tracks.", actorId);
+            }
+            if ((type.equals("applyEffect") || type.equals("removeEffect")) && !actorId.equals(op.path("holder").asText()))
+                reject(403, "A claim changes only the claimant's own effects.", actorId);
+        }
     }
 
     private static Map<String, SourceMeta> validateSources(JsonNode sources, ObjectNode acting, String workflowSource, String actorId,
@@ -639,6 +769,13 @@ final class AutomationBatch {
             if (owner != null && !name.equals(owner.path("name").asText()))
                 reject(400, "The declared source name does not match the character sheet.", actorId);
         }
+    }
+
+    /** The source kind a batch declares for the source {@code key} of {@code sheet} (as `sourceInstances` names it), or "". */
+    static String sourceKind(ObjectNode sheet, String key) {
+        return key.startsWith("effect:") ? (key.contains("/feature:") ? "effectFeature" : "effect")
+                : key.contains("/spell:") ? "spell" : key.endsWith("/borrowed") ? "borrowed"
+                : key.contains("/training:") ? "training" : key.contains("/feature:") ? "effectFeature" : rowKind(sheet, key.split("/", 2)[0]);
     }
 
     private static String rowKind(ObjectNode sheet, String id) {
