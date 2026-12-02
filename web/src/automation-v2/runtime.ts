@@ -458,7 +458,7 @@ class Execution {
       root: name => this.root(frame, name),
       actor,
       entity: ref => this.entity(ref),
-      queries: { ...this.ctx.queries, hasEffect: key => actor(this.ctx.actor).effects.some(effect => effect.key === key) },
+      queries: { ...this.ctx.queries, hasEffect: (key, includeProtected = true) => actor(this.ctx.actor).effects.some(effect => effect.key === key && (includeProtected || !effect.protected)) },
       track: (name: Track) => new ResourceHandle(this.ctx.actor, { track: name }),
       resource: id => {
         const binding = frame.declared?.bindings.get(id);

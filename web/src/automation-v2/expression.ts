@@ -299,7 +299,12 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         if (!['primary', 'secondary'].includes(slot)) return error(`weaponDie requires "primary" or "secondary", not "${slot}"`);
         return 'number';
       }
-      if (['hasFeature', 'hasSheetFeature', 'hasEffect', 'loadoutCount', 'cardCount'].includes(node.name)) {
+      if (node.name === 'hasEffect') {
+        arity(1, 2); check(node.args[0], 'string');
+        if (node.args.length > 1) check(node.args[1], 'boolean');
+        return 'boolean';
+      }
+      if (['hasFeature', 'hasSheetFeature', 'loadoutCount', 'cardCount'].includes(node.name)) {
         arity(1); check(node.args[0], 'string');
         return node.name.startsWith('has') ? 'boolean' : 'number';
       }

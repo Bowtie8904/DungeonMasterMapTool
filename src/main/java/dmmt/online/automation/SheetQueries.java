@@ -22,7 +22,8 @@ public interface SheetQueries {
     /** A feature of the sheet's own {@code features} list only: no heritage, companion training or effect-granted feature. */
     boolean hasSheetFeature(String name);
 
-    boolean hasEffect(String key);
+    /** {@code includeProtected == false} ignores DM-managed effects. */
+    boolean hasEffect(String key, boolean includeProtected);
 
     boolean hasCard(String id);
 
@@ -68,8 +69,9 @@ public interface SheetQueries {
             }
 
             @Override
-            public boolean hasEffect(String key) {
+            public boolean hasEffect(String key, boolean includeProtected) {
                 for (JsonNode effect : sheet.path("effects")) {
+                    if (!includeProtected && effect.path("dmManaged").asBoolean(false)) continue;
                     JsonNode own = effect.get("key");
                     JsonNode effectKey = own != null && own.isTextual() && !own.textValue().isEmpty() ? own : effect.get("name");
                     if (effectKey != null && effectKey.isTextual() && effectKey.textValue().equals(key)) return true;

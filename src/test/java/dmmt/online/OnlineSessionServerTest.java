@@ -6606,6 +6606,52 @@ class OnlineSessionServerTest {
         }
     }
 
+    /**
+     * G3e: v1's host gives the GM 1 Fear (capped at the campaign maximum) or removes 1, and refuses a removal while there is
+     * none ("There is no GM Fear to remove."). The converted v2 steps (`changeFear`, see AutomationBatchEffectToggleAndFearTest and
+     * g3e-parity.test.ts) reproduce these results, including the refusal (a `require`) and the cap.
+     */
+    @Test
+    void v1RollTriggersGiveAndRemoveFearAsTheConvertedFearStepsDo() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("fear-caster").name("Alice").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "fear-caster", """
+                {"featureRevision":0,"usage":{},"hope":{"on":0,"slots":5},"stress":{"on":0,"slots":6},"hp":{"on":0,"slots":6},
+                "effects":[],"features":[{"name":"Fear Source","automation":{"rollTriggers":[
+                {"id":"give","label":"Give","on":"action","giveFear":1},
+                {"id":"take","label":"Take","on":"action","removeFear":1}]}}]}
+                """);
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            java.util.function.BiFunction<String, JsonNode, HttpResponse<String>> trigger = (id, roll) -> {
+                try {
+                    ObjectNode body = MAPPER.createObjectNode().put("actorId", "fear-caster").put("key", "feat:Fear Source").put("actionId", id);
+                    body.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+                    return featureHttp(cookie, body);
+                } catch (Exception e) { throw new IllegalStateException(e); }
+            };
+            java.util.function.Supplier<JsonNode> postRoll = () -> {
+                ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12\",\"source\":\"action\",\"actorId\":\"fear-caster\","
+                        + "\"label\":\"Act\"}", true).join();
+                try { return inbox.next("roll"); }
+                catch (Exception e) { throw new IllegalStateException(e); }
+            };
+            campaign.setFear(0);
+            HttpResponse<String> refused = trigger.apply("take", postRoll.get());
+            assertEquals(400, refused.statusCode());
+            assertTrue(refused.body().contains("There is no GM Fear to remove."), refused.body());
+            assertEquals(0, campaign.getFear());
+            assertEquals(200, trigger.apply("give", postRoll.get()).statusCode());
+            assertEquals(1, campaign.getFear());
+            assertEquals(200, trigger.apply("take", postRoll.get()).statusCode());
+            assertEquals(0, campaign.getFear());
+            campaign.setFear(Campaign.MAX_FEAR);
+            assertEquals(200, trigger.apply("give", postRoll.get()).statusCode());
+            assertEquals(Campaign.MAX_FEAR, campaign.getFear());
+        } finally { ws.abort(); }
+    }
+
     private HttpResponse<String> rewardHttp(String cookie, String actorId, JsonNode roll) throws Exception {
         ObjectNode body = MAPPER.createObjectNode().put("actorId", actorId);
         body.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
