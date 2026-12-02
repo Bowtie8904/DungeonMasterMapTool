@@ -29,11 +29,13 @@ final class AutomationValidator {
     static final int MAX_WORKFLOW_DEPTH = 32;
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final List<String> DECLARATIONS = List.of("resource", "bindPool", "counter", "state");
+    /** Host-read marker steps (task G3f). */
+    private static final List<String> HOST_MARKERS = List.of("tokenLight", "tokenMovement");
     private static final Set<String> UNSPENDABLE_TRACKS = Set.of("scars", "permanentHp");
     /** Tracks that hold an amount rather than marks (Hope and gold): gained, cleared or set, never marked. */
     private static final Set<String> CURRENT_TRACKS = Set.of("hope", "gold");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
-            "damageRules", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove");
+            "damageRules", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement");
     private static final Set<String> PASSIVE_STEPS = union(PASSIVE_ONLY, Set.of("grant", "let", "branch", "forEach", "call"));
     private static final Set<String> BEFORE_ROLL_DICE = Set.of("advantage", "disadvantage", "ignoreDisadvantage",
             "advantageDie", "disadvantageDie", "replaceDie");
@@ -304,6 +306,9 @@ final class AutomationValidator {
             for (int j = 0; j < steps.size(); j++) {
                 JsonNode step = steps.get(j);
                 String kind = type(step);
+                if (HOST_MARKERS.contains(kind) && present(rule, "condition"))
+                    throw reject((singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j, "context",
+                            "Token light and movement markers require an unconditional passive rule");
                 if (!DECLARATIONS.contains(kind)) continue;
                 String declarationPath = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
                 if (!"passive".equals(type(rule.get("trigger"))) || present(rule, "condition"))
@@ -1036,6 +1041,10 @@ final class AutomationValidator {
                         throw reject(at + "/max", "bounds", "Trait maximum must be at least the minimum");
                 }
                 case "reloading" -> dice(step.get("dice"), at + "/dice", context);
+                case "tokenLight", "tokenMovement" -> {
+                    if (!topLevel || !"passive".equals(type(context.trigger())))
+                        throw reject(at, "context", "Token light and movement markers must be directly in a passive rule");
+                }
                 case "attach" -> {
                     if (!Js.truthy(step.get("trait")) && !Js.truthy(step.get("feature")) && !Js.truthy(step.get("automation")))
                         throw reject(at, "value", "attach requires a trait, feature or automation");

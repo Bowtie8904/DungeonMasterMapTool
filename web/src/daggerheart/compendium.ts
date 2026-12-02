@@ -300,6 +300,8 @@ export function syncPairedEquipment(c: CharacterSheet, previous?: Pick<Character
     }
     for (const weapon of weapons(c)) {
       weapon.pairedItem = itemEntry.id;
+      // The v1 keys belong only in a v1 row: a v2 row keeps its own rules (a top-level key would invalidate it).
+      if (weapon.automation && Object.hasOwn(weapon.automation, "rules")) continue;
       if (weaponEntry.automation?.tokenLight && !weapon.automation?.tokenLight) {
         weapon.automation ??= {};
         weapon.automation.tokenLight = weaponEntry.automation.tokenLight;

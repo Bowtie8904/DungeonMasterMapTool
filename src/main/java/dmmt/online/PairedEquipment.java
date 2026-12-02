@@ -49,6 +49,8 @@ final class PairedEquipment {
                 for (ObjectNode row : rows(sheet, field)) {
                     if (!matches(row, weapon, "weapons") || row.has("generated")) continue;
                     row.set("pairedItem", weapon.get("pairedItem"));
+                    // The v1 keys belong only in a v1 row: a v2 row keeps its own rules (a top-level key would invalidate it).
+                    if (!dmmt.online.automation.SourceAutomation.of(row.path("automation")).isV2())
                     for (String key : List.of("tokenLight", "tokenLightSettings"))
                         if (weapon.path("automation").has(key) && !row.path("automation").has(key))
                             row.withObject("/automation").set(key, weapon.path("automation").get(key).deepCopy());

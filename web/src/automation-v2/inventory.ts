@@ -154,7 +154,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'EffectDef.until': p(true, 'effect.duration', 'A2'),
   'EffectDef.text': p(true, 'effect.text', 'A2'),
   'EffectDef.modifiers': kid(p(true, 'effect.automation + step:modify', 'A2'), 'Modifier', 'array'),
-  'EffectDef.blocksMovement': c(false, 'core:token-movement', 'G3', 'Host prevents token movement while active.'),
+  'EffectDef.blocksMovement': g3(p(true, 'step:tokenMovement', 'G3', 'Host prevents player token movement while the effect lasts: a passive tokenMovement {blocked: true} step in the effect automation, read by MoveValidator from the stored instance.')),
   'EffectDef.unconsciousHp': c(false, DEATH, 'L2'),
   'EffectDef.spectralHp': c(false, DEATH, 'L2'),
   'EffectDef.phaseMovement': c(false, DEATH, 'L2', 'Spectral Form wall phasing is a host token rule.'),
@@ -399,8 +399,8 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollTrigger.rollSection': p(true, 'trigger:roll', 'A2'),
 
   // ---- Automation -----------------------------------------------------------------------------------------------
-  'Automation.tokenLight': c(false, 'core:token-light', 'G3'),
-  'Automation.tokenLightSettings': c(false, 'core:token-light', 'G3'),
+  'Automation.tokenLight': g3(p(true, 'step:tokenLight', 'G3', 'Passive tokenLight {preset: "torch"} step; the host lights the actor tokens while the weapon is equipped (ActorEquipmentLights).')),
+  'Automation.tokenLightSettings': g3(p(true, 'step:tokenLight', 'G3', 'The settings are fields of the same tokenLight step (rangeTiles, color, brightness, flicker, flickerSpeed, castsShadows, revealMode).')),
   'Automation.helpAllyEvasion': h(false, HOST_ROLL, 'K'),
   'Automation.helpAllyExperience': h(false, HOST_ROLL, 'K'),
   'Automation.helpAllyDie': h(false, HOST_ROLL, 'K'),

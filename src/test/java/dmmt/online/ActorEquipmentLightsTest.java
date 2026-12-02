@@ -153,4 +153,80 @@ class ActorEquipmentLightsTest {
         assertTrue(first.getEquipmentLight().isEnabled());
         assertSame(manual, first.getLight());
     }
+
+    private static com.fasterxml.jackson.databind.JsonNode g3fFixture() throws Exception {
+        try (var in = ActorEquipmentLightsTest.class.getResourceAsStream("/daggerheart/automation-v2/g3f-token-parity.json")) {
+            return MAPPER.readTree(in);
+        }
+    }
+
+    private static DmProject.LightSource light(com.fasterxml.jackson.databind.JsonNode automation) throws Exception {
+        var sheet = MAPPER.createObjectNode();
+        sheet.putArray("activeWeapons").addObject().put("name", "Torch").set("automation", automation);
+        var token = DmProject.TokenInstance.builder().id("hero").x(10).y(20).build();
+        ActorEquipmentLights.synchronize(token, sheet, 50);
+        return token.getEquipmentLight();
+    }
+
+    @Test
+    void v1AndConvertedV2WeaponsGiveTheSameLight() throws Exception {
+        for (var item : g3fFixture().path("lights")) {
+            var expected = light(item.path("v1"));
+            assertNotNull(expected, item.path("name").asText());
+            assertEquals(expected, light(item.path("v2")), item.path("name").asText());
+        }
+        var every = light(g3fFixture().path("lights").get(1).path("v2"));
+        assertEquals(300, every.getRange());
+        assertEquals("#FFB35C", every.getColor());
+        assertFalse(every.isCastsShadows());
+        assertEquals(DmProject.RevealMode.PERSISTENT, every.getRevealMode());
+        assertEquals(0.22, every.getFlicker().getStrength());
+        assertEquals(1.4, every.getFlicker().getSpeed());
+        assertTrue(light(g3fFixture().path("lights").get(2).path("v2")).getFlicker().isEnabled() == false);
+    }
+
+    @Test
+    void theFirstLightGrantingActiveWeaponWinsAcrossVersionsAndPlainWeaponsAreSkipped() throws Exception {
+        var v1 = g3fFixture().path("lights").get(0).path("v1");
+        var v2 = g3fFixture().path("lights").get(2).path("v2");
+        var token = DmProject.TokenInstance.builder().id("hero").x(1).y(2).build();
+        var sheet = MAPPER.createObjectNode();
+        var weapons = sheet.putArray("activeWeapons");
+        weapons.addObject().put("name", "Sword");
+        weapons.addObject().put("name", "Plain").putObject("automation");
+        weapons.addObject().put("name", "Wand").set("automation", MAPPER.readTree(
+                "{\"rules\":[{\"id\":\"use\",\"label\":\"Use\",\"trigger\":{\"type\":\"action\"},\"steps\":[{\"type\":\"report\",\"text\":\"Used.\"}]}]}"));
+        weapons.addObject().put("name", "Lantern").set("automation", v2);
+        weapons.addObject().put("name", "Torch").set("automation", v1);
+        assertTrue(ActorEquipmentLights.synchronize(token, sheet, 50));
+        assertEquals(450, token.getEquipmentLight().getRange(), "the v2 weapon is first and wins");
+        ((ObjectNode) weapons.get(3)).set("automation", v1.deepCopy());
+        ((ObjectNode) weapons.get(4)).set("automation", v2.deepCopy());
+        ActorEquipmentLights.synchronize(token, sheet, 50);
+        assertEquals(50 * Tuning.lightPreset("torch").rangeTiles().get(), token.getEquipmentLight().getRange(),
+                "the v1 weapon is first and wins");
+    }
+
+    @Test
+    void anInvalidV2WeaponNeverStopsPublishingAndGrantsNoLight() throws Exception {
+        var withLight = MAPPER.readTree("""
+                {"rules":[{"id":"light","trigger":{"type":"passive"},"steps":[{"type":"tokenLight","preset":"torch","rangeTiles":2000}]}]}
+                """);
+        var conditional = MAPPER.readTree("""
+                {"rules":[{"id":"light","trigger":{"type":"passive"},"condition":{"expr":"true"},"steps":[{"type":"tokenLight","preset":"torch"}]}]}
+                """);
+        var withoutLight = MAPPER.readTree("""
+                {"rules":[{"id":"x","trigger":{"type":"passive"},"steps":[{"type":"modify","stat":"bogus","value":1}]}]}
+                """);
+        for (var invalid : List.of(withLight, conditional, withoutLight)) assertNull(light(invalid));
+        // A later valid weapon still lights the token past invalid ones.
+        var sheet = MAPPER.createObjectNode();
+        var weapons = sheet.putArray("activeWeapons");
+        weapons.addObject().put("name", "Bad").set("automation", withoutLight);
+        weapons.addObject().put("name", "BadLight").set("automation", withLight);
+        weapons.addObject().put("name", "Torch").set("automation", g3fFixture().path("lights").get(0).path("v1"));
+        var token = DmProject.TokenInstance.builder().id("hero").x(1).y(2).build();
+        assertTrue(ActorEquipmentLights.synchronize(token, sheet, 50));
+        assertNotNull(token.getEquipmentLight());
+    }
 }

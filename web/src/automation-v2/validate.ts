@@ -92,7 +92,9 @@ interface Context {
 
 const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
-  'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove']);
+  'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement']);
+/** Host-read marker steps (task G3f): the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
+const HOST_MARKERS = ['tokenLight', 'tokenMovement'] as const;
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
 /** `extraDie` is in neither set: before a roll it adds a die of `size`, after a roll (task G2e) the host rolls an extra Hope or Fear die. */
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
@@ -250,6 +252,8 @@ class Validator {
       if (rule.id === 'state-field') reject(`${path}/rules/${i}/id`, 'reserved', 'The rule ID "state-field" is reserved for state field edits');
       ids.add(rule.id);
       for (const [j, step] of rule.steps.entries()) {
+        if ((HOST_MARKERS as readonly string[]).includes(step.type) && rule.condition !== undefined)
+          reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`, 'context', 'Token light and movement markers require an unconditional passive rule');
         if (!(DECLARATIONS as readonly string[]).includes(step.type)) continue;
         const declarationPath = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
         if (rule.trigger.type !== 'passive' || rule.condition !== undefined)
@@ -854,6 +858,11 @@ class Validator {
           break;
         case 'restConfig': break;
         case 'deathMove': break;
+        case 'tokenLight':
+        case 'tokenMovement':
+          if (!topLevel || context.trigger?.type !== 'passive')
+            reject(at, 'context', 'Token light and movement markers must be directly in a passive rule');
+          break;
         case 'rollModifier':
           if (step.value !== undefined) this.value(step.value, `${at}/value`, context, 'number');
           if (step.dice) this.dice(step.dice, `${at}/dice`, context);

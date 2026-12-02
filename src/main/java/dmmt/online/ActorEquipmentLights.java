@@ -4,12 +4,18 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dmmt.model.DmProject;
 import dmmt.service.Tuning;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.SourceAutomation;
+
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
 final class ActorEquipmentLights {
     private static final Set<String> SETTINGS = Set.of("rangeTiles", "color", "brightness", "flicker",
             "flickerSpeed", "castsShadows", "revealMode");
+
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(ActorEquipmentLights.class.getName());
 
     private ActorEquipmentLights() { }
 
@@ -20,11 +26,38 @@ final class ActorEquipmentLights {
     static boolean synchronize(DmProject.TokenInstance token, JsonNode sheet, double pixelsPerCell,
                                Campaign.ActorLightSettings override) {
         JsonNode torch = null;
-        if (sheet != null) for (JsonNode weapon : sheet.path("activeWeapons"))
-            if ("torch".equals(weapon.path("automation").path("tokenLight").asText())) {
-                torch = weapon.path("automation");
+        JsonNode settings = null;
+        if (sheet != null) for (JsonNode weapon : sheet.path("activeWeapons")) {
+            SourceAutomation automation = SourceAutomation.of(weapon.path("automation"));
+            if (automation.isV1()) {
+                if (!"torch".equals(automation.v1().path("tokenLight").asText())) continue;
+                torch = automation.v1();
+                settings = torch.path("tokenLightSettings");
                 break;
             }
+            if (!automation.isV2()) continue;
+            // A v2 weapon marks its light with a passive tokenLight step; its settings are fields of the step.
+            // Validate only a weapon that has the marker at the top level of a rule (the only place the validator allows it),
+            // and never let an invalid weapon stop publishing: it is logged and grants no light.
+            boolean marked = false;
+            for (JsonNode rule : automation.raw().path("rules"))
+                for (JsonNode candidate : rule.path("steps"))
+                    marked |= "tokenLight".equals(candidate.path("type").asText());
+            if (!marked) continue;
+            var validation = automation.validate("weapons", weapon.path("name").asText("weapon"));
+            if (!validation.valid()) {
+                LOG.warning("Ignoring the token light of an invalid v2 weapon " + weapon.path("name").asText("weapon")
+                        + ": " + validation.problem());
+                continue;
+            }
+            var steps = validation.automation().steps("passive", "tokenLight");
+            if (steps.isEmpty()) continue;
+            ObjectNode step = steps.get(0).node().deepCopy();
+            step.remove(List.of("type", "preset"));
+            torch = steps.get(0).node();
+            settings = step;
+            break;
+        }
         DmProject.LightSource light = null;
         if (torch != null) {
             var preset = Tuning.lightPreset("torch");
@@ -36,7 +69,6 @@ final class ActorEquipmentLights {
                             .strength(strength > 0 ? strength : Tuning.LIGHT_DEFAULT_FLICKER.get())
                             .speed(strength > 0 && speed > 0 ? speed : Tuning.LIGHT_DEFAULT_FLICKER_SPEED.get()).build())
                     .build();
-            JsonNode settings = torch.path("tokenLightSettings");
             if (!settings.isMissingNode()) {
                 validateSettings(settings);
                 if (settings.has("rangeTiles")) light.setRange(pixelsPerCell * settings.get("rangeTiles").asDouble());

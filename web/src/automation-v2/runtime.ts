@@ -376,7 +376,7 @@ export function cryptoDie(sides: number): number {
 }
 
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
-  'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove']);
+  'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement']);
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
   'disadvantageDie', 'replaceDie', 'extraDie']);
@@ -896,7 +896,7 @@ class Execution {
         ...number('extraDice', step.extraDice), ...number('dropLowest', step.dropLowest) }); break;
       case 'weaponProfile': this.emit({ ...structuredClone(step) as unknown as Operation, source, damage: dice(step.damage, `${path}/damage`) }); break;
       case 'reloading': this.emit({ ...structuredClone(step) as unknown as Operation, source, dice: dice(step.dice, `${path}/dice`) }); break;
-      case 'weaponRestriction': case 'attach': case 'restConfig': case 'deathMove':
+      case 'weaponRestriction': case 'attach': case 'restConfig': case 'deathMove': case 'tokenLight': case 'tokenMovement':
         this.emit({ ...structuredClone(step) as unknown as Operation, source }); break;
       default: this.fail(frame, path, 'unsupported', `Unsupported step type "${(step as { type: unknown }).type}"`);
     }

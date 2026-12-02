@@ -42,6 +42,21 @@ class PairedEquipmentTest {
     }
 
     @Test
+    void theV1LightBackfillNeverWritesIntoAV2WeaponRow() throws Exception {
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"inventory":[{"name":"Torch","type":"gear","qty":1}],"activeWeapons":[],
+                 "carriedWeapons":[{"name":"Torch","automation":{"rules":[{"id":"x","trigger":{"type":"passive"},
+                   "steps":[{"type":"tokenLight","preset":"torch"}]}]}}]}
+                """);
+        CatalogSheets.refresh(sheet, files());
+        var automation = sheet.path("carriedWeapons").get(0).path("automation");
+        if (automation.has("rules")) {
+            assertFalse(automation.has("tokenLight"));
+            assertFalse(automation.has("tokenLightSettings"));
+        }
+    }
+
+    @Test
     void deletingFromEitherSurfaceDoesNotResurrectInventory() throws Exception {
         ObjectNode sheet = hero(3), before = sheet.deepCopy();
         sheet.withArray("carriedWeapons").remove(0);

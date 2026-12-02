@@ -68,7 +68,7 @@ public final class PassiveStatFold {
     private static final List<String> ROW_FIELDS = List.of("features", "heritage", "loadout", "vault", "activeWeapons",
             "carriedWeapons", "activeArmor", "carriedArmor", "inventory");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
-            "damageRules", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove");
+            "damageRules", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement");
     private static final Set<String> PASSIVE_STEPS;
 
     static {
