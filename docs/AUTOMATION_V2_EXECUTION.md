@@ -304,6 +304,7 @@ brief includes the items it owns.
 | N1 | Host pool writes (`AutomationBatch` `{actor, pool}` references) check the key only against a pattern, not against the pools the character's sources declare. A client can write any `resources` key, including v1-owned ones, another feature's pool or `Copycat/...` keys. There are no upper bounds (`set` up to 1e6, no maximum or `groupMax`), fractional values are not rejected, and the client's `before` is trusted for an absent or non-number saved value. Validate against declared pools and their bounds. (The player can already save their own sheet, so this is an integrity gap, not an authorization hole.) | N2 |
 | N1 | Runtime group caps (`groupMax`) are not enforced, and stored v2 pool values are not re-clamped when their maximum changes (v1 clamps its own resources). The `gold` pool is still undecided. | N2 |
 | N2 | Shared pools whose sources are v2 are never reset on rest, because v1 `applyRest` reads only v1 definitions (e.g. Toxic Concoctions' `resetOn: longRest`). Entries that count as complete through shared pools (e.g. Venomancer) depend on this. Confirm Toxic Concoctions' completeness before R. | RD3 |
+| F1 | F1 reached the "fails review twice" stop condition (blockers in its first review and in the integration check of its `runs` authorization). Its fixes continue on `av2-f1`, but the merge waits for the user's confirmation. F2 and F3 depend on F1. | (orchestrator, user decision) |
 
 ## Contract changes
 
