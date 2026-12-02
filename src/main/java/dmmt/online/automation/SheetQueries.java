@@ -58,7 +58,8 @@ public interface SheetQueries {
     String weaponRange(String slot);
 
     /**
-     * Task I7 ({@code effectTags} in dispatch.ts): a v2 instance's stored {@code tags}; a v1 effect of group {@code channel}
+     * Task I7 ({@code effectTags} in evaluate.ts): a v2 instance's stored {@code tags} (none without them); a v1 effect (no
+     * {@code key}) of group {@code channel}
      * carries {@code channel} and {@code channel:<element>}, the element read from its name as v1's druid.ts reads it
      * ({@code name.replace('Channeling: ', '')}, first occurrence); any other effect carries none.
      */
@@ -70,7 +71,9 @@ public interface SheetQueries {
             return tags;
         }
         JsonNode name = effect.get("name");
-        if ("channel".equals(effect.path("group").asText(null)) && name != null && name.isTextual()) {
+        JsonNode key = effect.get("key");
+        boolean v1 = key == null || !key.isTextual() || key.textValue().isEmpty();
+        if (v1 && "channel".equals(effect.path("group").asText(null)) && name != null && name.isTextual()) {
             String text = name.textValue();
             int at = text.indexOf("Channeling: ");
             tags.add("channel");

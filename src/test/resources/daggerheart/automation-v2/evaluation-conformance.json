@@ -1668,6 +1668,14 @@
      "name": "Channeling: Fire",
      "kind": "buff",
      "until": "rest"
+    },
+    {
+     "id": "v2-untagged",
+     "name": "Channeling: Earth",
+     "key": "Channeling: Earth",
+     "kind": "buff",
+     "until": "rest",
+     "group": "channel"
     }
    ]
   }
@@ -6102,6 +6110,15 @@
      "code": "arity",
      "message": "weaponRange expects 1 arguments (column 1)"
     }
+   }
+  },
+  {
+   "name": "hasEffectTag v2 channel effect without tags derives none",
+   "expr": "hasEffectTag(\"channel:Earth\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": false
    }
   }
  ]

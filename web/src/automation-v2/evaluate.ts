@@ -88,7 +88,8 @@ export interface ActorSnapshot {
   /** Active effects by explicit key; `source` is the applying source instance key when known. */
   effects: { id: string; key: string; source?: string; /** DM-managed: never replaced by a stacking rule. */ protected?: boolean;
     /** The effect's named group (task I3, `Effect.group`; v1 `EffectDef.group`). */ group?: string;
-    /** The effect's tags (task I7, `Effect.tags`; see `effectTags` in dispatch.ts). */ tags?: readonly string[] }[];
+    /** The effect's tags (task I7, `Effect.tags`; see `effectTags`). */ tags?: readonly string[];
+    /** A v1 effect instance (no `key`): its tags may be derived from its group and name (`effectTags`). */ legacy?: true }[];
   /** Whether the actor belongs to the connected party (for `selectTargets from: "connectedParty"`). */
   connected?: boolean;
 }
@@ -122,6 +123,20 @@ export interface CharacterQueries {
   weaponName?(slot: 'primary' | 'secondary'): string | undefined;
   /** Task I7: the range text of the active weapon in the slot, as saved, or undefined when the slot is empty. */
   weaponRange?(slot: 'primary' | 'secondary'): string | undefined;
+}
+
+/**
+ * Task I7: the tags a held effect carries (`hasEffectTag`). A v2 instance (it has a `key`) carries its stored `tags` only. A v1
+ * instance has none except a channel effect: v1 (druid.ts) finds the live channel as the effect of group `channel` and reads its
+ * element from the name (`name.replace('Channeling: ', '')`, activateAura), so it carries `channel` and `channel:<element>`, as the
+ * converted channel effect does. This is a v1-compatibility path only; SheetQueries.effectTags on the host reads them the same way.
+ * The sheet queries, the actor snapshot (dispatch.ts) and the runtime all read tags through this function.
+ */
+export function effectTags(effect: { name?: unknown; key?: unknown; group?: unknown; tags?: unknown }): string[] {
+  if (Array.isArray(effect.tags)) return effect.tags.filter((tag): tag is string => typeof tag === 'string');
+  const v1 = typeof effect.key !== 'string' || !effect.key;
+  if (v1 && effect.group === 'channel' && typeof effect.name === 'string') return ['channel', `channel:${effect.name.replace('Channeling: ', '')}`];
+  return [];
 }
 
 export interface EvalEnv {

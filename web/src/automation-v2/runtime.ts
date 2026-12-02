@@ -5,7 +5,7 @@
 import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, type EntityState,
   type SourceKind, type SourceState, type StateValue } from '../daggerheart/automation-state';
 import { formatText, templatePlaceholders } from '../daggerheart/texts';
-import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, dieRecord, EffectRef, EntityRef, isRecord,
+import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, dieRecord, EffectRef, effectTags, EntityRef, isRecord,
   evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
   Optional, optionalGold, optionalTrack, toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
@@ -508,7 +508,9 @@ class Execution {
       entity: ref => this.entity(ref),
       queries: { ...this.ctx.queries, hasEffect: (key, includeProtected = true) => actor(this.ctx.actor).effects.some(effect => effect.key === key && (includeProtected || !effect.protected)),
         // Task I7: answered from the staged actor effects too, so an effect applied earlier in the run counts.
-        hasEffectTag: tag => actor(this.ctx.actor).effects.some(effect => effect.tags?.includes(tag) ?? false) },
+        // The same derivation as the committed sheet (`effectTags`): a v1 instance's key is its name.
+        hasEffectTag: tag => actor(this.ctx.actor).effects.some(effect => effectTags({ tags: effect.tags, group: effect.group,
+          name: effect.key, key: effect.legacy ? undefined : effect.key }).includes(tag)) },
       track: (name: Track) => new ResourceHandle(this.ctx.actor, { track: name }),
       resource: id => {
         const binding = frame.declared?.bindings.get(id);

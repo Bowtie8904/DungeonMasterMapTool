@@ -9,7 +9,7 @@ import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } fr
 import { activeWeapons, automationSources, derivedStat, derivedStats, evalValue, gmFearValue, hasFeature, traitTotal, withDerivedValues, type ResourceDef } from '../daggerheart/engine';
 import { automationKind } from './catalog';
 import { CatalogValidationError } from './diagnostics';
-import type { ActorSnapshot, RollContextData } from './evaluate';
+import { effectTags, type ActorSnapshot, type RollContextData } from './evaluate';
 import { availableActions, collectPassiveRollModifiers, collectPassiveStats, groupMembers, isPassiveRollModifier, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
   type LegacyResource, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { CATEGORIES, TRAITS, type Automation, type Category, type Rule, type Template } from './schema';
@@ -262,18 +262,6 @@ function savedCount(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
-/**
- * Task I7: the tags a held effect carries (`hasEffectTag`). A v2 instance stores its definition's `tags`. A v1 effect has none,
- * except a channel effect: v1 (druid.ts) finds the live channel as the effect of group `channel` and reads its element from the
- * name (`name.replace('Channeling: ', '')`, activateAura), so it carries `channel` and `channel:<element>` as the converted
- * channel effect does. SheetQueries.effectTags on the host reads them the same way.
- */
-export function effectTags(effect: { name?: unknown; group?: unknown; tags?: unknown }): string[] {
-  if (Array.isArray(effect.tags)) return effect.tags.filter((tag): tag is string => typeof tag === 'string');
-  if (effect.group === 'channel' && typeof effect.name === 'string') return ['channel', `channel:${effect.name.replace('Channeling: ', '')}`];
-  return [];
-}
-
 /** Task I7: the active weapon of a slot, as `weaponDie` finds it (an effect's replacement weapon counts). */
 function slotWeapon(c: CharacterSheet, slot: 'primary' | 'secondary') {
   return activeWeapons(c).find(weapon => weapon.slot.toLowerCase() === slot);
@@ -309,7 +297,8 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
         // A DM-managed effect, and (task I5) a permanent one that only sheet edit mode removes, is never replaced or removed by a rule.
         ...(effect.dmManaged || (effect.until as string | undefined) === 'permanent') && { protected: true },
         ...typeof effect.group === 'string' && effect.group && { group: effect.group },
-        ...effectTags(effect).length && { tags: effectTags(effect) },
+        ...Array.isArray((effect as { tags?: unknown }).tags) && { tags: effectTags(effect) },
+        ...!(typeof key === 'string' && key) && { legacy: true as const },
         ...(typeof effect.sourceKey === 'string' ? { source: effect.sourceKey }
           : effect.source !== undefined ? { source: effect.source } : {}) };
     }),

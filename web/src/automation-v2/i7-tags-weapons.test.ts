@@ -138,6 +138,25 @@ describe('I7 channel actions', () => {
       .toEqual([true, true, false]);
   });
 
+  it('reads tags the same inside a run and on the committed sheet; only v1 instances derive them from the name', async () => {
+    const probe: V1Automation = { actions: [{ id: 'probe', label: 'Probe', steps: [] }] };
+    const converted = convert(probe);
+    // A rule that reports what hasEffectTag answers inside the run.
+    converted.rules.find(item => item.id === 'action-probe')!.steps.push({ type: 'report', text: '{a} {b} {c}', values: {
+      a: { expr: 'hasEffectTag("channel:Water")' }, b: { expr: 'hasEffectTag("channel:Earth")' }, c: { expr: 'hasEffectTag("aura")' } } });
+    const effects = [
+      { id: 'v1', name: 'Channeling: Water', kind: 'buff', until: 'rest', group: 'channel' },
+      { id: 'v2', key: 'Channeling: Earth', name: 'Channeling: Earth', kind: 'buff', until: 'rest', group: 'channel', stacking: 'replaceKey', params: {} },
+      { id: 'v2t', key: 'Request', name: 'Request', kind: 'buff', until: 'manual', stacking: 'replaceKey', tags: ['aura'], params: {} },
+    ] as unknown as ActiveEffect[];
+    const c = sheet([{ name: 'Probe', automation: converted }], effects);
+    const { result } = await run(c, 'Probe', 'action-probe');
+    const queries = sheetContext(c).queries;
+    const committed = ['channel:Water', 'channel:Earth', 'aura'].map(tag => String(queries.hasEffectTag!(tag))).join(' ');
+    expect(result.reports).toEqual(['true false true']);
+    expect(committed).toBe('true false true');
+  });
+
   it('lets v1\'s channelElement run beside a v2 Dominion feature, whose benefit the host applies', () => {
     const incarnation = v1Feature(INCARNATION, 'Elemental Incarnation: Fire');
     const c = sheet([incarnation, { name: 'Elemental Dominion: Fire', automation: convert(v1Feature(DOMINION, 'Elemental Dominion: Fire').automation) }]);
@@ -186,6 +205,15 @@ describe('I7 channel benefits', () => {
       return { lines, effects: c.effects.map(withoutId), usage: c.usage };
     };
     expect(effects(auraFeature(element))).toEqual(effects(unnamedAura(element)));
+  });
+
+  it('rejects a benefit whose effect has bindings (a v1 die), which would not be a host watch rule', () => {
+    for (const element of ['aura', 'Fire']) {
+      const benefit = { element, ...element === 'aura' && { auraElement: 'Fire' },
+        effect: { name: 'X', kind: 'buff', die: { dice: '1d6' } } };
+      expect(failure(() => convert({ channelBenefit: benefit })))
+        .toEqual({ path: '/automation/channelBenefit/effect/die', code: 'v1-benefit-bindings' });
+    }
   });
 
   it('needs auraElement for an aura benefit and converts it once named', () => {

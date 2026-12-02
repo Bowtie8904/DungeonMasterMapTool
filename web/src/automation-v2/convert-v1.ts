@@ -2702,6 +2702,10 @@ class SourceConverter {
     this.hostRun = false;
     const effect = this.effect(aura ? { ...definition, group: 'aura' } : definition, `${path}/effect`);
     this.hostRun = hostRun;
+    // A watch rule whose effect has bindings is browser-run, not host-applied: the benefit would miss host-made channels and an
+    // aura request would stay visible. No catalog benefit has a die, so that shape is not converted.
+    if (effect.bindings)
+      reject(`${path}/effect/die`, 'v1-benefit-bindings', 'A channel benefit is a host watch rule, which applies effects without bindings; remove die');
     const channel = `hasEffectTag(${JSON.stringify(`channel:${element}`)})`;
     effect.while = formula(effect.while === undefined ? channel
       : `(${typeof effect.while === 'object' ? effect.while.expr : String(effect.while)}) && ${channel}`);

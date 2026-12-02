@@ -1376,10 +1376,11 @@ convert since the catalog names their element (below).
 counts), the G1 batch stores them on the instance (`AutomationBatch.validateEffect`, 400 for a malformed or duplicate tag) and a host
 watch rule's `applyEffect` copies them. `hasEffectTag(tag)` (boolean; a string argument) is true while the actor holds an effect
 carrying the tag, DM-managed ones included: the runtime answers it from the staged actor effects, `dispatch.ts`'s queries and the
-host's `SheetQueries.hasEffectTag` from the sheet. A stored instance's tags are its `tags` (`effectTags` in dispatch.ts,
-`SheetQueries.effectTags`); a v1 effect has none except a channel effect: v1 (druid.ts) finds the live channel as the effect of group
-`channel` and reads its element from its name (`name.replace('Channeling: ', '')`, `activateAura`), so a v1 effect of group `channel`
-carries `channel` and `channel:<element>` read the same way. That keeps v1 channel effects of live games working with v2 benefits and
+host's `SheetQueries.hasEffectTag` from the sheet, all through one derivation (`effectTags` in evaluate.ts,
+`SheetQueries.effectTags`; the actor snapshot marks v1 instances `legacy` so the runtime derives as the committed sheet does). A v2
+instance (it has a `key`) carries its stored `tags` only. A v1 instance has none except a channel effect: v1 (druid.ts) finds the live
+channel as the effect of group `channel` and reads its element from its name (`name.replace('Channeling: ', '')`, `activateAura`), so a
+v1 effect of group `channel` carries `channel` and `channel:<element>` read the same way (a v1-compatibility path only). That keeps v1 channel effects of live games working with v2 benefits and
 auras. It is in the host evaluation subset; shared cases in `evaluation-conformance.json` (the `druid` sheet) and
 `validation-conformance.json`.
 
@@ -1411,7 +1412,8 @@ browser path; a v1 channel beside v2 benefits enters their watch rules through i
 `v1-ambiguous`). A benefit of element `<E>` becomes the host-applied watch rule `channel-benefit` (G3h) entering on
 `hasEffectTag("channel:<E>")` whose `applyEffect` applies the effect (v1's `addEffect`: `replaceKey`) with `while:
 hasEffectTag("channel:<E>")` joined to its own `while`; v1 overrides the benefit's own `requiresEffect` with the live channel's name,
-so that field is dropped. An aura benefit (`element: "aura"`) becomes `aura-benefit`, entering on `hasEffectTag("aura") &&
+so that field is dropped. A benefit effect with bindings (a v1 `die`) is rejected (`v1-benefit-bindings`): its watch rule would be
+browser-run, not host-applied; no catalog benefit has one. An aura benefit (`element: "aura"`) becomes `aura-benefit`, entering on `hasEffectTag("aura") &&
 hasEffectTag("channel:<A>")` and applying its effect in group `aura` (v1 forces the group) with `while: hasEffectTag("channel:<A>")`.
 v1 names the aura's element only in the feature name ("Elemental Aura: <A>", read by `activateAura`), so an aura benefit needs
 `channelBenefit.auraElement: "<A>"` (code `v1-aura-element` without it, owned by task I in the coverage report).
