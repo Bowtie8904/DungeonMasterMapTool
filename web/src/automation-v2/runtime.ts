@@ -7,9 +7,9 @@ import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_ST
 import { formatText, templatePlaceholders } from '../daggerheart/texts';
 import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, EffectRef, EntityRef,
   evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
-  toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
+  optionalTrack, toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
-import { TRAITS, type Automation, type Dice, type Effect, type NumberValue, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
+import { TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type NumberValue, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
 import { eventScope, MAX_EXPANDED_STEPS, MAX_WORKFLOW_DEPTH } from './validate';
 
@@ -32,6 +32,69 @@ export interface RuntimeSource {
   params?: Readonly<Record<string, RuntimeValue>>;
   /** Items and consumables; required by `consumeItem`. */
   inventory?: boolean;
+  /**
+   * The Copycat borrowed-card namespace of a borrowed card and its spells (its legacy `Copycat/<card>/` prefix);
+   * absent for every other source. Pools the borrowed card or its spells share are kept under that prefix, as v1
+   * prefixed only the resources the borrowed card itself declares; every other pool is the character's.
+   */
+  poolScope?: string;
+  /**
+   * The source is on the sheet but not active (a vault card, carried gear, an item without quantity): its shared
+   * resources define no pool, as v1's `resourceDefinitions` reads only active sources.
+   */
+  inactive?: boolean;
+  /** An active source's position in v1's resource order (see `activeAutomations` in dispatch.ts); absent, list order. */
+  poolOrder?: number;
+}
+
+/** The pools a source shares (its `resource {pool}` declarations) and binds (`bindPool`), in declaration order. */
+export function poolDeclarations(automation: Automation): { shared: { id: string; pool: string }[]; bound: { id: string; pool: string; access: 'read' | 'write' }[] } {
+  const declared = declarationsOf(automation);
+  return {
+    shared: [...declared.resources.entries()].flatMap(([id, declaration]) => declaration.step.pool === undefined ? []
+      : [{ id, pool: declaration.step.pool }]),
+    bound: [...declared.bindings.entries()].map(([id, declaration]) => ({ id, pool: declaration.step.pool, access: declaration.step.access })),
+  };
+}
+
+/** The source and local resource ID that define a shared pool (its label, initial value and maximum). */
+export interface PoolDefinition { source: RuntimeSource; resource: string }
+
+/**
+ * Where `pool`, as seen from `from`, is stored: the key of the sheet's character-level pool map (the legacy `resources`
+ * map v1 also reads), and the active source that defines it, if any. The key is the borrowed-card prefix plus the pool
+ * when `from` belongs to a borrowed card whose card or spells share that pool, else the pool ID itself. Several
+ * active sources may share one pool; they share one value, and the last of them in sheet order defines it, as v1's
+ * `resourceDefinitions` keeps the last definition of an ID.
+ */
+export function resolvePool(sources: Iterable<RuntimeSource>, from: RuntimeSource, pool: string): { key: string; definition?: PoolDefinition } {
+  const list = [...sources];
+  const scope = from.poolScope ?? '';
+  const sharedInScope = (source: RuntimeSource) => (source.poolScope ?? '') === scope
+    && poolDeclarations(source.automation).shared.some(item => item.pool === pool);
+  const key = scope && (sharedInScope(from) || list.some(sharedInScope)) ? `${scope}${pool}` : pool;
+  const definition = poolDefinitionByKey(list, key);
+  return { key, ...definition && { definition } };
+}
+
+/** The active source that defines the pool stored under `key` (the last in v1's resource order), if any. */
+export function poolDefinitionByKey(sources: Iterable<RuntimeSource>, key: string): PoolDefinition | undefined {
+  const pool = key.slice(key.lastIndexOf('/') + 1);
+  let definition: PoolDefinition | undefined;
+  let rank = -Infinity;
+  let index = 0;
+  for (const source of sources) {
+    const position = source.poolOrder ?? index++;
+    if (source.inactive || `${source.poolScope ?? ''}${pool}` !== key) continue;
+    const shared = poolDeclarations(source.automation).shared.find(item => item.pool === pool);
+    if (shared && position >= rank) { definition = { source, resource: shared.id }; rank = position; }
+  }
+  return definition;
+}
+
+/** The failure for a pool that no active source defines. */
+export function poolUnavailable(pool: string): EvaluationError {
+  return new EvaluationError('reference', `Resource unavailable: no active v2 source shares the pool "${pool}"`);
 }
 
 /** Everything a workflow may read or stage. The runtime never mutates the caller's copy. */
@@ -42,6 +105,12 @@ export interface WorkflowState {
   sources: Record<string, SourceState>;
   /** Inventory quantities by source key. */
   quantities: Record<string, number>;
+  /**
+   * Shared pool values by pool key (see `resolvePool`): the sheet's character-level `resources` map, which v1 also
+   * reads and writes. Absent keys hold the defining source's initial value. A completed run's staged `pools` must be
+   * written back to that map.
+   */
+  pools?: Record<string, number>;
 }
 
 export const CANCELLED: unique symbol = Symbol('automation-v2.cancelled');
@@ -153,6 +222,8 @@ class Cancelled extends Error {
 interface Declaration<T extends Step['type']> { step: Extract<Step, { type: T }>; path: string }
 interface Declared {
   resources: Map<string, Declaration<'resource'>>;
+  /** Pool bindings by local resource ID. */
+  bindings: Map<string, Declaration<'bindPool'>>;
   counters: Map<string, Declaration<'counter'>>;
   states: Map<string, Declaration<'state'>>;
   entities: Set<string>;
@@ -174,7 +245,7 @@ function nestedSteps(step: Step): Step[][] {
 function declarationsOf(automation: Automation): Declared {
   const cached = declaredCache.get(automation);
   if (cached) return cached;
-  const declared: Declared = { resources: new Map(), counters: new Map(), states: new Map(), entities: new Set(), modes: new Set() };
+  const declared: Declared = { resources: new Map(), bindings: new Map(), counters: new Map(), states: new Map(), entities: new Set(), modes: new Set() };
   const walk = (steps: Step[]) => steps.forEach(step => {
     if (step.type === 'createEntity') declared.entities.add(step.kind);
     if (step.type === 'setMode') declared.modes.add(step.group);
@@ -185,6 +256,7 @@ function declarationsOf(automation: Automation): Declared {
       rule.steps.forEach((step, j) => {
         const path = `/rules/${i}/steps/${j}`;
         if (step.type === 'resource') declared.resources.set(step.id, { step, path });
+        else if (step.type === 'bindPool') declared.bindings.set(step.id, { step, path });
         else if (step.type === 'counter') declared.counters.set(step.id, { step, path });
         else if (step.type === 'state') declared.states.set(step.id, { step, path });
       });
@@ -244,7 +316,7 @@ export function cryptoDie(sides: number): number {
   }
 }
 
-const PASSIVE_ONLY = new Set<string>(['resource', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
+const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
   'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove']);
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
@@ -286,6 +358,8 @@ class Execution {
   private rolls = 0;
   private readonly templates = new Map<string, Template>();
   private readonly computing = new Set<string>();
+  /** Handles created through read-only pool bindings; writing through one fails. */
+  private readonly readOnly = new WeakSet<ResourceHandle>();
   /** Effects held by entities during this run, keyed by `entity:<source>/<id>`. */
   private readonly entityEffects = new Map<string, { id: string; key: string; source: string }[]>();
 
@@ -321,8 +395,17 @@ class Execution {
       queries: { ...this.ctx.queries, hasEffect: key => actor(this.ctx.actor).effects.some(effect => effect.key === key) },
       track: (name: Track) => new ResourceHandle(this.ctx.actor, { track: name }),
       resource: id => {
-        if (!frame.declared?.resources.has(id))
+        const binding = frame.declared?.bindings.get(id);
+        if (binding) {
+          const handle = new ResourceHandle(this.ctx.actor, { pool: this.poolKey(frame.source, binding.step.pool) });
+          if (binding.step.access === 'read') this.readOnly.add(handle);
+          return handle;
+        }
+        const declaration = frame.declared?.resources.get(id);
+        if (!declaration)
           throw new EvaluationError('reference', `Undeclared source resource "${id}"; pass a resource handle explicitly`);
+        if (declaration.step.pool !== undefined)
+          return new ResourceHandle(this.ctx.actor, { pool: this.poolKey(frame.source, declaration.step.pool) });
         return new ResourceHandle(this.ctx.actor, { source: frame.source.key, resource: id });
       },
     };
@@ -345,7 +428,10 @@ class Execution {
       case 'results': return mapRecord(frame.results);
       case 'locals': return mapRecord(frame.locals);
       case 'event': return frame.event;
-      case 'resources': return lazyRecord(declared?.resources.keys() ?? [], id => this.resourceValue(frame.source, id));
+      case 'resources': return lazyRecord([...declared?.resources.keys() ?? [], ...declared?.bindings.keys() ?? []], id => {
+        const binding = declared?.bindings.get(id);
+        return binding ? this.poolValue(frame.source, binding.step.pool) : this.resourceValue(frame.source, id);
+      });
       case 'state': return lazyRecord(declared?.states.keys() ?? [], id => this.stateValue(frame.source, id));
       case 'entities':
         return record(Object.fromEntries([...declared?.entities ?? []].map(kind => [kind, Object.freeze((sourceState?.entities ?? [])
@@ -399,6 +485,33 @@ class Execution {
   }
 
   // ---- source state ----
+
+  /** Where `pool` is stored and which active source defines it, seen from `from` (see `resolvePool`). */
+  resolve(from: RuntimeSource, pool: string): { key: string; definition?: PoolDefinition } {
+    return resolvePool(Object.values(this.ctx.sources ?? {}), from, pool);
+  }
+
+  poolKey(from: RuntimeSource, pool: string): string {
+    return this.resolve(from, pool).key;
+  }
+
+  /** The shared pool's value: the stored value, else the defining source's initial value. */
+  poolValue(from: RuntimeSource, pool: string): number {
+    const { key, definition } = this.resolve(from, pool);
+    const stored = (this.evaluationState ?? this.staged).pools?.[key];
+    if (stored !== undefined) return stored;
+    if (!definition) throw poolUnavailable(pool);
+    return this.initialValue(definition.source, definition.resource);
+  }
+
+  /** The value and maximum of the pool stored under `key`; changing a pool requires an active defining source. */
+  private poolByKey(key: string): { current: number; max?: number } {
+    const definition = poolDefinitionByKey(Object.values(this.ctx.sources ?? {}), key);
+    if (!definition) throw poolUnavailable(key.slice(key.lastIndexOf('/') + 1));
+    const stored = (this.evaluationState ?? this.staged).pools?.[key];
+    return { current: stored ?? this.initialValue(definition.source, definition.resource),
+      max: this.resourceMax(definition.source, definition.resource) };
+  }
 
   sourceOf(frame: Frame, key: string, path: string): RuntimeSource {
     if (key === frame.source.key) return frame.source;
@@ -457,8 +570,16 @@ class Execution {
   resourceValue(source: RuntimeSource, id: string): number {
     const declaration = declarationsOf(source.automation).resources.get(id);
     if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no resource "${id}"`);
+    if (declaration.step.pool !== undefined) return this.poolValue(source, declaration.step.pool);
     const stored = (this.evaluationState ?? this.staged).sources[source.key]?.resources?.[id];
     if (stored !== undefined) return stored;
+    return this.initialValue(source, id);
+  }
+
+  /** A declared resource's initial value, clamped to its maximum. */
+  initialValue(source: RuntimeSource, id: string): number {
+    const declaration = declarationsOf(source.automation).resources.get(id);
+    if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no resource "${id}"`);
     const frame = { ...this.sourceFrame(source), declared: { ...declarationsOf(source.automation), resources: new Map() } };
     const path = `${declaration.path}/initial`;
     return this.guarded(`${source.key}/${id}`, frame, path, () => {
@@ -517,7 +638,7 @@ class Execution {
 
   private async perform(frame: Frame, step: Step, path: string): Promise<RuntimeValue | undefined> {
     switch (step.type) {
-      case 'resource': case 'counter': case 'state':
+      case 'resource': case 'bindPool': case 'counter': case 'state':
         if (frame.template || frame.depth !== 1)
           this.fail(frame, path, 'declaration', 'Declarations belong directly in an unconditional passive rule');
         return undefined;
@@ -668,11 +789,14 @@ class Execution {
     if ('track' in target) {
       const actor = this.actorSnapshot(frame, handle.actor, path);
       if (target.track === 'hope') return { current: actor.tracks.hope.current, max: actor.tracks.hope.max, marks: false };
-      const track = actor.tracks[target.track];
+      const name = target.track;
+      const track = name === 'scars' || name === 'permanentHp'
+        ? this.at(frame, path, () => optionalTrack(actor, name)) : actor.tracks[name];
       return { current: track.marked, max: track.max, marks: true };
     }
     if (handle.actor !== this.ctx.actor)
       this.fail(frame, path, 'resource', 'Source-local resources of another actor cannot be changed by this workflow');
+    if ('pool' in target) return { ...this.at(frame, path, () => this.poolByKey(target.pool)), marks: false };
     const source = this.sourceOf(frame, target.source, path);
     return this.at(frame, path, () => ({ current: this.resourceValue(source, target.resource),
       max: this.resourceMax(source, target.resource), marks: false, source }));
@@ -680,11 +804,26 @@ class Execution {
 
   private write(frame: Frame, handle: ResourceHandle, path: string, value: number, source?: RuntimeSource): void {
     const target = handle.target;
+    if (this.readOnly.has(handle))
+      this.fail(frame, path, 'resource', `The pool binding for "${handle.id}" is read-only; bind it with access "write" to spend or change it`);
     if ('track' in target) {
       const actor = this.staged.actors[handle.actor];
-      if (target.track === 'hope') actor.tracks.hope.current = value;
-      else actor.tracks[target.track].marked = value;
-    } else this.writeSlot(source!, frame, path, 'resources', target.resource, value);
+      const tracks = actor.tracks;
+      if (target.track === 'hope') tracks.hope.current = value;
+      else if (target.track === 'scars') {
+        // Each scar crosses out one Hope slot (v1 syncDeathState): the Hope maximum shrinks and Hope above it is lost.
+        const scars = optionalTrack(actor, 'scars');
+        scars.marked = value;
+        tracks.hope.max = Math.max(0, scars.max - value);
+        tracks.hope.current = Math.min(tracks.hope.current, tracks.hope.max);
+      } else if (target.track === 'permanentHp') {
+        // Permanently marking HP also marks that many HP (v1 runAction), never beyond the HP slots.
+        const permanent = optionalTrack(actor, 'permanentHp');
+        tracks.hp.marked = Math.min(tracks.hp.max, tracks.hp.marked + Math.max(0, value - permanent.marked));
+        permanent.marked = value;
+      } else tracks[target.track].marked = value;
+    } else if ('pool' in target) (this.staged.pools ??= {})[target.pool] = value;
+    else this.writeSlot(source!, frame, path, 'resources', target.resource, value);
   }
 
   private amount(frame: Frame, value: NumberValue, path: string): number {
@@ -693,6 +832,8 @@ class Execution {
 
   private async spend(frame: Frame, step: Extract<Step, { type: 'spend' }>, path: string): Promise<undefined> {
     const handle = this.handle(frame, step.resource, `${path}/resource`);
+    if ('track' in handle.target && UNSPENDABLE_TRACKS.includes(handle.target.track))
+      this.fail(frame, `${path}/resource`, 'resource', 'Scars and permanently marked HP cannot pay a cost');
     const amount = this.amount(frame, step.amount, `${path}/amount`);
     const pool = this.pool(frame, handle, `${path}/resource`);
     const next = pool.marks ? pool.current + amount : pool.current - amount;
@@ -712,6 +853,8 @@ class Execution {
     const operation = step.operation;
     if (operation === 'gain' && pool.marks || operation === 'mark' && track === 'hope')
       this.fail(frame, `${path}/operation`, 'resource', 'Gain Hope or custom points; mark HP, Stress or Armor');
+    if (track === 'permanentHp' && operation !== 'mark')
+      this.fail(frame, `${path}/operation`, 'resource', 'Permanently marked HP can only be marked');
     // Marking a custom pool subtracts from it, exactly like clearing.
     const lowers = operation === 'clear' || operation === 'mark' && !pool.marks;
     const room = pool.max === undefined ? Number.MAX_SAFE_INTEGER : Math.max(0, pool.max - pool.current);
@@ -1133,7 +1276,7 @@ class Execution {
 
   private passiveStatStep(frame: Frame, step: Step, path: string, stats: ReadonlySet<string>): RuntimeValue | undefined {
     switch (step.type) {
-      case 'resource': case 'counter': case 'state':
+      case 'resource': case 'bindPool': case 'counter': case 'state':
         if (frame.template || frame.depth !== 1)
           this.fail(frame, path, 'declaration', 'Declarations belong directly in an unconditional passive rule');
         return undefined;
@@ -1561,6 +1704,31 @@ function touchesStats(steps: readonly Step[], stats: ReadonlySet<string>, templa
  * same rule are skipped unevaluated, so a stat read inside an unrelated rule cannot form a dependency cycle.
  * The caller's state is read directly and never changed; failures are returned as diagnostics.
  */
+/**
+ * The initial value of every shared pool that an active source of `ctx.sources` defines and `ctx.state.pools` does not
+ * hold, by pool key; a value that cannot be evaluated maps to its failure message. Used to store initial values where v1
+ * reads them (see `materializeSharedPools` in dispatch.ts).
+ */
+export function sharedPoolInitials(ctx: RuntimeContext): Map<string, number | string> {
+  const sources = Object.values(ctx.sources ?? {});
+  const exec = new Execution({ ...ctx, interactions: undefined }, false);
+  const out = new Map<string, number | string>();
+  for (const source of sources) {
+    if (source.inactive) continue;
+    for (const { pool } of poolDeclarations(source.automation).shared) {
+      const key = `${source.poolScope ?? ''}${pool}`;
+      if (out.has(key) || ctx.state.pools?.[key] !== undefined) continue;
+      const definition = poolDefinitionByKey(sources, key)!;
+      try { out.set(key, exec.initialValue(definition.source, definition.resource)); }
+      catch (error) {
+        if (!(error instanceof RuntimeFailure) && !(error instanceof EvaluationError)) throw error;
+        out.set(key, error.message);
+      }
+    }
+  }
+  return out;
+}
+
 export function collectPassiveStats(ctx: RuntimeContext, sources: readonly RuntimeSource[], stats: readonly string[]):
   { operations: Operation[]; diagnostics: RuntimeDiagnostic[] } {
   const operations: Operation[] = [];

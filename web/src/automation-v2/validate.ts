@@ -3,8 +3,9 @@ import sharedSchema from '../../../src/main/resources/daggerheart/automation-v2.
 import { templatePlaceholders, validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, isObject, pointer, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
-import type { Automation, Catalog, CatalogIds, CatalogSource, Category, DefinitionKind, Dice, Effect, ResourceRef, Rule,
-  Signature, StateType, Step, Template, TemplateLibrary, Trigger, ValidationOptions, Value, ValueType } from './schema';
+import { UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
+  type Dice, type Effect, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
+  type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
 
 const ajv = new Ajv2020({ strict: true, strictRequired: false, allErrors: true, allowUnionTypes: true });
 const catalogShape = ajv.compile<Catalog>(sharedSchema);
@@ -35,7 +36,12 @@ function shapeDiagnostics(errors: readonly ErrorObject[], prefix = ''): Diagnost
 }
 
 interface Declarations {
+  /** Local resource IDs: declared resources and pool bindings. */
   resources: Set<string>;
+  /** Pool bindings by local ID. */
+  bindings: Map<string, { pool: string; access: 'read' | 'write' }>;
+  /** Pools this source shares through its own resources. */
+  pools: Set<string>;
   counters: Set<string>;
   states: Map<string, ValueType>;
   entities: Map<string, Set<string>>;
@@ -43,7 +49,7 @@ interface Declarations {
 }
 
 function declarations(): Declarations {
-  return { resources: new Set(), counters: new Set(), states: new Map(), entities: new Map(), modes: new Set() };
+  return { resources: new Set(), bindings: new Map(), pools: new Set(), counters: new Set(), states: new Map(), entities: new Map(), modes: new Set() };
 }
 
 interface Context {
@@ -55,8 +61,8 @@ interface Context {
   stats?: ReadonlySet<string>;
 }
 
-const DECLARATIONS = ['resource', 'counter', 'state'] as const;
-const PASSIVE_ONLY = new Set<string>(['resource', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
+const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
+const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
   'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove']);
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
@@ -215,10 +221,24 @@ class Validator {
         if (rule.trigger.type !== 'passive' || rule.condition !== undefined)
           reject(declarationPath, 'declaration', 'Resources, counters and state require an unconditional passive rule');
         const declaration = step as Extract<Step, { type: typeof DECLARATIONS[number] }>;
-        const duplicate = declaration.type === 'resource' ? declared.resources.has(declaration.id)
+        const local = declaration.type === 'resource' || declaration.type === 'bindPool';
+        const duplicate = local ? declared.resources.has(declaration.id)
           : declaration.type === 'counter' ? declared.counters.has(declaration.id) : declared.states.has(declaration.id);
-        if (duplicate) reject(`${declarationPath}/id`, 'duplicate', `Duplicate ${declaration.type} "${declaration.id}"`);
-        if (declaration.type === 'resource') declared.resources.add(declaration.id);
+        if (duplicate) reject(`${declarationPath}/id`, 'duplicate', `Duplicate ${local ? 'resource' : declaration.type} "${declaration.id}"`);
+        if (declaration.type === 'resource' && declaration.pool !== undefined) {
+          if (declared.pools.has(declaration.pool)) reject(`${declarationPath}/pool`, 'duplicate', `Duplicate pool "${declaration.pool}"`);
+          if ([...declared.bindings.values()].some(binding => binding.pool === declaration.pool))
+            reject(`${declarationPath}/pool`, 'reference', `This source shares pool "${declaration.pool}"; it cannot also bind it`);
+          declared.pools.add(declaration.pool);
+        }
+        if (declaration.type === 'bindPool') {
+          if (declared.pools.has(declaration.pool))
+            reject(`${declarationPath}/pool`, 'reference', `This source shares pool "${declaration.pool}"; it cannot also bind it`);
+          if ([...declared.bindings.values()].some(binding => binding.pool === declaration.pool))
+            reject(`${declarationPath}/pool`, 'duplicate', `Pool "${declaration.pool}" is already bound`);
+          declared.bindings.set(declaration.id, { pool: declaration.pool, access: declaration.access });
+        }
+        if (local) declared.resources.add(declaration.id);
         else if (declaration.type === 'counter') declared.counters.add(declaration.id);
         else declared.states.set(declaration.id, storable(declaration.valueType));
       }
@@ -353,10 +373,13 @@ class Validator {
     return actual;
   }
 
+  /** A resource reference of a step that writes it (`spend`/`change`). */
   private resource(ref: ResourceRef, path: string, context: Context): void {
     if ('expr' in ref) this.value(ref, path, context, 'resource');
     else if ('resource' in ref && !context.declared.resources.has(ref.resource))
       reject(`${path}/resource`, 'reference', `Undeclared source resource "${ref.resource}"; cross-source resources require an explicit binding`);
+    else if ('resource' in ref && context.declared.bindings.get(ref.resource)?.access === 'read')
+      reject(`${path}/resource`, 'resource', `Pool binding "${ref.resource}" is read-only; bind it with access "write" to spend or change it`);
   }
 
   private dice(dice: Dice, path: string, context: Context): void {
@@ -451,6 +474,7 @@ class Validator {
       let output: ValueType | undefined;
       switch (step.type) {
         case 'resource':
+        case 'bindPool':
         case 'counter':
         case 'state':
           if (!topLevel || !context.trigger)
@@ -468,7 +492,7 @@ class Validator {
               this.value(step.groupMax, `${at}/groupMax`, context, 'number');
             }
           } else if (step.type === 'counter') this.value(step.max, `${at}/max`, context, 'number');
-          else {
+          else if (step.type === 'state') {
             const initial = { ...context, scope: { ...context.scope, state: { object: {} } } };
             this.value(step.initial, `${at}/initial`, initial, storable(step.valueType));
             if (step.max !== undefined) {
@@ -490,6 +514,10 @@ class Validator {
         case 'spend':
         case 'change':
           this.resource(step.resource, `${at}/resource`, context);
+          if (step.type === 'spend' && 'track' in step.resource && UNSPENDABLE_TRACKS.includes(step.resource.track))
+            reject(`${at}/resource/track`, 'resource', 'Scars and permanently marked HP cannot pay a cost');
+          if (step.type === 'change' && 'track' in step.resource && step.resource.track === 'permanentHp' && step.operation !== 'mark')
+            reject(`${at}/operation`, 'resource', 'Permanently marked HP can only be marked');
           if (step.type === 'change' && 'track' in step.resource
               && (step.operation === 'gain' && step.resource.track !== 'hope' || step.operation === 'mark' && step.resource.track === 'hope'))
             reject(`${at}/operation`, 'resource', 'Gain Hope; mark HP, Stress or Armor. Use clear or set explicitly for other changes');

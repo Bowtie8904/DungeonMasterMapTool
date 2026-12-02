@@ -18,6 +18,8 @@ import java.util.Set;
  */
 final class AutomationBatch {
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    /** A shared pool key: a pool ID, optionally after a Copycat borrowed card's {@code Copycat/<card>/} prefix. */
+    private static final java.util.regex.Pattern POOL_KEY = java.util.regex.Pattern.compile("(?:Copycat/[^/]{1,240}/)?[A-Za-z0-9_-]{1,128}");
     static final int MAX_OPERATIONS = 1000;
     static final int MAX_BATCH_BYTES = 512 * 1024;
     private static final Set<String> SOURCE_KINDS = Set.of("feature", "heritage", "card", "spell", "borrowed",
@@ -335,10 +337,21 @@ final class AutomationBatch {
         ObjectNode sheet = targetSheet(sheets, targetActor, actorId);
         String target;
         boolean track;
+        boolean pool = false;
         if (ref.has("track")) {
             closed(ref, Set.of("actor", "track"), Set.of("actor", "track"));
-            target = oneOf(ref.path("track"), "track", Set.of("hp", "stress", "hope", "armor"), actorId);
+            target = oneOf(ref.path("track"), "track", Set.of("hp", "stress", "hope", "armor", "scars", "permanentHp"), actorId);
             track = true;
+        } else if (ref.has("pool")) {
+            // A shared pool (task N1): the character-level value in the sheet's resources map, keyed by pool ID or by
+            // a Copycat borrowed card's prefixed pool ID.
+            closed(ref, Set.of("actor", "pool"), Set.of("actor", "pool"));
+            target = text(ref.path("pool"), "pool", 1, 300);
+            if (!POOL_KEY.matcher(target).matches() || Set.of("__proto__", "prototype", "constructor").contains(target))
+                reject(400, "Invalid shared pool key.", actorId);
+            if (!targetActor.equals(actorId)) reject(400, "A workflow can only change the acting character's shared pools.", actorId);
+            track = false;
+            pool = true;
         } else {
             closed(ref, Set.of("actor", "source", "resource"), Set.of("actor", "source", "resource"));
             String key = text(ref.path("source"), "resource source", 1, 300);
@@ -350,15 +363,32 @@ final class AutomationBatch {
         finiteNumber(op.path("after"), "resource after", actorId);
         double amount = finiteNumber(op.path(type.equals("spend") ? "amount" : "requested"), "resource amount", actorId);
         if (amount < 0 || amount > 1_000_000) reject(400, "Resource amount must be from 0 to 1000000.", actorId);
-        String resourceKey = targetActor + ":" + (track ? "track:" : "source:") + target
-                + (track ? "" : ":" + ref.path("source").asText());
+        String resourceKey = targetActor + ":" + (track ? "track:" : pool ? "pool:" : "source:") + target
+                + (track || pool ? "" : ":" + ref.path("source").asText());
         double current;
         double maximum;
-        if (track) {
+        boolean corePool = track && (target.equals("scars") || target.equals("permanentHp"));
+        if (corePool) {
+            // Ownerless core pools (task N1): scars count against the Hope total, permanent HP against the HP slots.
+            JsonNode value = sheet.path(target);
+            current = value.isMissingNode() || value.isNull() ? 0 : finiteNumber(value, target + " value", actorId);
+            maximum = target.equals("scars") ? DeathMoves.hopeTotal(sheet)
+                    : finiteNumber(sheet.path("hp").path("slots"), "hp maximum", actorId);
+            if (type.equals("spend")) reject(400, "Scars and permanently marked HP cannot pay a cost.", actorId);
+            if (target.equals("permanentHp") && !"mark".equals(op.path("operation").asText()))
+                reject(400, "Permanently marked HP can only be marked.", actorId);
+        } else if (track) {
             String field = target.equals("armor") ? "armorTrack" : target;
             JsonNode value = sheet.path(field);
             current = finiteNumber(value.path("on"), field + " value", actorId);
             maximum = finiteNumber(value.path("slots"), field + " maximum", actorId);
+        } else if (pool) {
+            // An absent or null value holds the defining source's initial value, which the batch does not carry, so the
+            // staged value before the first change is trusted (as for an unsaved source resource).
+            JsonNode saved = sheet.path("resources").path(target);
+            current = sourceResources.getOrDefault(resourceKey, saved.isNumber() ? finiteNumber(saved, "saved pool value", actorId) : before);
+            if (Math.abs(current) > 1_000_000) reject(400, "Shared pool values must be within +/-1000000.", actorId);
+            maximum = Double.POSITIVE_INFINITY;
         } else {
             ObjectNode sourceSheet = sheetForSource(sheets, ref.path("source").asText(), actorId);
             JsonNode saved = sourceSheet.path("automationState").path("sources").path(ref.path("source").asText())
@@ -384,7 +414,9 @@ final class AutomationBatch {
             if (operation.equals("gain") && track && !target.equals("hope")
                     || operation.equals("mark") && track && target.equals("hope"))
                 reject(400, "That operation is not valid for this resource.", actorId);
-            boolean lowers = operation.equals("clear") || operation.equals("mark") && (!track || !target.equals("hope"));
+            // As the browser runtime: marking a track (HP, Stress, Armor, scars, permanent HP) raises its marks; marking a
+            // source resource subtracts from it. (Hope cannot be marked, see above.)
+            boolean lowers = operation.equals("clear") || operation.equals("mark") && !track;
             if (operation.equals("set")) {
                 if (amount > maximum) reject(400, "The resource value exceeds its maximum.", actorId);
                 next = amount;
@@ -397,8 +429,27 @@ final class AutomationBatch {
             if (target.equals("hp") && next < DeathMoves.hpHealingFloor(sheet))
                 reject(400, "This action cannot clear HP below the character's locked HP.", actorId);
             checkAfter(op.path("after"), next, "resource", actorId);
-            ObjectNode trackNode = (ObjectNode) sheet.path(target.equals("armor") ? "armorTrack" : target);
-            trackNode.put("on", (int) next);
+            if (target.equals("scars")) {
+                sheet.put("scars", (int) next);
+            } else if (target.equals("permanentHp")) {
+                // Permanently marking HP also marks that many HP, never beyond the HP slots.
+                sheet.put("permanentHp", (int) next);
+                if (sheet.path("hp") instanceof ObjectNode hp)
+                    hp.put("on", (int) Math.min(hp.path("slots").asInt(), hp.path("on").asInt() + Math.max(0, next - current)));
+            } else {
+                ObjectNode trackNode = (ObjectNode) sheet.path(target.equals("armor") ? "armorTrack" : target);
+                trackNode.put("on", (int) next);
+            }
+            // The death-state follow-up of v1's syncDeathState: scars cross out Hope slots, the HP floor holds, and
+            // unconscious/spectral effects end (setting spectralBlocked) when the HP they need is gone.
+            if (target.equals("hp") || target.equals("scars") || target.equals("permanentHp")) DeathMoves.sync(sheet);
+            changed.add(targetActor);
+        } else if (pool) {
+            checkAfter(op.path("after"), next, "resource", actorId);
+            sourceResources.put(resourceKey, next);
+            ObjectNode resources = sheet.path("resources") instanceof ObjectNode existing ? existing : sheet.putObject("resources");
+            if (!resources.has(target) && resources.size() >= 5000) reject(400, "The character holds too many resources.", actorId);
+            resources.put(target, next);
             changed.add(targetActor);
         } else {
             checkAfter(op.path("after"), next, "resource", actorId);

@@ -378,16 +378,24 @@ function isV2(automation: unknown): automation is Json {
   return isRecord(automation) && Object.hasOwn(automation, 'rules');
 }
 
-interface Declared { resources: Set<string>; counters: Set<string>; state: Set<string>; modes: Set<string> }
+/**
+ * Declared slots. `pools` maps each shared resource's local ID to its pool ID: shared pools live in the sheet's
+ * character-level `resources` map (task N1), so they are not slots of the source record.
+ */
+interface Declared { resources: Set<string>; pools: Map<string, string>; counters: Set<string>; state: Set<string>; modes: Set<string> }
 
 function declarations(automation: Json): Declared {
-  const declared: Declared = { resources: new Set(), counters: new Set(), state: new Set(), modes: new Set() };
+  const declared: Declared = { resources: new Set(), pools: new Map(), counters: new Set(), state: new Set(), modes: new Set() };
   const walk = (steps: unknown, top: boolean): void => {
     for (const value of list(steps)) {
       if (!isRecord(value)) continue;
       const step = value as Step;
-      if (top && (step.type === 'resource' || step.type === 'counter' || step.type === 'state') && isLocalId(step.id))
-        declared[step.type === 'resource' ? 'resources' : step.type === 'counter' ? 'counters' : 'state'].add(step.id);
+      if (top && step.type === 'resource' && isLocalId(step.id)) {
+        if (isLocalId(step.pool)) declared.pools.set(step.id, step.pool);
+        else declared.resources.add(step.id);
+      }
+      else if (top && (step.type === 'counter' || step.type === 'state') && isLocalId(step.id))
+        declared[step.type === 'counter' ? 'counters' : 'state'].add(step.id);
       else if (step.type === 'setMode' && isLocalId(step.group)) declared.modes.add(step.group);
       else if (step.type === 'branch') { walk(step.then, false); walk(step.else, false); }
       else if (step.type === 'forEach') walk(step.steps, false);
@@ -471,6 +479,16 @@ class LegacyView {
   resource(id: string): number | undefined {
     const value = Object.hasOwn(this.resources, id) ? this.resources[id] : undefined;
     return finite(value) ? value : undefined;
+  }
+
+  /**
+   * The saved legacy value of `id` when it is present but neither a finite number nor `null` (it can never be read).
+   * `null` counts as absent, as v1 reads it (`?? initial`); a NaN saves as `null`.
+   */
+  invalidResource(id: string): { value: unknown } | undefined {
+    if (!Object.hasOwn(this.resources, id)) return undefined;
+    const value = this.resources[id];
+    return finite(value) || value === null ? undefined : { value };
   }
 
   /** Legacy value of a reserved state slot for this instance; see the mapping table in the schema reference. */
@@ -597,6 +615,44 @@ function seededRecord(instance: SourceInstance, slots: Slots, base: SourceState 
     if (base?.[section] !== undefined || Object.keys(current).length) (record as Json)[section] = current;
   }
   return base || added ? ordered(record) : undefined;
+}
+
+/** A v2 source whose saved `resources` value cannot be used. */
+export interface MigrationProblem { source: string; name: string; message: string }
+
+/**
+ * v2 sources whose value in the sheet's `resources` map is present but neither a finite number nor `null` (task N1):
+ * a shared pool, which lives in that map, or a local resource whose record does not hold the value yet and would be
+ * seeded from it. The value is kept unchanged; callers report these and do not run the source until the saved value is
+ * repaired, rather than run it from its initial value. Call after `syncAutomationState`.
+ */
+export function automationMigrationProblems(c: CharacterSheet): MigrationProblem[] {
+  const state = readAutomationState(c);
+  if (c.automationState !== undefined && !state) return [];
+  const instances = sourceInstances(c);
+  const view = new LegacyView(c, instances);
+  const problems: MigrationProblem[] = [];
+  for (const instance of instances) {
+    if (!isV2(instance.automation)) continue;
+    const record = state?.sources[instance.key];
+    const declared = declarations(instance.automation);
+    const slots: Array<[string, string]> = [...[...declared.resources].map((id): [string, string] => [id, id]), ...declared.pools];
+    for (const [id, legacy] of slots) {
+      if (!declared.pools.has(id) && record && !record.legacy && record.resources && Object.hasOwn(record.resources, id)) continue;
+      const key = `${instance.prefix}${legacy}`;
+      const invalid = view.invalidResource(key);
+      if (!invalid) continue;
+      problems.push({ source: instance.key, name: instance.name, message: `The saved value of "${key}" (${describeLegacy(invalid.value)}) `
+        + `is not a number, so its resource "${id}" cannot use it. The saved value is kept unchanged; repair or remove it `
+        + 'in the saved character, then reload the sheet.' });
+    }
+  }
+  return problems;
+}
+
+function describeLegacy(value: unknown): string {
+  const text = value === undefined ? 'undefined' : JSON.stringify(value) ?? String(value);
+  return text.length > 40 ? `${text.slice(0, 40)}...` : text;
 }
 
 /**

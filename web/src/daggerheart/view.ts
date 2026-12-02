@@ -617,7 +617,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       const current = await pending.check();
       paid = {};
       for (const part of current.cost) {
-        const key = 'track' in part.pool ? part.pool.actor === 'self' ? part.pool.track : undefined : part.pool.resource;
+        const key = 'track' in part.pool ? part.pool.actor === 'self' ? part.pool.track : undefined : 'pool' in part.pool ? part.pool.pool : part.pool.resource;
         if (key) paid[key] = (paid[key] ?? 0) + part.amount;
       }
       blocked = current.blocker;

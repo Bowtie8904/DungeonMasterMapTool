@@ -229,7 +229,7 @@
       "anyOf": [
         {
           "type": "object", "required": ["track"], "additionalProperties": false,
-          "properties": { "track": { "enum": ["hp", "stress", "hope", "armor"] } }
+          "properties": { "track": { "enum": ["hp", "stress", "hope", "armor", "scars", "permanentHp"] } }
         },
         {
           "type": "object", "required": ["resource"], "additionalProperties": false,
@@ -285,7 +285,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "counter", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollOutcome", "dualityDice", "editDice", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollOutcome", "dualityDice", "editDice", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -318,6 +318,7 @@
         { "if": { "properties": { "type": { "const": "removeEntity" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/removeEntityStep" } },
         { "if": { "properties": { "type": { "const": "clearMode" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/clearModeStep" } },
         { "if": { "properties": { "type": { "const": "resource" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/resourceStep" } },
+        { "if": { "properties": { "type": { "const": "bindPool" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/bindPoolStep" } },
         { "if": { "properties": { "type": { "const": "counter" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/counterStep" } },
         { "if": { "properties": { "type": { "const": "modify" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/modifyStep" } },
         { "if": { "properties": { "type": { "const": "grant" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/grantStep" } },
@@ -353,7 +354,14 @@
           "properties": { "per": { "enum": ["rest", "shortRest", "longRest", "scene", "session"] }, "to": { "$ref": "#/$defs/nonnegative" } }
         },
         "loss": { "$ref": "#/$defs/nonnegative" }, "group": { "$ref": "#/$defs/label" },
-        "groupMax": { "$ref": "#/$defs/nonnegative" }, "cardOnly": { "type": "boolean" }
+        "groupMax": { "$ref": "#/$defs/nonnegative" }, "cardOnly": { "type": "boolean" }, "pool": { "$ref": "#/$defs/id" }
+      }
+    },
+    "bindPoolStep": {
+      "type": "object", "required": ["type", "id", "pool", "access"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "bindPool" }, "id": { "$ref": "#/$defs/id" }, "pool": { "$ref": "#/$defs/id" },
+        "access": { "enum": ["read", "write"] }
       }
     },
     "trait": { "enum": ["Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge"] },

@@ -1,6 +1,6 @@
 import type { EntityState } from '../daggerheart/automation-state';
 import { ExpressionError, parseExpression, type ExpressionNode } from './expression';
-import { TRAITS, type DefinitionKind, type Trait, type Track, type Value, type ValueType } from './schema';
+import { TRACKS as TRACK_NAMES, TRAITS, type DefinitionKind, type Trait, type Track, type Value, type ValueType } from './schema';
 
 /** Largest runtime collection, matching the schema's array and persisted-state bounds. */
 export const MAX_RUNTIME_ITEMS = 1000;
@@ -37,10 +37,11 @@ export class ActorRef { constructor(readonly id: string) { Object.freeze(this); 
 export class EntityRef { constructor(readonly source: string, readonly id: string) { Object.freeze(this); } }
 /** `holder` is an actor ID or `entity:<source key>/<entity ID>`. */
 export class EffectRef { constructor(readonly holder: string, readonly id: string, readonly key: string) { Object.freeze(this); } }
-export type ResourceTarget = { track: Track } | { source: string; resource: string };
+/** A core track, a source-local resource, or a shared pool by its pool key (task N1, see `resolvePool`). */
+export type ResourceTarget = { track: Track } | { source: string; resource: string } | { pool: string };
 export class ResourceHandle {
   constructor(readonly actor: string, readonly target: Readonly<ResourceTarget>) { Object.freeze(this); }
-  get id(): string { return 'track' in this.target ? this.target.track : this.target.resource; }
+  get id(): string { return 'track' in this.target ? this.target.track : 'pool' in this.target ? this.target.pool : this.target.resource; }
 }
 export class RollRef { constructor(readonly id: string, readonly data: Readonly<RollData>) { Object.freeze(this); } }
 export class Optional {
@@ -67,7 +68,12 @@ export interface ActorSnapshot {
   base: { proficiency: number; spellcast: number; traits: Record<Trait, number> };
   stats: { proficiency: number; spellcast: number; evasion: number; armorScore: number; majorThreshold: number;
     severeThreshold: number; traits: Record<Trait, number> };
-  tracks: { hp: MarkedTrack; stress: MarkedTrack; armor: MarkedTrack; hope: { current: number; max: number } };
+  /**
+   * `scars` (marked = scars, max = the Hope total before scars) and `permanentHp` (marked = permanently marked HP,
+   * max = the HP slots) are the ownerless core pools; a snapshot without them fails any read of them.
+   */
+  tracks: { hp: MarkedTrack; stress: MarkedTrack; armor: MarkedTrack; hope: { current: number; max: number };
+    scars?: MarkedTrack; permanentHp?: MarkedTrack };
   /** Active effects by explicit key; `source` is the applying source instance key when known. */
   effects: { id: string; key: string; source?: string; /** DM-managed: never replaced by a stacking rule. */ protected?: boolean }[];
   /** Whether the actor belongs to the connected party (for `selectTargets from: "connectedParty"`). */
@@ -124,6 +130,13 @@ export function describe(value: RuntimeValue | undefined): string {
   return 'object';
 }
 
+/** A core pool track the snapshot must carry when an expression reads it; never defaulted. */
+export function optionalTrack(actor: ActorSnapshot, track: 'scars' | 'permanentHp'): MarkedTrack {
+  const value = actor.tracks[track];
+  if (!value) throw new EvaluationError('reference', `The ${track} track of actor "${actor.id}" is not available`);
+  return value;
+}
+
 const traitRecord = (traits: Record<Trait, number>) => record(Object.fromEntries(TRAITS.map(trait => [trait, traits[trait]])));
 const marked = (track: MarkedTrack) => record({ marked: track.marked, max: track.max, available: Math.max(0, track.max - track.marked) });
 
@@ -142,8 +155,9 @@ export function actorRecord(actor: ActorSnapshot): RuntimeRecord {
     stats: lazyFields({ proficiency: () => stats.proficiency, spellcast: () => stats.spellcast, evasion: () => stats.evasion,
       armorScore: () => stats.armorScore, majorThreshold: () => stats.majorThreshold, severeThreshold: () => stats.severeThreshold,
       traits: () => lazyFields(Object.fromEntries(TRAITS.map(trait => [trait, () => stats.traits[trait]]))) }),
-    tracks: record({ hp: marked(actor.tracks.hp), stress: marked(actor.tracks.stress), armor: marked(actor.tracks.armor),
-      hope: record({ current: actor.tracks.hope.current, max: actor.tracks.hope.max }) }),
+    tracks: lazyFields({ hp: () => marked(actor.tracks.hp), stress: () => marked(actor.tracks.stress), armor: () => marked(actor.tracks.armor),
+      hope: () => record({ current: actor.tracks.hope.current, max: actor.tracks.hope.max }),
+      scars: () => marked(optionalTrack(actor, 'scars')), permanentHp: () => marked(optionalTrack(actor, 'permanentHp')) }),
   });
 }
 
@@ -190,6 +204,7 @@ export function equal(left: RuntimeValue, right: RuntimeValue): boolean {
     if (!(right instanceof ResourceHandle)) return mismatch(left, right);
     const a = left.target, b = right.target;
     return left.actor === right.actor && ('track' in a ? 'track' in b && a.track === b.track
+      : 'pool' in a ? 'pool' in b && a.pool === b.pool
       : 'source' in b && a.source === b.source && a.resource === b.resource);
   }
   throw new EvaluationError('type', `Equality requires scalar values or identity handles, not ${describe(left)}`);
@@ -216,7 +231,7 @@ export function parse(text: string): ExpressionNode {
 }
 
 const EQUIPMENT = new Set(['weapons', 'armor', 'items']);
-const TRACKS = new Set<string>(['hp', 'stress', 'hope', 'armor']);
+const TRACKS = new Set<string>(TRACK_NAMES);
 
 /** Evaluates a parsed expression. There is no JavaScript evaluation, coercion or implicit default. */
 export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {

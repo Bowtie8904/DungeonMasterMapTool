@@ -8,7 +8,7 @@ import { signed, TRAIT_ORDER, type AdvantageDie } from '../daggerheart/data';
 import { noUsesLeftText, signedDice, sourceActionLabel, type ExtraDamagePool } from '../daggerheart/engine';
 import { applyReportLines, formatText, type TextVars } from '../daggerheart/texts';
 import type { JsonValue, RollContextData, RollData } from './evaluate';
-import { CANCELLED, collectPassive, isPassiveRollModifier, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
+import { CANCELLED, collectPassive, isPassiveRollModifier, poolDeclarations, poolDefinitionByKey, ruleCondition, rollMatches, runRule, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
 
@@ -21,7 +21,8 @@ export type Completed = Extract<RuntimeResult, { status: 'completed' }>;
 export interface SurfaceLabels { actor: string; origin?: string }
 
 /** A pool a spend or change addresses: a core track or a source-local resource. */
-export type PoolId = { actor: string; track: Track } | { actor: string; source: string; resource: string };
+/** A core track, a source-local resource, or a shared pool by its pool key (task N1). */
+export type PoolId = { actor: string; track: Track } | { actor: string; source: string; resource: string } | { actor: string; pool: string };
 
 export interface CostPart { pool: PoolId; label: string; amount: number }
 export interface ResourceView {
@@ -100,8 +101,10 @@ const PROBE_RULE = '__v2-ui-probe';
 const PROBE_RESULT = '__v2UiProbe';
 const STOPS = new Set<Step['type']>(['choose', 'requestAmount', 'selectTargets', 'selectEntities', 'requestRoll',
   'branch', 'forEach', 'call', 'handler']);
-const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP' };
-const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slots', hp: 'HP' };
+const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', scars: 'Scar',
+  permanentHp: 'permanent HP' };
+const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slots', hp: 'HP', scars: 'Scars',
+  permanentHp: 'permanent HP' };
 /**
  * Roll-pipeline operations the roll owner folds into the roll itself. A commit run lists them in `folded`
  * and never in `result.operations`, so a commit adapter does not send them as state changes.
@@ -184,6 +187,11 @@ export function ruleRollTitle(source: RuntimeSource, rule: Rule, labels: Surface
 
 function poolLabel(ctx: RuntimeContext, pool: PoolId, table: Record<Track, string>): string {
   if ('track' in pool) return table[pool.track];
+  if ('pool' in pool) {
+    const definition = poolDefinitionByKey(Object.values(ctx.sources ?? {}), pool.pool);
+    return definition ? declarations(definition.source.automation).resources.find(r => r.id === definition.resource)?.label ?? pool.pool
+      : pool.pool;
+  }
   const owner = ctx.sources?.[pool.source];
   return owner ? declarations(owner.automation).resources.find(r => r.id === pool.resource)?.label ?? pool.resource : pool.resource;
 }
@@ -192,17 +200,25 @@ function poolOf(json: JsonValue | undefined): PoolId | undefined {
   const target = json && typeof json === 'object' && !Array.isArray(json) ? json.resource : undefined;
   if (!target || typeof target !== 'object' || Array.isArray(target) || typeof target.actor !== 'string') return undefined;
   if (typeof target.track === 'string') return { actor: target.actor, track: target.track as Track };
+  if (typeof target.pool === 'string') return { actor: target.actor, pool: target.pool };
   return typeof target.source === 'string' && typeof target.resource === 'string'
     ? { actor: target.actor, source: target.source, resource: target.resource } : undefined;
 }
 
-const samePool = (a: PoolId, b: PoolId) => a.actor === b.actor && ('track' in a
-  ? 'track' in b && a.track === b.track : !('track' in b) && a.source === b.source && a.resource === b.resource);
+const samePool = (a: PoolId, b: PoolId) => a.actor === b.actor && ('track' in a ? 'track' in b && a.track === b.track
+  : 'pool' in a ? 'pool' in b && a.pool === b.pool
+  : 'source' in b && a.source === b.source && a.resource === b.resource);
 
 async function resolvePool(ctx: RuntimeContext, source: RuntimeSource, ref: ResourceRef,
   options: { trigger?: Trigger; lets?: readonly Step[]; event?: RuntimeEvent }): Promise<PoolId | undefined> {
   if ('track' in ref) return { actor: ctx.actor, track: ref.track };
-  if ('resource' in ref) return { actor: ctx.actor, source: source.key, resource: ref.resource };
+  if ('resource' in ref) {
+    // A shared or bound pool (task N1) is a character-level pool, which the runtime resolves.
+    const { shared, bound } = poolDeclarations(source.automation);
+    if (!shared.some(item => item.id === ref.resource) && !bound.some(item => item.id === ref.resource))
+      return { actor: ctx.actor, source: source.key, resource: ref.resource };
+    return poolOf(await probe(ctx, source, { expr: `resource(${JSON.stringify(ref.resource)})` }, options));
+  }
   return poolOf(await probe(ctx, source, ref, options));
 }
 
@@ -330,6 +346,10 @@ export async function ruleBlocker(ctx: RuntimeContext, source: RuntimeSource, ru
     if ('track' in cost.pool) {
       const track = ctx.state.actors[cost.pool.actor]?.tracks[cost.pool.track];
       available = track && ('current' in track ? track.current : track.max - track.marked);
+    } else if ('pool' in cost.pool) {
+      const definition = poolDefinitionByKey(Object.values(ctx.sources ?? {}), cost.pool.pool);
+      available = ctx.state.pools?.[cost.pool.pool] ?? (definition
+        ? number(await probe(ctx, definition.source, { expr: `resources[${JSON.stringify(definition.resource)}]` })) : undefined);
     } else available = number(await probe(ctx, source, { expr: `resources[${JSON.stringify(cost.pool.resource)}]` }));
     if (available !== undefined && cost.amount > available) return unpayableText(ctx, cost.pool);
   }

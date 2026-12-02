@@ -443,7 +443,8 @@
       "id": "deft-maneuvers"
      }
     }
-   ]
+   ],
+   "permanentHp": 1
   },
   "nocast": {
    "name": "Hero",
@@ -2168,6 +2169,38 @@
    "verified": "spec",
    "expect": {
     "value": 6
+   }
+  },
+  {
+   "name": "reference actor.tracks.scars.marked (absent scars read 0)",
+   "expr": "actor.tracks.scars.marked",
+   "verified": "spec",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "reference actor.tracks.scars.max",
+   "expr": "actor.tracks.scars.max",
+   "verified": "spec",
+   "expect": {
+    "value": 6
+   }
+  },
+  {
+   "name": "reference actor.tracks.permanentHp.marked",
+   "expr": "actor.tracks.permanentHp.marked",
+   "verified": "spec",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "reference actor.tracks.permanentHp.available",
+   "expr": "actor.tracks.permanentHp.available",
+   "verified": "spec",
+   "expect": {
+    "value": 5
    }
   },
   {
