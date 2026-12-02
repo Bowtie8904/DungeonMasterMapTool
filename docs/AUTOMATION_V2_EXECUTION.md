@@ -61,7 +61,7 @@ folder's contents, which emptied the main checkout's `node_modules` once.
 | Regenerate inventory doc | `cd web; npm run automation:inventory` (then `git diff --exit-code docs/AUTOMATION_V2_INVENTORY.md` must be clean after committing) |
 | Coverage floor | `cd web; npx vitest run src/automation-v2/coverage.test.ts src/automation-v2/inventory.test.ts` |
 | Focused Java tests | `mvn -q -Dtest=<TestClass>[,<TestClass>] test` |
-| All Java tests | `mvn -q test`. Known flaky on Windows: `OnlineMapSwitchTest` and any `OnlineSessionServerTest` case ("Failed to close extension context", a locked temp `history.jsonl`) `TokenBrowserTest` (JavaFX `NullPointerException` on `data`) `ChatPanelTest` preview cases such as `breakdownSourcePreviewOpensOnKeyboardFocusAndEscapeClosesIt` and `comboStrikePreviewFitsItsFullDescriptionWithoutScrolling` (JavaFX focus/hover) `LocalApiRoutingTest.copyAddressSettingChangesControlAndMapUrlsLiveWithoutRebinding` ("DM API action failed") `ImportedRoomLabelsTest` ("headless import must complete", a timeout under load) and `RemoteAssetTransferTest.stopWaitsForAnInterruptedBulkWorkerToReleaseItsSocketAndUnpublishedStagingFile` (`SocketTimeoutException`) and `IndoorLightingRenderTest` (a JavaFX render assertion under load). If one of these is the only failure, rerun that class alone and report it. |
+| All Java tests | `mvn -q test` (about 5 minutes since the stop-deadlock fix; run it in one piece). Known flaky on Windows: `OnlineMapSwitchTest` and any `OnlineSessionServerTest` case ("Failed to close extension context", a locked temp `history.jsonl`) `TokenBrowserTest` (JavaFX `NullPointerException` on `data`) `ChatPanelTest` preview cases such as `breakdownSourcePreviewOpensOnKeyboardFocusAndEscapeClosesIt` and `comboStrikePreviewFitsItsFullDescriptionWithoutScrolling` (JavaFX focus/hover) `LocalApiRoutingTest.copyAddressSettingChangesControlAndMapUrlsLiveWithoutRebinding` ("DM API action failed") `ImportedRoomLabelsTest` ("headless import must complete", a timeout under load) and `RemoteAssetTransferTest.stopWaitsForAnInterruptedBulkWorkerToReleaseItsSocketAndUnpublishedStagingFile` (`SocketTimeoutException`) and `IndoorLightingRenderTest` (a JavaFX render assertion under load). If one of these is the only failure, rerun that class alone and report it. |
 | Before running the Java app | `cd web; npm run build`, then `mvn process-resources` from the root |
 
 Every subtask runs its focused tests, the coverage/inventory tests, `npm run build`, and, if it touches
@@ -88,7 +88,7 @@ The converted floor must never drop across a merge.
 ## Scheduling
 
 - A subtask is **ready** when every subtask in its Depends column is merged.
-- Keep at most 4 subtask sessions in flight. Prefer the critical path:
+- Keep at most 6 subtask sessions in flight (user decision 2026-12-02, after the OnlineSessionServerTest speed-up; it was 4). Prefer the critical path:
   O1 → O2 → P3 → P4 → F1 → R1/R2 → R3, and G2a → G2b → G3a → K/L → L2 → M.
 - Run two ready subtasks in parallel only if their owned files are disjoint, except for the shared
   converter/inventory files covered by the merge protocol.
