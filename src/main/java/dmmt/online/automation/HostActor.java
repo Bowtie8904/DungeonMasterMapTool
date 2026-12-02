@@ -100,9 +100,12 @@ public record HostActor(String id, String name, double level, double tier, boole
      */
     public static HostActor fromSheet(JsonNode sheet, String id, Stats stats) {
         String spellcast = null;
+        boolean hasSpellcast = false;
         for (JsonNode trait : sheet.path("traits")) {
             if (Js.truthy(trait.get("spellcast"))) {
-                // As dispatch.ts: a missing or empty spellcast trait name is falsy, so the base spellcast is 0.
+                // As dispatch.ts: a missing or empty spellcast trait name is falsy, so the base spellcast is 0, but the actor
+                // has a Spellcast trait whenever the name is not undefined (`spellcast !== undefined`, task R2).
+                hasSpellcast = trait.has("name");
                 if (Js.truthy(trait.get("name"))) spellcast = SheetQueries.text(trait.get("name"), "traits[].name");
                 break;
             }
@@ -110,7 +113,7 @@ public record HostActor(String id, String name, double level, double tier, boole
         Map<String, Double> traits = new LinkedHashMap<>();
         for (String trait : TRAITS) traits.put(trait, baseTrait(sheet, trait));
         double level = number(sheet, "level");
-        return new HostActor(id, SheetQueries.text(sheet.get("name"), "name"), level, tierOf(level), spellcast != null,
+        return new HostActor(id, SheetQueries.text(sheet.get("name"), "name"), level, tierOf(level), hasSpellcast,
                 number(sheet.path("proficiency"), "proficiency.on", "on"), spellcast == null ? 0 : baseTrait(sheet, spellcast),
                 traits, stats, track(sheet, "hp"), track(sheet, "stress"), track(sheet, "armorTrack"),
                 number(sheet.path("hope"), "hope.on", "on"), number(sheet.path("hope"), "hope.slots", "slots"),

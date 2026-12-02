@@ -196,6 +196,14 @@ final class CharacterSheetRules {
         return new Totals(sheet, fear, disabledActors).fold.total(stats);
     }
 
+    /**
+     * The browser's derived values of the sheet (Evasion, Armor Score, thresholds; task R2), computed with the browser's v1
+     * rules and this session's v2 fold. These are the values {@code actor.stats} reads for them in v2 expressions.
+     */
+    static BrowserStatRules browserRules(JsonNode sheet, int fear, Set<String> disabledActors) {
+        return new Totals(sheet, fear, disabledActors).browserRules();
+    }
+
     private static List<String> traitStats(String name) {
         return List.of("trait." + name, "traits");
     }
@@ -219,11 +227,13 @@ final class CharacterSheetRules {
     private static final class Totals implements HostActor.Stats {
         final JsonNode sheet;
         final int fear;
+        final Set<String> disabledActors;
         final PassiveStatFold fold;
 
         Totals(JsonNode sheet, int fear, Set<String> disabledActors) {
             this.sheet = sheet;
             this.fear = fear;
+            this.disabledActors = disabledActors;
             this.fold = new PassiveStatFold(sheet, fear, disabledActors, this);
         }
 
@@ -264,13 +274,27 @@ final class CharacterSheetRules {
             return base + legacy("trait." + name) + fold.total(traitStats(name));
         }
 
-        @Override public double evasion() { throw notComputed("evasion"); }
-        @Override public double armorScore() { throw notComputed("armorScore"); }
-        @Override public double majorThreshold() { throw notComputed("majorThreshold"); }
-        @Override public double severeThreshold() { throw notComputed("severeThreshold"); }
+        // Task R2: Evasion, Armor Score and the thresholds are computed on the host as the browser computes them
+        // (BrowserStatRules), so a v2 modifier that reads them works on the host. A v1 modifier that reads its own total fails
+        // with IllegalArgumentException; it surfaces as an evaluation problem of the v2 source that read the stat.
+        @Override public double evasion() { return browser(rules -> rules.evasion()); }
+        @Override public double armorScore() { return browser(rules -> rules.armorScore()); }
+        @Override public double majorThreshold() { return browser(rules -> rules.majorThreshold()); }
+        @Override public double severeThreshold() { return browser(rules -> rules.severeThreshold()); }
 
-        private static EvaluationException notComputed(String stat) {
-            return new EvaluationException("unsupported", "actor.stats." + stat + " is not computed on the Online Play host");
+        private BrowserStatRules browserRules;
+
+        BrowserStatRules browserRules() {
+            if (browserRules == null) browserRules = new BrowserStatRules(sheet, fear, disabledActors, fold);
+            return browserRules;
+        }
+
+        private double browser(java.util.function.ToDoubleFunction<BrowserStatRules> stat) {
+            try {
+                return stat.applyAsDouble(browserRules());
+            } catch (IllegalArgumentException error) {
+                throw new EvaluationException("value", error.getMessage());
+            }
         }
 
         /** Sum of the v1 modifiers of a stat, read exactly as before v2 (v2 blocks have no v1 modifiers). */

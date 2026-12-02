@@ -77,7 +77,19 @@ class CharacterSheetRulesParityTest {
             ArrayNode list = problems.putArray(String.join(",", group.stream().sorted().toList()));
             for (PassiveStatFold.Contribution row : rows) list.addObject().put("label", row.label()).put("problem", row.problem());
         }
+        // Task R2: the browser's Evasion, Armor Score and thresholds, computed on the host (BrowserStatRules).
+        BrowserStatRules browser = CharacterSheetRules.browserRules(sheet, fear, disabled);
+        out.putObject("derived").put("evasion", browser.evasion()).put("armorScore", browser.armorScore())
+                .put("majorThreshold", browser.majorThreshold()).put("severeThreshold", browser.severeThreshold());
         return out;
+    }
+
+    /** The host outcome a case expects: its {@code host} block where present, with the browser's derived values. */
+    static JsonNode expected(JsonNode item) {
+        if (!item.has("host")) return item.get("expect");
+        ObjectNode host = item.get("host").deepCopy();
+        host.set("derived", item.get("expect").get("derived"));
+        return host;
     }
 
     private static boolean hostDiffers(JsonNode item) {
@@ -98,7 +110,7 @@ class CharacterSheetRulesParityTest {
             tests.add(DynamicTest.dynamicTest(item.get("name").textValue(), () -> {
                 assertEquals(hostDiffers(item), item.has("host"), "a case has a host block exactly when it names why the host differs");
                 if (item.has("host")) assertFalse(Js.deepEqual(item.get("host"), item.get("expect")), "a host block must differ from expect");
-                JsonNode expected = item.has("host") ? item.get("host") : item.get("expect");
+                JsonNode expected = expected(item);
                 JsonNode actual = outcome(item);
                 assertTrue(Js.deepEqual(expected, actual), () -> "expected " + expected + "\n but got " + actual);
             }));

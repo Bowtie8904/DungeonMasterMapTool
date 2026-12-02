@@ -1,5 +1,5 @@
 {
- "description": "Shared v2 expression evaluation cases for the host evaluation subset (docs/AUTOMATION_V2_SCHEMA.md, \"Host evaluation subset\"). evaluation-conformance.test.ts runs every case against evaluate.ts and EvaluationConformanceTest against the Java HostEvaluator; TypeScript must produce `expect`, and Java must produce `host` when present, otherwise `expect`. Tagged values: {\"$absent\": true}, {\"$present\": v}, {\"$number\": \"-0\"}, and in roots only {\"$repeat\": [v, n]} and the TypeScript-only {\"$entity\": id}. Objects are records. `verified` says what independently confirms a case's value or error code: \"js\" = JavaScript's own semantics (IEEE double arithmetic, % sign, Math.floor/ceil/min/max, Number#toString, String#toLowerCase, Array#some/every on empty arrays), checked by hand and, for number text, against Node; \"spec\" = a rule stated in AUTOMATION_V2_SCHEMA.md (no coercion, failures instead of defaults, function signatures and arities, allowlisted context, the item cap, the documented sheet queries, the subset); \"ts\" = a choice only evaluate.ts or the browser sheet code makes (negative-zero normalization, short-circuiting and evaluation order, which error wins, element checks before short-circuit, malformed-row handling). Error message texts are always evaluate.ts's own. Sheets: TypeScript merges each sheet over emptyCharacter (as normalizeSheet does for stored sheets) while Java reads the JSON as saved, so every sheet here carries every field Java reads; a sheet missing a required field (for example hp.on) gets the blank default in TypeScript but fails with a `value` error in Java, which EvaluationConformanceTest checks separately. The `odd` sheet holds malformed rows both read the same way. `stats` are the actor's derived totals. `expect` values were generated from evaluate.ts and reviewed; regenerate them with EVALUATION_FIXTURE_OUT (see evaluation-conformance.test.ts) if evaluate.ts changes.",
+ "description": "Shared v2 expression evaluation cases for the host evaluation subset (docs/AUTOMATION_V2_SCHEMA.md, \"Host evaluation subset\"). evaluation-conformance.test.ts runs every case against evaluate.ts and EvaluationConformanceTest against the Java HostEvaluator; TypeScript must produce `expect`, and Java must produce `host` when present, otherwise `expect`. Tagged values: {\"$absent\": true}, {\"$present\": v}, {\"$number\": \"-0\"}, and in roots only {\"$repeat\": [v, n]} and {\"$entity\": id} (an entity handle of source `src`; both harnesses resolve every entity to kind `imp`, name `Imp`, stats {hp: 3}, and resource(id) to a local resource of `src`). Objects are records. `verified` says what independently confirms a case's value or error code: \"js\" = JavaScript's own semantics (IEEE double arithmetic, % sign, Math.floor/ceil/min/max, Number#toString, String#toLowerCase, Array#some/every on empty arrays), checked by hand and, for number text, against Node; \"spec\" = a rule stated in AUTOMATION_V2_SCHEMA.md (no coercion, failures instead of defaults, function signatures and arities, allowlisted context, the item cap, the documented sheet queries, the subset); \"ts\" = a choice only evaluate.ts or the browser sheet code makes (negative-zero normalization, short-circuiting and evaluation order, which error wins, element checks before short-circuit, malformed-row handling). Error message texts are always evaluate.ts's own. Sheets: TypeScript merges each sheet over emptyCharacter (as normalizeSheet does for stored sheets) while Java reads the JSON as saved, so every sheet here carries every field Java reads; a sheet missing a required field (for example hp.on) gets the blank default in TypeScript but fails with a `value` error in Java, which EvaluationConformanceTest checks separately. The `odd` sheet holds malformed rows both read the same way. `stats` are the actor's derived totals. `expect` values were generated from evaluate.ts and reviewed; regenerate them with EVALUATION_FIXTURE_OUT (see evaluation-conformance.test.ts) if evaluate.ts changes.",
  "subset": {
   "functions": [
    "min",
@@ -28,14 +28,13 @@
    "equipped",
    "weaponDie",
    "loadoutCount",
-   "cardCount"
-  ],
-  "excludedFunctions": [
+   "cardCount",
    "track",
    "resource",
    "entityStat",
    "optionTag"
   ],
+  "excludedFunctions": [],
   "operators": [
    "!",
    "unary -",
@@ -65,14 +64,13 @@
    "state",
    "modes",
    "results",
-   "locals"
-  ],
-  "excludedRoots": [
+   "locals",
    "event",
    "entities",
    "candidate",
    "die"
   ],
+  "excludedRoots": [],
   "actorFields": [
    "id",
    "name",
@@ -4990,12 +4988,6 @@
    "verified": "spec",
    "expect": {
     "value": true
-   },
-   "host": {
-    "error": {
-     "code": "unsupported",
-     "message": "Function \"track\" is outside the host evaluation subset (column 1)"
-    }
    }
   },
   {
@@ -5004,12 +4996,6 @@
    "verified": "spec",
    "expect": {
     "value": true
-   },
-   "host": {
-    "error": {
-     "code": "unsupported",
-     "message": "Function \"resource\" is outside the host evaluation subset (column 1)"
-    }
    }
   },
   {
@@ -5023,12 +5009,6 @@
    "verified": "spec",
    "expect": {
     "value": 4
-   },
-   "host": {
-    "error": {
-     "code": "unsupported",
-     "message": "Function \"entityStat\" is outside the host evaluation subset (column 1)"
-    }
    }
   },
   {
@@ -5039,12 +5019,6 @@
     "error": {
      "code": "reference",
      "message": "This source has no roll option tag here (column 11)"
-    }
-   },
-   "host": {
-    "error": {
-     "code": "unsupported",
-     "message": "Function \"optionTag\" is outside the host evaluation subset (column 1)"
     }
    }
   },
@@ -5075,12 +5049,6 @@
    "verified": "spec",
    "expect": {
     "value": true
-   },
-   "host": {
-    "error": {
-     "code": "unsupported",
-     "message": "Reference \"event.roll.kind\" is outside the host evaluation subset (column 1)"
-    }
    }
   },
   {
@@ -5094,12 +5062,6 @@
    "verified": "spec",
    "expect": {
     "value": false
-   },
-   "host": {
-    "error": {
-     "code": "unsupported",
-     "message": "Reference \"entities.imp\" is outside the host evaluation subset (column 16)"
-    }
    }
   },
   {
@@ -5113,12 +5075,6 @@
    "verified": "spec",
    "expect": {
     "value": true
-   },
-   "host": {
-    "error": {
-     "code": "unsupported",
-     "message": "Reference \"candidate.id\" is outside the host evaluation subset (column 1)"
-    }
    }
   },
   {
@@ -5132,12 +5088,6 @@
    "verified": "spec",
    "expect": {
     "value": 4
-   },
-   "host": {
-    "error": {
-     "code": "unsupported",
-     "message": "Reference \"die.face\" is outside the host evaluation subset (column 1)"
-    }
    }
   },
   {
@@ -5146,12 +5096,6 @@
    "verified": "spec",
    "expect": {
     "value": 1
-   },
-   "host": {
-    "error": {
-     "code": "unsupported",
-     "message": "Function \"track\" is outside the host evaluation subset (column 18)"
-    }
    }
   },
   {
@@ -5165,12 +5109,6 @@
    "expect": {
     "value": {
      "a": true
-    }
-   },
-   "host": {
-    "error": {
-     "code": "unsupported",
-     "message": "Function \"track\" is outside the host evaluation subset (column 1)"
     }
    }
   },
@@ -5437,12 +5375,6 @@
      "code": "number",
      "message": "Division by zero (column 5)"
     }
-   },
-   "host": {
-    "error": {
-     "code": "unsupported",
-     "message": "Reference \"event.x\" is outside the host evaluation subset (column 1)"
-    }
    }
   },
   {
@@ -5460,12 +5392,6 @@
     "error": {
      "code": "expression",
      "message": "Expected a value or reference (column 4)"
-    }
-   },
-   "host": {
-    "error": {
-     "code": "unsupported",
-     "message": "Function \"track\" is outside the host evaluation subset (column 1)"
     }
    }
   },
@@ -5486,12 +5412,6 @@
     "error": {
      "code": "expression",
      "message": "An expression must be exactly {\"expr\": \"<text>\"}"
-    }
-   },
-   "host": {
-    "error": {
-     "code": "unsupported",
-     "message": "Reference \"die.face\" is outside the host evaluation subset (column 1)"
     }
    }
   },
@@ -5520,6 +5440,15 @@
    "verified": "ts",
    "expect": {
     "value": 0
+   }
+  },
+  {
+   "name": "malformed sheet: a spellcast trait with an empty name still has Spellcast",
+   "expr": "actor.hasSpellcast",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": true
    }
   },
   {

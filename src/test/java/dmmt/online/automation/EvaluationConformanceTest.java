@@ -28,7 +28,6 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class EvaluationConformanceTest {
     private static final JsonNodeFactory JSON = JsonNodeFactory.instance;
-    private static final Object TYPESCRIPT_ONLY = new Object();
 
     private static JsonNode fixture() throws IOException {
         return CatalogSourcesConformanceTest.resource("evaluation-conformance.json");
@@ -55,7 +54,7 @@ class EvaluationConformanceTest {
             Object item = decode(json.get("$repeat").get(0));
             return Collections.nCopies(json.get("$repeat").get(1).intValue(), item);
         }
-        if (json.has("$entity")) return TYPESCRIPT_ONLY;
+        if (json.has("$entity")) return new HostValues.EntityHandle("src", json.get("$entity").textValue());
         Map<String, Object> fields = new LinkedHashMap<>();
         for (String key : Js.keys(json)) fields.put(key, decode(json.get(key)));
         return HostValues.record(fields);
@@ -98,13 +97,21 @@ class EvaluationConformanceTest {
         JsonNode stats = fixture.get("stats").get(item.path("stats").asText(defaults.get("stats").textValue()));
         Map<String, Object> roots = new LinkedHashMap<>();
         for (JsonNode source : List.of(defaults.get("roots"), item.path("roots")))
-            for (String key : Js.keys(source.isObject() ? source : JSON.objectNode())) {
-                Object value = decode(source.get(key));
-                if (value != TYPESCRIPT_ONLY) roots.put(key, value);
-            }
+            for (String key : Js.keys(source.isObject() ? source : JSON.objectNode())) roots.put(key, decode(source.get(key)));
         Set<String> disabled = new HashSet<>(strings(item.path("disabledActors")));
         try {
-            HostEnv env = HostEnv.forSheet(sheet, defaults.get("actor").textValue(), stats(stats), disabled, roots);
+            String actor = defaults.get("actor").textValue();
+            HostEnv sheetEnv = HostEnv.forSheet(sheet, actor, stats(stats), disabled, roots);
+            // As the TypeScript harness: every entity is an Imp with 3 HP, and resource(id) is a local resource of `src`.
+            HostEnv env = new HostEnv() {
+                @Override public HostActor actor() { return sheetEnv.actor(); }
+                @Override public Object root(String name) { return sheetEnv.root(name); }
+                @Override public SheetQueries queries() { return sheetEnv.queries(); }
+                @Override public Object resource(String id) { return HostValues.ResourceHandle.local(actor, "src", id); }
+                @Override public HostValues.Fields entity(HostValues.EntityHandle ref) {
+                    return HostValues.record(Map.of("id", ref.id(), "kind", "imp", "name", "Imp", "stats", Map.of("hp", 3)));
+                }
+            };
             Object value = item.has("expr") ? HostEvaluator.evaluate(item.get("expr").textValue(), env)
                     : HostEvaluator.evaluateValue(item.get("value"), env);
             return JSON.objectNode().set("value", encode(value));
