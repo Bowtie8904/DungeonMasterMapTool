@@ -36,7 +36,7 @@ list each one in your final report.
 Not in scope: <non-goals, including other subtasks' rows>.
 Done when: <exit criteria> and every verify command below passes.
 Verify: <commands>.
-Rules: no feature-name branches in shared code; no lossy conversions; once P1 has merged, any change to
+Rules: no feature-name branches in shared code; no lossy conversions; never remove a v1 path before task M (v1 sources still run on the v1 engine: homebrew catalogs, stored copies, effects active in live games);  once P1 has merged, any change to
 `validate.ts`, `expression.ts` or the JSON Schema must update the Java validator and the shared conformance
 fixtures in the same change; no row reassignment without a
 named blocker (report it instead, do not reassign); do not lower automationEntries; do not commit
