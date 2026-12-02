@@ -1199,7 +1199,11 @@ collapsible "Rolls" breakdown with each roll's dice and total.
 After a roll, `rollModifier`, `rollOutcome`, the `dualityDice` `swap`, `bonus` and `reroll` operations and
 `editDice` of the event roll stay in the commit run's `result` with the run's `roll`, for the host to apply
 ([Posted-roll changes](#posted-roll-changes-g2a)); a `dualityDice` `repeat` is folded and posted by the roll owner
-once the run is committed. `rollDifficulty`, `damageRules` and `adjustDamage` after a roll stay blocked. `editDice` of a
+before the run commits (task F1b: nothing host-bound comes before a visible roll), and the run, with its per-roll claims,
+commits right after it. A clicked trigger takes its claims on this sheet at once, so a second click or another rule of its
+claim group posts nothing; the claims are released when nothing was posted or applied. A repeat that could not be sent
+commits nothing, and a commit or claim the host rejects after the repeat was posted leaves the repeat in chat with "The roll
+was sent, but its automation costs could not be applied: <reason>". The repeat's own automatic triggers wait for that commit. `rollDifficulty`, `damageRules` and `adjustDamage` after a roll stay blocked. `editDice` of a
 roll made by the rule itself remains an ordinary operation. A declined or failed after-roll run is not reported as applied.
 
 **Requested rolls.** With a live `SheetBus`, a request opens the roll dialog for the requested trait,

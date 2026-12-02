@@ -741,7 +741,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       const posted = postedRoll(c, m, m.ref ? bus.sent.get(m.ref) : undefined, opts.actorId);
       return posted ? v2RollTriggers(c, v2Options, posted) : Promise.resolve([]);
     };
-    /** v1's chat-card reroll of a roll trigger, posted for a v2 rule's `dualityDice repeat` once its run was committed. */
+    /** v1's chat-card reroll of a roll trigger, posted for a v2 rule's `dualityDice repeat` before its run commits. */
     v2Options.repeatRoll = async (m, repeat) => {
       const request = rerollRequestFor(m, repeat, undefined, c);
       if (!request) return false;

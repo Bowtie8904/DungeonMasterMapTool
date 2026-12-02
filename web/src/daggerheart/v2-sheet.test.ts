@@ -994,8 +994,10 @@ describe('v2 after-roll triggers on chat cards', () => {
     expect(run.roll).toEqual({ id: message.id, ts: message.ts, rolls: [8, 4], total: 14, dice: [0, 1] });
   });
 
-  it('posts a repeat of the roll after its run was committed, as v1 sends a trigger reroll', async () => {
+  it('posts a repeat of the roll before its run commits, as v1 sends a trigger reroll (F1b)', async () => {
     const { bus, commit, rolls } = await setup([after('again', 'Again', [spendCharge, { type: 'dualityDice', operation: 'repeat', die: 'duality' }])]);
+    const apply = commit.getMockImplementation()!;
+    commit.mockImplementation(async request => { expect([rolls.length, request.rollSent]).toEqual([1, true]); return apply(request); });
     const [action] = await bus.v2RollActions!(postedMessage());
     await (action.element as unknown as FakeElement).buttons()[0].click();
     await settle();
@@ -1003,6 +1005,70 @@ describe('v2 after-roll triggers on chat cards', () => {
     const run = commit.mock.calls[0][0].runs[0];
     expect([run.result.operations.map(op => op.type), run.folded.map(op => op.operation), run.roll]).toEqual([['spend'], ['repeat'], expect.objectContaining({ total: 14 })]);
     expect(rolls.map(roll => [roll.label, roll.expression, roll.source])).toEqual([['Agility - Again', '1d12+1d12+2', 'trait:Agility,action,reroll']]);
+  });
+
+  it('posts the repeat while the run\'s commit never resolves, and a second click posts nothing (F1b)', async () => {
+    const { bus, commit, rolls } = await setup([after('again', 'Again', [spendCharge, { type: 'dualityDice', operation: 'repeat', die: 'duality' }])],
+      () => new Promise<boolean>(() => undefined));
+    const message = postedMessage();
+    const [action] = await bus.v2RollActions!(message);
+    const button = (action.element as unknown as FakeElement).buttons()[0];
+    void button.click();
+    await settle();
+    expect(rolls).toHaveLength(1);
+    expect(commit).toHaveBeenCalledOnce();
+    void button.click();
+    await settle();
+    expect(rolls).toHaveLength(1);
+    expect(commit).toHaveBeenCalledOnce();
+    // A repaint keeps the same in-flight control, which still posts nothing.
+    const [repainted] = await bus.v2RollActions!(message);
+    expect(repainted.element).toBe(action.element);
+    void (repainted.element as unknown as FakeElement).buttons()[0].click();
+    await settle();
+    expect(rolls).toHaveLength(1);
+    expect(commit).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the posted repeat and says its costs were not applied when the host rejects the claim (F1b)', async () => {
+    const transport = vi.fn(async () => new Response(JSON.stringify({ error: 'This feature was already used on this roll.' }), { status: 409 }));
+    const notify = vi.fn();
+    const host = hostCommit({ actors: () => ({ self: 'hero' }), notify, transport });
+    const { bus, rolls, c } = await setup([after('again', 'Again', [spendCharge, { type: 'dualityDice', operation: 'repeat', die: 'duality' }])], host);
+    const before = structuredClone(c.automationState);
+    const message = postedMessage();
+    const [action] = await bus.v2RollActions!(message);
+    await (action.element as unknown as FakeElement).buttons()[0].click();
+    await settle();
+    expect(rolls).toHaveLength(1);
+    expect(transport).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledOnce();
+    expect(notify.mock.calls[0][0]).toBe('The roll was sent, but its automation costs could not be applied: This feature was already used on this roll.');
+    expect(c.automationState).toEqual(before);
+    // The repeat is in chat, so the trigger stays taken.
+    expect((await bus.v2RollActions!(message)).length).toBe(0);
+  });
+
+  it('commits nothing and releases the trigger when the repeat could not be sent', async () => {
+    const { body } = installFakeDom();
+    const c = customSheet([chargePool, after('again', 'Again', [spendCharge, { type: 'dualityDice', operation: 'repeat', die: 'duality' }])]);
+    const commit = applyingCommit(c);
+    const bus = new SheetBus();
+    let online = false;
+    render(c, { bus, onV2Commit: commit, onRoll: () => online });
+    await settle();
+    const message = postedMessage();
+    const [action] = await bus.v2RollActions!(message);
+    void (action.element as unknown as FakeElement).buttons()[0].click();
+    await settle();
+    expect(commit).not.toHaveBeenCalled();
+    expect(openDialog(body, 'Again')?.text()).toContain('The reroll was not sent.');
+    await openDialog(body, 'Again')!.buttons('OK')[0].click();
+    await settle();
+    online = true;
+    await (action.element as unknown as FakeElement).buttons()[0].click();
+    await settle();
+    expect(commit).toHaveBeenCalledOnce();
   });
 
   it('runs automatic triggers once for the sheet\'s own sent roll and reports blocked changes', async () => {

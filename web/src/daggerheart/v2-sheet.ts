@@ -78,7 +78,7 @@ export interface V2SheetOptions {
   /** Read-only sheets render v2 controls disabled and never run them. */
   readOnly?: () => boolean;
   /**
-   * Posts a roll trigger's repeat of the roll in chat `m` once its run was committed (`dualityDice repeat`, v1 `reroll`) and resolves
+   * Posts a roll trigger's repeat of the roll in chat `m` (`dualityDice repeat`, v1 `reroll`), before the run commits, and resolves
    * whether it was sent. Without it, rules that repeat a roll are blocked.
    */
   repeatRoll?: (m: RollMessage, repeat: RerollSpec) => Promise<boolean>;
@@ -1098,15 +1098,35 @@ function repeatDice(c: CharacterSheet, m: RollMessage): Pick<RerollSpec, 'advant
   return { ...advantageDie && { advantageDie }, ...disadvantageDie && { disadvantageDie } };
 }
 
-/** Posts the repeats committed after-roll runs folded, in order; returns v1's message when one could not be sent. */
-async function repeatRolls(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll, runs: readonly V2CommitRun[],
-  title: string): Promise<string | undefined> {
-  for (const run of runs) for (const op of run.folded.filter(isRepeat)) {
-    const sent = await opts.repeatRoll?.(posted.message, { title, source: run.source.name, die: op.die === 'hope' ? 'hope' : 'duality',
-      advantage: op.withAdvantage === true, disadvantage: op.withDisadvantage === true, ...repeatDice(c, posted.message) });
-    if (!sent) return 'Not connected. The reroll was not sent.';
-  }
-  return undefined;
+/** What posting a request's repeats did: whether any is in chat, and v1's message when one could not be sent. */
+interface RepeatPosts { posted: boolean; unsent?: string }
+
+/**
+ * A commit that first posts the repeats the request's after-roll runs folded (`dualityDice repeat`, v1 `reroll`), in order, and
+ * commits the runs (with their per-roll claims) only after them (task F1b): nothing host-bound comes before a visible roll. A
+ * repeat that could not be sent commits nothing; a commit the host rejects after a repeat was posted leaves the repeat in chat
+ * with the "roll was sent" notice (`rollSent`). The repeats' own automatic triggers wait for the commit. `posts` records the outcome.
+ */
+function commitAfterRepeats(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll, title: (run: V2CommitRun) => string,
+  posts: RepeatPosts): V2Commit {
+  const commit = opts.commit ?? unavailableCommit;
+  return async request => {
+    const repeats = request.runs.flatMap(run => run.folded.filter(isRepeat).map(op => ({ run, op })));
+    if (!repeats.length) return commit(request);
+    let release!: () => void;
+    opts.holdRollTriggers?.(new Promise<void>(resolve => { release = resolve; }));
+    try {
+      for (const { run, op } of repeats) {
+        const sent = await opts.repeatRoll?.(posted.message, { title: title(run), source: run.source.name, die: op.die === 'hope' ? 'hope' : 'duality',
+          advantage: op.withAdvantage === true, disadvantage: op.withDisadvantage === true, ...repeatDice(c, posted.message) });
+        if (!sent) { posts.unsent = 'Not connected. The reroll was not sent.'; return false; }
+        posts.posted = true;
+      }
+      return await commit({ ...request, rollSent: true });
+    } finally {
+      release();
+    }
+  };
 }
 
 /** An after-roll control for a roll's chat card, in its section. */
@@ -1149,6 +1169,11 @@ function rememberClaims(opts: V2SheetOptions, posted: PostedRoll, view: Pick<Rol
   for (const claim of ruleClaims(opts.actorId ?? 'self', view)) remember(claimed, `${posted.key}|${claim}`);
 }
 
+/** Releases claims this sheet took for a rule that then posted and applied nothing, so it can be used again. */
+function forgetClaims(opts: V2SheetOptions, posted: PostedRoll, view: Pick<RollRuleView, 'source' | 'rule'>): void {
+  for (const claim of ruleClaims(opts.actorId ?? 'self', view)) claimed.delete(`${posted.key}|${claim}`);
+}
+
 /**
  * Unclaimed after-roll rules of this sheet that react to the roll: `self` rules on the sheet's own roll, `ally` rules on another
  * character's roll and `any` rules on both (`rollMatches` compares the roller with this sheet's actor).
@@ -1157,15 +1182,16 @@ async function triggerViews(c: CharacterSheet, opts: V2SheetOptions, posted: Pos
   const sources = sheetSources(c).sources;
   if (!sources.length || opts.readOnly?.()) return [];
   const views = await rollTriggerViews(context(c, opts, sources), sources, posted.roll, posted.meta, source => sourceLabels(c, source));
-  return views.filter(view => !isClaimed(opts, posted, view));
+  // A trigger this sheet is still running keeps its control (its claims are taken locally at the click).
+  return views.filter(view => !isClaimed(opts, posted, view) || running.has(claimKey(posted, view)));
 }
 
 /**
  * Buttons for the optional after-roll triggers of a roll in chat: the sheet's own roll (`self` and `any` rules) or another
  * character's roll (`ally` and `any` rules, G2b). Changes of the posted roll go through the single commit call with the roll they
- * change, for the host to apply and claim; a repeat of the roll is posted after the commit. An applied button takes the rule's
- * claims on that roll and is removed, unless its trigger is repeatable; a claim the host recorded (also before a reconnect)
- * hides the button.
+ * change, for the host to apply and claim; a repeat of the roll is posted before that commit (task F1b). A clicked button takes the
+ * rule's claims on that roll on this sheet at once (released when nothing was posted or applied) and is removed once used, unless
+ * its trigger is repeatable; a claim the host recorded (also before a reconnect) hides the button.
  */
 export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll): Promise<V2ChatAction[]> {
   const views = (await triggerViews(c, opts, posted)).filter(view => view.activation !== 'automatic');
@@ -1187,22 +1213,30 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
       if (!source || !rule) { show(`${view.text} changed and cannot be used on this roll.`); return; }
       const labels = sourceLabels(c, source);
       running.add(key);
+      // Taken on this sheet at the click, so a second click (or another rule of its claim group) cannot use it again while the
+      // repeat is posted and the claim commits; released again when nothing was posted or applied.
+      rememberClaims(opts, posted, view);
+      const posts: RepeatPosts = { posted: false };
+      let applied = false;
       try {
         const outcome = await runAndCommit(context(c, opts, current,
           interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source))),
-          current, source, rule, labels, opts.commit ?? unavailableCommit, { event: { roll: posted.roll }, phase: 'after',
+          current, source, rule, labels, commitAfterRepeats(c, opts, posted, () => ruleRollTitle(source, rule, labels), posts),
+          { event: { roll: posted.roll }, phase: 'after',
             roll: posted.ref, confirm: text => confirmDialog(text, view.text),
             check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text, posted),
             reports: run => [chatReport(c, run.report, v2RollSource(c, source))] });
+        applied = outcome.status === 'applied';
         if (outcome.status === 'applied') {
-          rememberClaims(opts, posted, view);
           if (ruleClaims(opts.actorId ?? 'self', view).length) wrapper.remove();
           logReport(c, opts, outcome.request.runs[0].report, v2RollSource(c, source), outcome.request);
-          const unsent = await repeatRolls(c, opts, posted, outcome.request.runs, ruleRollTitle(source, rule, labels));
-          if (unsent) await noticeDialog(unsent, view.text);
         } else if (outcome.status === 'failed' || outcome.status === 'skipped' || outcome.status === 'blocked') show(outcome.message);
-        else if (outcome.status === 'notApplied') show(`${view.text} was not applied.`);
+        else if (outcome.status === 'notApplied' && posts.unsent) await noticeDialog(posts.unsent, view.text);
+        // A repeat in chat whose commit the host rejected was explained by the commit callback ("The roll was sent, ...").
+        else if (outcome.status === 'notApplied' && !posts.posted) show(`${view.text} was not applied.`);
+        if (posts.posted && ruleClaims(opts.actorId ?? 'self', view).length) wrapper.remove();
       } finally {
+        if (!applied && !posts.posted) forgetClaims(opts, posted, view);
         running.delete(key);
       }
     });
@@ -1254,14 +1288,19 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
     if (!runs.length) return;
     const request: V2CommitRequest = { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs,
       reports: runs.map(run => chatReport(c, run.report, v2RollSource(c, run.source))) };
-    if (needsCommit(request) && !await (opts.commit ?? unavailableCommit)(request)) return;
+    // Taken on this sheet before the repeats are posted; released when nothing was posted or applied.
     for (const view of ran) rememberClaims(opts, posted, view);
-    for (const run of runs) logReport(c, opts, run.report, v2RollSource(c, run.source), request);
-    for (const run of runs) {
+    const posts: RepeatPosts = { posted: false };
+    const title = (run: V2CommitRun) => {
       const rule = run.source.automation.rules.find(item => item.id === run.rule);
-      const unsent = rule && await repeatRolls(c, opts, posted, [run], ruleRollTitle(run.source, rule, sourceLabels(c, run.source)));
-      if (unsent) problems.push(unsent);
+      return rule ? ruleRollTitle(run.source, rule, sourceLabels(c, run.source)) : run.label;
+    };
+    if (needsCommit(request) && !await commitAfterRepeats(c, opts, posted, title, posts)(request)) {
+      if (posts.unsent) problems.push(posts.unsent);
+      if (!posts.posted) for (const view of ran) forgetClaims(opts, posted, view);
+      return;
     }
+    for (const run of runs) logReport(c, opts, run.report, v2RollSource(c, run.source), request);
   } catch (error) {
     problems.push(`Automatic roll triggers are unavailable: ${(error as Error).message}`);
   } finally {
