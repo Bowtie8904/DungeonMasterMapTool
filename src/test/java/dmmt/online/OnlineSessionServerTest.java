@@ -2120,11 +2120,11 @@ class OnlineSessionServerTest {
 
     @Test
     void automationBatchCommitsAtomicallyAndTrustsOnlyStructurallyValidRolls() throws Exception {
-        // The v2 "Rally" below is a synthetic copy; the maintained catalog's v1 Rally would win over it (task R2, catalog wins).
-        compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         Campaign.Actor actor = Campaign.Actor.builder().id("batch-hero").name("Hero").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         ObjectNode sheet = communitySheet("Seaborne");
+        // The v2 "Rally" below is a synthetic copy; the maintained catalog's v1 Rally would win over it (task R2, catalog wins).
+        compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         // The workflow source declares the state it writes (task N2 checks setState against the v2 declarations).
         sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Rally").set("automation", MAPPER.readTree(
                 "{\"rules\": [{\"id\": \"state\", \"trigger\": {\"type\": \"passive\"}, \"steps\": [{\"type\": \"state\", \"id\": \"usedToday\","
@@ -9161,8 +9161,6 @@ class OnlineSessionServerTest {
     /** v2: the roll and the layer change commit together; the aura (an effect that lasts while the pool is above 0) ends with the last layer. */
     @Test
     void layerRollOfV2CommitsTheRollAndTheLayerChangeAndTheAuraEndsWithItsLastLayer() throws Exception {
-        // The converted copy stands in for the catalog's after task R3; until then the catalog's v1 copy would win (task R2).
-        compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         Campaign.Actor actor = Campaign.Actor.builder().id("aura-v2").name("Alice").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         JsonNode converted = MAPPER.readTree(G3D_FIXTURE.toFile()).path("confusing-aura");
@@ -9173,6 +9171,8 @@ class OnlineSessionServerTest {
         effect.put("id", "aura-1").put("source", "Confusing Aura").put("sourceActorId", actor.getId()).put("sourceKey", "feature-1");
         effect.putObject("params");
         ObjectNode sheet = communitySheet("Seaborne");
+        // The converted copy stands in for the catalog's after task R3; until then the catalog's v1 copy would win (task R2).
+        compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Confusing Aura").set("automation", converted.deepCopy());
         sheet.withObject("/resources").put("aura-layers", 3);
         sheet.putArray("effects").add(effect);
@@ -9222,8 +9222,6 @@ class OnlineSessionServerTest {
     @Test
     void batchesOfTheV2RuntimeApplyOnTheHostAsTheRuntimeStagedThem() throws Exception {
         JsonNode scenarios = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/g3d-batches.json").toFile());
-        // The converted copies stand in for the catalog's after task R3; until then the catalog's v1 copies would win (task R2).
-        compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         String cookie = cookie();
         int n = 0;
         for (JsonNode raw : scenarios) {
@@ -9233,6 +9231,8 @@ class OnlineSessionServerTest {
             String name = scenario.path("name").asText();
             JsonNode start = scenario.path("start");
             ObjectNode sheet = communitySheet("Seaborne");
+            // The converted copies stand in for the catalog's after task R3; until then the catalog's v1 copies would win (R2).
+            compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
             sheet.set("resources", start.path("resources").deepCopy());
             sheet.set("effects", start.path("effects").deepCopy());
             sheet.set("inventory", start.path("inventory").deepCopy());
@@ -9261,12 +9261,12 @@ class OnlineSessionServerTest {
     /** v2: the unit is used up, and the portion pool refilled, in the same batch that pays the last portion. */
     @Test
     void portionsOfV2RefillThePoolAndUseUpTheJarInOneBatchOnlyWhenThePoolIsEmpty() throws Exception {
-        // The converted copy stands in for the catalog's after task R3; until then the catalog's v1 copy would win (task R2).
-        compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         Campaign.Actor actor = Campaign.Actor.builder().id("jam-v2").name("Alice").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         JsonNode converted = MAPPER.readTree(G3D_FIXTURE.toFile()).path("boomberry-jam");
         ObjectNode sheet = communitySheet("Seaborne");
+        // The converted copy stands in for the catalog's after task R3; until then the catalog's v1 copy would win (task R2).
+        compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         sheet.putArray("inventory").addObject().put("instanceId", "jam-1").put("name", "Boomberry Jam").put("type", "consumable")
                 .put("qty", 2).set("automation", converted.deepCopy());
         sheet.withObject("/resources").put("jam_portions", 2);
