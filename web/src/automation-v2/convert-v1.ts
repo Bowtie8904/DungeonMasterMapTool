@@ -1663,12 +1663,12 @@ class SourceConverter {
       if (spec.extraDice !== undefined) numeric(spec.extraDice, `${path}/damage/extraDice`);
     }
     const tag = `optionTag(${JSON.stringify(legacyId)})`;
-    const after = (id: string, steps: Step[], repeatable: boolean): Rule => {
+    const after = (id: string, steps: Step[], repeatable: boolean, condition = `contains(event.roll.tags, ${tag})`): Rule => {
       const ruleId = `${rule.id}-${id}`;
       if (this.ids.has(ruleId)) reject(path, 'v1-ambiguous', `The generated rule "${ruleId}" collides with another rule`);
       this.ids.add(ruleId);
       return { id: ruleId, label: rule.label, trigger: { type: 'roll', phase: 'after', on: 'any', activation: 'automatic', audience: 'self', scope: 'any',
-        ...repeatable && { repeatable: true } }, condition: formula(`contains(event.roll.tags, ${tag})`), steps };
+        ...repeatable && { repeatable: true } }, condition: formula(condition), steps };
     };
     if (input.expendOn !== undefined) {
       const face = numeric(input.expendOn, `${path}/expendOn`);
@@ -1696,7 +1696,9 @@ class SourceConverter {
       if (spec.dismiss !== undefined) steps.push({ type: 'branch', condition: formula(`resources[${JSON.stringify(resource)}] <= 0`), then: [
         { type: 'change', resource: this.resource(spec.dismiss, `${at}/dismiss`, true), operation: 'set', amount: 0 },
         { type: 'report', text: 'No extra Hope dice remain; the Divine Manifestation disappears.' }] });
-      this.extraRules.push(after('extra-hope-die', steps, false));
+      // A repeat of the roll (tagged `reroll`) copies the option's tag but pays nothing: v1's host charges the option again for
+      // its extra die (the resent hostOptions), which a v2 repeat does not, so the extra die is not rolled on a repeat.
+      this.extraRules.push(after('extra-hope-die', steps, false, `contains(event.roll.tags, ${tag}) && !contains(event.roll.tags, "reroll")`));
     }
   }
 

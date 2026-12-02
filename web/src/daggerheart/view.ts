@@ -95,6 +95,9 @@ export interface RollRequest {
   weapon?: string;
 }
 
+/** A host update of a roll in chat. */
+export type RollUpdate = Extract<import('../protocol').ServerMessage, { type: 'rollUpdate' }>;
+
 /** Lets other parts of the page (the compendium) change a sheet and have an open view refresh. */
 export class SheetBus {
   artwork?: string;
@@ -125,6 +128,16 @@ export class SheetBus {
   deliverRoll(m: RollMessage | null): void {
     [...this.rollWatchers].forEach(listener => listener(m));
     if (m) this.v2RollPosted?.(m);
+  }
+  private rollUpdateWatchers = new Set<(update: RollUpdate) => void>();
+  /** Calls `listener` with each host update of a roll in chat (task G2e). Returns an unsubscribe. */
+  watchRollUpdates(listener: (update: RollUpdate) => void): () => void {
+    this.rollUpdateWatchers.add(listener);
+    return () => { this.rollUpdateWatchers.delete(listener); };
+  }
+  /** Delivers a host update of a roll in chat (its changed dice, total, outcome or claims). */
+  deliverRollUpdate(update: RollUpdate): void {
+    [...this.rollUpdateWatchers].forEach(listener => listener(update));
   }
   /** Automation v2 after-roll controls for this sheet's own roll in chat; set by the rendered sheet. */
   v2RollActions?: (m: RollMessage) => Promise<V2ChatAction[]>;
@@ -835,9 +848,20 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       const ref = m.ref;
       void hold.then(async () => {
         const posted = postedRoll(c, m, bus.sent.get(ref));
-        if (posted) await v2AutomaticRollTriggers(c, v2Options, posted);
+        if (posted) await v2AutomaticRollTriggers(c, v2Options, posted, next => postedRoll(c, next, bus.sent.get(ref)));
       });
     };
+    // The next host update of a roll in chat (task G2e): automatic rules that do not change the roll wait for the ones that do.
+    v2Options.rollUpdated = m => new Promise(resolve => {
+      const stop = bus.watchRollUpdates(update => {
+        if (update.id !== m.id || update.ts !== m.ts) return;
+        clearTimeout(timer);
+        stop();
+        const { type: _type, ...changes } = update;
+        resolve({ ...m, ...changes });
+      });
+      const timer = setTimeout(() => { stop(); resolve(undefined); }, 15000);
+    });
   }
   const rollDamage = (label: string, expression: string, rollSource?: RollSource) =>
     sendRoll('damage', undefined, rollSource, undefined, { tags: ['damage'], ...(rollSource && { rollSource }) })({ label, expression });

@@ -148,8 +148,38 @@ class AutomationBatchG2eTest {
         ObjectNode request = request(rule, null, "{\"type\":\"report\",\"source\":\"f1\",\"text\":\"Read.\"}");
         ObjectNode report = request.putArray("reports").addObject().put("title", "Thought Delver");
         report.putArray("lines").add("Read.");
-        report.putObject("followUp").put("rule", followUp);
+        report.putObject("followUp").put("rule", followUp).put("source", "f1");
         return request;
+    }
+
+    @Test
+    void eachReportsFollowUpIsResolvedAgainstTheRunOfItsOwnSource() {
+        SourceAutomation.V2 rules = rules(FOLLOW_UP_RULES);
+        ObjectNode request = request("use", null, "{\"type\":\"report\",\"source\":\"f1\",\"text\":\"Read.\"}",
+                "{\"type\":\"report\",\"source\":\"f2\",\"text\":\"Read.\"}");
+        ((ObjectNode) request.path("sources")).putObject("f2").putNull("expected").put("kind", "feature").put("name", "Second Delver");
+        ArrayNode runs = request.putArray("runs");
+        runs.addObject().put("source", "f1").put("rule", "use").put("operations", 1);
+        runs.addObject().put("source", "f2").put("rule", "use").put("operations", 1);
+        ArrayNode reports = request.putArray("reports");
+        for (String source : List.of("f1", "f2")) {
+            ObjectNode report = reports.addObject().put("title", "Thought Delver");
+            report.putArray("lines").add("Read.");
+            report.putObject("followUp").put("rule", "delve").put("source", source);
+        }
+        Map<String, ObjectNode> sheets = new java.util.LinkedHashMap<>();
+        ObjectNode sheet = sheet();
+        sheet.withArray("features").addObject().put("instanceId", "f2").put("name", "Second Delver");
+        sheets.put("hero", sheet);
+        AutomationBatch.Result result = AutomationBatch.apply(request, "hero", sheets, 0, null, java.util.Set.of(), (card, spell) -> false,
+                key -> rules);
+        assertEquals("f1", result.messages().get(0).followUp().path("source").asText());
+        assertEquals("f2", result.messages().get(1).followUp().path("source").asText());
+        assertEquals("Second Delver", result.messages().get(1).followUp().path("name").asText());
+        // A report naming a source no run of the batch has is refused.
+        ((ObjectNode) reports.get(1).path("followUp")).put("source", "f3");
+        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(request, "hero", sheets, 0, null,
+                java.util.Set.of(), (card, spell) -> false, key -> rules)).status());
     }
 
     @Test
@@ -171,6 +201,26 @@ class AutomationBatchG2eTest {
         ObjectNode plain = followUpRequest("use", "delve");
         ((ObjectNode) plain.path("reports").get(0)).remove("followUp");
         assertNull(apply(plain, null, rules, 1).messages().getFirst().followUp());
+    }
+
+    /** The posted roll of an expend-parity.json case, as v1's host stores it. */
+    static ObjectNode expendRoll(JsonNode item, String label) {
+        ObjectNode roll = MAPPER.createObjectNode().put("kind", "duality");
+        ArrayNode breakdown = roll.putArray("breakdown");
+        breakdown.addObject().put("label", "Hope die").put("expression", "1d12").putArray("rolls").add(item.path("hope").asInt());
+        breakdown.addObject().put("label", "Fear die").put("expression", "1d12").putArray("rolls").add(item.path("fear").asInt());
+        if (item.has("crystal")) breakdown.addObject().put("label", label).put("expression", "0+1d4").putArray("rolls").add(item.path("crystal").asInt());
+        if (item.has("extra")) breakdown.addObject().put("label", "Other Charm").put("expression", "0+1d4").putArray("rolls").add(item.path("extra").asInt());
+        return roll;
+    }
+
+    @Test
+    void v1sExpendCheckMatchesTheSharedExpendCases() throws Exception {
+        JsonNode fixture = MAPPER.readTree(getClass().getResourceAsStream("/daggerheart/automation-v2/expend-parity.json"));
+        String label = fixture.path("label").asText();
+        for (JsonNode item : fixture.path("cases"))
+            assertEquals(item.path("expends").asBoolean(), OnlineSessionServer.optionDieShows(expendRoll(item, label), label,
+                    fixture.path("face").asInt()), item.path("name").asText());
     }
 
     @Test

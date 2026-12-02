@@ -893,8 +893,11 @@ export interface V2CommitRequest {
 
 /** One "ACTION USED" chat report: title and lines, posted for the acting character with an optional chat roll source. */
 export interface V2Report { title: string; lines: string[]; rollSource?: RollSource;
-  /** The rule's chat follow-up (`Rule.followUp`, task G2e), which the host attaches to the posted report as `actionFollowUp`. */
-  followUp?: { rule: string } }
+  /**
+   * The rule's chat follow-up (`Rule.followUp`, task G2e) and the source instance of the run that produced this report, which the
+   * host resolves against that run and attaches to the posted report as `actionFollowUp`.
+   */
+  followUp?: { rule: string; source: string } }
 
 /** Applies staged results. Resolves true once applied; false when nothing was applied (the callback informs the user). */
 export type V2Commit = (request: V2CommitRequest) => Promise<boolean>;

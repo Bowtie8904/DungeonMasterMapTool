@@ -9,14 +9,14 @@ import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { CANCELLED, runRule, type DamageRequest, type Interactions, type RollRequest } from '../automation-v2/runtime';
 import type { Automation as V2Automation, Category, Rule } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { installFakeDom, settle } from '../automation-v2/test-dom';
+import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { actionBlocker, actionButtonText, actionTextVars, type Automation } from './engine';
-import { attackDamageContext, v2WeaponEffectTag, v2WeaponTag } from './rollbuttons';
-import { postedRoll, v2DamageRule, v2FollowUp, v2OptionTag, v2RunAction } from './v2-sheet';
-import { renderSheetView, SheetBus } from './view';
+import { attackDamageContext, rerollRequestFor, v2WeaponEffectTag, v2WeaponTag } from './rollbuttons';
+import { postedRoll, v2AutomaticRollTriggers, v2DamageRule, v2FollowUp, v2OptionTag, v2RunAction } from './v2-sheet';
+import { renderSheetView, SheetBus, type RollRequest as SheetRollRequest } from './view';
 
 const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
 type Entry = { id: string; name: string; domain?: string; text?: string; automation?: Automation; features?: { name: string; automation?: Automation }[] };
@@ -93,7 +93,7 @@ describe('G2e Thought Delver: followUpAction', () => {
       const request = commit.mock.calls[0][0];
       // v1's host: cost {hope: 1}, the report text, and actionFollowUp {name, id: 'delve', label}.
       expect(request.runs[0].result.operations.map(op => op.type)).toEqual(['spend', 'report']);
-      expect(request.reports).toEqual([expect.objectContaining({ followUp: { rule: 'action-delve' },
+      expect(request.reports).toEqual([expect.objectContaining({ followUp: { rule: 'action-delve', source: key },
         lines: expect.arrayContaining(["Read the target's vague surface thoughts. You may make a Spellcast Roll from this message to delve deeper."]) })]);
       // The chat button: v1 shows the follow-up's chatButton text, disabled with its actionBlocker.
       const source = sheetSources(c).sources[0];
@@ -128,26 +128,29 @@ describe('G2e chatDamage', () => {
 
 describe('G2e Superior Alconite Crystal: expendOn', () => {
   const tag = 'option:item:Superior Alconite Crystal:crystal';
-  const rolled = (hope: number, crystal: number) => message({ rolls: [hope, 4, crystal], source: `action,trait:Instinct,spellcast,${tag}`,
-    breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [hope], total: hope }, { label: 'Fear die', expression: '1d12', rolls: [4], total: 4 },
-      { label: 'Superior Alconite Crystal', expression: '0+1d4', rolls: [crystal], total: crystal, option: tag }, { label: 'Instinct', expression: '3', rolls: [], total: 3 }] });
 
-  /** v1's host (applyExpendingOptions): the pool empties when a die of the option's own breakdown entry shows the face. */
-  const v1Expends = (m: RollMessage) => m.breakdown!.some(detail => detail.label === 'Superior Alconite Crystal' && detail.rolls.includes(4));
+  /** The shared cases whose v1 result the Java host check (OnlineSessionServer.optionDieShows) asserts. */
+  const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/expend-parity.json', import.meta.url)), 'utf8')) as
+    { label: string; face: number; cases: { name: string; hope: number; fear: number; crystal?: number; extra?: number; expends: boolean }[] };
+  /** The case's roll as the host posts it: the option's contribution keeps its tag (tagOptionDetails). */
+  const fixtureRoll = (item: typeof fixture.cases[number]) => message({ rolls: [item.hope, item.fear, ...item.crystal !== undefined ? [item.crystal] : [],
+    ...item.extra !== undefined ? [item.extra] : []], source: `action,trait:Instinct,spellcast${item.crystal !== undefined ? `,${tag}` : ''}`,
+  breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [item.hope], total: item.hope }, { label: 'Fear die', expression: '1d12', rolls: [item.fear], total: item.fear },
+    ...item.crystal !== undefined ? [{ label: fixture.label, expression: '0+1d4', rolls: [item.crystal], total: item.crystal, option: tag }] : [],
+    ...item.extra !== undefined ? [{ label: 'Other Charm', expression: '0+1d4', rolls: [item.extra], total: item.extra, option: 'option:item:Other Charm:charm' }] : []] });
 
-  it('empties the pool exactly when the option\'s own die shows 4, with v1\'s card line, never for a matching Hope die', async () => {
+  it('empties the pool exactly on the shared cases where v1\'s host does, with v1\'s card line', async () => {
     const item = convertEntry('items.json', 'superior-alconite-crystal', 'items');
     expect(rule(item.automation, 'option-crystal-expend').trigger).toMatchObject({ type: 'roll', phase: 'after', activation: 'automatic', repeatable: true });
-    for (const [hope, crystal] of [[9, 4], [4, 2], [4, 4], [1, 3]]) {
+    for (const kase of fixture.cases) {
       const c = sheet();
       c.inventory = [{ name: item.name, qty: 1, type: 'gear', automation: item.automation } as CharacterSheet['inventory'][number]];
-      const m = rolled(hope, crystal);
+      const m = fixtureRoll(kase);
       const { result, source } = await run(c, 'option-crystal-expend', m);
       expect(v2OptionTag(c, source, 'crystal')).toBe(tag);
-      expect(result.status).toBe('completed');
       const operations = result.status === 'completed' ? result.operations : [];
-      expect(operations.length > 0, `${hope}/${crystal}`).toBe(v1Expends(m));
-      if (v1Expends(m)) expect(operations).toEqual([
+      expect(operations.length > 0, kase.name).toBe(kase.expends);
+      if (kase.expends) expect(operations).toEqual([
         expect.objectContaining({ type: 'change', operation: 'set', requested: 0 }),
         expect.objectContaining({ type: 'report', text: 'Superior Alconite Crystal rolled 4: its energy is expended until it is recharged as a downtime move.' })]);
     }
@@ -156,6 +159,104 @@ describe('G2e Superior Alconite Crystal: expendOn', () => {
     c.inventory = [{ name: item.name, qty: 1, type: 'gear', automation: item.automation } as CharacterSheet['inventory'][number]];
     const { result } = await run(c, 'option-crystal-expend', message());
     expect(result.status).toBe('skipped');
+  });
+
+  it('a repeat of the roll keeps the option\'s tag on its contribution, so a repeat that shows the face empties the pool, as v1', async () => {
+    const item = convertEntry('items.json', 'superior-alconite-crystal', 'items');
+    const original = fixtureRoll(fixture.cases[1]);
+    const repeat = rerollRequestFor(original, { title: 'Reroll', source: 'Lucky', die: 'duality' })!;
+    expect(repeat.contributions!.find(part => part.label === fixture.label)).toMatchObject({ option: tag });
+    expect(repeat.source!.split(',')).toEqual(expect.arrayContaining([tag, 'reroll']));
+    // The host posts the repeat with new faces; its option entry keeps the tag (tagOptionDetails), and the 4 now empties the pool.
+    const posted = message({ rolls: [2, 5, 4], source: repeat.source, breakdown: repeat.contributions!.map(part => ({ ...part,
+      rolls: part.label === 'Hope die' ? [2] : part.label === 'Fear die' ? [5] : part.label === fixture.label ? [4] : [], total: 0 })) });
+    const c = sheet();
+    c.inventory = [{ name: item.name, qty: 1, type: 'gear', automation: item.automation } as CharacterSheet['inventory'][number]];
+    const { result } = await run(c, 'option-crystal-expend', posted);
+    expect(result.status === 'completed' && result.operations.map(op => op.type)).toEqual(['change', 'report']);
+  });
+
+  it('round trip: the roll dialog tags the option\'s contribution, the host keeps it on the entry, postedDice exposes it', async () => {
+    const automation = convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'items', entries: [{ id: 'charm', name: 'Charm',
+      automation: { resources: [{ id: 'charm', label: 'Charged', initial: 1, max: 1 }],
+        rollOptions: [{ id: 'spark', label: 'Charm', roll: 'action', dice: '1d4', requiresResource: 'charm', expendOn: 4 }] } }] }).entries[0].automation;
+    const { body } = installFakeDom();
+    const c = sheet();
+    c.inventory = [{ name: 'Charm', qty: 1, type: 'gear', automation } as CharacterSheet['inventory'][number]];
+    expect(syncAutomationState(c)).toBeUndefined();
+    const rolls: SheetRollRequest[] = [];
+    const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { rolls.push(request); return true; },
+      onV2Commit: async () => true }) as unknown as FakeElement;
+    await settle();
+    await root.querySelector('div.trait')!.click();
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    await dialog.querySelectorAll('div.dh-roll-option-row').find(row => row.text().includes('Charm'))!.querySelector('input')!.toggle(true);
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    const charmTag = 'option:item:Charm:spark';
+    const part = rolls[0].contributions!.find(item => item.option !== undefined)!;
+    expect(part).toMatchObject({ option: charmTag, expression: expect.stringContaining('1d4') });
+    expect(rolls[0].source!.split(',')).toContain(charmTag);
+    // The host (OnlineSessionServer.tagOptionDetails, AutomationBatchG2eTest) copies the tag onto the entry with the contribution's label.
+    const m = message({ kind: 'duality', rolls: [5, 3, 4], source: rolls[0].source, breakdown: rolls[0].contributions!.map(item => ({
+      label: item.label, expression: item.expression, rolls: item === part ? [4] : /^1d12$/.test(item.expression) ? [item.label === 'Hope die' ? 5 : 3] : [],
+      total: 0, ...item.option && { option: item.option } })) });
+    const event = postedRoll(c, m)!.roll;
+    expect(event.dice.filter(die => die.option === charmTag).map(die => die.face)).toEqual([4]);
+    const { result } = await run(c, 'option-spark-expend', m);
+    expect(result.status === 'completed' && result.operations.map(op => op.type)).toEqual(['change', 'report']);
+  });
+});
+
+/** A sheet with the converted Hallowed Hope feature, the Fourth Circle pool stand-in, and `extra` v2 features before them. */
+function hallowedSheet(left: number, extra: CharacterSheet['features'] = []): CharacterSheet {
+  const raw = entry('classes.json', 'summoner-theurgy-mastery').features!.find(feature => feature.name === 'Hallowed Hope')!;
+  const hallowed = (convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'classes',
+    entries: [{ id: 'mastery', name: 'Mastery', features: [raw] }] }).entries[0] as unknown as Entry).features![0];
+  const circle = convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'classes', entries: [{ id: 'circle', name: 'Fourth Circle',
+    automation: { resources: [{ id: 'summoner-circle-4', label: 'Fourth Circle', initial: 0, max: 1 }] } }] }).entries[0].automation;
+  const c = sheet();
+  c.features = [...extra, { source: 'Class', name: 'Hallowed Hope', text: '', automation: hallowed.automation },
+    { source: 'Class', name: 'Fourth Circle', text: '', automation: circle }] as CharacterSheet['features'];
+  c.resources = { 'summoner-hallowed-hope': left, 'summoner-circle-4': 1 };
+  expect(syncAutomationState(c)).toBeUndefined();
+  return c;
+}
+
+describe('G2e Hallowed Hope: roll order and repeats', () => {
+  const hallowedTag = 'option:feat:Hallowed Hope:hallowed-hope';
+
+  it('a repeat of the roll (tagged reroll) rolls no free extra Hope die: v1 charges the option again, a v2 repeat pays nothing', async () => {
+    const c = hallowedSheet(2);
+    const index = sheetSources(c).sources.findIndex(source => source.name === 'Hallowed Hope');
+    const first = await run(c, 'option-hallowed-hope-extra-hope-die', message({ rolls: [5, 7], source: `action,${hallowedTag}`, breakdown: undefined }), index);
+    expect(first.result.status).toBe('completed');
+    const repeat = await run(c, 'option-hallowed-hope-extra-hope-die', message({ rolls: [5, 7], source: `action,${hallowedTag},reroll`, breakdown: undefined }), index);
+    expect(repeat.result.status).toBe('skipped');
+  });
+
+  it('the extra die applies first and the other automatic rules see the changed outcome, as on v1\'s host', async () => {
+    // An automatic rule listed before Hallowed Hope that reacts to a roll with Fear.
+    const watch = { rules: [{ id: 'watch', label: 'Fear Watch', trigger: { type: 'roll', phase: 'after', on: 'any', activation: 'automatic' },
+      condition: { expr: 'event.roll.outcome == "fear"' }, steps: [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: 1 }] }] };
+    for (const [extraHope, fearRuns] of [[10, false], [3, true]] as const) {
+      installFakeDom();
+      const c = hallowedSheet(2, [{ source: 'Class', name: 'Fear Watch', text: '', automation: watch }] as unknown as CharacterSheet['features']);
+      const m = message({ rolls: [3, 7], total: 12, outcome: 'fear', source: `action,trait:Instinct,${hallowedTag}`, breakdown: undefined });
+      const commit = vi.fn(async (_request: V2CommitRequest) => true);
+      const rollUpdated = vi.fn(async (_m: RollMessage) => ({ ...m, rolls: [Math.max(3, extraHope), 7], total: 12 - 3 + Math.max(3, extraHope),
+        ...extraHope > 7 ? { outcome: 'hope' as const } : {} }));
+      await v2AutomaticRollTriggers(c, { commit, rollUpdated }, postedRoll(c, m)!);
+      // First commit: the extra die alone (the rule that changes the roll), armed for the roll's update before it is sent.
+      expect(rollUpdated).toHaveBeenCalledOnce();
+      expect(commit.mock.calls[0][0].runs.map(item => item.rule)).toEqual(['option-hallowed-hope-extra-hope-die']);
+      expect(commit.mock.calls[0][0].runs[0].result.operations).toContainEqual(expect.objectContaining({ type: 'dualityDice', operation: 'extraDie' }));
+      // Then the others on the changed roll: Fear Watch runs only when the roll still has Fear.
+      const later = commit.mock.calls.slice(1).flatMap(call => call[0].runs.map(item => item.rule));
+      expect(later, String(extraHope)).toEqual(fearRuns ? ['watch'] : []);
+      if (fearRuns) expect(commit.mock.calls[1][0].runs[0].roll).toMatchObject({ rolls: [3, 7] });
+    }
   });
 });
 

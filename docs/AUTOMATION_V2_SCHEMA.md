@@ -579,9 +579,10 @@ variant naming the blocked weapon, read by the attack blocker), and no catalog e
 **`Rule.followUp`.** An action or after-roll rule with a chat report may name another action rule of the same source that is
 offered in the chat (`trigger.visibility` `chat` or `both`; validation codes `context` for a before-roll, passive or event rule
 and for a rule with `presentation.noReport`, `reference` for an unknown rule, the rule itself or a sheet-only action). The sheet
-adds `followUp: {rule}` to the run's report (`V2Report`, the batch's `reports[]`). The host resolves it against the batch: some
-run of the batch whose rule (read through its source's v2 automation, `SourceAutomation`) declares that `followUp`, and the named
-rule is a chat action of the same source; otherwise it rejects the batch (400). It attaches the result to that report's chat
+adds `followUp: {rule, source}` to the run's report (`V2Report`, the batch's `reports[]`), `source` being the instance key of the
+run that produced the report. The host resolves it against that run: a run of the batch from that source whose rule (read
+through its source's v2 automation, `SourceAutomation`) declares that `followUp`, and the named rule is a chat action of the same
+source; otherwise it rejects the batch (400). Two instances whose rules declare the same follow-up each get their own source. It attaches the result to that report's chat
 message as v1's `actionFollowUp: {name, id, label}` (the source's name, the rule ID, the rule's label) plus `source` (the
 instance key) and `rule`. The chat card shows a v2 follow-up's button with the rule's `texts.chatButton` (else its label),
 disabled with the rule's blocker, and a click runs the rule on the sheet (`v2FollowUp`, `bus.v2FollowUp`); a follow-up without
@@ -607,7 +608,16 @@ tag: a `forEach` over `event.roll.dice` collects `die.option == optionTag(id) &&
 set to 0 with v1's line as the report. A matching Hope or Fear die never counts, as v1 matches the option's own breakdown entry.
 An automatic repeatable run that staged nothing is neither committed nor reported. v1 `RollOption.extraHopeDie` (read by v1's host
 only for a `hostOwned` option) converts to an automatic after-roll rule `<rule>-extra-hope-die` on the option's tag:
-`dualityDice extraDie hope`, then the dismiss pool set to 0 with v1's line when the resource is empty.
+`dualityDice extraDie hope`, then the dismiss pool set to 0 with v1's line when the resource is empty. It does not run on a repeat
+of the roll (tagged `reroll`): the repeat copies the option's tag but pays nothing, whereas v1's host charges the option again.
+A repeat keeps each contribution's `option` (`rerollRequestFor`), so the expend check runs on it as v1's host does.
+
+**Automatic rule order.** When automatic after-roll rules of a roll change its dice or outcome (`dualityDice` other than
+`repeat`, `editDice` of the event roll, `rollOutcome`), the sheet commits every rule that changes the posted roll first (with
+their flat modifiers, one batch per roll reference as G2a requires), waits for the host's update of the roll
+(`V2SheetOptions.rollUpdated`, fed by the client's `rollUpdate` messages through `SheetBus.deliverRollUpdate`; at most 15 s), and
+then runs the other automatic rules on the changed roll, as v1's host applies its roll changes before anything reads the outcome.
+The wait comes after the roll is in chat. Without dice or outcome changes, every automatic rule commits together as before.
 
 **`requestRoll.weaponEffect`.** With `weapon`, it names the key of an effect a top-level `applyEffect` step of the same rule
 applies; `weapon` is then an action rule of that effect's automation with a top-level `requestDamage` of literal dice

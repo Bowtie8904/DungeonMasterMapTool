@@ -290,6 +290,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
         }
         if (m.type === 'rollUpdate') {
           store.applyRollUpdate(m);
+          bus.deliverRollUpdate(m);
           return;
         }
         if (m.type === 'snapshot') store.applySnapshot(m.seq, m.state);

@@ -38,7 +38,7 @@ export interface AutomationBatch {
 
 export interface BatchReport { title: string; lines: string[]; rollSource?: RollSource;
   /** A chat follow-up rule (task G2e): the host resolves it against the batch's runs and attaches it as `actionFollowUp`. */
-  followUp?: { rule: string } }
+  followUp?: { rule: string; source: string } }
 
 /** Limits of a batch report, matching the host. */
 export const MAX_BATCH_REPORTS = 20;
@@ -195,7 +195,7 @@ function batchReports(reports: NonNullable<V2CommitRequest['reports']>, fallback
   return reports.map(report => {
     const lines = report.lines.length > MAX_REPORT_LINES ? [...report.lines.slice(0, MAX_REPORT_LINES - 1), '...'] : report.lines;
     return { title: clip(report.title.trim() || fallback, 240), lines: lines.map(line => clip(line, 1000)),
-      ...report.rollSource && { rollSource: report.rollSource }, ...report.followUp && { followUp: { rule: report.followUp.rule } } };
+      ...report.rollSource && { rollSource: report.rollSource }, ...report.followUp && { followUp: { rule: report.followUp.rule, source: report.followUp.source } } };
   });
 }
 

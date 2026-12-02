@@ -468,8 +468,9 @@ final class AutomationBatch {
             if (node.has("followUp")) {
                 // Task G2e: {rule}, resolved against the batch's runs and their sources' v2 rules by resolveFollowUps.
                 ObjectNode requested = object(node.path("followUp"), "report follow-up");
-                closed(requested, Set.of("rule"), Set.of("rule"));
-                followUp = MAPPER.createObjectNode().put("rule", localId(requested.path("rule"), "follow-up rule", actorId));
+                closed(requested, Set.of("rule", "source"), Set.of("rule", "source"));
+                followUp = MAPPER.createObjectNode().put("rule", localId(requested.path("rule"), "follow-up rule", actorId))
+                        .put("source", text(requested.path("source"), "follow-up source", 1, 300));
             }
             out.add(new Message(title, List.copyOf(content), rollSource, followUp));
         }
@@ -477,9 +478,10 @@ final class AutomationBatch {
     }
 
     /**
-     * A report's chat follow-up (task G2e, v1 followUpAction and chatDamage): a run of the batch whose rule (read through its
-     * source's v2 automation, P4) declares {@code followUp} equal to the requested rule, which must be a chat-visible action rule
-     * of the same source. The resolved follow-up is v1's {@code actionFollowUp} shape {name, id, label} plus the v2 source key
+     * A report's chat follow-up (task G2e, v1 followUpAction and chatDamage): {@code {rule, source}} names the run that produced the
+     * report by its source; a run of the batch from that source whose rule (read through its source's v2 automation, P4) declares
+     * {@code followUp} equal to the requested rule, which must be a chat-visible action rule of the same source. Two instances
+     * whose rules declare the same follow-up therefore each get their own source. The resolved follow-up is v1's {@code actionFollowUp} shape {name, id, label} plus the v2 source key
      * and rule ID; the client's button runs that rule.
      */
     private static List<Message> resolveFollowUps(List<Message> messages, List<Run> runs, String workflowSource, String workflowName,
@@ -491,8 +493,10 @@ final class AutomationBatch {
         for (Message message : messages) {
             if (message.followUp() == null) { out.add(message); continue; }
             String id = message.followUp().path("rule").asText();
+            String source = message.followUp().path("source").asText();
             ObjectNode resolved = null;
             for (Run run : runs) {
+                if (!run.source().equals(source)) continue;
                 dmmt.online.automation.SourceAutomation.V2 rules = rulesOf == null ? null : rulesOf.apply(run.source());
                 if (rules == null) continue;
                 JsonNode declaring = null, target = null;

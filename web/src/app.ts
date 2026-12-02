@@ -1329,6 +1329,7 @@ export class App {
           entry.m = { ...entry.m, ...update };
           this.renderLog(entry);
         }
+        for (const handle of this.sheetHandles?.values() ?? []) handle.bus.deliverRollUpdate(msg);
         break;
       }
       case 'roll':

@@ -15,7 +15,7 @@ import { dialogInteractions, unavailableCommit, type DamagePending, type RollGat
 import { rollEventContext, rollEventData, rollKind } from '../automation-v2/roll-event';
 import { CANCELLED, collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type Operation,
   type PartyMember, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
-import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, passiveDamageTypeChoice, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
+import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, isPostedRollChange, needsCommit, passiveDamagePools, passiveDamageTypeChoice, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
   outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, ruleChatButtonText, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, stateFieldEdit, type StateFieldView, sourceView,
   walkSteps, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun, type V2Report } from '../automation-v2/surfaces';
@@ -90,6 +90,11 @@ export interface V2SheetOptions {
    * from its message and host-derived identity for ally and any rules. Without it every roll is read as the sheet's own.
    */
   actorId?: string;
+  /**
+   * Resolves with the message of the roll in chat `m` after the host's next update of it (task G2e: the automatic rules that do
+   * not change a roll wait for the rules that do), or undefined when it does not arrive. Armed before the commit that changes it.
+   */
+  rollUpdated?: (m: RollMessage) => Promise<RollMessage | undefined>;
 }
 
 const sheetRuntimeContext = (c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions) =>
@@ -186,11 +191,12 @@ export function v2RollSource(c: CharacterSheet, source: Pick<RuntimeSource, 'key
 }
 
 /** A run's chat report for this character, with the "ACTION USED" length limit applied as the chat shows it. */
-function chatReport(c: CharacterSheet, report: { title: string; lines: string[] }, rollSource?: RollSource, rule?: Pick<Rule, 'followUp'>): V2Report {
+function chatReport(c: CharacterSheet, report: { title: string; lines: string[] }, rollSource?: RollSource,
+  run?: { source: Pick<RuntimeSource, 'key'>; rule?: Pick<Rule, 'followUp'> }): V2Report {
   const parsed = parseActionReport(formatActionReport({ ...report, character: c.name }));
   return { title: parsed?.title ?? report.title, lines: parsed?.lines ?? report.lines, ...rollSource && { rollSource },
-    // The rule's chat follow-up (task G2e): the host attaches it to the posted report.
-    ...rule?.followUp && { followUp: { rule: rule.followUp } } };
+    // The rule's chat follow-up (task G2e), named with the run's source: the host resolves it against that run.
+    ...run?.rule?.followUp && { followUp: { rule: run.rule.followUp, source: run.source.key } } };
 }
 
 /** Logs a run's report, unless the commit callback already posted it with the commit (`commitReports`). */
@@ -506,7 +512,7 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
     try {
       outcome = await runAndCommit({ ...ctx, interactions }, all, source, latest, labels,
         commitRest, { confirm: text => confirmDialog(text, label),
-          reports: run => latest.presentation?.noReport ? [] : [chatReport(c, run.report, input.rollSource ?? rollSource, latest)] });
+          reports: run => latest.presentation?.noReport ? [] : [chatReport(c, run.report, input.rollSource ?? rollSource, { source, rule: latest })] });
     } catch (error) {
       const after = await afterRoll();
       settle();
@@ -1438,7 +1444,7 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
           { event: { roll: posted.roll }, phase: 'after',
             roll: posted.ref, confirm: text => confirmDialog(text, view.text),
             check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text, posted),
-            reports: run => silent ? [] : [chatReport(c, run.report, v2RollSource(c, source), rule)] });
+            reports: run => silent ? [] : [chatReport(c, run.report, v2RollSource(c, source), { source, rule })] });
         applied = outcome.status === 'applied';
         if (outcome.status === 'applied') {
           if (ruleClaims(opts.actorId ?? 'self', view).length) wrapper.remove();
@@ -1472,17 +1478,47 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
  * state, and commits their state changes in one request. Runs that would change the posted roll, or fail, are
  * left out and reported in one notice.
  */
-export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll): Promise<void> {
+export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll,
+  /** Rebuilds the posted roll from its updated message (with the sheet's saved request), for the rules that run after a change. */
+  rebuild?: (m: RollMessage) => PostedRoll | undefined): Promise<void> {
   if (automaticRolls.has(posted.key)) return;
   remember(automaticRolls, posted.key);
   const problems: string[] = [];
   try {
-    const views = (await triggerViews(c, opts, posted)).filter(view => view.activation === 'automatic');
-    if (!views.length) return;
+    // Task G2e: rules that change the posted roll (an extra Duality die, rerolls, dice edits, an outcome) apply first, and the other
+    // rules see the roll as the host changed it, as v1's host applies its roll changes before anything reads the outcome. The wait
+    // for the changed roll comes after the roll is in chat.
+    const done = new Set<string>();
+    const taken = new Set<string>();
+    const first = await automaticPass(c, opts, posted, problems, done, taken, 'changes');
+    if (!first.committed) {
+      if (!first.ran) await automaticPass(c, opts, posted, problems, done, taken, 'all');
+      return;
+    }
+    const updated = first.updated ? await first.updated : undefined;
+    const next = updated ? rebuild?.(updated) ?? postedRoll(c, updated) : undefined;
+    // Without a roll update (no host connection to report it), the remaining rules read the roll as it was posted.
+    await automaticPass(c, opts, next ?? posted, problems, done, taken, 'all');
+  } catch (error) {
+    problems.push(`Automatic roll triggers are unavailable: ${(error as Error).message}`);
+  } finally {
+    if (problems.length) await noticeDialog(problems.join('\n\n'), 'Automatic roll triggers');
+  }
+}
+
+/**
+ * One commit of automatic after-roll rules of a roll: with `changes`, only the rules whose runs change the posted roll; with `all`,
+ * every rule not run yet (`done`). Rules run in sheet order on chained state. `updated` resolves with the roll's message after the
+ * host's next update of it (armed before the commit), when the sheet can observe it.
+ */
+async function automaticPass(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll, problems: string[], done: Set<string>,
+  taken: Set<string>, mode: 'changes' | 'all'): Promise<{ ran: boolean; committed: boolean; updated?: Promise<RollMessage | undefined> }> {
+  {
+    const views = (await triggerViews(c, opts, posted)).filter(view => view.activation === 'automatic' && !done.has(claimKey(posted, view)));
+    if (!views.length) return { ran: false, committed: false };
     const sources = sheetSources(c).sources;
     const event = { roll: posted.roll };
     const runs: V2CommitRun[] = [];
-    const taken = new Set<string>();
     const ran: RollRuleView[] = [];
     let state: WorkflowState | undefined;
     for (const view of views) {
@@ -1495,6 +1531,10 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
       const ctx = context(c, opts, sources, interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source)));
       if (state) ctx.state = state;
       const result = await runRule(ctx, source, rule.id, event);
+      // The first pass keeps only runs that change the posted roll; every other rule waits for the changed roll.
+      // Every change of the posted roll goes in this first batch (one batch per roll reference, G2a).
+      if (mode === 'changes' && (result.status !== 'completed' || !result.operations.some(op => isPostedRollChange(op)))) continue;
+      done.add(claimKey(posted, view));
       if (result.status === 'cancelled' || result.status === 'skipped') continue;
       if (result.status === 'failed') { problems.push(`Could not use ${view.text}: ${result.diagnostics[0]?.message ?? 'unknown error'}`); continue; }
       // A repeatable rule takes no claim, so a run that staged nothing has nothing to commit or report (task G2e: an option's
@@ -1507,12 +1547,23 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
       ran.push(view);
       state = result.state;
     }
-    if (!runs.length) return;
+    // Only a change of the roll's dice or outcome makes the other rules wait; flat modifiers change only the total, so without
+    // one every rule commits together on the posted roll, as before.
+    if (mode === 'changes' && !runs.some(run => run.result.operations.some(op => isPostedRollChange(op) && op.type !== 'rollModifier'))) {
+      for (const view of ran) {
+        done.delete(claimKey(posted, view));
+        ruleClaims(opts.actorId ?? 'self', view).forEach(claim => taken.delete(claim));
+      }
+      return { ran: false, committed: false };
+    }
+    if (!runs.length) return { ran: false, committed: false };
     // A rule without a report (presentation.noReport, v1's silent host-applied spell success steps) posts none.
     const reported = runs.filter(run => !run.source.automation.rules.find(item => item.id === run.rule)?.presentation?.noReport);
     const request: V2CommitRequest = { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs,
       reports: reported.map(run => chatReport(c, run.report, v2RollSource(c, run.source),
-        run.source.automation.rules.find(item => item.id === run.rule))) };
+        { source: run.source, rule: run.source.automation.rules.find(item => item.id === run.rule) })) };
+    // Armed before the commit: the host broadcasts the changed roll before it answers the commit.
+    const updated = mode === 'changes' ? opts.rollUpdated?.(posted.message) : undefined;
     // Taken on this sheet before the repeats are posted; released when nothing was posted or applied.
     for (const view of ran) rememberClaims(opts, posted, view);
     const posts: RepeatPosts = { posted: false };
@@ -1529,12 +1580,9 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
     }
     if (!committed) {
       if (posts.unsent) problems.push(posts.unsent);
-      return;
+      return { ran: true, committed: false };
     }
     for (const run of reported) logReport(c, opts, run.report, v2RollSource(c, run.source), request);
-  } catch (error) {
-    problems.push(`Automatic roll triggers are unavailable: ${(error as Error).message}`);
-  } finally {
-    if (problems.length) await noticeDialog(problems.join('\n\n'), 'Automatic roll triggers');
+    return { ran: true, committed: true, ...updated && { updated } };
   }
 }

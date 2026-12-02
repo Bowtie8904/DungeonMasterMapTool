@@ -7834,11 +7834,7 @@ public final class OnlineSessionServer {
                 if (face < 1 || resource.isBlank() || id.isBlank()
                         || !tags.contains(prefix + id) && !tags.contains(prefix + "roll:" + id + ":" + id)) continue;
                 String label = optionContributionLabel(name, option.path("label").asText(""));
-                boolean expended = false;
-                for (JsonNode detail : roll.path("breakdown"))
-                    if (label.equals(detail.path("label").asText()))
-                        for (JsonNode value : detail.path("rolls")) if (value.asInt() == face) expended = true;
-                if (!expended) continue;
+                if (!optionDieShows(roll, label, face)) continue;
                 sheet.withObject("/resources").put(resource, 0);
                 sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
                 String consequence = name + " rolled " + face + ": its energy is expended until it is recharged as a downtime move.";
@@ -7850,6 +7846,17 @@ public final class OnlineSessionServer {
             }
         }
         return changed;
+    }
+
+    /**
+     * v1 expendOn's check: a die of the option's own breakdown entry (by its contribution label) shows the face. The v2 conversion
+     * (task G2e) is compared with this check on shared cases (expend-parity.json).
+     */
+    static boolean optionDieShows(JsonNode roll, String label, int face) {
+        for (JsonNode detail : roll.path("breakdown"))
+            if (label.equals(detail.path("label").asText()))
+                for (JsonNode value : detail.path("rolls")) if (value.asInt() == face) return true;
+        return false;
     }
 
     /** Mirrors the browser's roll-option contribution label: source and option names without adjacent duplicates. */
