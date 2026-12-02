@@ -8496,6 +8496,176 @@ class OnlineSessionServerTest {
                 .filter(entry -> entry.path("text").asText().contains("ACTION USED")).count());
     }
 
+    // ---- task G3d: consumables and tokens ----------------------------------------------------------------------------------
+
+    private static final Path G3D_FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/g3d-conversions.json");
+
+    private JsonNode catalogAutomation(String file, String id) throws Exception {
+        for (JsonNode entry : MAPPER.readTree(Path.of("dmmap-daggerheart").resolve(file).toFile()).path("entries"))
+            if (id.equals(entry.path("id").asText())) return entry.path("automation");
+        throw new AssertionError(id);
+    }
+
+    private static ObjectNode g3dPlainRoll(int... faces) {
+        ObjectNode roll = MAPPER.createObjectNode().put("kind", "plain");
+        roll.putArray("tags");
+        roll.put("weapon", false).put("magic", false).put("weaponName", "").put("weaponRange", "")
+                .put("ownWeapon", false).put("damageSource", "").put("spellCard", "").put("spellDomain", "")
+                .put("total", java.util.Arrays.stream(faces).sum()).put("hasDuality", false).put("hope", 0).put("fear", 0)
+                .put("critical", false).put("outcome", "").put("successKnown", false).put("success", false).put("difficulty", 0);
+        for (int face : faces)
+            roll.withArray("dice").addObject().put("face", face).put("sides", 6).put("kept", true).put("source", "Confusing Aura").put("pool", "dice");
+        return roll;
+    }
+
+    /** v1: the host rolls one d6 per layer; any 5 or higher destroys one layer, otherwise every layer ends (the host's reference for G3d). */
+    @Test
+    void layerRollOfV1RollsADieForEachLayerAndDestroysOneLayerOrAll() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("aura-v1").name("Alice").ownerId(playerId()).build());
+        String cookie = cookie();
+        for (int attempt = 0; attempt < 10; attempt++) {
+            ObjectNode sheet = communitySheet("Seaborne");
+            ObjectNode feature = sheet.putArray("features").addObject().put("name", "Confusing Aura").put("source", "Domain card");
+            feature.set("automation", catalogAutomation("domain-cards.json", "confusing-aura").deepCopy());
+            sheet.withObject("/resources").put("aura-layers", 3);
+            sheet.putArray("effects").addObject().put("id", "aura-1").put("name", "Confusing Aura").put("kind", "buff").put("until", "manual")
+                    .put("tokenResource", "aura-layers");
+            store.saveSheet(campaign.getId(), "aura-v1", sheet.toString());
+            HttpResponse<String> response = featureHttp(cookie, MAPPER.createObjectNode().put("actorId", "aura-v1")
+                    .put("key", "feat:Confusing Aura").put("actionId", "defend"));
+            assertEquals(200, response.statusCode(), response.body());
+            JsonNode result = store.historyTail(campaign.getId(), 50).stream().filter(entry -> entry.path("featureRoll").isObject())
+                    .reduce((first, second) -> second).orElseThrow();
+            assertEquals(3, result.path("rolls").size());
+            boolean avoided = java.util.stream.StreamSupport.stream(result.path("rolls").spliterator(), false).anyMatch(face -> face.asInt() >= 5);
+            assertEquals(avoided ? 2 : 0, MAPPER.readTree(store.loadSheet(campaign.getId(), "aura-v1")).path("resources").path("aura-layers").asInt());
+            assertEquals(avoided ? "Attack fails; one layer is destroyed. 2 layers remain."
+                    : "All dice were 4 or lower: take the damage and Confusing Aura ends.", result.path("featureRoll").path("consequence").asText());
+        }
+    }
+
+    private ObjectNode g3dBatch(String actor, String key, String name, String kind, String rule, JsonNode sheet) {
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actor).put("rule", rule);
+        request.putObject("source").put("key", key).put("name", name);
+        ObjectNode source = request.putObject("sources").putObject(key);
+        source.set("expected", sheet.path("automationState").path("sources").path(key).isMissingNode()
+                ? MAPPER.nullNode() : sheet.path("automationState").path("sources").path(key).deepCopy());
+        source.put("kind", kind).put("name", name);
+        request.putArray("operations");
+        return request;
+    }
+
+    private static void g3dPool(ObjectNode request, String actor, String pool, String operation, int requested, int before, int after) {
+        ObjectNode change = request.withArray("operations").addObject().put("type", "change");
+        change.putObject("resource").putObject("resource").put("actor", actor).put("pool", pool);
+        change.put("operation", operation).put("requested", requested).put("amount", Math.abs(after - before)).put("before", before).put("after", after);
+    }
+
+    /** v2: the roll and the layer change commit together; the aura (an effect that lasts while the pool is above 0) ends with the last layer. */
+    @Test
+    void layerRollOfV2CommitsTheRollAndTheLayerChangeAndTheAuraEndsWithItsLastLayer() throws Exception {
+        Campaign.Actor actor = Campaign.Actor.builder().id("aura-v2").name("Alice").ownerId(playerId()).build();
+        campaign.getActors().add(actor);
+        JsonNode converted = MAPPER.readTree(G3D_FIXTURE.toFile()).path("confusing-aura");
+        ObjectNode effect = null;
+        for (JsonNode rule : converted.path("rules")) if ("trigger-activate".equals(rule.path("id").asText()))
+            for (JsonNode step : rule.path("steps")) if ("applyEffect".equals(step.path("type").asText())) effect = step.path("effect").deepCopy();
+        effect.put("until", effect.path("duration").asText()).remove("duration");
+        effect.put("id", "aura-1").put("source", "Confusing Aura").put("sourceActorId", actor.getId()).put("sourceKey", "feature-1");
+        effect.putObject("params");
+        ObjectNode sheet = communitySheet("Seaborne");
+        sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Confusing Aura").set("automation", converted.deepCopy());
+        sheet.withObject("/resources").put("aura-layers", 3);
+        sheet.putArray("effects").add(effect);
+        sheet.putObject("automationState").put("version", 1).putObject("sources").putObject("feature-1")
+                .putObject("source").put("kind", "feature").put("name", "Confusing Aura");
+        store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
+        String cookie = cookie();
+
+        ObjectNode save = g3dBatch(actor.getId(), "feature-1", "Confusing Aura", "feature", "action-defend", sheet);
+        save.withArray("operations").addObject().put("type", "roll").put("label", "Roll Confusing Aura layers")
+                .putObject("roll").set("roll", g3dPlainRoll(1, 5, 2));
+        g3dPool(save, actor.getId(), "aura-layers", "clear", 1, 3, 2);
+        save.putArray("reports").addObject().put("title", "Confusing Aura - Roll Confusing Aura layers")
+                .putArray("lines").add("Attack fails; one layer is destroyed. 2 layers remain.");
+        HttpResponse<String> saved = automationBatchHttp(cookie, save);
+        assertEquals(200, saved.statusCode(), saved.body());
+        JsonNode afterSave = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
+        assertEquals(2, afterSave.path("resources").path("aura-layers").asInt());
+        assertEquals(1, afterSave.path("effects").size(), "a layer is left, so the aura lasts");
+        JsonNode message = dmMessages.stream().filter(entry -> "chat".equals(entry.path("type").asText())
+                && entry.path("text").asText().contains("Roll Confusing Aura layers")).findFirst().orElseThrow();
+        assertEquals(8, message.path("automationRolls").get(0).path("roll").path("roll").path("total").asInt());
+        assertTrue(message.path("text").asText().contains("2 layers remain."));
+
+        ObjectNode stale = g3dBatch(actor.getId(), "feature-1", "Confusing Aura", "feature", "action-defend", afterSave);
+        g3dPool(stale, actor.getId(), "aura-layers", "clear", 1, 3, 2);
+        assertEquals(409, automationBatchHttp(cookie, stale).statusCode());
+        assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("resources").path("aura-layers").asInt());
+
+        ObjectNode end = g3dBatch(actor.getId(), "feature-1", "Confusing Aura", "feature", "action-defend", afterSave);
+        end.withArray("operations").addObject().put("type", "roll").put("label", "Roll Confusing Aura layers")
+                .putObject("roll").set("roll", g3dPlainRoll(4, 1));
+        ObjectNode clear = end.withArray("operations").addObject().put("type", "change");
+        clear.putObject("resource").putObject("resource").put("actor", actor.getId()).put("pool", "aura-layers");
+        clear.put("operation", "clear").put("requested", 2).put("amount", 2).put("before", 2).put("after", 0);
+        assertEquals(200, automationBatchHttp(cookie, end).statusCode());
+        JsonNode afterEnd = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
+        assertEquals(0, afterEnd.path("resources").path("aura-layers").asInt());
+        assertEquals(0, afterEnd.path("effects").size(), "the host's lifecycle ends the aura with its last layer");
+    }
+
+    /** v2: the unit is used up, and the portion pool refilled, in the same batch that pays the last portion. */
+    @Test
+    void portionsOfV2RefillThePoolAndUseUpTheJarInOneBatchOnlyWhenThePoolIsEmpty() throws Exception {
+        Campaign.Actor actor = Campaign.Actor.builder().id("jam-v2").name("Alice").ownerId(playerId()).build();
+        campaign.getActors().add(actor);
+        JsonNode converted = MAPPER.readTree(G3D_FIXTURE.toFile()).path("boomberry-jam");
+        ObjectNode sheet = communitySheet("Seaborne");
+        sheet.putArray("inventory").addObject().put("instanceId", "jam-1").put("name", "Boomberry Jam").put("type", "consumable")
+                .put("qty", 2).set("automation", converted.deepCopy());
+        sheet.withObject("/resources").put("jam_portions", 2);
+        sheet.putObject("automationState").put("version", 1).putObject("sources").putObject("jam-1")
+                .putObject("source").put("kind", "item").put("name", "Boomberry Jam");
+        store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
+        String cookie = cookie();
+        java.util.function.Function<JsonNode, ObjectNode> eat = current -> g3dBatch(actor.getId(), "jam-1", "Boomberry Jam", "item", "action-eat", current);
+
+        // A portion left in the jar after paying: only the portion is spent.
+        ObjectNode first = eat.apply(sheet);
+        g3dPool(first, actor.getId(), "jam_portions", "mark", 1, 2, 1);
+        assertEquals(200, automationBatchHttp(cookie, first).statusCode());
+        JsonNode afterFirst = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
+        assertEquals(1, afterFirst.path("resources").path("jam_portions").asInt());
+        assertEquals(2, afterFirst.path("inventory").get(0).path("qty").asInt());
+
+        // The last portion: the refill and the jar's use are part of the same batch, or none of it applies.
+        ObjectNode last = eat.apply(afterFirst);
+        g3dPool(last, actor.getId(), "jam_portions", "mark", 1, 1, 0);
+        g3dPool(last, actor.getId(), "jam_portions", "set", 5, 0, 5);
+        last.withArray("operations").addObject().put("type", "consumeItem").put("source", "jam-1").put("amount", 1).put("before", 2).put("after", 1);
+        ObjectNode stale = last.deepCopy();
+        ((ObjectNode) stale.withArray("operations").get(2)).put("before", 3).put("after", 2);
+        assertEquals(409, automationBatchHttp(cookie, stale).statusCode());
+        JsonNode untouched = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
+        assertEquals(1, untouched.path("resources").path("jam_portions").asInt());
+        assertEquals(2, untouched.path("inventory").get(0).path("qty").asInt());
+        assertEquals(200, automationBatchHttp(cookie, last).statusCode());
+        JsonNode afterLast = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
+        assertEquals(5, afterLast.path("resources").path("jam_portions").asInt());
+        assertEquals(1, afterLast.path("inventory").get(0).path("qty").asInt());
+
+        // Throwing the last jar uses it up and leaves the next one's pool full.
+        ObjectNode thrown = g3dBatch(actor.getId(), "jam-1", "Boomberry Jam", "item", "action-throw", afterLast);
+        g3dPool(thrown, actor.getId(), "jam_portions", "set", 5, 5, 5);
+        thrown.withArray("operations").addObject().put("type", "consumeItem").put("source", "jam-1").put("amount", 1).put("before", 1).put("after", 0);
+        assertEquals(200, automationBatchHttp(cookie, thrown).statusCode());
+        JsonNode afterThrow = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
+        assertEquals(5, afterThrow.path("resources").path("jam_portions").asInt());
+        // Unlike v1, which drops an emptied stack, the host's consumeItem leaves the row at quantity 0 (the sheet shows "None left").
+        assertEquals(0, afterThrow.path("inventory").get(0).path("qty").asInt());
+    }
+
     @Test
     void campaignNotesAuthenticateIsolateOwnersAndShareWithLaterPlayers() throws Exception {
         assertEquals(401, notesHttp(null, "", null).statusCode());

@@ -129,6 +129,13 @@ class SourceConverter {
   private actionsInput: unknown[] = [];
   /** Rules generated beside the converted ones (task G2e: chat damage follow-ups and option after-roll checks), appended last. */
   private readonly extraRules: Rule[] = [];
+  /** The converted initial value of every resource this source declares (task G3d, the refill value of a portion pool). */
+  private readonly resourceInitial = new Map<string, NumberValue>();
+  /**
+   * The portion pools of a consumable (v1 `portions` of its `actions`): using up a unit refills each of them to its initial
+   * value for the next unit (task G3d, `useConsumableUnit`).
+   */
+  private readonly portionPools = new Map<string, NumberValue>();
 
   /** `counter`: the converted effect declares number state `counter`; `die`: its `@die` placeholders read the application-time bindings. */
   constructor(private readonly category?: Category, private readonly effectContext?: { counter: boolean; die: boolean;
@@ -215,6 +222,7 @@ class SourceConverter {
           if (typeof step.initial === 'number' && typeof step.max === 'number') step.initial = Math.min(step.initial, step.max);
           else step.initial = formula(`min(${expression(step.initial)}, ${expression(step.max)})`);
         }
+        this.resourceInitial.set(id, step.initial);
         if (definition.resetOn !== undefined)
           step.reset = { per: oneOf(definition.resetOn, ['rest', 'shortRest', 'longRest'], `${at}/resetOn`) };
         if (definition.longRestLoss !== undefined) {
@@ -232,6 +240,13 @@ class SourceConverter {
       });
       result.rules.push({ id: 'resources', trigger: { type: 'passive' }, steps });
     }
+    // v1's useConsumableUnit refills the portion pools of the item's `actions` (not its conditional actions) when it uses up a unit.
+    if (this.category === 'consumables' && Array.isArray(input.actions))
+      input.actions.forEach((action, i) => {
+        if (!isObject(action) || action.portions === undefined) return;
+        const id = this.portionPool(action.portions, `${path}/actions/${i}/portions`);
+        this.portionPools.set(id, structuredClone(this.resourceInitial.get(id)!));
+      });
     if (input.damage !== undefined || input.damageTypeChoice !== undefined) {
       const definition = input.damage === undefined ? {} : object(input.damage, `${path}/damage`,
         ['extraDice', 'dropLowest', 'maximumOnes', 'proficiencyOnly', 'onesAs', 'onesBonus', 'explode', 'label']);
@@ -1117,7 +1132,7 @@ class SourceConverter {
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger', active?: { name: string }): Rule {
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
       'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage', 'check',
-      'shiftStance', 'refocus', 'hostOwned', 'hostRollAction', 'deferSourceUse', 'followUpAction', 'chatDamage']
+      'shiftStance', 'refocus', 'hostOwned', 'hostRollAction', 'deferSourceUse', 'followUpAction', 'chatDamage', 'portions', 'layerRoll', 'selectedAmount']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -1159,6 +1174,8 @@ class SourceConverter {
     // differ. On a roll option (paid with the roll) and a trigger (always run by the host) it selects nothing else.
     const hostOwned = input.hostOwned !== undefined && flag(input.hostOwned, `${path}/hostOwned`);
     const hostAction = kind === 'action' && hostOwned && input.actionRoll === undefined;
+    const portions = kind === 'action' && input.portions !== undefined ? this.portionPool(input.portions, `${path}/portions`) : undefined;
+    if (kind === 'action' && input.selectedAmount !== undefined) this.selectedAmountField(input, path);
     const rowBlockers: Gate[] = kind === 'action' ? [] : this.rollRowBlockers(input, path);
     this.hostRun = kind === 'action' && (input.target !== undefined || input.check !== undefined
       || input.chatBenefits !== undefined && input.actionRoll === undefined || hostAction);
@@ -1256,6 +1273,8 @@ class SourceConverter {
     }
     // v1's host rolls a host-owned action's or a roll trigger's damage, sendRoll and resource roll itself, then pays (task G2c).
     const hostRoll = kind === 'trigger' || hostAction ? this.hostRolls(input, path, kind, hostOwned, legacyId, rule) : undefined;
+    // v1's host rolls a host-owned action's layers (task G3d); the roll's result decides the pool, so the run rolls it itself.
+    if (kind === 'action' && input.layerRoll !== undefined) this.layerRoll(input, path, hostAction, rule);
     // v1 sends the roll (reading the sheet as it is) before it pays anything, so the step precedes every spend and use.
     if (kind === 'action' && !hostAction && input.sendRoll !== undefined) {
       rule.steps.push(this.sendRoll(input.sendRoll, `${path}/sendRoll`));
@@ -1598,11 +1617,10 @@ class SourceConverter {
     if (kind === 'option' && input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`)
         && this.category !== 'items' && this.category !== 'consumables')
       reject(`${path}/consumeItem`, 'v1-ambiguous', 'Only an inventory source can consume its own stock');
-    if (kind === 'action' && this.category === 'consumables'
-        && !(input.keepItem !== undefined && flag(input.keepItem, `${path}/keepItem`))
-        || kind === 'option' && input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`))
+    const keepItem = input.keepItem !== undefined && flag(input.keepItem, `${path}/keepItem`);
+    if (kind === 'action' && this.category === 'consumables' && !keepItem) rule.steps.push(...this.consumeUnit(portions));
+    else if (kind === 'option' && input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`))
       rule.steps.push({ type: 'consumeItem', amount: 1 });
-    else if (input.keepItem !== undefined) flag(input.keepItem, `${path}/keepItem`);
     if (gates.length) rule.condition = formula(gates.map(gate => `(${gate})`).join(' && '));
     if (kind !== 'option' && (input.followUpAction !== undefined || input.chatDamage !== undefined)) this.chatFollowUp(input, path, kind, rule);
     if (kind === 'option' && !active) this.optionConsequences(input, path, rule, legacyId);
@@ -1975,6 +1993,79 @@ class SourceConverter {
       trigger: { type: 'roll', phase: 'after', on: this.rollTarget(`card:${this.entryName}`, at), activation: 'automatic', audience: 'self', scope: 'any' },
       condition: formula(`event.roll.hasDuality && contains(event.roll.tags, "spellcast") && !contains(event.roll.tags, "reaction") && (event.roll.critical || event.roll.total >= ${difficulty})`),
       steps, presentation: { noReport: true } };
+  }
+
+  /**
+   * v1 `portions` (task G3d), a consumable's declared pool of portions: the action keeps the unit while portions remain after
+   * it was paid, and using up a unit refills every portion pool of the item to its initial value (`useConsumableUnit`). Only a
+   * consumable reads it, and only for a pool the item declares (v1 refills only declared pools).
+   */
+  private portionPool(value: unknown, path: string): string {
+    if (this.category !== 'consumables') reject(path, 'v1-ambiguous', 'v1 reads portions only for a consumable; remove portions');
+    const id = text(value, path);
+    if (!this.resourceInitial.has(id))
+      reject(path, 'v1-reference', `portions names "${id}", which this item does not declare as a resource; v1 refills only declared pools`);
+    return id;
+  }
+
+  /**
+   * The steps that use up one consumable unit after an action (task G3d): refill every portion pool of the item to its initial
+   * value (before the unit leaves, as v1 refills before it drops the emptied stack), then consume the unit. An action with
+   * `portions` does that only once its pool is empty after the action was paid.
+   */
+  private consumeUnit(portions: string | undefined): Step[] {
+    const unit: Step[] = [...this.portionPools].map(([id, initial]): Step =>
+      ({ type: 'change', resource: { resource: id }, operation: 'set', amount: structuredClone(initial) }));
+    unit.push({ type: 'consumeItem', amount: 1 });
+    return portions === undefined ? unit : [{ type: 'branch', condition: formula(`resources[${JSON.stringify(portions)}] <= 0`), then: unit }];
+  }
+
+  /**
+   * v1 `selectedAmount` is set by the sheet (`withSelectedAmount`) and by the host (`ArcanaSageRules.selectAmount`) to the amount
+   * the player chose, replacing any authored value, so it converts beside `selectAmount` as the run's `results.amount`. Without
+   * a chosen amount the authored number would show as a fixed `{amount}`, which has no v2 form. Task G3d.
+   */
+  private selectedAmountField(input: LegacyObject, path: string): void {
+    numeric(input.selectedAmount, `${path}/selectedAmount`);
+    if (input.selectAmount === undefined)
+      reject(`${path}/selectedAmount`, 'v1-ambiguous', 'v1 sets selectedAmount from the amount the player chooses (selectAmount); without it the authored number is a fixed {amount}, so remove it');
+    if (JSON.stringify(input.texts ?? {}).includes('{amount'))
+      reject(`${path}/texts`, 'v1-ambiguous', "v1 previews the authored selectedAmount in a text's {amount} before the amount is chosen; remove selectedAmount or {amount}");
+  }
+
+  /**
+   * v1 `layerRoll` (task G3d, Confusing Aura): the host rolls a d6 per layer of the pool; any 5 or higher destroys one layer and
+   * the attack fails, otherwise every layer ends and the damage is taken. It reports the result and the remaining layers.
+   * v2 rolls the dice in the run (a plain roll, shown with the action's report in the commit that applies the pool) and clears one
+   * layer or all of them. The effect that carries the layers ends through its `tokenResource` lifecycle when the pool is empty.
+   * v1 reads only a host-owned action without an action roll (the sheet runs any other action without it), and the host's other
+   * rolls and lines of the action would share its card in an order v2 cannot reproduce.
+   */
+  private layerRoll(input: LegacyObject, path: string, hostAction: boolean, rule: Rule): void {
+    const at = `${path}/layerRoll`;
+    const pool = this.customResource(input.layerRoll, at);
+    if (!this.resources.has(pool))
+      reject(at, 'v1-reference', `layerRoll names "${pool}", which this source does not declare as a resource`);
+    if (!hostAction)
+      reject(at, 'v1-ambiguous', 'v1 rolls layerRoll only for a host-owned action without an action roll; the sheet runs any other action without it');
+    for (const field of ['damage', 'sendRoll', 'resourceRoll', 'hopeDice', 'selectAmount', 'table', 'check', 'steps', 'report', 'chatDamage', 'chatBenefits', 'target'])
+      if (input[field] !== undefined)
+        reject(pointer(path, field), 'v1-ambiguous', `v1's host shows ${field} beside the layer roll on the roll's card in an order v2 cannot reproduce; remove it`);
+    if (isObject(input.cost) && input.cost[pool] !== undefined)
+      reject(`${path}/cost/${pool}`, 'v1-ambiguous', 'v1 pays this cost and then rolls and rewrites the same pool; remove it');
+    const label = text(input.label, `${path}/label`);
+    const layers = `resources[${JSON.stringify(pool)}]`;
+    const effect = input.requiresEffect === undefined ? 'the layers' : text(input.requiresEffect, `${path}/requiresEffect`);
+    rule.steps.push(
+      { type: 'require', when: formula(`${layers} >= 1`), unavailable: `The ${this.resourceLabels.get(pool)} pool is empty.` },
+      { type: 'roll', dice: { count: formula(layers), sides: 6 }, label, as: 'layerRoll' },
+      { type: 'forEach', collection: formula('results.layerRoll.dice'), item: 'layerDie', maxIterations: 1000, steps: [],
+        collect: formula('locals.layerDie.face >= 5'), as: 'layerSaves' },
+      { type: 'branch', condition: formula('anyOf(results.layerSaves)'),
+        then: [{ type: 'change', operation: 'clear', resource: { resource: pool }, amount: 1 },
+          { type: 'report', text: 'Attack fails; one layer is destroyed. {remaining} layers remain.', values: { remaining: formula(layers) } }],
+        else: [{ type: 'change', operation: 'clear', resource: { resource: pool }, amount: 'all' },
+          { type: 'report', text: `All dice were 4 or lower: take the damage and ${effect} ends.`, values: {} }] });
   }
 
   /**

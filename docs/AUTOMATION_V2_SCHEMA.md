@@ -628,6 +628,35 @@ pending-effect attack damage converts to it (the first damage action of the firs
 
 **`RollOption.damage`** is a documented no-op: neither v1's sheet nor its host reads a roll option's damage.
 
+### Consumables and tokens (G3d)
+
+`ActionDef.portions`, `layerRoll` and `selectedAmount` convert onto existing primitives; `castTokens` and `spentTokenDamage` do not.
+
+- **`portions: "<pool>"`** (consumables only, sheet actions only, a pool the item declares). v1's `useConsumableUnit` keeps the unit
+  while the pool is above 0 after the action was paid and uses it up when the pool is empty; using up a unit (by any action without
+  `keepItem`) first refills every portion pool of the item's `actions` to its initial value, then drops an emptied stack. It becomes
+  a `branch` on `resources["<pool>"] <= 0` around `change set <pool>` (one per portion pool, to the pool's initial value) and
+  `consumeItem`; an action without `portions` runs the refills and `consumeItem` unconditionally, `keepItem` neither. The pool
+  writes and the quantity change are operations of the action's one G1 batch, so they commit (or are rejected as stale) together.
+  The host's `consumeItem` leaves the row at quantity 0, which the sheet shows as "None left"; v1 removes it.
+- **`layerRoll: "<pool>"`** (a host-owned action without an action roll, the only form v1's host rolls; beside no other roll, step,
+  report, cost on the pool, or target). The run rolls `resources["<pool>"]` d6 with a `roll` step, clears one layer when any die is 5 or
+  higher (reporting "Attack fails; one layer is destroyed. N layers remain.") and every layer otherwise ("All dice were 4 or lower:
+  take the damage and <required effect> ends."), and has an empty-pool blocker. The effect that carries the layers ends through its
+  `tokenResource` condition (`while resources[pool] > 0`, [effect lifecycle](#effect-lifecycle-g3a)). The roll is a `roll` operation
+  of the batch, shown with the action's report in the commit that writes the pool: the result decides the pool, so the roll and the
+  change are one host transaction (nothing waits on the host before a visible roll; v1 posted a separate feature roll card).
+- **`selectedAmount`** is set by the sheet and the host to the chosen amount, replacing any authored value; beside `selectAmount` it
+  converts to the same rule as without it (`results.amount`). Without `selectAmount`, or with an `{amount}` text, it is rejected.
+- **`castTokens` / `spentTokenDamage`** (Unleash Chaos) stay unconverted. v1's host stores the spent amount on the cast roll message
+  (`spentTokens {key, amount}`) and the matching trigger's damage reads it for exactly that roll, even after a later cast. A v2
+  requested roll carries no per-roll data an after-roll rule can read, and a source state slot would be overwritten by the next cast.
+  Proposed reusable extension: `requestRoll {record: {<name>: NumberValue}}`, stored by the host on the roll message (bounded
+  integers, keyed by source and rule) and read as `event.roll.recorded.<name>` by the after-roll rules of that source (a new
+  `RollData` field in the TS and Java validators, `evaluate.ts`, the host evaluator and the conformance fixtures), after which the
+  cast is `requestAmount` + `requestRoll {record: {tokens: results.amount}}` + `spend` and the damage trigger a `requestChatRoll` of
+  `event.roll.recorded.tokens` d10. Unleash Chaos is also held by `session` resources (L2).
+
 ### Persisted automation state
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
