@@ -8615,6 +8615,48 @@ class OnlineSessionServerTest {
         assertEquals(0, afterEnd.path("effects").size(), "the host's lifecycle ends the aura with its last layer");
     }
 
+    /**
+     * The batches the v2 runtime builds for the converted entries (pinned by the browser test in g3d-batches.json) apply on the host
+     * and leave the sheet as the runtime staged it: the pools, the quantity (an emptied jar leaves the sheet) and the effects the
+     * lifecycle settles.
+     */
+    @Test
+    void batchesOfTheV2RuntimeApplyOnTheHostAsTheRuntimeStagedThem() throws Exception {
+        JsonNode scenarios = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/g3d-batches.json").toFile());
+        String cookie = cookie();
+        int n = 0;
+        for (JsonNode raw : scenarios) {
+            String id = "fx-" + n++;
+            campaign.getActors().add(Campaign.Actor.builder().id(id).name("Alice").ownerId(playerId()).build());
+            JsonNode scenario = MAPPER.readTree(raw.toString().replace("ACTOR", id));
+            String name = scenario.path("name").asText();
+            JsonNode start = scenario.path("start");
+            ObjectNode sheet = communitySheet("Seaborne");
+            sheet.set("resources", start.path("resources").deepCopy());
+            sheet.set("effects", start.path("effects").deepCopy());
+            sheet.set("inventory", start.path("inventory").deepCopy());
+            sheet.set("features", start.path("features").deepCopy());
+            store.saveSheet(campaign.getId(), id, sheet.toString());
+            HttpResponse<String> response = automationBatchHttp(cookie, (ObjectNode) scenario.path("request"));
+            assertEquals(200, response.statusCode(), name + ": " + response.body());
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), id));
+            JsonNode expected = scenario.path("expected");
+            for (var pool : expected.path("resources").properties())
+                assertEquals(pool.getValue().asInt(), saved.path("resources").path(pool.getKey()).asInt(), name + ": " + pool.getKey());
+            String source = scenario.path("source").asText();
+            JsonNode row = null;
+            for (JsonNode candidate : saved.path("inventory")) if (source.equals(candidate.path("instanceId").asText())) row = candidate;
+            if (expected.path("quantity").isNull() && source.startsWith("item"))
+                assertNull(row, name + ": the emptied jar leaves the sheet");
+            else if (source.startsWith("item")) assertEquals(expected.path("quantity").asInt(), row.path("qty").asInt(), name);
+            List<String> effects = new ArrayList<>();
+            for (JsonNode effect : saved.path("effects")) effects.add(effect.path("name").asText());
+            List<String> wanted = new ArrayList<>();
+            for (JsonNode effect : expected.path("effects")) wanted.add(effect.asText());
+            assertEquals(wanted, effects, name);
+        }
+    }
+
     /** v2: the unit is used up, and the portion pool refilled, in the same batch that pays the last portion. */
     @Test
     void portionsOfV2RefillThePoolAndUseUpTheJarInOneBatchOnlyWhenThePoolIsEmpty() throws Exception {
@@ -8662,8 +8704,12 @@ class OnlineSessionServerTest {
         assertEquals(200, automationBatchHttp(cookie, thrown).statusCode());
         JsonNode afterThrow = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
         assertEquals(5, afterThrow.path("resources").path("jam_portions").asInt());
-        // Unlike v1, which drops an emptied stack, the host's consumeItem leaves the row at quantity 0 (the sheet shows "None left").
-        assertEquals(0, afterThrow.path("inventory").get(0).path("qty").asInt());
+        // An emptied stack leaves the sheet, as in v1; an action of the used-up jar cannot be committed any more.
+        assertEquals(0, afterThrow.path("inventory").size());
+        ObjectNode again = eat.apply(afterThrow);
+        g3dPool(again, actor.getId(), "jam_portions", "mark", 1, 5, 4);
+        assertTrue(automationBatchHttp(cookie, again).statusCode() >= 400);
+        assertEquals(5, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("resources").path("jam_portions").asInt());
     }
 
     @Test

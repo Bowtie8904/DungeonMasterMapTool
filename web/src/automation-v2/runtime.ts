@@ -1875,6 +1875,9 @@ export async function runRule(ctx: RuntimeContext, source: RuntimeSource, ruleId
     frame.rule = rule.id;
     if (rule.condition !== undefined && !exec.boolean(frame, rule.condition, `${path}/condition`))
       return { status: 'skipped', reason: 'The rule condition is false' };
+    // v1 blocks every action of an inventory row with none left ("None left"); the host keeps no quantity-0 consumable either.
+    if (rule.trigger.type === 'action' && source.inventory === true && exec.staged.quantities[source.key] === 0)
+      return { status: 'failed', diagnostics: [{ path: `${path}/trigger`, code: 'unavailable', source: source.key, message: 'None left' }] };
     await exec.steps(frame, rule.steps, `${path}/steps`);
     return { status: 'completed', state: exec.staged, operations: exec.operations, reports: exec.reports,
       results: Object.fromEntries([...frame.results].map(([key, value]) => [key, toJson(value)])) };

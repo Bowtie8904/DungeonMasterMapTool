@@ -11,6 +11,7 @@ import { mockCharacter, type CharacterSheet, type InventoryItem } from '../dagge
 import {
   runActionDetailed, syncResources, useConsumableUnit, type ActionDef, type ActiveEffect, type Automation as V1Automation,
 } from '../daggerheart/engine';
+import { buildBatch } from './batch';
 import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
@@ -53,8 +54,9 @@ function commit(c: CharacterSheet, operations: readonly Operation[], pools: Reco
   c.resources = { ...c.resources, ...pools };
   for (const op of operations) if (op.type === 'consumeItem') {
     const item = c.inventory.find(row => row.instanceId === op.source)!;
-    // The host keeps a row at quantity 0 (the sheet shows "None left"); v1 drops an emptied stack.
+    // An emptied stack leaves the sheet, as in v1 and in the host's batch.
     item.qty -= Number(op.amount);
+    if (item.qty <= 0) c.inventory = c.inventory.filter(row => row !== item);
   }
   expect(syncAutomationState(c)).toBeUndefined();
 }
@@ -281,5 +283,84 @@ describe('G3d conversion fixtures (read by the host tests)', () => {
   it('pins the converted maintained entries', () => {
     if (process.env.UPDATE_G3D_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(converted(), null, 2)}\n`);
     expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(converted())));
+  });
+});
+
+// ---- the real host path -------------------------------------------------------------------------------------------------------------
+// The batches the v2 runtime produces for the converted entries (built by `buildBatch`, as the sheet sends them) are written to a
+// fixture that `OnlineSessionServerTest` replays against the host, so a batch the host rejects, or a sheet it stores differently from
+// the runtime's staged state, fails there. `ACTOR` stands for the Online Play character ID.
+describe('G3d batches for the host (read by OnlineSessionServerTest)', () => {
+  const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3d-batches.json', import.meta.url));
+  const jam = entry('consumables', 'boomberry-jam');
+  const aura = entry('domain-cards', 'confusing-aura');
+
+  async function scenario(name: string, c: CharacterSheet, sourceName: string, rule: string, rollDie?: () => number) {
+    const sources = sheetSources(c).sources;
+    const src = sources.find(item => item.name === sourceName)!;
+    const ctx = sheetContext(c, { sources, rollDie, interactions: { requestDamage: async () => true } });
+    const before = structuredClone(ctx.state);
+    const start = structuredClone({ resources: c.resources, effects: c.effects, inventory: c.inventory, features: c.features });
+    const result = await runRule(ctx, src, rule);
+    if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+    // The roll owner posts a requested damage roll before the commit; the sheet leaves it out of the batch.
+    const sent = { ...result, operations: result.operations.filter(op => op.type !== 'requestDamage' && op.type !== 'requestChatRoll') };
+    const request = buildBatch(before, sent, { actor: 'self', actors: { self: 'ACTOR' }, source: src, sources, rule });
+    // What the host must store: the runtime's staged pools and quantities, then the lifecycle's settling of the effects.
+    const after = structuredClone(c);
+    after.resources = { ...after.resources, ...result.state.pools };
+    settleEffects(after);
+    const quantity = result.state.quantities[src.key];
+    return { name, source: src.key, start, request,
+      expected: { resources: after.resources, quantity: quantity === undefined || quantity <= 0 ? null : quantity, effects: after.effects.map(e => e.name) } };
+  }
+
+  function jamSheet(qty: number, pool: number): CharacterSheet {
+    const c = sheet();
+    c.inventory.push({ name: jam.name, type: 'consumable', qty, automation: convert(jam.automation) as unknown as V1Automation });
+    syncResources(c);
+    c.resources = { jam_portions: pool };
+    expect(syncAutomationState(c)).toBeUndefined();
+    return c;
+  }
+
+  function auraSheet(layers: number): CharacterSheet {
+    const c = sheet();
+    const converted = convert(aura.automation, 'domain-cards');
+    c.features.push({ source: 'Class', name: aura.name, text: '', automation: converted as unknown as V1Automation });
+    c.resources = { 'aura-layers': layers };
+    const applied = rule(converted, 'trigger-activate').steps.find(step => step.type === 'applyEffect') as Extract<Step, { type: 'applyEffect' }>;
+    const { duration, ...definition } = applied.effect as Effect;
+    c.effects.push({ ...definition, id: 'aura-1', until: duration, source: aura.name, sourceKey: 'aura', sourceActorId: 'ACTOR', params: {} } as unknown as ActiveEffect);
+    expect(syncAutomationState(c)).toBeUndefined();
+    return c;
+  }
+
+  it('pins the batches of the runtime for every portion and layer outcome', async () => {
+    let next = 0;
+    const faces = (...list: number[]) => { next = 0; return () => list[next++]; };
+    const scenarios = [
+      await scenario('eat with portions left', jamSheet(2, 3), jam.name, 'action-eat'),
+      await scenario('eat the last portion of one of two jars', jamSheet(2, 1), jam.name, 'action-eat'),
+      await scenario('eat the last portion of the last jar', jamSheet(1, 1), jam.name, 'action-eat'),
+      await scenario('throw one of two jars', jamSheet(2, 3), jam.name, 'action-throw'),
+      await scenario('throw the last jar', jamSheet(1, 5), jam.name, 'action-throw'),
+      await scenario('a layer is destroyed', auraSheet(3), aura.name, 'action-defend', faces(1, 5, 2)),
+      await scenario('the last layer is destroyed', auraSheet(1), aura.name, 'action-defend', faces(6)),
+      await scenario('every layer ends', auraSheet(2), aura.name, 'action-defend', faces(4, 1)),
+    ];
+    if (process.env.UPDATE_G3D_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
+    expect(JSON.parse(readFileSync(BATCHES, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));
+  });
+
+  it('blocks every action of an inventory source with none left, before any step runs', async () => {
+    const c = jamSheet(0, 5);
+    for (const rule of ['action-eat', 'action-throw']) {
+      const sources = sheetSources(c).sources;
+      const result = await runRule(sheetContext(c, { sources, interactions: { requestDamage: async () => true } }),
+        sources.find(item => item.name === jam.name)!, rule);
+      expect(result.status).toBe('failed');
+      expect(JSON.stringify(result)).toContain('None left');
+    }
   });
 });
