@@ -583,10 +583,12 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     return typeof sent === 'boolean' ? remember(sent) : sent.then(remember);
   };
   /** A v2 rule's plain chat roll: the v1 `sendRoll` request, sent for this sheet with the source's own roll source. */
-  v2Options.performChatRoll = async (request, rollSource, sourceLabel, paid = false) => {
+  v2Options.performChatRoll = async (request, rollSource, sourceLabel, prefixPaid = false) => {
     if (c.pendingDeathRoll) { opts.onLog?.('Resolve pending Risk It All recovery in chat before rolling.'); return false; }
-    // The run already paid for this roll, so a lost connection offers to post it again instead of saying nothing was spent.
-    const notSent = paid ? 'Not connected. The roll was not sent; its cost was already paid and is not paid again.' : 'Not connected. Nothing was spent.';
+    // The run commits its cost only after the roll was sent, so an unsent roll spent nothing more; only costs up to an earlier
+    // requested roll of the run may already be paid.
+    const paidBefore = 'Its costs up to the requested roll were already paid; nothing more was spent.';
+    const notSent = prefixPaid ? `Not connected. ${paidBefore}` : 'Not connected. Nothing was spent.';
     if (request.spent !== undefined) {
       // A resource roll: the dice the player paid for, a damage roll when it has a type (v1's resource-roll dialog).
       const key = sourceInstances(c).find(instance => instance.key === request.origin.source)?.legacyKey;
@@ -610,13 +612,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       contributions: [...(request.base ? [{ label: request.base.label, expression: String(base) }] : []),
         { label: `${sourceLabel ?? rollSource?.name ?? request.label} ${dice}`.slice(0, 120), expression: dice }],
     });
-    if (paid) {
-      while (!await post())
-        if (!await confirmDialog(notSent, request.label, 'Try again')) return false;
-      return true;
-    }
     const sent = await post();
-    if (!sent) opts.onLog?.('Not connected. The roll was not sent and nothing was spent.');
+    if (!sent) opts.onLog?.(prefixPaid ? `Not connected. The roll was not sent. ${paidBefore}` : 'Not connected. The roll was not sent and nothing was spent.');
     return sent;
   };
   /**
@@ -648,7 +645,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         undefined, undefined, 0, 0, undefined, undefined, undefined,
         // The dialog closes before it reports a sent roll, so settle once that report had its turn.
         { onClose: () => queueMicrotask(() => resolve(sent)), nested: pending.nested,
-          pending: { cost: () => paid, blocker: () => blocked, recheck, ...pending.beforeSend && { beforeSend: pending.beforeSend } } });
+          pending: { cost: () => paid, blocker: () => blocked, recheck, sent: () => pending.sent?.() } });
     }, (error: Error) => { opts.onLog?.(`Could not use ${sourceLabel ?? 'this action'}: ${error.message}`); resolve(false); });
   });
   const rollDuality = (label: string, trait: TraitName | null, targets: string[], weapon?: Weapon, rollSource?: RollSource, difficulty?: number) => {
@@ -668,8 +665,18 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
    * A v2 rule's requested roll: opens the roll dialog titled `title` and resolves the roll once the host posts
    * this sheet's roll with the sent ref. Closing the dialog without sending, or losing the connection, cancels.
    */
-  /** Requested rolls whose requesting run has not settled yet, by roll ref (see `RollGate.settled`). */
-  const rollHolds = new Map<string, Promise<void>>();
+  /**
+   * Commits still to come for rolls this sheet already sent (rolls go out before their costs commit): a roll posted meanwhile
+   * runs its automatic after-roll triggers only once they settled, so the triggers start from the committed sheet.
+   */
+  const rollHolds = new Set<Promise<unknown>>();
+  const holdRollTriggers = (until: Promise<unknown>) => {
+    rollHolds.add(until);
+    const release = () => { rollHolds.delete(until); };
+    void until.then(release, release);
+  };
+  v2Options.holdRollTriggers = holdRollTriggers;
+  v2Options.rollTriggersReady = async () => { await Promise.allSettled([...rollHolds]); };
   const performRoll = (bus: SheetBus) => (request: V2RollRequest, title: string, requestedBy?: RollSource, nested?: RollGate): Promise<RollData | undefined> => {
     let trait: TraitName | undefined;
     try { trait = requestedRollTrait(c, request.trait); }
@@ -700,46 +707,34 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       });
       const send = sendRoll(targets.join(','), undefined, requestedBy, next => { ref = next; },
         { tags: targets, ...(requestedBy && { rollSource: requestedBy }) });
-      // The run commits what it staged so far (its costs and the joined options') before the roll is posted (`beforeSend`).
-      let paid = false;
-      const applied = () => paid ? 'its costs up to the roll were already paid' : 'nothing was applied';
+      // The roll is sent first, as v1 sends it; the requesting run commits what it staged so far (its costs and the joined
+      // options') only afterwards (`RollGate.posted`), so nothing host-bound comes before the dice.
       const roll = async (r: RollRequest) => {
         try {
-          if (nested?.beforeSend && !paid) {
-            if (!await nested.beforeSend()) { finish(undefined); return false; }
-            paid = true;
-          }
           const outgoing = r.difficulty !== undefined || request.difficulty === undefined ? r : { ...r, difficulty: request.difficulty };
-          let result = await send(outgoing);
-          // Paid already: offer the same roll again rather than leaving the payment without its roll.
-          while (!result && paid
-            && await confirmDialog('Not connected. The requested roll was not sent; its costs were already paid and are not paid again.', title, 'Try again'))
-            result = await send(outgoing);
+          // The roll's automatic triggers wait for the requesting run's commits.
+          if (nested?.settled) holdRollTriggers(nested.settled);
+          const result = await send(outgoing);
           sent = result;
-          if (result) nested?.posted?.();
-          if (result && ref && nested?.settled) {
-            const hold = ref;
-            rollHolds.set(hold, nested.settled);
-            void nested.settled.then(() => rollHolds.delete(hold));
-          }
           if (!result) {
-            void noticeDialog(`The requested roll was rejected or could not be sent. The action was cancelled and ${applied()}.`, title);
+            void noticeDialog('The requested roll was rejected or could not be sent. The action was cancelled and nothing was applied.', title);
             finish(undefined);
             return false;
           }
           if (!done) timeout = setTimeout(() => {
-            void noticeDialog(`The requested roll was not received before the timeout. The action was cancelled and ${applied()}.`, title);
+            void noticeDialog('The requested roll was not received before the timeout. The action was cancelled.', title);
             finish(undefined);
           }, 30000);
           return true;
         } catch (error) {
-          void noticeDialog(`The requested roll could not be sent: ${(error as Error).message}. The action was cancelled and ${applied()}.`, title);
+          void noticeDialog(`The requested roll could not be sent: ${(error as Error).message}. The action was cancelled and nothing was applied.`, title);
           finish(undefined);
           return false;
         }
       };
-      openRollDialog(root, c, title, trait ? traitContributions(c, trait as TraitName) : [], bonus, roll, () => { dialogSettled(); consumeBonus(c, bonus); render(); }, targets, undefined, undefined, undefined, false, undefined, undefined, undefined, undefined, 0, undefined, undefined, opts.supportsDomainCardAutomation, undefined, false, undefined, undefined, opts.supportsHelpAlly,
-        v2, () => { dialogSettled(); if (!sent) finish(undefined); }, true);
+      // The dialog closes once its options joined the run (a local step), so the run's prefix commit starts with them.
+      openRollDialog(root, c, title, trait ? traitContributions(c, trait as TraitName) : [], bonus, roll, () => { consumeBonus(c, bonus); render(); }, targets, undefined, undefined, undefined, false, undefined, undefined, undefined, undefined, 0, undefined, undefined, opts.supportsDomainCardAutomation, undefined, false, undefined, undefined, opts.supportsHelpAlly,
+        v2, () => { if (sent) nested?.posted?.(); dialogSettled(); if (!sent) finish(undefined); }, true);
     });
   };
   if (opts.bus) {
@@ -749,7 +744,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       const posted = postedRoll(c, m, m.ref ? bus.sent.get(m.ref) : undefined, opts.actorId);
       return posted ? v2RollTriggers(c, v2Options, posted) : Promise.resolve([]);
     };
-    /** v1's chat-card reroll of a roll trigger, posted for a v2 rule's `dualityDice repeat` once its run was committed. */
+    /** v1's chat-card reroll of a roll trigger, posted for a v2 rule's `dualityDice repeat` before its run commits. */
     v2Options.repeatRoll = async (m, repeat) => {
       const request = rerollRequestFor(m, repeat, undefined, c);
       if (!request) return false;
@@ -764,9 +759,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     };
     bus.v2RollPosted = m => {
       if (!m.ref || !bus.sent.has(m.ref)) return;
-      // A roll a v2 action requested: its own run commits the rest of its operations first, then the roll's automatic
-      // triggers run on the committed sheet, so neither batch stales the other.
-      const hold = rollHolds.get(m.ref) ?? Promise.resolve();
+      // The commits of what was sent with this roll (its options, the v2 action that asked for it) settle first, then the
+      // roll's automatic triggers run on the committed sheet, so neither batch stales the other.
+      const hold = Promise.allSettled([...rollHolds]);
       const ref = m.ref;
       void hold.then(async () => {
         const posted = postedRoll(c, m, bus.sent.get(ref));
@@ -2865,11 +2860,10 @@ export interface PendingAction { key: string; automation: Automation; action: Ac
  */
 export interface V2Pending { cost(): Record<string, number>; blocker(): string | undefined; recheck(): Promise<string | undefined>;
   /**
-   * Called once when the player sends, after the dialog's options were staged and joined: the action commits its cost (with
-   * the joined options) and this resolves whether it was applied. The roll is posted only then; otherwise the dialog closes
-   * unsent. A retried send after a lost connection does not call it again.
+   * Called once the roll was sent and the dialog's options joined the action: the action goes on and commits its cost (with
+   * the joined options) in the background. The dialog never waits for that commit and does not call this for an unsent roll.
    */
-  beforeSend?(): Promise<boolean> }
+  sent?(): void }
 
 /** Dialog that splits exactly `total` Hope among other characters and submits the allocations. */
 export function openHopeDistribution(host: HTMLElement, title: string, total: number, actors: Array<{ id: string; name: string }>,
@@ -2936,8 +2930,6 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   v2?: V2RollPanelFactory, onClose?: () => void, lockRequestedReaction = false, v2Pending?: V2Pending): void {
   const mod = trait.reduce((n, s) => n + Number(s.expression), 0);
   let reaction = targets.includes('reaction');
-  /** The v2 action this dialog belongs to committed its cost (`v2Pending.beforeSend`); a retried send does not pay again. */
-  let actionPaid = false;
   const canChooseReaction = !lockRequestedReaction && !weapon && !pendingAction && !targets.includes('attack') && targets.some((target) => target.startsWith('trait:'));
   const currentTargets = () => weapon ? targets : rollTargets(targets, reaction);
   let advantage = '0';
@@ -3306,6 +3298,8 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     const block = blocker();
     if (block) { error.textContent = block; go.disabled = true; return; }
     let closeOnFailure = false;
+    /** Releases the automatic after-roll triggers held for this send's v2 commit. */
+    let settleV2: (() => void) | undefined;
     const panel = v2Panel;
     setSending(true);
     try {
@@ -3410,21 +3404,10 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         request.deathrun = { effectId: effect.id, count: effect.counter?.value ?? 0 };
         if (effect.deathrunRoll) request.deathrunRemove = Number(removeRunDie.value);
       }
-      if (panel && staged) {
-        const problem = await panel.commit(staged);
-        if (problem !== null) { error.textContent = problem; return; }
-      }
-      // A v2 action pays (with the options that joined it) before its roll is posted, so a posted roll is never left unpaid.
-      if (v2Pending?.beforeSend && !actionPaid) {
-        if (!await v2Pending.beforeSend()) { closeOnFailure = true; return; }
-        actionPaid = true;
-      }
-      const notSent = panel?.joined() && !actionPaid
-        // Joined options are paid only when the requesting action commits, so nothing was paid yet.
-        ? 'Not connected. The roll was not sent. The selected automation v2 options are kept for the action and are not paid twice when you retry.'
-        : panel?.committed() || actionPaid
-        ? 'Not connected. The roll was not sent. Automation v2 costs were already applied and are not paid again when you retry.'
-        : 'Not connected. The roll was not sent and no costs were paid.';
+      // Nothing host-bound comes before the dice: the roll is sent first, as v1 sends it, and the v2 options (and the v2 action
+      // this dialog belongs to) commit afterwards. Their roll changes are already folded in from the staged state. The roll's
+      // automatic after-roll triggers wait for that commit, so they start from the committed sheet.
+      if (panel && staged) panel.holdTriggers(new Promise<void>(settle => { settleV2 = settle; }));
       const result = onRoll(request);
       const sent = typeof result === 'boolean' ? result : await result;
       if (sent) {
@@ -3434,17 +3417,37 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
           return current ? { ...option, item: current.item, prepared: current.prepared } : option;
         });
         commitRollOptions(c, refreshed, !!e, targets, refund?.refunded, replacement);
-        // v1 rolls an option table only after a successful send; v2 table options run (and commit) here.
-        if (panel && staged) await panel.afterSend(staged);
+        const afterSend = async () => {
+          try {
+            if (panel && staged) {
+              const problem = await panel.commit(staged);
+              if (problem) await noticeDialog(`The roll was sent, but its automation costs could not be applied: ${problem}`, label);
+              // v1 rolls an option table only after a successful send; v2 table options run (and commit) here.
+              if (problem === null) await panel.afterSend(staged);
+            }
+          } catch (error) {
+            await noticeDialog(`The roll was sent, but its automation costs could not be applied: ${(error as Error).message}`, label);
+          } finally {
+            // The v2 action goes on with the roll in chat whatever its options did, and commits in the background.
+            v2Pending?.sent?.();
+          }
+        };
+        // Joining the action that waits for this roll is local, so it happens before the dialog closes and the action goes on;
+        // a commit of its own (a host round trip) runs after the dialog closed.
+        const v2Work = !!v2Pending || !!(panel && staged);
+        const local = !!v2Pending || !!panel?.joins();
+        if (v2Work && local) await afterSend();
         setSending(false);
-        close(); onSent();
+        close();
+        if (v2Work && !local) await afterSend();
+        onSent();
       }
       else {
-        error.textContent = notSent;
+        error.textContent = 'Not connected. The roll was not sent and no costs were paid.';
         closeOnFailure = lockRequestedReaction;
       }
     } catch (e) { error.textContent = (e as Error).message; }
-    finally { setSending(false); if (closeOnFailure) close(); }
+    finally { settleV2?.(); setSending(false); if (closeOnFailure) close(); }
   });
   const optionFieldset = el('fieldset', {}, el('legend', {}, 'Optional bonuses (select all that apply)'), ...choices());
   removeRunDie.addEventListener('change', update);

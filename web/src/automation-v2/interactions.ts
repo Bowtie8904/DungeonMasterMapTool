@@ -11,17 +11,17 @@ export const ROLL_REQUEST_UNAVAILABLE = 'Rolls requested by automation v2 rules 
 export const COMMIT_UNAVAILABLE = 'Applying automation v2 results is not available yet. Nothing was applied or spent.';
 
 /**
- * A requested roll's {@link NestedRuns} with the sheet's commit gate. The roll owner calls `beforeSend` when the player sends,
- * after the dialog's options joined: the requesting run commits its staged prefix (its operations so far, joined options
- * included) and this resolves whether it applied. The roll is posted only then, so a posted roll is never left unpaid.
+ * A requested roll's {@link NestedRuns} with the sheet's commit hooks. The roll is sent first, as v1 sends it, and nothing
+ * host-bound comes before it: the roll owner calls `posted` once the roll was sent and the dialog's options joined, and the
+ * requesting run then commits its staged prefix (its operations so far, joined options included) in the background, while
+ * it goes on with the roll's result. The rest of the run commits after that prefix, in order.
  */
 export type RollGate = NestedRuns & {
-  beforeSend?(): Promise<boolean>;
-  /** The roll owner calls this once the requested roll was sent to the chat. */
+  /** The roll owner calls this once the requested roll was sent to the chat and the dialog's options joined the run. */
   posted?(): void;
   /**
-   * Settles once the requesting run committed the rest of its operations (or ended without). The roll owner holds the
-   * posted roll's automatic after-roll triggers until then, so they commit after the run and never stale its batch.
+   * Settles once the requesting run committed its operations (prefix and rest) or ended without. The roll owner holds the
+   * posted roll's automatic after-roll triggers until then, so they start from the committed sheet and never stale its batch.
    */
   settled?: Promise<void>;
 };
@@ -32,11 +32,10 @@ export interface DamagePending {
   /** The requesting run: roll options selected in the dialog join it, so they commit with it as one batch. */
   nested?: NestedRuns;
   /**
-   * Called when the player sends, before the roll is posted: the requesting run continues and commits its cost, and this
-   * resolves whether it was applied. The dialog sends only then, and closes unsent otherwise; it calls this at most once per
-   * roll (a retried send after a lost connection skips it).
+   * Called once the damage roll was sent and the dialog's options joined the run: the requesting run continues and commits
+   * its cost in the background. The dialog never waits for that commit, and does not call this when the send failed.
    */
-  beforeSend?: () => Promise<boolean>;
+  sent?: () => void;
 }
 
 export interface DialogInteractionOptions {

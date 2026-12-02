@@ -367,7 +367,7 @@ final class AutomationValidator {
         }
     }
 
-    static final String NESTED_OPTION_TABLE = "A roll option pays its steps before its first table step before the send and rolls the table after it, "
+    static final String NESTED_OPTION_TABLE = "A roll option folds its steps before its first table step into the roll and rolls the table after the send, "
             + "so that table must be a top-level step of the rule, not nested in another step";
 
     /** In a before-roll rule, the first table step must be top level: no table may sit inside a step before it. */

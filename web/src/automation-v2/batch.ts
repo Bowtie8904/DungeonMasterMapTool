@@ -261,12 +261,16 @@ export function hostCommit(options: HostCommitOptions): V2Commit {
   return async request => {
     // A later part of an interaction whose earlier part already applied says so instead of claiming nothing was applied.
     const nothing = request.partial ? `Nothing more was applied, but ${request.partial}` : 'Nothing was applied.';
+    // A roll already in chat stays there; the player learns its costs were not applied (and the sheet shows what was).
+    const failed = (message: string) => request.rollSent && !request.partial
+      ? `The roll was sent, but its automation costs could not be applied: ${message}` : `${message} ${nothing}`;
     let batch: AutomationBatch;
     try {
       batch = buildRequestBatch(request, options.actors());
+      // Saving pending sheet edits is host-bound too; it runs here, inside the commit, never before a roll is sent.
       await options.prepare?.();
     } catch (error) {
-      await options.notify(`${(error as Error).message} ${nothing}`, request.label);
+      await options.notify(failed((error as Error).message), request.label);
       return false;
     }
     for (;;) {
@@ -281,11 +285,11 @@ export function hostCommit(options: HostCommitOptions): V2Commit {
           if (error.status === 409) {
             try { await options.refresh?.(); } catch { /* the conflict is reported below */ }
           }
-          await options.notify(`${message} ${nothing}`, request.label);
+          await options.notify(failed(message), request.label);
           return false;
         }
         try { await options.refresh?.(); } catch { /* the unknown outcome is reported below */ }
-        const unknown = `The host did not answer (${message}), so it is not known whether ${request.label} was applied.`;
+        const unknown = `${request.rollSent ? 'The roll was sent. ' : ''}The host did not answer (${message}), so it is not known whether ${request.label} was applied.`;
         if (await options.confirm?.(`${unknown} Sending it again is safe: the host applies it at most once.`, request.label)) continue;
         await options.notify(`${unknown} Check the sheet and the chat before using it again.`, request.label);
         return false;

@@ -184,8 +184,8 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
   });
 
   it('keeps the dialog open when the roll could not be sent, and pays exactly once across the retry', async () => {
-    // v1 pays when the roll is sent; v2 commits the cost before it posts (F1), so a posted roll is never left unpaid. Both keep
-    // the dialog open after a lost connection and end with the cost paid once when a retry is sent.
+    // Both pay once the roll is sent (v2 commits after the send, F1b), keep the dialog open after a lost connection with
+    // nothing paid, and end with the cost paid once when a retry is sent.
     const transcripts: unknown[] = [];
     for (const version of [1, 2] as const) {
       const { body } = installFakeDom();
@@ -212,24 +212,41 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
     }
     expect(transcripts[0]).toMatchObject({ failed: { open: true, rolls: 0, error: expect.stringContaining('no costs were paid') },
       open: false, rolls: 1, net: [-1, 0, 0] });
-    expect(transcripts[1]).toMatchObject({ failed: { open: true, rolls: 0, commits: 1,
-      error: expect.stringContaining('already applied and are not paid again') }, open: false, rolls: 1, net: [-1, 0, 0], commits: 1 });
+    expect(transcripts[1]).toMatchObject({ failed: { open: true, rolls: 0, commits: 0,
+      error: expect.stringContaining('no costs were paid') }, open: false, rolls: 1, net: [-1, 0, 0], commits: 1 });
   });
 
-  it('closes unsent and pays nothing when the commit before the post is rejected (stale or disconnected host)', async () => {
+  it('sends the damage roll first, and a commit the host rejects afterwards leaves it in chat unpaid (F1b, as v1 can)', async () => {
     const { body } = installFakeDom();
     const c = character(action({ dice: 'd10', type: 'magic' }, { cost: { hope: 1 } }), 2);
     const ui = render(c);
-    ui.commit.mockResolvedValueOnce(false);
+    const before = [c.hope.on, c.stress.on, c.armorTrack.on];
+    ui.commit.mockImplementationOnce(async request => { expect([ui.rolls.length, request.rollSent]).toEqual([1, true]); return false; });
     await settle();
     void strike(ui.root).click();
     await settle();
     await backdrop(body)!.buttons('Roll to chat')[0].click();
     await settle();
     expect(ui.commit).toHaveBeenCalledOnce();
-    expect(ui.rolls).toEqual([]);
+    expect(ui.rolls).toHaveLength(1);
     expect(backdrop(body)).toBeNull();
     expect(ui.logs).toEqual([]);
+    expect([c.hope.on, c.stress.on, c.armorTrack.on]).toEqual(before);
+  });
+
+  it('sends the damage roll while the action\'s commit never resolves (F1b)', async () => {
+    const { body } = installFakeDom();
+    const c = character(action({ dice: 'd10', type: 'magic' }, { cost: { hope: 1 } }), 2);
+    const ui = render(c);
+    ui.commit.mockImplementation(() => new Promise<boolean>(() => undefined));
+    await settle();
+    void strike(ui.root).click();
+    await settle();
+    await backdrop(body)!.buttons('Roll to chat')[0].click();
+    await settle();
+    expect(ui.rolls).toHaveLength(1);
+    expect(ui.commit).toHaveBeenCalledOnce();
+    expect(backdrop(body)).toBeNull();
   });
 
   it('disables the roll while Hope is missing, and re-checks the action when the sheet changes under the open dialog', async () => {
