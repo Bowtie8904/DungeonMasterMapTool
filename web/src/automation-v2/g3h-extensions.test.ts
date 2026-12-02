@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet, type Feature } from '../daggerheart/data';
 import { applyRest, usesMax, type Automation as V1Automation } from '../daggerheart/engine';
+import { v1CatalogText } from '../catalog-fixtures';
 import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
@@ -17,7 +18,7 @@ import { validateCatalog } from './validate';
 
 type Entry = { id: string; name: string; automation?: V1Automation; features?: { name: string; automation?: V1Automation }[] };
 const catalog = (file: string): Entry[] =>
-  JSON.parse(readFileSync(new URL(`../../../dmmap-daggerheart/${file}.json`, import.meta.url), 'utf8')).entries;
+  JSON.parse(v1CatalogText(file)).entries;
 const entry = (file: string, id: string): Entry => structuredClone(catalog(file).find(item => item.id === id)!);
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3h-conversions.json', import.meta.url));
 

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import type { CompendiumFile } from './compendium';
@@ -8,7 +8,7 @@ import { availableMoves, resolveRest } from './rest';
 import { rollContext } from './rollbuttons';
 import type { RollMessage } from '../protocol';
 
-const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
+const catalog: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
 function load(c: CharacterSheet, ...ids: string[]) {
   for (const id of ids) {
     const entry = catalog.entries.find(card => card.id === id)!;

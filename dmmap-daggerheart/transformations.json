@@ -13,18 +13,54 @@
      "name": "Gifted",
      "text": "You gain a +1 bonus to action, reaction, and damage rolls.",
      "automation": {
-      "modifiers": [
+      "rules": [
        {
-        "roll": "action",
-        "value": 1
+        "id": "modifiers-0",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "automatic",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 1
+         }
+        ]
        },
        {
-        "roll": "reaction",
-        "value": 1
+        "id": "modifiers-1",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "reaction",
+         "activation": "automatic",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 1
+         }
+        ]
        },
        {
-        "roll": "damage",
-        "value": 1
+        "id": "modifiers-2",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "automatic",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 1
+         }
+        ]
        }
       ]
      }
@@ -166,31 +202,56 @@
      "name": "Fangs",
      "text": "Make an attack using a trait of your choice to bite a target within Melee range. On a success, deal **d6** physical damage using your Proficiency.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "attack",
+        "id": "action-attack",
         "label": "Attack",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestRoll",
+          "action": "attack",
+          "trait": "highest",
+          "attack": true,
+          "weapon": "action-damage",
+          "as": "actionRoll"
+         }
+        ],
         "texts": {
          "button": "Attack",
          "chatButton": "Attack",
          "roll": "Attack"
-        },
-        "actionRoll": {
-         "trait": "highest",
-         "attack": true
         }
        },
        {
-        "id": "damage",
+        "id": "action-damage",
         "label": "Damage",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestDamage",
+          "dice": {
+           "count": 1,
+           "sides": 6
+          },
+          "damageType": "physical"
+         }
+        ],
         "texts": {
          "button": "Damage",
          "chatButton": "Damage",
          "roll": "Damage"
         },
-        "damage": {
-         "dice": "d6",
-         "type": "physical"
+        "presentation": {
+         "noReport": true
         }
        }
       ]
@@ -200,70 +261,193 @@
      "name": "Feed",
      "text": "On a successful “Fangs” attack against a creature that can bleed, you can **mark a Stress** to feed. Place a number of tokens on this card equal to the number of Hit Points the target marks. You can hold up to 6 tokens at a time. Before you make an action roll, you can spend a token to make your Fear Die a **d20**. When you take a long rest, remove a token. While there are no tokens on this card, you make action and reaction rolls with disadvantage.",
      "automation": {
-      "resources": [
+      "rules": [
        {
-        "id": "feedTokens",
-        "label": "Feed tokens",
-        "initial": 0,
-        "max": 6,
-        "longRestLoss": 1
-       }
-      ],
-      "rollOptions": [
-       {
-        "id": "feed-fear",
-        "label": "Spend a token (Fear d20)",
-        "roll": "action",
-        "cost": {
-         "feedTokens": 1
+        "id": "resources",
+        "trigger": {
+         "type": "passive"
         },
-        "fearDie": 20,
+        "steps": [
+         {
+          "type": "resource",
+          "id": "feedTokens",
+          "label": "Feed tokens",
+          "initial": 0,
+          "pool": "feedTokens",
+          "max": 6,
+          "loss": 1
+         }
+        ]
+       },
+       {
+        "id": "option-feed-fear",
+        "label": "Spend a token (Fear d20)",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "replaceDie",
+          "die": "fear",
+          "size": 20
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "feedTokens"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "option": "Spend a Feed token for a bonus"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "feed-fear"
         }
        },
        {
-        "id": "hungry",
+        "id": "option-hungry",
         "label": "No Feed tokens (disadvantage)",
-        "roll": "action",
-        "resourceEmpty": "feedTokens",
-        "defaultOn": true,
-        "advantage": "disadvantage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any",
+         "defaultOn": true
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "disadvantage"
+         }
+        ],
+        "description": "Only while you hold none.",
         "texts": {
          "option": "Disadvantage with no Feed tokens"
         },
-        "description": "Only while you hold none."
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "hungry"
+        },
+        "condition": {
+         "expr": "(resources[\"feedTokens\"] == 0)"
+        }
        },
        {
-        "id": "hungry-reaction",
+        "id": "option-hungry-reaction",
         "label": "No Feed tokens (disadvantage)",
-        "roll": "reaction",
-        "resourceEmpty": "feedTokens",
-        "defaultOn": true,
-        "advantage": "disadvantage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "reaction",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any",
+         "defaultOn": true
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "disadvantage"
+         }
+        ],
+        "description": "Only while you hold none.",
         "texts": {
          "option": "Disadvantage with no Feed tokens"
         },
-        "description": "Only while you hold none."
-       }
-      ],
-      "rollTriggers": [
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "hungry-reaction"
+        },
+        "condition": {
+         "expr": "(resources[\"feedTokens\"] == 0)"
+        }
+       },
        {
-        "id": "feed",
+        "id": "trigger-feed",
         "label": "Feed",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "attack",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any",
+         "section": "feature"
+        },
+        "steps": [
+         {
+          "type": "requestAmount",
+          "prompt": "HP marked by the target",
+          "min": 1,
+          "max": 6,
+          "as": "tokens"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "let",
+          "as": "tokensBefore",
+          "value": {
+           "expr": "resources[\"feedTokens\"]"
+          }
+         },
+         {
+          "type": "change",
+          "resource": {
+           "resource": "feedTokens"
+          },
+          "operation": "set",
+          "amount": {
+           "expr": "min(6, resources[\"feedTokens\"] + results.tokens)"
+          }
+         },
+         {
+          "type": "report",
+          "text": "Gained {gained} Feed tokens ({total}/6).",
+          "values": {
+           "gained": {
+            "expr": "resources[\"feedTokens\"] - results.tokensBefore"
+           },
+           "total": {
+            "expr": "resources[\"feedTokens\"]"
+           }
+          }
+         }
+        ],
+        "description": "Use only after a successful Fangs attack against a creature that can bleed.",
         "texts": {
          "chatButton": "Feed"
         },
-        "on": "attack",
-        "weapon": "Fangs",
-        "description": "Use only after a successful Fangs attack against a creature that can bleed.",
-        "tokenGain": {
-         "resource": "feedTokens",
-         "max": 6
-        },
-        "rollSection": "feature",
-        "cost": {
-         "stress": 1
+        "condition": {
+         "expr": "(event.roll.weaponName == \"Fangs\")"
         }
        }
       ]

@@ -52,6 +52,15 @@ function sectionOf(chain: CatalogObject[]): string {
   return 'Passive effects';
 }
 
+/** The formula of a v2 automation dice object with constant whole numbers (`{count: 1, sides: 4}` is `1d4`), if it is one. */
+function v2DiceFormula(value: CatalogObject): string | undefined {
+  const keys = Object.keys(value);
+  if (!keys.includes('count') || !keys.includes('sides') || keys.some(key => !['count', 'sides', 'bonus'].includes(key))) return undefined;
+  if (keys.some(key => !Number.isInteger(value[key]))) return undefined;
+  const bonus = (value.bonus as number | undefined) ?? 0;
+  return `${value.count}d${value.sides}${bonus > 0 ? `+${bonus}` : bonus < 0 ? `${bonus}` : ''}`;
+}
+
 /** Every flat value a DM can sensibly change: statistics, numbers, dice formulas and descriptions. */
 export function variantFields(entry: CatalogObject): VariantField[] {
   const fields: VariantField[] = [];
@@ -106,6 +115,16 @@ export function variantFields(entry: CatalogObject): VariantField[] {
         return;
       }
       if (!isCatalogObject(value)) return;
+      const formula = v2DiceFormula(value);
+      if (formula !== undefined) {
+        // A v2 dice object (`{count, sides, bonus?}`) is one dice formula, as the v1 `"1d4"` string it was converted from.
+        const section = sectionOf(chain);
+        const base = KEY_LABELS[String(path[path.length - 1])] ?? 'Dice';
+        const count = (seen.get(`${section}|${base}`) ?? 0) + 1;
+        seen.set(`${section}|${base}`, count);
+        add({ section, label: count > 1 ? `${base} (${count})` : base, kind: 'dice', path: [...automationPath, ...path], value: formula });
+        return;
+      }
       const here = [...chain, value];
       for (const [key, child] of Object.entries(value)) {
         const childPath = [...path, key];
@@ -149,6 +168,16 @@ export function writeField(entry: CatalogObject, field: VariantField, raw: strin
   } else if (field.kind === 'dice') {
     if (!isDiceFormula(raw)) return false;
     value = raw.trim();
+    const current = readPath(entry, field.path);
+    if (isCatalogObject(current)) {
+      // A v2 dice object: write the formula back as its parts.
+      const [, count, sides, sign, bonus] = /^\s*(\d*)d(\d+)\s*(?:([+-])\s*(\d+))?\s*$/i.exec(value)!;
+      for (const key of Object.keys(current)) delete current[key];
+      current.count = count ? Number(count) : 1;
+      current.sides = Number(sides);
+      if (bonus && Number(bonus)) current.bonus = sign === '-' ? -Number(bonus) : Number(bonus);
+      return true;
+    }
   }
   let target = entry as unknown as Record<string | number, CatalogValue>;
   for (const key of field.path.slice(0, -1)) target = target[key] as unknown as Record<string | number, CatalogValue>;

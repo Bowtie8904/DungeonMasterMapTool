@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Automation } from '../automation-v2/convert-v1';
+import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { addToSheet, fetchCompendiumCategory, fetchCompendiumIndex, invalidateCompendium, syncPairedEquipment, weaponFrom, type CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
 import { updateCharacterAutomation } from './persist';
 
-const files: CompendiumFile[] = ['items', 'weapons'].map(category =>
-  JSON.parse(readFileSync(new URL(`../../../dmmap-daggerheart/${category}.json`, import.meta.url), 'utf8')));
+// The v1 catalogs (before R3 rewrote the Torch weapon as v2); the v2 describe below covers the live file.
+const files: CompendiumFile[] = ['items', 'weapons'].map(category => JSON.parse(v1CatalogText(category)));
 const torch = files[1].entries.find(entry => entry.id === 'torch')!;
 const sync = (c: ReturnType<typeof emptyCharacter>, previous?: ReturnType<typeof emptyCharacter>) => syncPairedEquipment(c, previous, files);
 afterEach(() => { invalidateCompendium(); vi.unstubAllGlobals(); });
@@ -139,6 +140,9 @@ describe('paired torches with a v2 catalog weapon', () => {
 
   it('uses the converter output of the catalog weapon as the shared host fixture', () => {
     expect(convertV1Automation(torch.automation, 'weapons', '/automation')).toEqual(fixture.automation);
+    // Since R3 the maintained Torch weapon is this v2 block.
+    expect((JSON.parse(liveCatalogText('weapons')) as CompendiumFile).entries.find(entry => entry.id === 'torch')!.automation)
+      .toEqual(fixture.automation);
   });
 
   it('gives every new unit the v2 automation and no v1 light keys', () => {

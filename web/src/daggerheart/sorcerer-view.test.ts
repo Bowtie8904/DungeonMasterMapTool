@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { chooseChannelCard, chooseFeatureEffects, chooseRollModification } from './sorcerer-view';
 import { emptyCharacter, type CharacterSheet } from './data';
 import type { RollMessage } from '../protocol';
@@ -78,8 +78,8 @@ const roll: RollMessage = { id: 1, ts: 1, fromId: 'player', from: 'Player', sour
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 describe('Automatic Duality dice', () => {
-  const cards: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-  const consumables: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/consumables.json', import.meta.url), 'utf8'));
+  const cards: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
+  const consumables: CompendiumFile = JSON.parse(v1CatalogText('consumables'));
 
   function addRunic(c: CharacterSheet): void {
     const entry = cards.entries.find(item => item.name === 'Runic Adrenaline')!;
@@ -278,7 +278,7 @@ describe('Automatic Duality dice', () => {
 });
 
 describe('Grouped class features', () => {
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url), 'utf8'));
+  const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
 
   it('groups only the four opted-in feature families, retaining Focus as its own feature', () => {
     const groups = catalog.entries.flatMap(entry => groupFeatures(entry.features ?? []))
@@ -384,7 +384,7 @@ describe('Grouped class features', () => {
 describe('Warlock feature controls', () => {
   it('renders one Favor resource and the standard blue Boon button without Favor feature actions', () => {
     setup();
-    const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url), 'utf8'));
+    const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
     const c = emptyCharacter('Warlock');
     c.className = 'Warlock';
     c.mancer = { done: true };
@@ -406,7 +406,7 @@ describe('Warlock feature controls', () => {
 describe('Sorcerer selection dialogs', () => {
   it('groups the long-rest counter with manual swap, not unlimited Help, and disables only swap after use', () => {
     setup();
-    const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url), 'utf8'));
+    const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
     const c = emptyCharacter('Sorcerer');
     c.mancer = { done: true };
     c.features = catalog.entries.find(e => e.id === 'sorcerer-primal-origin-specialization')!.features!

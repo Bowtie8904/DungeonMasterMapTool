@@ -11,7 +11,7 @@ import { martialStances, stanceProblems } from './brawler';
 import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionRules, companionTrainingProblems } from './companion';
 import type { CompanionRules } from './companion';
 import { syncBackgroundDetails } from './background';
-import { carryInstanceIds } from './automation-state';
+import { carryInstanceIds, syncAutomationState } from './automation-state';
 import { grantedWeaponName } from './generated-weapon';
 
 export interface RulesData {
@@ -394,6 +394,8 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
     { format: 'dmmap-daggerheart', version: 1, category: 'items', label: 'Items', entries: d.items },
     { format: 'dmmap-daggerheart', version: 1, category: 'weapons', label: 'Weapons', entries: d.weapons },
   ]);
+  // v2 sources (the catalog entries R3 rewrote) fold into derived values only once their rows have instance IDs and state.
+  syncAutomationState(c);
   syncDerived(c);
   return c;
 }
@@ -596,6 +598,8 @@ export function applyLevelUp(d: RulesData, c: CharacterSheet, rec: LevelUpRecord
   }
   (c.levelUps ??= []).push(structuredClone(rec));
   syncBackgroundDetails(d.classes, c, rec.backgroundDetails);
+  // New v2 rows (cards, features) need instance IDs and state before their passive modifiers fold into derived values.
+  syncAutomationState(c);
   syncDerived(c);
 }
 

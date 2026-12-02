@@ -1,0 +1,280 @@
+// Automation v2 task R3: rewrites every converting maintained-catalog source in `dmmap-daggerheart/*.json` as a v2
+// `rules` block, keeping the version-1 envelope. Run from `web`:
+//
+//   npm run automation:rewrite-catalogs            rewrite the catalogs and the v1 archive
+//   npm run automation:rewrite-catalogs -- --check exit 1 if either is out of date with the converter (no writes)
+//
+// The rewrite is a pure function of the v1 originals and the converter, so it is deterministic and idempotent and is
+// meant to be rerun after every conversion merge:
+// - The v1 original of every source it writes as v2 is kept in the archive
+//   (`src/test/resources/daggerheart/automation-v2/catalog-v1-sources.json`). Each run first restores those originals,
+//   then converts every entry again. An entry whose fields now all convert becomes v2; an entry held back or no longer
+//   converting goes back to its archived v1 form; an already-rewritten entry is regenerated if the converter changed.
+// - An entry converts only when the whole entry converts, exactly as `coverage.test.ts` counts it
+//   (`loadCatalogSources({...file, entries: [entry]})` reports no legacy source). Every other entry stays byte-identical.
+// - Only the text of each changed `automation` value is replaced (JSON.stringify with the file's one-space indentation,
+//   at the key's indentation and with the file's line endings), so the diff stays reviewable.
+// - A source that is v2 in the file without an archive record is hand-authored and never touched. To hand-edit a
+//   rewritten entry's v2 block, delete its archive record in the same commit; the script then leaves it alone.
+// Tests use `restoreV1Catalog` to rebuild the pre-R3 v1 catalogs for v1/v2 parity.
+
+import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { loadCatalogSources } from './catalog';
+import { isObject } from './diagnostics';
+
+export const CATALOG_DIRECTORY = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
+export const ARCHIVE_PATH = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/catalog-v1-sources.json', import.meta.url));
+
+/**
+ * Converting entries kept on v1 on purpose, keyed `file :: entry id`, each with its named reason. Removing a key here
+ * makes the next run rewrite the entry; adding one makes the next run restore its archived v1 form.
+ */
+export const HELD_BACK: Readonly<Record<string, string>> = {};
+
+/**
+ * Converting entries that cannot run live as v2 yet, by what their v1 automation uses, each with its named reason. A rule
+ * is removed by the task that makes the live path read the v2 form; the next run then rewrites the entries it held.
+ */
+export const HOLD_BACK_RULES: ReadonlyArray<{ reason: string; holds: (v1Entry: unknown) => boolean }> = [
+  {
+    // rest.ts `downtimeActions` lists only v1 actions with `timing: "downtime"`/`"rest"`; the v2 sheet hides rules with
+    // that timing ("Choose this move in the rest dialog"), so a rewritten entry would lose its rest-dialog move.
+    reason: 'rest/downtime action: the rest dialog lists only v1 downtime actions (task L2 adds v2 rest/downtime actions to the rest dialog)',
+    holds: entry => someObject(entry, value => typeof value.timing === 'string' && value.timing !== 'action'),
+  },
+];
+
+function someObject(value: unknown, test: (value: Record<string, unknown>) => boolean): boolean {
+  if (Array.isArray(value)) return value.some(item => someObject(item, test));
+  if (!isObject(value)) return false;
+  return test(value) || Object.values(value).some(item => someObject(item, test));
+}
+
+/** Why a converting entry stays v1, if it does: `HELD_BACK` by ID, then the first matching `HOLD_BACK_RULES` reason. */
+export function holdBackReason(file: string, id: string, v1Entry: unknown): string | undefined {
+  return HELD_BACK[`${file} :: ${id}`] ?? HOLD_BACK_RULES.find(rule => rule.holds(v1Entry))?.reason;
+}
+
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+/** Archived v1 automation per file, entry ID and source pointer inside the entry (`/automation`, `/features/0/automation`). */
+export type ArchiveFile = Record<string, Record<string, Json>>;
+export type Archive = Record<string, ArchiveFile>;
+
+export interface FileRewrite {
+  text: string;
+  archive: ArchiveFile;
+  /** Entry IDs whose sources the script writes as v2 (including unchanged reruns). */
+  rewritten: string[];
+  /** Converting entries held back by `HELD_BACK` or `HOLD_BACK_RULES`, as `id (reason)`. */
+  held: string[];
+}
+
+const SOURCE = /^\/entries\/\d+((?:\/(?:features|spells)\/\d+)*)\/automation$/;
+
+/** Byte spans of every explicit automation value, keyed by JSON Pointer. The input is valid JSON (parsed before). */
+function automationSpans(text: string): Map<string, [number, number]> {
+  const spans = new Map<string, [number, number]>();
+  let at = 0;
+  const ws = () => { while (at < text.length && /\s/.test(text[at])) at++; };
+  const str = (): string => {
+    const start = at++;
+    while (text[at] !== '"') { if (text[at] === '\\') at++; at++; }
+    at++;
+    return JSON.parse(text.slice(start, at)) as string;
+  };
+  const escape = (key: string) => key.replace(/~/g, '~0').replace(/\//g, '~1');
+  const value = (path: string): void => {
+    ws();
+    const start = at;
+    if (text[at] === '{') {
+      at++; ws();
+      if (text[at] === '}') at++;
+      else do { ws(); const key = str(); ws(); at++; value(`${path}/${escape(key)}`); ws(); } while (text[at++] === ',');
+    } else if (text[at] === '[') {
+      at++; ws();
+      if (text[at] === ']') at++;
+      else { let i = 0; do { value(`${path}/${i++}`); ws(); } while (text[at++] === ','); }
+    } else if (text[at] === '"') str();
+    else while (at < text.length && !/[\s,\]}]/.test(text[at])) at++;
+    if (SOURCE.test(path)) spans.set(path, [start, at]);
+  };
+  value('');
+  return spans;
+}
+
+/** Pointers of the explicit automation sources of one entry, relative to the entry (entry first, then features/spells). */
+function entrySources(entry: unknown): string[] {
+  const found: string[] = [];
+  const walk = (source: unknown, path: string) => {
+    if (!isObject(source)) return;
+    if (source.automation !== undefined) found.push(`${path}/automation`);
+    for (const key of ['features', 'spells'] as const)
+      if (Array.isArray(source[key])) (source[key] as unknown[]).forEach((child, i) => walk(child, `${path}/${key}/${i}`));
+  };
+  walk(entry, '');
+  return found;
+}
+
+function holderAt(entry: Record<string, unknown>, pointer: string): Record<string, unknown> | undefined {
+  let node: unknown = entry;
+  for (const part of pointer.split('/').slice(1, -1)) node = isObject(node) || Array.isArray(node) ? (node as Record<string, unknown>)[part] : undefined;
+  return isObject(node) ? node : undefined;
+}
+
+const hasRules = (automation: unknown) => isObject(automation) && Object.hasOwn(automation, 'rules');
+const canonical = (value: unknown): string => JSON.stringify(value);
+
+/** The entry with every archived v1 original put back where the file now holds the script's v2 block. */
+function restoredEntry(entry: Record<string, unknown>, archived: Record<string, Json> | undefined): Record<string, unknown> {
+  const restored = structuredClone(entry);
+  for (const [pointer, automation] of Object.entries(archived ?? {})) {
+    const holder = holderAt(restored, pointer);
+    if (holder && hasRules(holder.automation)) holder.automation = structuredClone(automation);
+  }
+  return restored;
+}
+
+/** The parsed catalog with archived v1 originals restored: the maintained catalog as it was before R3 (and later reruns). */
+export function restoreV1Catalog<T extends { entries?: unknown[] }>(catalog: T, archive: ArchiveFile | undefined): T {
+  const result = structuredClone(catalog);
+  if (!archive || !Array.isArray(result.entries)) return result;
+  result.entries = result.entries.map(entry => isObject(entry) && typeof entry.id === 'string' && archive[entry.id]
+    ? restoredEntry(entry, archive[entry.id]) : entry);
+  return result;
+}
+
+function serialize(value: unknown, indent: string, eol: string): string {
+  return JSON.stringify(value, null, 1).split('\n').map((line, i) => (i ? indent + line : line)).join(eol);
+}
+
+/** Rewrites one catalog file's text; `previous` is the file's archive section from the last run. Pure. */
+export function rewriteCatalogText(file: string, text: string, previous: ArchiveFile = {}): FileRewrite {
+  const raw = JSON.parse(text) as Record<string, unknown>;
+  if (raw.version !== 1) return { text, archive: previous, rewritten: [], held: [] };
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const entries = Array.isArray(raw.entries) ? raw.entries : [];
+  const ids = new Set<string>();
+  const archive: ArchiveFile = {};
+  const rewritten: string[] = [];
+  const held: string[] = [];
+  const replacements: Array<{ pointer: string; automation: unknown }> = [];
+  entries.forEach((entry, index) => {
+    if (!isObject(entry) || !JSON.stringify(entry).includes('"automation"')) return;
+    const id = typeof entry.id === 'string' ? entry.id : undefined;
+    if (id !== undefined && ids.has(id)) throw new Error(`${file}: duplicate entry ID "${id}"; the archive keys entries by ID`);
+    if (id !== undefined) ids.add(id);
+    const archived = id !== undefined ? previous[id] : undefined;
+    const original = restoredEntry(entry, archived);
+    const target = structuredClone(original);
+    const sources = entrySources(original);
+    const v1 = sources.filter(pointer => !hasRules(holderAt(original, pointer)!.automation));
+    const holdReason = id !== undefined ? holdBackReason(file, id, original) : undefined;
+    let converts = false;
+    if (v1.length && id !== undefined) {
+      const { catalog, legacy } = loadCatalogSources({ ...raw, entries: [original] });
+      if (!legacy.length) {
+        if (holdReason) held.push(`${id} (${holdReason})`);
+        else {
+          converts = true;
+          for (const pointer of v1) holderAt(target, pointer)!.automation = holderAt(catalog.entries[0] as unknown as Record<string, unknown>, pointer)!.automation;
+        }
+      }
+    }
+    if (converts) {
+      rewritten.push(id!);
+      archive[id!] = Object.fromEntries(v1.map(pointer => [pointer, holderAt(original, pointer)!.automation as Json]));
+    }
+    for (const pointer of sources) {
+      const next = holderAt(target, pointer)!.automation;
+      if (canonical(next) !== canonical(holderAt(entry, pointer)?.automation))
+        replacements.push({ pointer: `/entries/${index}${pointer}`, automation: next });
+    }
+  });
+  if (!replacements.length) return { text, archive, rewritten, held };
+  const spans = automationSpans(text);
+  let result = text;
+  // Splice from the end so earlier spans stay valid.
+  for (const { pointer, automation } of replacements.sort((a, b) => spans.get(b.pointer)![0] - spans.get(a.pointer)![0])) {
+    const [start, end] = spans.get(pointer)!;
+    const lineStart = result.lastIndexOf('\n', start - 1) + 1;
+    const indent = /^[ \t]*/.exec(result.slice(lineStart, start))![0];
+    result = result.slice(0, start) + serialize(automation, indent, eol) + result.slice(end);
+  }
+  return { text: result, archive, rewritten, held };
+}
+
+export function catalogFiles(): string[] {
+  return readdirSync(CATALOG_DIRECTORY).filter(name => name.endsWith('.json')).sort();
+}
+
+export function readArchive(): Archive {
+  if (!existsSync(ARCHIVE_PATH)) return {};
+  const parsed = JSON.parse(readFileSync(ARCHIVE_PATH, 'utf8')) as { files?: Archive };
+  return parsed.files ?? {};
+}
+
+const sorted = (value: Json): Json => Array.isArray(value) ? value
+  : isObject(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, (value as Record<string, Json>)[key]])) : value;
+
+export function renderArchive(archive: Archive): string {
+  const files = Object.fromEntries(Object.keys(archive).sort().filter(file => Object.keys(archive[file]).length)
+    .map(file => [file, sorted(archive[file] as unknown as Json)]));
+  return `${JSON.stringify({
+    format: 'dmmap-daggerheart-v1-sources',
+    note: 'Generated by `npm run automation:rewrite-catalogs` in `web` (web/src/automation-v2/rewrite-catalogs.ts). The v1 original of every maintained-catalog automation source the script rewrote as v2, per file, entry ID and source pointer. The script regenerates each rewritten source from its record: to change a rewritten entry\'s mechanics, edit its record here and rerun the script, or delete the record (the v2 block in the catalog is then maintained by hand). See docs/DAGGERHEART_DATA.md.',
+    files,
+  }, null, 1)}\n`;
+}
+
+export interface RewriteResult {
+  files: Array<{ file: string; before: string; after: string; rewritten: string[]; held: string[]; sources: number }>;
+  archiveBefore: string;
+  archiveAfter: string;
+}
+
+export function planRewrite(): RewriteResult {
+  const previous = readArchive();
+  const archive: Archive = {};
+  const files = catalogFiles().map(file => {
+    const before = readFileSync(`${CATALOG_DIRECTORY}${file}`, 'utf8');
+    const result = rewriteCatalogText(file, before, previous[file]);
+    archive[file] = result.archive;
+    const sources = Object.values(result.archive).reduce((count, entry) => count + Object.keys(entry).length, 0);
+    return { file, before, after: result.text, rewritten: result.rewritten, held: result.held, sources };
+  });
+  const archiveBefore = existsSync(ARCHIVE_PATH) ? readFileSync(ARCHIVE_PATH, 'utf8') : '';
+  const archiveAfter = renderArchive(archive);
+  return { files, archiveBefore, archiveAfter };
+}
+
+/** Line endings are a checkout detail (core.autocrlf), not a difference. */
+export const sameText = (a: string, b: string) => a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n');
+
+/** Command line entry point (`rewrite-catalogs-cli.ts`); returns the exit code. */
+export function main(argv: string[]): number {
+  const check = argv.includes('--check');
+  const plan = planRewrite();
+  let stale = 0;
+  for (const item of plan.files) {
+    const changed = item.before !== item.after;
+    if (changed) stale++;
+    console.log(`${item.file}: ${item.rewritten.length} entries / ${item.sources} sources as v2${changed ? (check ? ' (OUT OF DATE)' : ' (rewritten)') : ''}`);
+    for (const held of item.held) console.log(`  held back: ${held}`);
+    if (changed && !check) writeFileSync(`${CATALOG_DIRECTORY}${item.file}`, item.after);
+  }
+  const archiveChanged = !sameText(plan.archiveBefore, plan.archiveAfter);
+  if (archiveChanged) {
+    stale++;
+    console.log(`${ARCHIVE_PATH}: ${check ? 'OUT OF DATE' : 'rewritten'}`);
+    if (!check) writeFileSync(ARCHIVE_PATH, plan.archiveAfter);
+  }
+  const total = plan.files.reduce((count, item) => count + item.rewritten.length, 0);
+  console.log(`${total} entries written as v2.`);
+  if (check && stale) {
+    console.error('The maintained catalogs are out of date with the converter. Run `npm run automation:rewrite-catalogs` in `web` and commit the result.');
+    return 1;
+  }
+  return 0;
+}
+

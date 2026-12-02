@@ -2,6 +2,7 @@
 // confirmation order and reporting, and the maintained entries that conversion completes.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog, convertV1Effect } from '../automation-v2/convert-v1';
 import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v2/test-dom';
@@ -498,8 +499,7 @@ describe('D2-c3 damage action commit batch', () => {
 type CatalogEntry = { id: string; name: string; automation?: Automation; spells?: { name: string; automation?: Automation }[] };
 
 function catalogEntry(file: string, id: string): CatalogEntry {
-  const path = fileURLToPath(new URL(`../../../dmmap-daggerheart/${file}`, import.meta.url));
-  const entry = (JSON.parse(readFileSync(path, 'utf8')).entries as CatalogEntry[]).find(item => item.id === id);
+  const entry = (JSON.parse(v1CatalogText(file)).entries as CatalogEntry[]).find(item => item.id === id);
   if (!entry) throw new Error(`Missing ${id} in ${file}`);
   return entry;
 }

@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { companionWeapon } from '../daggerheart/companion';
 import { emptyCharacter, type Armor, type CharacterSheet, type DomainCard, type InventoryItem, type Weapon } from '../daggerheart/data';
@@ -14,8 +12,7 @@ import { sheetContext } from './dispatch';
 import type { RollContextData } from './evaluate';
 import { collectPassive, runRule, type RuntimeSource } from './runtime';
 import type { Automation as V2Automation, Category } from './schema';
-
-const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
+import { v1CatalogText } from '../catalog-fixtures';
 
 function object(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('Expected catalog object');
@@ -23,7 +20,7 @@ function object(value: unknown): Record<string, unknown> {
 }
 
 function entry(categoryFile: string, id: string): Record<string, unknown> {
-  const catalog = object(JSON.parse(readFileSync(`${catalogDirectory}${categoryFile}`, 'utf8')));
+  const catalog = object(JSON.parse(v1CatalogText(categoryFile)));
   const entries = catalog.entries;
   if (!Array.isArray(entries)) throw new Error(`${categoryFile} has no entries`);
   const found = entries.map(object).find(candidate => candidate.id === id);

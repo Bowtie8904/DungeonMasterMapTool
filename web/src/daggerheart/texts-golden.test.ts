@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { mockCharacter } from './data';
 import { actionBlocker, actionButtonText, actionCost, costText, rollOptionLabel, runActionDetailed, sourceActionLabel } from './engine';
 import type { ActionDef, Automation, AvailableRollOption } from './engine';
@@ -48,7 +49,8 @@ describe('golden automation texts', () => {
     const result: Record<string, unknown> = {};
     for (const file of files) {
       const owners: Owner[] = [];
-      collect(JSON.parse(readFileSync(new URL(file, directory), 'utf8')), file, owners);
+      // The v1 texts of the catalogs, including the v1 originals of the sources R3 rewrote as v2.
+      collect(JSON.parse(v1CatalogText(file)), file, owners);
       for (const owner of owners) {
         const a = owner.automation;
         const entry: Record<string, unknown> = {};

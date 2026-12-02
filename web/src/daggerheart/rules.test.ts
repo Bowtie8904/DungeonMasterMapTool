@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { emptyCharacter, LevelUpRecord, multiclassesOf, normalizeSheet, TRAIT_ORDER } from './data';
 import { plain } from './rich';
 import { derivedStats, statBreakdown } from './engine';
@@ -14,7 +13,9 @@ import {
   creationCompanionRules, subclassCard,
 } from './rules';
 
-const load = (f: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../dmmap-daggerheart', f), 'utf8')).entries;
+// The v1 catalogs; 'builds the same characters from the live R3 catalogs' below compares them with the live (partly v2) ones.
+const load = (f: string) => JSON.parse(v1CatalogText(f)).entries;
+const loadLive = (f: string) => JSON.parse(liveCatalogText(f)).entries;
 const data: RulesData = {
   classes: load('classes.json'), ancestries: load('ancestries.json'), communities: load('communities.json'), weapons: load('weapons.json'),
   armor: load('armor.json'), consumables: load('consumables.json'), cards: load('domain-cards.json'), transformations: load('transformations.json'),
@@ -202,10 +203,31 @@ describe('character mancer rules', () => {
     granted.automation!.uses!.max = 9;
     expect(torch.automation.uses!.max).toBe(2);
     expect(second.inventory.find(i => i.name === 'Torch')!.automation!.uses!.max).toBe(2);
-    expect(first.inventory.find(i => i.name === ch.classItem)).toEqual({ name: ch.classItem, type: 'class item', qty: 1 });
+    // Built rows carry their automation-state instance IDs (synced before the derived values since R3).
+    expect(first.inventory.find(i => i.name === ch.classItem)).toEqual({ name: ch.classItem, type: 'class item', qty: 1, instanceId: expect.any(String) });
     expect(() => buildCharacter({ ...data, items: items.filter(e => e.name !== 'Torch') }, ch)).toThrow('Ask the DM to restore it');
     expect(creationProblems({ ...data, items: items.filter(e => e.name !== 'Torch') }, ch).join(' ')).toContain('Ask the DM to restore it');
     expect(() => buildCharacter({ ...data, items: [...items, torch] }, ch)).toThrow('exactly one entry');
+  });
+
+  it('builds the same characters from the live R3 catalogs, with v2 sources folded at creation', () => {
+    const live: RulesData = {
+      classes: loadLive('classes.json'), ancestries: loadLive('ancestries.json'), communities: loadLive('communities.json'),
+      weapons: loadLive('weapons.json'), armor: loadLive('armor.json'), consumables: loadLive('consumables.json'),
+      cards: loadLive('domain-cards.json'), transformations: loadLive('transformations.json'), items: loadLive('items.json'),
+    };
+    let v2 = 0;
+    for (const name of Object.keys(CLASS_GUIDES)) for (const ancestry of ['Human', 'Earthkin', 'Giant', 'Elf']) {
+      const ch = { ...choicesFor(name), ancestry };
+      const [before, after] = [data, live].map(d => buildCharacter(d, ch));
+      const values = (c: typeof before) => ({ stats: derivedStats(c), hp: c.hp.slots, stress: c.stress.slots, armor: c.armorTrack.slots,
+        breakdown: Object.fromEntries(Object.entries(statBreakdown(c)).map(([stat, rows]) => [stat, rows.reduce((sum, row) => sum + row.value, 0)])) });
+      expect(values(after), `${name} ${ancestry}`).toEqual(values(before));
+      for (const rows of Object.values(statBreakdown(after))) for (const row of rows) expect(row.problem, `${name} ${row.label}`).toBeUndefined();
+      v2 += [...after.features, ...after.heritage, ...after.loadout, ...after.activeWeapons, ...after.inventory]
+        .filter(row => row.automation && Object.hasOwn(row.automation, 'rules')).length;
+    }
+    expect(v2).toBeGreaterThan(20);
   });
 
   it('builds valid level 1 characters for the SRD classes', () => {

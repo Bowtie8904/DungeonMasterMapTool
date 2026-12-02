@@ -18,7 +18,14 @@ describe('flat variant fields', () => {
     expect(fields.every(field => !/\b(id|op|name)\b/i.test(field.label))).toBe(true);
     expect(writeField(potion, dice, '2d6+1')).toBe(true);
     expect(writeField(potion, dice, 'banana')).toBe(false);
-    expect(readPath(potion, dice.path)).toBe('2d6+1');
+    // Since R3 the maintained potion is v2: its dice are a `{count, sides, bonus?}` object, edited as one formula.
+    expect(readPath(potion, dice.path)).toEqual({ count: 2, sides: 6, bonus: 1 });
+    expect(writeField(potion, dice, 'd8')).toBe(true);
+    expect(readPath(potion, dice.path)).toEqual({ count: 1, sides: 8 });
+    const v1 = { name: 'Old', automation: { actions: [{ id: 'use', label: 'Drink', steps: [{ heal: { dice: '1d4' } }] }] } } as unknown as CatalogObject;
+    const v1Dice = variantFields(v1).find(field => field.kind === 'dice')!;
+    expect(writeField(v1, v1Dice, '2d6+1')).toBe(true);
+    expect(readPath(v1, v1Dice.path)).toBe('2d6+1');
     expect(replaceFormula('Clear 1d4 HP.', '1d4', '2d6+1')).toBe('Clear 2d6+1 HP.');
     expect(replaceFormula('Clear 11d4 HP.', '1d4', '2d6')).toBe('Clear 11d4 HP.');
   });

@@ -14,8 +14,8 @@ class PairedEquipmentTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private List<ObjectNode> files() throws Exception {
-        return List.of((ObjectNode) MAPPER.readTree(Path.of("dmmap-daggerheart", "items.json").toFile()),
-                (ObjectNode) MAPPER.readTree(Path.of("dmmap-daggerheart", "weapons.json").toFile()));
+        // The v1 catalogs (R3 rewrote the maintained Torch weapon as v2; the v2 cases below set it from the G3g fixture).
+        return List.of(V1Catalogs.catalog("items.json"), V1Catalogs.catalog("weapons.json"));
     }
 
     private ObjectNode hero(int count) throws Exception {

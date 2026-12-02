@@ -2,9 +2,10 @@
 // entries through the v1 converter, so the host tests (GeneratedWeaponHostTest, OnlineSessionServerTest) read converter output.
 // f4-parity.test.ts rebuilds it and requires the file to match; regenerate it with
 // `WRITE_F4_FIXTURE=1 npx vite-node src/daggerheart/f4-host-fixture.ts` in `web` after a converter change.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { convertV1Automation } from '../automation-v2/convert-v1';
+import { v1CatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
 import { derivedStats, syncDerived, type Automation } from './engine';
@@ -12,8 +13,8 @@ import { derivedStats, syncDerived, type Automation } from './engine';
 export const F4_HOST_FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/generated-weapon-host.json', import.meta.url));
 
 type Entry = { id: string; features: Array<{ name: string; text: string; automation: Automation }> };
-const classes = (): Entry[] => (JSON.parse(readFileSync(fileURLToPath(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url)), 'utf8')) as
-  { entries: Entry[] }).entries;
+// The v1 originals (R3 rewrote the converting entries of classes.json as v2).
+const classes = (): Entry[] => (JSON.parse(v1CatalogText('classes')) as { entries: Entry[] }).entries;
 
 /** The converted automation of a real catalog feature. */
 export function convertedFeature(entry: string, name: string): { name: string; text: string; automation: Automation } {

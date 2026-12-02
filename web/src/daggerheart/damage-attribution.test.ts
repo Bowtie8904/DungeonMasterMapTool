@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { v1CatalogText } from '../catalog-fixtures';
 import { emptyCharacter, type Weapon } from './data';
 import { configuredRollOption, damageContributions, rollBonus, selectedRollBonus, type AvailableRollOption, type RollOption } from './engine';
 
@@ -22,7 +22,8 @@ function collect(value: unknown, catalog: string, name = '', text = ''): void {
     collect(child, catalog, name, text);
   }
 }
-for (const file of files) collect(JSON.parse(readFileSync(new URL(`../../../dmmap-daggerheart/${file}.json`, import.meta.url), 'utf8')), file);
+// v1 roll options of the catalogs, including the v1 originals of the sources R3 rewrote as v2.
+for (const file of files) collect(JSON.parse(v1CatalogText(file)), file);
 
 describe('catalog damage attribution', () => {
   it('preserves host-validated weapon labels even when their name contains damage', () => {

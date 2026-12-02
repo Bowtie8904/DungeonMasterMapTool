@@ -1,7 +1,7 @@
 // Task G3a: the effect lifecycle. Field-level conversion fixtures for the v1 effect end and lifetime fields, prepared
 // modifiers, effect resources and token conditions, and v1/v2 parity of the converted catalog entries run through the
 // browser lifecycle (damage application, state settling) and the roll dialog.
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { applyDamage, availableMitigations, computeDamage } from '../daggerheart/damage';
@@ -21,7 +21,7 @@ import { rollOptionViews } from './surfaces';
 
 type Entry = { id: string; name: string; automation?: V1Automation; features?: Array<{ name: string; automation: V1Automation }> };
 const catalog = (file: string): Entry[] =>
-  JSON.parse(readFileSync(new URL(`../../../dmmap-daggerheart/${file}.json`, import.meta.url), 'utf8')).entries;
+  JSON.parse(v1CatalogText(file)).entries;
 const entry = (file: string, id: string): Entry => structuredClone(catalog(file).find(item => item.id === id)!);
 
 function sheet(): CharacterSheet {

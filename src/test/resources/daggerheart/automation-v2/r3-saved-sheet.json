@@ -1,0 +1,580 @@
+{
+ "description": "Task R3, written by web/src/daggerheart/r3-saved-sheets.test.ts: a character saved before R3 (v1 copies of rewritten sources, spent uses, pool values, active effects) and the browser's derived values for it. Asserted by r3-saved-sheets.test.ts and R3SavedSheetsTest.",
+ "sheet": {
+  "mancer": {
+   "done": true
+  },
+  "levelUps": [],
+  "name": "Saved",
+  "pronouns": "",
+  "className": "Wizard",
+  "subclass": "",
+  "domains": [],
+  "ancestry": "",
+  "community": "",
+  "player": "",
+  "level": 5,
+  "evasion": 0,
+  "effects": [
+   {
+    "name": "Full Surge",
+    "kind": "buff",
+    "until": "rest",
+    "text": "Full Surge",
+    "modifiers": [
+     {
+      "stat": "traits",
+      "value": 2
+     }
+    ],
+    "id": "emx6a519w0",
+    "source": "Full Surge"
+   },
+   {
+    "name": "Flight",
+    "kind": "buff",
+    "until": "manual",
+    "tokenResource": "flight",
+    "text": "Flying. Spend a token on each action roll while flying; descend after the last token.",
+    "rollOptions": [
+     {
+      "id": "flying",
+      "label": "Action while flying",
+      "texts": {
+       "option": "Spend a Flight token on an action roll while flying",
+       "applied": "{source} - Action while flying"
+      },
+      "roll": "action",
+      "defaultOn": true,
+      "cost": {
+       "flight": 1
+      },
+      "hostOwned": true,
+      "description": "You descend after the last token."
+     }
+    ],
+    "modifiers": [],
+    "id": "emx6a519y1",
+    "source": "Flight"
+   }
+  ],
+  "usage": {
+   "card:Full Surge": {
+    "used": 1,
+    "per": "longRest"
+   }
+  },
+  "armorTrack": {
+   "slots": 4,
+   "total": 12,
+   "on": 0
+  },
+  "hp": {
+   "slots": 0,
+   "total": 12,
+   "on": 0
+  },
+  "stress": {
+   "slots": 6,
+   "total": 12,
+   "on": 3
+  },
+  "hope": {
+   "slots": 6,
+   "total": 6,
+   "on": 4
+  },
+  "proficiency": {
+   "slots": 6,
+   "total": 6,
+   "on": 1
+  },
+  "traits": [
+   {
+    "name": "Agility",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Strength",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Finesse",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Instinct",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Presence",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Knowledge",
+    "mod": 0,
+    "marked": false
+   }
+  ],
+  "experiences": [],
+  "features": [
+   {
+    "source": "Class feature - Wizard",
+    "name": "Strange Patterns",
+    "text": "Choose a number between 1 and 12. When you roll that number on a Duality Die, gain a Hope or clear a Stress. You can change this number when you take a long rest.",
+    "automation": {
+     "resources": [
+      {
+       "id": "strange-pattern",
+       "label": "Strange Patterns number",
+       "initial": 0,
+       "max": 12
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "hope",
+       "label": "Strange Patterns: gain a Hope",
+       "texts": {
+        "chatButton": "Strange Patterns: gain a Hope"
+       },
+       "on": "duality",
+       "when": "dieMatches",
+       "description": "A Duality Die matches your chosen number.",
+       "matchResource": "strange-pattern",
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "hope",
+         "amount": 1
+        }
+       ]
+      },
+      {
+       "id": "stress",
+       "label": "Strange Patterns: clear a Stress",
+       "texts": {
+        "chatButton": "Strange Patterns: clear a Stress"
+       },
+       "on": "duality",
+       "when": "dieMatches",
+       "description": "A Duality Die matches your chosen number.",
+       "matchResource": "strange-pattern",
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    },
+    "instanceId": "feat-1"
+   }
+  ],
+  "heritage": [
+   {
+    "source": "Ancestry - Earthkin (first)",
+    "name": "Stoneskin",
+    "text": "Gain a permanent **+1** bonus to your Armor Score and damage thresholds at character creation.",
+    "automation": {
+     "modifiers": [
+      {
+       "stat": "armorScore",
+       "value": 1
+      },
+      {
+       "stat": "thresholds",
+       "value": 1
+      }
+     ]
+    },
+    "instanceId": "heritage-2"
+   }
+  ],
+  "activeWeapons": [],
+  "carriedWeapons": [],
+  "carriedArmor": [],
+  "gold": 0,
+  "inventory": [
+   {
+    "name": "Boomberry Jam",
+    "image": "/item-icons/delapouite/covered-jar.svg",
+    "note": "A jar of this jam contains 5 portions. A single portion makes a tasty meal. Alternatively, you can throw the jar at a point within Far range. All creatures within Close range of it must succeed an Agility reaction roll (16) or take Xd8+4 physical damage, where X is the number of portions remaining. Targets in Melee range automatically fail this roll.",
+    "type": "consumable",
+    "qty": 1,
+    "capped": true,
+    "automation": {
+     "resources": [
+      {
+       "id": "jam_portions",
+       "label": "Portions left in the jar",
+       "initial": 5,
+       "max": 5
+      }
+     ],
+     "actions": [
+      {
+       "id": "eat",
+       "label": "Eat a portion",
+       "texts": {
+        "button": "Eat a portion",
+        "chatButton": "Eat a portion",
+        "roll": "Eat a portion",
+        "reportTitle": "{source} - Eat a portion"
+       },
+       "portions": "jam_portions",
+       "cost": {
+        "jam_portions": 1
+       }
+      },
+      {
+       "id": "throw",
+       "label": "Throw the jar",
+       "texts": {
+        "button": "Throw the jar",
+        "chatButton": "Throw the jar",
+        "roll": "Throw the jar",
+        "reportTitle": "{source} - Throw the jar"
+       },
+       "damage": {
+        "dice": "@jam_portionsd8+4",
+        "fixed": true,
+        "type": "physical"
+       }
+      }
+     ]
+    },
+    "instanceId": "item-7"
+   }
+  ],
+  "loadout": [
+   {
+    "level": 8,
+    "domain": "Valor",
+    "type": "Ability",
+    "name": "Full Surge",
+    "text": "Once per long rest, **mark 3 Stress** to push your body to its limits. Gain a +2 bonus to all of your character traits until your next rest.",
+    "recall": 1,
+    "automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Full Surge",
+       "texts": {
+        "button": "Full Surge",
+        "chatButton": "Full Surge",
+        "roll": "Full Surge"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Full Surge",
+          "kind": "buff",
+          "until": "rest",
+          "text": "Full Surge",
+          "modifiers": [
+           {
+            "stat": "traits",
+            "value": 2
+           }
+          ]
+         }
+        }
+       ],
+       "cost": {
+        "stress": 3
+       }
+      }
+     ]
+    },
+    "instanceId": "card-3"
+   },
+   {
+    "level": 6,
+    "domain": "Codex",
+    "type": "Spell",
+    "name": "Sigil of Retribution",
+    "text": "Mark an adversary within Close range with a sigil of retribution. The GM gains a Fear. When the marked adversary deals damage to you or your allies, place a **d8** on this card. You can hold a number of **d8s** equal to your level. When you successfully attack the marked adversary, roll the dice on this card and add the total to your damage roll, then clear the dice. This effect ends when the marked adversary is defeated or you cast Sigil of Retribution again.",
+    "recall": 2,
+    "automation": {
+     "resources": [
+      {
+       "id": "retribution",
+       "label": "Sigil d8s",
+       "initial": 0,
+       "max": "@level"
+      }
+     ],
+     "actions": [
+      {
+       "id": "cast",
+       "label": "Mark adversary: reset Sigil dice",
+       "texts": {
+        "button": "Mark adversary: reset Sigil dice",
+        "chatButton": "Mark adversary: reset Sigil dice",
+        "roll": "Mark adversary: reset Sigil dice",
+        "reportTitle": "{source} - Mark adversary: reset Sigil dice"
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "retribution",
+         "amount": "all"
+        }
+       ],
+       "report": {
+        "text": "The GM gains a Fear. Track the marked adversary and dismiss the sigil on their defeat."
+       }
+      },
+      {
+       "id": "gain",
+       "label": "Marked adversary dealt damage: add d8",
+       "texts": {
+        "button": "Marked adversary dealt damage: add d8",
+        "chatButton": "Marked adversary dealt damage: add d8",
+        "roll": "Marked adversary dealt damage: add d8",
+        "reportTitle": "{source} - Marked adversary dealt damage: add d8"
+       },
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "retribution",
+         "amount": 1
+        }
+       ]
+      },
+      {
+       "id": "end",
+       "label": "End Sigil: clear dice",
+       "texts": {
+        "button": "End Sigil: clear dice",
+        "chatButton": "End Sigil: clear dice",
+        "roll": "End Sigil: clear dice",
+        "reportTitle": "{source} - End Sigil: clear dice"
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "retribution",
+         "amount": "all"
+        }
+       ]
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "damage",
+       "label": "Sigil: roll ALL d8s",
+       "texts": {
+        "option": "Roll all d8s on the card and add them to damage",
+        "applied": "{source} - Sigil: roll ALL d8s"
+       },
+       "roll": "damage",
+       "allResourceDice": {
+        "resource": "retribution",
+        "sides": 8
+       },
+       "description": "Successful attack against the marked adversary.",
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "retribution",
+         "amount": "all"
+        }
+       ]
+      }
+     ]
+    },
+    "instanceId": "card-4"
+   },
+   {
+    "level": 3,
+    "domain": "Arcana",
+    "type": "Spell",
+    "name": "Flight",
+    "text": "Make a **Spellcast Roll (15)**. On a success, place a number of tokens equal to your Agility on this card (minimum 1). When you make an action roll while flying, spend a token from this card. After the action that spends the last token is resolved, you descend to the ground directly below you.",
+    "recall": 1,
+    "automation": {
+     "spellcastDifficulty": 15,
+     "resources": [
+      {
+       "id": "flight",
+       "label": "Flight tokens",
+       "initial": 0
+      }
+     ],
+     "spellcastSuccessSteps": [
+      {
+       "op": "clear",
+       "resource": "flight",
+       "amount": "all"
+      },
+      {
+       "op": "gain",
+       "resource": "flight",
+       "amount": "@total_agility",
+       "minimumAmount": 1
+      },
+      {
+       "op": "effect",
+       "effect": {
+        "name": "Flight",
+        "kind": "buff",
+        "until": "manual",
+        "tokenResource": "flight",
+        "text": "Flying. Spend a token on each action roll while flying; descend after the last token.",
+        "rollOptions": [
+         {
+          "id": "flying",
+          "label": "Action while flying",
+          "texts": {
+           "option": "Spend a Flight token on an action roll while flying",
+           "applied": "{source} - Action while flying"
+          },
+          "roll": "action",
+          "defaultOn": true,
+          "cost": {
+           "flight": 1
+          },
+          "hostOwned": true,
+          "description": "You descend after the last token."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "instanceId": "card-5"
+   }
+  ],
+  "vault": [],
+  "description": {
+   "Name": "Saved",
+   "Pronouns": "",
+   "Age": "",
+   "Height": "",
+   "Physique": "",
+   "Eyes": "",
+   "Hair": "",
+   "Skin / Fur": "",
+   "Attire": "",
+   "Attitude": ""
+  },
+  "otherDetails": "",
+  "notes": "",
+  "backgroundQuestions": [],
+  "connections": [],
+  "activeArmor": {
+   "name": "Gambeson Armor",
+   "image": "/item-icons/lorc/armor-vest.svg",
+   "score": 3,
+   "major": 5,
+   "severe": 11,
+   "tier": 1,
+   "feature": {
+    "name": "Flexible",
+    "text": "+1 to Evasion"
+   },
+   "automation": {
+    "modifiers": [
+     {
+      "stat": "evasion",
+      "value": 1
+     }
+    ]
+   },
+   "instanceId": "armor-6"
+  },
+  "nextInstanceId": 8,
+  "permanentHp": 0,
+  "scars": 0,
+  "resources": {
+   "strange-pattern": 7,
+   "retribution": 3,
+   "flight": 3,
+   "jam_portions": 3
+  },
+  "automationState": {
+   "version": 1,
+   "sources": {
+    "feat-1": {
+     "source": {
+      "kind": "feature",
+      "name": "Strange Patterns"
+     },
+     "legacy": true,
+     "resources": {
+      "strange-pattern": 7
+     }
+    },
+    "card-3": {
+     "source": {
+      "kind": "card",
+      "name": "Full Surge"
+     },
+     "legacy": true,
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "longRest"
+      }
+     }
+    },
+    "card-4": {
+     "source": {
+      "kind": "card",
+      "name": "Sigil of Retribution"
+     },
+     "legacy": true,
+     "resources": {
+      "retribution": 3
+     }
+    },
+    "card-5": {
+     "source": {
+      "kind": "card",
+      "name": "Flight"
+     },
+     "legacy": true,
+     "resources": {
+      "flight": 3
+     }
+    },
+    "item-7": {
+     "source": {
+      "kind": "item",
+      "name": "Boomberry Jam"
+     },
+     "legacy": true,
+     "resources": {
+      "jam_portions": 3
+     }
+    }
+   }
+  }
+ },
+ "browser": {
+  "evasion": 1,
+  "armorScore": 4,
+  "majorThreshold": 11,
+  "severeThreshold": 17,
+  "proficiency": 1,
+  "traits": [
+   2,
+   2,
+   2
+  ]
+ }
+}

@@ -1,9 +1,8 @@
 // F3: conversion and runtime behavior of ActionDef.check and RollTrigger.advanceEffect. v1 runs both on the Online Play host
 // (OnlineSessionServer: the `check` block and the `advanceEffect` block of the feature action); the expectations here restate
 // that code, and the host's own tests (OnlineSessionServerTest) cover the v1 branch.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { v1CatalogText } from '../catalog-fixtures';
 import { CatalogValidationError } from './diagnostics';
 import { convertV1Automation } from './convert-v1';
 import type { ActorSnapshot } from './evaluate';
@@ -191,9 +190,8 @@ describe('F3 advanceEffect conversion', () => {
 });
 
 describe('F3 maintained entries', () => {
-  const directory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
   const entries = (file: string): Array<{ id: string; automation?: unknown; features?: Array<{ name: string; automation?: unknown }> }> =>
-    JSON.parse(readFileSync(`${directory}${file}`, 'utf8')).entries;
+    JSON.parse(v1CatalogText(file)).entries;
 
   it('converts the check of the Invigorating weapons and Unshakable without changing their data', () => {
     for (const id of ['scepter-of-elias', 'enchanted-lute']) {

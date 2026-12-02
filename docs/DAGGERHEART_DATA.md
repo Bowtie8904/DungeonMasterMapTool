@@ -12,11 +12,14 @@ folder beside their settings file, or an explicit `online.daggerheartDirectory` 
 
 Each file: `{ "format": "dmmap-daggerheart", "version": 1, "category", "label", "entries": [] }`.
 
-The live version-1 automation model is described below. The [Daggerheart automation v2 contract](AUTOMATION_V2.md)
-and its [technical schema reference](AUTOMATION_V2_SCHEMA.md) define the separate v2 JSON Schema, strict TypeScript validator and conservative v1 converter, plus the migration backlog.
-These foundation APIs are not wired into the current browser/host loaders: keep maintained catalogs at version 1.
-Unsupported or ambiguous legacy automation is rejected by the converter rather than approximated; no saved-state,
-feature or protocol migration is implied by the schema.
+Automation comes in two formats, chosen per automation block (per *source*): a block with its own `rules` array is
+**v2**, any other block is **v1**. Both run live, in the browser and on the Online Play host, and one envelope may mix
+them; the envelope stays `"version": 1` until the last maintained source is v2. Since automation v2 task R3, every
+maintained entry whose automation fully converts is stored as v2 (see [v2 automation](#v2-automation-rules) below);
+the rest keeps the version-1 model described in [Automation block](#automation-block). The
+[Daggerheart automation v2 contract](AUTOMATION_V2.md) and its [technical schema reference](AUTOMATION_V2_SCHEMA.md)
+define the v2 JSON Schema, validator, runtime and the conservative v1 converter, plus the migration backlog.
+Unsupported or ambiguous v1 automation is rejected by the converter rather than approximated; such an entry stays v1.
 
 | File | Notable entry fields |
 |---|---|
@@ -34,8 +37,7 @@ Items can declare `pairedWeapon: "<weapon entry id>"`; the weapon declares the r
 equipment. Loads repair legacy inventory; additions, quantity changes, deletion and transfers keep
 both surfaces synchronized without duplicating stock. Custom inventory is excluded.
 Weapon `automation.tokenLight: "torch"` grants light to actor tokens while equipped. Configure its
-values with `automation.tokenLightSettings` in `weapons.json`; the maintained Torch entry starts
-with the current torch values:
+values with `automation.tokenLightSettings` in `weapons.json`; in v1 form the torch values are:
 
 ```json
 {
@@ -51,6 +53,9 @@ with the current torch values:
   }
 }
 ```
+
+The maintained Torch entry is v2 (see [v2 automation](#v2-automation-rules)): a passive rule with one
+`{ "type": "tokenLight", "preset": "torch", "rangeTiles": 6, ... }` step carrying the same values.
 
 `rangeTiles` is the **radius** in grid tiles (0.5–1000), not pixels or diameter.
 `color` is `#RRGGBB`; `brightness` and `flicker` are 0–1; `flicker: 0` disables flicker;
@@ -182,7 +187,109 @@ No new setting or rail tool is introduced: hide/open access remains `online.comp
 The optional notification and sheet metadata are backward-compatible; neither Online Play nor DM Link compatibility
 versions change. Older clients can continue reading catalog files and saved sheets.
 
+## v2 automation (`rules`)
+
+### Which maintained entries are v2
+
+An entry is v2 when the converter converts **every** automation source of the entry (its own `automation` and those of
+its `features[]` and `spells[]`), exactly as the coverage test (`web/src/automation-v2/coverage.test.ts`) counts
+converted entries. Those entries are written as v2 by a checked-in script; every other entry stays v1, byte for byte.
+A few converting entries are deliberately kept on v1 because a live path still reads only their v1 form. The script
+names each one with its reason (`HOLD_BACK_RULES` in `web/src/automation-v2/rewrite-catalogs.ts`); today these are the
+items and consumables with a rest or downtime action (`timing: "downtime"`), because the rest dialog lists only v1
+downtime moves until task L2.
+
+Run the script from `web`:
+
+| Command | Effect |
+|---|---|
+| `npm run automation:rewrite-catalogs` | Rewrites every converting entry as v2, restores held-back or no-longer-converting entries to v1, and updates the v1 archive. Deterministic and idempotent. |
+| `npm run automation:rewrite-catalogs -- --check` | Writes nothing; exits 1 when the catalogs or the archive are out of date with the converter. |
+
+`npm test` runs the same check (`rewrite-catalogs.test.ts`), so a converter change that makes another entry convert fails
+CI until the script is rerun and its output committed. Rerun it after every conversion change.
+
+The script keeps the v1 original of every source it wrote in
+`src/test/resources/daggerheart/automation-v2/catalog-v1-sources.json` (file, entry ID, source pointer) and regenerates
+each rewritten source from it on every run, so the converter stays the single source of the v2 output. To change the
+mechanics of a rewritten entry, either edit its v1 record in that archive and rerun the script, or delete the record and
+then edit the entry's v2 block by hand (the script never touches a v2 block it has no record of). Text, artwork and other
+non-automation fields of the entry are edited in the catalog as usual. Tests that exercise the v1 engine read the v1
+originals through `web/src/catalog-fixtures.ts`.
+
+### Writing a v2 entry
+
+A v2 automation block is `{ "rules": [...], "notes"?, "texts"?, "presentation"? }`. It must not contain any v1 key; a
+block with `rules` plus a v1 field (`modifiers`, `actions`, `uses`...) fails validation. Each rule is
+`{ "id", "trigger", "condition"?, "label"?, "description"?, "texts"?, "presentation"?, "steps": [...] }`:
+
+- `id` is unique within the block and identifies the rule's saved counters and claims; keep it stable once players
+  have used the entry.
+- `trigger` says when the rule runs: `{ "type": "passive" }` (declarations and reversible modifiers while the source is
+  active), `{ "type": "action", "timing"?, "visibility"? }` (a sheet or chat button; needs a `label`),
+  `{ "type": "roll", "phase": "before" | "after", "on", ... }` (roll-dialog options and after-roll chat buttons), and
+  the event triggers listed in the schema reference.
+- `condition` is a boolean or `{ "expr": "..." }` in the safe expression language (no JavaScript).
+- `steps` run in order; a step can publish a result (`"as": "name"`) that later steps read as `results.name`.
+
+Common building blocks, taken from maintained entries:
+
+```json
+{ "rules": [
+  { "id": "modifiers-0", "trigger": { "type": "passive" },
+    "steps": [ { "type": "modify", "stat": "evasion", "value": 1 } ] }
+] }
+```
+
+A once-per-long-rest action that costs 3 Stress and applies a buff (Full Surge):
+
+```json
+{ "rules": [
+  { "id": "limits", "trigger": { "type": "passive" },
+    "steps": [ { "type": "counter", "id": "source", "max": 1, "per": "longRest" } ] },
+  { "id": "action-use", "label": "Full Surge", "trigger": { "type": "action" },
+    "steps": [
+      { "type": "spend", "resource": { "track": "stress" }, "amount": 3 },
+      { "type": "use", "counter": "source" },
+      { "type": "applyEffect", "effect": { "key": "Full Surge", "name": "Full Surge", "kind": "buff", "duration": "rest",
+        "stacking": "replaceKey", "text": "Full Surge",
+        "automation": { "rules": [ { "id": "modifiers-0", "trigger": { "type": "passive" },
+          "steps": [ { "type": "modify", "stat": "traits", "value": 2 } ] } ] } } }
+    ] }
+] }
+```
+
+A token resource that the character keeps in its `resources` pool (Boomberry Jam declares
+`{ "type": "resource", "id": "jam_portions", "initial": 5, "max": 5, "pool": "jam_portions" }` in a passive rule and
+its actions `spend` `{ "resource": "jam_portions" }`); dice are `{ "count", "sides", "bonus"? }` objects
+(`{ "type": "roll", "dice": { "count": 1, "sides": 4 }, "as": "heal" }`), read back as `results.heal.total`.
+
+The full step, trigger, effect and expression reference, with every field's meaning and the validation errors, is the
+[schema reference](AUTOMATION_V2_SCHEMA.md). The quickest way to author a new v2 entry is often to write the v1 form,
+run it through the converter (the rewrite script does this for maintained entries) and adjust the result.
+
+### Validation and errors
+
+The browser and the host validate each v2 source on its own. An invalid v2 source fails only itself: the compendium
+logs the file, entry ID, name and JSON Pointer of the problem, the sheet shows "Invalid v2 automation: ..." on the
+affected row and refuses to run it, and every other entry keeps working. A v2 block in a version-1 envelope cannot call
+catalog templates.
+
+### Saved characters
+
+Characters saved before an entry became v2 hold the old v1 copy of its automation and the v1 state it used (`usage`,
+`resources`, effects). On load the host and the browser replace the stored copy with the catalog's v2 copy, and the
+saved state carries over: spent uses become the v2 source's counters, character pools (`resources`) keep their values,
+and active effects keep running with their token counters. Nothing needs to be done by hand. Rows that had no instance
+ID yet get the same one on the host as in the browser. One exception: an equipment row (weapon, armor, item) that was
+never linked to its catalog entry and whose automation differs from it is treated as a GM override, as before, and keeps
+its own v1 copy; every row of a sheet the host has saved is linked. Characters and external catalogs that still hold v1
+automation keep loading and running as v1.
+
 ## Automation block
+
+The rest of this document describes the version-1 automation model, still used by every maintained entry that is not
+v2 and by external, older and customized catalogs.
 
 ### Summoner playtest metadata
 
@@ -1206,16 +1313,19 @@ inventory rows, and an `automationState` object with source-namespaced resources
 and modes. Both are assigned and refreshed automatically when a sheet is loaded or saved; catalog entries never
 contain them. An `instanceId` is never reused, so a reacquired item or card starts with fresh state; shared offers,
 transfers and stacking ignore it. During the automation v2 migration, the existing sheet fields (`usage`,
-`resources`, `knownStances`, `element`, effect counters and so on) remain authoritative and `automationState`
-mirrors them. If saved `automationState` is invalid or from a newer app version, the sheet shows a load warning
+`resources`, `knownStances`, `element`, effect counters and so on) remain authoritative for v1 sources and
+`automationState` mirrors them; a v2 source owns its `automationState` record, which is seeded once from those fields
+when the source first becomes v2 (character pools stay in `resources`). If saved `automationState` is invalid or from a newer app version, the sheet shows a load warning
 and keeps it unchanged. HP, Stress, Hope and Armor stay ordinary sheet tracks. The format and legacy mapping are in
 [`AUTOMATION_V2_SCHEMA.md`](AUTOMATION_V2_SCHEMA.md#persisted-automation-state).
 
 ## Maintenance and validation
 
 Maintain entries and automation directly in `dmmap-daggerheart/*.json`; do not infer conditional rules from prose.
-Keep ids unique within each category, preserve the documented version-1 envelope, and ensure automation references
-declared resources and uses supported field shapes. The catalog is application content, not campaign/user data.
+Keep ids unique within each category (the v1 archive of rewritten entries is keyed by them), preserve the documented
+version-1 envelope, and ensure automation references declared resources and uses supported field shapes. After a change
+to v1 automation or to the converter, run `npm run automation:rewrite-catalogs` in `web` (see
+[Which maintained entries are v2](#which-maintained-entries-are-v2)). The catalog is application content, not campaign/user data.
 Schema fields remain additive/optional in format version 1; old catalogs/clients retain their existing fields. This
 is not a remote/online compatibility-version change. No new application setting is introduced.
 

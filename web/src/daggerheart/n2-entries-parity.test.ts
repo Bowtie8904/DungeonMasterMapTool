@@ -2,8 +2,7 @@
 // and pool bindings (Venomancer's poison tokens), the scar and permanent-HP core tracks (Sun Tree Sap, Witherroot Ichor,
 // Snakeskin Spirit), the gold core track (Gambler's Fallacy, Midas Scythe) and the roll-option selector identity
 // (Signature Move), using the real catalog data on the real sheet.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadCatalogSources } from '../automation-v2/catalog';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
@@ -24,7 +23,7 @@ interface Entry { id: string; name: string; automation?: Automation; features?: 
   [key: string]: unknown }
 
 function catalog(file: string): { entries: Entry[] } {
-  return JSON.parse(readFileSync(fileURLToPath(new URL(`../../../dmmap-daggerheart/${file}`, import.meta.url)), 'utf8')) as { entries: Entry[] };
+  return JSON.parse(v1CatalogText(file)) as { entries: Entry[] };
 }
 const entryOf = (file: string, id: string): Entry => {
   const entry = catalog(file).entries.find(item => item.id === id);

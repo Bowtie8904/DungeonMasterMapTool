@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { cardFrom } from './compendium';
@@ -10,8 +10,8 @@ import {
 import { applyDamage, availableMitigations, computeDamage } from './damage';
 import { updateCharacterAutomation } from './persist';
 
-const cards: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-const consumables: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/consumables.json', import.meta.url), 'utf8'));
+const cards: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
+const consumables: CompendiumFile = JSON.parse(v1CatalogText('consumables'));
 const entry = (id: string) => cards.entries.find(card => card.id === id)!;
 const rules = (id: string) => entry(id).automation!;
 function character(...ids: string[]) {

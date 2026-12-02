@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import { actionBlocker, applyRest, availableRollOptions, commitRollOptions, configuredRollOption, derivedStats, rollOptionQuantityMax, runAction, selectedRollBonus, rollBonus, type Automation } from './engine';
 import { applyDamage, availableMitigations, computeDamage } from './damage';
 
-const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
+const catalog: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
 
 function load(c: CharacterSheet, id: string): Automation {
   const entry = catalog.entries.find(card => card.id === id)!;

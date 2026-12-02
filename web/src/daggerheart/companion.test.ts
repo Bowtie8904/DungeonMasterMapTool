@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, normalizeSheet } from './data';
@@ -12,7 +12,7 @@ import { updateCharacterAutomation } from './persist';
 import { criticalMeleeBonus } from './brawler';
 import { rollSourceFor } from './roll-source';
 
-const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url), 'utf8'));
+const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
 const foundation = catalog.entries.find(e => e.id === 'ranger-beastbound-foundation')!;
 const choices = { name: 'Ash', animal: 'Wolf', attack: 'Bite', damageType: 'phys' as const, experiences: ['Scout', 'Loyal'] };
 function ranger(create = true): CharacterSheet {
@@ -27,8 +27,8 @@ function ranger(create = true): CharacterSheet {
 }
 function rulesData(): RulesData {
   return { classes: catalog.entries, ancestries: [],   communities: [], armor: [], consumables: [], cards: [], transformations: [],
-      weapons: JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/weapons.json', import.meta.url), 'utf8')).entries,
-      items: JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/items.json', import.meta.url), 'utf8')).entries };
+      weapons: JSON.parse(v1CatalogText('weapons')).entries,
+      items: JSON.parse(v1CatalogText('items')).entries };
 }
 const train = (c: CharacterSheet, picks: CompanionTraining[]) => applyCompanionTraining(c, picks, picks.length);
 const level = (n: number, advancements: LevelUpRecord['advancements'] = [{ type: 'hp' }, { type: 'hp' }]): LevelUpRecord =>

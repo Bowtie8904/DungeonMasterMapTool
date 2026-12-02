@@ -41,8 +41,9 @@ class ActorEquipmentLightsTest {
 
     @Test
     void catalogLightSettingsRepairLegacyTorchesAndRefreshExistingEquippedLights() throws Exception {
-        var items = (ObjectNode) MAPPER.readTree(Path.of("dmmap-daggerheart", "items.json").toFile());
-        var weapons = (ObjectNode) MAPPER.readTree(Path.of("dmmap-daggerheart", "weapons.json").toFile());
+        // The v1 Torch (R3 rewrote the maintained one as v2; PairedEquipmentTest covers the v2 light rule).
+        var items = V1Catalogs.catalog("items.json");
+        var weapons = V1Catalogs.catalog("weapons.json");
         var files = List.of(items, weapons);
         var sheet = (ObjectNode) MAPPER.readTree("""
                 {"activeWeapons":[{"name":"Torch","automation":{"tokenLight":"torch"}}],

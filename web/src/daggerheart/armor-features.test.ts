@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { availableRollOptions, derivedStats, rollBonus, runAction, type Automation } from './engine';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, type DamageInput } from './damage';
 import { availableMoves, resolveRest } from './rest';
 
 const armor: { entries: Array<{ name: string; feature?: { name: string }; automation?: Automation }> } =
-  JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/armor.json', import.meta.url), 'utf8'));
+  JSON.parse(v1CatalogText('armor'));
 const rules = (feature: string): Automation => {
   const entry = armor.entries.find(e => e.feature?.name === feature);
   if (!entry?.automation) throw new Error(`Missing armor automation: ${feature}`);

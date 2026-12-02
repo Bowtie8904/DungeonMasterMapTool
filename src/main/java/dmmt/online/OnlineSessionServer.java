@@ -593,6 +593,10 @@ public final class OnlineSessionServer {
         HostCatalog.Snapshot snapshot = catalogs();
         snapshot.refresh(sheet, previous);
         preferCatalogCopies(sheet, snapshot);
+        // Task R3: a character saved before its rows had instance IDs now holds v2 catalog copies; host folds skip a v2
+        // source without one. Assign them exactly as the browser will (deterministic), so host stat reads work at once.
+        if (dmmt.online.automation.SavedAutomationState.hasUnassignedV2Row(sheet))
+            dmmt.online.automation.SavedAutomationState.assignInstanceIds(sheet);
         for (String location : List.of("loadout", "vault"))
             for (JsonNode node : sheet.path(location)) {
                 if (!(node instanceof ObjectNode card) || !"Copycat".equals(card.path("name").asText())

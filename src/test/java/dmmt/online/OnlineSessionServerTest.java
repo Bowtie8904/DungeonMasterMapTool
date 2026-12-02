@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class OnlineSessionServerTest {
     @Test
     void torchInventoryMigratesAndVersionedDeletesSynchronizeBothSurfaces() throws Exception {
-        compendiumDir = Path.of("dmmap-daggerheart");
+        compendiumDir = V1Catalogs.directory();
         campaign.getActors().add(Campaign.Actor.builder().id("torch-hero").name("Hero").ownerId(playerId()).build());
         ObjectNode initial = performanceSheet();
         initial.putArray("inventory").addObject().put("name", "Torch").put("type", "gear").put("qty", 3);
@@ -320,7 +320,7 @@ class OnlineSessionServerTest {
 
     @Test
     void servesBundledItemArtworkToPlayerBrowsersWithoutExternalRequests() throws Exception {
-        JsonNode entry = MAPPER.readTree(Path.of("dmmap-daggerheart", "items.json").toFile()).path("entries").get(0);
+        JsonNode entry = MAPPER.readTree(V1Catalogs.directory().resolve("items.json").toFile()).path("entries").get(0);
         String image = entry.path("image").asText();
         assertTrue(ItemArtwork.validPath(image));
         var response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + image))
@@ -962,7 +962,7 @@ class OnlineSessionServerTest {
     }
 
     private ObjectNode splendorActor(String id, String... cards) throws Exception {
-        compendiumDir = Path.of("dmmap-daggerheart");
+        compendiumDir = V1Catalogs.directory();
         campaign.getActors().add(Campaign.Actor.builder().id(id).name(id).ownerId(playerId()).build());
         ObjectNode sheet = sageArcanaSheet(cards);
         sheet.withObject("/hp").put("on", 3);
@@ -1644,7 +1644,7 @@ class OnlineSessionServerTest {
     }
 
     private ObjectNode bloodSheet(String... ids) throws Exception {
-        compendiumDir = Path.of("dmmap-daggerheart");
+        compendiumDir = V1Catalogs.directory();
         ObjectNode sheet = witchHostSheet();
         sheet.putArray("features");
         var cards = sheet.putArray("loadout");
@@ -1841,7 +1841,7 @@ class OnlineSessionServerTest {
 
     @Test
     void specialCardsCommitPermanentChoicesCountdownAndLiveFearWithRestLimit() throws Exception {
-        compendiumDir = Path.of("dmmap-daggerheart");
+        compendiumDir = V1Catalogs.directory();
         var actor = Campaign.Actor.builder().id("special-hero").name("Hero").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         ObjectNode sheet = witchHostSheet();
@@ -2071,7 +2071,7 @@ class OnlineSessionServerTest {
 
     @Test
     void copycatListsUniqueOtherActorLoadoutsChargesRoundedHopeAndExpiresOnSourceVaulting() throws Exception {
-        compendiumDir = Path.of("dmmap-daggerheart");
+        compendiumDir = V1Catalogs.directory();
         JsonNode catalog = MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile()).path("entries");
         JsonNode definition = java.util.stream.StreamSupport.stream(catalog.spliterator(), false)
                 .filter(entry -> "Copycat".equals(entry.path("name").asText())).findFirst().orElseThrow();
@@ -2138,7 +2138,7 @@ class OnlineSessionServerTest {
     }
 
     private ObjectNode communitySheet(String name) throws Exception {
-        compendiumDir = Path.of("dmmap-daggerheart");
+        compendiumDir = V1Catalogs.directory();
         JsonNode entry = java.util.stream.StreamSupport.stream(
                 MAPPER.readTree(compendiumDir.resolve("communities.json").toFile()).path("entries").spliterator(), false)
                 .filter(item -> name.equals(item.path("name").asText())).findFirst().orElseThrow();
@@ -2792,7 +2792,7 @@ class OnlineSessionServerTest {
 
     @Test
     void boneValorSupportTankRerollsAllyAndChargesOnlyFeatureOwnerAtomically() throws Exception {
-        compendiumDir = Path.of("dmmap-daggerheart");
+        compendiumDir = V1Catalogs.directory();
         campaign.getActors().add(Campaign.Actor.builder().id("tank").name("Tank").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId(playerId()).build());
         store.saveSheet(campaign.getId(), "tank", bloodSheet("support-tank").toString());
@@ -2820,7 +2820,7 @@ class OnlineSessionServerTest {
 
     @Test
     void boneValorUtilityActionsRollActualDiceAndPersistTheirPaymentAndChat() throws Exception {
-        compendiumDir = Path.of("dmmap-daggerheart");
+        compendiumDir = V1Catalogs.directory();
         campaign.getActors().add(Campaign.Actor.builder().id("bone").name("Bone").ownerId(playerId()).build());
         ObjectNode sheet = bloodSheet("i-see-it-coming", "redirect", "hold-the-line");
         sheet.putObject("proficiency").put("on", 3);
@@ -3100,7 +3100,7 @@ class OnlineSessionServerTest {
 
     @Test
     void invisibilityCastsOnOfflineSheetsReplacesRecipientAndSpendsCasterTokensOnlyOnCommittedActions() throws Exception {
-        compendiumDir = Path.of("dmmap-daggerheart");
+        compendiumDir = V1Catalogs.directory();
         campaign.getActors().add(Campaign.Actor.builder().id("invisible-caster").name("Caster").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("invisible-recipient").name("Recipient").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("invisible-offline").name("Offline sheet").build());
@@ -4427,7 +4427,7 @@ class OnlineSessionServerTest {
             reference.set("total", roll.path("total").deepCopy());
 
             // The maintained catalog still indexes Nemesis as v1, and the catalog copy wins over the stored v2 copy: no v2 change.
-            compendiumDir = Path.of("dmmap-daggerheart");
+            compendiumDir = V1Catalogs.directory();
             var catalogV1 = automationBatchHttp(cookie, request);
             assertEquals(403, catalogV1.statusCode(), catalogV1.body());
             compendiumDir = null;
@@ -4774,7 +4774,7 @@ class OnlineSessionServerTest {
                 assertEquals(v1Changed, v2Changed, id + " changed roll entries");
                 assertEquals(v1Saved.path("featureUses").size(), v2Saved.path("featureUses").size(), id + " claims");
                 assertTrue(v2Saved.path("featureUses").get(0).asText().startsWith("v2:v2:" + test.path("instance").asText() + ":"), id);
-                compendiumDir = Path.of("dmmap-daggerheart");
+                compendiumDir = V1Catalogs.directory();
             }
         } finally { ws.abort(); }
     }
@@ -5383,7 +5383,7 @@ class OnlineSessionServerTest {
     }
 
     private JsonNode catalogEntry(String file, String id) throws Exception {
-        for (JsonNode entry : MAPPER.readTree(Path.of("dmmap-daggerheart").resolve(file).toFile()).path("entries"))
+        for (JsonNode entry : MAPPER.readTree(V1Catalogs.directory().resolve(file).toFile()).path("entries"))
             if (id.equals(entry.path("id").asText())) return entry;
         throw new AssertionError(id);
     }
@@ -6710,7 +6710,7 @@ class OnlineSessionServerTest {
         store.saveSheet(campaign.getId(), "source", source.toString());
         store.saveSheet(campaign.getId(), "target", target.toString());
         if (texts != null) {
-            ObjectNode catalog = (ObjectNode) MAPPER.readTree(Path.of("dmmap-daggerheart", "communities.json").toFile());
+            ObjectNode catalog = (ObjectNode) MAPPER.readTree(V1Catalogs.directory().resolve("communities.json").toFile());
             for (JsonNode community : catalog.path("entries"))
                 for (JsonNode feature : community.path("features"))
                     if ("Close-Knit".equals(feature.path("name").asText()))
@@ -7367,7 +7367,7 @@ class OnlineSessionServerTest {
     void pummeljoyCriticalMeleeRewardsAreAtomicCappedAndClaimedOnlyOnce() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Brawler").ownerId(playerId()).build());
         rewardSheet(2, 3);
-        compendiumDir = Path.of("dmmap-daggerheart");
+        compendiumDir = V1Catalogs.directory();
         ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
         sheet.putArray("features").addObject().put("name", "Pummeljoy");
         sheet.putArray("activeWeapons").addObject().put("name", "Brawler's Strike").put("range", "Melee");
@@ -7438,7 +7438,7 @@ class OnlineSessionServerTest {
     }
 
     private ObjectNode companionRewardSheet() throws Exception {
-        compendiumDir = Path.of("dmmap-daggerheart");
+        compendiumDir = V1Catalogs.directory();
         rewardSheet(1, 3);
         ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
         var features = sheet.putArray("features");
@@ -8209,7 +8209,7 @@ class OnlineSessionServerTest {
      */
     @Test
     void banishHostRollMatchesTheSharedParityFixture() throws Exception {
-        compendiumDir = Path.of("dmmap-daggerheart");
+        compendiumDir = V1Catalogs.directory();
         JsonNode fixture = MAPPER.readTree(getClass().getResource("/daggerheart/automation-v2/banish-parity.json"));
         JsonNode card = java.util.stream.StreamSupport.stream(
                 MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile()).path("entries").spliterator(), false)
@@ -9262,7 +9262,7 @@ class OnlineSessionServerTest {
 
     @Test
     void chargeReactionsRollFixedDamageOnceForBothAncestries() throws Exception {
-        JsonNode ancestries = MAPPER.readTree(Path.of("dmmap-daggerheart", "ancestries.json").toFile()).path("entries");
+        JsonNode ancestries = MAPPER.readTree(V1Catalogs.directory().resolve("ancestries.json").toFile()).path("entries");
         String cookie = cookie();
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
@@ -9351,7 +9351,7 @@ class OnlineSessionServerTest {
     private static final Path G3D_FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/g3d-conversions.json");
 
     private JsonNode catalogAutomation(String file, String id) throws Exception {
-        for (JsonNode entry : MAPPER.readTree(Path.of("dmmap-daggerheart").resolve(file).toFile()).path("entries"))
+        for (JsonNode entry : MAPPER.readTree(V1Catalogs.directory().resolve(file).toFile()).path("entries"))
             if (id.equals(entry.path("id").asText())) return entry.path("automation");
         throw new AssertionError(id);
     }

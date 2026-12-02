@@ -37,6 +37,92 @@ public final class SavedAutomationState {
                 && !RESERVED.contains(value.textValue());
     }
 
+    private static final String[][] ROW_FIELDS = {{"features", "feat"}, {"heritage", "heritage"}, {"loadout", "card"},
+            {"vault", "card"}, {"activeWeapons", "weapon"}, {"carriedWeapons", "weapon"}, {"activeArmor", "armor"},
+            {"carriedArmor", "armor"}, {"inventory", "item"}};
+    private static final Pattern SEQUENCE_ID = Pattern.compile("([a-z]+)-(\\d{1,15})");
+    private static final long MAX_SEQUENCE = 1_000_000_000_000_000L;
+
+    private static List<com.fasterxml.jackson.databind.node.ObjectNode> rows(com.fasterxml.jackson.databind.node.ObjectNode sheet) {
+        List<com.fasterxml.jackson.databind.node.ObjectNode> out = new java.util.ArrayList<>();
+        for (String[] field : ROW_FIELDS) {
+            JsonNode value = sheet.get(field[0]);
+            if ("activeArmor".equals(field[0])) {
+                if (value instanceof com.fasterxml.jackson.databind.node.ObjectNode row) out.add(row);
+            } else if (value != null && value.isArray())
+                for (JsonNode row : value) if (row instanceof com.fasterxml.jackson.databind.node.ObjectNode object) out.add(object);
+        }
+        return out;
+    }
+
+    private static String prefix(com.fasterxml.jackson.databind.node.ObjectNode sheet, com.fasterxml.jackson.databind.node.ObjectNode row) {
+        for (String[] field : ROW_FIELDS) {
+            JsonNode value = sheet.get(field[0]);
+            if (value == row) return field[1];
+            if (value != null && value.isArray()) for (JsonNode item : value) if (item == row) return field[1];
+        }
+        throw new IllegalStateException("row not on the sheet");
+    }
+
+    private static boolean isV2(JsonNode automation) {
+        return automation != null && automation.isObject() && automation.has("rules");
+    }
+
+    /**
+     * Task R3: whether a top-level row holding a v2 source (its own automation or a spell's) has no valid {@code instanceId}
+     * yet ({@code hasUnassignedV2Row} in automation-state.ts). Host passive folds skip such a source, so a character saved
+     * before its rows had IDs would fail host stat reads once a catalog source it holds is v2.
+     */
+    public static boolean hasUnassignedV2Row(com.fasterxml.jackson.databind.node.ObjectNode sheet) {
+        for (var row : rows(sheet)) {
+            if (isInstanceId(row.get("instanceId"))) continue;
+            if (isV2(row.get("automation"))) return true;
+            for (JsonNode spell : row.path("spells")) if (isV2(spell.get("automation"))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * {@code assignInstanceIds} of automation-state.ts (without {@code copyRows}): every top-level row gets a per-sheet
+     * {@code instanceId}, invalid or duplicate IDs are replaced (the first occurrence in row order keeps a shared ID), new IDs
+     * are {@code <prefix>-<n>} numbered from {@code nextInstanceId} and above every number held by a row or a saved state key.
+     * The allocation depends only on the sheet, so the host and every browser assign the same IDs to the same saved sheet.
+     */
+    public static void assignInstanceIds(com.fasterxml.jackson.databind.node.ObjectNode sheet) {
+        Set<String> used = new HashSet<>();
+        List<com.fasterxml.jackson.databind.node.ObjectNode> pending = new java.util.ArrayList<>();
+        for (var row : rows(sheet)) {
+            JsonNode id = row.get("instanceId");
+            if (!isInstanceId(id) || used.contains(id.textValue())) pending.add(row);
+            else used.add(id.textValue());
+        }
+        if (pending.isEmpty()) return;
+        Set<String> reserved = new HashSet<>(used);
+        JsonNode sources = sheet.path("automationState").path("sources");
+        if (sheet.path("automationState").isObject() && sources.isObject())
+            for (String key : Js.keys(sources)) reserved.add(key.split("/", -1)[0]);
+        JsonNode stored = sheet.get("nextInstanceId");
+        // Number.isSafeInteger(stored) && 1 <= stored <= 1e15, as in the browser (a JSON 3.0 is an integer there too).
+        long next = stored != null && stored.isNumber() && stored.asDouble() == Math.rint(stored.asDouble())
+                && stored.asDouble() >= 1 && stored.asDouble() <= MAX_SEQUENCE ? (long) stored.asDouble() : 1;
+        for (String id : reserved) next = Math.max(next, sequenceNumber(id) + 1);
+        for (var row : pending) {
+            String prefix = prefix(sheet, row);
+            String id;
+            do id = prefix + "-" + next++; while (reserved.contains(id));
+            reserved.add(id);
+            row.put("instanceId", id);
+        }
+        sheet.put("nextInstanceId", next);
+    }
+
+    private static long sequenceNumber(String id) {
+        var match = SEQUENCE_ID.matcher(id);
+        if (!match.matches()) return 0;
+        for (String[] field : ROW_FIELDS) if (field[1].equals(match.group(1))) return Long.parseLong(match.group(2));
+        return 0;
+    }
+
     private static boolean isLocalId(JsonNode value) {
         return value != null && value.isTextual() && LOCAL_ID.matcher(value.textValue()).matches()
                 && !RESERVED.contains(value.textValue());

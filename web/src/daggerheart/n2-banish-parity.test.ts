@@ -3,6 +3,7 @@
 // and the after-roll trigger that rolls Spellcast-total d20s and stores the highest.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
@@ -15,7 +16,7 @@ import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import type { Automation } from './engine';
 import { renderSheetView, SheetBus } from './view';
 
-const entry = (JSON.parse(readFileSync(fileURLToPath(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url)), 'utf8')) as
+const entry = (JSON.parse(v1CatalogText('domain-cards.json')) as
   { entries: Array<{ id: string; automation: Automation }> }).entries.find(item => item.id === 'banish')!;
 const converted = (): Automation => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards',
   entries: [{ id: 'banish', name: 'Banish', automation: structuredClone(entry.automation) }] }).entries[0].automation as unknown as Automation;

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter, normalizeSheet } from './data';
 import type { CompendiumFile } from './compendium';
@@ -13,7 +13,7 @@ import { applyDamage, availableMitigations, computeDamage } from './damage';
 import { advancementLeft, applyLevelUp, buildCharacter, creationProblems, emptyChoices, levelUpProblems, type RulesData } from './rules';
 import { updateCharacterAutomation } from './persist';
 
-const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url), 'utf8'));
+const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
 
 function brawler(subclass = 'martial-artist', level = 10) {
   const c = emptyCharacter('Brawler');
@@ -333,8 +333,8 @@ describe('Brawler automation', () => {
 
   it('requires two tier-1 creation stances and one eligible new stance per level', () => {
     const data: RulesData = { classes: catalog.entries, ancestries: [{ id: 'human', name: 'Human' }], communities: [{ id: 'town', name: 'Town' }],
-      weapons: JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/weapons.json', import.meta.url), 'utf8')).entries,
-      armor: [], consumables: [], items: JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/items.json', import.meta.url), 'utf8')).entries, transformations: [], cards: [
+      weapons: JSON.parse(v1CatalogText('weapons')).entries,
+      armor: [], consumables: [], items: JSON.parse(v1CatalogText('items')).entries, transformations: [], cards: [
         { id: 'one', name: 'One', level: 1, domain: 'Valor', cardType: 'Ability' },
         { id: 'two', name: 'Two', level: 1, domain: 'Bone', cardType: 'Ability' },
       ] };

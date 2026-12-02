@@ -204,7 +204,8 @@ class HostCatalogTest {
 
     @Test
     void tempestSpellsResolveCanonicalDamageAndPreserveLegacyActionSources() throws Exception {
-        Files.copy(Path.of("dmmap-daggerheart", "domain-cards.json"), directory.resolve("domain-cards.json"));
+        // The v1 Tempest (R3 rewrote the maintained card as v2).
+        Files.copy(V1Catalogs.directory().resolve("domain-cards.json"), directory.resolve("domain-cards.json"));
         HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
         String[] names = {"Blizzard", "Hurricane", "Sandstorm"};
         String[] dice = {"2d20+8", "3d10+10", "5d6+9"};

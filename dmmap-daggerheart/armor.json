@@ -19,10 +19,19 @@
     "text": "+1 to Evasion"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": 1
+       }
+      ]
      }
     ]
    },
@@ -55,10 +64,19 @@
     "text": "−1 to Evasion"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -1
+       }
+      ]
      }
     ]
    },
@@ -79,14 +97,32 @@
     "text": "−2 to Evasion; −1 to Agility"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -2
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -2
+       }
+      ]
      },
      {
-      "stat": "trait.Agility",
-      "value": -1
+      "id": "modifiers-1",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Agility",
+        "value": -1
+       }
+      ]
      }
     ]
    },
@@ -107,10 +143,19 @@
     "text": "+1 to Evasion"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -141,10 +186,19 @@
     "text": "−1 to Evasion"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -1
+       }
+      ]
      }
     ]
    }
@@ -164,14 +218,32 @@
     "text": "−2 to Evasion; −1 to Agility"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -2
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -2
+       }
+      ]
      },
      {
-      "stat": "trait.Agility",
-      "value": -1
+      "id": "modifiers-1",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Agility",
+        "value": -1
+       }
+      ]
      }
     ]
    }
@@ -295,19 +367,71 @@
     "text": "When you mark your last Armor Slot, increase your damage thresholds by +2 until you clear at least 1 Armor Slot."
    },
    "automation": {
-    "armorFullHeldEffect": {
-     "name": "Reinforced",
-     "kind": "buff",
-     "until": "manual",
-     "text": "+2 damage thresholds until you clear at least 1 Armor Slot.",
-     "modifiers": [
-      {
-       "stat": "thresholds",
-       "value": 2,
-       "armorFull": true
-      }
-     ]
-    }
+    "rules": [
+     {
+      "id": "armor-full-held-enter",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max"
+       },
+       "edge": "enter"
+      },
+      "condition": {
+       "expr": "!hasEffect(\"Reinforced\")"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Reinforced",
+         "name": "Reinforced",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "stack",
+         "text": "+2 damage thresholds until you clear at least 1 Armor Slot.",
+         "automation": {
+          "rules": [
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "condition": {
+             "expr": "(actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max)"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "thresholds",
+              "value": 2
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "armor-full-held-exit",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max"
+       },
+       "edge": "exit"
+      },
+      "steps": [
+       {
+        "type": "removeEffect",
+        "key": "Reinforced",
+        "fromSource": true
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -325,18 +449,29 @@
     "text": "When you are targeted for an attack, you can mark an Armor Slot to give the attack roll against you disadvantage."
    },
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Shifting",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Shifting",
        "chatButton": "Shifting",
        "roll": "Shifting",
        "reportTitle": "{source} - Shifting"
-      },
-      "cost": {
-       "armor": 1
       }
      }
     ]
@@ -357,20 +492,36 @@
     "text": "You gain a +2 bonus to rolls you make to move silently."
    },
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "quiet",
+      "id": "option-quiet",
       "label": "Move silently",
-      "texts": {
-       "option": "+2 to rolls to move silently",
-       "applied": "{source} - Move silently",
-       "name": "Quiet"
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
-      "roll": "action",
-      "value": 2,
-      "excludeRolls": [
-       "attack"
-      ]
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 2
+       }
+      ],
+      "texts": {
+       "name": "Quiet",
+       "option": "+2 to rolls to move silently",
+       "applied": "{source} - Move silently"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "quiet"
+      },
+      "condition": {
+       "expr": "(!contains(event.roll.tags, \"attack\"))"
+      }
      }
     ]
    }
@@ -405,10 +556,19 @@
     "text": "+1 to Evasion"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -439,10 +599,19 @@
     "text": "−1 to Evasion"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -1
+       }
+      ]
      }
     ]
    }
@@ -462,14 +631,32 @@
     "text": "−2 to Evasion; −1 to Agility"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -2
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -2
+       }
+      ]
      },
      {
-      "stat": "trait.Agility",
-      "value": -1
+      "id": "modifiers-1",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Agility",
+        "value": -1
+       }
+      ]
      }
     ]
    }
@@ -489,10 +676,19 @@
     "text": "+1 to Presence"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "trait.Presence",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Presence",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -552,19 +748,40 @@
     "text": "On a successful attack against a target within Melee range, add a d4 to the damage roll."
    },
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "sharp",
+      "id": "option-sharp",
       "label": "Sharp",
-      "texts": {
-       "option": "Add a d4 to damage",
-       "applied": "{source} - Sharp",
-       "name": "Sharp"
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
-      "roll": "damage",
-      "dice": "1d4",
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": 4
+        }
+       }
+      ],
       "description": "Successful attack against a target within Melee range.",
-      "weaponRange": "Melee"
+      "texts": {
+       "name": "Sharp",
+       "option": "Add a d4 to damage",
+       "applied": "{source} - Sharp"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "sharp"
+      },
+      "condition": {
+       "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+      }
      }
     ]
    }
@@ -679,10 +896,19 @@
     "text": "+1 to Evasion"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -713,10 +939,19 @@
     "text": "−1 to Evasion"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -1
+       }
+      ]
      }
     ]
    }
@@ -736,14 +971,32 @@
     "text": "−2 to Evasion; −1 to Agility"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -2
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -2
+       }
+      ]
      },
      {
-      "stat": "trait.Agility",
-      "value": -1
+      "id": "modifiers-1",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Agility",
+        "value": -1
+       }
+      ]
      }
     ]
    }
@@ -763,24 +1016,40 @@
     "text": "Mark an Armor Slot to roll a d4 and add its result as a bonus to your Evasion against an incoming attack."
    },
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Timeslowing",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Timeslowing",
+        "count": 1,
+        "sides": 4,
+        "consequence": "+{result} Evasion against this attack.",
+        "action": "use"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Timeslowing",
        "chatButton": "Timeslowing",
        "roll": "Timeslowing",
        "reportTitle": "{source} - Timeslowing"
       },
-      "hostOwned": true,
-      "cost": {
-       "armor": 1
-      },
-      "sendRoll": {
-       "dice": "1d4",
-       "base": "evasion",
-       "label": "Timeslowing - Evasion against this attack"
+      "presentation": {
+       "noReport": true
       }
      }
     ]
@@ -801,10 +1070,22 @@
     "text": "+1 to Spellcast Rolls"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "roll": "spellcast",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "spellcast",
+       "activation": "automatic",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -883,14 +1164,32 @@
     "text": "−1 to all character traits and Evasion"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "traits",
-      "value": -1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "traits",
+        "value": -1
+       }
+      ]
      },
      {
-      "stat": "evasion",
-      "value": -1
+      "id": "modifiers-1",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -1
+       }
+      ]
      }
     ]
    }
@@ -972,14 +1271,36 @@
     "text": "Requires spellcasting trait; the armor's score and thresholds increase by a number equal to your spellcasting trait."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "armorScore",
-      "value": "@spellcast"
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "armorScore",
+        "value": {
+         "expr": "actor.base.spellcast"
+        }
+       }
+      ]
      },
      {
-      "stat": "thresholds",
-      "value": "@spellcast"
+      "id": "modifiers-1",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": {
+         "expr": "actor.base.spellcast"
+        }
+       }
+      ]
      }
     ]
    }
@@ -999,24 +1320,47 @@
     "text": "When you fail an Agility Reaction Roll you can mark an Armor Slot to reroll it with advantage."
    },
    "automation": {
-    "rollTriggers": [
+    "rules": [
      {
-      "id": "reroll",
+      "id": "trigger-reroll",
       "label": "Trickster's Step: reroll with advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "trait:Agility",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "This feature requires a Duality roll."
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "dualityDice",
+        "operation": "repeat",
+        "die": "duality",
+        "withAdvantage": true
+       }
+      ],
+      "description": "Use after failing an Agility Reaction Roll.",
       "texts": {
        "chatButton": "Trickster's Step: reroll with advantage"
       },
-      "on": "trait:Agility",
-      "excludeRolls": [
-       "action"
-      ],
-      "failedOnly": true,
-      "cost": {
-       "armor": 1
-      },
-      "reroll": "duality",
-      "advantage": true,
-      "description": "Use after failing an Agility Reaction Roll."
+      "condition": {
+       "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"action\"))"
+      }
      }
     ]
    }
@@ -1051,10 +1395,19 @@
     "text": "-1 Evasion; If another person within Close range who is also wearing a Brightsuit takes damage, you can mark any number of Armor Slots to reduce their damage taken."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -1
+       }
+      ]
      }
     ]
    }
@@ -1074,22 +1427,46 @@
     "text": "When you successfully make an attack in Melee Range, mark a stress to force the target to move up to Close distance directly away from you. If they cannot flee in this way at all, they must instead mark a stress."
    },
    "automation": {
-    "rollTriggers": [
+    "rules": [
      {
-      "id": "terrifying",
+      "id": "trigger-terrifying",
       "label": "Terrifying: drive the target back",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "report",
+        "text": "The target must move up to Close range directly away; if it cannot flee at all, it marks a Stress instead.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
       "texts": {
        "chatButton": "Terrifying: drive the target back"
       },
-      "on": "attack",
-      "weaponAttack": true,
-      "weaponRange": "Melee",
-      "successIfKnown": true,
-      "cost": {
-       "stress": 1
-      },
-      "report": {
-       "text": "The target must move up to Close range directly away; if it cannot flee at all, it marks a Stress instead."
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && contains(event.roll.tags, \"attack\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
       }
      }
     ]
@@ -1110,18 +1487,29 @@
     "text": "When an adversary within Close range fails an attack against you, you may mark a Stress to pull them into Melee range."
    },
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Gravitic",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Gravitic",
        "chatButton": "Gravitic",
        "roll": "Gravitic",
        "reportTitle": "{source} - Gravitic"
-      },
-      "cost": {
-       "stress": 1
       }
      }
     ]
@@ -1212,18 +1600,29 @@
     "text": "If an effect would forcibly move you, you may mark an Armor Slot to ignore it."
    },
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Anchored",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Anchored",
        "chatButton": "Anchored",
        "roll": "Anchored",
        "reportTitle": "{source} - Anchored"
-      },
-      "cost": {
-       "armor": 1
       }
      }
     ]
@@ -1326,21 +1725,63 @@
     "text": "When all your Armor Slots are marked, gain +1 to all rolls until you clear at least one Armor Slot."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "roll": "action",
-      "value": 1,
-      "armorFull": true
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "automatic",
+       "scope": "any"
+      },
+      "condition": {
+       "expr": "(actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max)"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 1
+       }
+      ]
      },
      {
-      "roll": "reaction",
-      "value": 1,
-      "armorFull": true
+      "id": "modifiers-1",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "reaction",
+       "activation": "automatic",
+       "scope": "any"
+      },
+      "condition": {
+       "expr": "(actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max)"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 1
+       }
+      ]
      },
      {
-      "roll": "damage",
-      "value": 1,
-      "armorFull": true
+      "id": "modifiers-2",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "automatic",
+       "scope": "any"
+      },
+      "condition": {
+       "expr": "(actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max)"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -1393,19 +1834,37 @@
     "text": "When you succeed on a Melee attack after marking an Armor Slot this scene, add +2 to the damage roll."
    },
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "grudge",
+      "id": "option-grudge",
       "label": "Punishing Weight",
-      "texts": {
-       "option": "+2 to Melee damage",
-       "applied": "{source} - Punishing Weight",
-       "name": "Punishing Weight"
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
-      "roll": "damage",
-      "value": 2,
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 2
+       }
+      ],
       "description": "After marking an Armor Slot this scene.",
-      "weaponRange": "Melee"
+      "texts": {
+       "name": "Punishing Weight",
+       "option": "+2 to Melee damage",
+       "applied": "{source} - Punishing Weight"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "grudge"
+      },
+      "condition": {
+       "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+      }
      }
     ]
    }
@@ -1425,28 +1884,60 @@
     "text": "Your movement is loud and intimidating. Gain +2 to rolls made to threaten or intimidate. -2 to rolls made to stay hidden or unnoticed."
    },
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "intimidate",
+      "id": "option-intimidate",
       "label": "Rattleclad: threaten or intimidate",
-      "texts": {
-       "option": "+2 to threaten or intimidate",
-       "applied": "{source} - Rattleclad: threaten or intimidate",
-       "name": "Rattleclad"
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
-      "roll": "action",
-      "value": 2
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 2
+       }
+      ],
+      "texts": {
+       "name": "Rattleclad",
+       "option": "+2 to threaten or intimidate",
+       "applied": "{source} - Rattleclad: threaten or intimidate"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "intimidate"
+      }
      },
      {
-      "id": "hidden",
+      "id": "option-hidden",
       "label": "Rattleclad: stay hidden or unnoticed",
-      "texts": {
-       "option": "-2 to stay hidden or unnoticed",
-       "applied": "{source} - Rattleclad: stay hidden or unnoticed",
-       "name": "Rattleclad"
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
-      "roll": "action",
-      "value": -2
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": -2
+       }
+      ],
+      "texts": {
+       "name": "Rattleclad",
+       "option": "-2 to stay hidden or unnoticed",
+       "applied": "{source} - Rattleclad: stay hidden or unnoticed"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "hidden"
+      }
      }
     ]
    }
@@ -1533,37 +2024,104 @@
     "text": "Choose a vow when you don the armor. While pursuing it, gain +2 Evasion. Break it and immediately lose this bonus and mark all Armor Slots."
    },
    "automation": {
-    "equipEffect": {
-     "name": "Oathbound",
-     "kind": "buff",
-     "until": "manual",
-     "text": "+2 Evasion while pursuing your vow. Use Break vow when you break it.",
-     "modifiers": [
-      {
-       "stat": "evasion",
-       "value": 2
-      }
-     ]
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "break",
+      "id": "equip-effect",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "equipped(\"armor\", source.id)"
+       },
+       "edge": "enter"
+      },
+      "condition": {
+       "expr": "!hasEffect(\"Oathbound\")"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Oathbound",
+         "name": "Oathbound",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "stack",
+         "text": "+2 Evasion while pursuing your vow. Use Break vow when you break it.",
+         "automation": {
+          "rules": [
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 2
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "unequip-effect",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "equipped(\"armor\", source.id)"
+       },
+       "edge": "exit"
+      },
+      "steps": [
+       {
+        "type": "removeEffect",
+        "key": "Oathbound",
+        "fromSource": true
+       }
+      ]
+     },
+     {
+      "id": "action-break",
       "label": "Break vow",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Oathbound\")"
+        },
+        "unavailable": "Required effect is not active"
+       },
+       {
+        "type": "change",
+        "operation": "mark",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": {
+         "expr": "max(0, actor.tracks.armor.available)"
+        }
+       },
+       {
+        "type": "removeEffect",
+        "key": "Oathbound"
+       }
+      ],
       "texts": {
        "button": "Break vow",
        "chatButton": "Break vow",
        "roll": "Break vow",
        "reportTitle": "{source} - Break vow"
-      },
-      "requiresEffect": "Oathbound",
-      "endEffect": "Oathbound",
-      "steps": [
-       {
-        "op": "mark",
-        "resource": "armor",
-        "amount": "@armor_available"
-       }
-      ]
+      }
      }
     ]
    }
@@ -1632,60 +2190,129 @@
     "text": "When you fail a Strength, Agility or Finesse Reaction Roll, you may mark an Armor Slot to reroll it."
    },
    "automation": {
-    "rollTriggers": [
+    "rules": [
      {
-      "id": "reroll-strength",
+      "id": "trigger-reroll-strength",
       "label": "Brace Point: reroll",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "trait:Strength",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "group": "brace"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "This feature requires a Duality roll."
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "dualityDice",
+        "operation": "repeat",
+        "die": "duality"
+       }
+      ],
+      "description": "Use after failing a Strength Reaction Roll.",
       "texts": {
        "chatButton": "Brace Point: reroll"
       },
-      "on": "trait:Strength",
-      "excludeRolls": [
-       "action"
-      ],
-      "exclusiveRollGroup": "brace",
-      "failedOnly": true,
-      "cost": {
-       "armor": 1
-      },
-      "reroll": "duality",
-      "description": "Use after failing a Strength Reaction Roll."
+      "condition": {
+       "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"action\"))"
+      }
      },
      {
-      "id": "reroll-agility",
+      "id": "trigger-reroll-agility",
       "label": "Brace Point: reroll",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "trait:Agility",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "group": "brace"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "This feature requires a Duality roll."
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "dualityDice",
+        "operation": "repeat",
+        "die": "duality"
+       }
+      ],
+      "description": "Use after failing a Agility Reaction Roll.",
       "texts": {
        "chatButton": "Brace Point: reroll"
       },
-      "on": "trait:Agility",
-      "excludeRolls": [
-       "action"
-      ],
-      "exclusiveRollGroup": "brace",
-      "failedOnly": true,
-      "cost": {
-       "armor": 1
-      },
-      "reroll": "duality",
-      "description": "Use after failing a Agility Reaction Roll."
+      "condition": {
+       "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"action\"))"
+      }
      },
      {
-      "id": "reroll-finesse",
+      "id": "trigger-reroll-finesse",
       "label": "Brace Point: reroll",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "trait:Finesse",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "group": "brace"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "This feature requires a Duality roll."
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "dualityDice",
+        "operation": "repeat",
+        "die": "duality"
+       }
+      ],
+      "description": "Use after failing a Finesse Reaction Roll.",
       "texts": {
        "chatButton": "Brace Point: reroll"
       },
-      "on": "trait:Finesse",
-      "excludeRolls": [
-       "action"
-      ],
-      "exclusiveRollGroup": "brace",
-      "failedOnly": true,
-      "cost": {
-       "armor": 1
-      },
-      "reroll": "duality",
-      "description": "Use after failing a Finesse Reaction Roll."
+      "condition": {
+       "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"action\"))"
+      }
      }
     ]
    }
@@ -1790,10 +2417,19 @@
     "text": "-1 Evasion; Allies directly behind you gain +1 Evasion against ranged attacks."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -1
+       }
+      ]
      }
     ]
    }
@@ -1813,28 +2449,55 @@
     "text": "-1 Evasion; -1 Agility; If you are restrained, you can mark an Armor Slot to break free."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": -1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -1
+       }
+      ]
      },
      {
-      "stat": "trait.Agility",
-      "value": -1
-     }
-    ],
-    "actions": [
+      "id": "modifiers-1",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Agility",
+        "value": -1
+       }
+      ]
+     },
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Juggernaut",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Juggernaut",
        "chatButton": "Juggernaut",
        "roll": "Juggernaut",
        "reportTitle": "{source} - Juggernaut"
-      },
-      "cost": {
-       "armor": 1
       }
      }
     ]
@@ -2015,27 +2678,39 @@
     "text": "When an ally within Close range spends Hope, you may mark an Armor Slot to gain 1 Hope yourself."
    },
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Steady the Line",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "When an ally within Close range spends Hope.",
       "texts": {
        "button": "Steady the Line",
        "chatButton": "Steady the Line",
        "roll": "Steady the Line",
        "reportTitle": "{source} - Steady the Line"
-      },
-      "cost": {
-       "armor": 1
-      },
-      "steps": [
-       {
-        "op": "gain",
-        "resource": "hope",
-        "amount": 1
-       }
-      ],
-      "description": "When an ally within Close range spends Hope."
+      }
      }
     ]
    }
@@ -2055,41 +2730,82 @@
     "text": "If you begin a scene with more Hope than the GM has Fear, gain +1 Armor Score and +1 Evasion for that scene."
    },
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "scene"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Tempered Spirit: began the scene with more Hope than Fear",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Tempered Spirit",
+         "name": "Tempered Spirit",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "+1 Armor Score and +1 Evasion for this scene.",
+         "automation": {
+          "rules": [
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "armorScore",
+              "value": 1
+             }
+            ]
+           },
+           {
+            "id": "modifiers-1",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 1
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ],
       "texts": {
        "button": "Tempered Spirit: began the scene with more Hope than Fear",
        "chatButton": "Tempered Spirit: began the scene with more Hope than Fear",
        "roll": "Tempered Spirit: began the scene with more Hope than Fear",
        "reportTitle": "{source} - Tempered Spirit: began the scene with more Hope than Fear"
-      },
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Tempered Spirit",
-         "kind": "buff",
-         "until": "scene",
-         "text": "+1 Armor Score and +1 Evasion for this scene.",
-         "modifiers": [
-          {
-           "stat": "armorScore",
-           "value": 1
-          },
-          {
-           "stat": "evasion",
-           "value": 1
-          }
-         ]
-        }
-       }
-      ]
+      }
      }
     ]
    }
@@ -2165,12 +2881,51 @@
     "text": "When you have marked at least half of your Armor Slots, all enemies gain advantage on their attacks against you."
    },
    "automation": {
-    "armorHalfEffect": {
-     "name": "Beacon of Despair",
-     "kind": "debuff",
-     "until": "manual",
-     "text": "All enemies have advantage on attacks against you while at least half your Armor Slots are marked."
-    }
+    "rules": [
+     {
+      "id": "armor-half-enter",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked * 2 >= actor.tracks.armor.max"
+       },
+       "edge": "enter"
+      },
+      "condition": {
+       "expr": "!hasEffect(\"Beacon of Despair\")"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Beacon of Despair",
+         "name": "Beacon of Despair",
+         "kind": "debuff",
+         "duration": "manual",
+         "stacking": "stack",
+         "text": "All enemies have advantage on attacks against you while at least half your Armor Slots are marked."
+        }
+       }
+      ]
+     },
+     {
+      "id": "armor-half-exit",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked * 2 >= actor.tracks.armor.max"
+       },
+       "edge": "exit"
+      },
+      "steps": [
+       {
+        "type": "removeEffect",
+        "key": "Beacon of Despair",
+        "fromSource": true
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -2188,10 +2943,19 @@
     "text": "+1 to Instinct"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "trait.Instinct",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Instinct",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -2211,10 +2975,19 @@
     "text": "+1 to Knowledge"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "trait.Knowledge",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Knowledge",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -2286,10 +3059,21 @@
     "text": "Gain a bonus to your damage thresholds equal to your Spellcast trait."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "thresholds",
-      "value": "@spellcast"
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": {
+         "expr": "actor.base.spellcast"
+        }
+       }
+      ]
      }
     ]
    },
@@ -2347,10 +3131,19 @@
     "text": "−1 to Finesse"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "trait.Finesse",
-      "value": -1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Finesse",
+        "value": -1
+       }
+      ]
      }
     ]
    },
@@ -2408,10 +3201,21 @@
     "text": "Gain a bonus to your damage thresholds equal to your Spellcast trait."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "thresholds",
-      "value": "@spellcast"
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": {
+         "expr": "actor.base.spellcast"
+        }
+       }
+      ]
      }
     ]
    }
@@ -2467,10 +3271,19 @@
     "text": "−1 to Finesse"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "trait.Finesse",
-      "value": -1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Finesse",
+        "value": -1
+       }
+      ]
      }
     ]
    }
@@ -2526,14 +3339,35 @@
     "text": "Once per scene, you can recall a domain card from your vault without paying its Recall Cost."
    },
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "scene"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Mnemonic",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Mnemonic",
        "chatButton": "Mnemonic",
@@ -2574,10 +3408,19 @@
     "text": "+1 Evasion; you can walk on walls as easily as on the ground."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -2597,28 +3440,50 @@
     "text": "Once per scene when you take magic damage, you can clear an Armor Slot."
    },
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "scene"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Absorbing",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "When you take magic damage.",
       "texts": {
        "button": "Absorbing",
        "chatButton": "Absorbing",
        "roll": "Absorbing",
        "reportTitle": "{source} - Absorbing"
-      },
-      "steps": [
-       {
-        "op": "clear",
-        "resource": "armor",
-        "amount": 1
-       }
-      ],
-      "description": "When you take magic damage."
+      }
      }
     ]
    }
@@ -2686,28 +3551,50 @@
     "text": "Once per scene when you spend Hope, you can clear an Armor Slot."
    },
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "scene"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Resplendent",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "When you spend Hope.",
       "texts": {
        "button": "Resplendent",
        "chatButton": "Resplendent",
        "roll": "Resplendent",
        "reportTitle": "{source} - Resplendent"
-      },
-      "steps": [
-       {
-        "op": "clear",
-        "resource": "armor",
-        "amount": 1
-       }
-      ],
-      "description": "When you spend Hope."
+      }
      }
     ]
    }
@@ -2727,10 +3614,21 @@
     "text": "Gain a bonus to your damage thresholds equal to your Spellcast trait."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "thresholds",
-      "value": "@spellcast"
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": {
+         "expr": "actor.base.spellcast"
+        }
+       }
+      ]
      }
     ]
    }
@@ -2786,10 +3684,19 @@
     "text": "−1 to Finesse"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "trait.Finesse",
-      "value": -1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Finesse",
+        "value": -1
+       }
+      ]
      }
     ]
    }
@@ -2845,10 +3752,21 @@
     "text": "Gain a bonus to your Armor Score equal to your Presence."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "armorScore",
-      "value": "@presence"
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "armorScore",
+        "value": {
+         "expr": "actor.base.traits.Presence"
+        }
+       }
+      ]
      }
     ]
    }
@@ -2868,19 +3786,43 @@
     "text": "Mark a Stress to gain advantage on a Spellcast roll."
    },
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "stellar",
+      "id": "option-stellar",
       "label": "Stellar",
-      "texts": {
-       "option": "Advantage on a Spellcast roll",
-       "applied": "{source} - Stellar",
-       "name": "Stellar"
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "spellcast",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
-      "roll": "spellcast",
-      "advantage": "advantage",
-      "cost": {
-       "stress": 1
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "name": "Stellar",
+       "option": "Advantage on a Spellcast roll",
+       "applied": "{source} - Stellar"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "stellar"
       }
      }
     ]
@@ -2901,23 +3843,61 @@
     "text": "Once per scene, you can change a failure with Hope into a success with Fear."
    },
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "scene"
-    },
-    "rollTriggers": [
+    "rules": [
      {
-      "id": "fortune",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "trigger-fortune",
       "label": "Fortune-Favored: failure with Hope becomes success with Fear",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "rollOutcome",
+        "outcome": "fear"
+       },
+       {
+        "type": "report",
+        "text": "The roll counts as a success with Fear.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
       "texts": {
        "chatButton": "Fortune-Favored: failure with Hope becomes success with Fear"
       },
-      "on": "duality",
-      "when": "hope",
-      "failedOnly": true,
-      "outcome": "fear",
-      "report": {
-       "text": "The roll counts as a success with Fear."
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (event.roll.hasDuality && !event.roll.critical)"
       }
      }
     ]
@@ -2938,10 +3918,19 @@
     "text": "+2 to Evasion"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "value": 2
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": 2
+       }
+      ]
      }
     ]
    }
@@ -2961,24 +3950,34 @@
     "text": "When you critically succeed on a weapon attack within Melee range, clear a Hit Point."
    },
    "automation": {
-    "rollTriggers": [
+    "rules": [
      {
-      "id": "bloodthirsty",
+      "id": "trigger-bloodthirsty",
       "label": "Bloodthirsty: clear 1 HP",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "chatButton": "Bloodthirsty: clear 1 HP"
       },
-      "on": "attack",
-      "criticalOnly": true,
-      "weaponAttack": true,
-      "weaponRange": "Melee",
-      "steps": [
-       {
-        "op": "clear",
-        "resource": "hp",
-        "amount": 1
-       }
-      ]
+      "condition": {
+       "expr": "(event.roll.hasDuality && event.roll.critical) && (event.roll.weapon && contains(event.roll.tags, \"attack\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+      }
      }
     ]
    }
@@ -2998,18 +3997,38 @@
     "text": "You can breathe underwater and gain advantage on Agility Rolls while submerged."
    },
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "advantage",
+      "id": "option-advantage",
       "label": "Aquatic",
-      "texts": {
-       "option": "Advantage on Agility rolls while submerged",
-       "applied": "{source} - Aquatic",
-       "name": "Aquatic"
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Agility",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
-      "roll": "trait:Agility",
-      "advantage": "advantage",
-      "description": "You can also breathe underwater."
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
+      "description": "You can also breathe underwater.",
+      "texts": {
+       "name": "Aquatic",
+       "option": "Advantage on Agility rolls while submerged",
+       "applied": "{source} - Aquatic"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "advantage"
+      }
      }
     ]
    }
@@ -3029,10 +4048,21 @@
     "text": "Gain a bonus to your damage thresholds equal to your Spellcast trait."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "thresholds",
-      "value": "@spellcast"
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": {
+         "expr": "actor.base.spellcast"
+        }
+       }
+      ]
      }
     ]
    }
@@ -3088,10 +4118,19 @@
     "text": "−1 to Finesse"
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "trait.Finesse",
-      "value": -1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Finesse",
+        "value": -1
+       }
+      ]
      }
     ]
    }
@@ -3147,22 +4186,47 @@
     "text": "Once per rest, mark a Stress to move up to Close range through solid objects."
    },
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Ghostwalker",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Ghostwalker",
        "chatButton": "Ghostwalker",
        "roll": "Ghostwalker",
        "reportTitle": "{source} - Ghostwalker"
-      },
-      "cost": {
-       "stress": 1
       }
      }
     ]
@@ -3252,14 +4316,34 @@
     "text": "The maximum number of domain cards in your loadout is reduced by one, but you gain a bonus to your damage thresholds equal to your tier."
    },
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "thresholds",
-      "value": "@tier"
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": {
+         "expr": "actor.tier"
+        }
+       }
+      ]
      },
      {
-      "stat": "loadoutMax",
-      "value": -1
+      "id": "modifiers-1",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "loadoutMax",
+        "value": -1
+       }
+      ]
      }
     ]
    }

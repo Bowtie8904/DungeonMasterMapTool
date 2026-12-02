@@ -4,6 +4,7 @@
 // Vitality Manipulation, Support Tank, Blink Out). The host side is in AutomationBatchClaimsTest and OnlineSessionServerTest.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildBatch } from '../automation-v2/batch';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
@@ -21,12 +22,10 @@ import { rollContext } from './rollbuttons';
 import { postedRoll, ruleClaims } from './v2-sheet';
 import { renderSheetView, SheetBus } from './view';
 
-const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
-
 type Entry = { id: string; name: string; text?: string; domain?: string; automation?: Automation;
   features?: { name: string; text?: string; automation?: Automation }[] };
 function entry(file: string, id: string): Entry {
-  const found = (JSON.parse(readFileSync(`${catalogDirectory}${file}`, 'utf8')).entries as Entry[]).find(item => item.id === id);
+  const found = (JSON.parse(v1CatalogText(file)).entries as Entry[]).find(item => item.id === id);
   if (!found) throw new Error(`Missing ${file} ${id}`);
   return found;
 }

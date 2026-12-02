@@ -1,6 +1,6 @@
 // Task G3e: Fear, effect toggles and ended effects. Field-level conversion fixtures for `endEffect`, `toggleEffect`, `giveFear`,
 // `removeFear` and `bloodAutomation`, and v1/v2 parity of the converted catalog entries run through the browser runtime.
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet, type InventoryItem } from '../daggerheart/data';
@@ -18,7 +18,7 @@ import type { Effect, Rule } from './schema';
 
 type Entry = { id: string; name: string; automation?: V1Automation };
 const catalog = (file: string): Entry[] =>
-  JSON.parse(readFileSync(new URL(`../../../dmmap-daggerheart/${file}.json`, import.meta.url), 'utf8')).entries;
+  JSON.parse(v1CatalogText(file)).entries;
 const entry = (file: string, id: string): Entry => structuredClone(catalog(file).find(item => item.id === id)!);
 
 function sheet(): CharacterSheet {

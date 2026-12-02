@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
@@ -39,7 +38,6 @@ function render(c: ReturnType<typeof emptyCharacter>, bus = new SheetBus()) {
 }
 
 function catalogAutomation(file: string, name: string): Automation {
-  const path = fileURLToPath(new URL(`../../../dmmap-daggerheart/${file}`, import.meta.url));
   const visit = (value: unknown): Automation | undefined => {
     if (Array.isArray(value)) {
       for (const item of value) { const result = visit(item); if (result) return result; }
@@ -50,7 +48,7 @@ function catalogAutomation(file: string, name: string): Automation {
     }
     return undefined;
   };
-  const result = visit(JSON.parse(readFileSync(path, 'utf8')));
+  const result = visit(JSON.parse(v1CatalogText(file)));
   if (!result) throw new Error(`Missing ${name} automation in ${file}`);
   return result;
 }

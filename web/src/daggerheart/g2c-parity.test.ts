@@ -4,8 +4,7 @@
 // damage (Chain Lightning), host-owned Spellcast damage (Summon Horror), a trigger sendRoll (Troublemaker), a host-owned
 // sendRoll with Evasion (Dunamis Silkchain), a trigger resource roll (Falling Sky), the attack-plus-damage form (Ribbet's Long
 // Tongue), Glancing Blow's half-Proficiency weapon damage, Mutual Suffering's deferred use and the heal amount of Siphon Essence.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
@@ -21,10 +20,9 @@ import { attackDamageContext, v2WeaponTag } from './rollbuttons';
 import { postedRoll, v2DamageRule } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest as SheetRollRequest } from './view';
 
-const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
 type Entry = { id: string; name: string; domain?: string; text?: string; automation?: Automation; features?: { name: string; automation?: Automation }[] };
 function entry(file: string, id: string): Entry {
-  const found = (JSON.parse(readFileSync(`${catalogDirectory}${file}`, 'utf8')).entries as Entry[]).find(item => item.id === id);
+  const found = (JSON.parse(v1CatalogText(file)).entries as Entry[]).find(item => item.id === id);
   if (!found) throw new Error(`Missing ${file} ${id}`);
   return found;
 }

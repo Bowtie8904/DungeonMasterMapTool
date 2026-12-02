@@ -3,7 +3,7 @@ import { cardFrom, CompendiumEntry } from './compendium';
 import { resourceDefinitions, syncDerived } from './engine';
 import { martialStances } from './brawler';
 import { syncBackgroundDetails } from './background';
-import { carryInstanceIds } from './automation-state';
+import { carryInstanceIds, syncAutomationState } from './automation-state';
 import { tierOf } from './data';
 import {
   buildCharacter, classEntries, creationAllowances, emptyChoices, findClass, guideFor, MAX_LEVEL, RulesData,
@@ -139,5 +139,6 @@ export function applyTestingBuild(d: RulesData, c: CharacterSheet, build: Testin
   syncBackgroundDetails(d.classes, c);
   const resources = new Set(resourceDefinitions(c).map((r) => r.id));
   for (const id of Object.keys(c.resources ?? {})) if (!resources.has(id)) delete c.resources![id];
+  syncAutomationState(c);
   syncDerived(c);
 }

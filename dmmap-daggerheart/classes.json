@@ -684,23 +684,42 @@
      "text": "You are vigilant in the face of mounting danger. While you have 2 or fewer Hit Points unmarked, you can roll a **d20** as your Hope Die.",
      "type": "subclass",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "challenge",
+        "id": "option-challenge",
         "label": "Rise to the Challenge (Hope d20)",
-        "roll": "duality",
-        "hopeDie": 20,
-        "defaultOn": true,
-        "condition": {
-         "unmarkedHp": {
-          "min": 0,
-          "max": 2
-         }
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "duality",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any",
+         "defaultOn": true
         },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "replaceDie",
+          "die": "hope",
+          "size": 20
+         }
+        ],
+        "description": "Only while you have 2 or fewer Hit Points unmarked.",
         "texts": {
          "option": "Hope die becomes a d20"
         },
-        "description": "Only while you have 2 or fewer Hit Points unmarked."
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "challenge"
+        },
+        "condition": {
+         "expr": "((actor.tracks.hp.max - actor.tracks.hp.marked) >= 0) && ((actor.tracks.hp.max - actor.tracks.hp.marked) <= 2)"
+        }
        }
       ]
      }
@@ -724,27 +743,35 @@
      "text": "When you fail a roll with Fear, you gain a Hope.",
      "type": "subclass",
      "automation": {
-      "rollTriggers": [
+      "rules": [
        {
-        "id": "gain",
+        "id": "trigger-gain",
         "label": "Failed roll with Fear: gain Hope",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "duality",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "Use only if this roll failed. Reaction rolls do not generate Fear.",
         "texts": {
          "chatButton": "Failed roll with Fear: gain Hope"
         },
-        "failedOnly": true,
-        "on": "duality",
-        "when": "fear",
-        "excludeRolls": [
-         "reaction"
-        ],
-        "description": "Use only if this roll failed. Reaction rolls do not generate Fear.",
-        "steps": [
-         {
-          "op": "gain",
-          "resource": "hope",
-          "amount": 1
-         }
-        ]
+        "condition": {
+         "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"reaction\"))"
+        }
        }
       ]
      }
@@ -754,31 +781,56 @@
      "text": "Once per long rest, before you attempt something incredibly dangerous or face off against a foe who clearly outmatches you, describe what ritual you perform or preparations you make. When you do, clear 2 Stress and gain 2 Hope.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Perform battle ritual",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 2
+         },
+         {
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 2
+         }
+        ],
         "texts": {
          "button": "Perform ritual",
          "chatButton": "Perform battle ritual",
          "roll": "Perform battle ritual"
-        },
-        "steps": [
-         {
-          "op": "clear",
-          "resource": "stress",
-          "amount": 2
-         },
-         {
-          "op": "gain",
-          "resource": "hope",
-          "amount": 2
-         }
-        ]
+        }
        }
       ]
      }
@@ -1002,22 +1054,39 @@
      "text": "When you roll damage for your “Spirit Weapon” feature, if any of the die results match, double the value of each matching die. For example, if you roll two 5s, they count as two 10s.",
      "type": "subclass",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "resonance",
+        "id": "option-resonance",
         "label": "Sacred Resonance",
-        "roll": "damage",
-        "weaponRanges": [
-         "Melee",
-         "Very Close",
-         "Close"
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any",
+         "defaultOn": true
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "outgoingDamage",
+          "matchingDice": true
+         }
         ],
-        "weapon": "any",
-        "matchingDice": true,
-        "defaultOn": true,
         "description": "Spirit Weapon attacks only; includes bonus dice.",
         "texts": {
          "option": "Double matching damage dice"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "resonance"
+        },
+        "condition": {
+         "expr": "(event.roll.weapon && !contains(event.roll.tags, \"spelldamage\")) && (event.roll.weapon && !contains(event.roll.tags, \"spelldamage\") && (lower(event.roll.weaponRange) == \"melee\" || lower(event.roll.weaponRange) == \"very close\" || lower(event.roll.weaponRange) == \"close\"))"
         }
        }
       ]
@@ -1043,9 +1112,22 @@
      "text": "When you roll your Prayer Dice, you can roll an additional die and discard the lowest result. Additionally, you can use your “Sparing Touch” feature twice instead of once per long rest.",
      "type": "subclass",
      "automation": {
-      "usesOverrides": {
-       "feat:Sparing Touch": 2
-      }
+      "rules": [
+       {
+        "id": "uses-overrides",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counterMax",
+          "source": "feat:Sparing Touch",
+          "counter": "source",
+          "max": 2
+         }
+        ]
+       }
+      ]
      }
     }
    ]
@@ -1259,21 +1341,34 @@
      "text": "You can call forth your element to protect you from harm. When an attack roll against you succeeds, you can **mark a Stress** and describe how you use your element to defend you. When you do, roll a **d6** and add its result to your Evasion against the attack.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Natural Evasion",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestChatRoll",
+          "label": "Natural Evasion: add to Evasion against this attack",
+          "count": 1,
+          "sides": 6
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Natural Evasion",
          "chatButton": "Natural Evasion",
          "roll": "Natural Evasion"
-        },
-        "sendRoll": {
-         "dice": "1d6",
-         "label": "Natural Evasion: add to Evasion against this attack"
-        },
-        "cost": {
-         "stress": 1
         }
        }
       ]
@@ -1354,37 +1449,79 @@
      "text": "Once per long rest when you fail an attack, you can **spend a Hope** to make it a success instead.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "True Strike",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "True Strike",
          "chatButton": "True Strike",
          "roll": "True Strike"
-        },
-        "cost": {
-         "hope": 1
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "use",
+        "id": "trigger-use",
         "label": "True Strike",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "attack",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
+        "description": "Turn this failed attack into a success. Confirm the result with the GM.",
         "texts": {
          "chatButton": "True Strike"
         },
-        "on": "attack",
-        "when": "failure",
-        "cost": {
-         "hope": 1
-        },
-        "description": "Turn this failed attack into a success. Confirm the result with the GM."
+        "condition": {
+         "expr": "(event.roll.kind != \"damage\")"
+        }
        }
       ]
      }
@@ -1414,32 +1551,54 @@
      "text": "When you deal Severe damage to a creature, you can **mark a Stress** to force them to mark an additional Hit Point.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Death Strike",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Death Strike",
          "chatButton": "Death Strike",
          "roll": "Death Strike"
-        },
-        "cost": {
-         "stress": 1
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "use",
+        "id": "trigger-use",
         "label": "Death Strike",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "Use only after dealing Severe damage. The target marks an additional Hit Point.",
         "texts": {
          "chatButton": "Death Strike"
-        },
-        "on": "damage",
-        "cost": {
-         "stress": 1
-        },
-        "description": "Use only after dealing Severe damage. The target marks an additional Hit Point."
+        }
        }
       ]
      }
@@ -1469,15 +1628,35 @@
      "text": "The first time in a scene you succeed on an attack, you deal double damage.",
      "type": "subclass",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "first-strike",
+        "id": "option-first-strike",
         "label": "First Strike (double damage)",
-        "roll": "damage",
-        "multiplier": 2,
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "outgoingDamage",
+          "multiplier": 2
+         }
+        ],
         "description": "Only your first successful attack in the scene.",
         "texts": {
          "option": "Deal double damage"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "first-strike"
         }
        }
       ]
@@ -1592,87 +1771,181 @@
      "text": "During a moment of calm, make a **Spellcast Roll (13)**. Once per rest on a success, you can **mark a Stress** to step beyond the veil of death and converse with any nearby spirits. Place a number of tokens equal to your Spellcast trait on this card and remove one each time a spirit answers a question. When the last token is removed or at the end of the scene, you return to the Mortal Realm in the same spot you left it.",
      "type": "subclass",
      "automation": {
-      "resources": [
+      "rules": [
        {
-        "id": "walk-between-worlds",
-        "label": "Tokens",
-        "initial": 0,
-        "resetOn": "rest",
-        "whileEffect": "Walk Between Worlds",
-        "cardOnly": true
-       }
-      ],
-      "uses": {
-       "max": 1,
-       "per": "rest"
-      },
-      "actions": [
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
        {
-        "id": "use",
+        "id": "resources",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "resource",
+          "id": "walk-between-worlds",
+          "label": "Tokens",
+          "initial": 0,
+          "pool": "walk-between-worlds",
+          "reset": {
+           "per": "rest"
+          },
+          "cardOnly": true,
+          "while": {
+           "expr": "hasEffect(\"Walk Between Worlds\")"
+          }
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Walk Between Worlds (13)",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestRoll",
+          "action": "use",
+          "trait": "spellcast",
+          "difficulty": 13,
+          "as": "actionRoll"
+         }
+        ],
         "texts": {
          "button": "Spellcast (13)",
          "chatButton": "Walk Between Worlds (13)",
          "roll": "Walk Between Worlds (13)"
-        },
-        "usesSource": false,
-        "actionRoll": {
-         "trait": "spellcast",
-         "difficulty": 13
         }
        },
        {
-        "id": "spend",
+        "id": "action-spend",
         "label": "Spirit answers: spend a token",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "hasEffect(\"Walk Between Worlds\")"
+          },
+          "unavailable": "Required effect is not active"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "walk-between-worlds"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Spirit answers: spend a token",
          "chatButton": "Spirit answers: spend a token",
          "roll": "Spirit answers: spend a token"
-        },
-        "usesSource": false,
-        "requiresEffect": "Walk Between Worlds",
-        "cost": {
-         "walk-between-worlds": 1
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "enter",
+        "id": "trigger-enter",
         "label": "Step beyond the veil",
-        "texts": {
-         "chatButton": "Step beyond the veil"
-        },
-        "on": "feat:Walk Between Worlds",
-        "when": "success",
-        "difficulty": 13,
-        "cost": {
-         "stress": 1
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "source:feat:Walk Between Worlds",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
         "steps": [
          {
-          "op": "clear",
-          "resource": "walk-between-worlds",
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "resource": "walk-between-worlds"
+          },
           "amount": "all"
          },
          {
-          "op": "gain",
-          "resource": "walk-between-worlds",
-          "amount": "@spellcast"
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "resource": "walk-between-worlds"
+          },
+          "amount": {
+           "expr": "max(0, actor.base.spellcast)"
+          }
          },
          {
-          "op": "effect",
+          "type": "applyEffect",
           "effect": {
+           "key": "Walk Between Worlds",
            "name": "Walk Between Worlds",
            "kind": "buff",
-           "until": "scene",
-           "tokenResource": "walk-between-worlds",
-           "text": "Converse with nearby spirits. Spend one token per answer; return to the same spot when the last token is spent or the scene ends."
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "Converse with nearby spirits. Spend one token per answer; return to the same spot when the last token is spent or the scene ends.",
+           "while": {
+            "expr": "resources[\"walk-between-worlds\"] > 0"
+           },
+           "automation": {
+            "rules": [
+             {
+              "id": "pool-bindings",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "bindPool",
+                "id": "walk-between-worlds",
+                "pool": "walk-between-worlds",
+                "access": "read"
+               }
+              ]
+             }
+            ]
+           }
           }
          }
-        ]
+        ],
+        "texts": {
+         "chatButton": "Step beyond the veil"
+        },
+        "condition": {
+         "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13))"
+        }
        }
-      ]
+      ],
+      "presentation": {
+       "hideProseControls": true
+      }
      }
     },
     {
@@ -1680,15 +1953,35 @@
      "text": "You have advantage on attacks against *Hexed* creatures.",
      "type": "subclass",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "hexed",
+        "id": "option-hexed",
         "label": "Vexing Malison: Hexed target",
-        "roll": "attack",
-        "advantage": "advantage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "attack",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "advantage"
+         }
+        ],
         "description": "Only when attacking a Hexed creature.",
         "texts": {
          "option": "Advantage against Hexed creatures"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "hexed"
         }
        }
       ]
@@ -1901,10 +2194,19 @@
      "text": "Gain a permanent +3 bonus to your Severe damage threshold.",
      "type": "subclass",
      "automation": {
-      "modifiers": [
+      "rules": [
        {
-        "stat": "severeThreshold",
-        "value": 3
+        "id": "modifiers-0",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "modify",
+          "stat": "severeThreshold",
+          "value": 3
+         }
+        ]
        }
       ]
      }
@@ -1914,31 +2216,53 @@
      "text": "When you succeed on an attack against a target, you can ** spend a Hope **to throw the target within Close range or to force them to mark a Stress.",
      "type": "subclass",
      "automation": {
-      "rollTriggers": [
+      "rules": [
        {
-        "id": "overwhelm",
-        "label": "Overwhelm: throw or mark Stress",
-        "texts": {
-         "chatButton": "Overwhelm: throw or mark Stress"
-        },
-        "on": "attack",
-        "cost": {
-         "hope": 1
-        },
-        "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress."
-       }
-      ],
-      "actions": [
-       {
-        "id": "use",
+        "id": "action-use",
         "label": "Overwhelm",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Overwhelm",
          "chatButton": "Overwhelm",
          "roll": "Overwhelm"
+        }
+       },
+       {
+        "id": "trigger-overwhelm",
+        "label": "Overwhelm: throw or mark Stress",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "attack",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
-        "cost": {
-         "hope": 1
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
+        "texts": {
+         "chatButton": "Overwhelm: throw or mark Stress"
         }
        }
       ]
@@ -1963,31 +2287,56 @@
      "text": "Once per rest, you can perform an unbelievable feat of athletic prowess, such as running across water, leaping between distant rooftops, or scaling a building without needing to roll. When you do, gain a Hope and clear a Stress.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "rest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Perform athletic feat",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Perform athletic feat",
          "chatButton": "Perform athletic feat",
          "roll": "Perform athletic feat"
-        },
-        "steps": [
-         {
-          "op": "gain",
-          "resource": "hope",
-          "amount": 1
-         },
-         {
-          "op": "clear",
-          "resource": "stress",
-          "amount": 1
-         }
-        ]
+        }
        }
       ]
      }
@@ -2016,22 +2365,55 @@
      "text": "When you’re targeted by an attack, you can **spend a Focus** to gain a bonus to your Evasion equal to your tier against the attack.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "defend",
+        "id": "pool-bindings",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "bindPool",
+          "id": "focus",
+          "pool": "focus",
+          "access": "write"
+         }
+        ]
+       },
+       {
+        "id": "action-defend",
         "label": "Keen Defenses",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestChatRoll",
+          "label": "Keen Defenses: Evasion against this attack",
+          "count": {
+           "expr": "actor.tier"
+          },
+          "base": {
+           "label": "Evasion",
+           "value": {
+            "expr": "actor.stats.evasion"
+           }
+          }
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "focus"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Keen Defenses",
          "chatButton": "Keen Defenses",
          "roll": "Keen Defenses"
-        },
-        "cost": {
-         "focus": 1
-        },
-        "sendRoll": {
-         "dice": "@tier",
-         "base": "evasion",
-         "label": "Keen Defenses: Evasion against this attack"
         }
        }
       ]
@@ -2042,47 +2424,109 @@
      "text": "**Spend a Focus** to make an Instinct Roll against an adversary within Far range. On a success, deal **d20+3** magic damage using your Proficiency.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "attack",
+        "id": "pool-bindings",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "bindPool",
+          "id": "focus",
+          "pool": "focus",
+          "access": "write"
+         }
+        ]
+       },
+       {
+        "id": "action-attack",
         "label": "Focus Cannon: Instinct roll",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "focus"
+          },
+          "amount": 1
+         },
+         {
+          "type": "requestRoll",
+          "action": "attack",
+          "trait": "Instinct",
+          "as": "actionRoll"
+         }
+        ],
         "texts": {
          "button": "Instinct roll",
          "chatButton": "Focus Cannon: Instinct roll",
          "roll": "Focus Cannon: Instinct roll"
-        },
-        "cost": {
-         "focus": 1
-        },
-        "actionRoll": {
-         "trait": "Instinct"
         }
        },
        {
-        "id": "damage",
+        "id": "action-damage",
         "label": "Focus Cannon: damage",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestDamage",
+          "dice": {
+           "count": 1,
+           "sides": 20,
+           "bonus": 3
+          },
+          "damageType": "magic"
+         }
+        ],
         "texts": {
          "button": "Damage",
          "chatButton": "Focus Cannon: damage",
          "roll": "Focus Cannon: damage"
         },
-        "damage": {
-         "dice": "d20+3",
-         "type": "magic"
+        "presentation": {
+         "noReport": true
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "damage",
+        "id": "trigger-damage",
         "label": "Focus Cannon: damage (on success)",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "source:feat:Focus Cannon",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "requestDamage",
+          "dice": {
+           "count": 1,
+           "sides": 20,
+           "bonus": 3
+          },
+          "damageType": "magic",
+          "spell": true,
+          "critical": {
+           "expr": "event.roll.critical"
+          }
+         }
+        ],
         "texts": {
          "chatButton": "Focus Cannon: damage (on success)"
         },
-        "on": "feat:Focus Cannon",
-        "damage": {
-         "dice": "d20+3",
-         "type": "magic"
+        "presentation": {
+         "noReport": true
         }
        }
       ]
@@ -2831,10 +3275,19 @@
      "text": "Gain a permanent +1 bonus to your Evasion. You can use your “Shadow Stepper” feature to move within Very Far range.",
      "type": "subclass",
      "automation": {
-      "modifiers": [
+      "rules": [
        {
-        "stat": "evasion",
-        "value": 1
+        "id": "modifiers-0",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "modify",
+          "stat": "evasion",
+          "value": 1
+         }
+        ]
        }
       ]
      }
@@ -2844,17 +3297,28 @@
      "text": "**Mark a Stress** to become *Cloaked* at any time. When *Cloaked* from this feature, you automatically clear the *Restrained* condition if you have it. You remain *Cloaked* in this way until you roll with Fear or until your next rest.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Vanishing Act",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Vanishing Act",
          "chatButton": "Vanishing Act",
          "roll": "Vanishing Act"
-        },
-        "cost": {
-         "stress": 1
         }
        }
       ]
@@ -2880,21 +3344,34 @@
      "text": "Make a **Spellcast Roll(15)**. On a success, create a temporary dark cloud that covers any area within Close range. Anyone in this cloud can’t see outside of it, and anyone outside of it can’t see in. You’re considered *Cloaked* from any adversary for whom the cloud blocks line of sight.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "cast",
+        "id": "action-cast",
         "label": "Dark Cloud",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestRoll",
+          "action": "cast",
+          "trait": "spellcast",
+          "difficulty": 15,
+          "as": "actionRoll"
+         }
+        ],
         "texts": {
          "button": "Dark Cloud",
          "chatButton": "Dark Cloud",
          "roll": "Dark Cloud"
-        },
-        "actionRoll": {
-         "trait": "spellcast",
-         "difficulty": 15
         }
        }
-      ]
+      ],
+      "presentation": {
+       "hideProseControls": true
+      }
      }
     },
     {
@@ -2902,15 +3379,33 @@
      "text": "While you’re *Vulnerable*, add your level to your damage rolls.",
      "type": "subclass",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "adrenaline",
+        "id": "option-adrenaline",
         "label": "Adrenaline",
-        "roll": "damage",
-        "value": "@level",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": {
+           "expr": "actor.level"
+          }
+         }
+        ],
         "description": "Only while Vulnerable.",
         "texts": {
          "option": "Add your level to damage rolls"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "adrenaline"
         }
        }
       ]
@@ -2936,17 +3431,28 @@
      "text": "You can move from shadow to shadow. When you move into an area of darkness or a shadow cast by another creature or object, you can **mark a Stress** to disappear from where you are and reappear inside another shadow within Far range. When you reappear, you are *Cloaked*.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Shadow Stepper",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Shadow Stepper",
          "chatButton": "Shadow Stepper",
          "roll": "Shadow Stepper"
-        },
-        "cost": {
-         "stress": 1
         }
        }
       ]
@@ -2977,29 +3483,42 @@
      "text": "When the GM gains a Fear from a Duality Dice roll, you can **mark a Stress** to gain a Hope.",
      "type": "subclass",
      "automation": {
-      "rollTriggers": [
+      "rules": [
        {
-        "id": "hope",
+        "id": "trigger-hope",
         "label": "Shadowed Grit: gain a Hope",
-        "texts": {
-         "chatButton": "Shadowed Grit: gain a Hope"
-        },
-        "on": "duality",
-        "excludeRolls": [
-         "reaction"
-        ],
-        "when": "fear",
-        "description": "The GM gained a Fear from this roll.",
-        "cost": {
-         "stress": 1
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "duality",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
         "steps": [
          {
-          "op": "gain",
-          "resource": "hope",
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "track": "hope"
+          },
           "amount": 1
          }
-        ]
+        ],
+        "description": "The GM gained a Fear from this roll.",
+        "texts": {
+         "chatButton": "Shadowed Grit: gain a Hope"
+        },
+        "condition": {
+         "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!contains(event.roll.tags, \"reaction\"))"
+        }
        }
       ]
      }
@@ -3024,42 +3543,78 @@
      "text": "You can briefly slip into the realm between the living and the dead. **Spend 2 Hope** to disappear and then reappear next to a creature or a corpse within Far range. You then have advantage on the next attack roll you make in this scene.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Veilwalker",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 2
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Veilwalker",
+           "name": "Veilwalker",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "Advantage on your next attack in this scene.",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-attack",
+              "label": "Veilwalker advantage",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "attack",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "defaultOn": true
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 0
+               },
+               {
+                "type": "dualityDice",
+                "operation": "advantage"
+               },
+               {
+                "type": "removeEffect",
+                "key": "Veilwalker"
+               }
+              ],
+              "description": "Only your next attack in this scene.",
+              "texts": {
+               "option": "Advantage on your next attack"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "attack"
+              }
+             }
+            ]
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Veilwalker",
          "chatButton": "Veilwalker",
          "roll": "Veilwalker"
-        },
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Veilwalker",
-           "kind": "buff",
-           "until": "scene",
-           "text": "Advantage on your next attack in this scene.",
-           "rollOptions": [
-            {
-             "id": "attack",
-             "label": "Veilwalker advantage",
-             "roll": "attack",
-             "defaultOn": true,
-             "advantage": "advantage",
-             "endEffect": "Veilwalker",
-             "texts": {
-              "option": "Advantage on your next attack"
-             },
-             "description": "Only your next attack in this scene."
-            }
-           ]
-          }
-         }
-        ],
-        "cost": {
-         "hope": 2
         }
        }
       ]
@@ -3155,11 +3710,24 @@
      "text": "While in your Wolf Form, you gain a bonus to your Damage Thresholds equal to your Tier.",
      "type": "subclass",
      "automation": {
-      "modifiers": [
+      "rules": [
        {
-        "stat": "thresholds",
-        "value": "@tier",
-        "requiresEffect": "Wolf Form"
+        "id": "modifiers-0",
+        "trigger": {
+         "type": "passive"
+        },
+        "condition": {
+         "expr": "(hasEffect(\"Wolf Form\"))"
+        },
+        "steps": [
+         {
+          "type": "modify",
+          "stat": "thresholds",
+          "value": {
+           "expr": "actor.tier"
+          }
+         }
+        ]
        }
       ]
      }
@@ -3169,17 +3737,28 @@
      "text": "While in your Wolf Form with all your Hit Points marked, you can mark a Stress to clear a Hit Point. You can do this while unconscious.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Lycan Regeneration",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Lycan Regeneration",
          "chatButton": "Lycan Regeneration",
          "roll": "Lycan Regeneration"
-        },
-        "cost": {
-         "stress": 1
         }
        }
       ]
@@ -3205,15 +3784,35 @@
      "text": "You gain the Werewolf Transformation card. Your rolls to perceive via hearing and scent have advantage.",
      "type": "subclass",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "hearing-scent",
+        "id": "option-hearing-scent",
         "label": "Hearing or scent",
-        "roll": "action",
-        "advantage": "advantage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "advantage"
+         }
+        ],
         "description": "Hearing and scent only.",
         "texts": {
          "option": "Advantage on perception rolls"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "hearing-scent"
         }
        }
       ]
@@ -3224,36 +3823,70 @@
      "text": "While in your Wolf Form, you can apply that form’s bonus die to your Agility and Strength Action Rolls.",
      "type": "subclass",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "agility",
+        "id": "option-agility",
         "label": "Wolf Form bonus",
-        "roll": "trait:Agility",
-        "requiresEffect": "Wolf Form",
-        "excludeRolls": [
-         "attack",
-         "reaction"
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "trait:Agility",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": 1,
+           "sides": 10
+          }
+         }
         ],
-        "dice": "1d10",
+        "description": "Agility and Strength action rolls while in Wolf Form.",
         "texts": {
          "option": "Apply Wolf Form bonus die to the roll"
         },
-        "description": "Agility and Strength action rolls while in Wolf Form."
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "agility"
+        },
+        "condition": {
+         "expr": "(hasEffect(\"Wolf Form\")) && (!contains(event.roll.tags, \"attack\")) && (!contains(event.roll.tags, \"reaction\"))"
+        }
        },
        {
-        "id": "strength",
+        "id": "option-strength",
         "label": "Wolf Form bonus",
-        "roll": "trait:Strength",
-        "requiresEffect": "Wolf Form",
-        "excludeRolls": [
-         "attack",
-         "reaction"
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "trait:Strength",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": 1,
+           "sides": 10
+          }
+         }
         ],
-        "dice": "1d10",
+        "description": "Agility and Strength action rolls while in Wolf Form.",
         "texts": {
          "option": "Apply Wolf Form bonus die to the roll"
         },
-        "description": "Agility and Strength action rolls while in Wolf Form."
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "strength"
+        },
+        "condition": {
+         "expr": "(hasEffect(\"Wolf Form\")) && (!contains(event.roll.tags, \"attack\")) && (!contains(event.roll.tags, \"reaction\"))"
+        }
        }
       ]
      }
@@ -4071,24 +4704,65 @@
      "text": "You also know these poisons:\n\n- ***Blight Seed:***The target gains a −3 penalty to their damage thresholds until the end of the scene. This effect can’t stack.\n\n- ***Fear Leaf:*** You deal extra damage equal to the result of your Fear Die on this attack.\n\n- ***Corpse Thorn:*** The target gains disadvantage on reaction rolls until the end of the scene.",
      "type": "subclass",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "fear-leaf",
+        "id": "pool-bindings",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "bindPool",
+          "id": "poison",
+          "pool": "poison",
+          "access": "write"
+         }
+        ]
+       },
+       {
+        "id": "option-fear-leaf",
         "label": "Fear Leaf",
-        "roll": "damage",
-        "input": {
-         "label": "Fear Die result on the attack",
-         "default": 1,
-         "min": 1,
-         "max": 20,
-         "source": "attackFear"
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
-        "cost": {
-         "poison": 1
-        },
+        "steps": [
+         {
+          "type": "requestAmount",
+          "prompt": "Fear Die result on the attack",
+          "min": 1,
+          "max": 20,
+          "default": 1,
+          "initialFrom": "attackFear",
+          "as": "quantity",
+          "inline": true
+         },
+         {
+          "type": "rollModifier",
+          "value": {
+           "expr": "results.quantity"
+          }
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "poison"
+          },
+          "amount": 1
+         }
+        ],
         "description": "Successful weapon attack; don't spend another token for the same poison.",
         "texts": {
          "option": "Afflict with Fear Leaf poison"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "fear-leaf",
+         "optionValue": 0
         }
        }
       ]
@@ -4144,74 +4818,152 @@
      "text": "**Mark a Stress** to place **1d4+1** tokens on this card. When you make a successful weapon attack, you can spend a token to afflict the target with a poison. You know these poisons:\n\n- ***Ghost Petal: *** The target becomes temporarily *Vulnerable*.\n\n- ***Grave Spore:*** The target must also mark a Stress.\n\n- ***Leech Weed:*** You deal an extra **1d6** damage on this attack.\n\nWhen you take a long rest, clear all unspent tokens.",
      "type": "subclass",
      "automation": {
-      "resources": [
+      "rules": [
        {
-        "id": "poison",
-        "label": "Poison tokens",
-        "initial": 0,
-        "resetOn": "longRest"
-       }
-      ],
-      "rollOptions": [
-       {
-        "id": "leech-weed",
-        "label": "Leech Weed",
-        "roll": "damage",
-        "dice": "1d6",
-        "cost": {
-         "poison": 1
+        "id": "resources",
+        "trigger": {
+         "type": "passive"
         },
-        "description": "Successful weapon attack; don't spend another token for the same poison.",
-        "texts": {
-         "option": "Afflict with Leech Weed poison"
-        }
-       }
-      ],
-      "rollTriggers": [
+        "steps": [
+         {
+          "type": "resource",
+          "id": "poison",
+          "label": "Poison tokens",
+          "initial": 0,
+          "pool": "poison",
+          "reset": {
+           "per": "longRest"
+          }
+         }
+        ]
+       },
        {
-        "id": "poison",
-        "label": "Afflict with poison",
-        "texts": {
-         "chatButton": "Afflict with poison"
-        },
-        "on": "attack",
-        "weaponAttack": true,
-        "cost": {
-         "poison": 1
-        },
-        "description": "Use after a successful weapon attack to afflict the target with a poison you know. Leech Weed and Fear Leaf damage options spend their own token instead."
-       }
-      ],
-      "actions": [
-       {
-        "id": "brew",
+        "id": "action-brew",
         "label": "Brew toxic concoctions",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "roll",
+          "dice": {
+           "count": 1,
+           "sides": 4,
+           "bonus": 1
+          },
+          "as": "stepRoll0"
+         },
+         {
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "resource": "poison"
+          },
+          "amount": {
+           "expr": "max(0, results.stepRoll0.total)"
+          }
+         }
+        ],
         "texts": {
          "button": "Brew concoctions",
          "chatButton": "Brew toxic concoctions",
          "roll": "Brew toxic concoctions"
-        },
-        "steps": [
-         {
-          "op": "gain",
-          "resource": "poison",
-          "amount": "1d4+1"
-         }
-        ],
-        "cost": {
-         "stress": 1
         }
        },
        {
-        "id": "poison",
+        "id": "action-poison",
         "label": "Afflict with poison",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "poison"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Afflict with poison",
          "chatButton": "Afflict with poison",
          "roll": "Afflict with poison"
+        }
+       },
+       {
+        "id": "option-leech-weed",
+        "label": "Leech Weed",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
-        "cost": {
-         "poison": 1
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": 1,
+           "sides": 6
+          }
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "poison"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "Successful weapon attack; don't spend another token for the same poison.",
+        "texts": {
+         "option": "Afflict with Leech Weed poison"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "leech-weed"
+        }
+       },
+       {
+        "id": "trigger-poison",
+        "label": "Afflict with poison",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "attack",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "poison"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "Use after a successful weapon attack to afflict the target with a poison you know. Leech Weed and Fear Leaf damage options spend their own token instead.",
+        "texts": {
+         "chatButton": "Afflict with poison"
+        },
+        "condition": {
+         "expr": "(event.roll.weapon && contains(event.roll.tags, \"attack\"))"
         }
        }
       ]
@@ -4492,10 +5244,25 @@
      "text": "When you use an Experience, roll a **d6**. On a result of 5 or higher, you can use it without spending Hope.",
      "type": "subclass",
      "automation": {
-      "experienceRefund": {
-       "dice": "1d6",
-       "min": 5
-      }
+      "rules": [
+       {
+        "id": "experience-refund",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "experienceRefund",
+          "dice": {
+           "count": 1,
+           "sides": 6
+          },
+          "diceText": "1d6",
+          "min": 5
+         }
+        ]
+       }
+      ]
      }
     }
    ]
@@ -4523,14 +5290,35 @@
      "text": "Once per rest, when you recall a domain card in your vault, you can reduce its Recall Cost by 1.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "rest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Perfect Recall",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Perfect Recall",
          "chatButton": "Perfect Recall",
@@ -4607,11 +5395,24 @@
      "text": "You can maintain a protective barrier of magic. While you have at least 2 Hope, you add your Proficiency to your Evasion.",
      "type": "subclass",
      "automation": {
-      "modifiers": [
+      "rules": [
        {
-        "stat": "evasion",
-        "value": "@proficiency",
-        "hopeMin": 2
+        "id": "modifiers-0",
+        "trigger": {
+         "type": "passive"
+        },
+        "condition": {
+         "expr": "(actor.tracks.hope.current >= 2)"
+        },
+        "steps": [
+         {
+          "type": "modify",
+          "stat": "evasion",
+          "value": {
+           "expr": "actor.base.proficiency"
+          }
+         }
+        ]
        }
       ]
      }
@@ -4689,32 +5490,54 @@
      "text": "When you succeed on an attack, you can **mark a Stress** after rolling damage to force the target to mark an additional Hit Point.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Thrive in Chaos",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Thrive in Chaos",
          "chatButton": "Thrive in Chaos",
          "roll": "Thrive in Chaos"
-        },
-        "cost": {
-         "stress": 1
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "use",
+        "id": "trigger-use",
         "label": "Thrive in Chaos",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "Use after a successful attack. The target marks an additional Hit Point.",
         "texts": {
          "chatButton": "Thrive in Chaos"
-        },
-        "on": "damage",
-        "cost": {
-         "stress": 1
-        },
-        "description": "Use after a successful attack. The target marks an additional Hit Point."
+        }
        }
       ]
      }
@@ -4743,10 +5566,19 @@
      "text": "Gain a permanent +3 bonus to your damage thresholds.",
      "type": "subclass",
      "automation": {
-      "modifiers": [
+      "rules": [
        {
-        "stat": "thresholds",
-        "value": 3
+        "id": "modifiers-0",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "modify",
+          "stat": "thresholds",
+          "value": 3
+         }
+        ]
        }
       ]
      }
@@ -4756,17 +5588,28 @@
      "text": "When an ally within Close range has 2 or fewer Hit Points and would take damage, you can **mark a Stress** to sprint to their side and take the damage instead.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Loyal Protector",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Loyal Protector",
          "chatButton": "Loyal Protector",
          "roll": "Loyal Protector"
-        },
-        "cost": {
-         "stress": 1
         }
        }
       ]
@@ -4791,10 +5634,19 @@
      "text": "Gain a permanent +2 bonus to your damage thresholds.",
      "type": "subclass",
      "automation": {
-      "modifiers": [
+      "rules": [
        {
-        "stat": "thresholds",
-        "value": 2
+        "id": "modifiers-0",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "modify",
+          "stat": "thresholds",
+          "value": 2
+         }
+        ]
        }
       ]
      }
@@ -4804,17 +5656,28 @@
      "text": "When an ally within Very Close range takes damage, you can **mark an Armor Slot** to reduce the severity by one threshold.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Partners-in-Arms",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "armor"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Partners-in-Arms",
          "chatButton": "Partners-in-Arms",
          "roll": "Partners-in-Arms"
-        },
-        "cost": {
-         "armor": 1
         }
        }
       ]
@@ -4944,76 +5807,167 @@
      "text": "Once per session, you can briefly call on a shady contact. Choose one of the following benefits and describe what brought them here to help you in this moment:\n\n- They provide 1 handful of gold, a unique tool, or a mundane object that the situation requires.\n\n- On your next action roll, their help provides a +3 bonus to the result of your Hope or Fear Die.\n\n- The next time you deal damage, they snipe from the shadows, adding **2d8** to your damage roll.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "session"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "session"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Contacts Everywhere",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Contacts Everywhere",
+           "name": "Contacts Everywhere",
+           "kind": "buff",
+           "duration": "session",
+           "stacking": "replaceKey",
+           "text": "Choose one benefit from Contacts Everywhere; using it ends this effect.",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-damage",
+              "label": "Contacts Everywhere: 2d8 damage",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "damage",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "defaultOn": true
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "dice": {
+                 "count": 2,
+                 "sides": 8
+                }
+               },
+               {
+                "type": "removeEffect",
+                "key": "Contacts Everywhere"
+               }
+              ],
+              "description": "Choose one benefit; using it ends this effect.",
+              "texts": {
+               "option": "Deal 2d8 damage"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "damage"
+              }
+             },
+             {
+              "id": "trigger-hope",
+              "label": "Contacts Everywhere: +3 Hope die",
+              "trigger": {
+               "type": "roll",
+               "phase": "after",
+               "on": "action",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "group": "Contacts Everywhere",
+               "groupScope": "actor"
+              },
+              "steps": [
+               {
+                "type": "require",
+                "when": {
+                 "expr": "event.roll.hasDuality"
+                },
+                "unavailable": "This feature requires a Duality roll."
+               },
+               {
+                "type": "dualityDice",
+                "operation": "bonus",
+                "die": "hope",
+                "value": 3
+               },
+               {
+                "type": "removeEffect",
+                "key": "Contacts Everywhere"
+               }
+              ],
+              "texts": {
+               "chatButton": "Contacts Everywhere: +3 Hope die"
+              },
+              "condition": {
+               "expr": "(hasEffect(\"Contacts Everywhere\"))"
+              }
+             },
+             {
+              "id": "trigger-fear",
+              "label": "Contacts Everywhere: +3 Fear die",
+              "trigger": {
+               "type": "roll",
+               "phase": "after",
+               "on": "action",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "group": "Contacts Everywhere",
+               "groupScope": "actor"
+              },
+              "steps": [
+               {
+                "type": "require",
+                "when": {
+                 "expr": "event.roll.hasDuality"
+                },
+                "unavailable": "This feature requires a Duality roll."
+               },
+               {
+                "type": "dualityDice",
+                "operation": "bonus",
+                "die": "fear",
+                "value": 3
+               },
+               {
+                "type": "removeEffect",
+                "key": "Contacts Everywhere"
+               }
+              ],
+              "texts": {
+               "chatButton": "Contacts Everywhere: +3 Fear die"
+              },
+              "condition": {
+               "expr": "(hasEffect(\"Contacts Everywhere\"))"
+              }
+             }
+            ]
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Contacts Everywhere",
          "chatButton": "Contacts Everywhere",
          "roll": "Contacts Everywhere"
-        },
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Contacts Everywhere",
-           "kind": "buff",
-           "until": "session",
-           "text": "Choose one benefit from Contacts Everywhere; using it ends this effect.",
-           "rollOptions": [
-            {
-             "id": "damage",
-             "label": "Contacts Everywhere: 2d8 damage",
-             "roll": "damage",
-             "dice": "2d8",
-             "defaultOn": true,
-             "endEffect": "Contacts Everywhere",
-             "texts": {
-              "option": "Deal 2d8 damage"
-             },
-             "description": "Choose one benefit; using it ends this effect."
-            }
-           ],
-           "rollTriggers": [
-            {
-             "id": "hope",
-             "label": "Contacts Everywhere: +3 Hope die",
-             "texts": {
-              "chatButton": "Contacts Everywhere: +3 Hope die"
-             },
-             "on": "action",
-             "usesSource": false,
-             "requiresEffect": "Contacts Everywhere",
-             "endEffect": "Contacts Everywhere",
-             "dualityDieBonus": {
-              "die": "hope",
-              "value": 3
-             }
-            },
-            {
-             "id": "fear",
-             "label": "Contacts Everywhere: +3 Fear die",
-             "texts": {
-              "chatButton": "Contacts Everywhere: +3 Fear die"
-             },
-             "on": "action",
-             "usesSource": false,
-             "requiresEffect": "Contacts Everywhere",
-             "endEffect": "Contacts Everywhere",
-             "dualityDieBonus": {
-              "die": "fear",
-              "value": 3
-             }
-            }
-           ]
-          }
-         }
-        ]
+        }
        }
       ]
      }
@@ -5058,11 +6012,34 @@
      "text": "You are among the greatest of your craft and your skill is boundless. You can perform each of your “Gifted Performer” feature’s songs twice instead of once per long rest.",
      "type": "subclass",
      "automation": {
-      "usesOverrides": {
-       "feat:Relaxing Song": 2,
-       "feat:Epic Song": 2,
-       "feat:Heartbreaking Song": 2
-      }
+      "rules": [
+       {
+        "id": "uses-overrides",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counterMax",
+          "source": "feat:Relaxing Song",
+          "counter": "source",
+          "max": 2
+         },
+         {
+          "type": "counterMax",
+          "source": "feat:Epic Song",
+          "counter": "source",
+          "max": 2
+         },
+         {
+          "type": "counterMax",
+          "source": "feat:Heartbreaking Song",
+          "counter": "source",
+          "max": 2
+         }
+        ]
+       }
+      ]
      }
     }
    ]
@@ -5085,32 +6062,44 @@
      "text": "Your rallying songs steel the courage of those who listen. When you give a Rally Die to an ally, they can gain a Hope or clear a Stress.",
      "type": "subclass",
      "automation": {
-      "actionBenefits": {
-       "feat:Rally": [
-        {
-         "id": "hope",
-         "label": "Maestro: gain 1 Hope",
-         "steps": [
-          {
-           "op": "gain",
-           "resource": "hope",
-           "amount": 1
-          }
-         ]
+      "rules": [
+       {
+        "id": "claim-feat-Rally-hope",
+        "label": "Maestro: gain 1 Hope",
+        "trigger": {
+         "type": "claim",
+         "invitedBy": "feat:Rally"
         },
-        {
-         "id": "stress",
-         "label": "Maestro: clear 1 Stress",
-         "steps": [
-          {
-           "op": "clear",
-           "resource": "stress",
-           "amount": 1
-          }
-         ]
-        }
-       ]
-      }
+        "steps": [
+         {
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         }
+        ]
+       },
+       {
+        "id": "claim-feat-Rally-stress",
+        "label": "Maestro: clear 1 Stress",
+        "trigger": {
+         "type": "claim",
+         "invitedBy": "feat:Rally"
+        },
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ]
+       }
+      ]
      }
     }
    ]
@@ -5269,42 +6258,65 @@
      "text": "**Spend 2 Hope** to *Prioritize* an adversary until your next rest. When you make an attack against your *Prioritized* adversary, you can swap the results of your Hope and Fear Dice. You can only *Prioritize* one adversary at a time.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Nemesis",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 2
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Prioritized",
+           "name": "Prioritized",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "Nemesis: one prioritized adversary until your next rest. Use Swap Hope and Fear only on attacks against that adversary; using Nemesis again replaces the previous target."
+          }
+         }
+        ],
         "texts": {
          "button": "Nemesis",
          "chatButton": "Nemesis",
          "roll": "Nemesis"
-        },
-        "cost": {
-         "hope": 2
+        }
+       },
+       {
+        "id": "trigger-swap",
+        "label": "Nemesis: swap Hope and Fear",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "attack",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
         "steps": [
          {
-          "op": "effect",
-          "effect": {
-           "name": "Prioritized",
-           "kind": "buff",
-           "until": "rest",
-           "text": "Nemesis: one prioritized adversary until your next rest. Use Swap Hope and Fear only on attacks against that adversary; using Nemesis again replaces the previous target."
-          }
+          "type": "dualityDice",
+          "operation": "swap"
          }
-        ]
-       }
-      ],
-      "rollTriggers": [
-       {
-        "id": "swap",
-        "label": "Nemesis: swap Hope and Fear",
+        ],
+        "description": "Only against your prioritized adversary.",
         "texts": {
          "chatButton": "Nemesis: swap Hope and Fear"
         },
-        "on": "attack",
-        "requiresEffect": "Prioritized",
-        "swapDuality": true,
-        "description": "Only against your prioritized adversary."
+        "condition": {
+         "expr": "(hasEffect(\"Prioritized\")) && (event.roll.hasDuality && event.roll.hope != event.roll.fear)"
+        }
        }
       ]
      }
@@ -5328,16 +6340,36 @@
      "text": "When an adversary damages an ally within Melee range, you gain a +1 bonus to your Proficiency for the next successful attack you make against that adversary.",
      "type": "subclass",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "reprisal",
+        "id": "option-reprisal",
         "label": "+1 Proficiency",
-        "roll": "damage",
-        "proficiency": 1,
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "outgoingDamage",
+          "proficiency": 1
+         }
+        ],
         "description": "Only the next successful attack against the adversary who damaged an ally within Melee range.",
         "texts": {
          "name": "Act of Reprisal",
          "option": "+1 Proficiency"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "reprisal"
         }
        }
       ]
@@ -5408,17 +6440,28 @@
      "text": "Your animal transformation embodies a healing guardian spirit. When you’re in Beastform and an ally within Close range marks 2 or more Hit Points, you can **mark a Stress** to reduce the number of Hit Points they mark by 1.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Defender",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Defender",
          "chatButton": "Defender",
          "roll": "Defender"
-        },
-        "cost": {
-         "stress": 1
         }
        }
       ]
@@ -5449,25 +6492,70 @@
      "text": "Once per long rest, **spend 2 Hope** to clear 2 Hit Points on **1d4** allies within Close range.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Warden’s Protection",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 2
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "roll",
+          "dice": {
+           "count": 1,
+           "sides": 4
+          },
+          "as": "reportRoll"
+         },
+         {
+          "type": "let",
+          "as": "reportAmount",
+          "value": {
+           "expr": "results.reportRoll.total"
+          }
+         },
+         {
+          "type": "report",
+          "text": "Clear 2 HP on each of up to {amount} allies within Close range.",
+          "values": {
+           "amount": {
+            "expr": "max(0, results.reportAmount)"
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Warden’s Protection",
          "chatButton": "Warden’s Protection",
          "roll": "Warden’s Protection"
-        },
-        "cost": {
-         "hope": 2
-        },
-        "report": {
-         "dice": "1d4",
-         "text": "Clear 2 HP on each of up to {amount} allies within Close range."
         }
        }
       ]
@@ -6049,17 +7137,28 @@
      "text": "Before you make an attack roll against your *Focus*, you can **spend a Hope**. On a successful attack, you remove a Fear from the GM’s Fear pool.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Apex Predator",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Apex Predator",
          "chatButton": "Apex Predator",
          "roll": "Apex Predator"
-        },
-        "cost": {
-         "hope": 1
         }
        }
       ]
@@ -6105,17 +7204,28 @@
      "text": "When you make a damage roll, you can **mark a Stress** to gain a +1 bonus to your Proficiency. Additionally, when you deal Severe damage to an adversary, they must mark a Stress.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Ruthless Predator",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Ruthless Predator",
          "chatButton": "Ruthless Predator",
          "roll": "Ruthless Predator"
-        },
-        "cost": {
-         "stress": 1
         }
        }
       ]
@@ -6146,10 +7256,19 @@
      "text": "Gain a permanent +4 bonus to your Severe damage threshold.",
      "type": "subclass",
      "automation": {
-      "modifiers": [
+      "rules": [
        {
-        "stat": "severeThreshold",
-        "value": 4
+        "id": "modifiers-0",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "modify",
+          "stat": "severeThreshold",
+          "value": 4
+         }
+        ]
        }
       ]
      }
@@ -6217,35 +7336,66 @@
      "text": "You can fly. While flying, you can do the following:\n\n- **Mark a Stress** to pick up and carry another willing creature approximately your size or smaller.\n\n- **Spend a Hope** to deal an extra **1d8** damage on a successful attack.",
      "type": "subclass",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "wings",
-        "label": "Wings of Light",
-        "roll": "damage",
-        "dice": "1d8",
-        "diceByFeature": {
-         "Power of the Gods": "1d12"
-        },
-        "cost": {
-         "hope": 1
-        },
-        "description": "Successful attack while flying.",
-        "texts": {
-         "option": "Deal an extra 1d8 damage"
-        }
-       }
-      ],
-      "actions": [
-       {
-        "id": "carry",
+        "id": "action-carry",
         "label": "Carry willing creature while flying",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Carry willing creature while flying",
          "chatButton": "Carry willing creature while flying",
          "roll": "Carry willing creature while flying"
+        }
+       },
+       {
+        "id": "option-wings",
+        "label": "Wings of Light",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
-        "cost": {
-         "stress": 1
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": 1,
+           "sides": {
+            "expr": "hasFeature(\"Power of the Gods\") ? (12) : (8)"
+           }
+          }
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "Successful attack while flying.",
+        "texts": {
+         "option": "Deal an extra 1d8 damage"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "wings"
         }
        }
       ]
@@ -6355,30 +7505,60 @@
      "text": "Once per long rest, you can give a heartfelt, inspiring speech. All allies within Far range clear 2 Stress.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Rousing Speech",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Rousing Speech",
          "chatButton": "Rousing Speech",
          "roll": "Rousing Speech"
         },
-        "chatBenefits": [
+        "invite": {
+         "rules": [
+          "action-use-claim-stress"
+         ]
+        }
+       },
+       {
+        "id": "action-use-claim-stress",
+        "label": "Within Far range: clear 2 Stress",
+        "trigger": {
+         "type": "claim"
+        },
+        "steps": [
          {
-          "id": "stress",
-          "label": "Within Far range: clear 2 Stress",
-          "steps": [
-           {
-            "op": "clear",
-            "resource": "stress",
-            "amount": 2
-           }
-          ]
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 2
          }
         ]
        }
@@ -6390,19 +7570,38 @@
      "text": "After you make an action roll to impress, persuade, or offend someone, you can **spend a Hope** to add a **d4** to the roll.",
      "type": "subclass",
      "automation": {
-      "rollTriggers": [
+      "rules": [
        {
-        "id": "poet",
+        "id": "trigger-poet",
         "label": "Heart of a Poet",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": 1,
+           "sides": 4
+          }
+         }
+        ],
+        "description": "Only to impress, persuade, or offend someone.",
         "texts": {
          "chatButton": "Heart of a Poet"
-        },
-        "on": "action",
-        "addDice": "1d4",
-        "cost": {
-         "hope": 1
-        },
-        "description": "Only to impress, persuade, or offend someone."
+        }
        }
       ]
      }
@@ -6427,31 +7626,61 @@
      "text": "**Spend 3 Hope** when you succeed on an attack with a weapon to use that same roll against two additional adversaries within range of the attack.",
      "type": "hope",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Hold Them Off",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         }
+        ],
         "texts": {
          "button": "Hold Them Off",
          "chatButton": "Hold Them Off",
          "roll": "Hold Them Off"
-        },
-        "cost": {
-         "hope": 3
         }
-       }
-      ],
-      "rollOptions": [
+       },
        {
-        "id": "use",
+        "id": "option-use",
         "label": "Hold Them Off",
-        "roll": "damage",
-        "description": "After a successful weapon attack; they must be in range of the attack.",
-        "cost": {
-         "hope": 3
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         }
+        ],
+        "description": "After a successful weapon attack; they must be in range of the attack.",
         "texts": {
          "option": "Reuse the attack roll on two more adversaries"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "use"
         }
        }
       ]
@@ -6462,63 +7691,155 @@
      "text": "**Spend a Hope** and make an attack against a target. On a success, deal your attack’s normal damage and temporarily make the attack’s target your *Focus*. Until this feature ends or you make a different creature your *Focus*, you gain the following benefits against your *Focus*:\n\n- You know precisely what direction they are in.\n\n- When you deal damage to them, they must mark a Stress.\n\n- When you fail an attack against them, you can end your Ranger’s Focus feature to reroll your Duality Dice.",
      "type": "class",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "rangers-focus",
+        "id": "action-activate",
         "label": "Ranger’s Focus",
-        "roll": "attack",
-        "cost": {
-         "hope": 1
-        },
-        "description": "On a successful attack.",
-        "effect": {
-         "name": "Ranger’s Focus",
-         "kind": "buff",
-         "until": "scene",
-         "text": "Your attacks against your Focus can be rerolled once by ending this feature."
-        },
-        "texts": {
-         "option": "Make the target your Focus"
-        }
-       }
-      ],
-      "rollTriggers": [
-       {
-        "id": "reroll",
-        "label": "Ranger’s Focus: reroll (ends the feature)",
-        "texts": {
-         "chatButton": "Ranger’s Focus: reroll (ends the feature)"
-        },
-        "on": "attack",
-        "when": "failure",
-        "description": "Reroll a failed attack against your Focus.",
-        "reroll": "duality",
-        "requiresEffect": "Ranger’s Focus",
-        "endEffect": "Ranger’s Focus"
-       }
-      ],
-      "actions": [
-       {
-        "id": "activate",
-        "label": "Ranger’s Focus",
-        "texts": {
-         "button": "Ranger’s Focus",
-         "chatButton": "Ranger’s Focus",
-         "roll": "Ranger’s Focus"
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
         },
         "steps": [
          {
-          "op": "effect",
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
           "effect": {
+           "key": "Ranger’s Focus",
            "name": "Ranger’s Focus",
            "kind": "buff",
-           "until": "scene",
+           "duration": "scene",
+           "stacking": "replaceKey",
            "text": "Your attacks against your Focus can be rerolled once by ending this feature."
           }
          }
         ],
-        "cost": {
-         "hope": 1
+        "texts": {
+         "button": "Ranger’s Focus",
+         "chatButton": "Ranger’s Focus",
+         "roll": "Ranger’s Focus"
+        }
+       },
+       {
+        "id": "option-rangers-focus",
+        "label": "Ranger’s Focus",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "attack",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Ranger’s Focus",
+           "name": "Ranger’s Focus",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "Your attacks against your Focus can be rerolled once by ending this feature."
+          }
+         }
+        ],
+        "description": "On a successful attack.",
+        "texts": {
+         "option": "Make the target your Focus",
+         "optionNote": "then stays active for the scene"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "rangers-focus"
+        },
+        "condition": {
+         "expr": "(!hasEffect(\"Ranger’s Focus\"))"
+        }
+       },
+       {
+        "id": "option-rangers-focus-active",
+        "label": "Ranger’s Focus",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "attack",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any",
+         "defaultOn": true
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         }
+        ],
+        "description": "On a successful attack.",
+        "texts": {
+         "option": "Make the target your Focus",
+         "optionNote": "active - no cost"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "rangers-focus"
+        },
+        "condition": {
+         "expr": "(hasEffect(\"Ranger’s Focus\"))"
+        }
+       },
+       {
+        "id": "trigger-reroll",
+        "label": "Ranger’s Focus: reroll (ends the feature)",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "attack",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "event.roll.hasDuality"
+          },
+          "unavailable": "This feature requires a Duality roll."
+         },
+         {
+          "type": "removeEffect",
+          "key": "Ranger’s Focus"
+         },
+         {
+          "type": "dualityDice",
+          "operation": "repeat",
+          "die": "duality"
+         }
+        ],
+        "description": "Reroll a failed attack against your Focus.",
+        "texts": {
+         "chatButton": "Ranger’s Focus: reroll (ends the feature)"
+        },
+        "condition": {
+         "expr": "(hasEffect(\"Ranger’s Focus\")) && (event.roll.kind != \"damage\")"
         }
        }
       ]
@@ -6833,24 +8154,36 @@
      "text": "**Spend 3 Hope** to clear 2 Stress.",
      "type": "hope",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Clear 2 Stress",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         },
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 2
+         }
+        ],
         "texts": {
          "button": "Clear 2 Stress",
          "chatButton": "Clear 2 Stress",
          "roll": "Clear 2 Stress"
-        },
-        "steps": [
-         {
-          "op": "clear",
-          "resource": "stress",
-          "amount": 2
-         }
-        ],
-        "cost": {
-         "hope": 3
         }
        }
       ]
@@ -6861,71 +8194,114 @@
      "text": "On a successful weapon attack, you can **mark a Stress** to make the target *Marked for Death*. When you deal damage to a target you’ve *Marked for Death*, add a number of **d4s** equal to your tier to the damage roll.\nYou can have only one adversary *Marked for Death* at a time. This condition lasts until you take a rest, the current adversary *Marked for Death* is defeated, or the GM spends a number of Fear equal to your tier to clear it.",
      "type": "class",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Marked For Death",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Marked for Death",
+           "name": "Marked for Death",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "One adversary is marked. Select the damage bonus only against that adversary. Remove this effect when the adversary is defeated or the GM spends Fear equal to your tier to clear the mark."
+          }
+         }
+        ],
         "texts": {
          "button": "Marked For Death",
          "chatButton": "Marked For Death",
          "roll": "Marked For Death"
-        },
-        "cost": {
-         "stress": 1
-        },
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Marked for Death",
-           "kind": "buff",
-           "until": "rest",
-           "text": "One adversary is marked. Select the damage bonus only against that adversary. Remove this effect when the adversary is defeated or the GM spends Fear equal to your tier to clear the mark."
-          }
-         }
-        ]
-       }
-      ],
-      "rollTriggers": [
+        }
+       },
        {
-        "id": "use",
-        "label": "Marked For Death",
-        "texts": {
-         "chatButton": "Marked For Death"
-        },
-        "on": "attack",
-        "weaponAttack": true,
-        "cost": {
-         "stress": 1
-        },
-        "description": "Use after a successful weapon attack to mark that target.",
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Marked for Death",
-           "kind": "buff",
-           "until": "rest",
-           "text": "One adversary is marked. Select the damage bonus only against that adversary. Remove this effect when the adversary is defeated or the GM spends Fear equal to your tier to clear the mark."
-          }
-         }
-        ]
-       }
-      ],
-      "rollOptions": [
-       {
-        "id": "marked-for-death",
+        "id": "option-marked-for-death",
         "label": "Marked for Death",
-        "roll": "damage",
-        "requiresEffect": "Marked for Death",
-        "dice": "@tierd4",
-        "diceByFeature": {
-         "Ambush": "@tierd6",
-         "Backstab": "@tierd8"
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": {
+            "expr": "max(0, actor.tier)"
+           },
+           "sides": {
+            "expr": "hasFeature(\"Backstab\") ? (8) : (hasFeature(\"Ambush\") ? (6) : (4))"
+           }
+          }
+         }
+        ],
         "description": "Only when damaging the adversary you have marked.",
         "texts": {
          "option": "Add d4s equal to your tier to damage"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "marked-for-death"
+        },
+        "condition": {
+         "expr": "(hasEffect(\"Marked for Death\"))"
+        }
+       },
+       {
+        "id": "trigger-use",
+        "label": "Marked For Death",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "attack",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Marked for Death",
+           "name": "Marked for Death",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "One adversary is marked. Select the damage bonus only against that adversary. Remove this effect when the adversary is defeated or the GM spends Fear equal to your tier to clear the mark."
+          }
+         }
+        ],
+        "description": "Use after a successful weapon attack to mark that target.",
+        "texts": {
+         "chatButton": "Marked For Death"
+        },
+        "condition": {
+         "expr": "(event.roll.weapon && contains(event.roll.tags, \"attack\"))"
         }
        }
       ]
@@ -6936,17 +8312,28 @@
      "text": "**Spend a Hope** to ask the GM for a quick or inconspicuous way into or out of a place you can see. The next roll you make that acts on this information has advantage.",
      "type": "class",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Get In & Get Out",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Get In & Get Out",
          "chatButton": "Get In & Get Out",
          "roll": "Get In & Get Out"
-        },
-        "cost": {
-         "hope": 1
         }
        }
       ]
@@ -6972,17 +8359,28 @@
      "text": "When you or an ally within Far range fails an action roll, you can **spend 3 Hope** to change it into a success with Fear instead.",
      "type": "hope",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Witch’s Charm",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         }
+        ],
         "texts": {
          "button": "Witch’s Charm",
          "chatButton": "Witch’s Charm",
          "roll": "Witch’s Charm"
-        },
-        "cost": {
-         "hope": 3
         }
        }
       ]
@@ -6993,17 +8391,28 @@
      "text": "**Mark a Stress** to temporarily *Hex* a target within Far range. While *Hexed*, the target gains a penalty to their damage rolls and Difficulty equal to your tier. The maximum number of creatures you can *Hex* at one time is equal to your Spellcast trait.",
      "type": "class",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Hex",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Hex",
          "chatButton": "Hex",
          "roll": "Hex"
-        },
-        "cost": {
-         "stress": 1
         }
        }
       ]
@@ -7014,22 +8423,49 @@
      "text": "Once per long rest during a moment of calm, you can commune with an ancestor, a deity, a spirit, or an otherworldly being. Ask them a question, then roll a number of **d6s** equal to your Spellcast trait. Choose one of the results and reference the chart below for the effect.\n\n- **1-3:** You taste a flavor, smell a scent, or feel a sensation relevant to the answer.\n- **4-5:** You hear sounds or see a vision relevant to the answer.\n- **6:** You psychically experience a scene relevant to the answer as if you were there.",
      "type": "class",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Commune",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestChatRoll",
+          "label": "Commune",
+          "count": {
+           "expr": "max(0, actor.base.spellcast)"
+          },
+          "sides": 6,
+          "minimumCount": 1,
+          "unavailable": "Requires a positive Spellcast trait to roll dice"
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Commune",
          "chatButton": "Commune",
          "roll": "Commune"
-        },
-        "sendRoll": {
-         "dice": "@spellcastd6",
-         "label": "Commune"
         }
        }
       ]
@@ -7055,17 +8491,28 @@
      "text": "**Spend 3 Hope** to intimidate a target within Close range, making them temporarily *Vulnerable*.",
      "type": "hope",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Square Up",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         }
+        ],
         "texts": {
          "button": "Square Up",
          "chatButton": "Square Up",
          "roll": "Square Up"
-        },
-        "cost": {
-         "hope": 3
         }
        }
       ]
@@ -7076,15 +8523,44 @@
      "text": "Your barehanded attacks are as strong as any blade. You have a primary weapon called Brawler’s Strike equipped while you have no other Active Weapons. It uses a trait of your choice, has Melee range, and deals **d8+d6** physical damage using your Proficiency (both the d8 and d6 scale off your Proficiency). While this weapon is active, you gain a +1 bonus to your Evasion.",
      "type": "class",
      "automation": {
-      "unarmedWeapon": {
-       "name": "Brawler's Strike",
-       "slot": "Primary",
-       "damageType": "phys",
-       "range": "Melee",
-       "damage": "d8+d6",
-       "hands": 2,
-       "tier": 1
-      }
+      "rules": [
+       {
+        "id": "unarmed-weapon",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "state",
+          "id": "unarmedTrait",
+          "valueType": "string",
+          "initial": {
+           "expr": "(actor.stats.traits.Agility >= actor.stats.traits.Strength && actor.stats.traits.Agility >= actor.stats.traits.Finesse && actor.stats.traits.Agility >= actor.stats.traits.Instinct && actor.stats.traits.Agility >= actor.stats.traits.Presence && actor.stats.traits.Agility >= actor.stats.traits.Knowledge) ? \"Agility\" : ((actor.stats.traits.Strength > actor.stats.traits.Agility && actor.stats.traits.Strength >= actor.stats.traits.Finesse && actor.stats.traits.Strength >= actor.stats.traits.Instinct && actor.stats.traits.Strength >= actor.stats.traits.Presence && actor.stats.traits.Strength >= actor.stats.traits.Knowledge) ? \"Strength\" : ((actor.stats.traits.Finesse > actor.stats.traits.Agility && actor.stats.traits.Finesse > actor.stats.traits.Strength && actor.stats.traits.Finesse >= actor.stats.traits.Instinct && actor.stats.traits.Finesse >= actor.stats.traits.Presence && actor.stats.traits.Finesse >= actor.stats.traits.Knowledge) ? \"Finesse\" : ((actor.stats.traits.Instinct > actor.stats.traits.Agility && actor.stats.traits.Instinct > actor.stats.traits.Strength && actor.stats.traits.Instinct > actor.stats.traits.Finesse && actor.stats.traits.Instinct >= actor.stats.traits.Presence && actor.stats.traits.Instinct >= actor.stats.traits.Knowledge) ? \"Instinct\" : ((actor.stats.traits.Presence > actor.stats.traits.Agility && actor.stats.traits.Presence > actor.stats.traits.Strength && actor.stats.traits.Presence > actor.stats.traits.Finesse && actor.stats.traits.Presence > actor.stats.traits.Instinct && actor.stats.traits.Presence >= actor.stats.traits.Knowledge) ? \"Presence\" : (\"Knowledge\")))))"
+          }
+         },
+         {
+          "type": "generatedWeapon",
+          "name": "Brawler's Strike",
+          "slot": "Primary",
+          "range": "Melee",
+          "damage": "d8+d6",
+          "damageType": "phys",
+          "hands": 2,
+          "tier": 1,
+          "trait": {
+           "state": "unarmedTrait"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "evasion",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       }
+      ]
      }
     },
     {
@@ -7092,35 +8568,100 @@
      "text": "After rolling damage on a successful attack with a Melee weapon, you can **mark a Stress** to start a combo strike. When you do, roll your Combo Die and note the result, then continue rolling your Combo Die until the result of your latest roll is lower than the roll that preceded it. You deal extra damage equal to the total of all rolled Combo Die results on this attack. The results can’t be modified by any means.\nYour Combo Die starts as a **d4**. Once per tier, you can increase your Combo Die by one step as a level advancement option.",
      "type": "class",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "stress",
-        "label": "Combo Strike",
-        "roll": "damage",
-        "weaponRange": "Melee",
-        "combo": true,
-        "cost": {
-         "stress": 1
+        "id": "pool-bindings",
+        "trigger": {
+         "type": "passive"
         },
+        "steps": [
+         {
+          "type": "bindPool",
+          "id": "focus",
+          "pool": "focus",
+          "access": "write"
+         }
+        ]
+       },
+       {
+        "id": "option-stress",
+        "label": "Combo Strike",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "outgoingDamage",
+          "combo": true
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "After a successful Melee weapon attack.",
         "texts": {
          "option": "Start a combo strike after damage"
         },
-        "description": "After a successful Melee weapon attack."
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "stress"
+        },
+        "condition": {
+         "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+        }
        },
        {
-        "id": "focus",
+        "id": "option-focus",
         "label": "Flow State: Combo Strike",
-        "roll": "damage",
-        "weaponRange": "Melee",
-        "combo": true,
-        "requiresFeature": "Flow State",
-        "cost": {
-         "focus": 1
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "outgoingDamage",
+          "combo": true
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "focus"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "After a successful Melee weapon attack.",
         "texts": {
          "option": "Start a combo strike by spending Focus"
         },
-        "description": "After a successful Melee weapon attack."
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "focus"
+        },
+        "condition": {
+         "expr": "(hasFeature(\"Flow State\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+        }
        }
       ]
      }
@@ -8849,34 +10390,56 @@
      "text": "**Spend 3 Hope** to gain a +2 bonus to your Evasion until the next time an attack succeeds against you. Otherwise, this bonus lasts until your next rest.",
      "type": "hope",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Rogue’s Dodge",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Rogue’s Dodge",
+           "name": "Rogue’s Dodge",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "Rogue’s Dodge",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "evasion",
+                "value": 2
+               }
+              ]
+             }
+            ]
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Rogue’s Dodge",
          "chatButton": "Rogue’s Dodge",
          "roll": "Rogue’s Dodge"
-        },
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Rogue’s Dodge",
-           "kind": "buff",
-           "until": "rest",
-           "text": "Rogue’s Dodge",
-           "modifiers": [
-            {
-             "stat": "evasion",
-             "value": 2
-            }
-           ]
-          }
-         }
-        ],
-        "cost": {
-         "hope": 3
         }
        }
       ]
@@ -8892,20 +10455,36 @@
      "text": "When you succeed on an attack while *Cloaked* or while an ally is within Melee range of your target, add a number of **d6s** equal to your tier to your damage roll.",
      "type": "class",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "sneak",
+        "id": "option-sneak",
         "label": "Sneak Attack",
-        "roll": "damage",
-        "dice": "1d6",
-        "description": "Successful attack while Cloaked or while an ally is within Melee range of the target.",
-        "diceByLevel": {
-         "2": "2d6",
-         "5": "3d6",
-         "8": "4d6"
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": {
+            "expr": "actor.level >= 8 ? (4) : (actor.level >= 5 ? (3) : (actor.level >= 2 ? (2) : (1)))"
+           },
+           "sides": 6
+          }
+         }
+        ],
+        "description": "Successful attack while Cloaked or while an ally is within Melee range of the target.",
         "texts": {
          "option": "Add d6s equal to your tier to damage"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "sneak"
         }
        }
       ]
@@ -9179,17 +10758,28 @@
      "text": "**Spend 3 Hope** to force an adversary within Far range to reroll an attack or damage roll.",
      "type": "hope",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Not This Time",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         }
+        ],
         "texts": {
          "button": "Not This Time",
          "chatButton": "Not This Time",
          "roll": "Not This Time"
-        },
-        "cost": {
-         "hope": 3
         }
        }
       ]
@@ -9205,50 +10795,80 @@
      "text": "Choose a number between 1 and 12. When you roll that number on a Duality Die, gain a Hope or clear a Stress. You can change this number when you take a long rest.",
      "type": "class",
      "automation": {
-      "resources": [
+      "rules": [
        {
-        "id": "strange-pattern",
-        "label": "Strange Patterns number",
-        "initial": 0,
-        "max": 12
-       }
-      ],
-      "rollTriggers": [
-       {
-        "id": "hope",
-        "label": "Strange Patterns: gain a Hope",
-        "texts": {
-         "chatButton": "Strange Patterns: gain a Hope"
+        "id": "resources",
+        "trigger": {
+         "type": "passive"
         },
-        "on": "duality",
-        "when": "dieMatches",
-        "description": "A Duality Die matches your chosen number.",
-        "matchResource": "strange-pattern",
         "steps": [
          {
-          "op": "gain",
-          "resource": "hope",
-          "amount": 1
+          "type": "resource",
+          "id": "strange-pattern",
+          "label": "Strange Patterns number",
+          "initial": 0,
+          "pool": "strange-pattern",
+          "max": 12
          }
         ]
        },
        {
-        "id": "stress",
+        "id": "trigger-hope",
+        "label": "Strange Patterns: gain a Hope",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "duality",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "A Duality Die matches your chosen number.",
+        "texts": {
+         "chatButton": "Strange Patterns: gain a Hope"
+        },
+        "condition": {
+         "expr": "(event.roll.kind != \"damage\") && (resources[\"strange-pattern\"] > 0 && (event.roll.hope == resources[\"strange-pattern\"] || event.roll.fear == resources[\"strange-pattern\"]))"
+        }
+       },
+       {
+        "id": "trigger-stress",
         "label": "Strange Patterns: clear a Stress",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "duality",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "A Duality Die matches your chosen number.",
         "texts": {
          "chatButton": "Strange Patterns: clear a Stress"
         },
-        "on": "duality",
-        "when": "dieMatches",
-        "description": "A Duality Die matches your chosen number.",
-        "matchResource": "strange-pattern",
-        "steps": [
-         {
-          "op": "clear",
-          "resource": "stress",
-          "amount": 1
-         }
-        ]
+        "condition": {
+         "expr": "(event.roll.kind != \"damage\") && (resources[\"strange-pattern\"] > 0 && (event.roll.hope == resources[\"strange-pattern\"] || event.roll.fear == resources[\"strange-pattern\"]))"
+        }
        }
       ]
      }

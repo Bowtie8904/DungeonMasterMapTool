@@ -25,7 +25,7 @@ import { chooseChannelCard, chooseFeatureEffects } from './sorcerer-view';
 import { chooseWarlockAmount } from './warlock-view';
 import type { RollContribution, RollMessage, RollSource } from '../protocol';
 import { rollSourceFor } from './roll-source';
-import { sourceInstances } from './automation-state';
+import { assignInstanceIds, hasUnassignedV2Row, sourceInstances } from './automation-state';
 import { dmEffectModifierTags, dmEffectUses } from './dm-effects';
 import { characterFeatureGroups } from './feature-groups';
 import { isManualOverride, removeManualOverride, setManualStat } from './engine';
@@ -1488,6 +1488,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (bonded) opts.onLog?.(bonded);
     syncPairedEquipment(c, previousEquipment);
     previousEquipment = structuredClone({ inventory: c.inventory, activeWeapons: c.activeWeapons, carriedWeapons: c.carriedWeapons });
+    // A row just added from the compendium (since R3 often a v2 source) folds into derived values only with an instance ID;
+    // the autosave's state sync would give it one only after this render.
+    if (hasUnassignedV2Row(c)) assignInstanceIds(c);
     syncDerived(c);
     const ready = isReady();
     if (opts.visible?.() === false) {
