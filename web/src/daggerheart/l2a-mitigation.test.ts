@@ -303,6 +303,18 @@ describe('L2a mitigation: stored rolls and effect-coupled options resolve like t
     expect(applyDamage(c, r, 'physical', roll)).toContain(`Rolled ${faces.join(', ')}, total ${faces[0] + faces[1]}.`);
   });
 
+  it('keeps a DM-managed or permanent effect an ended effect names (the host refuses a player save that removes either)', () => {
+    const v2 = convert({ mitigation: [{ id: 'backup', label: 'Backup', negate: true, passive: true, endEffect: 'Contacts' }] });
+    const c = sheet('Backup', v2, random(21), 'feature', []);
+    c.effects.push({ id: 'dm', name: 'Contacts', kind: 'buff', until: 'manual', modifiers: [], dmManaged: true } as never,
+      { id: 'kept', name: 'Contacts', kind: 'buff', until: 'permanent', modifiers: [] } as never,
+      { id: 'own', name: 'Contacts', kind: 'buff', until: 'manual', modifiers: [] } as never);
+    const [option] = availableMitigations(c);
+    const r = computeDamage(c, [option], { damage: 5, type: 'physical', armor: false, selected: new Set() }, () => 1);
+    expect(applyDamage(c, r, 'physical', () => 1)).toBeTruthy();
+    expect(c.effects.map(e => e.id)).toEqual(['dm', 'kept']);
+  });
+
   it('lists a rule step the damage resolution cannot read as the option\'s problem instead of skipping it', () => {
     const next = random(7);
     const v2 = convert({ mitigation: [{ id: 'a', label: 'A', reduce: 1 }] });

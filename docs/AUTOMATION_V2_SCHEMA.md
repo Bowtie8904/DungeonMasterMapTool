@@ -1939,8 +1939,22 @@ Protection only), so `MitigationRules.legacyOption` ignores the new steps and re
 arithmetic, the dice kept and shown, blockers, costs, applied, stored and ended effects (name, kind, duration, text, source, stored
 value), pools, derived stats and the report.
 
-**Differences from v1.** A removed effect keeps DM-managed effects of that name (as every v2 removal since G3e). A follow-up of
-several dice rolls one die at a time (same distribution). The applied effect is a v2 instance (`key`, `sourceKey`, `params`).
+**Differences from v1.** An ended effect (`endEffect` → `removeEffect`) keeps DM-managed and permanent effects of that name,
+where v1 removed every effect of the name. This is required, not only consistent with G3e: the damage is saved as a player sheet
+save, which the host refuses when it removes a DM-managed effect (`DmEffectProtection`, K6: "Only the DM can remove this effect."),
+so v1's removal made the whole damage save fail; a permanent effect is removed only in sheet edit mode (I5).
+`l2a-mitigation.test.ts` pins it. A follow-up of several dice rolls one die at a time (same distribution). The applied effect is a
+v2 instance (`key`, `sourceKey`, `params`). Ordering: the consequences run as one block where v1 applied the option's `effect`, in
+step order, which the converter emits in v1's field order (effect, stored damage, ended effect, follow-up); v1's per-option use
+count and item consumption, which fall between them in v1, add no report line, so the report and sheet are the same. The L2b
+fields v1 applies before `effect` (Hope, Stress, tokens…) will precede it as steps of the same block.
+
+**Host claims of converted roll triggers.** The Werewolf now ships as v2: Wolf Form's "mark Stress" trigger is the after-roll rule
+`trigger-hope-stress`, claimed through the G1/G2b batch (`OnlineSessionServerTest.liveV2WolfFormClaimsItsStressTriggerOncePerRoll`:
+Stress paid once, a duplicate refused). Its condition (Wolf Form held, Hope or critical) is checked where the chat button is
+offered (`transformations.test.ts`, against v1's `availableRollTriggers`); by the user's decision the host does not re-check v2
+after-roll conditions, so a claim without Wolf Form or on Fear is not refused by the host as v1's host did. The v1 host test stays
+pinned to the v1 catalogs (`V1_ENGINE_TESTS`).
 
 ### Persisted automation state
 
