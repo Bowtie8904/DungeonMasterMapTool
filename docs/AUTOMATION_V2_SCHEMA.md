@@ -252,7 +252,7 @@ Posted-roll operations are the after-roll operations that `isPostedRollChange` (
 | `dualityDice {operation: "swap"}` | Swaps different Hope and Fear dice; the total is unchanged and the outcome follows the dice. |
 | `dualityDice {operation: "bonus", die, value}` | Adds a whole `value` from 1 to 100 to that die, the total and the expression, with a note; the outcome follows the dice. |
 | `dualityDice {operation: "reroll", die}` | Rerolls the Hope die, the Fear die or both (`duality`); the total and outcome follow. |
-| `editDice` of `event.roll` | Rerolls, doubles or sets (`values`) the selected dice; `remove` is not available for a posted roll. |
+| `editDice` of `event.roll` | Rerolls, doubles (exactly one die, as v1) or sets (`values`) the selected dice; `remove` is not available for a posted roll. Combo Strike dice (`pool: "combo"`) and subtracted dice such as a disadvantage die (`pool: "subtracted"`) cannot be selected, as v1 offers neither. |
 
 `dualityDice {operation: "repeat", die: "duality" | "hope", withAdvantage?, withDisadvantage?}` is not a change of the
 posted roll: once the run is committed, the roll owner posts the roll again as a new roll tagged `reroll`, or a new
@@ -265,16 +265,21 @@ disadvantage die that of the sheet's effects (v2: automatic, unconditional befor
 The runtime never learns the new faces of a posted-roll change. An `editDice` of the event roll emits
 `{type: "editDice", source, from: "event-roll", operation, dice, values?}` with the indexes of the selected
 `event.roll.dice` entries and fails when it binds `as` (code `unsupported`); it still cannot select the Hope or Fear
-die, which only `dualityDice` changes. An after-roll `swap`, `bonus` or `reroll` fails the run on a roll without
+die, which only `dualityDice` changes, nor a `combo` or `subtracted` die, and `double` must select exactly one die. The
+validator rejects `rollModifier`, `rollOutcome` and posted-roll `dualityDice` steps inside a template called from an
+after-roll rule (code `context`), because the host authorizes only a rule's own steps. An after-roll `swap`, `bonus` or `reroll` fails the run on a roll without
 Duality dice, and an after-roll `bonus` must evaluate to a whole number from 1 to 100.
 
-**Kept and dropped dice.** `RollDetail` does not transmit kept or dropped status, and the host does not store it
-either. Both sides derive it from each breakdown entry's expression (its keep-highest or keep-lowest term) and the
-current faces: the browser's `event.roll.dice[].kept` when it reconstructs the roll, and the host when it recomputes an
-edited entry's total (`DiceRoller.totalFor`, as v1's damage dice edits do). So:
+**Kept and dropped dice.** `RollDetail` does not declare kept or dropped status. Both sides derive it from each
+breakdown entry's expression (its keep-highest or keep-lowest term) and the current faces: the browser's
+`event.roll.dice[].kept` when it reconstructs the roll, and the host when it recomputes an edited entry's total
+(`DiceRoller.totalFor`, as v1's damage dice edits do). The one stored exception is Help Ally's pool of single advantage
+dice: the host keeps only the highest (`HelpAllyRules.refreshPool`), stores the other entries' indexes in an extra
+`dropped` field and zeroes their totals. The browser reads that `dropped` field as not kept, and the host runs
+`refreshPool` again after every dice edit, as v1 does after its luck charm reroll. So:
 
-- predicates and conditions see every face, kept and dropped (`event.roll.dice`, and `event.roll.faces`, every face in
-  order, which v1's `containsDie` reads like the message's `rolls`);
+- predicates and conditions see every face, kept and dropped (`event.roll.dice`, and `event.roll.faces`, every face of
+  the message's `rolls` in order, including faces no expression term accounts for, which v1's `containsDie` reads);
 - a dropped die can be selected and edited; the total changes only if it is kept after the edit;
 - an edit can change which dice of an entry are kept (rerolling the kept die of `2d20kh1` low can make the other one
   kept), because keep status is recomputed from the new faces, never carried over;
@@ -286,14 +291,19 @@ edited entry's total (`DiceRoller.totalFor`, as v1's damage dice edits do). So:
 which `buildBatch` uses to turn `editDice` indexes into face positions (the `roll` it sends has no `dice`). The host:
 
 - finds the roll among this session's rolls and requires it to be the acting character's own visible roll (`self`
-  audience; ally and any audiences belong to G2b), and its current `rolls` and `total` to equal the request's (else 409:
-  the roll changed in chat);
+  audience; ally and any audiences belong to G2b), and checks once, before applying anything, that its current `rolls` and
+  `total` equal the request's (else 409: the roll changed in chat). The batch's operations then apply in order, so all
+  posted-roll changes of one interaction (one rule run, a `forEach`, or the automatic triggers of one roll) must be one
+  batch: a second batch against the same reference is stale;
 - reads the workflow source's automation through `SourceAutomation` with the action-scope copy rule (the catalog copy
   when the catalog indexes the source, else the stored copy; effects and spells by their stored or catalog copy),
-  validates it as v2, and requires the batch's `rule` to be an after-roll, `self`-audience rule whose steps (top level,
-  branches, `forEach` and table outcomes; not template bodies) contain a step of the operation's kind: the same
-  `dualityDice` operation and die, the same `rollOutcome`, an `editDice` with the same operation, or a `rollModifier`;
-  every posted-roll operation must come from the workflow source;
+  validates it as v2, and requires the batch's `rule` to be an after-roll, `self`-audience rule whose trigger `on` selects
+  the posted roll (from its tags, as `rollMatches` does) and whose steps (top level, branches, `forEach` and table outcomes)
+  contain a step of the operation's kind: the same `dualityDice` operation and die, the same `rollOutcome`, an `editDice`
+  with the same operation, or a `rollModifier`. Literal numbers of that step (a `rollModifier` value, dice count, sides
+  and bonus, a `bonus` value, a `set` value) must equal the operation's; expression-valued ones are bounded by the schema
+  limits (dice count by the host's dice limit, sides 2-1000, values and bonuses within 1000, a Duality bonus 1-100). Every
+  posted-roll operation must come from the workflow source;
 - applies the operations in order to a copy, adds their report lines to the action message, and persists the edited
   roll in the same store transaction as the sheets (with the Fear update when there is one). A rejected batch changes
   neither the roll nor any sheet.
@@ -303,7 +313,8 @@ existing message changes, so `OnlineProtocol.VERSION` and `RemoteCompatibility.V
 operations are not listed in the message's `automationRolls`. Per-roll claims (v1's `featureUses`, including the
 once-per-effect claim of a `dualityDieBonus` beside `endEffect`) are not recorded for v2 runs yet: the client claims a
 rule once per roll, and the host-side claims belong to G2b. `damageRules`, `rollDifficulty` and `adjustDamage` after a
-roll stay blocked by `postedRollChange`; the validator already rejects all three there.
+roll stay blocked by `postedRollChange`; the validator already rejects all three there. `RollData.faces` (optional, every
+face of the message) is accepted in roll data sent to the host as well.
 
 ### Persisted automation state
 
@@ -978,8 +989,8 @@ convert. D2 additionally converts action `table`, `selectAmount`, `confirm`, `co
   (G2c) reject. `containsDie` becomes the condition `contains(event.roll.faces, N)` and `weaponDamage` the condition
   `event.roll.kind == "damage" && event.roll.weapon && !contains(event.roll.tags, "spelldamage")`; v1 reads the message's weapon
   name, v2 the reconstructed weapon, so a weapon unequipped before the click no longer matches. `rerollAnyDie` and
-  `damageDiceBelow` only parameterize `damageDice` (I4) and `halfProficiencyDamage` needs a weapon damage request from an
-  after-roll rule; all three still reject.
+  `damageDiceBelow` only parameterize `damageDice` and convert with it (I4), and `halfProficiencyDamage` needs the weapon form
+  of `requestDamage` from an after-roll rule (G2c); all three still reject.
 - `hopeDice` on a roll option or trigger is a documented no-op (only the sheet action button reads it); `resourceRoll` on a roll option disables the row while the resource is empty (see above), and on a trigger rejects (the host runs it).
 - `damage` on a sheet action becomes a `requestDamage` step placed before the action's spends and uses (v1 opens the damage dialog first and charges the
   action once the roll was sent, so a cancelled dialog pays nothing). Literal dice convert, and so does a source resource before the die (`@name`, read when the dialog opens, at least 0). `type` becomes `damageType`,

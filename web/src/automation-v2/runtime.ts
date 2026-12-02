@@ -853,6 +853,9 @@ class Execution {
       if (!this.boolean(scoped, step.where, `${path}/where`)) return;
       if (die.pool === 'hope' || die.pool === 'fear')
         this.fail(frame, `${path}/where`, 'dice', `Die ${i} is the ${die.pool === 'hope' ? 'Hope' : 'Fear'} die; edit Duality dice with dualityDice`);
+      // The host edits only the dice v1 lets a player pick: no Combo Strike dice and no subtracted (disadvantage) dice.
+      if (die.pool === 'combo') this.fail(frame, `${path}/where`, 'dice', 'Combo Dice cannot be modified.');
+      if (die.pool === 'subtracted') this.fail(frame, `${path}/where`, 'dice', `Die ${i} is subtracted from the roll and cannot be edited`);
       dice.push(i);
       if (step.operation === 'set') {
         if (step.value === undefined) this.fail(frame, `${path}/value`, 'value', 'Setting a die requires a value');
@@ -860,6 +863,9 @@ class Execution {
       }
     });
     if (!dice.length) this.fail(frame, `${path}/where`, 'dice', 'No die of the posted roll matches this edit');
+    // v1 doubles exactly one damage die; the host does the same.
+    if (step.operation === 'double' && dice.length !== 1)
+      this.fail(frame, `${path}/where`, 'dice', `Doubling edits exactly one die of the posted roll; this edit selects ${dice.length}`);
     this.emit({ type: 'editDice', source: frame.source.key, from: roll.id, operation: step.operation, dice,
       ...step.operation === 'set' && { values } });
     return undefined;

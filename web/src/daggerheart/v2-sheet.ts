@@ -621,7 +621,7 @@ export interface SentSheetRoll {
   input: SheetRollInput;
 }
 
-const DIE_TERMS = /(\d*)d(\d+)/gi;
+const DIE_TERMS = /([+-]?)(\d*)d(\d+)/gi;
 const DUALITY_POOLS = new Map([['Hope die', 'hope'], ['Fear die', 'fear']]);
 
 /**
@@ -639,14 +639,19 @@ function postedDice(m: RollMessage, kind: string): { dice: RollDie[]; index: num
   let offset = 0;
   for (const detail of details) {
     const kept = keptRolls(detail.expression, detail.rolls);
-    const pool = (m.kind === 'duality' ? DUALITY_POOLS.get(detail.label) : undefined) ?? (kind === 'damage' ? 'damage' : 'dice');
+    // Help Ally stores which of its pooled advantage dice it dropped (HelpAllyRules.refreshPool).
+    const dropped = (detail as { dropped?: unknown }).dropped;
+    const pool = (m.kind === 'duality' ? DUALITY_POOLS.get(detail.label) : undefined)
+      ?? (detail.label.startsWith('Combo Strike') ? 'combo' : kind === 'damage' ? 'damage' : 'dice');
     let claimed = 0;
     for (const term of detail.expression.matchAll(DIE_TERMS)) {
-      const sides = Number(term[2]);
-      const count = Math.min(Number(term[1] || 1), detail.rolls.length - claimed);
+      const sides = Number(term[3]);
+      const count = Math.min(Number(term[2] || 1), detail.rolls.length - claimed);
       for (let n = 0; n < count; n++) {
         const i = claimed++;
-        out.push({ face: detail.rolls[i], sides, kept: kept[i], source: detail.label, pool });
+        out.push({ face: detail.rolls[i], sides, kept: kept[i] && !(Array.isArray(dropped) && dropped.includes(i)), source: detail.label,
+          // A subtracted die (a disadvantage die) is not a die the host edits.
+          pool: term[1] === '-' ? 'subtracted' : pool });
         index.push(offset + i);
       }
     }
@@ -677,7 +682,7 @@ export function postedRoll(c: CharacterSheet, m: RollMessage, sent?: SentSheetRo
     source: pool === 'hope' ? 'Hope die' : 'Fear die', pool })) : dice;
   const ref: PostedRollRef = { id: m.id, ts: m.ts, rolls: values, total: m.total, dice: duality && !dice.length ? [0, 1] : index };
   try {
-    return { key: `${m.id}:${m.ts}`, meta: event.meta, ref, message: m, roll: rollEventData(event.roll, { total: m.total, dice: fallback,
+    return { key: `${m.id}:${m.ts}`, meta: event.meta, ref, message: m, roll: rollEventData(event.roll, { total: m.total, dice: fallback, faces: values,
       ...duality && { duality, ...m.difficulty !== undefined && { difficulty: m.difficulty }, ...m.outcome && { outcome: m.outcome } } }) };
   } catch {
     return undefined;

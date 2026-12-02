@@ -89,6 +89,7 @@ final class AutomationBatch {
         if (!operations.isArray()) reject(400, "Automation batch operations must be an array.", actorId);
         if (operations.size() > MAX_OPERATIONS)
             reject(413, "Automation batch contains more than " + MAX_OPERATIONS + " operations.", actorId);
+        if (request.has("roll")) checkRollReference(request, posted, actorId);
 
         Set<String> changed = new java.util.LinkedHashSet<>();
         Set<String> stockChanged = new java.util.LinkedHashSet<>();
@@ -541,15 +542,12 @@ final class AutomationBatch {
                                    String ruleId, String label, Map<String, SourceMeta> metadata, List<String> reports, String actorId) {
         if (!request.has("roll") || posted == null)
             reject(400, "Changes to a roll in chat must name that roll.", actorId);
-        ObjectNode reference = object(request.path("roll"), "roll");
-        closed(reference, Set.of("id", "ts", "rolls", "total"), Set.of("id", "ts", "rolls", "total"));
         ObjectNode roll = posted.roll();
-        if (!reference.path("rolls").equals(roll.path("rolls")) || !reference.path("total").equals(roll.path("total")))
-            reject(409, "The roll changed in chat while this workflow was running. Use the action again on the updated roll.", actorId);
         String key = sourceKey(op, metadata, actorId);
         if (!key.equals(workflowSource)) reject(400, "Only the workflow source can change its roll.", actorId);
-        authorizingStep(op, type, posted, ruleId, actorId);
+        JsonNode step = authorizingStep(op, type, posted, ruleId, actorId);
         int before = roll.path("rolls").size();
+        try {
         switch (type) {
             case "rollModifier" -> {
                 closed(op, Set.of("type", "source", "value", "dice"), Set.of("type", "source"));
@@ -609,15 +607,55 @@ final class AutomationBatch {
                         reject(400, "Give one value for each selected die.", actorId);
                     for (JsonNode value : op.path("values")) values.add(boundedInt(value, "die value", 1, 1000, actorId));
                 } else if (op.has("values")) reject(400, "Only set takes die values.", actorId);
+                if (edit.equals("double") && dice.size() != 1) reject(400, "Double exactly one die of the roll in chat.", actorId);
+                if (edit.equals("set") && step.path("value").isNumber())
+                    for (int value : values)
+                        if (value != step.path("value").asDouble()) reject(403, "This rule cannot make that change to the roll.", actorId);
                 int previous = roll.path("total").asInt();
                 int delta = PostedRollEdits.editDice(roll, dice, edit, values, label, false, "die", posted.maxDice(), posted.random(),
-                        reports, detail -> true);
+                        reports, detail -> !detail.path("label").asText().startsWith("Combo Strike"));
                 roll.put("total", Math.addExact(previous, delta));
+                // Help Ally keeps only the highest of its advantage dice and stores which ones it dropped (as v1 does after an edit).
+                HelpAllyRules.refreshPool(roll);
                 reports.add("Roll total: " + previous + " -> " + roll.path("total").asInt() + ".");
             }
             default -> throw new IllegalStateException(type);
         }
+        } catch (ArithmeticException e) {
+            reject(400, "The changed roll is out of range.", actorId);
+        }
         if (roll.toString().length() > MAX_BATCH_BYTES) reject(400, "The changed roll is too large.", actorId);
+    }
+
+    /**
+     * Checks the roll reference of a batch once, before any of its changes: the roll in chat must still show the faces and total
+     * the run read. All posted-roll changes of one interaction are one batch and apply in order to that roll.
+     */
+    private static void checkRollReference(JsonNode request, PostedRoll posted, String actorId) {
+        if (posted == null) reject(400, "Changes to a roll in chat must name that roll.", actorId);
+        ObjectNode reference = object(request.path("roll"), "roll");
+        closed(reference, Set.of("id", "ts", "rolls", "total"), Set.of("id", "ts", "rolls", "total"));
+        if (!reference.path("rolls").equals(posted.roll().path("rolls")) || !reference.path("total").equals(posted.roll().path("total")))
+            reject(409, "The roll changed in chat while this workflow was running. Use the action again on the updated roll.", actorId);
+    }
+
+    /** Whether a roll trigger's `on` selects the posted roll, as `rollMatches` in runtime.ts does from its tags. */
+    private static boolean rollOn(String on, JsonNode roll) {
+        List<String> tags = List.of(roll.path("source").asText("").split(","));
+        String kind = tags.contains("damage") ? "damage" : tags.contains("reaction") ? "reaction" : tags.contains("action") ? "action" : "plain";
+        return switch (on) {
+            case "any" -> true;
+            case "duality" -> kind.equals("action") || kind.equals("reaction");
+            case "trait" -> tags.stream().anyMatch(tag -> tag.startsWith("trait:"));
+            case "action", "reaction", "damage" -> kind.equals(on);
+            default -> on.startsWith("source:") ? tags.contains(on.substring("source:".length())) || tags.contains(on) : tags.contains(on);
+        };
+    }
+
+    /** A literal number of the step must equal the operation's value; an expression-valued one was bounded by the caller. */
+    private static boolean literal(JsonNode stepValue, JsonNode opValue) {
+        return stepValue.isMissingNode() ? opValue.isMissingNode() : !stepValue.isNumber() || opValue.isNumber()
+                && stepValue.asDouble() == opValue.asDouble();
     }
 
     /** The step of the workflow rule that allows this change of the roll in chat; rejects when there is none. */
@@ -631,6 +669,8 @@ final class AutomationBatch {
             reject(403, "This rule does not react to a roll in chat.", actorId);
         if (!"self".equals(trigger.path("audience").asText("self")))
             reject(403, "Changes to another character's roll are not supported yet.", actorId);
+        if (!rollOn(trigger.path("on").asText(""), posted.roll()))
+            reject(403, "This rule does not react to this kind of roll.", actorId);
         List<JsonNode> steps = new ArrayList<>();
         java.util.ArrayDeque<JsonNode> pending = new java.util.ArrayDeque<>();
         rule.steps().forEach(pending::add);
@@ -644,10 +684,15 @@ final class AutomationBatch {
             if (!type.equals(step.path("type").asText())) continue;
             boolean matches = switch (type) {
                 case "dualityDice" -> step.path("operation").equals(op.path("operation"))
-                        && (!step.has("die") || step.path("die").equals(op.path("die")));
+                        && (!step.has("die") || step.path("die").equals(op.path("die"))) && literal(step.path("value"), op.path("value"));
                 case "rollOutcome" -> step.path("outcome").equals(op.path("outcome"));
                 case "editDice" -> step.path("operation").equals(op.path("operation"));
-                default -> true;
+                case "rollModifier" -> literal(step.path("value"), op.path("value"))
+                        && step.has("dice") == op.has("dice") && (!step.has("dice")
+                            || literal(step.path("dice").path("count"), op.path("dice").path("count"))
+                            && literal(step.path("dice").path("sides"), op.path("dice").path("sides"))
+                            && literal(step.path("dice").path("bonus"), op.path("dice").path("bonus")));
+                default -> false;
             };
             if (matches) return step;
         }
@@ -697,7 +742,7 @@ final class AutomationBatch {
         if (!roll.isObject()) reject(400, "Roll data must be an object.", actorId);
         closed(roll, Set.of("kind", "tags", "weapon", "magic", "weaponName", "weaponRange", "ownWeapon",
                         "damageSource", "spellCard", "spellDomain", "total", "hasDuality", "hope", "fear",
-                        "critical", "outcome", "successKnown", "success", "difficulty", "dice"),
+                        "critical", "outcome", "successKnown", "success", "difficulty", "dice", "faces"),
                 Set.of("kind", "tags", "weapon", "magic", "weaponName", "weaponRange", "ownWeapon",
                         "damageSource", "spellCard", "spellDomain", "total", "hasDuality", "hope", "fear",
                         "critical", "outcome", "successKnown", "success", "difficulty", "dice"));
@@ -716,6 +761,12 @@ final class AutomationBatch {
                 reject(400, "Roll values must be within +/-1000000.", actorId);
         if (!roll.path("dice").isArray() || roll.path("dice").size() > 1000)
             reject(400, "Rolls may contain at most 1000 dice.", actorId);
+        if (roll.has("faces")) {
+            if (!roll.path("faces").isArray() || roll.path("faces").size() > 1000)
+                reject(400, "Rolls may contain at most 1000 faces.", actorId);
+            for (JsonNode face : roll.path("faces"))
+                if (Math.abs(finiteNumber(face, "roll face", actorId)) > 1_000_000) reject(400, "Die faces must be within +/-1000000.", actorId);
+        }
         for (JsonNode die : roll.path("dice")) {
             closed(die, Set.of("face", "sides", "kept", "source", "pool"),
                     Set.of("face", "sides", "kept", "source", "pool"));

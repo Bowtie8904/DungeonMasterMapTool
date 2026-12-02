@@ -568,6 +568,10 @@ final class AutomationValidator {
     private void visitTemplate(List<JsonNode> steps, JsonNode trigger, String path, Boolean inventory) {
         for (JsonNode step : steps) {
             allowed(step, trigger, path, inventory);
+            if (trigger != null && "roll".equals(type(trigger)) && "after".equals(text(trigger, "phase"))
+                    && (List.of("rollOutcome", "rollModifier").contains(type(step))
+                        || "dualityDice".equals(type(step)) && !"repeat".equals(text(step, "operation"))))
+                throw reject(path, "context", type(step) + " changes the roll in chat, which the host applies only from a rule's own steps, not from a template");
             if ("call".equals(type(step))) templateContext(text(step, "template"), trigger, path, inventory);
             nested(step).forEach(children -> visitTemplate(children, trigger, path, inventory));
         }

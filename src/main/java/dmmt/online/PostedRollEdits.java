@@ -18,9 +18,11 @@ import java.util.function.Predicate;
  * these methods, so the two paths change a roll identically. Every method mutates the roll it is given and appends
  * report lines; the caller persists and broadcasts the roll.
  *
- * <p>Kept and dropped dice are not stored on the roll ({@code RollDetail} has no such field). They are always derived from
- * each breakdown entry's expression (its keep-highest term) and the current faces, so an edit can change which dice
- * are kept, exactly as {@link DiceRoller#totalFor} recomputes a term's total.
+ * <p>Kept and dropped dice are derived from each breakdown entry's expression (its keep-highest or keep-lowest term) and
+ * the current faces, so an edit can change which dice are kept, exactly as {@link DiceRoller#totalFor} recomputes a
+ * term's total. The one stored exception is Help Ally's pool of single advantage dice: {@link HelpAllyRules#refreshPool}
+ * keeps only the highest, records {@code dropped} on the other entries and zeroes their totals, and callers run it again
+ * after an edit, as v1 does.
  */
 final class PostedRollEdits {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -209,7 +211,7 @@ final class PostedRollEdits {
         };
         int offset = 0, delta = 0, changed = 0;
         for (JsonNode raw : details) {
-            if (!(raw instanceof ObjectNode detail)) throw new IllegalArgumentException("Invalid roll breakdown.");
+            if (!(raw instanceof ObjectNode detail)) throw new IllegalArgumentException("Invalid damage breakdown.");
             List<Integer> faces = new ArrayList<>();
             for (JsonNode value : detail.path("rolls")) faces.add(value.asInt());
             List<Integer> local = new ArrayList<>();
@@ -221,9 +223,11 @@ final class PostedRollEdits {
                 if ("set".equals(operation)) {
                     List<Integer> next = new ArrayList<>(faces);
                     List<Integer> sides = DiceRoller.sides(before.expression(), maxDice);
+                    if (sides.size() != faces.size()) throw new IllegalArgumentException("The damage dice no longer match their formula.");
                     for (int i : local) {
                         int face = replacements.get(offset + i);
-                        if (sides.get(i) == 0 || face < 1 || face > Math.abs(sides.get(i)))
+                        if (sides.get(i) == 0 || !anyDie && sides.get(i) < 0) throw new IllegalArgumentException("Choose a positive damage die.");
+                        if (face < 1 || face > Math.abs(sides.get(i)))
                             throw new IllegalArgumentException("A set die must show a face of that die.");
                         next.set(i, face * Integer.signum(sides.get(i)));
                     }

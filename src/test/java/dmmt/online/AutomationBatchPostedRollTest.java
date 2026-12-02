@@ -225,6 +225,121 @@ class AutomationBatchPostedRollTest {
     }
 
     @Test
+    void appliesSeveralChangesOfOneBatchInOrderAgainstOneStaleCheck() {
+        ObjectNode v1 = dualityRoll();
+        Random random = new Random(9);
+        PostedRollEdits.rerollDualityDie(v1, "hope", "Trick", MAX_DICE, random, new ArrayList<>());
+        PostedRollEdits.addDice(v1, "1", "Trick", MAX_DICE, random, new ArrayList<>());
+        PostedRollEdits.addDice(v1, "1d4", "Trick", MAX_DICE, random, new ArrayList<>());
+        AutomationBatch.Result v2 = apply(request(dualityRoll(),
+                        "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"reroll\",\"die\":\"hope\"}",
+                        "{\"type\":\"rollModifier\",\"source\":\"f1\",\"value\":1}",
+                        "{\"type\":\"rollModifier\",\"source\":\"f1\",\"dice\":{\"count\":1,\"sides\":4}}"),
+                dualityRoll(), rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"reroll\",\"die\":\"hope\"},"
+                        + "{\"type\":\"rollModifier\",\"value\":1},{\"type\":\"branch\",\"condition\":true,"
+                        + "\"then\":[{\"type\":\"rollModifier\",\"dice\":{\"count\":{\"expr\":\"actor.level\"},\"sides\":4}}]}]")), 9);
+        assertEquals(v1, v2.postedRoll());
+        assertEquals(dualityRoll().path("rolls").size() + 1, v2.postedRoll().path("rolls").size());
+    }
+
+    /** Hope 9, Fear 4, +2, and a Help Ally pool: the kept Advantage d6 (4) and the dropped helper d6 (2), stored by refreshPool. */
+    private static ObjectNode helpAllyRoll() {
+        return json("""
+                {"id":9,"ts":90,"type":"roll","kind":"duality","actorId":"hero","fromId":"p1","expression":"1d12+1d12+2+1d6+1d6",
+                 "rolls":[9,4,4,2],"total":19,"outcome":"hope","source":"action,trait:Agility",
+                 "helpAlly":{"highest":4,"helpers":1,"sourceKeys":["effect:help"],"labels":["Help - Ally"]},
+                 "breakdown":[{"label":"Hope die","expression":"1d12","rolls":[9],"total":9},
+                              {"label":"Fear die","expression":"1d12","rolls":[4],"total":4},
+                              {"label":"Modifier","expression":"2","rolls":[],"total":2},
+                              {"label":"Advantage","expression":"1d6","rolls":[4],"total":4,"dropped":[]},
+                              {"label":"Help - Ally","expression":"1d6","rolls":[2],"total":0,"dropped":[0]}]}""");
+    }
+
+    @Test
+    void editsOfAHelpAllyPoolKeepOnlyTheHighestDieAsV1Does() {
+        String reroll = rule(AFTER, "[{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"reroll\",\"where\":true}]");
+        for (long seed = 0; seed < 12; seed++) {
+            ObjectNode v1 = helpAllyRoll();
+            int delta = PostedRollEdits.editDice(v1, List.of(3), "reroll", List.of(), "Trick", false, "die", MAX_DICE, new Random(seed),
+                    new ArrayList<>(), detail -> true);
+            v1.put("total", 19 + delta);
+            HelpAllyRules.refreshPool(v1);
+            AutomationBatch.Result v2 = apply(request(helpAllyRoll(),
+                    "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"reroll\",\"dice\":[3]}"), helpAllyRoll(), rules(reroll), seed);
+            assertEquals(v1, v2.postedRoll());
+            int helper = faces(v2.postedRoll()).get(3);
+            assertEquals(15 + Math.max(4, helper), v2.postedRoll().path("total").asInt(), "seed " + seed);
+            assertEquals(Math.max(4, helper), v2.postedRoll().path("helpAlly").path("highest").asInt());
+        }
+        // The dropped helper die set from 2 to 5 becomes the kept one: +1, not +3 with both dice counted.
+        String set = rule(AFTER, "[{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"set\",\"where\":true,\"value\":5}]");
+        AutomationBatch.Result raised = apply(request(helpAllyRoll(),
+                "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"set\",\"dice\":[3],\"values\":[5]}"), helpAllyRoll(), rules(set), 1);
+        assertEquals(20, raised.postedRoll().path("total").asInt());
+        assertEquals(0, raised.postedRoll().path("breakdown").get(3).path("total").asInt());
+        assertEquals("[0]", raised.postedRoll().path("breakdown").get(3).path("dropped").toString());
+        assertEquals("[]", raised.postedRoll().path("breakdown").get(4).path("dropped").toString());
+    }
+
+    @Test
+    void requiresTheStepLiteralsAndTheRuleRollKind() {
+        String modifier = rule(AFTER, "[{\"type\":\"rollModifier\",\"dice\":{\"count\":1,\"sides\":6}}]");
+        assertEquals(403, status(() -> apply(request(dualityRoll(), "{\"type\":\"rollModifier\",\"source\":\"f1\",\"dice\":{\"count\":50,\"sides\":6}}"),
+                dualityRoll(), rules(modifier), 1)));
+        assertEquals(403, status(() -> apply(request(dualityRoll(), "{\"type\":\"rollModifier\",\"source\":\"f1\",\"dice\":{\"count\":1,\"sides\":20}}"),
+                dualityRoll(), rules(modifier), 1)));
+        assertEquals(403, status(() -> apply(request(dualityRoll(), "{\"type\":\"rollModifier\",\"source\":\"f1\",\"value\":3,\"dice\":{\"count\":1,\"sides\":6}}"),
+                dualityRoll(), rules(modifier), 1)));
+        assertEquals(403, status(() -> apply(request(dualityRoll(), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"bonus\",\"die\":\"hope\",\"value\":9}"),
+                dualityRoll(), rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"bonus\",\"die\":\"hope\",\"value\":3}]")), 1)));
+        String set = rule("{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"damage\",\"activation\":\"optional\"}",
+                "[{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"set\",\"where\":true,\"value\":2}]");
+        assertEquals(403, status(() -> apply(request(keepRoll(), "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"set\",\"dice\":[0],\"values\":[20]}"),
+                keepRoll(), rules(set), 1)));
+        // An expression-valued count is bounded by the host's dice limit.
+        String counted = rule(AFTER, "[{\"type\":\"rollModifier\",\"dice\":{\"count\":{\"expr\":\"actor.level\"},\"sides\":6}}]");
+        assertEquals(400, status(() -> apply(request(dualityRoll(), "{\"type\":\"rollModifier\",\"source\":\"f1\",\"dice\":{\"count\":" + (MAX_DICE + 1) + ",\"sides\":6}}"),
+                dualityRoll(), rules(counted), 1)));
+        // A damage-only rule cannot change an action roll.
+        String damageSwap = rule("{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"damage\",\"activation\":\"optional\"}",
+                "[{\"type\":\"rollModifier\",\"value\":1}]");
+        assertEquals(403, status(() -> apply(request(dualityRoll(), "{\"type\":\"rollModifier\",\"source\":\"f1\",\"value\":1}"), dualityRoll(), rules(damageSwap), 1)));
+        assertEquals(24, apply(request(keepRoll(), "{\"type\":\"rollModifier\",\"source\":\"f1\",\"value\":1}"), keepRoll(), rules(damageSwap), 1)
+                .postedRoll().path("total").asInt());
+    }
+
+    @Test
+    void editsOnlyTheDiceV1Offers() {
+        String doubled = rule(AFTER, "[{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"double\",\"where\":true}]");
+        assertEquals(400, status(() -> apply(request(keepRoll(), "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"double\",\"dice\":[0,1]}"),
+                keepRoll(), rules(doubled), 1)));
+        ObjectNode combo = json("""
+                {"id":10,"ts":100,"type":"roll","kind":"dice","actorId":"hero","fromId":"p1","expression":"1d8+2d6","rolls":[5,3,1],"total":9,
+                 "source":"damage","breakdown":[{"label":"Damage","expression":"1d8","rolls":[5],"total":5},
+                 {"label":"Combo Strike (d6)","expression":"2d6","rolls":[3,1],"total":4}]}""");
+        String reroll = rule(AFTER, "[{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"reroll\",\"where\":true}]");
+        IllegalArgumentException comboError = assertThrows(IllegalArgumentException.class, () -> apply(request(combo,
+                "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"reroll\",\"dice\":[1]}"), combo, rules(reroll), 1));
+        assertEquals("Combo Dice cannot be modified.", comboError.getMessage());
+        ObjectNode subtracted = json("""
+                {"id":11,"ts":110,"type":"roll","kind":"duality","actorId":"hero","fromId":"p1","expression":"1d12+1d12-1d6","rolls":[9,4,3],"total":10,
+                 "outcome":"hope","source":"action","breakdown":[{"label":"Hope die","expression":"1d12","rolls":[9],"total":9},
+                 {"label":"Fear die","expression":"1d12","rolls":[4],"total":4},{"label":"Disadvantage","expression":"-1d6","rolls":[-3],"total":-3}]}""");
+        subtracted.withArray("rolls").set(2, MAPPER.getNodeFactory().numberNode(-3));
+        assertThrows(IllegalArgumentException.class, () -> apply(request(subtracted,
+                "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"reroll\",\"dice\":[2]}"), subtracted, rules(reroll), 1));
+        // A face the formula does not account for is a clear error, not a crash.
+        ObjectNode short_ = keepRoll();
+        ((ObjectNode) short_.path("breakdown").get(0)).put("expression", "1d20");
+        String set = rule(AFTER, "[{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"set\",\"where\":true,\"value\":2}]");
+        assertThrows(IllegalArgumentException.class, () -> apply(request(short_,
+                "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"set\",\"dice\":[1],\"values\":[2]}"), short_, rules(set), 1));
+        ObjectNode huge = dualityRoll().put("total", Integer.MAX_VALUE);
+        assertEquals(400, status(() -> apply(request(huge, "{\"type\":\"rollModifier\",\"source\":\"f1\",\"value\":1}"), huge,
+                rules(rule(AFTER, "[{\"type\":\"rollModifier\",\"value\":1}]")), 1)));
+    }
+
+    @Test
     void keepsBatchesWithoutARollUnchanged() {
         AutomationBatch.Result result = apply(request(null, "{\"type\":\"report\",\"source\":\"f1\",\"text\":\"Hi\"}"), null, null, 1);
         assertNull(result.postedRoll());

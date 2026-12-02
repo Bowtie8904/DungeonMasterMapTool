@@ -153,6 +153,39 @@ describe('G2a runtime posted-roll operations', () => {
     expect(failure(await run(duality, message()))).toBe('Die 0 is the Hope die; edit Duality dice with dualityDice');
   });
 
+  it('offers only the dice the host edits: no Combo Strike or subtracted dice, and doubles exactly one die', async () => {
+    const failure = async (automation: V2Automation, m: RollMessage) => {
+      const result = await run(automation, m);
+      return result.status === 'failed' ? result.diagnostics[0].message : result.status;
+    };
+    const combo = message({ kind: 'plain', source: 'damage', expression: '1d8+2d6', rolls: [5, 3, 1], total: 9,
+      breakdown: [{ label: 'Damage', expression: '1d8', rolls: [5], total: 5 }, { label: 'Combo Strike (d6)', expression: '2d6', rolls: [3, 1], total: 4 }] });
+    expect(await failure(edit('die.sides == 6'), combo)).toBe('Combo Dice cannot be modified.');
+    expect(await failure(edit('die.pool == "damage"'), combo)).toBe('completed');
+    const subtracted = message({ kind: 'plain', source: 'damage', expression: '1d8-1d6', rolls: [5, -3], total: 2,
+      breakdown: [{ label: 'Damage', expression: '1d8-1d6', rolls: [5, -3], total: 2 }] });
+    expect(eventRoll(emptyCharacter('Hero'), subtracted).roll.dice.map(die => die.pool)).toEqual(['damage', 'subtracted']);
+    expect(await failure(edit('true'), subtracted)).toBe('Die 1 is subtracted from the roll and cannot be edited');
+    const doubled = (where: string) => ({ rules: [{ ...edit(where).rules[0], steps: [{ ...edit(where).rules[0].steps[0], operation: 'double' }] }] }) as V2Automation;
+    expect(await failure(doubled('true'), damage)).toBe('Doubling edits exactly one die of the posted roll; this edit selects 3');
+    expect(await failure(doubled('die.face == 6'), damage)).toBe('completed');
+  });
+
+  it('reads Help Ally\'s stored dropped dice and every face of the message', () => {
+    const help = message({ expression: '1d12+1d12+2+1d6+1d6', rolls: [9, 4, 4, 2], total: 19,
+      breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [9], total: 9 }, { label: 'Fear die', expression: '1d12', rolls: [4], total: 4 },
+        { label: 'Modifier', expression: '2', rolls: [], total: 2 },
+        { label: 'Advantage', expression: '1d6', rolls: [4], total: 4, dropped: [] } as RollMessage['breakdown'] extends (infer D)[] | undefined ? D : never,
+        { label: 'Help - Ally', expression: '1d6', rolls: [2], total: 0, dropped: [0] } as RollMessage['breakdown'] extends (infer D)[] | undefined ? D : never] });
+    expect(eventRoll(emptyCharacter('Hero'), help).roll.dice.map(die => die.kept)).toEqual([true, true, true, false]);
+    const odd = message({ kind: 'plain', source: 'damage', expression: '1d8', rolls: [3, 7], total: 3,
+      breakdown: [{ label: 'Damage', expression: '1d8', rolls: [3, 7], total: 3 }] });
+    const roll = eventRoll(emptyCharacter('Hero'), odd).roll;
+    expect([roll.dice.length, roll.faces]).toEqual([1, [3, 7]]);
+    const bare = message({ breakdown: undefined, expression: '1d12+1d12+1d6', rolls: [9, 4, 6], total: 19 });
+    expect(eventRoll(emptyCharacter('Hero'), bare).roll.faces).toEqual([9, 4, 6]);
+  });
+
   it('fails Duality dice changes on a roll without Duality dice and checks an after-roll bonus', async () => {
     const after = (step: Record<string, unknown>): V2Automation => ({ rules: [{ id: 'd', label: 'D',
       trigger: { type: 'roll', phase: 'after', on: 'any', activation: 'optional' }, steps: [{ type: 'dualityDice', ...step }] }] } as V2Automation);

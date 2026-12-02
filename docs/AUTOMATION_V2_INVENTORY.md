@@ -330,13 +330,13 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | Field | Maps to | v2 target | Owner | Converts | Note |
 |---|---|---|---|---|---|
 | `damageSource` | primitive | rule.condition + expr:event | A2 | yes | Exact match on event.roll.damageSource for damage rolls. |
-| `rerollAnyDie` | primitive | step:editDice | G2 | no | Only a parameter of damageDice (I4): it lets damageDice select exactly one die of any roll, Duality dice included. G2a's host-applied editDice of event.roll is the target; the player's choice of dice needs a dice selection that damageDice's conversion adds. |
+| `rerollAnyDie` | primitive | step:editDice | I | no | Converts with damageDice (I4): it only lets damageDice select exactly one die of any roll, Duality dice included. Target: G2a's host-applied editDice of event.roll, with the dice selection damageDice's conversion adds. |
 | `spellDomain` | primitive | rule.condition + expr:event | A2 | yes | Exact match on event.roll.spellDomain, the domain of the active card that made the roll. |
 | `weaponDamage` | primitive | rule.condition + expr:event | A2 (converted in G2) | yes | Offered on a weapon damage roll: event.roll.kind is damage, event.roll.weapon is set and the tags have no spelldamage. v1 reads the message's weapon name; v2 reads the reconstructed weapon (active and companion weapons, or the sent request), so a weapon unequipped before the click no longer matches. |
 | `containsDie` | primitive | rule.condition + expr:event | A2 (converted in G2) | yes | contains(event.roll.faces, N): every posted face in order, kept and dropped, as v1 tests the message's rolls. |
 | `deathrunResult` | handler | handler:multi-target-dice | H | no |  |
-| `damageDiceBelow` | primitive | step:editDice | G2 | no | Only a parameter of damageDice (I4): it limits the selectable damage dice to faces below N. G2a's host-applied editDice of event.roll is the target (where: die.face &lt; N). |
-| `halfProficiencyDamage` | primitive | step:requestDamage | G2 | no | Glancing Blow opens the damage dialog of the attack's weapon with half Proficiency (rounded up) and the host validates and rolls it. It needs a weapon damage request from an after-roll rule (the requestDamage weapon form G2c proposes). |
+| `damageDiceBelow` | primitive | step:editDice | I | no | Converts with damageDice (I4): it only limits the selectable damage dice to faces below N. Target: G2a's host-applied editDice of event.roll (where: die.face &lt; N). |
+| `halfProficiencyDamage` | primitive | step:requestDamage | G2 | no | Glancing Blow opens the damage dialog of the attack's weapon with half Proficiency (rounded up), and the host validates and rolls it. Needs the weapon form of requestDamage from an after-roll rule that G2c proposes. |
 | `rerollDualityDie` | primitive | step:dualityDice | A2 (converted in G2) | yes | After-roll dualityDice reroll of the Hope or Fear die; the host rolls the new face and applies it to the posted roll. A roll without Duality dice shows the row disabled with v1's host message. |
 | `criticalOnly` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `exclusiveRollGroup` | primitive | rule.condition + expr:event | G2 | no | Exclusivity is persisted per host roll through feature-use state; G owns that commit. |

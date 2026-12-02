@@ -348,13 +348,13 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
 
   // ---- RollTrigger (extends ActionDef) --------------------------------------------------------------------------
   'RollTrigger.damageSource': p(true, 'rule.condition + expr:event', 'A2', 'Exact match on event.roll.damageSource for damage rolls.'),
-  'RollTrigger.rerollAnyDie': p(false, 'step:editDice', 'G2', 'Only a parameter of damageDice (I4): it lets damageDice select exactly one die of any roll, Duality dice included. G2a\'s host-applied editDice of event.roll is the target; the player\'s choice of dice needs a dice selection that damageDice\'s conversion adds.'),
+  'RollTrigger.rerollAnyDie': p(false, 'step:editDice', 'I', 'Converts with damageDice (I4): it only lets damageDice select exactly one die of any roll, Duality dice included. Target: G2a\'s host-applied editDice of event.roll, with the dice selection damageDice\'s conversion adds.'),
   'RollTrigger.spellDomain': p(true, 'rule.condition + expr:event', 'A2', 'Exact match on event.roll.spellDomain, the domain of the active card that made the roll.'),
   'RollTrigger.weaponDamage': g2(p(true, 'rule.condition + expr:event', 'G2', 'Offered on a weapon damage roll: event.roll.kind is damage, event.roll.weapon is set and the tags have no spelldamage. v1 reads the message\'s weapon name; v2 reads the reconstructed weapon (active and companion weapons, or the sent request), so a weapon unequipped before the click no longer matches.')),
   'RollTrigger.containsDie': g2(p(true, 'rule.condition + expr:event', 'G2', 'contains(event.roll.faces, N): every posted face in order, kept and dropped, as v1 tests the message\'s rolls.')),
   'RollTrigger.deathrunResult': h(false, MULTI_DICE, 'H'),
-  'RollTrigger.damageDiceBelow': p(false, 'step:editDice', 'G2', 'Only a parameter of damageDice (I4): it limits the selectable damage dice to faces below N. G2a\'s host-applied editDice of event.roll is the target (where: die.face < N).'),
-  'RollTrigger.halfProficiencyDamage': p(false, 'step:requestDamage', 'G2', 'Glancing Blow opens the damage dialog of the attack\'s weapon with half Proficiency (rounded up) and the host validates and rolls it. It needs a weapon damage request from an after-roll rule (the requestDamage weapon form G2c proposes).'),
+  'RollTrigger.damageDiceBelow': p(false, 'step:editDice', 'I', 'Converts with damageDice (I4): it only limits the selectable damage dice to faces below N. Target: G2a\'s host-applied editDice of event.roll (where: die.face < N).'),
+  'RollTrigger.halfProficiencyDamage': p(false, 'step:requestDamage', 'G2', 'Glancing Blow opens the damage dialog of the attack\'s weapon with half Proficiency (rounded up), and the host validates and rolls it. Needs the weapon form of requestDamage from an after-roll rule that G2c proposes.'),
   'RollTrigger.rerollDualityDie': g2(p(true, 'step:dualityDice', 'G2', 'After-roll dualityDice reroll of the Hope or Fear die; the host rolls the new face and applies it to the posted roll. A roll without Duality dice shows the row disabled with v1\'s host message.')),
   'RollTrigger.criticalOnly': p(true, 'rule.condition + expr:event', 'A2'),
   'RollTrigger.exclusiveRollGroup': p(false, 'rule.condition + expr:event', 'G2', 'Exclusivity is persisted per host roll through feature-use state; G owns that commit.'),
