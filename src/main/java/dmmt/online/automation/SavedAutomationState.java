@@ -135,6 +135,30 @@ public final class SavedAutomationState {
                 && !RESERVED.contains(value.textValue());
     }
 
+    /**
+     * {@code resetAutomationCounters} of automation-state.ts on the host: removes every saved counter whose recorded {@code per}
+     * is in {@code periods} (a scene end refreshes {@code scene}, a new session {@code scene} and {@code session}), as the host
+     * removes v1 {@code usage} entries of those periods. Legacy mirror records are refreshed too, so they keep matching
+     * {@code usage}. Invalid or newer saved state is left unchanged. Returns the number of spent v2 counters refreshed (legacy
+     * mirrors are counted through {@code usage}).
+     */
+    public static int resetCounters(com.fasterxml.jackson.databind.node.ObjectNode sheet, Set<String> periods) {
+        JsonNode state = sheet.get("automationState");
+        if (state == null || !valid(state)) return 0;
+        int refreshed = 0;
+        for (JsonNode record : state.get("sources")) {
+            if (!(record.get("counters") instanceof com.fasterxml.jackson.databind.node.ObjectNode counters)) continue;
+            for (String id : Js.keys(counters)) {
+                JsonNode counter = counters.get(id);
+                if (!periods.contains(counter.path("per").asText())) continue;
+                if (counter.path("used").asLong() > 0 && !record.path("legacy").asBoolean()) refreshed++;
+                counters.remove(id);
+            }
+            if (counters.isEmpty()) ((com.fasterxml.jackson.databind.node.ObjectNode) record).remove("counters");
+        }
+        return refreshed;
+    }
+
     /** True when {@code value} (the saved {@code automationState}, never Java null) passes the browser's validation. */
     public static boolean valid(JsonNode value) {
         if (!closed(value, List.of("version", "sources"), List.of())) return false;

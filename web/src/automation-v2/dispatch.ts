@@ -3,16 +3,17 @@
 // stat operations fold into the v1 engine's derived values through `passiveStatValues` (task O1).
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
 
-import { automationMigrationProblems, MAX_STATE_ITEMS, readAutomationState, sourceInstances, type SourceInstance } from '../daggerheart/automation-state';
+import { AUTOMATION_STATE_VERSION, automationMigrationProblems, MAX_STATE_ITEMS, MAX_STATE_STRING, readAutomationState, sourceInstances,
+  type SourceInstance } from '../daggerheart/automation-state';
 import { activeCardSources } from '../daggerheart/copycat';
 import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
 import { activeWeapons, automationSources, derivedStat, derivedStats, evalValue, gmFearValue, hasFeature, traitTotal, withDerivedValues, type ResourceDef } from '../daggerheart/engine';
 import { automationKind } from './catalog';
 import { CatalogValidationError } from './diagnostics';
 import { effectTags, type ActorSnapshot, type RollContextData } from './evaluate';
-import { availableActions, collectPassiveRollModifiers, collectPassiveStats, groupMembers, isPassiveRollModifier, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
+import { availableActions, collectPassiveRollModifiers, collectPassiveStats, groupMembers, isPassiveRollModifier, periodResourceResets, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
   type LegacyResource, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
-import { CATEGORIES, TRAITS, type Automation, type Category, type Rule, type Template } from './schema';
+import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
 
 export interface DispatchOptions {
@@ -212,7 +213,35 @@ export function materializeSharedPools(c: CharacterSheet): void {
   } finally { materializing = false; }
 }
 
-const traitValues = (pick: (name: TraitName) => number) =>
+/**
+ * Applies a reset event's v2 resource resets to the sheet (`periodResourceResets`, v1's rest rules for `resetOn` and
+ * `longRestLoss`): shared pools in the character-level `resources` map, local resources in their source's saved record.
+ * Does nothing while the saved automation state is invalid or newer (no v2 source can run then).
+ */
+export function applyPeriodResourceResets(c: CharacterSheet, periods: ReadonlySet<Reset>, longRest: boolean): void {
+  const all = sheetSources(c);
+  const state = readAutomationState(c);
+  if (!all.sources.length || c.automationState !== undefined && !state) return;
+  const wasMaterializing = materializing;
+  materializing = true;
+  let result: ReturnType<typeof periodResourceResets>;
+  try {
+    result = periodResourceResets(contextFor(c, lazyActor(c, 'self'), { sources: all.sources }, false), periods, longRest);
+  } finally { materializing = wasMaterializing; }
+  for (const [key, value] of result.pools) (c.resources ??= {})[key] = value;
+  if (!result.resources.size) return;
+  const saved = state ?? (c.automationState = { version: AUTOMATION_STATE_VERSION, sources: {} });
+  const byKey = new Map(all.sources.map(source => [source.key, source]));
+  for (const [key, values] of result.resources) {
+    const source = byKey.get(key)!;
+    const record = saved.sources[key] ??= { source: { kind: source.kind, name: source.name.slice(0, MAX_STATE_STRING) } };
+    if (record.legacy) continue;
+    const resources = record.resources ??= {};
+    for (const [id, value] of values) resources[id] = value;
+  }
+}
+
+const traitValues = (pick:(name: TraitName) => number) =>
   Object.fromEntries(TRAITS.map(name => [name, pick(name)])) as Record<TraitName, number>;
 
 /** Read model of a sheet's character. `stats` are the derived totals, including v1 and v2 passive modifiers. */

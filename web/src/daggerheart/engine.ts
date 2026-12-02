@@ -10,9 +10,10 @@ import { syncGeneratedWeapon } from './generated-weapon';
 import { clearCompanionStress, companionAvailable, companionFeatures, companionWeapon, returnCompanion, syncCompanion } from './companion';
 import type { CompanionRules } from './companion';
 import { activeCards, activeCardSources, actorAutomationAvailable, clearBorrowedCard } from './copycat';
-import { materializeSharedPools, passiveFoldSession, passiveRollModifierValues, type PassiveFoldSession } from '../automation-v2/dispatch';
+import { applyPeriodResourceResets, materializeSharedPools, passiveFoldSession, passiveRollModifierValues, type PassiveFoldSession } from '../automation-v2/dispatch';
 import { expireForRest, queueLifecycleReports, settleEffects } from '../automation-v2/lifecycle';
 import { counterMaxima } from '../automation-v2/runtime';
+import { resetAutomationCounters, resetPeriods } from './automation-state';
 import type { Automation as V2Automation } from '../automation-v2/schema';
 import { sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import { migrateVitality } from './vitality';
@@ -1752,6 +1753,10 @@ export function applyRest(c: CharacterSheet, kind: RestKind): string[] {
       c.resources![r.id] = Math.max(r.minimumReset ?? 0, evalValue(r.resetValue ?? r.initial, c));
     }
   }
+  // v2 sources: their resources' `loss` and `reset`, then their counters, by the same rest rules as v1 resources and usage.
+  const periods = resetPeriods(kind === 'long' ? 'longRest' : 'shortRest');
+  applyPeriodResourceResets(c, periods, kind === 'long');
+  resetAutomationCounters(c, periods);
   for (const key of Object.keys(c.usage)) {
     const per = c.usage[key].per;
     if (per === 'shortRest' || per === 'rest' || per === 'scene' || (kind === 'long' && (per === 'longRest'))) {
@@ -1966,7 +1971,9 @@ export function runActionDetailed(c: CharacterSheet, key: string, a: Automation,
     const kinds = action.refreshUses === 'long' ? ['shortRest', 'rest', 'longRest'] : ['shortRest', 'rest'];
     const keys = Object.keys(c.usage).filter(k => kinds.includes(c.usage[k].per) && k !== key);
     for (const k of keys) delete c.usage[k];
-    log.push(`refreshed ${keys.length} limited feature use${keys.length === 1 ? '' : 's'} as if after a ${action.refreshUses} rest`);
+    // v2 counters of the same periods (the acting source is v1, so it has none of them).
+    const refreshed = keys.length + resetAutomationCounters(c, new Set(kinds as Array<'shortRest' | 'rest' | 'longRest'>));
+    log.push(`refreshed ${refreshed} limited feature use${refreshed === 1 ? '' : 's'} as if after a ${action.refreshUses} rest`);
   }
   if (action.doomsday) log.push(...rollDoomsday(c, action.doomsday.effect, label, roll));
   // Report amounts describe the state before this action's steps (Lightning Scarab clears the pool it reports).

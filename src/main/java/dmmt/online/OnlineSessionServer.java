@@ -6389,7 +6389,7 @@ public final class OnlineSessionServer {
         if (recipients.isEmpty()) return;
         ObjectNode message = MAPPER.createObjectNode().put("type", "sheetFeature").put("actorId", actor.getId())
                 .put("featureRevision", sheet.path("featureRevision").asLong(0));
-        for (String field : List.of("hp", "stress", "hope", "scars", "armorTrack", "effects", "usage", "resources",
+        for (String field : List.of("hp", "stress", "hope", "scars", "armorTrack", "effects", "usage", "resources", "automationState",
                 "permanentHp", "spectralBlocked", "deathNarrative", "longRestRevision", "vitalityBenefits", "vitalityEffectRemoved", "resurrectionVaulted",
                 "inventoryRevision", "compendiumRevision", "inventory", "loadout", "vault")) {
             if (sheet.has(field)) message.set(field, sheet.get(field));
@@ -6695,6 +6695,8 @@ public final class OnlineSessionServer {
                     stale.forEach(usage::remove);
                     uses = stale.size();
                 }
+                // v2 sources keep their use counters in their saved automation state; each refreshes by the period it records.
+                uses += dmmt.online.automation.SavedAutomationState.resetCounters(sheet, periods);
                 List<String> ended = new ArrayList<>();
                 if (sheet.get("effects") instanceof ArrayNode effects) {
                     ArrayNode kept = MAPPER.createArrayNode();
