@@ -2509,6 +2509,110 @@
      ]
     }
    },
+   "bard-troubadour-foundation": {
+    "/features/name=Gifted Performer/automation": {
+     "grantsFeatures": [
+      "Relaxing Song",
+      "Epic Song",
+      "Heartbreaking Song"
+     ],
+     "groupGrantedFeatures": true
+    },
+    "/features/name=Relaxing Song/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Relaxing Song",
+       "texts": {
+        "button": "Relaxing Song",
+        "chatButton": "Relaxing Song",
+        "roll": "Relaxing Song"
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "hp",
+         "amount": 1
+        }
+       ],
+       "chatBenefits": [
+        {
+         "id": "heal",
+         "label": "Within Close range: clear 1 HP",
+         "steps": [
+          {
+           "op": "clear",
+           "resource": "hp",
+           "amount": 1
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "/features/name=Epic Song/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Epic Song",
+       "texts": {
+        "button": "Epic Song",
+        "chatButton": "Epic Song",
+        "roll": "Epic Song"
+       }
+      }
+     ],
+     "manual": [
+      "Choose a target within Close range and apply Vulnerable at the table."
+     ]
+    },
+    "/features/name=Heartbreaking Song/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Heartbreaking Song",
+       "texts": {
+        "button": "Heartbreaking Song",
+        "chatButton": "Heartbreaking Song",
+        "roll": "Heartbreaking Song"
+       },
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "hope",
+         "amount": 1
+        }
+       ],
+       "chatBenefits": [
+        {
+         "id": "hope",
+         "label": "Within Close range: gain 1 Hope",
+         "steps": [
+          {
+           "op": "gain",
+           "resource": "hope",
+           "amount": 1
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
    "bard-troubadour-mastery": {
     "/features/name=Virtuoso/automation": {
      "usesOverrides": {

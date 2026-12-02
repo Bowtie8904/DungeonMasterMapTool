@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -2482,7 +2483,9 @@ class OnlineSessionServerTest {
             // tests are listed above (I4b).
             "menacingReachV1HostMatchesTheI7Fixture",
             // Task K3 rewrote Stunning Sunlight as v2; v1's host path stays for v1 sources.
-            "splendorSunlightV1HostRollsBothDamageCasesAndMatchesTheK3Fixture");
+            "splendorSunlightV1HostRollsBothDamageCasesAndMatchesTheK3Fixture",
+            // Task K4 rewrote the Troubadour foundation (the songs) as v2; the v2 song tests are beside them.
+            "bardSongsApplyOwnerBenefitsAndPersistOneClaimPerPlayerWithVirtuosoLimits", "interruptedSongClaimRecoversTheSheetAndMarkerBeforeRetrying");
     /** The catalog folder this test reads: the live one, or the pre-R3 v1 one for {@link #V1_ENGINE_TESTS}. */
     private Path catalogs = LIVE;
 
@@ -6329,6 +6332,121 @@ class OnlineSessionServerTest {
         Path journalFile = temp.resolve("campaigns").resolve(campaign.getId()).resolve("sheet-transfer.json");
         java.nio.file.Files.writeString(journalFile, journal.toString());
         assertEquals(400, featureHttp(allyCookie, benefitRequest("ally", message, "heal")).statusCode());
+        assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("hp").path("on").asInt());
+        assertTrue(java.nio.file.Files.notExists(journalFile));
+        assertTrue(store.historyTail(campaign.getId(), Integer.MAX_VALUE).stream().anyMatch(m -> m.equals(message)));
+    }
+
+    // ---- K4: the converted (v2) Troubadour songs over the real host path, against v1's song tests above ----
+
+    /** A v2 song claim batch the claimant's sheet sends for the claim rule {@code benefit} of the song source {@code key}. */
+    private ObjectNode songClaim(JsonNode message, String caster, String key, String song, String benefit, String label,
+            String claimant, String track, String operation, int before, int after) {
+        String source = "claim:" + caster + ":" + key;
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", claimant).put("rule", benefit).put("label", label);
+        request.putObject("source").put("key", source).put("name", song);
+        request.putObject("sources").putObject(source).putNull("expected").put("kind", "feature").put("name", song);
+        trackChange(request, claimant, track, operation, 1, before, after);
+        request.withArray("reports").addObject().put("title", label).putArray("lines").add((operation.equals("clear") ? "cleared 1 " : "gained 1 ")
+                + (track.equals("hp") ? "HP" : "Hope"));
+        request.putObject("claim").put("benefit", benefit).putObject("message").put("id", message.path("id").asLong()).put("ts", message.path("ts").asLong());
+        return request;
+    }
+
+    /** The bard's v2 song invitation: the song's own benefit for the bard (a cleared HP or a gained Hope) and the use of its counter. */
+    private ObjectNode songInvite(String key, String song, String track, String operation, int before, int after, int used, int max) throws Exception {
+        ObjectNode request = inviting(v2ClaimBatch("bard", key, song, "feature", "action-use"), song, key, "action-use");
+        request.withArray("operations").addObject().put("type", "use").put("source", key).put("counter", "source")
+                .put("used", used).put("max", max).put("per", "longRest");
+        trackChange(request, "bard", track, operation, 1, before, after);
+        // The batch names the source's saved state (the first use leaves a counter), as the sheet's own batch does.
+        JsonNode saved = savedSheet("bard").path("automationState").path("sources").path(key);
+        if (!saved.isMissingNode()) ((ObjectNode) request.path("sources").path(key)).set("expected", saved.deepCopy());
+        return request;
+    }
+
+    /** The Troubadour's songs as v2 stored copies (the live catalog), keyed by instance. */
+    private ObjectNode v2Troubadour() throws Exception {
+        ObjectNode bard = bardSheet("Troubadour");
+        for (JsonNode feature : bard.path("features"))
+            switch (feature.path("name").asText()) {
+                case "Relaxing Song" -> ((ObjectNode) feature).put("instanceId", "song-relaxing");
+                case "Heartbreaking Song" -> ((ObjectNode) feature).put("instanceId", "song-heartbreaking");
+                case "Epic Song" -> ((ObjectNode) feature).put("instanceId", "song-epic");
+                default -> { }
+            }
+        for (JsonNode feature : bard.path("features"))
+            if (feature.path("name").asText().endsWith("Song"))
+                assertTrue(feature.path("automation").has("rules"), "the live " + feature.path("name").asText() + " is v2");
+        return bard;
+    }
+
+    @Test
+    void v2SongsApplyOwnerBenefitsAndPersistOneClaimPerPlayerLikeV1() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        campaign.getActors().add(Campaign.Actor.builder().id("bard").name("Bard").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        campaign.getActors().add(Campaign.Actor.builder().id("second").name("Second").ownerId("ally-player").build());
+        store.saveSheet(campaign.getId(), "bard", v2Troubadour().toString());
+        store.saveSheet(campaign.getId(), "ally", communitySheet("Seaborne").toString());
+        store.saveSheet(campaign.getId(), "second", communitySheet("Seaborne").toString());
+        String cookie = cookie();
+        // Virtuoso (the v2 Troubadour specialization) allows a second use of each song, as the v1 song test does.
+        for (int use = 0; use < 2; use++) {
+            var invited = automationBatchHttp(cookie, songInvite("song-relaxing", "Relaxing Song", "hp", "clear", 4 - use, 3 - use, use + 1, 2));
+            assertEquals(200, invited.statusCode(), invited.body());
+            JsonNode report = lastInvitation();
+            JsonNode option = report.path("actionBenefits").path("options").path(0);
+            assertEquals("action-use-claim-heal", option.path("rule").asText());
+            assertEquals("Within Close range: clear 1 HP", option.path("label").asText());
+            assertEquals("claim:bard:song-relaxing", option.path("source").asText());
+            assertEquals(3 - use, savedSheet("bard").path("hp").path("on").asInt());
+            ObjectNode claim = songClaim(report, "bard", "song-relaxing", "Relaxing Song", "action-use-claim-heal",
+                    "Within Close range: clear 1 HP", "ally", "hp", "clear", 4 - use, 3 - use);
+            var claimed = automationBatchHttp(allyCookie, claim);
+            assertEquals(200, claimed.statusCode(), claimed.body());
+            assertEquals(3 - use, savedSheet("ally").path("hp").path("on").asInt());
+            // One claim per player: the player's other character is refused, and so is the song's owner.
+            assertEquals(409, automationBatchHttp(allyCookie, songClaim(report, "bard", "song-relaxing", "Relaxing Song", "action-use-claim-heal",
+                    "Within Close range: clear 1 HP", "second", "hp", "clear", 4, 3)).statusCode());
+            assertNotEquals(200, automationBatchHttp(cookie, songClaim(report, "bard", "song-relaxing", "Relaxing Song", "action-use-claim-heal",
+                    "Within Close range: clear 1 HP", "bard", "hp", "clear", 3 - use, 2 - use)).statusCode());
+            assertEquals(4, savedSheet("second").path("hp").path("on").asInt());
+            long id = report.path("id").asLong();
+            assertTrue(store.historyTail(campaign.getId(), Integer.MAX_VALUE).stream().anyMatch(entry -> entry.path("id").asLong() == id
+                    && "ally-player".equals(entry.path("actionBenefits").path("claimedBy").path(0).asText())));
+        }
+        var heartbreaking = automationBatchHttp(cookie, songInvite("song-heartbreaking", "Heartbreaking Song", "hope", "gain", 5, 6, 1, 2));
+        assertEquals(200, heartbreaking.statusCode(), heartbreaking.body());
+        JsonNode song = lastInvitation();
+        assertEquals("action-use-claim-hope", song.path("actionBenefits").path("options").path(0).path("rule").asText());
+        assertEquals(6, savedSheet("bard").path("hope").path("on").asInt());
+        var hope = automationBatchHttp(allyCookie, songClaim(song, "bard", "song-heartbreaking", "Heartbreaking Song", "action-use-claim-hope",
+                "Within Close range: gain 1 Hope", "ally", "hope", "gain", 5, 6));
+        assertEquals(200, hope.statusCode(), hope.body());
+        assertEquals(6, savedSheet("ally").path("hope").path("on").asInt());
+    }
+
+    @Test
+    void interruptedV2SongClaimRecoversTheSheetAndMarkerBeforeRetrying() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        campaign.getActors().add(Campaign.Actor.builder().id("bard").name("Bard").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        store.saveSheet(campaign.getId(), "bard", v2Troubadour().toString());
+        store.saveSheet(campaign.getId(), "ally", communitySheet("Seaborne").toString());
+        assertEquals(200, automationBatchHttp(cookie(), songInvite("song-relaxing", "Relaxing Song", "hp", "clear", 4, 3, 1, 2)).statusCode());
+        ObjectNode message = (ObjectNode) lastInvitation().deepCopy();
+        ObjectNode recovered = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "ally"));
+        ((ObjectNode) recovered.path("hp")).put("on", 3);
+        recovered.put("featureRevision", recovered.path("featureRevision").asLong() + 1);
+        ((ObjectNode) message.path("actionBenefits")).withArray("claimedBy").add("ally-player");
+        ObjectNode journal = MAPPER.createObjectNode();
+        journal.set("ally", recovered);
+        journal.set("$roll", message);
+        Path journalFile = temp.resolve("campaigns").resolve(campaign.getId()).resolve("sheet-transfer.json");
+        java.nio.file.Files.writeString(journalFile, journal.toString());
+        assertEquals(409, automationBatchHttp(allyCookie, songClaim(message, "bard", "song-relaxing", "Relaxing Song", "action-use-claim-heal",
+                "Within Close range: clear 1 HP", "ally", "hp", "clear", 4, 3)).statusCode());
         assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("hp").path("on").asInt());
         assertTrue(java.nio.file.Files.notExists(journalFile));
         assertTrue(store.historyTail(campaign.getId(), Integer.MAX_VALUE).stream().anyMatch(m -> m.equals(message)));

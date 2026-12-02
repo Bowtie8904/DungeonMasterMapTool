@@ -8100,12 +8100,15 @@
      "text": "Describe how you perform for others. You can play each song once per long rest.",
      "type": "subclass",
      "automation": {
-      "grantsFeatures": [
-       "Relaxing Song",
-       "Epic Song",
-       "Heartbreaking Song"
-      ],
-      "groupGrantedFeatures": true
+      "rules": [],
+      "presentation": {
+       "grantsFeatures": [
+        "Relaxing Song",
+        "Epic Song",
+        "Heartbreaking Song"
+       ],
+       "groupGrantedFeatures": true
+      }
      }
     },
     {
@@ -8113,37 +8116,68 @@
      "text": "You and all allies within Close range clear a Hit Point. Once per long rest.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Relaxing Song",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Relaxing Song",
          "chatButton": "Relaxing Song",
          "roll": "Relaxing Song"
         },
+        "invite": {
+         "rules": [
+          "action-use-claim-heal"
+         ]
+        }
+       },
+       {
+        "id": "action-use-claim-heal",
+        "label": "Within Close range: clear 1 HP",
+        "trigger": {
+         "type": "claim"
+        },
         "steps": [
          {
-          "op": "clear",
-          "resource": "hp",
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "hp"
+          },
           "amount": 1
-         }
-        ],
-        "chatBenefits": [
-         {
-          "id": "heal",
-          "label": "Within Close range: clear 1 HP",
-          "steps": [
-           {
-            "op": "clear",
-            "resource": "hp",
-            "amount": 1
-           }
-          ]
          }
         ]
        }
@@ -8155,14 +8189,35 @@
      "text": "Make a target within Close range temporarily Vulnerable. Once per long rest.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Epic Song",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Epic Song",
          "chatButton": "Epic Song",
@@ -8170,7 +8225,7 @@
         }
        }
       ],
-      "manual": [
+      "notes": [
        "Choose a target within Close range and apply Vulnerable at the table."
       ]
      }
@@ -8180,37 +8235,68 @@
      "text": "You and all allies within Close range gain a Hope. Once per long rest.",
      "type": "subclass",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Heartbreaking Song",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Heartbreaking Song",
          "chatButton": "Heartbreaking Song",
          "roll": "Heartbreaking Song"
         },
+        "invite": {
+         "rules": [
+          "action-use-claim-hope"
+         ]
+        }
+       },
+       {
+        "id": "action-use-claim-hope",
+        "label": "Within Close range: gain 1 Hope",
+        "trigger": {
+         "type": "claim"
+        },
         "steps": [
          {
-          "op": "gain",
-          "resource": "hope",
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "track": "hope"
+          },
           "amount": 1
-         }
-        ],
-        "chatBenefits": [
-         {
-          "id": "hope",
-          "label": "Within Close range: gain 1 Hope",
-          "steps": [
-           {
-            "op": "gain",
-            "resource": "hope",
-            "amount": 1
-           }
-          ]
          }
         ]
        }

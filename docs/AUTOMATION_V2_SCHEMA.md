@@ -1648,8 +1648,8 @@ a conditional `entities.summoned` rule). Parity: `j0-entities.test.ts` runs v1's
 
 ### Feature grants and party downtime (K4)
 
-Task K4 converts `Automation.grantsFeatures` and `Automation.groupGrantedFeatures` (floor 820, 818 before K4: the Elemental Aura and Elemental
-Incarnation entries) with **no handler and no new rule or step**: both are catalog presentation, so
+Task K4 converts `Automation.grantsFeatures` and `Automation.groupGrantedFeatures` (floor 836, 833 before K4: the Elemental Aura, Elemental
+Incarnation and Troubadour foundation entries) with **no handler and no new rule or step**: both are catalog presentation, so
 they become two optional fields of `Automation.presentation` (JSON Schema, both validators through the shared schema, conformance fixtures):
 
 - `presentation.grantsFeatures` (1-64 distinct labels): the other features of the same source that the feature grants. A character
@@ -1666,8 +1666,8 @@ reads either field. Parity: `k4-feature-grants.test.ts` compares v1 and v2 group
 rest dialog): Martial Preparation is a `downtime` action that `WarriorAutomation.synchronizeDowntime` copies, as a host-written
 `partyDowntimeGrant` effect, onto every other party sheet, and `HOLD_BACK_RULES` holds any non-`action` timing until the dialog lists v2
 downtime actions. Plan after RD1: the feature declares the action as `downtime`, and the grant is a host-applied `Effect.linked
-{to: party}` (K2 `LinkedGrants`) whose effect carries the same rest-dialog action; `synchronizeDowntime` retires with v1 (M). The Troubadour foundation (Gifted Performer and the songs) fully converts but is held by name in `HELD_BACK` until the host has a test for the v2 songs
-(the host song tests drive v1's host-run song path, which refuses a v2 source). The Slayer
+{to: party}` (K2 `LinkedGrants`) whose effect carries the same rest-dialog action; `synchronizeDowntime` retires with v1 (M).
+The Troubadour songs run on the host as v2 (`OnlineSessionServerTest.v2SongsApplyOwnerBenefitsAndPersistOneClaimPerPlayerLikeV1`, `interruptedV2SongClaimRecoversTheSheetAndMarkerBeforeRetrying`: invitation, one claim per player, Virtuoso's second use, recovery of an interrupted claim); v1's host-run song tests are `V1_ENGINE_TESTS`. The Slayer
 mastery entry (I4b) stays on v1 until then. Stance Fighter (Brawler foundation) and the Earth Dominion entry (Warden mastery) still carry
 stance and channel-benefit `mitigation` (L), so their entries stay v1 though `grantsFeatures` no longer blocks them.
 
