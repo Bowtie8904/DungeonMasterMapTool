@@ -9730,6 +9730,43 @@ class OnlineSessionServerTest {
         }
     }
 
+    /**
+     * period-resets.json (written by web/src/daggerheart/rest-resets.test.ts): a sheet of v1 originals with every limit spent, the
+     * same sheet with the live (partly v2) catalog copies, and what a scene end and a new session must leave on them. The browser
+     * test checks those results against v1 parity; this checks the host's real resetPeriod produces them.
+     */
+    @Test
+    void sceneEndAndNewSessionMatchTheSharedPeriodResetFixture() throws Exception {
+        JsonNode fixture;
+        try (var in = OnlineSessionServerTest.class.getResourceAsStream("/daggerheart/automation-v2/period-resets.json")) {
+            assertNotNull(in, "period-resets.json is missing");
+            fixture = MAPPER.readTree(in);
+        }
+        campaign.getActors().add(Campaign.Actor.builder().id("v1").name("Old").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("v2").name("New").ownerId(playerId()).build());
+        for (String event : List.of("scene", "session")) {
+            store.saveSheet(campaign.getId(), "v1", fixture.path("v1").toString());
+            store.saveSheet(campaign.getId(), "v2", fixture.path("v2").toString());
+            assertNull("scene".equals(event) ? server.endScene() : server.newSession());
+            JsonNode expected = fixture.path("after").path(event);
+            for (String actor : List.of("v1", "v2")) {
+                JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), actor));
+                assertEquals(expected.path("usage"), saved.path("usage"), event + " usage of " + actor);
+                assertTrue(dmmt.online.automation.SavedAutomationState.valid(saved.path("automationState")), event + " " + actor);
+            }
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "v2"));
+            ObjectNode counters = MAPPER.createObjectNode();
+            saved.path("automationState").path("sources").fields().forEachRemaining(entry -> {
+                if (!entry.getValue().path("legacy").asBoolean() && entry.getValue().has("counters"))
+                    counters.set(entry.getKey(), entry.getValue().get("counters"));
+            });
+            assertEquals(expected.path("counters"), counters, event + " v2 counters");
+            // Something was refreshed and something kept.
+            assertTrue(fixture.path("v2").path("usage").size() > expected.path("usage").size(), event);
+            assertTrue(expected.path("counters").size() > 0, event);
+        }
+    }
+
     @Test
     void sceneEndLeavesInvalidSavedAutomationStateUnchanged() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("actor").name("Alice").ownerId(playerId()).build());

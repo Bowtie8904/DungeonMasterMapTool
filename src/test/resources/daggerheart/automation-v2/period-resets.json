@@ -1,0 +1,2418 @@
+{
+ "description": "Written by web/src/daggerheart/rest-resets.test.ts: a sheet of v1 originals with every limit spent (v1), the same sheet with the live catalog copies (v2), and what the host's scene end and new session leave on them. Asserted by rest-resets.test.ts and OnlineSessionServerTest.",
+ "v1": {
+  "mancer": {
+   "done": true
+  },
+  "levelUps": [],
+  "name": "Rester",
+  "pronouns": "",
+  "className": "",
+  "subclass": "",
+  "domains": [],
+  "ancestry": "",
+  "community": "",
+  "player": "",
+  "level": 5,
+  "evasion": 0,
+  "effects": [],
+  "usage": {
+   "feat:Hallowed Aura": {
+    "used": 1,
+    "per": "longRest"
+   },
+   "feat:Celestial Wings:mitigation:wings": {
+    "used": 1,
+    "per": "scene"
+   },
+   "card:Book of Grynn/Arcane Deflection": {
+    "used": 1,
+    "per": "longRest"
+   },
+   "feat:Luckbender": {
+    "used": 1,
+    "per": "session"
+   },
+   "feat:Danger Sense": {
+    "used": 1,
+    "per": "rest"
+   },
+   "armor:Heartsteel Armor": {
+    "used": 1,
+    "per": "scene"
+   },
+   "feat:Battle Ritual": {
+    "used": 1,
+    "per": "longRest"
+   },
+   "item:Corrector Sprite:roll:advantage": {
+    "used": 1,
+    "per": "shortRest"
+   }
+  },
+  "armorTrack": {
+   "slots": 5,
+   "total": 12,
+   "on": 0
+  },
+  "hp": {
+   "slots": 0,
+   "total": 12,
+   "on": 0
+  },
+  "stress": {
+   "slots": 6,
+   "total": 12,
+   "on": 0
+  },
+  "hope": {
+   "slots": 6,
+   "total": 6,
+   "on": 3
+  },
+  "proficiency": {
+   "slots": 6,
+   "total": 6,
+   "on": 1
+  },
+  "traits": [
+   {
+    "name": "Agility",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Strength",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Finesse",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Instinct",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Presence",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Knowledge",
+    "mod": 0,
+    "marked": false
+   }
+  ],
+  "experiences": [],
+  "features": [
+   {
+    "source": "Class feature - warrior-call-of-the-brave-foundation",
+    "name": "Battle Ritual",
+    "text": "",
+    "automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Perform battle ritual",
+       "texts": {
+        "button": "Perform ritual",
+        "chatButton": "Perform battle ritual",
+        "roll": "Perform battle ritual"
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": 2
+        },
+        {
+         "op": "gain",
+         "resource": "hope",
+         "amount": 2
+        }
+       ]
+      }
+     ]
+    },
+    "instanceId": "feat-1"
+   },
+   {
+    "source": "Class feature - assassin-poisoners-guild-foundation",
+    "name": "Toxic Concoctions",
+    "text": "",
+    "automation": {
+     "resources": [
+      {
+       "id": "poison",
+       "label": "Poison tokens",
+       "initial": 0,
+       "resetOn": "longRest"
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "leech-weed",
+       "label": "Leech Weed",
+       "roll": "damage",
+       "dice": "1d6",
+       "cost": {
+        "poison": 1
+       },
+       "description": "Successful weapon attack; don't spend another token for the same poison.",
+       "texts": {
+        "option": "Afflict with Leech Weed poison"
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "poison",
+       "label": "Afflict with poison",
+       "texts": {
+        "chatButton": "Afflict with poison"
+       },
+       "on": "attack",
+       "weaponAttack": true,
+       "cost": {
+        "poison": 1
+       },
+       "description": "Use after a successful weapon attack to afflict the target with a poison you know. Leech Weed and Fear Leaf damage options spend their own token instead."
+      }
+     ],
+     "actions": [
+      {
+       "id": "brew",
+       "label": "Brew toxic concoctions",
+       "texts": {
+        "button": "Brew concoctions",
+        "chatButton": "Brew toxic concoctions",
+        "roll": "Brew toxic concoctions"
+       },
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "poison",
+         "amount": "1d4+1"
+        }
+       ],
+       "cost": {
+        "stress": 1
+       }
+      },
+      {
+       "id": "poison",
+       "label": "Afflict with poison",
+       "texts": {
+        "button": "Afflict with poison",
+        "chatButton": "Afflict with poison",
+        "roll": "Afflict with poison"
+       },
+       "cost": {
+        "poison": 1
+       }
+      }
+     ]
+    },
+    "instanceId": "feat-2"
+   },
+   {
+    "source": "Class feature - vampire",
+    "name": "Feed",
+    "text": "",
+    "automation": {
+     "resources": [
+      {
+       "id": "feedTokens",
+       "label": "Feed tokens",
+       "initial": 0,
+       "max": 6,
+       "longRestLoss": 1
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "feed-fear",
+       "label": "Spend a token (Fear d20)",
+       "roll": "action",
+       "cost": {
+        "feedTokens": 1
+       },
+       "fearDie": 20,
+       "texts": {
+        "option": "Spend a Feed token for a bonus"
+       }
+      },
+      {
+       "id": "hungry",
+       "label": "No Feed tokens (disadvantage)",
+       "roll": "action",
+       "resourceEmpty": "feedTokens",
+       "defaultOn": true,
+       "advantage": "disadvantage",
+       "texts": {
+        "option": "Disadvantage with no Feed tokens"
+       },
+       "description": "Only while you hold none."
+      },
+      {
+       "id": "hungry-reaction",
+       "label": "No Feed tokens (disadvantage)",
+       "roll": "reaction",
+       "resourceEmpty": "feedTokens",
+       "defaultOn": true,
+       "advantage": "disadvantage",
+       "texts": {
+        "option": "Disadvantage with no Feed tokens"
+       },
+       "description": "Only while you hold none."
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "feed",
+       "label": "Feed",
+       "texts": {
+        "chatButton": "Feed"
+       },
+       "on": "attack",
+       "weapon": "Fangs",
+       "description": "Use only after a successful Fangs attack against a creature that can bleed.",
+       "tokenGain": {
+        "resource": "feedTokens",
+        "max": 6
+       },
+       "rollSection": "feature",
+       "cost": {
+        "stress": 1
+       }
+      }
+     ]
+    },
+    "instanceId": "feat-3"
+   }
+  ],
+  "heritage": [
+   {
+    "source": "Ancestry - aetheris",
+    "name": "Hallowed Aura",
+    "text": "",
+    "automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Hallowed Aura",
+       "texts": {
+        "button": "Hallowed Aura",
+        "chatButton": "Hallowed Aura",
+        "roll": "Hallowed Aura"
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "hope",
+       "label": "Hallowed Aura: change Fear into Hope",
+       "texts": {
+        "chatButton": "Hallowed Aura: change Fear into Hope"
+       },
+       "on": "action",
+       "when": "fear",
+       "outcome": "hope",
+       "audience": "ally",
+       "description": "An ally within Close range rolled with Fear."
+      }
+     ]
+    },
+    "instanceId": "heritage-4"
+   },
+   {
+    "source": "Ancestry - aetheris",
+    "name": "Celestial Wings",
+    "text": "",
+    "automation": {
+     "mitigation": [
+      {
+       "uses": {
+        "max": 1,
+        "per": "scene"
+       },
+       "id": "wings",
+       "label": "Spend Hope instead of an Armor Slot",
+       "description": "Once per scene while flying, instead of marking an Armor Slot.",
+       "severity": 1,
+       "cost": {
+        "hope": 1
+       },
+       "texts": {
+        "option": "Spend Hope instead of an Armor Slot"
+       }
+      }
+     ]
+    },
+    "instanceId": "heritage-5"
+   },
+   {
+    "source": "Ancestry - faerie",
+    "name": "Luckbender",
+    "text": "",
+    "automation": {
+     "uses": {
+      "max": 1,
+      "per": "session"
+     },
+     "rollTriggers": [
+      {
+       "id": "reroll",
+       "label": "Luckbender: reroll Duality Dice",
+       "texts": {
+        "chatButton": "Luckbender: reroll Duality Dice"
+       },
+       "on": "action",
+       "cost": {
+        "hope": 3
+       },
+       "reroll": "duality",
+       "audience": "any",
+       "description": "You or a willing ally within Close range made an action roll."
+      }
+     ],
+     "actions": [
+      {
+       "id": "use",
+       "label": "Luckbender: roll Duality Dice",
+       "texts": {
+        "button": "Roll Duality Dice",
+        "chatButton": "Luckbender: roll Duality Dice",
+        "roll": "Luckbender: roll Duality Dice"
+       },
+       "actionRoll": {},
+       "cost": {
+        "hope": 3
+       }
+      }
+     ]
+    },
+    "instanceId": "heritage-6"
+   },
+   {
+    "source": "Ancestry - goblin",
+    "name": "Danger Sense",
+    "text": "",
+    "automation": {
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Danger Sense",
+       "texts": {
+        "button": "Danger Sense",
+        "chatButton": "Danger Sense",
+        "roll": "Danger Sense"
+       }
+      }
+     ]
+    },
+    "instanceId": "heritage-7"
+   }
+  ],
+  "activeWeapons": [],
+  "carriedWeapons": [],
+  "carriedArmor": [
+   {
+    "name": "Full Fortified Armor",
+    "image": "/item-icons/lorc/breastplate.svg",
+    "score": 4,
+    "major": 15,
+    "severe": 40,
+    "tier": 4,
+    "feature": {
+     "name": "Fortified",
+     "text": "When you mark an Armor Slot, you reduce the severity of an attack by two thresholds instead of one."
+    },
+    "automation": {
+     "mitigation": [
+      {
+       "id": "fortified",
+       "label": "Fortified",
+       "passive": true,
+       "armorSeverity": 1,
+       "texts": {
+        "name": "Fortified",
+        "option": "Armor Slots reduce severity by two thresholds"
+       }
+      }
+     ]
+    },
+    "instanceId": "armor-12"
+   }
+  ],
+  "gold": 0,
+  "inventory": [
+   {
+    "name": "Potion of Spiraling Vision",
+    "note": "",
+    "type": "consumable",
+    "qty": 2,
+    "capped": true,
+    "automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Drink",
+       "texts": {
+        "button": "Drink",
+        "chatButton": "Drink",
+        "roll": "Drink",
+        "reportTitle": "{source} - Drink"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Spiraling Vision",
+          "kind": "buff",
+          "until": "rest",
+          "text": "Once per scene until your next rest, when you make a roll with your Duality Dice, you can mark a Stress to postpone the result and roll again, using the postponed result for your next roll. If you fail to use the postponed result in the scene, you permanently lose a Stress slot.",
+          "actions": [
+           {
+            "id": "postpone",
+            "label": "Postpone a Duality result",
+            "texts": {
+             "button": "Postpone a Duality result",
+             "chatButton": "Postpone a Duality result",
+             "roll": "Postpone a Duality result",
+             "reportTitle": "{source} - Postpone a Duality result"
+            },
+            "cost": {
+             "stress": 1
+            },
+            "uses": {
+             "max": 1,
+             "per": "scene"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "instanceId": "item-13"
+   },
+   {
+    "name": "Corrector Sprite",
+    "note": "",
+    "type": "gear",
+    "qty": 2,
+    "capped": false,
+    "automation": {
+     "rollOptions": [
+      {
+       "id": "advantage",
+       "label": "Corrector Sprite",
+       "roll": "attack",
+       "advantage": "advantage",
+       "uses": {
+        "max": 1,
+        "per": "shortRest"
+       },
+       "description": "Once per short rest.",
+       "texts": {
+        "option": "Advantage on an attack roll"
+       }
+      }
+     ]
+    },
+    "instanceId": "item-14"
+   }
+  ],
+  "loadout": [
+   {
+    "level": 4,
+    "domain": "Codex",
+    "type": "Grimoire",
+    "name": "Book of Grynn",
+    "text": "***Arcane Deflection:*** Once per long rest, **spend a Hope** to negate the damage of an attack targeting you or an ally within Very Close range.\n\n***Time Lock:*** Target an object within Far range. That object stops in time and space exactly where it is until your next rest. If a creature tries to move it, make a **Spellcast Roll** against them to maintain this spell.\n\n***Wall of Flame:*** Make a **Spellcast Roll (15)**. On a success, create a temporary wall of magical flame between two points within Far range. All creatures in its path must choose a side to be on, and anything that subsequently passes through the wall takes **4d10+3** magic damage.",
+    "recall": 2,
+    "spells": [
+     {
+      "name": "Arcane Deflection",
+      "text": "Once per long rest, **spend a Hope** to negate the damage of an attack targeting you or an ally within Very Close range.",
+      "automation": {
+       "uses": {
+        "max": 1,
+        "per": "longRest"
+       },
+       "mitigation": [
+        {
+         "id": "deflect",
+         "label": "Arcane Deflection: negate attack damage",
+         "description": "Once per long rest; an ally must be within Very Close range.",
+         "uses": "source",
+         "cost": {
+          "hope": 1
+         },
+         "negate": true,
+         "texts": {
+          "option": "Negate an attack's damage to you or a nearby ally"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "name": "Time Lock",
+      "text": "Target an object within Far range. That object stops in time and space exactly where it is until your next rest. If a creature tries to move it, make a **Spellcast Roll** against them to maintain this spell."
+     },
+     {
+      "name": "Wall of Flame",
+      "text": "Make a **Spellcast Roll (15)**. On a success, create a temporary wall of magical flame between two points within Far range. All creatures in its path must choose a side to be on, and anything that subsequently passes through the wall takes **4d10+3** magic damage.",
+      "automation": {
+       "spellcastDifficulty": 15,
+       "actions": [
+        {
+         "id": "damage",
+         "label": "Creature passes through wall: damage",
+         "texts": {
+          "button": "Creature passes through wall: damage",
+          "chatButton": "Creature passes through wall: damage",
+          "roll": "Creature passes through wall: damage",
+          "reportTitle": "{source} - Creature passes through wall: damage"
+         },
+         "damage": {
+          "dice": "4d10+3",
+          "fixed": true,
+          "type": "magic"
+         }
+        }
+       ],
+       "conditionalRollTriggers": [
+        {
+         "id": "damage",
+         "label": "Successful Wall of Flame: passage damage",
+         "on": "card:Wall of Flame",
+         "successIfKnown": true,
+         "damage": {
+          "dice": "4d10+3",
+          "fixed": true,
+          "type": "magic"
+         },
+         "description": "Use for a creature subsequently passing through the wall, not for casting it."
+        }
+       ]
+      }
+     }
+    ],
+    "instanceId": "card-8"
+   },
+   {
+    "level": 4,
+    "domain": "Blade",
+    "type": "Ability",
+    "name": "Fortified Armor",
+    "text": "While you are wearing armor, gain a +2 bonus to your damage thresholds.",
+    "recall": 0,
+    "automation": {
+     "conditionalModifiers": [
+      {
+       "stat": "thresholds",
+       "value": 2,
+       "requiresArmor": true
+      }
+     ]
+    },
+    "instanceId": "card-9"
+   },
+   {
+    "level": 9,
+    "domain": "Midnight",
+    "type": "Ability",
+    "name": "Twilight Toll",
+    "text": "Choose a target within Far range. When you succeed on an action roll against them that doesn’t result in making a damage roll, place a token on this card. When you deal damage to this target, spend any number of tokens to add a** d12** for each token spent to your damage roll. You can only hold Twilight Toll on one creature at a time.\n\nWhen you choose a new target or take a rest, clear all unspent tokens.",
+    "recall": 1,
+    "automation": {
+     "resources": [
+      {
+       "id": "twilight",
+       "label": "Twilight Toll tokens",
+       "initial": 0,
+       "resetOn": "rest"
+      }
+     ],
+     "actions": [
+      {
+       "id": "gain",
+       "label": "Successful non-damaging action against chosen target: gain token",
+       "texts": {
+        "button": "Successful non-damaging action against chosen target: gain token",
+        "chatButton": "Successful non-damaging action against chosen target: gain token",
+        "roll": "Successful non-damaging action against chosen target: gain token",
+        "reportTitle": "{source} - Successful non-damaging action against chosen target: gain token"
+       },
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "twilight",
+         "amount": 1
+        }
+       ]
+      },
+      {
+       "id": "clear",
+       "label": "New target or rest: clear tokens",
+       "texts": {
+        "button": "New target or rest: clear tokens",
+        "chatButton": "New target or rest: clear tokens",
+        "roll": "New target or rest: clear tokens",
+        "reportTitle": "{source} - New target or rest: clear tokens"
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "twilight",
+         "amount": "all"
+        }
+       ]
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "toll",
+       "label": "Twilight Toll token",
+       "texts": {
+        "option": "Spend tokens to add a d12 each to damage",
+        "applied": "{source} - Twilight Toll token"
+       },
+       "roll": "damage",
+       "dice": "1d12",
+       "quantity": {
+        "resource": "twilight",
+        "label": "Twilight Toll tokens to spend"
+       },
+       "cost": {
+        "twilight": 1
+       },
+       "description": "Only damage to the chosen target."
+      }
+     ]
+    },
+    "instanceId": "card-10"
+   }
+  ],
+  "vault": [],
+  "description": {
+   "Name": "Rester",
+   "Pronouns": "",
+   "Age": "",
+   "Height": "",
+   "Physique": "",
+   "Eyes": "",
+   "Hair": "",
+   "Skin / Fur": "",
+   "Attire": "",
+   "Attitude": ""
+  },
+  "otherDetails": "",
+  "notes": "",
+  "backgroundQuestions": [],
+  "connections": [],
+  "activeArmor": {
+   "name": "Heartsteel Armor",
+   "image": "/item-icons/lorc/breastplate.svg",
+   "score": 5,
+   "major": 12,
+   "severe": 27,
+   "tier": 3,
+   "feature": {
+    "name": "Tempered Spirit",
+    "text": "If you begin a scene with more Hope than the GM has Fear, gain +1 Armor Score and +1 Evasion for that scene."
+   },
+   "automation": {
+    "uses": {
+     "max": 1,
+     "per": "scene"
+    },
+    "actions": [
+     {
+      "id": "use",
+      "label": "Tempered Spirit: began the scene with more Hope than Fear",
+      "texts": {
+       "button": "Tempered Spirit: began the scene with more Hope than Fear",
+       "chatButton": "Tempered Spirit: began the scene with more Hope than Fear",
+       "roll": "Tempered Spirit: began the scene with more Hope than Fear",
+       "reportTitle": "{source} - Tempered Spirit: began the scene with more Hope than Fear"
+      },
+      "steps": [
+       {
+        "op": "effect",
+        "effect": {
+         "name": "Tempered Spirit",
+         "kind": "buff",
+         "until": "scene",
+         "text": "+1 Armor Score and +1 Evasion for this scene.",
+         "modifiers": [
+          {
+           "stat": "armorScore",
+           "value": 1
+          },
+          {
+           "stat": "evasion",
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "instanceId": "armor-11"
+  },
+  "resources": {
+   "twilight": 3,
+   "poison": 4,
+   "feedTokens": 5
+  },
+  "nextInstanceId": 15,
+  "automationState": {
+   "version": 1,
+   "sources": {
+    "feat-1": {
+     "source": {
+      "kind": "feature",
+      "name": "Battle Ritual"
+     },
+     "legacy": true,
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "longRest"
+      }
+     }
+    },
+    "feat-2": {
+     "source": {
+      "kind": "feature",
+      "name": "Toxic Concoctions"
+     },
+     "legacy": true,
+     "resources": {
+      "poison": 4
+     }
+    },
+    "feat-3": {
+     "source": {
+      "kind": "feature",
+      "name": "Feed"
+     },
+     "legacy": true,
+     "resources": {
+      "feedTokens": 5
+     }
+    },
+    "heritage-4": {
+     "source": {
+      "kind": "heritage",
+      "name": "Hallowed Aura"
+     },
+     "legacy": true,
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "longRest"
+      }
+     }
+    },
+    "heritage-5": {
+     "source": {
+      "kind": "heritage",
+      "name": "Celestial Wings"
+     },
+     "legacy": true,
+     "counters": {
+      "mitigation-wings": {
+       "used": 1,
+       "per": "scene"
+      }
+     }
+    },
+    "heritage-6": {
+     "source": {
+      "kind": "heritage",
+      "name": "Luckbender"
+     },
+     "legacy": true,
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "session"
+      }
+     }
+    },
+    "heritage-7": {
+     "source": {
+      "kind": "heritage",
+      "name": "Danger Sense"
+     },
+     "legacy": true,
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "rest"
+      }
+     }
+    },
+    "card-8/spell:Arcane Deflection": {
+     "source": {
+      "kind": "spell",
+      "name": "Arcane Deflection"
+     },
+     "legacy": true,
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "longRest"
+      }
+     }
+    },
+    "card-10": {
+     "source": {
+      "kind": "card",
+      "name": "Twilight Toll"
+     },
+     "legacy": true,
+     "resources": {
+      "twilight": 3
+     }
+    },
+    "armor-11": {
+     "source": {
+      "kind": "armor",
+      "name": "Heartsteel Armor"
+     },
+     "legacy": true,
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "scene"
+      }
+     }
+    },
+    "item-14": {
+     "source": {
+      "kind": "item",
+      "name": "Corrector Sprite"
+     },
+     "legacy": true,
+     "counters": {
+      "option-advantage": {
+       "used": 1,
+       "per": "shortRest"
+      }
+     }
+    }
+   }
+  },
+  "permanentHp": 0,
+  "scars": 0
+ },
+ "v2": {
+  "mancer": {
+   "done": true
+  },
+  "levelUps": [],
+  "name": "Rester",
+  "pronouns": "",
+  "className": "",
+  "subclass": "",
+  "domains": [],
+  "ancestry": "",
+  "community": "",
+  "player": "",
+  "level": 5,
+  "evasion": 0,
+  "effects": [],
+  "usage": {
+   "feat:Hallowed Aura": {
+    "used": 1,
+    "per": "longRest"
+   },
+   "feat:Celestial Wings:mitigation:wings": {
+    "used": 1,
+    "per": "scene"
+   },
+   "card:Book of Grynn/Arcane Deflection": {
+    "used": 1,
+    "per": "longRest"
+   },
+   "feat:Luckbender": {
+    "used": 1,
+    "per": "session"
+   },
+   "feat:Danger Sense": {
+    "used": 1,
+    "per": "rest"
+   },
+   "armor:Heartsteel Armor": {
+    "used": 1,
+    "per": "scene"
+   },
+   "feat:Battle Ritual": {
+    "used": 1,
+    "per": "longRest"
+   },
+   "item:Corrector Sprite:roll:advantage": {
+    "used": 1,
+    "per": "shortRest"
+   }
+  },
+  "armorTrack": {
+   "slots": 5,
+   "total": 12,
+   "on": 0
+  },
+  "hp": {
+   "slots": 0,
+   "total": 12,
+   "on": 0
+  },
+  "stress": {
+   "slots": 6,
+   "total": 12,
+   "on": 0
+  },
+  "hope": {
+   "slots": 6,
+   "total": 6,
+   "on": 3
+  },
+  "proficiency": {
+   "slots": 6,
+   "total": 6,
+   "on": 1
+  },
+  "traits": [
+   {
+    "name": "Agility",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Strength",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Finesse",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Instinct",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Presence",
+    "mod": 0,
+    "marked": false
+   },
+   {
+    "name": "Knowledge",
+    "mod": 0,
+    "marked": false
+   }
+  ],
+  "experiences": [],
+  "features": [
+   {
+    "source": "Class feature - warrior-call-of-the-brave-foundation",
+    "name": "Battle Ritual",
+    "text": "",
+    "automation": {
+     "rules": [
+      {
+       "id": "limits",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "counter",
+         "id": "source",
+         "max": 1,
+         "per": "longRest"
+        }
+       ]
+      },
+      {
+       "id": "action-use",
+       "label": "Perform battle ritual",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "use",
+         "counter": "source"
+        },
+        {
+         "type": "change",
+         "operation": "clear",
+         "resource": {
+          "track": "stress"
+         },
+         "amount": 2
+        },
+        {
+         "type": "change",
+         "operation": "gain",
+         "resource": {
+          "track": "hope"
+         },
+         "amount": 2
+        }
+       ],
+       "texts": {
+        "button": "Perform ritual",
+        "chatButton": "Perform battle ritual",
+        "roll": "Perform battle ritual"
+       }
+      }
+     ]
+    },
+    "instanceId": "feat-1"
+   },
+   {
+    "source": "Class feature - assassin-poisoners-guild-foundation",
+    "name": "Toxic Concoctions",
+    "text": "",
+    "automation": {
+     "rules": [
+      {
+       "id": "resources",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "resource",
+         "id": "poison",
+         "label": "Poison tokens",
+         "initial": 0,
+         "pool": "poison",
+         "reset": {
+          "per": "longRest"
+         }
+        }
+       ]
+      },
+      {
+       "id": "action-brew",
+       "label": "Brew toxic concoctions",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "spend",
+         "resource": {
+          "track": "stress"
+         },
+         "amount": 1
+        },
+        {
+         "type": "roll",
+         "dice": {
+          "count": 1,
+          "sides": 4,
+          "bonus": 1
+         },
+         "as": "stepRoll0"
+        },
+        {
+         "type": "change",
+         "operation": "gain",
+         "resource": {
+          "resource": "poison"
+         },
+         "amount": {
+          "expr": "max(0, results.stepRoll0.total)"
+         }
+        }
+       ],
+       "texts": {
+        "button": "Brew concoctions",
+        "chatButton": "Brew toxic concoctions",
+        "roll": "Brew toxic concoctions"
+       }
+      },
+      {
+       "id": "action-poison",
+       "label": "Afflict with poison",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "spend",
+         "resource": {
+          "resource": "poison"
+         },
+         "amount": 1
+        }
+       ],
+       "texts": {
+        "button": "Afflict with poison",
+        "chatButton": "Afflict with poison",
+        "roll": "Afflict with poison"
+       }
+      },
+      {
+       "id": "option-leech-weed",
+       "label": "Leech Weed",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "damage",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "rollModifier",
+         "dice": {
+          "count": 1,
+          "sides": 6
+         }
+        },
+        {
+         "type": "spend",
+         "resource": {
+          "resource": "poison"
+         },
+         "amount": 1
+        }
+       ],
+       "description": "Successful weapon attack; don't spend another token for the same poison.",
+       "texts": {
+        "option": "Afflict with Leech Weed poison"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "leech-weed"
+       }
+      },
+      {
+       "id": "trigger-poison",
+       "label": "Afflict with poison",
+       "trigger": {
+        "type": "roll",
+        "phase": "after",
+        "on": "attack",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "spend",
+         "resource": {
+          "resource": "poison"
+         },
+         "amount": 1
+        }
+       ],
+       "description": "Use after a successful weapon attack to afflict the target with a poison you know. Leech Weed and Fear Leaf damage options spend their own token instead.",
+       "texts": {
+        "chatButton": "Afflict with poison"
+       },
+       "condition": {
+        "expr": "(event.roll.weapon && contains(event.roll.tags, \"attack\"))"
+       }
+      }
+     ]
+    },
+    "instanceId": "feat-2"
+   },
+   {
+    "source": "Class feature - vampire",
+    "name": "Feed",
+    "text": "",
+    "automation": {
+     "rules": [
+      {
+       "id": "resources",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "resource",
+         "id": "feedTokens",
+         "label": "Feed tokens",
+         "initial": 0,
+         "pool": "feedTokens",
+         "max": 6,
+         "loss": 1
+        }
+       ]
+      },
+      {
+       "id": "option-feed-fear",
+       "label": "Spend a token (Fear d20)",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "action",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "rollModifier",
+         "value": 0
+        },
+        {
+         "type": "dualityDice",
+         "operation": "replaceDie",
+         "die": "fear",
+         "size": 20
+        },
+        {
+         "type": "spend",
+         "resource": {
+          "resource": "feedTokens"
+         },
+         "amount": 1
+        }
+       ],
+       "texts": {
+        "option": "Spend a Feed token for a bonus"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "feed-fear"
+       }
+      },
+      {
+       "id": "option-hungry",
+       "label": "No Feed tokens (disadvantage)",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "action",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any",
+        "defaultOn": true
+       },
+       "steps": [
+        {
+         "type": "rollModifier",
+         "value": 0
+        },
+        {
+         "type": "dualityDice",
+         "operation": "disadvantage"
+        }
+       ],
+       "description": "Only while you hold none.",
+       "texts": {
+        "option": "Disadvantage with no Feed tokens"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "hungry"
+       },
+       "condition": {
+        "expr": "(resources[\"feedTokens\"] == 0)"
+       }
+      },
+      {
+       "id": "option-hungry-reaction",
+       "label": "No Feed tokens (disadvantage)",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "reaction",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any",
+        "defaultOn": true
+       },
+       "steps": [
+        {
+         "type": "rollModifier",
+         "value": 0
+        },
+        {
+         "type": "dualityDice",
+         "operation": "disadvantage"
+        }
+       ],
+       "description": "Only while you hold none.",
+       "texts": {
+        "option": "Disadvantage with no Feed tokens"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "hungry-reaction"
+       },
+       "condition": {
+        "expr": "(resources[\"feedTokens\"] == 0)"
+       }
+      },
+      {
+       "id": "trigger-feed",
+       "label": "Feed",
+       "trigger": {
+        "type": "roll",
+        "phase": "after",
+        "on": "attack",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any",
+        "section": "feature"
+       },
+       "steps": [
+        {
+         "type": "requestAmount",
+         "prompt": "HP marked by the target",
+         "min": 1,
+         "max": 6,
+         "as": "tokens"
+        },
+        {
+         "type": "spend",
+         "resource": {
+          "track": "stress"
+         },
+         "amount": 1
+        },
+        {
+         "type": "let",
+         "as": "tokensBefore",
+         "value": {
+          "expr": "resources[\"feedTokens\"]"
+         }
+        },
+        {
+         "type": "change",
+         "resource": {
+          "resource": "feedTokens"
+         },
+         "operation": "set",
+         "amount": {
+          "expr": "min(6, resources[\"feedTokens\"] + results.tokens)"
+         }
+        },
+        {
+         "type": "report",
+         "text": "Gained {gained} Feed tokens ({total}/6).",
+         "values": {
+          "gained": {
+           "expr": "resources[\"feedTokens\"] - results.tokensBefore"
+          },
+          "total": {
+           "expr": "resources[\"feedTokens\"]"
+          }
+         }
+        }
+       ],
+       "description": "Use only after a successful Fangs attack against a creature that can bleed.",
+       "texts": {
+        "chatButton": "Feed"
+       },
+       "condition": {
+        "expr": "(event.roll.weaponName == \"Fangs\")"
+       }
+      }
+     ]
+    },
+    "instanceId": "feat-3"
+   }
+  ],
+  "heritage": [
+   {
+    "source": "Ancestry - aetheris",
+    "name": "Hallowed Aura",
+    "text": "",
+    "automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Hallowed Aura",
+       "texts": {
+        "button": "Hallowed Aura",
+        "chatButton": "Hallowed Aura",
+        "roll": "Hallowed Aura"
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "hope",
+       "label": "Hallowed Aura: change Fear into Hope",
+       "texts": {
+        "chatButton": "Hallowed Aura: change Fear into Hope"
+       },
+       "on": "action",
+       "when": "fear",
+       "outcome": "hope",
+       "audience": "ally",
+       "description": "An ally within Close range rolled with Fear."
+      }
+     ]
+    },
+    "instanceId": "heritage-4"
+   },
+   {
+    "source": "Ancestry - aetheris",
+    "name": "Celestial Wings",
+    "text": "",
+    "automation": {
+     "mitigation": [
+      {
+       "uses": {
+        "max": 1,
+        "per": "scene"
+       },
+       "id": "wings",
+       "label": "Spend Hope instead of an Armor Slot",
+       "description": "Once per scene while flying, instead of marking an Armor Slot.",
+       "severity": 1,
+       "cost": {
+        "hope": 1
+       },
+       "texts": {
+        "option": "Spend Hope instead of an Armor Slot"
+       }
+      }
+     ]
+    },
+    "instanceId": "heritage-5"
+   },
+   {
+    "source": "Ancestry - faerie",
+    "name": "Luckbender",
+    "text": "",
+    "automation": {
+     "rules": [
+      {
+       "id": "limits",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "counter",
+         "id": "source",
+         "max": 1,
+         "per": "session"
+        }
+       ]
+      },
+      {
+       "id": "action-use",
+       "label": "Luckbender: roll Duality Dice",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "spend",
+         "resource": {
+          "track": "hope"
+         },
+         "amount": 3
+        },
+        {
+         "type": "use",
+         "counter": "source"
+        },
+        {
+         "type": "requestRoll",
+         "action": "use",
+         "as": "actionRoll"
+        }
+       ],
+       "texts": {
+        "button": "Roll Duality Dice",
+        "chatButton": "Luckbender: roll Duality Dice",
+        "roll": "Luckbender: roll Duality Dice"
+       }
+      },
+      {
+       "id": "trigger-reroll",
+       "label": "Luckbender: reroll Duality Dice",
+       "trigger": {
+        "type": "roll",
+        "phase": "after",
+        "on": "action",
+        "activation": "optional",
+        "audience": "any",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "require",
+         "when": {
+          "expr": "event.roll.hasDuality"
+         },
+         "unavailable": "This feature requires a Duality roll."
+        },
+        {
+         "type": "spend",
+         "resource": {
+          "track": "hope"
+         },
+         "amount": 3
+        },
+        {
+         "type": "use",
+         "counter": "source"
+        },
+        {
+         "type": "dualityDice",
+         "operation": "repeat",
+         "die": "duality"
+        }
+       ],
+       "description": "You or a willing ally within Close range made an action roll.",
+       "texts": {
+        "chatButton": "Luckbender: reroll Duality Dice"
+       }
+      }
+     ]
+    },
+    "instanceId": "heritage-6"
+   },
+   {
+    "source": "Ancestry - goblin",
+    "name": "Danger Sense",
+    "text": "",
+    "automation": {
+     "rules": [
+      {
+       "id": "limits",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "counter",
+         "id": "source",
+         "max": 1,
+         "per": "rest"
+        }
+       ]
+      },
+      {
+       "id": "action-use",
+       "label": "Danger Sense",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "use",
+         "counter": "source"
+        }
+       ],
+       "texts": {
+        "button": "Danger Sense",
+        "chatButton": "Danger Sense",
+        "roll": "Danger Sense"
+       }
+      }
+     ]
+    },
+    "instanceId": "heritage-7"
+   }
+  ],
+  "activeWeapons": [],
+  "carriedWeapons": [],
+  "carriedArmor": [
+   {
+    "name": "Full Fortified Armor",
+    "image": "/item-icons/lorc/breastplate.svg",
+    "score": 4,
+    "major": 15,
+    "severe": 40,
+    "tier": 4,
+    "feature": {
+     "name": "Fortified",
+     "text": "When you mark an Armor Slot, you reduce the severity of an attack by two thresholds instead of one."
+    },
+    "automation": {
+     "mitigation": [
+      {
+       "id": "fortified",
+       "label": "Fortified",
+       "passive": true,
+       "armorSeverity": 1,
+       "texts": {
+        "name": "Fortified",
+        "option": "Armor Slots reduce severity by two thresholds"
+       }
+      }
+     ]
+    },
+    "instanceId": "armor-12"
+   }
+  ],
+  "gold": 0,
+  "inventory": [
+   {
+    "name": "Potion of Spiraling Vision",
+    "note": "",
+    "type": "consumable",
+    "qty": 2,
+    "capped": true,
+    "automation": {
+     "rules": [
+      {
+       "id": "action-use",
+       "label": "Drink",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "applyEffect",
+         "effect": {
+          "key": "Spiraling Vision",
+          "name": "Spiraling Vision",
+          "kind": "buff",
+          "duration": "rest",
+          "stacking": "replaceKey",
+          "text": "Once per scene until your next rest, when you make a roll with your Duality Dice, you can mark a Stress to postpone the result and roll again, using the postponed result for your next roll. If you fail to use the postponed result in the scene, you permanently lose a Stress slot.",
+          "automation": {
+           "rules": [
+            {
+             "id": "limits",
+             "trigger": {
+              "type": "passive"
+             },
+             "steps": [
+              {
+               "type": "counter",
+               "id": "action-postpone",
+               "max": 1,
+               "per": "scene"
+              }
+             ]
+            },
+            {
+             "id": "action-postpone",
+             "label": "Postpone a Duality result",
+             "trigger": {
+              "type": "action",
+              "timing": "action",
+              "visibility": "sheet"
+             },
+             "steps": [
+              {
+               "type": "spend",
+               "resource": {
+                "track": "stress"
+               },
+               "amount": 1
+              },
+              {
+               "type": "use",
+               "counter": "action-postpone"
+              }
+             ],
+             "texts": {
+              "button": "Postpone a Duality result",
+              "chatButton": "Postpone a Duality result",
+              "roll": "Postpone a Duality result",
+              "reportTitle": "{source} - Postpone a Duality result"
+             }
+            }
+           ]
+          }
+         }
+        },
+        {
+         "type": "consumeItem",
+         "amount": 1
+        }
+       ],
+       "texts": {
+        "button": "Drink",
+        "chatButton": "Drink",
+        "roll": "Drink",
+        "reportTitle": "{source} - Drink"
+       }
+      }
+     ]
+    },
+    "instanceId": "item-13"
+   },
+   {
+    "name": "Corrector Sprite",
+    "note": "",
+    "type": "gear",
+    "qty": 2,
+    "capped": false,
+    "automation": {
+     "rules": [
+      {
+       "id": "limits",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "counter",
+         "id": "option-advantage",
+         "max": 1,
+         "per": "shortRest"
+        }
+       ]
+      },
+      {
+       "id": "option-advantage",
+       "label": "Corrector Sprite",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "attack",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "rollModifier",
+         "value": 0
+        },
+        {
+         "type": "dualityDice",
+         "operation": "advantage"
+        },
+        {
+         "type": "use",
+         "counter": "option-advantage"
+        }
+       ],
+       "description": "Once per short rest.",
+       "texts": {
+        "option": "Advantage on an attack roll"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "advantage",
+        "optionOwnUses": true
+       }
+      }
+     ]
+    },
+    "instanceId": "item-14"
+   }
+  ],
+  "loadout": [
+   {
+    "level": 4,
+    "domain": "Codex",
+    "type": "Grimoire",
+    "name": "Book of Grynn",
+    "text": "***Arcane Deflection:*** Once per long rest, **spend a Hope** to negate the damage of an attack targeting you or an ally within Very Close range.\n\n***Time Lock:*** Target an object within Far range. That object stops in time and space exactly where it is until your next rest. If a creature tries to move it, make a **Spellcast Roll** against them to maintain this spell.\n\n***Wall of Flame:*** Make a **Spellcast Roll (15)**. On a success, create a temporary wall of magical flame between two points within Far range. All creatures in its path must choose a side to be on, and anything that subsequently passes through the wall takes **4d10+3** magic damage.",
+    "recall": 2,
+    "spells": [
+     {
+      "name": "Arcane Deflection",
+      "text": "Once per long rest, **spend a Hope** to negate the damage of an attack targeting you or an ally within Very Close range.",
+      "automation": {
+       "uses": {
+        "max": 1,
+        "per": "longRest"
+       },
+       "mitigation": [
+        {
+         "id": "deflect",
+         "label": "Arcane Deflection: negate attack damage",
+         "description": "Once per long rest; an ally must be within Very Close range.",
+         "uses": "source",
+         "cost": {
+          "hope": 1
+         },
+         "negate": true,
+         "texts": {
+          "option": "Negate an attack's damage to you or a nearby ally"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "name": "Time Lock",
+      "text": "Target an object within Far range. That object stops in time and space exactly where it is until your next rest. If a creature tries to move it, make a **Spellcast Roll** against them to maintain this spell."
+     },
+     {
+      "name": "Wall of Flame",
+      "text": "Make a **Spellcast Roll (15)**. On a success, create a temporary wall of magical flame between two points within Far range. All creatures in its path must choose a side to be on, and anything that subsequently passes through the wall takes **4d10+3** magic damage.",
+      "automation": {
+       "spellcastDifficulty": 15,
+       "actions": [
+        {
+         "id": "damage",
+         "label": "Creature passes through wall: damage",
+         "texts": {
+          "button": "Creature passes through wall: damage",
+          "chatButton": "Creature passes through wall: damage",
+          "roll": "Creature passes through wall: damage",
+          "reportTitle": "{source} - Creature passes through wall: damage"
+         },
+         "damage": {
+          "dice": "4d10+3",
+          "fixed": true,
+          "type": "magic"
+         }
+        }
+       ],
+       "conditionalRollTriggers": [
+        {
+         "id": "damage",
+         "label": "Successful Wall of Flame: passage damage",
+         "on": "card:Wall of Flame",
+         "successIfKnown": true,
+         "damage": {
+          "dice": "4d10+3",
+          "fixed": true,
+          "type": "magic"
+         },
+         "description": "Use for a creature subsequently passing through the wall, not for casting it."
+        }
+       ]
+      }
+     }
+    ],
+    "instanceId": "card-8"
+   },
+   {
+    "level": 4,
+    "domain": "Blade",
+    "type": "Ability",
+    "name": "Fortified Armor",
+    "text": "While you are wearing armor, gain a +2 bonus to your damage thresholds.",
+    "recall": 0,
+    "automation": {
+     "rules": [
+      {
+       "id": "conditionalModifiers-0",
+       "trigger": {
+        "type": "passive"
+       },
+       "condition": {
+        "expr": "(equipped(\"armor\"))"
+       },
+       "steps": [
+        {
+         "type": "modify",
+         "stat": "thresholds",
+         "value": 2
+        }
+       ]
+      }
+     ]
+    },
+    "instanceId": "card-9"
+   },
+   {
+    "level": 9,
+    "domain": "Midnight",
+    "type": "Ability",
+    "name": "Twilight Toll",
+    "text": "Choose a target within Far range. When you succeed on an action roll against them that doesn’t result in making a damage roll, place a token on this card. When you deal damage to this target, spend any number of tokens to add a** d12** for each token spent to your damage roll. You can only hold Twilight Toll on one creature at a time.\n\nWhen you choose a new target or take a rest, clear all unspent tokens.",
+    "recall": 1,
+    "automation": {
+     "rules": [
+      {
+       "id": "resources",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "resource",
+         "id": "twilight",
+         "label": "Twilight Toll tokens",
+         "initial": 0,
+         "pool": "twilight",
+         "reset": {
+          "per": "rest"
+         }
+        }
+       ]
+      },
+      {
+       "id": "action-gain",
+       "label": "Successful non-damaging action against chosen target: gain token",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "change",
+         "operation": "gain",
+         "resource": {
+          "resource": "twilight"
+         },
+         "amount": 1
+        }
+       ],
+       "texts": {
+        "button": "Successful non-damaging action against chosen target: gain token",
+        "chatButton": "Successful non-damaging action against chosen target: gain token",
+        "roll": "Successful non-damaging action against chosen target: gain token",
+        "reportTitle": "{source} - Successful non-damaging action against chosen target: gain token"
+       }
+      },
+      {
+       "id": "action-clear",
+       "label": "New target or rest: clear tokens",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "change",
+         "operation": "clear",
+         "resource": {
+          "resource": "twilight"
+         },
+         "amount": "all"
+        }
+       ],
+       "texts": {
+        "button": "New target or rest: clear tokens",
+        "chatButton": "New target or rest: clear tokens",
+        "roll": "New target or rest: clear tokens",
+        "reportTitle": "{source} - New target or rest: clear tokens"
+       }
+      },
+      {
+       "id": "option-toll",
+       "label": "Twilight Toll token",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "damage",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "requestAmount",
+         "prompt": "Twilight Toll tokens to spend",
+         "min": 1,
+         "max": {
+          "expr": "resources[\"twilight\"]"
+         },
+         "maxLimit": 1000,
+         "as": "quantity",
+         "inline": true,
+         "costSuffix": " per token",
+         "bonusSuffix": " per token"
+        },
+        {
+         "type": "rollModifier",
+         "dice": {
+          "count": {
+           "expr": "(1) * results.quantity"
+          },
+          "sides": 12
+         }
+        },
+        {
+         "type": "spend",
+         "resource": {
+          "resource": "twilight"
+         },
+         "amount": {
+          "expr": "(1) * results.quantity"
+         }
+        }
+       ],
+       "description": "Only damage to the chosen target.",
+       "texts": {
+        "option": "Spend tokens to add a d12 each to damage",
+        "applied": "{source} - Twilight Toll token"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "toll"
+       }
+      }
+     ]
+    },
+    "instanceId": "card-10"
+   }
+  ],
+  "vault": [],
+  "description": {
+   "Name": "Rester",
+   "Pronouns": "",
+   "Age": "",
+   "Height": "",
+   "Physique": "",
+   "Eyes": "",
+   "Hair": "",
+   "Skin / Fur": "",
+   "Attire": "",
+   "Attitude": ""
+  },
+  "otherDetails": "",
+  "notes": "",
+  "backgroundQuestions": [],
+  "connections": [],
+  "activeArmor": {
+   "name": "Heartsteel Armor",
+   "image": "/item-icons/lorc/breastplate.svg",
+   "score": 5,
+   "major": 12,
+   "severe": 27,
+   "tier": 3,
+   "feature": {
+    "name": "Tempered Spirit",
+    "text": "If you begin a scene with more Hope than the GM has Fear, gain +1 Armor Score and +1 Evasion for that scene."
+   },
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Tempered Spirit: began the scene with more Hope than Fear",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Tempered Spirit",
+         "name": "Tempered Spirit",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "+1 Armor Score and +1 Evasion for this scene.",
+         "automation": {
+          "rules": [
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "armorScore",
+              "value": 1
+             }
+            ]
+           },
+           {
+            "id": "modifiers-1",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 1
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Tempered Spirit: began the scene with more Hope than Fear",
+       "chatButton": "Tempered Spirit: began the scene with more Hope than Fear",
+       "roll": "Tempered Spirit: began the scene with more Hope than Fear",
+       "reportTitle": "{source} - Tempered Spirit: began the scene with more Hope than Fear"
+      }
+     }
+    ]
+   },
+   "instanceId": "armor-11"
+  },
+  "resources": {
+   "twilight": 3,
+   "poison": 4,
+   "feedTokens": 5
+  },
+  "nextInstanceId": 15,
+  "automationState": {
+   "version": 1,
+   "sources": {
+    "feat-1": {
+     "source": {
+      "kind": "feature",
+      "name": "Battle Ritual"
+     },
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "longRest"
+      }
+     }
+    },
+    "heritage-4": {
+     "source": {
+      "kind": "heritage",
+      "name": "Hallowed Aura"
+     },
+     "legacy": true,
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "longRest"
+      }
+     }
+    },
+    "heritage-5": {
+     "source": {
+      "kind": "heritage",
+      "name": "Celestial Wings"
+     },
+     "legacy": true,
+     "counters": {
+      "mitigation-wings": {
+       "used": 1,
+       "per": "scene"
+      }
+     }
+    },
+    "heritage-6": {
+     "source": {
+      "kind": "heritage",
+      "name": "Luckbender"
+     },
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "session"
+      }
+     }
+    },
+    "heritage-7": {
+     "source": {
+      "kind": "heritage",
+      "name": "Danger Sense"
+     },
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "rest"
+      }
+     }
+    },
+    "card-8/spell:Arcane Deflection": {
+     "source": {
+      "kind": "spell",
+      "name": "Arcane Deflection"
+     },
+     "legacy": true,
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "longRest"
+      }
+     }
+    },
+    "armor-11": {
+     "source": {
+      "kind": "armor",
+      "name": "Heartsteel Armor"
+     },
+     "counters": {
+      "source": {
+       "used": 1,
+       "per": "scene"
+      }
+     }
+    },
+    "item-14": {
+     "source": {
+      "kind": "item",
+      "name": "Corrector Sprite"
+     },
+     "counters": {
+      "option-advantage": {
+       "used": 1,
+       "per": "shortRest"
+      }
+     }
+    }
+   }
+  },
+  "permanentHp": 0,
+  "scars": 0
+ },
+ "after": {
+  "scene": {
+   "usage": {
+    "feat:Hallowed Aura": {
+     "used": 1,
+     "per": "longRest"
+    },
+    "card:Book of Grynn/Arcane Deflection": {
+     "used": 1,
+     "per": "longRest"
+    },
+    "feat:Luckbender": {
+     "used": 1,
+     "per": "session"
+    },
+    "feat:Danger Sense": {
+     "used": 1,
+     "per": "rest"
+    },
+    "feat:Battle Ritual": {
+     "used": 1,
+     "per": "longRest"
+    },
+    "item:Corrector Sprite:roll:advantage": {
+     "used": 1,
+     "per": "shortRest"
+    }
+   },
+   "counters": {
+    "feat-1": {
+     "source": {
+      "used": 1,
+      "per": "longRest"
+     }
+    },
+    "heritage-6": {
+     "source": {
+      "used": 1,
+      "per": "session"
+     }
+    },
+    "heritage-7": {
+     "source": {
+      "used": 1,
+      "per": "rest"
+     }
+    },
+    "item-14": {
+     "option-advantage": {
+      "used": 1,
+      "per": "shortRest"
+     }
+    }
+   }
+  },
+  "session": {
+   "usage": {
+    "feat:Hallowed Aura": {
+     "used": 1,
+     "per": "longRest"
+    },
+    "card:Book of Grynn/Arcane Deflection": {
+     "used": 1,
+     "per": "longRest"
+    },
+    "feat:Danger Sense": {
+     "used": 1,
+     "per": "rest"
+    },
+    "feat:Battle Ritual": {
+     "used": 1,
+     "per": "longRest"
+    },
+    "item:Corrector Sprite:roll:advantage": {
+     "used": 1,
+     "per": "shortRest"
+    }
+   },
+   "counters": {
+    "feat-1": {
+     "source": {
+      "used": 1,
+      "per": "longRest"
+     }
+    },
+    "heritage-7": {
+     "source": {
+      "used": 1,
+      "per": "rest"
+     }
+    },
+    "item-14": {
+     "option-advantage": {
+      "used": 1,
+      "per": "shortRest"
+     }
+    }
+   }
+  }
+ }
+}

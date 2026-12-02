@@ -819,15 +819,18 @@ class Execution {
 
   /** A declared resource's initial value, clamped to its maximum. */
   initialValue(source: RuntimeSource, id: string): number {
+    const initial = this.unclampedInitial(source, id);
+    const max = this.resourceMax(source, id);
+    return max === undefined ? initial : Math.min(initial, max);
+  }
+
+  /** A declared resource's initial value, at least 0, not yet clamped to its maximum (v1 `applyRest` writes it so). */
+  unclampedInitial(source: RuntimeSource, id: string): number {
     const declaration = declarationsOf(source.automation).resources.get(id);
     if (!declaration) throw new EvaluationError('reference', `Source "${source.name}" declares no resource "${id}"`);
     const frame = { ...this.sourceFrame(source), declared: { ...declarationsOf(source.automation), resources: new Map() } };
     const path = `${declaration.path}/initial`;
-    return this.guarded(`${source.key}/${id}`, frame, path, () => {
-      const initial = Math.max(0, this.number(frame, declaration.step.initial, path));
-      const max = this.resourceMax(source, id);
-      return max === undefined ? initial : Math.min(initial, max);
-    });
+    return this.guarded(`${source.key}/${id}`, frame, path, () => Math.max(0, this.number(frame, declaration.step.initial, path)));
   }
 
   /** A number field (`loss`, `reset/to`) of a declared resource, evaluated in its source like its initial value. */
@@ -2456,12 +2459,14 @@ export function sharedPoolInitials(ctx: RuntimeContext): Map<string, number | st
 export interface PeriodResourceResets { pools: Map<string, number>; resources: Map<string, Map<string, number>> }
 
 /**
- * The values v2 `resource` declarations take at a reset event, by v1's rest rules (`applyRest`): on a long rest every active
- * source's resource with a `loss` first loses it (v1 `longRestLoss`, floored at 0), then every resource whose `reset.per` is
- * in `periods` is set to its `reset.to`, else its initial value (v1 `resetValue ?? initial`), at least 0 and at most its
- * maximum. Local resources of every source are reset (v1 also resets the resources of vaulted cards); a shared pool is reset
- * once per key by its defining active source, else by the last inactive source sharing it. A value that cannot be evaluated
- * is left unchanged. Only the context's sources are considered.
+ * The values v2 `resource` declarations take at a reset event, by v1's rest rules (`applyRest`). With `longRestLoss`, every
+ * active source's resource with a `loss` loses it (v1 `longRestLoss`, floored at 0); v1 applies it before the rest ends any
+ * effect, so `applyRest` calls this once for the losses (no periods) and again after the effects ended for the resets. Every
+ * resource whose `reset.per` is in `periods` is set to its `reset.to`, else its initial value, at least 0 (v1
+ * `max(minimumReset ?? 0, resetValue ?? initial)`): a pool unclamped, as v1, a local resource clamped to its maximum. Local
+ * resources of every source are reset (v1 also resets the resources of vaulted cards); a shared pool is reset once per key by
+ * its defining active source, else by the last inactive source sharing it. A value that cannot be evaluated is left
+ * unchanged. Only the context's sources are considered.
  */
 export function periodResourceResets(ctx: RuntimeContext, periods: ReadonlySet<Reset>, longRest: boolean): PeriodResourceResets {
   const exec = new Execution({ ...ctx, interactions: undefined }, false);
@@ -2504,16 +2509,20 @@ export function periodResourceResets(ctx: RuntimeContext, periods: ReadonlySet<R
       });
     }
   }
-  const resetValue = (source: RuntimeSource, id: string, step: Extract<Step, { type: 'resource' }>) => {
-    if (step.reset!.to === undefined) return exec.initialValue(source, id);
-    const value = Math.max(0, exec.resourceNumber(source, id, 'reset/to', step.reset!.to));
-    const max = exec.resourceMax(source, id);
-    return max === undefined ? value : Math.min(value, max);
-  };
+  // v1 writes max(minimumReset ?? 0, resetValue ?? initial) unclamped; its syncResources (and v2's materializeSharedPools for a
+  // pool) clamp it to the maximum and group room afterwards. minimumReset and resetValue never convert (the converter rejects
+  // them), so the floor is 0 and the value is `reset.to` (native v2 only) or the initial value.
+  const resetValue = (source: RuntimeSource, id: string, step: Extract<Step, { type: 'resource' }>) => step.reset!.to === undefined
+    ? exec.unclampedInitial(source, id) : Math.max(0, exec.resourceNumber(source, id, 'reset/to', step.reset!.to));
   for (const source of sources)
     for (const [id, { step }] of declarationsOf(source.automation).resources)
       if (step.pool === undefined && step.reset && periods.has(step.reset.per))
-        evaluated(() => setLocal(source, id, resetValue(source, id, step)));
+        evaluated(() => {
+          // Nothing re-clamps a local resource after the rest, so it is clamped to its maximum here.
+          const max = exec.resourceMax(source, id);
+          const value = resetValue(source, id, step);
+          setLocal(source, id, max === undefined ? value : Math.min(value, max));
+        });
   for (const [key, definition] of pools) {
     const step = declarationsOf(definition.source.automation).resources.get(definition.resource)!.step;
     if (step.reset && periods.has(step.reset.per))

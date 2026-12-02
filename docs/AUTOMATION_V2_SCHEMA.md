@@ -1731,9 +1731,13 @@ chat report and sends the refreshed state in the `sheetFeature` message.
 
 On a rest, v2 `resource` declarations follow v1's rest rules for `resetOn` and `longRestLoss`
 (`periodResourceResets` in runtime.ts, applied by `applyPeriodResourceResets` in dispatch.ts): on a long rest
-each active source's resource with a `loss` first loses it (floored at 0), then every resource whose
-`reset.per` is among the rest's periods is set to `reset.to`, else its initial value, at least 0 and at most
-its maximum. Local resources of every source are reset (v1 also resets vaulted cards' resources); a shared
+each active source's resource with a `loss` loses it (floored at 0) where v1 applies `longRestLoss`, before
+the rest ends any effect, so Wild Surge's zeroing and `effect.expired` consequences see the reduced value. After
+the effects ended, every resource whose `reset.per` is among the rest's periods is set to `reset.to`, else its
+initial value, floored at 0 (v1 `max(minimumReset ?? 0, resetValue ?? initial)`; the converter rejects
+`minimumReset` and `resetValue`, so a resource holding one stays v1). A pool is written unclamped, as v1 writes
+its resources, and the rest's resource sync clamps it to its maximum and group room; a local resource, which no
+sync re-clamps, is clamped to its maximum when reset. Local resources of every source are reset (v1 also resets vaulted cards' resources); a shared
 pool is reset once per key by its defining active source, else by the last inactive source sharing it. A
 value that cannot be evaluated is left unchanged. The host's scene end and new session do not reset v2
 resources: v1 has no scene-reset resources, and v1's session resources (`ResourceDef.session`,
