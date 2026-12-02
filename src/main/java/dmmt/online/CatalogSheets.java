@@ -255,9 +255,19 @@ final class CatalogSheets {
         }
     }
 
+    /** Catalog categories whose rules are shared content that saved rows follow on every load (persist.ts refresh). */
+    private static final java.util.Set<String> SHARED_CONTENT = java.util.Set.of("classes", "ancestries", "communities",
+            "transformations", "domain-cards");
+
     private static void merge(ObjectNode sheet, ObjectNode row, ObjectNode values, ObjectNode legacy, String category, String id) {
         String oldName = row.path("name").asText();
         JsonNode previous = row.path("catalog").path("values");
+        // Task R3: a feature, heritage or card row never linked before has no recorded catalog values; its baseline is the
+        // current entry. If the entry's automation has since switched version (a maintained source rewritten as v2), the
+        // stored copy is the earlier catalog copy, not an override: these rows follow the compendium (as the browser's
+        // refresh does), so they take the catalog copy instead of staying v1 for good. Equipment rows keep the R2/G3g rule
+        // (an unlinked differing copy is a GM override and is kept whole).
+        boolean firstLink = !previous.isObject() && SHARED_CONTENT.contains(category);
         if (!previous.isObject()) previous = legacy;
         var keys = new java.util.LinkedHashSet<String>();
         previous.fieldNames().forEachRemaining(keys::add);
@@ -269,6 +279,11 @@ final class CatalogSheets {
             // field into a v2 block (or the reverse) would make a hybrid that is neither version (task G3g keeps such rows).
             boolean versionSwitch = "automation".equals(key) && row.has(key) && (CatalogSources.isV2(row.get(key)) != CatalogSources.isV2(values.get(key))
                     || CatalogSources.isV2(previous.get(key)) != CatalogSources.isV2(values.get(key)));
+            if (versionSwitch && firstLink) {
+                if (values.has(key)) row.set(key, values.get(key).deepCopy());
+                else row.remove(key);
+                continue;
+            }
             if (versionSwitch && !Objects.equals(row.get(key), previous.get(key))) continue;
             if ("name".equals(key) || "image".equals(key) && !row.has(key) || Objects.equals(row.get(key), previous.get(key))) {
                 if (values.has(key)) row.set(key, values.get(key).deepCopy());

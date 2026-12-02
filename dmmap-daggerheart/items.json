@@ -256,15 +256,33 @@
    "rarity": "Uncommon",
    "text": "When you succeed on an attack with an arrow stored in this quiver, gain a bonus to the damage roll equal to your current tier.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "quiver",
+      "id": "option-quiver",
       "label": "Charging Quiver",
-      "roll": "damage",
-      "value": "@tier",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": {
+         "expr": "actor.tier"
+        }
+       }
+      ],
       "description": "Only a successful attack with an arrow stored in this quiver.",
       "texts": {
        "option": "Add your tier to damage"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "quiver"
       }
      }
     ]
@@ -305,18 +323,28 @@
    "rarity": "Common",
    "text": "You can make a Finesse Roll using this net to trap a small creature. A trapped target can break free with a successful Attack Roll (16).",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Trap a creature",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "use",
+        "trait": "Finesse",
+        "as": "actionRoll"
+       }
+      ],
       "texts": {
        "button": "Trap a creature",
        "chatButton": "Trap a creature",
        "roll": "Trap a creature",
        "reportTitle": "{source} - Trap a creature"
-      },
-      "actionRoll": {
-       "trait": "Finesse"
       }
      }
     ]
@@ -343,18 +371,29 @@
    "rarity": "Common",
    "text": "Activate this pebble-sized stone to memorize the appearance of someone you can see. Spend a Hope to magically recreate this guise on yourself as an illusion.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Recreate a guise",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Recreate a guise",
        "chatButton": "Recreate a guise",
        "roll": "Recreate a guise",
        "reportTitle": "{source} - Recreate a guise"
-      },
-      "cost": {
-       "hope": 1
       }
      }
     ]
@@ -381,19 +420,52 @@
    "rarity": "Common",
    "text": "Three times per rest when you succeed on an attack with one of these arrows, you can add your Proficiency to the damage roll.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "piercing",
-      "label": "Piercing Arrows",
-      "roll": "damage",
-      "value": "@proficiency",
-      "description": "Only a successful attack with one of these arrows.",
-      "uses": {
-       "max": 3,
-       "per": "rest"
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
       },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "option-piercing",
+        "max": 3,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "option-piercing",
+      "label": "Piercing Arrows",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": {
+         "expr": "actor.base.proficiency"
+        }
+       },
+       {
+        "type": "use",
+        "counter": "option-piercing"
+       }
+      ],
+      "description": "Only a successful attack with one of these arrows.",
       "texts": {
        "option": "Add your Proficiency to damage"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "piercing",
+       "optionOwnUses": true
       }
      }
     ]
@@ -447,14 +519,34 @@
    "rarity": "Common",
    "text": "When you use this key to open a locked door, you gain advantage on the Finesse Roll.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "advantage",
+      "id": "option-advantage",
       "label": "Skeleton Key",
-      "roll": "trait:Finesse",
-      "advantage": "advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Finesse",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
       "texts": {
        "option": "Advantage on Finesse Rolls to open a locked door"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "advantage"
       }
      }
     ]
@@ -467,49 +559,96 @@
    "rarity": "Common",
    "text": "Position this prism in a location of your choosing and activate it. All allies within Close range of it gain a +1 bonus to their Spellcast Rolls. While activated, the prism can’t be moved. Once the prism is deactivated, it can’t be activated again until your next long rest.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "activate",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-activate",
       "label": "Activate prism",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Activate prism",
        "chatButton": "Activate prism",
        "roll": "Activate prism",
        "reportTitle": "{source} - Activate prism"
       },
-      "allowSourceOwner": true,
-      "chatBenefits": [
+      "invite": {
+       "rules": [
+        "action-activate-claim-prism"
+       ],
+       "allowSourceOwner": true
+      }
+     },
+     {
+      "id": "action-activate-claim-prism",
+      "label": "Within Close range: +1 Spellcast",
+      "trigger": {
+       "type": "claim"
+      },
+      "steps": [
        {
-        "id": "prism",
-        "label": "Within Close range: +1 Spellcast",
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Arcane Prism",
-           "kind": "buff",
-           "until": "manual",
-           "text": "+1 to Spellcast Rolls while within Close range of the activated prism. Remove this effect when the prism is deactivated or you leave its range.",
-           "rollOptions": [
-            {
-             "id": "prism",
-             "label": "Arcane Prism",
-             "roll": "spellcast",
-             "value": 1,
-             "defaultOn": true,
-             "description": "Only while within Close range of the activated prism.",
-             "texts": {
-              "option": "+1 to Spellcast Rolls"
+        "type": "applyEffect",
+        "effect": {
+         "key": "Arcane Prism",
+         "name": "Arcane Prism",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceSource",
+         "text": "+1 to Spellcast Rolls while within Close range of the activated prism. Remove this effect when the prism is deactivated or you leave its range.",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-prism",
+            "label": "Arcane Prism",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "spellcast",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 1
              }
+            ],
+            "description": "Only while within Close range of the activated prism.",
+            "texts": {
+             "option": "+1 to Spellcast Rolls"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "prism"
             }
-           ]
-          }
+           }
+          ]
          }
-        ]
+        }
        }
       ]
      }
@@ -580,19 +719,54 @@
    "rarity": "Common",
    "text": "This tiny sprite sits in the curve of your ear canal and whispers helpful advice during combat. Once per short rest, you can gain advantage on an attack roll.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "advantage",
-      "label": "Corrector Sprite",
-      "roll": "attack",
-      "advantage": "advantage",
-      "uses": {
-       "max": 1,
-       "per": "shortRest"
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
       },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "option-advantage",
+        "max": 1,
+        "per": "shortRest"
+       }
+      ]
+     },
+     {
+      "id": "option-advantage",
+      "label": "Corrector Sprite",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       },
+       {
+        "type": "use",
+        "counter": "option-advantage"
+       }
+      ],
       "description": "Once per short rest.",
       "texts": {
        "option": "Advantage on an attack roll"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "advantage",
+       "optionOwnUses": true
       }
      }
     ]
@@ -612,15 +786,31 @@
    "rarity": "Uncommon",
    "text": "You can store the name and details of up to three hostile creatures inside this book. You gain a +1 bonus to action rolls against those creatures.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "lorekeeper",
+      "id": "option-lorekeeper",
       "label": "Lorekeeper",
-      "roll": "action",
-      "value": 1,
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 1
+       }
+      ],
       "description": "Only against one of up to three hostile creatures recorded in the book.",
       "texts": {
        "option": "+1 to action rolls against recorded creatures"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "lorekeeper"
       }
      }
     ]
@@ -661,24 +851,46 @@
    "rarity": "Uncommon",
    "text": "You can attach this stone to a weapon that doesn’t already have a feature. The weapon gains the following feature. Brutal: When you roll the maximum value on a damage die, roll an additional damage die.",
    "automation": {
-    "attach": {
-     "to": "weapon",
-     "requires": {
-      "noFeature": true
-     },
-     "feature": {
-      "name": "Brutal",
-      "text": "When you roll the maximum value on a damage die, roll an additional damage die."
-     },
-     "automation": {
-      "damage": {
-       "extraDice": 0,
-       "dropLowest": 0,
-       "explode": "once",
-       "label": "Brutal"
-      }
+    "rules": [
+     {
+      "id": "attachment",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "attach",
+        "to": "weapon",
+        "requires": {
+         "noFeature": true
+        },
+        "feature": {
+         "name": "Brutal",
+         "text": "When you roll the maximum value on a damage die, roll an additional damage die."
+        },
+        "automation": {
+         "rules": [
+          {
+           "id": "damage-rules",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "damageRules",
+             "extraDice": 0,
+             "dropLowest": 0,
+             "explode": "once",
+             "label": "Brutal"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
      }
-    }
+    ]
    }
   },
   {
@@ -688,22 +900,44 @@
    "rarity": "Uncommon",
    "text": "You can attach this stone to a weapon that doesn’t already have a feature. The weapon gains the following feature. Powerful: On a successful attack, roll an additional damage die and discard the lowest result.",
    "automation": {
-    "attach": {
-     "to": "weapon",
-     "requires": {
-      "noFeature": true
-     },
-     "feature": {
-      "name": "Powerful",
-      "text": "On a successful attack, roll an additional damage die and discard the lowest result."
-     },
-     "automation": {
-      "damage": {
-       "extraDice": 1,
-       "dropLowest": 1
-      }
+    "rules": [
+     {
+      "id": "attachment",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "attach",
+        "to": "weapon",
+        "requires": {
+         "noFeature": true
+        },
+        "feature": {
+         "name": "Powerful",
+         "text": "On a successful attack, roll an additional damage die and discard the lowest result."
+        },
+        "automation": {
+         "rules": [
+          {
+           "id": "damage-rules",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "damageRules",
+             "extraDice": 1,
+             "dropLowest": 1
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
      }
-    }
+    ]
    }
   },
   {
@@ -713,18 +947,29 @@
    "rarity": "Uncommon",
    "text": "While falling, you can mark a Stress to deploy this small parachute and glide safely to the ground.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Deploy glider",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Deploy",
        "chatButton": "Deploy glider",
        "roll": "Deploy glider",
        "reportTitle": "{source} - Deploy glider"
-      },
-      "cost": {
-       "stress": 1
       }
      }
     ]
@@ -737,29 +982,40 @@
    "rarity": "Uncommon",
    "text": "Spend a Hope to activate this ring. Your footsteps are silent until your next rest.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Silence footsteps",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Silent Footsteps",
+         "name": "Silent Footsteps",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Your footsteps are silent until your next rest."
+        }
+       }
+      ],
       "texts": {
        "button": "Silence footsteps",
        "chatButton": "Silence footsteps",
        "roll": "Silence footsteps",
        "reportTitle": "{source} - Silence footsteps"
-      },
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Silent Footsteps",
-         "kind": "buff",
-         "until": "rest",
-         "text": "Your footsteps are silent until your next rest."
-        }
-       }
-      ],
-      "cost": {
-       "hope": 1
       }
      }
     ]
@@ -772,19 +1028,28 @@
    "rarity": "Uncommon",
    "text": "When you would mark your last Stress, roll a d6. On a result of 5 or higher, don’t mark it.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "roll",
+      "id": "action-roll",
       "label": "Last Stress: roll d6",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Calming Pendant: on 5 or higher, don’t mark your last Stress",
+        "count": 1,
+        "sides": 6
+       }
+      ],
       "texts": {
        "button": "Last Stress: roll d6",
        "chatButton": "Last Stress: roll d6",
        "roll": "Last Stress: roll d6",
        "reportTitle": "{source} - Last Stress: roll d6"
-      },
-      "sendRoll": {
-       "dice": "1d6",
-       "label": "Calming Pendant: on 5 or higher, don’t mark your last Stress"
       }
      }
     ]
@@ -804,33 +1069,53 @@
    "rarity": "Uncommon",
    "text": "You can convince this small bag of sand to be much heavier or lighter with a successful Presence Roll (10). Additionally, on a successful Finesse Roll (10), you can blow a bit of sand into a target’s face to make them temporarily Vulnerable.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "weight",
+      "id": "action-weight",
       "label": "Change weight (Presence 10)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "weight",
+        "trait": "Presence",
+        "difficulty": 10,
+        "as": "actionRoll"
+       }
+      ],
       "texts": {
        "button": "Change weight (Presence 10)",
        "chatButton": "Change weight (Presence 10)",
        "roll": "Change weight (Presence 10)",
        "reportTitle": "{source} - Change weight (Presence 10)"
-      },
-      "actionRoll": {
-       "trait": "Presence",
-       "difficulty": 10
       }
      },
      {
-      "id": "sand",
+      "id": "action-sand",
       "label": "Blow sand: Vulnerable (Finesse 10)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "sand",
+        "trait": "Finesse",
+        "difficulty": 10,
+        "as": "actionRoll"
+       }
+      ],
       "texts": {
        "button": "Blow sand: Vulnerable (Finesse 10)",
        "chatButton": "Blow sand: Vulnerable (Finesse 10)",
        "roll": "Blow sand: Vulnerable (Finesse 10)",
        "reportTitle": "{source} - Blow sand: Vulnerable (Finesse 10)"
-      },
-      "actionRoll": {
-       "trait": "Finesse",
-       "difficulty": 10
       }
      }
     ]
@@ -884,39 +1169,67 @@
    "rarity": "Uncommon",
    "text": "Once per long rest, you can open this small box and roll a d12.\n\n1–6: it’s empty.\n7–10: it contains one random common consumable.\n11–12: it contains two random common consumables.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Open the box",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "table",
+        "dice": {
+         "count": 1,
+         "sides": 12
+        },
+        "outcomes": [
+         {
+          "min": 1,
+          "max": 6,
+          "text": "It’s empty.",
+          "steps": []
+         },
+         {
+          "min": 7,
+          "max": 10,
+          "text": "It contains one random common consumable (the GM rolls or picks it).",
+          "steps": []
+         },
+         {
+          "min": 11,
+          "max": 12,
+          "text": "It contains two random common consumables (the GM rolls or picks them).",
+          "steps": []
+         }
+        ]
+       }
+      ],
       "texts": {
        "button": "Open the box",
        "chatButton": "Open the box",
        "roll": "Open the box",
        "reportTitle": "{source} - Open the box"
-      },
-      "table": {
-       "dice": "1d12",
-       "outcomes": [
-        {
-         "min": 1,
-         "max": 6,
-         "text": "It’s empty."
-        },
-        {
-         "min": 7,
-         "max": 10,
-         "text": "It contains one random common consumable (the GM rolls or picks it)."
-        },
-        {
-         "min": 11,
-         "max": 12,
-         "text": "It contains two random common consumables (the GM rolls or picks them)."
-        }
-       ]
       }
      }
     ]
@@ -929,29 +1242,72 @@
    "rarity": "Uncommon",
    "text": "You can attach this charm to a weapon with a Melee range. Three times per rest, you can activate the charm and attack a target within Close range.",
    "automation": {
-    "attach": {
-     "to": "weapon",
-     "requires": {
-      "range": "Melee"
-     },
-     "automation": {
-      "rollOptions": [
+    "rules": [
+     {
+      "id": "attachment",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
        {
-        "id": "airblade",
-        "label": "Airblade Charm: attack within Close range",
-        "roll": "attack",
-        "uses": {
-         "max": 3,
-         "per": "rest"
+        "type": "attach",
+        "to": "weapon",
+        "requires": {
+         "range": "Melee"
         },
-        "description": "Needs the Melee weapon the charm is attached to.",
-        "texts": {
-         "option": "Attack a target within Close range"
+        "automation": {
+         "rules": [
+          {
+           "id": "limits",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "counter",
+             "id": "option-airblade",
+             "max": 3,
+             "per": "rest"
+            }
+           ]
+          },
+          {
+           "id": "option-airblade",
+           "label": "Airblade Charm: attack within Close range",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "attack",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": 0
+            },
+            {
+             "type": "use",
+             "counter": "option-airblade"
+            }
+           ],
+           "description": "Needs the Melee weapon the charm is attached to.",
+           "texts": {
+            "option": "Attack a target within Close range"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "airblade",
+            "optionOwnUses": true
+           }
+          }
+         ]
         }
        }
       ]
      }
-    }
+    ]
    }
   },
   {
@@ -1009,31 +1365,52 @@
    "rarity": "Rare",
    "text": "Once per long rest, you can activate this amulet to become Hidden until you move. While Hidden in this way, you remain unseen even if an adversary moves to where they would normally see you.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Become Hidden",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Hidden (Elusive Amulet)",
+         "name": "Hidden (Elusive Amulet)",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Hidden until you move. You remain unseen even if an adversary moves to where they would normally see you. Remove this effect when you move."
+        }
+       }
+      ],
       "texts": {
        "button": "Become Hidden",
        "chatButton": "Become Hidden",
        "roll": "Become Hidden",
        "reportTitle": "{source} - Become Hidden"
-      },
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Hidden (Elusive Amulet)",
-         "kind": "buff",
-         "until": "manual",
-         "text": "Hidden until you move. You remain unseen even if an adversary moves to where they would normally see you. Remove this effect when you move."
-        }
-       }
-      ]
+      }
      }
     ]
    }
@@ -1113,10 +1490,19 @@
    "rarity": "Rare",
    "text": "You gain a +1 bonus to your Agility. You can only carry one relic.",
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "trait.Agility",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Agility",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -1128,10 +1514,19 @@
    "rarity": "Rare",
    "text": "You gain a +1 bonus to your Strength. You can only carry one relic.",
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "trait.Strength",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Strength",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -1143,10 +1538,19 @@
    "rarity": "Rare",
    "text": "You gain a +1 bonus to your Finesse. You can only carry one relic.",
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "trait.Finesse",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Finesse",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -1158,10 +1562,19 @@
    "rarity": "Rare",
    "text": "You gain a +1 bonus to your Instinct. You can only carry one relic.",
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "trait.Instinct",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Instinct",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -1173,10 +1586,19 @@
    "rarity": "Rare",
    "text": "You gain a +1 bonus to your Presence. You can only carry one relic.",
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "trait.Presence",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Presence",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -1188,10 +1610,19 @@
    "rarity": "Rare",
    "text": "You gain a +1 bonus to your Knowledge. You can only carry one relic.",
    "automation": {
-    "modifiers": [
+    "rules": [
      {
-      "stat": "trait.Knowledge",
-      "value": 1
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "trait.Knowledge",
+        "value": 1
+       }
+      ]
      }
     ]
    }
@@ -1203,15 +1634,31 @@
    "rarity": "Rare",
    "text": "You gain a +1 bonus to an Experience of your choice. You can only carry one relic.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "experience",
+      "id": "option-experience",
       "label": "Honing Relic",
-      "roll": "duality",
-      "value": 1,
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 1
+       }
+      ],
       "description": "Only when you utilize the Experience you chose for the relic.",
       "texts": {
        "option": "+1 to a chosen Experience"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "experience"
       }
      }
     ]
@@ -1270,22 +1717,47 @@
    "rarity": "Legendary",
    "text": "Once per long rest, you can spend 2 Hope to recall a domain card from your vault instead of paying its Recall Cost.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Recall a vault card",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Recall a vault card",
        "chatButton": "Recall a vault card",
        "roll": "Recall a vault card",
        "reportTitle": "{source} - Recall a vault card"
-      },
-      "cost": {
-       "hope": 2
       }
      }
     ]
@@ -1298,10 +1770,21 @@
    "rarity": "Legendary",
    "text": "You can attach this gem to a weapon, allowing you to use your Agility when making an attack with that weapon.",
    "automation": {
-    "attach": {
-     "to": "weapon",
-     "trait": "Agility"
-    }
+    "rules": [
+     {
+      "id": "attachment",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "attach",
+        "to": "weapon",
+        "trait": "Agility"
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -1311,10 +1794,21 @@
    "rarity": "Legendary",
    "text": "You can attach this gem to a weapon, allowing you to use your Strength when making an attack with that weapon.",
    "automation": {
-    "attach": {
-     "to": "weapon",
-     "trait": "Strength"
-    }
+    "rules": [
+     {
+      "id": "attachment",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "attach",
+        "to": "weapon",
+        "trait": "Strength"
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -1324,10 +1818,21 @@
    "rarity": "Legendary",
    "text": "You can attach this gem to a weapon, allowing you to use your Finesse when making an attack with that weapon.",
    "automation": {
-    "attach": {
-     "to": "weapon",
-     "trait": "Finesse"
-    }
+    "rules": [
+     {
+      "id": "attachment",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "attach",
+        "to": "weapon",
+        "trait": "Finesse"
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -1337,10 +1842,21 @@
    "rarity": "Legendary",
    "text": "You can attach this gem to a weapon, allowing you to use your Instinct when making an attack with that weapon.",
    "automation": {
-    "attach": {
-     "to": "weapon",
-     "trait": "Instinct"
-    }
+    "rules": [
+     {
+      "id": "attachment",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "attach",
+        "to": "weapon",
+        "trait": "Instinct"
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -1350,10 +1866,21 @@
    "rarity": "Legendary",
    "text": "You can attach this gem to a weapon, allowing you to use your Presence when making an attack with that weapon.",
    "automation": {
-    "attach": {
-     "to": "weapon",
-     "trait": "Presence"
-    }
+    "rules": [
+     {
+      "id": "attachment",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "attach",
+        "to": "weapon",
+        "trait": "Presence"
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -1363,10 +1890,21 @@
    "rarity": "Legendary",
    "text": "You can attach this gem to a weapon, allowing you to use your Knowledge when making an attack with that weapon.",
    "automation": {
-    "attach": {
-     "to": "weapon",
-     "trait": "Knowledge"
-    }
+    "rules": [
+     {
+      "id": "attachment",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "attach",
+        "to": "weapon",
+        "trait": "Knowledge"
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -1376,22 +1914,47 @@
    "rarity": "Legendary",
    "text": "Once per session, when the GM spends a Fear, you can spend 4 Hope to cancel the effects of that spent Fear.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "session"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 4
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
        "roll": "Use",
        "reportTitle": "{source} - Use"
-      },
-      "cost": {
-       "hope": 4
       }
      }
     ]
@@ -1404,22 +1967,47 @@
    "rarity": "Legendary",
    "text": "Once per session, you can spend 5 Hope to lead a Tag Team Roll with three PCs instead of two.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "session"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 5
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
        "roll": "Use",
        "reportTitle": "{source} - Use"
-      },
-      "cost": {
-       "hope": 5
       }
      }
     ]
@@ -1517,82 +2105,133 @@
    "rarity": "Uncommon",
    "text": "Trace this forgotten rune with your finger and spend a Hope to roll a d6.\n\n1: mark a Stress.\n2–3: nothing happens.\n4–5: you gain advantage on your next Spellcast Roll.\n6: clear all Stress.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Trace the rune",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "table",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        },
+        "outcomes": [
+         {
+          "min": 1,
+          "max": 1,
+          "text": "Mark a Stress.",
+          "steps": [
+           {
+            "type": "change",
+            "operation": "mark",
+            "resource": {
+             "track": "stress"
+            },
+            "amount": 1
+           }
+          ]
+         },
+         {
+          "min": 2,
+          "max": 3,
+          "text": "Nothing happens.",
+          "steps": []
+         },
+         {
+          "min": 4,
+          "max": 5,
+          "text": "Advantage on your next Spellcast Roll.",
+          "steps": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Runestone: Spellcast Advantage",
+             "name": "Runestone: Spellcast Advantage",
+             "kind": "buff",
+             "duration": "manual",
+             "stacking": "replaceKey",
+             "text": "Advantage on your next Spellcast Roll.",
+             "automation": {
+              "rules": [
+               {
+                "id": "option-advantage",
+                "label": "Runestone advantage",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "spellcast",
+                 "activation": "optional",
+                 "audience": "self",
+                 "scope": "any",
+                 "defaultOn": true
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "value": 0
+                 },
+                 {
+                  "type": "dualityDice",
+                  "operation": "advantage"
+                 },
+                 {
+                  "type": "removeEffect",
+                  "key": "Runestone: Spellcast Advantage"
+                 }
+                ],
+                "description": "Your next Spellcast Roll.",
+                "texts": {
+                 "name": "Runestone",
+                 "option": "Advantage on a Spellcast Roll",
+                 "applied": "{source} - Runestone advantage"
+                },
+                "presentation": {
+                 "mergeRollModifier": true,
+                 "optionId": "advantage"
+                }
+               }
+              ]
+             }
+            }
+           }
+          ]
+         },
+         {
+          "min": 6,
+          "max": 6,
+          "text": "Clear all Stress.",
+          "steps": [
+           {
+            "type": "change",
+            "operation": "clear",
+            "resource": {
+             "track": "stress"
+            },
+            "amount": "all"
+           }
+          ]
+         }
+        ]
+       }
+      ],
       "texts": {
        "button": "Trace the rune",
        "chatButton": "Trace the rune",
        "roll": "Trace the rune",
        "reportTitle": "{source} - Trace the rune"
-      },
-      "cost": {
-       "hope": 1
-      },
-      "table": {
-       "dice": "1d6",
-       "outcomes": [
-        {
-         "min": 1,
-         "text": "Mark a Stress.",
-         "steps": [
-          {
-           "op": "mark",
-           "resource": "stress",
-           "amount": 1
-          }
-         ]
-        },
-        {
-         "min": 2,
-         "max": 3,
-         "text": "Nothing happens."
-        },
-        {
-         "min": 4,
-         "max": 5,
-         "text": "Advantage on your next Spellcast Roll.",
-         "steps": [
-          {
-           "op": "effect",
-           "effect": {
-            "name": "Runestone: Spellcast Advantage",
-            "kind": "buff",
-            "until": "manual",
-            "text": "Advantage on your next Spellcast Roll.",
-            "rollOptions": [
-             {
-              "id": "advantage",
-              "label": "Runestone advantage",
-              "texts": {
-               "option": "Advantage on a Spellcast Roll",
-               "applied": "{source} - Runestone advantage",
-               "name": "Runestone"
-              },
-              "roll": "spellcast",
-              "advantage": "advantage",
-              "defaultOn": true,
-              "endEffect": "Runestone: Spellcast Advantage",
-              "description": "Your next Spellcast Roll."
-             }
-            ]
-           }
-          }
-         ]
-        },
-        {
-         "min": 6,
-         "text": "Clear all Stress.",
-         "steps": [
-          {
-           "op": "clear",
-           "resource": "stress",
-           "amount": "all"
-          }
-         ]
-        }
-       ]
       }
      }
     ]
@@ -1605,14 +2244,35 @@
    "rarity": "Uncommon",
    "text": "Once per rest, point this giant beetle antenna at any giant invertebrate within Close range and force it to make a Reaction Roll (15). On a failure, it is permanently transformed into a normal-sized creature of the same kind.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -1630,14 +2290,35 @@
    "rarity": "Rare",
    "text": "Once per rest, while holding this reed, you can take the spotlight when the GM spends a Fear. Craftinto: ChronoQuill.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -1655,55 +2336,92 @@
    "rarity": "Common",
    "text": "Once per long rest, you can activate this wand with a successful Finesse Roll (10) to produce a stream of bubbles, giving disadvantage on the next attack against you. If the attack misses, you gain a Hope.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Activate (Finesse 10)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "requestRoll",
+        "action": "use",
+        "trait": "Finesse",
+        "difficulty": 10,
+        "as": "actionRoll"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Bubble Stream",
+         "name": "Bubble Stream",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "The next attack against you has disadvantage. If it misses, gain a Hope. Remove this effect if the Finesse Roll failed or after that attack.",
+         "automation": {
+          "rules": [
+           {
+            "id": "action-miss",
+            "label": "Attack missed: gain a Hope",
+            "trigger": {
+             "type": "action",
+             "timing": "action",
+             "visibility": "sheet"
+            },
+            "steps": [
+             {
+              "type": "change",
+              "operation": "gain",
+              "resource": {
+               "track": "hope"
+              },
+              "amount": 1
+             },
+             {
+              "type": "removeEffect",
+              "key": "Bubble Stream"
+             }
+            ],
+            "texts": {
+             "button": "Attack missed: gain a Hope",
+             "chatButton": "Attack missed: gain a Hope",
+             "roll": "Attack missed: gain a Hope",
+             "reportTitle": "{source} - Attack missed: gain a Hope"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
       "texts": {
        "button": "Activate (Finesse 10)",
        "chatButton": "Activate (Finesse 10)",
        "roll": "Activate (Finesse 10)",
        "reportTitle": "{source} - Activate (Finesse 10)"
-      },
-      "actionRoll": {
-       "trait": "Finesse",
-       "difficulty": 10
-      },
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Bubble Stream",
-         "kind": "buff",
-         "until": "manual",
-         "text": "The next attack against you has disadvantage. If it misses, gain a Hope. Remove this effect if the Finesse Roll failed or after that attack.",
-         "actions": [
-          {
-           "id": "miss",
-           "label": "Attack missed: gain a Hope",
-           "texts": {
-            "button": "Attack missed: gain a Hope",
-            "chatButton": "Attack missed: gain a Hope",
-            "roll": "Attack missed: gain a Hope",
-            "reportTitle": "{source} - Attack missed: gain a Hope"
-           },
-           "steps": [
-            {
-             "op": "gain",
-             "resource": "hope",
-             "amount": 1
-            }
-           ],
-           "endEffect": "Bubble Stream"
-          }
-         ]
-        }
-       }
-      ]
+      }
      }
     ]
    }
@@ -1771,22 +2489,47 @@
    "rarity": "Uncommon",
    "text": "Once per long rest, you can spend a Hope to activate the detuner. Any melody produced within Far range is disrupted. A creature creating a magical tune can mark a Stress to maintain it or it is forced to stop.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
        "roll": "Use",
        "reportTitle": "{source} - Use"
-      },
-      "cost": {
-       "hope": 1
       }
      }
     ]
@@ -1821,20 +2564,30 @@
    "rarity": "Uncommon",
    "text": "During a long rest, you can use this crystal to induce a prophetic dream, giving a hint to a question that is worrying you. When you do this, you must succeed on an Instinct Reaction Roll (14) or be trapped in a nightmare, paralyzed until someone wakes you. The shard shatters if you fail the reaction roll.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "dream",
+      "id": "action-dream",
       "label": "Prophetic dream (Instinct Reaction 14)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "dream",
+        "trait": "Instinct",
+        "reaction": true,
+        "difficulty": 14,
+        "as": "actionRoll"
+       }
+      ],
       "texts": {
        "button": "Prophetic dream (Instinct Reaction 14)",
        "chatButton": "Prophetic dream (Instinct Reaction 14)",
        "roll": "Prophetic dream (Instinct Reaction 14)",
        "reportTitle": "{source} - Prophetic dream (Instinct Reaction 14)"
-      },
-      "actionRoll": {
-       "trait": "Instinct",
-       "reaction": true,
-       "difficulty": 14
       }
      }
     ]
@@ -1847,18 +2600,29 @@
    "rarity": "Uncommon",
    "text": "While carrying this anchor you can mark 2 Stress to automatically succeed on a Reaction Roll against the effects of spatial distortions or other hostile geography.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Succeed vs spatial distortion",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 2
+       }
+      ],
       "texts": {
        "button": "Succeed vs spatial distortion",
        "chatButton": "Succeed vs spatial distortion",
        "roll": "Succeed vs spatial distortion",
        "reportTitle": "{source} - Succeed vs spatial distortion"
-      },
-      "cost": {
-       "stress": 2
       }
      }
     ]
@@ -1871,15 +2635,35 @@
    "rarity": "Rare",
    "text": "While carrying this flower, you have advantage on Reaction Rolls to resist any temporal anomalies, but if you fail such a roll, you must mark a Stress.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "temporal",
+      "id": "option-temporal",
       "label": "Flickerbloom",
-      "roll": "reaction",
-      "advantage": "advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "reaction",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
       "description": "If you fail the roll, mark a Stress.",
       "texts": {
        "option": "Advantage on reaction rolls against temporal anomalies"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "temporal"
       }
      }
     ]
@@ -1919,33 +2703,59 @@
    "rarity": "Common",
    "text": "When you pick up snow with these gloves you can form it into a deadly snowball and throw it as a weapon (Agility, Close, mag d6+1).",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "attack",
+      "id": "action-attack",
       "label": "Throw a snowball",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "attack",
+        "trait": "Agility",
+        "attack": true,
+        "weapon": "action-damage",
+        "as": "actionRoll"
+       }
+      ],
       "texts": {
        "button": "Throw a snowball",
        "chatButton": "Throw a snowball",
        "roll": "Throw a snowball",
        "reportTitle": "{source} - Throw a snowball"
-      },
-      "actionRoll": {
-       "trait": "Agility",
-       "attack": true
       }
      },
      {
-      "id": "damage",
+      "id": "action-damage",
       "label": "Snowball damage",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestDamage",
+        "dice": {
+         "count": 1,
+         "sides": 6,
+         "bonus": 1
+        },
+        "damageType": "magic"
+       }
+      ],
       "texts": {
        "button": "Snowball damage",
        "chatButton": "Snowball damage",
        "roll": "Snowball damage",
        "reportTitle": "{source} - Snowball damage"
       },
-      "damage": {
-       "dice": "d6+1",
-       "type": "magic"
+      "presentation": {
+       "noReport": true
       }
      }
     ]
@@ -1958,18 +2768,28 @@
    "rarity": "Rare",
    "text": "Make a successful Finesse Roll to place this tool into a machine to prevent it from operating. The GM can spend a Fear to break the spanner and restart the machine, or you can remove it with a second roll. If you make either roll with Fear, you take damage. The Difficulty and damage depend on the machine.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "jam",
+      "id": "action-jam",
       "label": "Jam or remove (Finesse)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "jam",
+        "trait": "Finesse",
+        "as": "actionRoll"
+       }
+      ],
       "texts": {
        "button": "Jam or remove (Finesse)",
        "chatButton": "Jam or remove (Finesse)",
        "roll": "Jam or remove (Finesse)",
        "reportTitle": "{source} - Jam or remove (Finesse)"
-      },
-      "actionRoll": {
-       "trait": "Finesse"
       }
      }
     ]
@@ -1982,31 +2802,52 @@
    "rarity": "Rare",
    "text": "While using this lantern, you can see through any illusions and see secret doors and passageways within Close range. When you roll with Fear or when the scene ends, the lantern extinguishes, and can’t be lit again until you take a long rest.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "light",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-light",
       "label": "Light the lantern",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Lantern of Shadows",
+         "name": "Lantern of Shadows",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "See through illusions and see secret doors and passageways within Close range. The lantern goes out when you roll with Fear or the scene ends; remove this effect then."
+        }
+       }
+      ],
       "texts": {
        "button": "Light the lantern",
        "chatButton": "Light the lantern",
        "roll": "Light the lantern",
        "reportTitle": "{source} - Light the lantern"
-      },
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Lantern of Shadows",
-         "kind": "buff",
-         "until": "scene",
-         "text": "See through illusions and see secret doors and passageways within Close range. The lantern goes out when you roll with Fear or the scene ends; remove this effect then."
-        }
-       }
-      ]
+      }
      }
     ]
    }
@@ -2082,14 +2923,35 @@
    "rarity": "Uncommon",
    "text": "While wearing this mask, once per scene you can mimic a creature within Close range. Until you are next spotlighted, they experience either delayed speech (must mark a Stress to speak), erratic movements (disadvantage on reaction rolls), or clumsy attacks (disadvantage on attack rolls).",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "scene"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -2107,15 +2969,35 @@
    "rarity": "Rare",
    "text": "If you scribe your path into this book as you travel, you have advantage on rolls to navigate or avoid being disoriented. If you fail such a roll with Fear, you lose one piece of information you previously knew about your current path.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "navigate",
+      "id": "option-navigate",
       "label": "Pathfinder’s Ledger",
-      "roll": "duality",
-      "advantage": "advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
       "description": "While scribing your path; failing with Fear loses a piece of information.",
       "texts": {
        "option": "Advantage to navigate or avoid being disoriented"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "navigate"
       }
      }
     ]
@@ -2210,34 +3092,84 @@
    "rarity": "Uncommon",
    "text": "While wearing this nose you have advantage on Presence Rolls to entertain an audience. Once per long rest, you can also mark a Stress to turn a roll with Fear into a roll with Hope.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "entertain",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "trigger-hope",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "option-entertain",
       "label": "Red Nose of Hope",
-      "roll": "trait:Presence",
-      "advantage": "advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Presence",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
       "description": "Presence Rolls only, while wearing the nose.",
       "texts": {
        "option": "Advantage to entertain an audience"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "entertain"
       }
-     }
-    ],
-    "rollTriggers": [
+     },
      {
-      "id": "hope",
+      "id": "trigger-hope",
       "label": "Red Nose of Hope: change Fear into Hope",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "trigger-hope"
+       },
+       {
+        "type": "rollOutcome",
+        "outcome": "hope"
+       }
+      ],
       "texts": {
        "chatButton": "Red Nose of Hope: change Fear into Hope"
       },
-      "on": "duality",
-      "when": "fear",
-      "outcome": "hope",
-      "cost": {
-       "stress": 1
-      },
-      "uses": {
-       "max": 1,
-       "per": "longRest"
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.hasDuality && !event.roll.critical)"
       }
      }
     ]
@@ -2250,25 +3182,65 @@
    "rarity": "Uncommon",
    "text": "You have advantage on attacks and Reaction Rolls against plant-based creatures and hazards. Each time you use this feature and still fail the roll, the GM gains a Fear.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "attack",
+      "id": "option-attack",
       "label": "Rootslicer Gauntlet",
-      "roll": "attack",
-      "advantage": "advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
       "description": "Attacks and Reaction Rolls; if you still fail, the GM gains a Fear.",
       "texts": {
        "option": "Advantage against plant-based creatures and hazards"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "attack"
       }
      },
      {
-      "id": "reaction",
+      "id": "option-reaction",
       "label": "Rootslicer Gauntlet",
-      "roll": "reaction",
-      "advantage": "advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "reaction",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
       "description": "Attacks and Reaction Rolls; if you still fail, the GM gains a Fear.",
       "texts": {
        "option": "Advantage against plant-based creatures and hazards"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "reaction"
       }
      }
     ]
@@ -2281,14 +3253,35 @@
    "rarity": "Rare",
    "text": "Once per rest you can activate this lure and cause it to glow. Any creature within Far range must make an Instinct Reaction Roll (12). On a failure, they move in to Very Close range.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -2306,14 +3299,35 @@
    "rarity": "Rare",
    "text": "Once per rest you can place this weathered and barnacle-laden stone in seawater. Creatures within Close range must succeed on a Presence Reaction Roll (12) or become temporarily Enraptured. Enraptured creatures can’t make attack rolls and must mark a Stress to move anywhere except toward the stone.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -2383,31 +3397,53 @@
    "rarity": "Rare",
    "text": "Hold out this willow wand and spend a Hope to sense the location of the nearest dead or undead creature larger than a cat within Far range. You can additionally mark a stress for each dead or undead creature you want to exclude from the search.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "sense",
+      "id": "action-sense",
       "label": "Sense the nearest dead",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Sense the nearest dead",
        "chatButton": "Sense the nearest dead",
        "roll": "Sense the nearest dead",
        "reportTitle": "{source} - Sense the nearest dead"
-      },
-      "cost": {
-       "hope": 1
       }
      },
      {
-      "id": "exclude",
+      "id": "action-exclude",
       "label": "Exclude a creature",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Exclude a creature",
        "chatButton": "Exclude a creature",
        "roll": "Exclude a creature",
        "reportTitle": "{source} - Exclude a creature"
-      },
-      "cost": {
-       "stress": 1
       }
      }
     ]
@@ -2500,35 +3536,66 @@
    "rarity": "Rare",
    "text": "When you string a bow without a feature with this powerful cord, it gains the following feature. Titan-Slayer: You gain a +1 bonus to your Proficiency for damage rolls with this weapon when you hit a creature more than twice your size.",
    "automation": {
-    "attach": {
-     "to": "weapon",
-     "requires": {
-      "noFeature": true,
-      "nameIncludes": [
-       "bow"
-      ]
-     },
-     "feature": {
-      "name": "Titan-Slayer",
-      "text": "You gain a +1 bonus to your Proficiency for damage rolls with this weapon when you hit a creature more than twice your size."
-     },
-     "automation": {
-      "rollOptions": [
+    "rules": [
+     {
+      "id": "attachment",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
        {
-        "id": "titan-slayer",
-        "label": "Titan-Slayer",
-        "texts": {
-         "option": "+1 Proficiency to damage",
-         "applied": "{source} - Titan-Slayer",
-         "name": "Tarrasque Sinew"
+        "type": "attach",
+        "to": "weapon",
+        "requires": {
+         "noFeature": true,
+         "nameIncludes": [
+          "bow"
+         ]
         },
-        "roll": "damage",
-        "proficiency": 1,
-        "description": "Only when you hit a creature more than twice your size."
+        "feature": {
+         "name": "Titan-Slayer",
+         "text": "You gain a +1 bonus to your Proficiency for damage rolls with this weapon when you hit a creature more than twice your size."
+        },
+        "automation": {
+         "rules": [
+          {
+           "id": "option-titan-slayer",
+           "label": "Titan-Slayer",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": 0
+            },
+            {
+             "type": "outgoingDamage",
+             "proficiency": 1
+            }
+           ],
+           "description": "Only when you hit a creature more than twice your size.",
+           "texts": {
+            "name": "Tarrasque Sinew",
+            "option": "+1 Proficiency to damage",
+            "applied": "{source} - Titan-Slayer"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "titan-slayer"
+           }
+          }
+         ]
+        }
        }
       ]
      }
-    }
+    ]
    }
   },
   {
@@ -2538,15 +3605,35 @@
    "rarity": "Uncommon",
    "text": "The pouch can hold a handful of gold. When you use the gold from inside it to pay for something up to a bag of gold in value, you have advantage on Presence Rolls to haggle for the price.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "advantage",
+      "id": "option-advantage",
       "label": "Ticket Master’s Pouch",
-      "roll": "trait:Presence",
-      "advantage": "advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Presence",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
       "description": "Presence Rolls when paying from the pouch, up to a bag of gold in value.",
       "texts": {
        "option": "Advantage to haggle for a price"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "advantage"
       }
      }
     ]
@@ -2559,14 +3646,35 @@
    "rarity": "Legendary",
    "text": "Once per session, you can look through this spyglass as if looking through it in the same location some time in the past. You can set it to any length of time from 10 minutes to 10 days.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "session"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -2606,35 +3714,70 @@
    "rarity": "Common",
    "text": "If you use this bony fragment as a pommel for a weapon that doesn’t already have a feature, the weapon gains the following feature. Concussive: When succeeding an attack roll, you can mark a Stress to gain a +1 bonus to your Proficiency for that attack.",
    "automation": {
-    "attach": {
-     "to": "weapon",
-     "requires": {
-      "noFeature": true
-     },
-     "feature": {
-      "name": "Concussive",
-      "text": "When succeeding an attack roll, you can mark a Stress to gain a +1 bonus to your Proficiency for that attack."
-     },
-     "automation": {
-      "rollOptions": [
+    "rules": [
+     {
+      "id": "attachment",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
        {
-        "id": "concussive",
-        "label": "Concussive",
-        "texts": {
-         "option": "+1 Proficiency on this attack",
-         "applied": "{source} - Concussive",
-         "name": "Tortoise Horn"
+        "type": "attach",
+        "to": "weapon",
+        "requires": {
+         "noFeature": true
         },
-        "roll": "damage",
-        "proficiency": 1,
-        "cost": {
-         "stress": 1
+        "feature": {
+         "name": "Concussive",
+         "text": "When succeeding an attack roll, you can mark a Stress to gain a +1 bonus to your Proficiency for that attack."
         },
-        "description": "Only after a successful attack roll."
+        "automation": {
+         "rules": [
+          {
+           "id": "option-concussive",
+           "label": "Concussive",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": 0
+            },
+            {
+             "type": "outgoingDamage",
+             "proficiency": 1
+            },
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            }
+           ],
+           "description": "Only after a successful attack roll.",
+           "texts": {
+            "name": "Tortoise Horn",
+            "option": "+1 Proficiency on this attack",
+            "applied": "{source} - Concussive"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "concussive"
+           }
+          }
+         ]
+        }
        }
       ]
      }
-    }
+    ]
    }
   },
   {
@@ -2644,20 +3787,30 @@
    "rarity": "Rare",
    "text": "When you look through this lens, you can see into far distance through objects and terrain. However, everything you see is distorted and evil-looking. You must succeed on a Presence Reaction Roll (14). If you fail the roll you must mark a Stress and wont be able to make any sense of what you saw.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "look",
+      "id": "action-look",
       "label": "Look through (Presence Reaction 14)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "look",
+        "trait": "Presence",
+        "reaction": true,
+        "difficulty": 14,
+        "as": "actionRoll"
+       }
+      ],
       "texts": {
        "button": "Look through (Presence Reaction 14)",
        "chatButton": "Look through (Presence Reaction 14)",
        "roll": "Look through (Presence Reaction 14)",
        "reportTitle": "{source} - Look through (Presence Reaction 14)"
-      },
-      "actionRoll": {
-       "trait": "Presence",
-       "reaction": true,
-       "difficulty": 14
       }
      }
     ]
@@ -2670,33 +3823,76 @@
    "rarity": "Rare",
    "text": "While wearing this, you have advantage on Finesse Rolls made while in darkness. You can also spend a Hope once per long rest to make it shine with dim light up to Close range. Creatures outside that range must mark a Stress to see inside.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "action-use",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Shine dim light",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "action-use"
+       }
+      ],
       "texts": {
        "button": "Shine dim light",
        "chatButton": "Shine dim light",
        "roll": "Shine dim light",
        "reportTitle": "{source} - Shine dim light"
-      },
-      "cost": {
-       "hope": 1
-      },
-      "uses": {
-       "max": 1,
-       "per": "longRest"
       }
-     }
-    ],
-    "rollOptions": [
+     },
      {
-      "id": "advantage",
+      "id": "option-advantage",
       "label": "Veilcloak",
-      "roll": "trait:Finesse",
-      "advantage": "advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Finesse",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
       "texts": {
        "option": "Advantage on Finesse Rolls in darkness"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "advantage"
       }
      }
     ]
@@ -2709,25 +3905,65 @@
    "rarity": "Uncommon",
    "text": "While wearing this cloak you have advantage on Reaction Rolls against illusions and being magically spied on, but disadvantage on rolls to perceive normal sights and sounds. Once you don the cloak, you must wear it until your next rest or it loses its powers.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "illusion",
+      "id": "option-illusion",
       "label": "Veilshroud Hood",
-      "roll": "reaction",
-      "advantage": "advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "reaction",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
       "description": "Reaction Rolls only.",
       "texts": {
        "option": "Advantage against illusions and being magically spied on"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "illusion"
       }
      },
      {
-      "id": "perceive",
+      "id": "option-perceive",
       "label": "Veilshroud Hood: dulled senses",
-      "roll": "duality",
-      "advantage": "disadvantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "disadvantage"
+       }
+      ],
       "description": "While wearing the hood.",
       "texts": {
        "option": "Disadvantage to perceive normal sights and sounds"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "perceive"
       }
      }
     ]
@@ -2740,36 +3976,81 @@
    "rarity": "Common",
    "text": "You can transfer this design onto armor that doesn’t have a feature. It gains the following feature: Herald of War: On your first attack in a scene, you can add your Presence to the attack roll.",
    "automation": {
-    "attach": {
-     "to": "armor",
-     "requires": {
-      "noFeature": true
-     },
-     "feature": {
-      "name": "Herald of War",
-      "text": "On your first attack in a scene, you can add your Presence to the attack roll."
-     },
-     "automation": {
-      "rollOptions": [
+    "rules": [
+     {
+      "id": "attachment",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
        {
-        "id": "herald",
-        "label": "Herald of War",
-        "texts": {
-         "option": "Add your Presence to the attack roll",
-         "applied": "{source} - Herald of War",
-         "name": "War God's Sigil"
+        "type": "attach",
+        "to": "armor",
+        "requires": {
+         "noFeature": true
         },
-        "roll": "attack",
-        "traitValue": "Presence",
-        "uses": {
-         "max": 1,
-         "per": "scene"
+        "feature": {
+         "name": "Herald of War",
+         "text": "On your first attack in a scene, you can add your Presence to the attack roll."
         },
-        "description": "Only on your first attack in a scene."
+        "automation": {
+         "rules": [
+          {
+           "id": "limits",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "counter",
+             "id": "option-herald",
+             "max": 1,
+             "per": "scene"
+            }
+           ]
+          },
+          {
+           "id": "option-herald",
+           "label": "Herald of War",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "attack",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": {
+              "expr": "actor.stats.traits.Presence"
+             }
+            },
+            {
+             "type": "use",
+             "counter": "option-herald"
+            }
+           ],
+           "description": "Only on your first attack in a scene.",
+           "texts": {
+            "name": "War God's Sigil",
+            "option": "Add your Presence to the attack roll",
+            "applied": "{source} - Herald of War"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "herald",
+            "optionOwnUses": true,
+            "optionValue": 0
+           }
+          }
+         ]
+        }
        }
       ]
      }
-    }
+    ]
    }
   },
   {
@@ -2779,38 +4060,73 @@
    "rarity": "Rare",
    "text": "While wearing this cloak, when you cause an adversary to mark 1 or more Hit Points, you can spend a Hope to increase your Evasion by 1 until you next take damage. You can’t stack this effect.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Evasion +1 until damaged",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "!hasEffect(\"Winter Wolf Cloak\")"
+        },
+        "unavailable": "Effect is already active"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Winter Wolf Cloak",
+         "name": "Winter Wolf Cloak",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "+1 Evasion until you next take damage. Use only after you cause an adversary to mark HP.",
+         "ends": [
+          {
+           "event": "damage.after",
+           "when": {
+            "expr": "event.damage.amount > 0"
+           }
+          }
+         ],
+         "automation": {
+          "rules": [
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 1
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ],
       "texts": {
        "button": "Evasion +1 until damaged",
        "chatButton": "Evasion +1 until damaged",
        "roll": "Evasion +1 until damaged",
        "reportTitle": "{source} - Evasion +1 until damaged"
-      },
-      "cost": {
-       "hope": 1
-      },
-      "excludesEffect": "Winter Wolf Cloak",
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Winter Wolf Cloak",
-         "kind": "buff",
-         "until": "manual",
-         "text": "+1 Evasion until you next take damage. Use only after you cause an adversary to mark HP.",
-         "endAfterIncomingDamage": true,
-         "modifiers": [
-          {
-           "stat": "evasion",
-           "value": 1
-          }
-         ]
-        }
-       }
-      ]
+      }
      }
     ]
    }
@@ -2879,14 +4195,34 @@
    "rarity": "Common",
    "text": "While wearing this item, dogs and wolves will not attack you unless you are hostile towards them or their packmates, and you have advantage on rolls to befriend or influence them.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "befriend",
+      "id": "option-befriend",
       "label": "Wolffriend Pendant",
-      "roll": "duality",
-      "advantage": "advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
       "texts": {
        "option": "Advantage to befriend or influence dogs and wolves"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "befriend"
       }
      }
     ]
@@ -2899,90 +4235,164 @@
    "rarity": "Rare",
    "text": "This box can hold up to three undead spirits. You can make a Finesse Roll to trap an undead creature, with a +1 bonus for every HP the target has marked. For each trapped spirit, you have a +1 bonus to reaction rolls against psychic attacks. You can open the box and release all trapped spirits.",
    "automation": {
-    "resources": [
+    "rules": [
      {
-      "id": "wraith_spirits",
-      "label": "Trapped spirits",
-      "initial": 0,
-      "max": 3
-     }
-    ],
-    "actions": [
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "wraith_spirits",
+        "label": "Trapped spirits",
+        "initial": 0,
+        "pool": "wraith_spirits",
+        "max": 3
+       }
+      ]
+     },
      {
-      "id": "trap",
+      "id": "action-trap",
       "label": "Trap an undead (Finesse)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "trap",
+        "trait": "Finesse",
+        "as": "actionRoll"
+       }
+      ],
       "texts": {
        "button": "Trap an undead (Finesse)",
        "chatButton": "Trap an undead (Finesse)",
        "roll": "Trap an undead (Finesse)",
        "reportTitle": "{source} - Trap an undead (Finesse)"
-      },
-      "actionRoll": {
-       "trait": "Finesse"
       }
      },
      {
-      "id": "store",
+      "id": "action-store",
       "label": "Spirit trapped",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "wraith_spirits"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Spirit trapped",
        "chatButton": "Spirit trapped",
        "roll": "Spirit trapped",
        "reportTitle": "{source} - Spirit trapped"
+      }
+     },
+     {
+      "id": "action-release",
+      "label": "Release all spirits",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
       },
       "steps": [
        {
-        "op": "gain",
-        "resource": "wraith_spirits",
-        "amount": 1
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "resource": "wraith_spirits"
+        },
+        "amount": "all"
        }
-      ]
-     },
-     {
-      "id": "release",
-      "label": "Release all spirits",
+      ],
       "texts": {
        "button": "Release all spirits",
        "chatButton": "Release all spirits",
        "roll": "Release all spirits",
        "reportTitle": "{source} - Release all spirits"
-      },
-      "steps": [
-       {
-        "op": "clear",
-        "resource": "wraith_spirits",
-        "amount": "all"
-       }
-      ]
-     }
-    ],
-    "rollOptions": [
-     {
-      "id": "marked",
-      "label": "Wraith Trap: target’s marked HP",
-      "roll": "trait:Finesse",
-      "input": {
-       "label": "Target’s marked HP",
-       "default": 0,
-       "min": 0,
-       "max": 20
-      },
-      "description": "Only when trapping an undead creature.",
-      "texts": {
-       "option": "+1 per marked HP to trap an undead creature"
       }
      },
      {
-      "id": "psychic",
-      "label": "Wraith Trap: trapped spirits",
-      "roll": "reaction",
-      "resourceMultiplier": {
-       "resource": "wraith_spirits",
-       "value": 1
+      "id": "option-marked",
+      "label": "Wraith Trap: target’s marked HP",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Finesse",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Target’s marked HP",
+        "min": 0,
+        "max": 20,
+        "default": 0,
+        "as": "quantity",
+        "inline": true
+       },
+       {
+        "type": "rollModifier",
+        "value": {
+         "expr": "results.quantity"
+        }
+       }
+      ],
+      "description": "Only when trapping an undead creature.",
+      "texts": {
+       "option": "+1 per marked HP to trap an undead creature"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "marked",
+       "optionValue": 0
+      }
+     },
+     {
+      "id": "option-psychic",
+      "label": "Wraith Trap: trapped spirits",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "reaction",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": {
+         "expr": "resources[\"wraith_spirits\"] * 1"
+        }
+       }
+      ],
       "description": "Only against psychic attacks.",
       "texts": {
        "option": "+1 per trapped spirit against psychic attacks"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "psychic",
+       "optionValue": 0
+      },
+      "condition": {
+       "expr": "(resources[\"wraith_spirits\"] > 0)"
       }
      }
     ]
@@ -3069,14 +4479,35 @@
    "rarity": "Uncommon",
    "text": "This ceramic jug appears to be able to hold a gallon of liquid and weighs 12 pounds whether full or empty. Sloshing sounds can be heard from within the jug when it is shaken, even if the jug is empty.\n\nOnce per long rest, You can name one liquid from the table below to cause the jug to produce the chosen liquid. Afterward, you can uncork the jug as an action and pour that liquid out, up to 2 gallons per minute. The maximum amount of liquid the jug can produce depends on the liquid you named.\n\nAcidpaste 8 ounces\nBeer 4 gallons\nHoney 1 gallon\nMayonnaise 2 gallons\nOil quart\nVinegar 2 gallons\nWater, fresh 8 gallons\nWater, salt 12 gallons\nWine 1 gallon",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -3094,32 +4525,56 @@
    "rarity": "Uncommon",
    "text": "While you wear this cloak, mark a Stress to project an illusion that makes you appear to be standing in a place near your actual location, causing any creature to have disadvantage on attack rolls against you. The projection lasts until the end of the scene. If you take damage, the property ceases to function until the start of your next rest. This property is suppressed while you are unable to move.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Project displacement",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "!hasEffect(\"Displacement\")"
+        },
+        "unavailable": "Effect is already active"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Displacement",
+         "name": "Displacement",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "Creatures have disadvantage on attack rolls against you until the end of the scene. If you take damage, the cloak stops working until the start of your next rest. Suppressed while you are unable to move.",
+         "ends": [
+          {
+           "event": "damage.after",
+           "when": {
+            "expr": "event.damage.amount > 0"
+           }
+          }
+         ]
+        }
+       }
+      ],
       "texts": {
        "button": "Project displacement",
        "chatButton": "Project displacement",
        "roll": "Project displacement",
        "reportTitle": "{source} - Project displacement"
-      },
-      "cost": {
-       "stress": 1
-      },
-      "excludesEffect": "Displacement",
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Displacement",
-         "kind": "buff",
-         "until": "scene",
-         "text": "Creatures have disadvantage on attack rolls against you until the end of the scene. If you take damage, the cloak stops working until the start of your next rest. Suppressed while you are unable to move.",
-         "endAfterIncomingDamage": true
-        }
-       }
-      ]
+      }
      }
     ]
    }
@@ -3131,22 +4586,47 @@
    "rarity": "Legendary",
    "text": "Once per session you may mark 2 Stress to see through the eyes of your target for a few seconds regardless of distance. This requires you to have a small quantity of the targets blood which will be consumed by the crystal.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "session"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 2
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
        "roll": "Use",
        "reportTitle": "{source} - Use"
-      },
-      "cost": {
-       "stress": 2
       }
      }
     ]
@@ -3166,14 +4646,34 @@
    "rarity": "Common",
    "text": "You gain advantage on action rolls to climb sheer surfaces.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "climb",
+      "id": "option-climb",
       "label": "Grapnel",
-      "roll": "action",
-      "advantage": "advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
       "texts": {
        "option": "Advantage to climb sheer surfaces"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "climb"
       }
      }
     ]
@@ -3200,29 +4700,40 @@
    "rarity": "Common",
    "text": "Spend a Hope to activate the gemstone in this ring until the end of the scene. While active, the gemstone changes color to indicate the wearer’s proximity to hidden treasure: warm colors for near, cool colors for far.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Activate gemstone",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Treasure Sense",
+         "name": "Treasure Sense",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "Until the end of the scene the gemstone shows proximity to hidden treasure: warm colors for near, cool colors for far."
+        }
+       }
+      ],
       "texts": {
        "button": "Activate gemstone",
        "chatButton": "Activate gemstone",
        "roll": "Activate gemstone",
        "reportTitle": "{source} - Activate gemstone"
-      },
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Treasure Sense",
-         "kind": "buff",
-         "until": "scene",
-         "text": "Until the end of the scene the gemstone shows proximity to hidden treasure: warm colors for near, cool colors for far."
-        }
-       }
-      ],
-      "cost": {
-       "hope": 1
       }
      }
     ]
@@ -3277,19 +4788,29 @@
    "rarity": "Common",
    "text": "You can choose what result this set of weighted dice rolls with a successful Finesse Roll (14). If you roll with Fear, anyone watching knows the dice are loaded.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "roll",
+      "id": "action-roll",
       "label": "Choose the result (Finesse 14)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "roll",
+        "trait": "Finesse",
+        "difficulty": 14,
+        "as": "actionRoll"
+       }
+      ],
       "texts": {
        "button": "Choose the result (Finesse 14)",
        "chatButton": "Choose the result (Finesse 14)",
        "roll": "Choose the result (Finesse 14)",
        "reportTitle": "{source} - Choose the result (Finesse 14)"
-      },
-      "actionRoll": {
-       "trait": "Finesse",
-       "difficulty": 14
       }
      }
     ]
@@ -3323,14 +4844,35 @@
    "rarity": "Uncommon",
    "text": "Once per long rest, you can ring this bell to magically open the shortest safe path through rough terrain for 1 hour.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -3376,14 +4918,35 @@
    "rarity": "Uncommon",
    "text": "Once per long rest, you can use this net to scoop one live fish out of any amount of water, no matter how unlikely it is for that water to have fish in it.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -3401,19 +4964,54 @@
    "rarity": "Uncommon",
    "text": "Once per scene, you can activate this girdle to gain a +1 bonus to your Proficiency for your next attack.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "girdle",
-      "label": "Titan’s Girdle",
-      "roll": "damage",
-      "proficiency": 1,
-      "uses": {
-       "max": 1,
-       "per": "scene"
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
       },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "option-girdle",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "option-girdle",
+      "label": "Titan’s Girdle",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "outgoingDamage",
+        "proficiency": 1
+       },
+       {
+        "type": "use",
+        "counter": "option-girdle"
+       }
+      ],
       "description": "Applies to this attack's damage.",
       "texts": {
        "option": "+1 Proficiency for your next attack"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "girdle",
+       "optionOwnUses": true
       }
      }
     ]
@@ -3433,14 +5031,35 @@
    "rarity": "Uncommon",
    "text": "Once per rest, you can produce 2d20 harmless, cat-sized fur creatures of indeterminate origin and species from this bag.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -3472,14 +5091,35 @@
    "rarity": "Uncommon",
    "text": "Once per long rest, you can command this fist-sized silver orb to capture an omnidirectional image of its surroundings on its surface. This image lasts until your next long rest.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -3497,18 +5137,29 @@
    "rarity": "Uncommon",
    "text": "When you flip this coin, you can spend a Hope to determine which side it lands on.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
        "roll": "Use",
        "reportTitle": "{source} - Use"
-      },
-      "cost": {
-       "hope": 1
       }
      }
     ]
@@ -3558,22 +5209,47 @@
    "rarity": "Rare",
    "text": "Once per rest, you can spend a Hope to conjure a mundane item up to a cubic foot in size inside this satchel.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
        "roll": "Use",
        "reportTitle": "{source} - Use"
-      },
-      "cost": {
-       "hope": 1
       }
      }
     ]
@@ -3586,66 +5262,122 @@
    "rarity": "Rare",
    "text": "Once per rest, flip a coin. On heads, you gain a +1 bonus to attack rolls until your next successful attack. On tails, you gain +1 to your Evasion until an attack fails against you.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Flip the coin",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "table",
+        "dice": {
+         "count": 1,
+         "sides": 2
+        },
+        "outcomes": [
+         {
+          "min": 1,
+          "max": 1,
+          "text": "Heads: +1 to attack rolls until your next successful attack.",
+          "steps": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Eclipse Coin: Heads",
+             "name": "Eclipse Coin: Heads",
+             "kind": "buff",
+             "duration": "manual",
+             "stacking": "replaceKey",
+             "text": "+1 to attack rolls until your next successful attack. Remove this effect after a successful attack.",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "attack",
+                 "activation": "automatic",
+                 "scope": "any"
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           }
+          ]
+         },
+         {
+          "min": 2,
+          "max": 2,
+          "text": "Tails: +1 Evasion until an attack against you fails.",
+          "steps": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Eclipse Coin: Tails",
+             "name": "Eclipse Coin: Tails",
+             "kind": "buff",
+             "duration": "manual",
+             "stacking": "replaceKey",
+             "text": "+1 Evasion until an attack against you fails. Remove this effect then.",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "evasion",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ],
       "texts": {
        "button": "Flip the coin",
        "chatButton": "Flip the coin",
        "roll": "Flip the coin",
        "reportTitle": "{source} - Flip the coin"
-      },
-      "table": {
-       "dice": "1d2",
-       "outcomes": [
-        {
-         "min": 1,
-         "text": "Heads: +1 to attack rolls until your next successful attack.",
-         "steps": [
-          {
-           "op": "effect",
-           "effect": {
-            "name": "Eclipse Coin: Heads",
-            "kind": "buff",
-            "until": "manual",
-            "text": "+1 to attack rolls until your next successful attack. Remove this effect after a successful attack.",
-            "modifiers": [
-             {
-              "roll": "attack",
-              "value": 1
-             }
-            ]
-           }
-          }
-         ]
-        },
-        {
-         "min": 2,
-         "text": "Tails: +1 Evasion until an attack against you fails.",
-         "steps": [
-          {
-           "op": "effect",
-           "effect": {
-            "name": "Eclipse Coin: Tails",
-            "kind": "buff",
-            "until": "manual",
-            "text": "+1 Evasion until an attack against you fails. Remove this effect then.",
-            "modifiers": [
-             {
-              "stat": "evasion",
-              "value": 1
-             }
-            ]
-           }
-          }
-         ]
-        }
-       ]
       }
      }
     ]
@@ -3658,14 +5390,35 @@
    "rarity": "Rare",
    "text": "This conical blue hat is covered in silver stars. Once per rest, you can cast a spell from your vault with a Recall Cost equal to or less than your tier. This doesn’t work for permanently vaulted cards.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -3744,18 +5497,29 @@
    "rarity": "Rare",
    "text": "Two creatures can wear this pair of circlets. You can spend a Hope to switch places with whoever is wearing the other circlet.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
        "roll": "Use",
        "reportTitle": "{source} - Use"
-      },
-      "cost": {
-       "hope": 1
       }
      }
     ]
@@ -3768,14 +5532,35 @@
    "rarity": "Rare",
    "text": "Once per session, you can roll this set of runic dice to reveal the full name of the last person you touched.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "session"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -3793,22 +5578,47 @@
    "rarity": "Rare",
    "text": "These eyeglasses reveal weak points in objects and creatures. Three times per rest, you can spend a Hope to gain advantage on an attack roll.",
    "automation": {
-    "uses": {
-     "max": 3,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 3,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
        "roll": "Use",
        "reportTitle": "{source} - Use"
-      },
-      "cost": {
-       "hope": 1
       }
      }
     ]
@@ -3927,18 +5737,29 @@
    "rarity": "Legendary",
    "text": "Spend a Hope to swim through earth as if it were water for the next 10 minutes.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
        "roll": "Use",
        "reportTitle": "{source} - Use"
-      },
-      "cost": {
-       "hope": 1
       }
      }
     ]
@@ -3963,22 +5784,47 @@
    "rarity": "Legendary",
    "text": "Once per long rest, you can spend a Hope to tell the pendant a creature’s name. The pendant gently pulls you toward that creature’s current location until your next long rest.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
        "roll": "Use",
        "reportTitle": "{source} - Use"
-      },
-      "cost": {
-       "hope": 1
       }
      }
     ]
@@ -4017,27 +5863,46 @@
    "rarity": "Legendary",
    "text": "When you critically succeed on an attack, all allies within Close range gain a Hope.",
    "automation": {
-    "rollTriggers": [
+    "rules": [
      {
-      "id": "helm",
+      "id": "trigger-helm",
       "label": "Hero’s Helm: allies gain a Hope",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [],
       "texts": {
        "chatButton": "Hero’s Helm: allies gain a Hope"
       },
-      "on": "attack",
-      "criticalOnly": true,
-      "allowSourceOwner": true,
-      "chatBenefits": [
+      "condition": {
+       "expr": "(event.roll.hasDuality && event.roll.critical)"
+      },
+      "invite": {
+       "rules": [
+        "trigger-helm-claim-hope"
+       ],
+       "allowSourceOwner": true
+      }
+     },
+     {
+      "id": "trigger-helm-claim-hope",
+      "label": "Within Close range: gain 1 Hope",
+      "trigger": {
+       "type": "claim"
+      },
+      "steps": [
        {
-        "id": "hope",
-        "label": "Within Close range: gain 1 Hope",
-        "steps": [
-         {
-          "op": "gain",
-          "resource": "hope",
-          "amount": 1
-         }
-        ]
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
        }
       ]
      }
@@ -4065,14 +5930,35 @@
    "rarity": "Legendary",
    "text": "Two creatures can wear this pair of rose gold rings. Once per session, you can initiate a Tag Team Roll with whoever is wearing the other ring without spending Hope or counting against your session limit for Tag Team Rolls.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "session"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -4090,41 +5976,72 @@
    "rarity": "Legendary",
    "text": "When the GM spends a Fear, roll a d4. Once per scene on a result of 4, you clear a Stress.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "roll",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "action-clear",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "action-roll",
       "label": "GM spent Fear: roll d4",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Phobophage’s Circlet: on a 4, clear a Stress (once per scene)",
+        "count": 1,
+        "sides": 4
+       }
+      ],
       "texts": {
        "button": "GM spent Fear: roll d4",
        "chatButton": "GM spent Fear: roll d4",
        "roll": "GM spent Fear: roll d4",
        "reportTitle": "{source} - GM spent Fear: roll d4"
-      },
-      "sendRoll": {
-       "dice": "1d4",
-       "label": "Phobophage’s Circlet: on a 4, clear a Stress (once per scene)"
       }
      },
      {
-      "id": "clear",
+      "id": "action-clear",
       "label": "Rolled a 4: clear a Stress",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "action-clear"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Rolled a 4: clear a Stress",
        "chatButton": "Rolled a 4: clear a Stress",
        "roll": "Rolled a 4: clear a Stress",
        "reportTitle": "{source} - Rolled a 4: clear a Stress"
-      },
-      "uses": {
-       "max": 1,
-       "per": "scene"
-      },
-      "steps": [
-       {
-        "op": "clear",
-        "resource": "stress",
-        "amount": 1
-       }
-      ]
+      }
      }
     ]
    }
@@ -4143,22 +6060,47 @@
    "rarity": "Legendary",
    "text": "Once per rest, mark a Stress to teleport to a location you can clearly see.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Teleport",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Teleport",
        "chatButton": "Teleport",
        "roll": "Teleport",
        "reportTitle": "{source} - Teleport"
-      },
-      "cost": {
-       "stress": 1
       }
      }
     ]
@@ -4178,22 +6120,47 @@
    "rarity": "Legendary",
    "text": "Once per rest, you can spend a Hope to use an ally’s Experience as if it were your own. You can carry only one relic.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
        "roll": "Use",
        "reportTitle": "{source} - Use"
-      },
-      "cost": {
-       "hope": 1
       }
      }
     ]
@@ -4206,14 +6173,35 @@
    "rarity": "Legendary",
    "text": "Once per long rest, you can activate your Hope feature without spending Hope. You can carry only one relic.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
@@ -4231,21 +6219,41 @@
    "rarity": "Uncommon",
    "text": "Spend a Hope to gain +2 on a roll to use fire, or to influence someone else’s mind. If the effect is from the Codex Domain, roll 1d6. On a result of 4 or higher, you regain the Hope you spent to activate this item.",
    "automation": {
-    "rollOptions": [
+    "rules": [
      {
-      "id": "carol",
+      "id": "option-carol",
       "label": "Cursed carol",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 2
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "For Codex effects roll a d6 manually (4+ regains the Hope).",
       "texts": {
+       "name": "Cursed Carol",
        "option": "+2 to a roll to use fire or influence a mind",
-       "applied": "{source} - Cursed carol",
-       "name": "Cursed Carol"
+       "applied": "{source} - Cursed carol"
       },
-      "roll": "action",
-      "value": 2,
-      "cost": {
-       "hope": 1
-      },
-      "description": "For Codex effects roll a d6 manually (4+ regains the Hope)."
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "carol"
+      }
      }
     ]
    }
@@ -4257,46 +6265,77 @@
    "rarity": "Rare",
    "text": "Throw the remains within Very Close range and make an Agility or Presence Roll (10). On a success, you make them dance, giving them a resemblence of life until they take damage or until the end of the scene. When a creature within Very Close range of the remains makes a roll, spend a Hope to force them to make it with disadvantage, and forcing them to mark a Stress on a failure. A creature within Very Close range of the remains with all Stress marked starts Dancing, using their movement to move in a random direction whenever they have the spotlight.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "agility",
+      "id": "action-agility",
       "label": "Throw (Agility 10)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "agility",
+        "trait": "Agility",
+        "difficulty": 10,
+        "as": "actionRoll"
+       }
+      ],
       "texts": {
        "button": "Throw (Agility 10)",
        "chatButton": "Throw (Agility 10)",
        "roll": "Throw (Agility 10)",
        "reportTitle": "{source} - Throw (Agility 10)"
-      },
-      "actionRoll": {
-       "trait": "Agility",
-       "difficulty": 10
       }
      },
      {
-      "id": "presence",
+      "id": "action-presence",
       "label": "Throw (Presence 10)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "presence",
+        "trait": "Presence",
+        "difficulty": 10,
+        "as": "actionRoll"
+       }
+      ],
       "texts": {
        "button": "Throw (Presence 10)",
        "chatButton": "Throw (Presence 10)",
        "roll": "Throw (Presence 10)",
        "reportTitle": "{source} - Throw (Presence 10)"
-      },
-      "actionRoll": {
-       "trait": "Presence",
-       "difficulty": 10
       }
      },
      {
-      "id": "hinder",
+      "id": "action-hinder",
       "label": "Force disadvantage on a nearby roll",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Force disadvantage on a nearby roll",
        "chatButton": "Force disadvantage on a nearby roll",
        "roll": "Force disadvantage on a nearby roll",
        "reportTitle": "{source} - Force disadvantage on a nearby roll"
-      },
-      "cost": {
-       "hope": 1
       }
      }
     ]
@@ -4309,19 +6348,29 @@
    "rarity": "Rare",
    "text": "While wearing the mask, you look like a healthy, young member of your species, hiding any Transformation, curse or affliction you might have from mundane or magical detection. Whenever something would detect or reveal your true nature, you can make a Presence Reaction roll to prevent it. If you succeed and the GM spent Fear to attempt it, they gain it back.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "resist",
+      "id": "action-resist",
       "label": "Hide your true nature (Presence Reaction)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "resist",
+        "trait": "Presence",
+        "reaction": true,
+        "as": "actionRoll"
+       }
+      ],
       "texts": {
        "button": "Hide your true nature (Presence Reaction)",
        "chatButton": "Hide your true nature (Presence Reaction)",
        "roll": "Hide your true nature (Presence Reaction)",
        "reportTitle": "{source} - Hide your true nature (Presence Reaction)"
-      },
-      "actionRoll": {
-       "trait": "Presence",
-       "reaction": true
       }
      }
     ]

@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getSheet, saveSheet } from '../api';
+import { v1CatalogText } from '../catalog-fixtures';
 import {
   AUTOMATION_STATE_VERSION, AutomationStateError, MAX_STATE_SOURCES, assignInstanceIds, automationStateProblem, carryInstanceIds,
   readAutomationState, sourceInstances, syncAutomationState, validateAutomationState, type AutomationState, type SourceState,
@@ -327,7 +327,7 @@ describe('legacy feature-state migration', () => {
   });
 
   it('keeps a spent catalog roll-trigger use attached to its converted v1-to-v2 trigger counter', () => {
-    const catalog = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/items.json', import.meta.url), 'utf8')) as
+    const catalog = JSON.parse(v1CatalogText('items')) as
       { entries: Array<{ name: string; automation?: unknown }> };
     const index = catalog.entries.findIndex(entry => entry.name === 'Red Nose of Hope');
     const legacy = catalog.entries[index].automation as Automation;

@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { emptyCharacter } from '../daggerheart/data';
 import {
@@ -18,8 +16,7 @@ import type { Category } from './schema';
 import { requestedRollTrait } from '../daggerheart/v2-sheet';
 import { rollEventContext } from './roll-event';
 import { installFakeDom } from './test-dom';
-
-const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
+import { v1CatalogText } from '../catalog-fixtures';
 
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('Expected catalog object');
@@ -27,7 +24,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 function namedCatalogEntry(file: string, name: string): Record<string, unknown> {
-  const catalog = record(JSON.parse(readFileSync(`${catalogDirectory}${file}`, 'utf8')));
+  const catalog = record(JSON.parse(v1CatalogText(file)));
   const visit = (value: unknown): Record<string, unknown> | undefined => {
     if (Array.isArray(value)) {
       for (const item of value) { const found = visit(item); if (found) return found; }

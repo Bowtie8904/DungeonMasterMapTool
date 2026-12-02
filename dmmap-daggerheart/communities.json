@@ -31,32 +31,69 @@
      "name": "Unbound",
      "text": "Once per session when you roll with **Fear**, you can change it into a roll with Hope instead.",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "session"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "session"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Unbound",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Unbound",
          "chatButton": "Unbound",
          "roll": "Unbound"
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "hope",
+        "id": "trigger-hope",
         "label": "Unbound: change Fear into Hope",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "duality",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "rollOutcome",
+          "outcome": "hope"
+         }
+        ],
+        "description": "The GM does not gain Fear.",
         "texts": {
          "chatButton": "Unbound: change Fear into Hope"
         },
-        "on": "duality",
-        "when": "fear",
-        "description": "The GM does not gain Fear.",
-        "outcome": "hope"
+        "condition": {
+         "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.hasDuality && !event.roll.critical)"
+        }
        }
       ]
      }
@@ -131,18 +168,38 @@
      "name": "Privilege",
      "text": "You have advantage on rolls to consort with nobles, negotiate prices, or leverage your reputation to get what you want.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "advantage",
+        "id": "option-advantage",
         "label": "Privilege",
-        "roll": "action",
-        "excludeRolls": [
-         "attack"
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "advantage"
+         }
         ],
-        "advantage": "advantage",
         "description": "Only when consorting with nobles, negotiating prices, or leveraging your reputation.",
         "texts": {
          "option": "Advantage with nobles, prices and reputation"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "advantage"
+        },
+        "condition": {
+         "expr": "(!contains(event.roll.tags, \"attack\"))"
         }
        }
       ]
@@ -159,15 +216,35 @@
      "name": "Well-Read",
      "text": "You have advantage on rolls that involve the history, culture, or politics of a prominent person or place.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "advantage",
+        "id": "option-advantage",
         "label": "Well-Read",
-        "roll": "action",
-        "advantage": "advantage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "advantage"
+         }
+        ],
         "description": "Only rolls about a prominent person or place.",
         "texts": {
          "option": "Advantage on history, culture and politics"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "advantage"
         }
        }
       ]
@@ -184,30 +261,75 @@
      "name": "Dedicated",
      "text": "Record three sayings or values your upbringing instilled in you. Once per rest, when you describe how you’re embodying one of these principles through your current action, you can roll a d20 as your Hope Die.",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "rest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Dedicated",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Dedicated",
          "chatButton": "Dedicated",
          "roll": "Dedicated"
         }
-       }
-      ],
-      "rollOptions": [
+       },
        {
-        "id": "hope-die",
+        "id": "option-hope-die",
         "label": "Dedicated (Hope d20)",
-        "roll": "action",
-        "hopeDie": 20,
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "replaceDie",
+          "die": "hope",
+          "size": 20
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "description": "Embody one of your principles with this action.",
         "texts": {
          "option": "Hope die becomes a d20"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "hope-die"
         }
        }
       ]
@@ -224,28 +346,69 @@
      "name": "Found Family",
      "text": "Once per rest, you can **spend a Hope** to use an ally’s Experience as if it were your own. When you do so, describe how your time with that ally prepared you for this moment.\nWhen you join a new community or rediscover your old one, you can permanently trade this card for that one instead.",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "rest"
-      },
-      "rollOptions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
+       {
+        "id": "option-use",
         "label": "Found Family",
-        "roll": "action",
-        "input": {
-         "label": "Ally Experience bonus",
-         "default": 2,
-         "min": 0,
-         "max": 20
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
-        "cost": {
-         "hope": 1
-        },
+        "steps": [
+         {
+          "type": "requestAmount",
+          "prompt": "Ally Experience bonus",
+          "min": 0,
+          "max": 20,
+          "default": 2,
+          "as": "quantity",
+          "inline": true
+         },
+         {
+          "type": "rollModifier",
+          "value": {
+           "expr": "results.quantity"
+          }
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
+        "description": "Describe how that ally prepared you.",
         "texts": {
          "option": "Use an ally's Experience as your own"
         },
-        "description": "Describe how that ally prepared you."
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "use",
+         "optionValue": 0
+        }
        }
       ]
      }
@@ -261,15 +424,35 @@
      "name": "Steady",
      "text": "You have advantage on rolls to traverse dangerous cliffs and ledges, navigate harsh environments, and use your survival knowledge.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "advantage",
+        "id": "option-advantage",
         "label": "Steady",
-        "roll": "action",
-        "advantage": "advantage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "advantage"
+         }
+        ],
         "description": "Dangerous cliffs and ledges, harsh environments, survival knowledge.",
         "texts": {
          "option": "Advantage on survival and traversal"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "advantage"
         }
        }
       ]
@@ -344,15 +527,35 @@
      "name": "Scoundrel",
      "text": "You have advantage on rolls to negotiate with criminals, detect lies, or find a safe place to hide.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "advantage",
+        "id": "option-advantage",
         "label": "Scoundrel",
-        "roll": "action",
-        "advantage": "advantage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "advantage"
+         }
+        ],
         "description": "Only to negotiate with criminals, detect lies, or find a safe place to hide.",
         "texts": {
          "option": "Advantage with criminals, lies and hiding"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "advantage"
         }
        }
       ]
@@ -369,18 +572,38 @@
      "name": "Low-Light Living",
      "text": "When you’re in an area with low light or heavy shadow, you have advantage on rolls to hide, investigate, or perceive details within that area.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "advantage",
+        "id": "option-advantage",
         "label": "Low-Light Living",
-        "roll": "action",
-        "advantage": "advantage",
-        "excludeRolls": [
-         "attack"
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "advantage"
+         }
         ],
         "description": "Only in an area with low light or heavy shadow.",
         "texts": {
          "option": "Advantage to hide, investigate or perceive"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "advantage"
+        },
+        "condition": {
+         "expr": "(!contains(event.roll.tags, \"attack\"))"
         }
        }
       ]
@@ -397,21 +620,46 @@
      "name": "Nomadic Pack",
      "text": "Add a Nomadic Pack to your inventory. Once per session, you can **spend a Hope** to reach into this pack and pull out a mundane item that’s useful to your situation. Work with the GM to figure out what item you take out.",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "session"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "session"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Nomadic Pack",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Nomadic Pack",
          "chatButton": "Nomadic Pack",
          "roll": "Nomadic Pack"
-        },
-        "cost": {
-         "hope": 1
         }
        }
       ]
@@ -428,21 +676,46 @@
      "name": "Brave Face",
      "text": "Once per session when you would be forced to **mark a Stress**, you can **spend a Hope** instead.",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "session"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "session"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Brave Face",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Brave Face",
          "chatButton": "Brave Face",
          "roll": "Brave Face"
-        },
-        "cost": {
-         "hope": 1
         }
        }
       ]
@@ -459,14 +732,34 @@
      "name": "Lightfoot",
      "text": "Your movement is naturally silent. You have advantage on rolls to move without being heard.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "advantage",
+        "id": "option-advantage",
         "label": "Lightfoot",
-        "roll": "action",
-        "advantage": "advantage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "advantage"
+         }
+        ],
         "texts": {
          "option": "Advantage to move without being heard"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "advantage"
         }
        }
       ]

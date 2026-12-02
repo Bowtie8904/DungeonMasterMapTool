@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadCatalogSources } from '../automation-v2/catalog';
+import { v1CatalogText } from '../catalog-fixtures';
 import { loadCompendiumFile } from './catalog-loader';
 
 const directory = new URL('../../../dmmap-daggerheart/', import.meta.url);
@@ -12,7 +13,8 @@ const envelope = (entries: unknown[], extra: Record<string, unknown> = {}) =>
   ({ format: 'dmmap-daggerheart', version: 1, category: 'classes', label: 'Classes', entries, ...extra });
 
 describe('live compendium loader (task R1)', () => {
-  it('returns every maintained catalog unchanged with each source on the v1 engine', () => {
+  it('returns every maintained catalog unchanged, rewritten (R3) sources on the v2 runtime and the rest on the v1 engine', () => {
+    let v2Sources = 0;
     for (const file of files) {
       const input = raw(file);
       const before = structuredClone(input);
@@ -20,9 +22,33 @@ describe('live compendium loader (task R1)', () => {
       expect(loaded.file, file).toEqual(before);
       expect(input).toEqual(before);
       expect(loaded.legacy).toEqual([]);
+      expect(loaded.problems, file).toEqual([]);
       expect(loaded.sources.length, file).toBeGreaterThan(0);
-      expect(loaded.sources.every(source => source.status === 'v1' && source.route === 'v1'), file).toBe(true);
+      for (const source of loaded.sources) {
+        const automation = source.path.split('/').slice(1).reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], input);
+        const v2 = typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
+        expect([source.status, source.route], `${file} ${source.path}`).toEqual(v2 ? ['v2', 'v2'] : ['v1', 'v1']);
+        if (v2) v2Sources++;
+      }
     }
+    expect(v2Sources).toBeGreaterThan(700);
+  });
+
+  it('serves each rewritten (R3) source as the loader conversion mode converts its v1 original', () => {
+    let compared = 0;
+    for (const file of files) {
+      const live = loadCompendiumFile(raw(file), raw(file).category);
+      const v1 = JSON.parse(v1CatalogText(file)) as { category: string; entries: unknown[] };
+      const converted = loadCompendiumFile(v1, v1.category, { convert: true });
+      live.sources.forEach((source, i) => {
+        if (source.status !== 'v2') return;
+        expect(converted.sources[i].path).toBe(source.path);
+        const at = (document: unknown) => source.path.split('/').slice(1).reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], document);
+        expect(at(live.file), `${file} ${source.path}`).toEqual(at(converted.file));
+        compared++;
+      });
+    }
+    expect(compared).toBeGreaterThan(700);
   });
 
   it('validates a v2 source in a version-1 envelope and routes it to the v2 runtime, beside v1 sources', () => {
@@ -113,7 +139,8 @@ describe('live compendium loader (task R1)', () => {
 
   it('converts maintained entries exactly as the mixed loader and the coverage test do', () => {
     for (const file of files) {
-      const input = raw(file);
+      // The v1 originals, so every maintained entry is converted here (live, R3 rewrote the converting ones as v2).
+      const input = JSON.parse(v1CatalogText(file)) as ReturnType<typeof raw>;
       const loaded = loadCompendiumFile(input, input.category, { convert: true });
       // Per-source loading converts each source as loading the whole file does.
       const direct = loadCatalogSources(input);

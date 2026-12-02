@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter, type CharacterSheet } from './data';
 import type { CompendiumFile } from './compendium';
@@ -8,8 +8,7 @@ import {
 } from './engine';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker } from './damage';
 
-const directory = new URL('../../../dmmap-daggerheart/', import.meta.url);
-const catalog = (name: string): CompendiumFile => JSON.parse(readFileSync(new URL(`${name}.json`, directory), 'utf8'));
+const catalog = (name: string): CompendiumFile => JSON.parse(v1CatalogText(name));
 const ancestries = catalog('ancestries');
 function rules(ancestry: string, name: string): Automation {
   const found = ancestries.entries.find((e) => e.id === ancestry)?.features?.find((f) => f.name === name)?.automation;

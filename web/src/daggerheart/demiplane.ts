@@ -1,6 +1,7 @@
 import { Advancement, CharacterSheet, COMMON_BACKGROUND_FIELDS, handsUsed, ignoresWeaponBurden, LevelUpRecord, TRAIT_ORDER, TraitName } from './data';
 import { addToSheet, armorFrom, CompendiumEntry, weaponFrom } from './compendium';
 import { derivedStats, syncDerived } from './engine';
+import { syncAutomationState } from './automation-state';
 import { CLASS_GUIDES } from './guide';
 import { backgroundFields, characterBackgroundFields, syncBackgroundDetails } from './background';
 import {
@@ -433,6 +434,8 @@ export function recreateDemiplane(source: DemiplaneCharacter, data: RulesData, i
     if (!Number.isSafeInteger(total)) throw new Error('The saved gold amount is too large to import safely. Nothing was imported.');
     return total;
   }, 0);
+  // v2 catalog sources fold into derived values (track maximums below) only once their rows have instance IDs and state.
+  syncAutomationState(c);
   syncDerived(c);
   for (const [field, track, maximum] of [
     ['character_health_current', c.hp, c.hp.slots],

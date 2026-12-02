@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import { mockCharacter, type CharacterSheet, type InventoryItem, type Weapon } from './data';
 import {
@@ -10,7 +10,7 @@ import { attachBlocker, attachItem, attachTargets, detachItem } from './attachme
 import { resolveRest } from './rest';
 
 type Entry = { id: string; name: string; text: string; automation?: Automation };
-const load = (file: string): Entry[] => JSON.parse(readFileSync(new URL(`../../../dmmap-daggerheart/${file}.json`, import.meta.url), 'utf8')).entries;
+const load = (file: string): Entry[] => JSON.parse(v1CatalogText(file)).entries;
 const items = load('items');
 const consumables = load('consumables');
 const rules = (list: Entry[], name: string) => structuredClone(list.find(e => e.name === name)!.automation!);

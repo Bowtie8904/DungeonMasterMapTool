@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
@@ -8,7 +8,7 @@ import {
 } from './engine';
 import { updateCharacterAutomation } from './persist';
 
-const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url), 'utf8'));
+const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
 
 function bard() {
   const c = emptyCharacter('Bard');

@@ -607,6 +607,17 @@ public final class OnlineSessionServer {
                     canonical.set("banishDifficulty", borrowed.path("card").get("banishDifficulty"));
                 borrowed.set("card", canonical);
             }
+        assignMissingInstanceIds(sheet);
+    }
+
+    /**
+     * Task R3: a character saved before its rows had instance IDs now holds v2 catalog copies (including a Copycat card's
+     * borrowed card, swapped in above); host folds skip a v2 source without one. Assign them exactly as the browser will
+     * (deterministic), so host stat reads work at once.
+     */
+    static void assignMissingInstanceIds(ObjectNode sheet) {
+        if (dmmt.online.automation.SavedAutomationState.hasUnassignedV2Row(sheet))
+            dmmt.online.automation.SavedAutomationState.assignInstanceIds(sheet);
     }
 
     private JsonNode compendiumDocument(String category) throws IOException {

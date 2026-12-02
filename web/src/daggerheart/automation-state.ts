@@ -226,6 +226,20 @@ function stateInstanceIds(value: unknown): string[] {
 }
 
 /**
+ * Whether a top-level row holding a v2 source (its own automation or a spell's) has no valid `instanceId` yet: the
+ * v2 dispatch skips such a source until `assignInstanceIds` runs (task R3: a row just added from the compendium).
+ */
+export function hasUnassignedV2Row(c: CharacterSheet): boolean {
+  const sheet = c as unknown as Record<RowField, unknown>;
+  const holdsV2 = (card: unknown): boolean => isRecord(card)
+    && (isV2(card.automation) || list(card.spells).some(spell => isRecord(spell) && isV2(spell.automation)));
+  // A Copycat card's borrowed card is a source of its own, keyed by the Copycat row's ID.
+  return ROW_FIELDS.some(([field]) => (field === 'activeArmor' ? [sheet.activeArmor] : list(sheet[field])).some(row =>
+    isRecord(row) && !isInstanceId(row.instanceId)
+      && (holdsV2(row) || isRecord(row.borrowedCard) && holdsV2(row.borrowedCard.card))));
+}
+
+/**
  * Gives every top-level owned row a per-sheet `instanceId` and replaces invalid or duplicate IDs; the first
  * occurrence in canonical row order keeps a shared ID. New IDs are `<prefix>-<n>`, numbered from the sheet's
  * `nextInstanceId` and above every number held by a row or a saved state key, so a reacquired row never inherits

@@ -3,7 +3,7 @@
 // branch of generated-weapon.ts and brawler.ts's criticalMeleeBonus; the v2 path is the converted source read by the same
 // generic sheet code. Host parity: GeneratedWeaponHostTest and OnlineSessionServerTest (convertedCriticalMelee...).
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import { convertV1Automation } from '../automation-v2/convert-v1';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
@@ -17,7 +17,7 @@ import { renderSheetView, SheetBus, type RollRequest } from './view';
 import { F4_HOST_FIXTURE, f4HostFixtureText } from './f4-host-fixture';
 
 type Entry = { id: string; features: Array<{ name: string; text: string; automation: Automation }> };
-const classes = (JSON.parse(readFileSync(fileURLToPath(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url)), 'utf8')) as
+const classes = (JSON.parse(v1CatalogText('classes.json')) as
   { entries: Entry[] }).entries;
 const catalogFeature = (entry: string, name: string) =>
   structuredClone(classes.find(item => item.id === entry)!.features.find(feature => feature.name === name)!);

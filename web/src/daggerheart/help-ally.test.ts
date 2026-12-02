@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, dualityExpression } from './data';
@@ -6,9 +6,9 @@ import { actionBlocker, availableRollOptions, selectedRollBonus, rollBonus, sugg
 import { helpAllyChoices, helpAllyDie } from './help-ally';
 import { updateCharacterAutomation } from './persist';
 
-const classes: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url), 'utf8'));
-const cards: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-const consumables: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/consumables.json', import.meta.url), 'utf8'));
+const classes: CompendiumFile = JSON.parse(v1CatalogText('classes'));
+const cards: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
+const consumables: CompendiumFile = JSON.parse(v1CatalogText('consumables'));
 
 describe('Help an Ally catalog integration', () => {
   it.each([
@@ -100,7 +100,7 @@ describe('Help an Ally catalog integration', () => {
   });
 
   it('refreshes older equipped Helper armor metadata without losing other inventory', () => {
-    const armor: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/armor.json', import.meta.url), 'utf8'));
+    const armor: CompendiumFile = JSON.parse(v1CatalogText('armor'));
     const c = emptyCharacter('Helper');
     c.activeArmor = { name: 'Love Guard', tier: 2, score: 4, major: 8, severe: 16 };
     updateCharacterAutomation(c, [armor]);

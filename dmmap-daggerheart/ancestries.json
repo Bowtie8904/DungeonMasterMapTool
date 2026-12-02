@@ -252,14 +252,32 @@
      "name": "Stoneskin",
      "text": "Gain a permanent **+1** bonus to your Armor Score and damage thresholds at character creation.",
      "automation": {
-      "modifiers": [
+      "rules": [
        {
-        "stat": "armorScore",
-        "value": 1
+        "id": "modifiers-0",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "modify",
+          "stat": "armorScore",
+          "value": 1
+         }
+        ]
        },
        {
-        "stat": "thresholds",
-        "value": 1
+        "id": "modifiers-1",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "modify",
+          "stat": "thresholds",
+          "value": 1
+         }
+        ]
        }
       ]
      }
@@ -320,51 +338,125 @@
      "name": "Ignition",
      "text": "**Mark a Stress** to wreathe your primary weapon in flame until the end of the scene. While the weapon is ablaze, it gives off a bright light, and you gain a **1d6** bonus to damage rolls with that weapon.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Ignition",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Ignition",
+           "name": "Ignition",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "Your primary weapon is ablaze: +1d6 damage and bright light."
+          }
+         }
+        ],
         "texts": {
          "button": "Ignition",
          "chatButton": "Ignition",
          "roll": "Ignition"
-        },
-        "cost": {
-         "stress": 1
+        }
+       },
+       {
+        "id": "option-ignition",
+        "label": "Ignition",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "primaryWeapon"
         },
         "steps": [
          {
-          "op": "effect",
+          "type": "rollModifier",
+          "dice": {
+           "count": 1,
+           "sides": 6
+          }
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
           "effect": {
+           "key": "Ignition",
            "name": "Ignition",
            "kind": "buff",
-           "until": "scene",
+           "duration": "scene",
+           "stacking": "replaceKey",
            "text": "Your primary weapon is ablaze: +1d6 damage and bright light."
           }
          }
-        ]
-       }
-      ],
-      "rollOptions": [
-       {
-        "id": "ignition",
-        "label": "Ignition",
-        "roll": "damage",
-        "weapon": "primary",
-        "dice": "1d6",
-        "cost": {
-         "stress": 1
-        },
-        "effect": {
-         "name": "Ignition",
-         "kind": "buff",
-         "until": "scene",
-         "text": "Your primary weapon is ablaze: +1d6 damage and bright light."
-        },
+        ],
+        "description": "Lasts until the end of the scene.",
         "texts": {
-         "option": "Wreathe your weapon in flame: +1d6 damage"
+         "option": "Wreathe your weapon in flame: +1d6 damage",
+         "optionNote": "then stays active for the scene"
         },
-        "description": "Lasts until the end of the scene."
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "ignition"
+        },
+        "condition": {
+         "expr": "(!hasEffect(\"Ignition\"))"
+        }
+       },
+       {
+        "id": "option-ignition-active",
+        "label": "Ignition",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "primaryWeapon",
+         "defaultOn": true
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": 1,
+           "sides": 6
+          }
+         }
+        ],
+        "description": "Lasts until the end of the scene.",
+        "texts": {
+         "option": "Wreathe your weapon in flame: +1d6 damage",
+         "optionNote": "active - no cost"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "ignition"
+        },
+        "condition": {
+         "expr": "(hasEffect(\"Ignition\"))"
+        }
        }
       ]
      }
@@ -380,38 +472,92 @@
      "name": "Luckbender",
      "text": "Once per session, after you or a willing ally within Close range makes an action roll, you can **spend 3 Hope** to reroll the Duality Dice.",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "session"
-      },
-      "rollTriggers": [
+      "rules": [
        {
-        "id": "reroll",
-        "label": "Luckbender: reroll Duality Dice",
-        "texts": {
-         "chatButton": "Luckbender: reroll Duality Dice"
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
         },
-        "on": "action",
-        "cost": {
-         "hope": 3
-        },
-        "reroll": "duality",
-        "audience": "any",
-        "description": "You or a willing ally within Close range made an action roll."
-       }
-      ],
-      "actions": [
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "session"
+         }
+        ]
+       },
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Luckbender: roll Duality Dice",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "requestRoll",
+          "action": "use",
+          "as": "actionRoll"
+         }
+        ],
         "texts": {
          "button": "Roll Duality Dice",
          "chatButton": "Luckbender: roll Duality Dice",
          "roll": "Luckbender: roll Duality Dice"
+        }
+       },
+       {
+        "id": "trigger-reroll",
+        "label": "Luckbender: reroll Duality Dice",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "action",
+         "activation": "optional",
+         "audience": "any",
+         "scope": "any"
         },
-        "actionRoll": {},
-        "cost": {
-         "hope": 3
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "event.roll.hasDuality"
+          },
+          "unavailable": "This feature requires a Duality roll."
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "dualityDice",
+          "operation": "repeat",
+          "die": "duality"
+         }
+        ],
+        "description": "You or a willing ally within Close range made an action roll.",
+        "texts": {
+         "chatButton": "Luckbender: reroll Duality Dice"
         }
        }
       ]
@@ -421,17 +567,28 @@
      "name": "Wings",
      "text": "You can fly. While flying, you can **mark a Stress** after an adversary makes an attack against you to gain a +2 bonus to your Evasion against that attack.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Wings",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Wings",
          "chatButton": "Wings",
          "roll": "Wings"
-        },
-        "cost": {
-         "stress": 1
         }
        }
       ]
@@ -452,18 +609,41 @@
      "name": "Kick",
      "text": "When you succeed on an attack against a target within Melee range, you can **mark a Stress** to kick yourself off them, dealing an extra **2d6** damage and knocking back either yourself or the target to Very Close range.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "kick",
+        "id": "option-kick",
         "label": "Kick",
-        "roll": "damage",
-        "dice": "2d6",
-        "cost": {
-         "stress": 1
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": 2,
+           "sides": 6
+          }
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "description": "Successful Melee attack; resolve knockback manually.",
         "texts": {
          "option": "Kick for +2d6 damage and knock back"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "kick"
         }
        }
       ]
@@ -480,41 +660,77 @@
      "name": "Charge",
      "text": "When you succeed on an Agility Roll to move from Far or Very Far range into Melee range with one or more targets, you can **mark a Stress** to deal **1d12** physical damage to all targets within Melee range.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Charge damage",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestDamage",
+          "dice": {
+           "count": 1,
+           "sides": 12
+          },
+          "fixed": true,
+          "damageType": "physical"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Damage",
          "chatButton": "Charge damage",
          "roll": "Charge damage"
         },
-        "cost": {
-         "stress": 1
-        },
-        "damage": {
-         "dice": "1d12",
-         "fixed": true,
-         "type": "physical"
+        "presentation": {
+         "noReport": true
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "charge",
+        "id": "trigger-charge",
         "label": "Charge: roll damage",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "trait:Agility",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "requestChatRoll",
+          "label": "Charge: roll damage",
+          "count": 1,
+          "sides": 12,
+          "damage": "physical",
+          "consequence": "physical damage. Successful Agility Roll moving from Far or Very Far into Melee. Damage all targets within Melee.",
+          "action": "charge"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "Successful Agility Roll moving from Far or Very Far into Melee. Damage all targets within Melee.",
         "texts": {
          "chatButton": "Charge: roll damage"
         },
-        "on": "trait:Agility",
-        "description": "Successful Agility Roll moving from Far or Very Far into Melee. Damage all targets within Melee.",
-        "cost": {
-         "stress": 1
-        },
-        "damage": {
-         "dice": "1d12",
-         "fixed": true,
-         "type": "physical"
+        "presentation": {
+         "noReport": true
         }
        }
       ]
@@ -524,19 +740,57 @@
      "name": "Unshakable",
      "text": "When you would mark a Stress, roll a **d6**. On a result of 6, don’t mark it.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Unshakable",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "roll",
+          "dice": {
+           "count": 1,
+           "sides": 6
+          },
+          "as": "check_use"
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.check_use.total != 6"
+          },
+          "then": [
+           {
+            "type": "change",
+            "operation": "mark",
+            "resource": {
+             "track": "stress"
+            },
+            "amount": 1
+           },
+           {
+            "type": "report",
+            "text": "Marked 1 Stress.",
+            "values": {}
+           }
+          ],
+          "else": [
+           {
+            "type": "report",
+            "text": "No Stress marked.",
+            "values": {}
+           }
+          ]
+         }
+        ],
         "texts": {
          "button": "Unshakable",
          "chatButton": "Unshakable",
          "roll": "Unshakable"
-        },
-        "check": {
-         "dice": "1d6",
-         "unless": 6,
-         "mark": "stress"
         }
        }
       ]
@@ -553,18 +807,28 @@
      "name": "Fungril Network",
      "text": "Make an **Instinct Roll** (**12**) to use your mycelial array to speak with others of your ancestry. On a success, you can communicate across any distance.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Fungril Network",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestRoll",
+          "action": "use",
+          "trait": "Instinct",
+          "difficulty": 12,
+          "as": "actionRoll"
+         }
+        ],
         "texts": {
          "button": "Fungril Network",
          "chatButton": "Fungril Network",
          "roll": "Fungril Network"
-        },
-        "actionRoll": {
-         "trait": "Instinct",
-         "difficulty": 12
         }
        }
       ]
@@ -574,17 +838,28 @@
      "name": "Death Connection",
      "text": "While touching a corpse that died recently, you can **mark a Stress** to extract one memory from the corpse related to a specific emotion or sensation of your choice.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Death Connection",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Death Connection",
          "chatButton": "Death Connection",
          "roll": "Death Connection"
-        },
-        "cost": {
-         "stress": 1
         }
        }
       ]
@@ -702,18 +977,42 @@
      "name": "Nimble Fingers",
      "text": "When you make a Finesse Roll, you can **spend 2 Hope** to reroll your Hope Die.",
      "automation": {
-      "rollTriggers": [
+      "rules": [
        {
-        "id": "reroll",
+        "id": "trigger-reroll",
         "label": "Nimble Fingers: reroll Hope Die",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "trait:Finesse",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "event.roll.hasDuality"
+          },
+          "unavailable": "This feature requires a Duality roll."
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 2
+         },
+         {
+          "type": "dualityDice",
+          "operation": "repeat",
+          "die": "hope"
+         }
+        ],
         "texts": {
          "chatButton": "Nimble Fingers: reroll Hope Die"
-        },
-        "on": "trait:Finesse",
-        "cost": {
-         "hope": 2
-        },
-        "reroll": "hope"
+        }
        }
       ]
      }
@@ -733,15 +1032,35 @@
      "name": "Surefooted",
      "text": "You ignore disadvantage on Agility Rolls.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "surefooted",
+        "id": "option-surefooted",
         "label": "Surefooted",
-        "roll": "trait:Agility",
-        "defaultOn": true,
-        "ignoreDisadvantage": true,
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "trait:Agility",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any",
+         "defaultOn": true
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "ignoreDisadvantage"
+         }
+        ],
         "texts": {
          "option": "Ignore disadvantage on Agility rolls"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "surefooted"
         }
        }
       ]
@@ -751,14 +1070,35 @@
      "name": "Danger Sense",
      "text": "Once per rest, **mark a Stress** to force an adversary to reroll an attack against you or an ally within Very Close range.",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "rest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Danger Sense",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
         "texts": {
          "button": "Danger Sense",
          "chatButton": "Danger Sense",
@@ -872,20 +1212,38 @@
      "name": "Fearless",
      "text": "When you roll with Fear, you can **mark 2 Stress** to change it into a roll with Hope instead.",
      "automation": {
-      "rollTriggers": [
+      "rules": [
        {
-        "id": "hope",
+        "id": "trigger-hope",
         "label": "Fearless: change Fear into Hope",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "duality",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 2
+         },
+         {
+          "type": "rollOutcome",
+          "outcome": "hope"
+         }
+        ],
+        "description": "The GM does not gain Fear.",
         "texts": {
          "chatButton": "Fearless: change Fear into Hope"
         },
-        "on": "duality",
-        "when": "fear",
-        "description": "The GM does not gain Fear.",
-        "cost": {
-         "stress": 2
-        },
-        "outcome": "hope"
+        "condition": {
+         "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.hasDuality && !event.roll.critical)"
+        }
        }
       ]
      }
@@ -894,14 +1252,34 @@
      "name": "Dread Visage",
      "text": "You have advantage on rolls to intimidate hostile creatures.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "advantage",
+        "id": "option-advantage",
         "label": "Dread Visage",
-        "roll": "action",
-        "advantage": "advantage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "advantage"
+         }
+        ],
         "texts": {
          "option": "Advantage to intimidate hostile creatures"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "advantage"
         }
        }
       ]
@@ -918,18 +1296,42 @@
      "name": "Feline Instincts",
      "text": "When you make an Agility Roll, you can **spend 2 Hope** to reroll your Hope Die.",
      "automation": {
-      "rollTriggers": [
+      "rules": [
        {
-        "id": "reroll",
+        "id": "trigger-reroll",
         "label": "Feline Instincts: reroll Hope Die",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "trait:Agility",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "event.roll.hasDuality"
+          },
+          "unavailable": "This feature requires a Duality roll."
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 2
+         },
+         {
+          "type": "dualityDice",
+          "operation": "repeat",
+          "die": "hope"
+         }
+        ],
         "texts": {
          "chatButton": "Feline Instincts: reroll Hope Die"
-        },
-        "on": "trait:Agility",
-        "cost": {
-         "hope": 2
-        },
-        "reroll": "hope"
+        }
        }
       ]
      }
@@ -938,18 +1340,28 @@
      "name": "Retracting Claws",
      "text": "Make an **Agility Roll** to scratch a target within Melee range. On a success, they become temporarily *Vulnerable*.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Retracting Claws",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestRoll",
+          "action": "use",
+          "trait": "Agility",
+          "attack": true,
+          "as": "actionRoll"
+         }
+        ],
         "texts": {
          "button": "Retracting Claws",
          "chatButton": "Retracting Claws",
          "roll": "Retracting Claws"
-        },
-        "actionRoll": {
-         "trait": "Agility",
-         "attack": true
         }
        }
       ]
@@ -970,18 +1382,41 @@
      "name": "Tusks",
      "text": "When you succeed on an attack against a target within Melee range, you can **spend a Hope** to gore the target with your tusks, dealing an extra **1d6** damage.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "tusks",
+        "id": "option-tusks",
         "label": "Tusks",
-        "roll": "damage",
-        "dice": "1d6",
-        "cost": {
-         "hope": 1
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": 1,
+           "sides": 6
+          }
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         }
+        ],
         "description": "Successful attack against a target within Melee range.",
         "texts": {
          "option": "Gore the target for +1d6 damage"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "tusks"
         }
        }
       ]
@@ -1002,34 +1437,63 @@
      "name": "Long Tongue",
      "text": "You can use your long tongue to grab onto things within Close range. **Mark a Stress** to use your tongue as a Finesse Close weapon that deals **d12** physical damage using your Proficiency.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Attack",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "requestRoll",
+          "action": "use",
+          "trait": "Finesse",
+          "attack": true,
+          "weapon": "action-damage",
+          "as": "actionRoll"
+         }
+        ],
         "texts": {
          "button": "Attack",
          "chatButton": "Attack",
          "roll": "Attack"
-        },
-        "cost": {
-         "stress": 1
-        },
-        "actionRoll": {
-         "trait": "Finesse",
-         "attack": true
         }
        },
        {
-        "id": "damage",
+        "id": "action-damage",
         "label": "Damage",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestDamage",
+          "dice": {
+           "count": 1,
+           "sides": 12
+          },
+          "damageType": "physical"
+         }
+        ],
         "texts": {
          "button": "Damage",
          "chatButton": "Damage",
          "roll": "Damage"
         },
-        "damage": {
-         "dice": "d12",
-         "type": "physical"
+        "presentation": {
+         "noReport": true
         }
        }
       ]
@@ -1252,41 +1716,77 @@
      "name": "Charge",
      "text": "When you succeed on an Agility Roll to move from Far or Very Far range into Melee range with one or more targets, you can **mark a Stress** to deal 1d12 physical damage to all targets within Melee range.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Charge damage",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestDamage",
+          "dice": {
+           "count": 1,
+           "sides": 12
+          },
+          "fixed": true,
+          "damageType": "physical"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Damage",
          "chatButton": "Charge damage",
          "roll": "Charge damage"
         },
-        "cost": {
-         "stress": 1
-        },
-        "damage": {
-         "dice": "1d12",
-         "fixed": true,
-         "type": "physical"
+        "presentation": {
+         "noReport": true
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "charge",
+        "id": "trigger-charge",
         "label": "Charge: roll damage",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "trait:Agility",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "requestChatRoll",
+          "label": "Charge: roll damage",
+          "count": 1,
+          "sides": 12,
+          "damage": "physical",
+          "consequence": "physical damage. Successful Agility Roll moving from Far or Very Far into Melee. Damage all targets within Melee.",
+          "action": "charge"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "Successful Agility Roll moving from Far or Very Far into Melee. Damage all targets within Melee.",
         "texts": {
          "chatButton": "Charge: roll damage"
         },
-        "on": "trait:Agility",
-        "description": "Successful Agility Roll moving from Far or Very Far into Melee. Damage all targets within Melee.",
-        "cost": {
-         "stress": 1
-        },
-        "damage": {
-         "dice": "1d12",
-         "fixed": true,
-         "type": "physical"
+        "presentation": {
+         "noReport": true
         }
        }
       ]
@@ -1296,18 +1796,41 @@
      "name": "Kick",
      "text": "When you succeed on an attack against a target within Melee range, you can **mark a Stress** to kick using your hooves, dealing an extra 2d6 damage and knocking back either yourself or the target to Very Close range.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "kick",
+        "id": "option-kick",
         "label": "Kick",
-        "roll": "damage",
-        "dice": "2d6",
-        "cost": {
-         "stress": 1
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": 2,
+           "sides": 6
+          }
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "description": "Successful Melee attack; resolve knockback manually.",
         "texts": {
          "option": "Kick for +2d6 damage and knock back"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "kick"
         }
        }
       ]
@@ -1324,19 +1847,43 @@
      "name": "Hawkeye",
      "text": "When you make an Attack Roll at Close range or further distance, you can **spend 2 Hope** to reroll your Hope Die.",
      "automation": {
-      "rollTriggers": [
+      "rules": [
        {
-        "id": "reroll",
+        "id": "trigger-reroll",
         "label": "Hawkeye: reroll Hope Die",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "attack",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "event.roll.hasDuality"
+          },
+          "unavailable": "This feature requires a Duality roll."
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 2
+         },
+         {
+          "type": "dualityDice",
+          "operation": "repeat",
+          "die": "hope"
+         }
+        ],
+        "description": "Attack Roll at Close range or further.",
         "texts": {
          "chatButton": "Hawkeye: reroll Hope Die"
-        },
-        "on": "attack",
-        "description": "Attack Roll at Close range or further.",
-        "cost": {
-         "hope": 2
-        },
-        "reroll": "hope"
+        }
        }
       ]
      }
@@ -1345,17 +1892,28 @@
      "name": "Sprint Flight",
      "text": "You can fly. While flying, you can **mark a Stress** to move from Far distance as part of your action without making an Agility Roll.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Sprint Flight",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "texts": {
          "button": "Sprint Flight",
          "chatButton": "Sprint Flight",
          "roll": "Sprint Flight"
-        },
-        "cost": {
-         "stress": 1
         }
        }
       ]

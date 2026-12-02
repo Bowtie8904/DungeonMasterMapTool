@@ -3,6 +3,7 @@
 // minimal v1 entry) and compares what the v2 run asks for, pays and reports with what v1's sheet and host do for the same sheet.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
@@ -18,10 +19,9 @@ import { attackDamageContext, rerollRequestFor, v2WeaponEffectTag, v2WeaponTag }
 import { postedRoll, v2AutomaticRollTriggers, v2DamageRule, v2FollowUp, v2OptionTag, v2RunAction } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest as SheetRollRequest } from './view';
 
-const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
 type Entry = { id: string; name: string; domain?: string; text?: string; automation?: Automation; features?: { name: string; automation?: Automation }[] };
 function entry(file: string, id: string): Entry {
-  const found = (JSON.parse(readFileSync(`${catalogDirectory}${file}`, 'utf8')).entries as Entry[]).find(item => item.id === id);
+  const found = (JSON.parse(v1CatalogText(file)).entries as Entry[]).find(item => item.id === id);
   if (!found) throw new Error(`Missing ${file} ${id}`);
   return found;
 }

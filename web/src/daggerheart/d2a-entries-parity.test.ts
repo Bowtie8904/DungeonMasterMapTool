@@ -1,8 +1,7 @@
 // D2-a: end-to-end v1/v2 parity of the maintained entries that the trait-selector conversion completes
 // (Cruel Precision: traitChoices; Versatile Fighter: chooseTrait and maximizeDie), on the real sheet and roll dialogs,
 // including trait totals that carry v1 and v2 passive modifiers from the same and from other sources.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
@@ -18,8 +17,7 @@ type Sheet = ReturnType<typeof emptyCharacter>;
 const SWORD: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: '2d8+1', hands: 1, tier: 1 };
 
 function catalogAutomation(id: string): Automation {
-  const path = fileURLToPath(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url));
-  const entry = (JSON.parse(readFileSync(path, 'utf8')).entries as { id: string; automation: Automation }[]).find(item => item.id === id);
+  const entry = (JSON.parse(v1CatalogText('domain-cards.json')).entries as { id: string; automation: Automation }[]).find(item => item.id === id);
   if (!entry) throw new Error(`Missing ${id}`);
   return entry.automation;
 }

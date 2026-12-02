@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet } from './data';
@@ -12,8 +12,8 @@ import {
 import { applyDamage, availableMitigations, computeDamage } from './damage';
 import { updateCharacterAutomation } from './persist';
 
-const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url), 'utf8'));
-const items: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/items.json', import.meta.url), 'utf8'));
+const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
+const items: CompendiumFile = JSON.parse(v1CatalogText('items'));
 function druid(level = 8) {
   const c = emptyCharacter('Druid');
   Object.assign(c, { className: 'Druid', subclass: 'Warden of the Elements', level });

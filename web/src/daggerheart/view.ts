@@ -25,7 +25,7 @@ import { chooseChannelCard, chooseFeatureEffects } from './sorcerer-view';
 import { chooseWarlockAmount } from './warlock-view';
 import type { RollContribution, RollMessage, RollSource } from '../protocol';
 import { rollSourceFor } from './roll-source';
-import { sourceInstances } from './automation-state';
+import { assignInstanceIds, hasUnassignedV2Row, sourceInstances } from './automation-state';
 import { dmEffectModifierTags, dmEffectUses } from './dm-effects';
 import { characterFeatureGroups } from './feature-groups';
 import { isManualOverride, removeManualOverride, setManualStat } from './engine';
@@ -1488,6 +1488,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (bonded) opts.onLog?.(bonded);
     syncPairedEquipment(c, previousEquipment);
     previousEquipment = structuredClone({ inventory: c.inventory, activeWeapons: c.activeWeapons, carriedWeapons: c.carriedWeapons });
+    // A row just added from the compendium (since R3 often a v2 source) folds into derived values only with an instance ID;
+    // the autosave's state sync would give it one only after this render.
+    if (hasUnassignedV2Row(c)) assignInstanceIds(c);
     syncDerived(c);
     const ready = isReady();
     if (opts.visible?.() === false) {
@@ -2681,7 +2684,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       sp.addEventListener('click', () => rollDuality(`Spellcast (${d.spellcast}) - ${d.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey], undefined, rollSourceFor(c, cardKey), spellcastDifficulty(d.automation)));
       acts.append(sp);
     }
-    if (loadout && !spells) {
+    // A v2 grimoire's own rules (task R3: Tempest's three casts, converted from the card's v1 actions, with the prose Spellcast
+    // buttons of its spells hidden) render on the card; a v1 grimoire keeps only its spells' controls, as before.
+    if (loadout && (!spells || automationKind(d.automation) === 'v2')) {
       const actions = actionRow(cardKey, d.automation, d.name, {
         extraBlock: () => d.type === 'Ability' || canCastDomain(c) ? null : 'Cannot cast domain spells in Beastform',
       });

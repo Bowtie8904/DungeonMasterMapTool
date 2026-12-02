@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+// The v1 post-roll chat flows of the catalog entries (since R3 the live converted entries run them through the v2 path).
+import { v1CatalogText } from '../catalog-fixtures';
 import { rerollRequest, rollButtons, rollContext, type RollButtonHost, type RollButtonSheet } from './rollbuttons';
 import { emptyCharacter, type CharacterSheet } from './data';
 import type { ChatMessage, RollMessage } from '../protocol';
@@ -239,7 +240,7 @@ describe('cross-player roll buttons', () => {
 
   it('offers Hideous Retribution on allied incoming-damage reports and opens the card reaction', async () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
-    const catalog = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
+    const catalog = JSON.parse(v1CatalogText('domain-cards'));
     const c = character('Caster', undefined);
     c.loadout = [{ name: 'Hideous Retribution', domain: 'Dread', level: 2, type: 'Spell', recall: 2, text: '',
       automation: catalog.entries.find((card: { id: string }) => card.id === 'hideous-retribution').automation }];
@@ -343,7 +344,7 @@ describe('cross-player roll buttons', () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
     const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetch);
-    const catalog = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
+    const catalog = JSON.parse(v1CatalogText('domain-cards'));
     const c = character('Fighter', undefined);
     c.loadout = ['not-good-enough', 'glancing-blow', 'whirlwind'].map(id => {
       const card = catalog.entries.find((entry: { id: string }) => entry.id === id);
@@ -396,7 +397,7 @@ describe('cross-player roll buttons', () => {
 
   it('hides both Endless Charisma alternatives once either choice has been used', async () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
-    const catalog = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
+    const catalog = JSON.parse(v1CatalogText('domain-cards'));
     const entry = catalog.entries.find((card: { id: string }) => card.id === 'endless-charisma');
     const c = character('Caster', undefined);
     c.loadout = [{ name: entry.name, domain: 'Grace', type: 'Ability', level: 7, recall: 1, text: '',
@@ -803,7 +804,7 @@ describe('cross-player roll buttons', () => {
       }
     };
     for (const file of files) {
-      walk(JSON.parse(readFileSync(new URL(`../../../dmmap-daggerheart/${file}.json`, import.meta.url), 'utf8')), file);
+      walk(JSON.parse(v1CatalogText(file)), file);
     }
     expect(triggers.length).toBeGreaterThan(100);
     expect(triggers.filter(t => t.rollSection && !['result', 'feature', 'other'].includes(t.rollSection))).toEqual([]);
@@ -1042,8 +1043,8 @@ describe('cross-player roll buttons', () => {
     expect(request?.source?.split(',')).not.toContain('action');
   });
   it('automatically sizes trigger-added reroll dice from the rolling character', () => {
-    const cards: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-    const consumables: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/consumables.json', import.meta.url), 'utf8'));
+    const cards: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
+    const consumables: CompendiumFile = JSON.parse(v1CatalogText('consumables'));
     const runic = cards.entries.find(entry => entry.name === 'Runic Adrenaline')!;
     const lightheaded = consumables.entries.find(entry => entry.name === 'Phantom Fern Shoots')!
       .automation!.actions![0].steps![0].effect!;
@@ -1075,7 +1076,7 @@ describe('cross-player roll buttons', () => {
 
   it('uses the rolling sheet after paying a chat feature to size a reroll die', async () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
-    const cards: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
+    const cards: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
     const runic = cards.entries.find(entry => entry.name === 'Runic Adrenaline')!;
     const c = character('Bob', { name: 'Retry', automation: { rollTriggers: [
       { id: 'adv', label: 'Retry with advantage', on: 'action', reroll: 'duality', advantage: true, cost: { hp: 1 } },

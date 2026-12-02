@@ -3,6 +3,7 @@
 // (ActorEquipmentLights, MoveValidator). The shared fixture holds the v1 and v2 forms; the host tests run both.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { v1CatalogText } from '../catalog-fixtures';
 import { convertV1Automation, convertV1Catalog, convertV1Effect } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
 import { validateCatalog } from './validate';
@@ -29,7 +30,7 @@ describe('G3f token light', () => {
   });
 
   it('converts the maintained Torch weapon', () => {
-    const torch = (JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/weapons.json', import.meta.url), 'utf8')).entries as
+    const torch = (JSON.parse(v1CatalogText('weapons')).entries as
       Array<{ id: string; automation?: Record<string, unknown> }>).find(entry => entry.automation?.tokenLight)!;
     const converted = convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'weapons', label: 'Weapons', entries: [structuredClone(torch)] });
     expect(JSON.stringify(converted.entries[0].automation)).toContain('"type":"tokenLight"');

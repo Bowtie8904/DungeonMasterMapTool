@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
+import { v1CatalogText } from '../catalog-fixtures';
 import { INVENTORY_DOC, renderInventory } from './inventory-doc';
 import { INVENTORY, OVERRIDES, PARENTS, ROOT, UNDECLARED, inspectAutomation, owningTasks, resolveField, unconverted, type FieldMapping } from './inventory';
 
@@ -272,7 +273,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function catalogAutomations(): Array<{ file: string; entry: string; automation: unknown }> {
   const found: Array<{ file: string; entry: string; automation: unknown }> = [];
   for (const file of readdirSync(CATALOG_DIR).filter(name => name.endsWith('.json')).sort()) {
-    const catalog = JSON.parse(readFileSync(`${CATALOG_DIR}${file}`, 'utf8')) as { entries?: unknown[] };
+    // The v1 fields the catalogs use, including the v1 originals of the sources R3 rewrote as v2.
+    const catalog = JSON.parse(v1CatalogText(file)) as { entries?: unknown[] };
     const visit = (node: unknown, entry: string): void => {
       if (Array.isArray(node)) { node.forEach(item => visit(item, entry)); return; }
       if (!isRecord(node)) return;

@@ -1,4 +1,5 @@
 import { isCatalogObject, type CatalogObject, type CatalogValue } from './catalog-fields';
+import { loadCompendiumFile } from './daggerheart/catalog-loader';
 
 export type VariantFieldKind = 'text' | 'long' | 'number' | 'dice' | 'select';
 type Path = Array<string | number>;
@@ -50,6 +51,15 @@ function sectionOf(chain: CatalogObject[]): string {
     if (typeof label === 'string' && label.trim()) return label.trim();
   }
   return 'Passive effects';
+}
+
+/** The formula of a v2 automation dice object with constant whole numbers (`{count: 1, sides: 4}` is `1d4`), if it is one. */
+function v2DiceFormula(value: CatalogObject): string | undefined {
+  const keys = Object.keys(value);
+  if (!keys.includes('count') || !keys.includes('sides') || keys.some(key => !['count', 'sides', 'bonus'].includes(key))) return undefined;
+  if (keys.some(key => !Number.isInteger(value[key]))) return undefined;
+  const bonus = (value.bonus as number | undefined) ?? 0;
+  return `${value.count}d${value.sides}${bonus > 0 ? `+${bonus}` : bonus < 0 ? `${bonus}` : ''}`;
 }
 
 /** Every flat value a DM can sensibly change: statistics, numbers, dice formulas and descriptions. */
@@ -106,6 +116,16 @@ export function variantFields(entry: CatalogObject): VariantField[] {
         return;
       }
       if (!isCatalogObject(value)) return;
+      const formula = v2DiceFormula(value);
+      if (formula !== undefined) {
+        // A v2 dice object (`{count, sides, bonus?}`) is one dice formula, as the v1 `"1d4"` string it was converted from.
+        const section = sectionOf(chain);
+        const base = KEY_LABELS[String(path[path.length - 1])] ?? 'Dice';
+        const count = (seen.get(`${section}|${base}`) ?? 0) + 1;
+        seen.set(`${section}|${base}`, count);
+        add({ section, label: count > 1 ? `${base} (${count})` : base, kind: 'dice', path: [...automationPath, ...path], value: formula });
+        return;
+      }
       const here = [...chain, value];
       for (const [key, child] of Object.entries(value)) {
         const childPath = [...path, key];
@@ -114,6 +134,8 @@ export function variantFields(entry: CatalogObject): VariantField[] {
           : typeof child === 'string' && (key === 'text' || key === 'description') ? 'long'
             : typeof child === 'string' && key !== 'name' && DICE.test(child) ? 'dice' : '';
         if (!kind || key === 'version') continue;
+        // A v2 step's `diceText` restates its `dice` object (Experience refund); it follows the dice field, never on its own.
+        if (key === 'diceText' && isCatalogObject(value.dice) && v2DiceFormula(value.dice) !== undefined) continue;
         const section = sectionOf(here);
         const who = describe(value);
         const base = key === 'text' ? (inEffect ? 'Effect description' : 'Rules text')
@@ -149,11 +171,40 @@ export function writeField(entry: CatalogObject, field: VariantField, raw: strin
   } else if (field.kind === 'dice') {
     if (!isDiceFormula(raw)) return false;
     value = raw.trim();
+    const current = readPath(entry, field.path);
+    if (isCatalogObject(current)) {
+      // A v2 dice object: write the formula back as its parts, within the v2 bounds (1-1000 dice of 2-1000 sides).
+      const [, count, sides, sign, bonus] = /^\s*(\d*)d(\d+)\s*(?:([+-])\s*(\d+))?\s*$/i.exec(value)!;
+      const parts = { count: count ? Number(count) : 1, sides: Number(sides), bonus: bonus ? (sign === '-' ? -1 : 1) * Number(bonus) : 0 };
+      if (parts.count < 1 || parts.count > 1000 || parts.sides < 2 || parts.sides > 1000 || Math.abs(parts.bonus) > 1000) return false;
+      for (const key of Object.keys(current)) delete current[key];
+      current.count = parts.count;
+      current.sides = parts.sides;
+      if (parts.bonus) current.bonus = parts.bonus;
+      // A step that restates the pool as text (Experience refund `diceText`) must keep describing the same dice.
+      const parent = readPath(entry, field.path.slice(0, -1));
+      if (isCatalogObject(parent) && typeof parent.diceText === 'string')
+        parent.diceText = `${parts.count}d${parts.sides}${parts.bonus > 0 ? `+${parts.bonus}` : parts.bonus < 0 ? `${parts.bonus}` : ''}`;
+      return true;
+    }
   }
   let target = entry as unknown as Record<string | number, CatalogValue>;
   for (const key of field.path.slice(0, -1)) target = target[key] as unknown as Record<string | number, CatalogValue>;
   target[field.path[field.path.length - 1]] = value;
   return true;
+}
+
+/**
+ * Why a customized copy cannot be saved: a v2 automation block of it (the entry's, or a feature's or spell's) that no
+ * longer validates, with the field path and reason; '' when it is valid. v1 automation is not checked here (the host's
+ * catalog validation reads it, and an unconvertible v1 source keeps running on v1).
+ */
+export function variantAutomationProblem(category: string, variant: CatalogObject): string {
+  // The live loader's per-source check: only explicit v2 blocks are validated (no on-load conversion).
+  const { problems } = loadCompendiumFile({ format: 'dmmap-daggerheart', version: 1, category, entries: [variant] }, category);
+  const diagnostics = problems.flatMap(problem => problem.diagnostics);
+  return diagnostics.length ? `This change makes the copy's automation invalid, so it cannot be saved: ${diagnostics
+    .map(diagnostic => `${diagnostic.path.replace(/^\/entries\/0/, '')}: ${diagnostic.message}`).join('; ')}` : '';
 }
 
 /** Replaces a changed dice formula inside descriptive text so "Clear 1d4 HP." follows its formula. */

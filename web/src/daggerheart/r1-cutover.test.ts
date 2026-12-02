@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { hostCommit, type AutomationBatch } from '../automation-v2/batch';
 import { sheetSources, v2Actions } from '../automation-v2/dispatch';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
@@ -19,8 +19,11 @@ import { renderSheetView } from './view';
 // by the loader's conversion mode) runs only in the v2 runtime and the F1 commit path, and a v1 source only in engine.ts.
 
 const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'transformations', 'weapons'];
-const raw = (category: string): CompendiumFile => JSON.parse(readFileSync(new URL(`../../../dmmap-daggerheart/${category}.json`, import.meta.url), 'utf8'));
-const converted = Object.fromEntries(CATEGORIES.map(category => [category, loadCompendiumFile(raw(category), category, { convert: true }).file]));
+// Since R3: `raw` is the pre-R3 v1 catalog (archived v1 originals restored) and `live` the served file, whose converting
+// entries are v2 blocks. The live loader serves it unchanged (no on-load conversion), so `converted` is the live path.
+const raw = (category: string): CompendiumFile => JSON.parse(v1CatalogText(category));
+const live = (category: string): CompendiumFile => JSON.parse(liveCatalogText(category));
+const converted = Object.fromEntries(CATEGORIES.map(category => [category, loadCompendiumFile(live(category), category).file]));
 const data = (file: (category: string) => CompendiumFile): RulesData => ({
   classes: file('classes').entries, ancestries: file('ancestries').entries, communities: file('communities').entries,
   weapons: file('weapons').entries, armor: file('armor').entries, consumables: file('consumables').entries,
@@ -83,6 +86,10 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); invalidateCompend
 describe('live catalog loading (task R1)', () => {
   it('does not convert maintained catalogs on load, so every category reaches the sheet exactly as the host serves it', async () => {
     expect(LIVE_ON_LOAD_CONVERSION).toBe(false);
+    serve(Object.fromEntries(CATEGORIES.map(category => [category, live(category)])));
+    for (const category of CATEGORIES) expect(await fetchCompendiumCategory(category)).toEqual(live(category));
+    expect(await loadRulesData()).toEqual(v2Data);
+    // A v1 catalog (external, or the pre-R3 maintained files) is served unchanged too.
     serve(Object.fromEntries(CATEGORIES.map(category => [category, raw(category)])));
     for (const category of CATEGORIES) expect(await fetchCompendiumCategory(category)).toEqual(raw(category));
     expect(await loadRulesData()).toEqual(v1Data);
@@ -138,7 +145,7 @@ describe('live catalog loading (task R1)', () => {
   });
 });
 
-describe('converted maintained content keeps v1 parity end to end (loader conversion mode)', () => {
+describe('converted maintained content keeps v1 parity end to end (live R3 catalogs against the v1 originals)', () => {
   it('builds every class and subclass at each stage with the same derived values, each source in one runtime', () => {
     let v2Sources = 0;
     let builds = 0;

@@ -1,7 +1,6 @@
 // D2-c2: entry-level v1/v2 parity of the maintained catalog entries whose last open field this task converted
 // (Arcane Reflection, Book of Illiat, Rage Up and Sigil of Retribution), using the real catalog data.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { loadCatalogSources } from '../automation-v2/catalog';
@@ -17,8 +16,7 @@ interface Spell { name: string; text: string; automation?: Automation }
 interface Entry { id: string; name: string; domain: string; level: number; cardType: string; recall: number; text: string;
   automation?: Automation; spells?: Spell[] }
 
-const file = fileURLToPath(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url));
-const catalog = JSON.parse(readFileSync(file, 'utf8')) as { entries: Entry[] };
+const catalog = JSON.parse(v1CatalogText('domain-cards.json')) as { entries: Entry[] };
 const entryOf = (id: string): Entry => catalog.entries.find(entry => entry.id === id)!;
 
 const converted = (automation: Automation): Automation => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards',

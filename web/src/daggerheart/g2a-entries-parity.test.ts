@@ -4,6 +4,7 @@
 // Arcana-Touched) through to the host batch. The host side is in AutomationBatchPostedRollTest and OnlineSessionServerTest.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildBatch } from '../automation-v2/batch';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
@@ -21,12 +22,11 @@ import { rerollRequest, rollContext } from './rollbuttons';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 import { postedRoll } from './v2-sheet';
 
-const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
 const parityFixture = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/posted-roll-parity.json', import.meta.url));
 
 type Entry = { id: string; name: string; automation?: Automation; features?: { name: string; text?: string; automation?: Automation }[] };
 function entry(file: string, id: string): Entry {
-  const found = (JSON.parse(readFileSync(`${catalogDirectory}${file}`, 'utf8')).entries as Entry[]).find(item => item.id === id);
+  const found = (JSON.parse(v1CatalogText(file)).entries as Entry[]).find(item => item.id === id);
   if (!found) throw new Error(`Missing ${file} ${id}`);
   return found;
 }

@@ -1,7 +1,7 @@
 import { el } from './login';
 import { createVariant, isCatalogObject, variantNameProblem, cloneValue, type CatalogObject } from './catalog-fields';
 import {
-  isDiceFormula, replaceFormula, variantFields, writeField, readPath, type VariantField,
+  isDiceFormula, replaceFormula, variantAutomationProblem, variantFields, writeField, readPath, type VariantField,
 } from './variant-fields';
 
 type Request = (url: string, data?: CatalogObject, method?: string) => Promise<Response>;
@@ -111,6 +111,8 @@ export async function openVariantDialog(request: Request, category: string, entr
     create.disabled = true;
     try {
       const variant = createVariant(working, nameInput.value, entries());
+      const invalidAutomation = variantAutomationProblem(category, variant);
+      if (invalidAutomation) { status.textContent = invalidAutomation; refresh(); return; }
       await request(`/api/dm/catalog/${category}`, { revision: doc.revision, existingId: '', entry: variant }, 'PUT');
       const name = String(variant.name);
       dialog.close();

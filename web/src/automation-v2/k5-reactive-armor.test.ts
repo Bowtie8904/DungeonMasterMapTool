@@ -6,13 +6,15 @@ import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import type { Automation as V1Automation } from '../daggerheart/engine';
+import { v1CatalogText } from '../catalog-fixtures';
 import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
 import { isHostWatch, watchRuns, withCurrentDefinitions } from './lifecycle';
 import type { Automation } from './schema';
 
 type Entry = { id: string; name: string; feature?: { name: string }; automation?: V1Automation };
-const armor: Entry[] = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/armor.json', import.meta.url), 'utf8')).entries;
+// The v1 originals (R3 rewrote the converting armor entries as v2).
+const armor: Entry[] = JSON.parse(v1CatalogText('armor')).entries;
 const entry = (feature: string): Entry => structuredClone(armor.find(item => item.feature?.name === feature)!);
 // Last Bastion's effect also carries a v1 `mitigation` (task L's EffectDef.mitigation), which does not convert yet: the entry stays
 // held by L, but the armorFullEffect rules convert for the effect without it.

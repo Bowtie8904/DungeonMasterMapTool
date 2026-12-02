@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, type DomainCard } from './data';
 import { actionBlocker, applyRest, availableRollOptions, availableRollTriggers, runAction, type RollContext } from './engine';
 import { applyDamage, availableMitigations, computeDamage } from './damage';
 
-const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
+const catalog: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
 function caster(id: string) {
   const c = emptyCharacter('Caster');
   c.hp = { on: 0, slots: 6, total: 6 };
