@@ -7076,6 +7076,7 @@
      "automation": {
       "channelBenefit": {
        "element": "aura",
+       "auraElement": "Fire",
        "effect": {
         "name": "Elemental Aura: Fire",
         "kind": "buff",
@@ -7092,6 +7093,7 @@
      "automation": {
       "channelBenefit": {
        "element": "aura",
+       "auraElement": "Earth",
        "effect": {
         "name": "Elemental Aura: Earth",
         "kind": "buff",
@@ -7108,6 +7110,7 @@
      "automation": {
       "channelBenefit": {
        "element": "aura",
+       "auraElement": "Water",
        "effect": {
         "name": "Elemental Aura: Water",
         "kind": "buff",
@@ -7142,6 +7145,7 @@
      "automation": {
       "channelBenefit": {
        "element": "aura",
+       "auraElement": "Air",
        "effect": {
         "name": "Elemental Aura: Air",
         "kind": "buff",

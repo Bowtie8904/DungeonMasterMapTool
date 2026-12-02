@@ -32,10 +32,12 @@ const v1Feature = (entry: string, name: string): Feature =>
   structuredClone(classes.find(item => item.id === entry)!.features!.find(item => item.name === name)!);
 const convert = (automation: unknown): Automation => convertV1Automation(structuredClone(automation), 'classes', '/automation');
 const rule = (automation: Automation, id: string): Rule => automation.rules.find(item => item.id === id)!;
-/** v1's aura feature with the proposed catalog field naming its element (the data change awaiting approval). */
-const auraFeature = (element: string): Feature => {
-  const found = v1Feature(AURA, `Elemental Aura: ${element}`);
-  (found.automation!.channelBenefit as Record<string, unknown>).auraElement = element;
+/** v1's aura feature; the catalog names its element in `channelBenefit.auraElement` (the approved data change). */
+const auraFeature = (element: string): Feature => v1Feature(AURA, `Elemental Aura: ${element}`);
+/** The same feature without `auraElement`, as the catalog held it before the data change. */
+const unnamedAura = (element: string): Feature => {
+  const found = auraFeature(element);
+  delete (found.automation!.channelBenefit as Record<string, unknown>).auraElement;
   return found;
 };
 
@@ -164,8 +166,30 @@ describe('I7 channel benefits', () => {
       .toBe('/automation/channelBenefit/effect/mitigation');
   });
 
-  it('needs the proposed auraElement for an aura benefit and converts it once named', () => {
-    expect(failure(() => convert(v1Feature(AURA, 'Elemental Aura: Fire').automation)))
+  it.each(ELEMENTS)('converts the catalog\'s %s aura feature, which names its element', element => {
+    expect(auraFeature(element).automation!.channelBenefit).toMatchObject({ element: 'aura', auraElement: element });
+    const watch = rule(convert(auraFeature(element).automation), 'aura-benefit');
+    expect(watch.trigger).toEqual({ type: 'watch', edge: 'enter',
+      condition: { expr: `hasEffectTag("aura") && hasEffectTag("channel:${element}")` } });
+    expect((watch.steps[0] as Extract<Rule['steps'][number], { type: 'applyEffect' }>).effect)
+      .toMatchObject({ name: `Elemental Aura: ${element}`, group: 'aura', while: { expr: `hasEffectTag("channel:${element}")` } });
+  });
+
+  it.each(ELEMENTS)('leaves v1\'s %s aura unchanged by auraElement (activateAura)', element => {
+    const incarnation = v1Feature(INCARNATION, `Elemental Incarnation: ${element}`);
+    const effects = (aura: Feature) => {
+      const action = v1Feature(AURA, 'Elemental Aura');
+      const automation: V1Automation = { uses: action.automation!.uses, actions: action.automation!.actions };
+      const c = sheet([{ name: 'Elemental Aura', automation }, aura, incarnation]);
+      channelElement(c, 'feat:x', incarnation.automation!, incarnation.automation!.actions![0]);
+      const lines = activateAura(c, 'feat:Elemental Aura', c.features[0].automation!, c.features[0].automation!.actions![0]);
+      return { lines, effects: c.effects.map(withoutId), usage: c.usage };
+    };
+    expect(effects(auraFeature(element))).toEqual(effects(unnamedAura(element)));
+  });
+
+  it('needs auraElement for an aura benefit and converts it once named', () => {
+    expect(failure(() => convert(unnamedAura('Fire').automation)))
       .toEqual({ path: '/automation/channelBenefit/element', code: 'v1-aura-element' });
     const converted = convert(auraFeature('Fire').automation);
     const watch = rule(converted, 'aura-benefit');

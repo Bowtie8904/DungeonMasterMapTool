@@ -1368,8 +1368,8 @@ both validators' signatures and a host executor, none of which exist yet.
 Task I7 adds `Effect.tags` with the expression `hasEffectTag(tag)`, the expressions `weaponName(slot)`/`weaponRange(slot)` and
 `{param}` placeholders in effect text, and converts `ActionDef.channel`, `Automation.channelBenefit`, `ActionDef.aura` and
 `ActionDef.menacingReach`. Floor 770 (769 before I7): the Pact of the Wrathful specialization (Menacing Reach, Diminish My Foes) is rewritten; the
-Warden of the Elements entries stay held by `grantsFeatures` (K4) and the Earth Dominion mitigation (L), and the aura benefits by the
-catalog change below.
+Warden of the Elements entries stay held by `grantsFeatures` (K4) and the Earth Dominion mitigation (L); the aura features themselves
+convert since the catalog names their element (below).
 
 **`Effect.tags`.** An effect may carry 1-16 distinct tags, each an ID or two IDs joined by `:` (`channel:Fire`; JSON Schema
 `effectTag`). The runtime keeps them on the holder's effect (the snapshot's `effects[].tags`, so an effect applied earlier in the run
@@ -1414,7 +1414,7 @@ hasEffectTag("channel:<E>")` joined to its own `while`; v1 overrides the benefit
 so that field is dropped. An aura benefit (`element: "aura"`) becomes `aura-benefit`, entering on `hasEffectTag("aura") &&
 hasEffectTag("channel:<A>")` and applying its effect in group `aura` (v1 forces the group) with `while: hasEffectTag("channel:<A>")`.
 v1 names the aura's element only in the feature name ("Elemental Aura: <A>", read by `activateAura`), so an aura benefit needs
-`channelBenefit.auraElement: "<A>"` (code `v1-aura-element`, owned by task I in the coverage report until the catalog names it).
+`channelBenefit.auraElement: "<A>"` (code `v1-aura-element` without it, owned by task I in the coverage report).
 
 **Aura (v1 `ActionDef.aura`).** A row blocker `hasEffectTag("channel")` ("Channel an element first", v1's `actionBlocker`), the
 action's use and steps, then the aura request: an effect named after the action label (key and name), group `aura`, tag `aura`,
@@ -1447,12 +1447,11 @@ Menacing Reach cases (the effect text, or the refusal). No rule runs before a vi
 - Menacing Reach: the unknown-range refusal is a row blocker (v1's sheet sent the action and its host refused); the blockers' wording
   is the sheet's (no trailing period on two of them); the effect's `source` is the feature name (v1: "Menacing Reach").
 
-**Proposed catalog data change (needs approval, not made).** In `dmmap-daggerheart/classes.json`, entry
-`druid-warden-of-the-elements-specialization`, add `"auraElement"` beside `"element": "aura"` in each aura feature's
-`channelBenefit`: "Elemental Aura: Fire" `"auraElement": "Fire"`, "Elemental Aura: Earth" `"auraElement": "Earth"`, "Elemental Aura:
-Water" `"auraElement": "Water"`, "Elemental Aura: Air" `"auraElement": "Air"` (v1 ignores the field; engine.ts's
-`Automation.channelBenefit` type would gain the optional `auraElement?: string`). The features then convert; the entry stays held by
-K4.
+**Catalog data change (approved by the user, task I7).** In `dmmap-daggerheart/classes.json`, entry
+`druid-warden-of-the-elements-specialization`, each aura feature's `channelBenefit` names its element beside `"element": "aura"`:
+"Elemental Aura: Fire" `"auraElement": "Fire"`, "Elemental Aura: Earth" `"auraElement": "Earth"`, "Elemental Aura: Water"
+`"auraElement": "Water"`, "Elemental Aura: Air" `"auraElement": "Air"`. v1 ignores the field (engine.ts's `Automation.channelBenefit`
+declares it optional; `i7-tags-weapons.test.ts` shows `activateAura` unchanged). The four features convert; the entry stays held by K4.
 
 ### Persisted automation state
 
