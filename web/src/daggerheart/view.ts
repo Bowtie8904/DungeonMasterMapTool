@@ -558,6 +558,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     ...opts.v2CommitReports && { commitReports: true },
     ...opts.v2Party && { party: opts.v2Party },
     rollBlocker: () => c.pendingDeathRoll ? 'Resolve pending Risk It All recovery in chat before rolling.' : undefined,
+    ...opts.actorId && { actorId: opts.actorId },
   };
   /** v2 roll options for a roll dialog; `tags` are the dialog's current roll tags. */
   const v2Roll = (input: Omit<SheetRollInput, 'tags'>, extraTags: (tags: string[]) => string[] = tags => tags, nested?: NestedRuns): V2RollSetup =>
@@ -745,7 +746,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const bus = opts.bus;
     v2Options.performRoll = performRoll(bus);
     bus.v2RollActions = m => {
-      const posted = postedRoll(c, m, m.ref ? bus.sent.get(m.ref) : undefined);
+      const posted = postedRoll(c, m, m.ref ? bus.sent.get(m.ref) : undefined, opts.actorId);
       return posted ? v2RollTriggers(c, v2Options, posted) : Promise.resolve([]);
     };
     /** v1's chat-card reroll of a roll trigger, posted for a v2 rule's `dualityDice repeat` once its run was committed. */

@@ -127,7 +127,7 @@ const original: RollMessage = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('automation v2 chat-card triggers', () => {
-  it('asks only the roller\'s own client for v2 after-roll controls and places them in their section', async () => {
+  it('asks every sheet the client controls for v2 after-roll controls and places them in their section', async () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
     const c = character('Bob', undefined);
     const bus = new SheetBus();
@@ -145,11 +145,19 @@ describe('automation v2 chat-card triggers', () => {
     expect(group.children).toContain(control);
     expect(own.hidden).toBe(false);
 
+    // Another player's client asks its own sheets too: their ally and any rules react to this roll (G2b); the sheet selects
+    // its rules by audience, so a sheet without such rules returns none.
     v2RollActions.mockClear();
+    v2RollActions.mockResolvedValueOnce([]);
     const other = rollButtons(original, { ...host, playerId: 'player-a' }) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(v2RollActions).not.toHaveBeenCalled();
+    expect(v2RollActions).toHaveBeenCalledWith(original);
     expect(other.queryAll('span')).not.toContain(control);
+    // A client without sheets asks nothing.
+    v2RollActions.mockClear();
+    rollButtons(original, { ...host, playerId: 'player-c', actorIds: () => [], sheet: async () => undefined });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(v2RollActions).not.toHaveBeenCalled();
   });
 });
 

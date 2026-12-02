@@ -229,14 +229,16 @@ describe('G2a batch roll reference', () => {
     return { before: ctx.state, result };
   }
 
-  it('names the posted roll only for posted-roll changes and needs it for them', async () => {
+  it('names the posted roll for every after-roll run and needs it for posted-roll changes', async () => {
     const m = message();
     const { before, result } = await completed(swap, m);
     const ref = postedRoll(emptyCharacter('Hero'), m)!.ref;
     expect(buildBatch(before, result, options(ref)).roll).toEqual({ id: m.id, ts: m.ts, rolls: [8, 4], total: 14 });
     expect(() => buildBatch(before, result, options())).toThrow('Changes to a roll in chat need the roll they change.');
     const spendOnly = { ...result, operations: result.operations.filter(op => op.type === 'spend') };
-    expect(buildBatch(before, spendOnly, options(ref)).roll).toBeUndefined();
+    // G2b: an after-roll run names its roll even without a change of it, so the host records the rule's per-roll claim.
+    expect(buildBatch(before, spendOnly, options(ref)).roll).toEqual({ id: m.id, ts: m.ts, rolls: [8, 4], total: 14 });
+    expect(buildBatch(before, spendOnly, options()).roll).toBeUndefined();
     const repeat = { ...result, operations: [...spendOnly.operations, { type: 'dualityDice', source: 'src', operation: 'repeat', die: 'duality' }] };
     expect(() => buildBatch(before, repeat, options(ref))).toThrow(/posted by the roll owner/);
   });
@@ -353,7 +355,8 @@ describe('G2a entry parity: rerolls on the real sheet and chat card', () => {
     const v2 = (await v2Reroll(test, m))!;
     expect(v1).toBeDefined();
     expect(v2.batched.filter(type => type !== 'use')).toEqual(Object.keys(v1.cost).map(() => 'spend'));
-    expect(v2.roll).toBeUndefined();
+    // The repeat is not a change of the posted roll; the run still names the roll for its per-roll claim (G2b).
+    expect(v2.roll).toEqual(expect.objectContaining({ id: m.id, ts: m.ts }));
     expect({ label: v2.label, blocked: v2.blocked, cost: v2.cost, request: { ...v2.request, label: v2.request!.label } })
       .toEqual({ label: v1.label, blocked: v1.blocked, cost: v1.cost, request: v1.request });
     expect(v1Reroll(test, test.other())).toBeUndefined();

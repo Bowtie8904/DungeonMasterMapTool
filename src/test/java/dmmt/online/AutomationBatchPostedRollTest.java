@@ -88,6 +88,13 @@ class AutomationBatchPostedRollTest {
                 roll == null ? null : new AutomationBatch.PostedRoll(roll.deepCopy(), rules, MAX_DICE, new Random(seed)), java.util.Set.of());
     }
 
+    /** The roll without the rule's per-roll claims (G2b), which the v1 edit paths do not add. */
+    private static ObjectNode withoutClaims(ObjectNode roll) {
+        ObjectNode copy = roll.deepCopy();
+        copy.remove("featureUses");
+        return copy;
+    }
+
     private static int status(Runnable action) {
         return assertThrows(AutomationBatch.Rejection.class, action::run).status();
     }
@@ -99,7 +106,7 @@ class AutomationBatchPostedRollTest {
         PostedRollEdits.swapDuality(v1, v1Lines);
         AutomationBatch.Result v2 = apply(request(dualityRoll(), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"swap\"}"),
                 dualityRoll(), rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"swap\"}]")), 1);
-        assertEquals(v1, v2.postedRoll());
+        assertEquals(v1, withoutClaims(v2.postedRoll()));
         assertEquals(List.of(4, 9), List.of(v2.postedRoll().path("rolls").get(0).asInt(), v2.postedRoll().path("rolls").get(1).asInt()));
         assertEquals(15, v2.postedRoll().path("total").asInt());
         assertEquals("fear", v2.postedRoll().path("outcome").asText());
@@ -114,21 +121,21 @@ class AutomationBatchPostedRollTest {
             PostedRollEdits.rerollDualityDie(v1, die, "Trick", MAX_DICE, new Random(42), v1Lines);
             AutomationBatch.Result v2 = apply(request(dualityRoll(), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"reroll\",\"die\":\"" + die + "\"}"),
                     dualityRoll(), rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"reroll\",\"die\":\"" + die + "\"}]")), 42);
-            assertEquals(v1, v2.postedRoll(), die);
+            assertEquals(v1, withoutClaims(v2.postedRoll()), die);
             assertEquals(v1Lines, v2.reports());
         }
         ObjectNode both = dualityRoll();
         Random random = new Random(5);
         PostedRollEdits.rerollDualityDie(both, "hope", "Trick", MAX_DICE, random, new ArrayList<>());
         PostedRollEdits.rerollDualityDie(both, "fear", "Trick", MAX_DICE, random, new ArrayList<>());
-        assertEquals(both, apply(request(dualityRoll(), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"reroll\",\"die\":\"duality\"}"),
-                dualityRoll(), rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"reroll\",\"die\":\"duality\"}]")), 5).postedRoll());
+        assertEquals(both, withoutClaims(apply(request(dualityRoll(), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"reroll\",\"die\":\"duality\"}"),
+                dualityRoll(), rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"reroll\",\"die\":\"duality\"}]")), 5).postedRoll()));
 
         ObjectNode v1 = dualityRoll();
         PostedRollEdits.dualityDieBonus(v1, "fear", 6, "Trick", new ArrayList<>());
         AutomationBatch.Result v2 = apply(request(dualityRoll(), "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"bonus\",\"die\":\"fear\",\"value\":6}"),
                 dualityRoll(), rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"bonus\",\"die\":\"fear\",\"value\":{\"expr\":\"3 * 2\"}}]")), 1);
-        assertEquals(v1, v2.postedRoll());
+        assertEquals(v1, withoutClaims(v2.postedRoll()));
         assertEquals(10, v2.postedRoll().path("rolls").get(1).asInt());
         assertEquals(21, v2.postedRoll().path("total").asInt());
         assertEquals("fear", v2.postedRoll().path("outcome").asText());
@@ -142,7 +149,7 @@ class AutomationBatchPostedRollTest {
         AutomationBatch.Result v2 = apply(request(dualityRoll(),
                         "{\"type\":\"rollModifier\",\"source\":\"f1\",\"value\":2,\"dice\":{\"count\":1,\"sides\":6,\"bonus\":1}}"),
                 dualityRoll(), rules(rule(AFTER, "[{\"type\":\"rollModifier\",\"value\":2,\"dice\":{\"count\":1,\"sides\":6,\"bonus\":1}}]")), 3);
-        assertEquals(v1, v2.postedRoll());
+        assertEquals(v1, withoutClaims(v2.postedRoll()));
 
         AutomationBatch.Result outcome = apply(request(dualityRoll(), "{\"type\":\"rollOutcome\",\"source\":\"f1\",\"outcome\":\"fear\"}"),
                 dualityRoll(), rules(rule(AFTER, "[{\"type\":\"rollOutcome\",\"outcome\":\"fear\"}]")), 1);
@@ -171,7 +178,7 @@ class AutomationBatchPostedRollTest {
         v1.put("total", 23 + delta);
         AutomationBatch.Result dropped = apply(request(keepRoll(), "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"reroll\",\"dice\":[1]}"),
                 keepRoll(), rules(reroll), 11);
-        assertEquals(v1, dropped.postedRoll());
+        assertEquals(v1, withoutClaims(dropped.postedRoll()));
         int rerolled = faces(dropped.postedRoll()).get(1);
         assertEquals(Math.max(18, rerolled) + 5, dropped.postedRoll().path("total").asInt());
 
@@ -215,9 +222,9 @@ class AutomationBatchPostedRollTest {
                 dualityRoll(), edit, 1)));
         assertEquals(400, status(() -> apply(request(keepRoll(), "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"reroll\",\"dice\":[3]}"),
                 keepRoll(), edit, 1)));
-        // A roll reference without a change of that roll is not accepted either.
-        assertEquals(400, status(() -> apply(request(dualityRoll(),
-                "{\"type\":\"report\",\"source\":\"f1\",\"text\":\"Hi\"}"), dualityRoll(), swap, 1)));
+        // A roll reference without a change of that roll only claims the rule on that roll (G2b).
+        assertEquals("[\"hero:v2:f1:r\"]", apply(request(dualityRoll(),
+                "{\"type\":\"report\",\"source\":\"f1\",\"text\":\"Hi\"}"), dualityRoll(), swap, 1).postedRoll().path("featureUses").toString());
         // A swap of matching dice has no effect: the host reports it like v1.
         ObjectNode matching = dualityRoll();
         matching.withArray("rolls").set(1, MAPPER.getNodeFactory().numberNode(9));
@@ -238,7 +245,7 @@ class AutomationBatchPostedRollTest {
                 dualityRoll(), rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"reroll\",\"die\":\"hope\"},"
                         + "{\"type\":\"rollModifier\",\"value\":1},{\"type\":\"branch\",\"condition\":true,"
                         + "\"then\":[{\"type\":\"rollModifier\",\"dice\":{\"count\":{\"expr\":\"actor.level\"},\"sides\":4}}]}]")), 9);
-        assertEquals(v1, v2.postedRoll());
+        assertEquals(v1, withoutClaims(v2.postedRoll()));
         assertEquals(dualityRoll().path("rolls").size() + 1, v2.postedRoll().path("rolls").size());
     }
 
@@ -266,7 +273,7 @@ class AutomationBatchPostedRollTest {
             HelpAllyRules.refreshPool(v1);
             AutomationBatch.Result v2 = apply(request(helpAllyRoll(),
                     "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"reroll\",\"dice\":[3]}"), helpAllyRoll(), rules(reroll), seed);
-            assertEquals(v1, v2.postedRoll());
+            assertEquals(v1, withoutClaims(v2.postedRoll()));
             int helper = faces(v2.postedRoll()).get(3);
             assertEquals(15 + Math.max(4, helper), v2.postedRoll().path("total").asInt(), "seed " + seed);
             assertEquals(Math.max(4, helper), v2.postedRoll().path("helpAlly").path("highest").asInt());
@@ -391,7 +398,7 @@ class AutomationBatchPostedRollTest {
                 "[{\"type\":\"editDice\",\"roll\":{\"expr\":\"event.roll\"},\"operation\":\"set\",\"where\":true,\"value\":6}]");
         AutomationBatch.Result v2 = apply(request(smite,
                 "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"set\",\"dice\":[0],\"values\":[6]}"), smite, rules(set), 1);
-        assertEquals(v1, v2.postedRoll());
+        assertEquals(v1, withoutClaims(v2.postedRoll()));
         assertEquals(28, v2.postedRoll().path("total").asInt());
         assertEquals(14, v2.postedRoll().path("breakdown").get(1).path("total").asInt());
     }
@@ -480,6 +487,7 @@ class AutomationBatchPostedRollTest {
         reads[0] = 0;
         assertEquals(403, status(() -> apply.apply(batch.apply(200, new int[]{200}))));
         assertEquals(1, reads[0], "The run's source is read once per batch");
-        assertEquals(403, status(() -> apply.apply(batch.apply(3, new int[]{1, 1, 1}))));
+        // G2b: repeated runs of the same after-roll rule are refused first by its per-roll claim (409).
+        assertEquals(409, status(() -> apply.apply(batch.apply(3, new int[]{1, 1, 1}))));
     }
 }

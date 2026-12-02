@@ -10,9 +10,9 @@ import { confirmDialog, noticeDialog } from '../dialogs';
 import { el } from '../login';
 import type { RollContribution, RollMessage, RollSource } from '../protocol';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import type { JsonValue, RollData, RollDie } from '../automation-v2/evaluate';
+import type { JsonValue, RollContextData, RollData, RollDie } from '../automation-v2/evaluate';
 import { dialogInteractions, unavailableCommit, type DamagePending, type RollGate } from '../automation-v2/interactions';
-import { rollEventData } from '../automation-v2/roll-event';
+import { rollEventContext, rollEventData, rollKind } from '../automation-v2/roll-event';
 import { CANCELLED, collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type Operation,
   type PartyMember, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, needsCommit, passiveDamagePools, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
@@ -80,6 +80,11 @@ export interface V2SheetOptions {
    * whether it was sent. Without it, rules that repeat a roll are blocked.
    */
   repeatRoll?: (m: RollMessage, repeat: RerollSpec) => Promise<boolean>;
+  /**
+   * The sheet's Online Play character ID. After-roll claims (G2b) are keyed by it, and a roll in chat by another character is read
+   * from its message and host-derived identity for ally and any rules. Without it every roll is read as the sheet's own.
+   */
+  actorId?: string;
 }
 
 const sheetRuntimeContext = (c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions) =>
@@ -971,14 +976,35 @@ function postedDice(m: RollMessage, kind: string): { dice: RollDie[]; index: num
  * otherwise the message is reconstructed like v1's roll context. The host supplies roll results. Death moves
  * and malformed rolls give undefined.
  */
-export function postedRoll(c: CharacterSheet, m: RollMessage, sent?: SentSheetRoll): PostedRoll | undefined {
+export function postedRoll(c: CharacterSheet, m: RollMessage, sent?: SentSheetRoll, viewer?: string): PostedRoll | undefined {
   if (m.deathMove) return undefined;
+  if (viewer && m.actorId && m.actorId !== viewer) return foreignRoll(m);
   const tags = sent?.request.source?.split(',').filter(Boolean) ?? sent?.input.tags ?? m.source?.split(',').filter(Boolean) ?? [];
   const profile = tags.find(tag => tag.startsWith('weaponProfile:'))?.slice('weaponProfile:'.length);
   const found = sent?.input.weapon ?? (m.weapon ? [...activeWeapons(c), companionWeapon(c)].find(w => w?.name === m.weapon) : undefined);
   const weapon = found && weaponWithProfile(found, profile);
   const rollSource = sent?.input.rollSource ?? sent?.request.rollSource ?? m.rollSource;
-  const event = sheetRollEvent(c, { tags, ...weapon && { weapon }, ...rollSource && { rollSource } });
+  return finishedRoll(m, sheetRollEvent(c, { tags, ...weapon && { weapon }, ...rollSource && { rollSource } }));
+}
+
+/**
+ * Another character's roll as this sheet sees it (ally and any after-roll triggers, G2b): `event.roll` comes from the message
+ * and the roller's sheet-derived identity the host stored on it (`rollIdentity`), never from this sheet. The roller is the
+ * workflow actor `roller`, so `self`-audience rules do not match it.
+ */
+function foreignRoll(m: RollMessage): PostedRoll | undefined {
+  const tags = m.source?.split(',').filter(Boolean) ?? [];
+  const identity = m.rollIdentity;
+  const weapon = identity?.weapon;
+  const roll = rollEventContext({ kind: rollKind(tags), tags,
+    ...weapon && { weapon: { name: weapon.name, range: weapon.range, damageType: weapon.damageType, own: weapon.own } },
+    ...m.rollSource && { damageSource: m.rollSource.name }, ...identity?.spellCard && { spellCard: identity.spellCard } });
+  // The roller's weapon is never one of this sheet's sources, so `sourceWeapon` does not match (as on the host).
+  const meta: RollMeta = { actor: `roller:${m.actorId}`, ...weapon?.slot && { weapon: { slot: weapon.slot } } };
+  return finishedRoll(m, { roll, meta });
+}
+
+function finishedRoll(m: RollMessage, event: { roll: RollContextData; meta: RollMeta }): PostedRoll | undefined {
   const values = Array.isArray(m.rolls) ? m.rolls.filter((v): v is number => typeof v === 'number') : [];
   if (m.kind === 'duality' && values.length < 2) return undefined;
   const { dice, index } = postedDice(m, event.roll.kind);
@@ -997,10 +1023,15 @@ export function postedRoll(c: CharacterSheet, m: RollMessage, sent?: SentSheetRo
 
 const isRepeat = (op: Operation) => op.type === 'dualityDice' && op.operation === 'repeat';
 
-/** A rule that repeats the roll needs the sheet's roll owner to post the new roll, as v1's chat card does. */
-function repeatBlocker(opts: V2SheetOptions, operations: readonly Operation[], label: string): string | undefined {
-  return !opts.repeatRoll && operations.some(isRepeat)
-    ? `${label} posts this roll again, which needs the character's open sheet. Nothing was applied.` : undefined;
+/**
+ * A rule that repeats the roll needs the sheet's roll owner to post the new roll, as v1's chat card does. A repeat with advantage or
+ * disadvantage of another character's roll needs that character's sheet (v1's message); this sheet only knows its own.
+ */
+function repeatBlocker(opts: V2SheetOptions, operations: readonly Operation[], label: string, posted?: PostedRoll): string | undefined {
+  if (!opts.repeatRoll && operations.some(isRepeat))
+    return `${label} posts this roll again, which needs the character's open sheet. Nothing was applied.`;
+  return posted && posted.meta.actor !== 'self' && operations.some(op => isRepeat(op) && (op.withAdvantage === true || op.withDisadvantage === true))
+    ? "The rolling character's sheet is unavailable. Ask its player to make the reroll." : undefined;
 }
 
 /**
@@ -1055,24 +1086,49 @@ const remember = (set: Set<string>, key: string) => {
   if (set.size > REMEMBERED) set.delete(set.values().next().value!);
 };
 const claimKey = (posted: PostedRoll, view: Pick<RollRuleView, 'source' | 'rule'>) => `${posted.key}:${view.source.key}:${view.rule.id}`;
-const isSelf = (rule: Rule) => rule.trigger.type === 'roll' && (rule.trigger.audience ?? 'self') === 'self';
 
-/** Unclaimed after-roll rules of this sheet that react to its own roll. */
-async function ownTriggerViews(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll): Promise<RollRuleView[]> {
-  const sources = sheetSources(c).sources;
-  if (!sources.length || opts.readOnly?.()) return [];
-  const views = await rollTriggerViews(context(c, opts, sources), sources, posted.roll, posted.meta, source => sourceLabels(c, source));
-  return views.filter(view => isSelf(view.rule) && !claimed.has(claimKey(posted, view)));
+/**
+ * The per-roll claims a rule takes when it is applied (G2b), as the host records them in the roll's `featureUses`: its own claim
+ * unless the trigger is `repeatable`, and its claim group (of the source, or of the character with `groupScope: "actor"`).
+ */
+export function ruleClaims(actor: string, view: Pick<RollRuleView, 'source' | 'rule'>): string[] {
+  const trigger = view.rule.trigger;
+  if (trigger.type !== 'roll') return [];
+  return [...trigger.repeatable ? [] : [`${actor}:v2:${view.source.key}:${view.rule.id}`],
+    ...trigger.group === undefined ? [] : [trigger.groupScope === 'actor' ? `${actor}:v2:group:${trigger.group}`
+      : `${actor}:v2:${view.source.key}:group:${trigger.group}`]];
+}
+
+/** Whether a rule's claim on this roll is taken: by the host (the roll's `featureUses`, also after a reconnect) or by this client. */
+function isClaimed(opts: V2SheetOptions, posted: PostedRoll, view: Pick<RollRuleView, 'source' | 'rule'>): boolean {
+  const uses = posted.message.featureUses ?? [];
+  return ruleClaims(opts.actorId ?? 'self', view).some(claim => uses.includes(claim) || claimed.has(`${posted.key}|${claim}`));
+}
+
+function rememberClaims(opts: V2SheetOptions, posted: PostedRoll, view: Pick<RollRuleView, 'source' | 'rule'>): void {
+  for (const claim of ruleClaims(opts.actorId ?? 'self', view)) remember(claimed, `${posted.key}|${claim}`);
 }
 
 /**
- * Buttons for the optional `self` after-roll triggers of the sheet's own roll in chat, placed by
- * the roller's client only. Changes of the posted roll go through the single commit call with the roll they change,
- * for the host to apply; a repeat of the roll is posted after the commit. An applied button is claimed for that roll
- * and removed.
+ * Unclaimed after-roll rules of this sheet that react to the roll: `self` rules on the sheet's own roll, `ally` rules on another
+ * character's roll and `any` rules on both (`rollMatches` compares the roller with this sheet's actor).
+ */
+async function triggerViews(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll): Promise<RollRuleView[]> {
+  const sources = sheetSources(c).sources;
+  if (!sources.length || opts.readOnly?.()) return [];
+  const views = await rollTriggerViews(context(c, opts, sources), sources, posted.roll, posted.meta, source => sourceLabels(c, source));
+  return views.filter(view => !isClaimed(opts, posted, view));
+}
+
+/**
+ * Buttons for the optional after-roll triggers of a roll in chat: the sheet's own roll (`self` and `any` rules) or another
+ * character's roll (`ally` and `any` rules, G2b). Changes of the posted roll go through the single commit call with the roll they
+ * change, for the host to apply and claim; a repeat of the roll is posted after the commit. An applied button takes the rule's
+ * claims on that roll and is removed, unless its trigger is repeatable; a claim the host recorded (also before a reconnect)
+ * hides the button.
  */
 export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll): Promise<V2ChatAction[]> {
-  const views = (await ownTriggerViews(c, opts, posted)).filter(view => view.activation !== 'automatic');
+  const views = (await triggerViews(c, opts, posted)).filter(view => view.activation !== 'automatic');
   return views.map(view => {
     const key = claimKey(posted, view);
     const existing = manualActions.get(key);
@@ -1083,7 +1139,7 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
     const show = (text: string) => { message.textContent = text; message.hidden = !text; };
     const button = rollTriggerButton(view, async () => {
       show('');
-      if (claimed.has(key)) { wrapper.remove(); return; }
+      if (isClaimed(opts, posted, view)) { wrapper.remove(); return; }
       if (running.has(key)) return;
       const current = sheetSources(c).sources;
       const source = current.find(item => item.key === view.source.key);
@@ -1096,11 +1152,11 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
           interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source))),
           current, source, rule, labels, opts.commit ?? unavailableCommit, { event: { roll: posted.roll }, phase: 'after',
             roll: posted.ref, confirm: text => confirmDialog(text, view.text),
-            check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text),
+            check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text, posted),
             reports: run => [chatReport(c, run.report, v2RollSource(c, source))] });
         if (outcome.status === 'applied') {
-          remember(claimed, key);
-          wrapper.remove();
+          rememberClaims(opts, posted, view);
+          if (ruleClaims(opts.actorId ?? 'self', view).length) wrapper.remove();
           logReport(c, opts, outcome.request.runs[0].report, v2RollSource(c, source), outcome.request);
           const unsent = await repeatRolls(c, opts, posted, outcome.request.runs, ruleRollTitle(source, rule, labels));
           if (unsent) await noticeDialog(unsent, view.text);
@@ -1128,16 +1184,20 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
   remember(automaticRolls, posted.key);
   const problems: string[] = [];
   try {
-    const views = (await ownTriggerViews(c, opts, posted)).filter(view => view.activation === 'automatic');
+    const views = (await triggerViews(c, opts, posted)).filter(view => view.activation === 'automatic');
     if (!views.length) return;
     const sources = sheetSources(c).sources;
     const event = { roll: posted.roll };
     const runs: V2CommitRun[] = [];
+    const taken = new Set<string>();
+    const ran: RollRuleView[] = [];
     let state: WorkflowState | undefined;
     for (const view of views) {
       const source = sources.find(item => item.key === view.source.key);
       const rule = source?.automation.rules.find(item => item.id === view.rule.id);
-      if (!source || !rule || view.blocker) continue;
+      // A rule whose claim group an earlier automatic rule of this roll took no longer applies (one claim per group).
+      const claims = ruleClaims(opts.actorId ?? 'self', view);
+      if (!source || !rule || view.blocker || isClaimed(opts, posted, view) || claims.some(claim => taken.has(claim))) continue;
       const labels = sourceLabels(c, source);
       const ctx = context(c, opts, sources, interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), v2RollSource(c, source)));
       if (state) ctx.state = state;
@@ -1147,12 +1207,15 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
       const blocker = postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text);
       if (blocker) { problems.push(blocker); continue; }
       runs.push(commitRun(ctx, source, rule, result, labels, { label: view.text, event, phase: 'after', roll: posted.ref }));
+      claims.forEach(claim => taken.add(claim));
+      ran.push(view);
       state = result.state;
     }
     if (!runs.length) return;
     const request: V2CommitRequest = { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs,
       reports: runs.map(run => chatReport(c, run.report, v2RollSource(c, run.source))) };
     if (needsCommit(request) && !await (opts.commit ?? unavailableCommit)(request)) return;
+    for (const view of ran) rememberClaims(opts, posted, view);
     for (const run of runs) logReport(c, opts, run.report, v2RollSource(c, run.source), request);
     for (const run of runs) {
       const rule = run.source.automation.rules.find(item => item.id === run.rule);

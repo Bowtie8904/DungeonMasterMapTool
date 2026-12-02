@@ -860,7 +860,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     return { ...sheet, ...env, c, bus, commit };
   }
 
-  it('offers only the optional triggers that react to the sheet\'s own roll, in their sections', async () => {
+  it('offers the optional self and any triggers on the sheet\'s own roll, in their sections', async () => {
     const { bus } = await setup([
       after('spark', 'Spark', [spendCharge, report('Sparked.')], { section: 'result' }, { texts: { chatButton: 'Spark it' } }),
       after('push', 'Push', [report('Pushed.')], { section: 'other' }),
@@ -870,7 +870,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     ]);
     const actions = await bus.v2RollActions!(postedMessage());
     expect(actions.map(action => [action.section, (action.element as unknown as FakeElement).buttons()[0].text()]))
-      .toEqual([['result', 'Spark it (1 Charge)'], ['other', 'Push']]);
+      .toEqual([['result', 'Spark it (1 Charge)'], ['other', 'Push'], [expect.any(String), 'Anyone']]);
     expect(await bus.v2RollActions!(postedMessage({ deathMove: 'avoid' }))).toEqual([]);
   });
 
@@ -972,7 +972,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     await settle();
     expect(commit).toHaveBeenCalledOnce();
     const run = commit.mock.calls[0][0].runs[0];
-    expect([run.result.operations.map(op => op.type), run.folded.map(op => op.operation), run.roll]).toEqual([['spend'], ['repeat'], undefined]);
+    expect([run.result.operations.map(op => op.type), run.folded.map(op => op.operation), run.roll]).toEqual([['spend'], ['repeat'], expect.objectContaining({ total: 14 })]);
     expect(rolls.map(roll => [roll.label, roll.expression, roll.source])).toEqual([['Agility - Again', '1d12+1d12+2', 'trait:Agility,action,reroll']]);
   });
 
@@ -997,7 +997,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     await settle();
     expect(commit).toHaveBeenCalledOnce();
     const runs = commit.mock.calls[0][0].runs;
-    expect(runs.map(run => [run.rule, run.phase, run.roll?.total])).toEqual([['auto', 'after', undefined], ['autoBoost', 'after', 14]]);
+    expect(runs.map(run => [run.rule, run.phase, run.roll?.total])).toEqual([['auto', 'after', 14], ['autoBoost', 'after', 14]]);
     expect(logs.some(([text]) => text.includes('Auto spent.'))).toBe(true);
     expect(openDialog(body, 'Automatic roll triggers')).toBeUndefined();
   });

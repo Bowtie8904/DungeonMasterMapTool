@@ -487,7 +487,8 @@ class SourceConverter {
       if (!Number.isInteger(sides) || sides < 2 || sides > 1000) reject(`${path}/hopeDice/sides`, 'v1-dice', 'Dice require 2-1000 sides');
       oneOf(spec.type, ['magic', 'physical'], `${path}/hopeDice/type`);
     }
-    if (kind === 'option') {
+    // v1's actionBlocker reads the same fields of roll options and roll triggers; neither confirms (only sheet actions do).
+    {
       if (input.confirm !== undefined) text(input.confirm, `${path}/confirm`, true);
       // v1 checks `selectAmount.resource` (else the resourceRoll resource) against `selectAmount.min` (default 1).
       let amount: { resource: string; min: number; path: string } | undefined;
@@ -498,7 +499,8 @@ class SourceConverter {
         text(selection.label, `${at}/label`, true);
         amount = { resource, min: selection.min === undefined ? 1 : numeric(selection.min, `${at}/min`), path: `${at}/resource` };
       }
-      if (input.resourceRoll !== undefined) {
+      // A trigger's resourceRoll and sendRoll run on v1's host and are not accepted for triggers (G2 rows outside G2b).
+      if (kind === 'option' && input.resourceRoll !== undefined) {
         const at = `${path}/resourceRoll`;
         const spec = object(input.resourceRoll, at, ['resource', 'sides', 'bonusPerDie', 'type']);
         const resource = oneOf(spec.resource, ['hope', 'stress', 'gold'], `${at}/resource`);
@@ -894,7 +896,9 @@ class SourceConverter {
         : ['timing', 'chatOnly', 'magicOnly', 'hopeDice', 'on', 'when', 'die', 'matchResource', 'audience', 'automatic', 'criticalOnly', 'failedOnly', 'successIfKnown',
           'difficulty', 'outcome', 'addDice', 'excludeRolls', 'rollSection', 'weaponAttack', 'anyWeapon', 'primaryWeapon',
           'magicAction', 'weaponRange', 'weaponRanges', 'weapon', 'damageSource', 'spellDomain',
-          'reroll', 'advantage', 'disadvantage', 'swapDuality', 'rerollDualityDie', 'dualityDieBonus', 'containsDie', 'weaponDamage', 'banishDifficulty'];
+          'reroll', 'advantage', 'disadvantage', 'swapDuality', 'rerollDualityDie', 'dualityDieBonus', 'containsDie', 'weaponDamage', 'banishDifficulty',
+          'exclusiveRollGroup', 'repeatable', 'spendHopeAmount', 'choices', 'tokenGain', 'endEffect', 'keepItem',
+          'table', 'costConditions', 'selectAmount', 'confirm', 'actionRoll'];
     if (kind === 'action' && isObject(value) && value.sendRoll !== undefined) {
       const preempting = SEND_ROLL_PREEMPTED_BY.find(field => value[field] !== undefined);
       if (preempting)
@@ -948,7 +952,10 @@ class SourceConverter {
         if (!required) trigger.defaultOn = defaultOn;
       }
       if (input.rollSection !== undefined) trigger.section = oneOf(input.rollSection, ['result', 'feature', 'other'], `${path}/rollSection`);
-      if (kind === 'trigger') this.triggerGates(input, path, gates);
+      if (kind === 'trigger') {
+        this.triggerGates(input, path, gates);
+        this.triggerClaims(input, path, trigger);
+      }
       if (kind === 'option' && input.excludeRolls !== undefined)
         array(input.excludeRolls, `${path}/excludeRolls`).forEach((target, i) =>
           gates.push(`!contains(event.roll.tags, ${JSON.stringify(text(target, `${path}/excludeRolls/${i}`))})`));
@@ -968,6 +975,8 @@ class SourceConverter {
     if (posted) rule.steps.push(...posted.leading);
     if (input.description !== undefined) rule.description = text(input.description, `${path}/description`, true);
     if (input.texts !== undefined) rule.texts = texts(input.texts, `${path}/texts`);
+    // v1's chat card asks for a roll trigger's choice and amounts before the host pays anything.
+    const chosen = kind === 'trigger' ? this.triggerInputs(input, path, rule) : undefined;
     const selectedAmount = kind === 'action' && input.selectAmount !== undefined;
     if (selectedAmount) {
       const selection = object(input.selectAmount, `${path}/selectAmount`, ['resource', 'label', 'min']);
@@ -1208,10 +1217,16 @@ class SourceConverter {
     // row keeps previewing the unscaled, unconditioned base cost (spend.preview).
     // v1 pays the chosen amount of the roll's resource in place of any cost it declares for that resource.
     if (resourceRoll) costs.set(resourceRoll.resource, resourceRoll.cost);
+    // v1's host adds a roll trigger's selected amount to the cost of its resource (ArcanaSageRules.selectAmount).
+    if (chosen?.amount) costs.set(chosen.amount.resource, costs.has(chosen.amount.resource)
+      ? formula(`(${expression(costs.get(chosen.amount.resource)!)}) + results.amount`) : formula('results.amount'));
     const scaled = kind === 'option' && isObject(input.quantity);
     const base = new Map(costs);
     if (scaled) for (const [key, value] of costs) costs.set(key, formula(`(${expression(value)}) * results.quantity`));
-    if (input.costConditions !== undefined) array(input.costConditions, `${path}/costConditions`).forEach((value, i) => {
+    // A roll trigger's conditional cost only disables its chat button in v1 (actionBlocker reads actionCost); the host pays the
+    // declared cost (applyFeatureCost reads `cost` only). So it becomes an availability check before the spends.
+    if (kind === 'trigger' && input.costConditions !== undefined) rule.steps.push(...this.triggerCostChecks(input, path, costs));
+    else if (input.costConditions !== undefined) array(input.costConditions, `${path}/costConditions`).forEach((value, i) => {
       const at = `${path}/costConditions/${i}`;
       const condition = object(value, at, ['markedHp', 'feature', 'unmarkedHp', 'stressFull', 'cost']);
       const when = this.sheetCondition(Object.fromEntries(Object.entries(condition).filter(([key]) => key !== 'cost')), at)
@@ -1227,7 +1242,7 @@ class SourceConverter {
       let amount = value;
       if (typeof amount === 'number' && amount < 0) reject(pointer(`${path}/cost`, key), 'v1-cost', 'Costs cannot be negative');
       const preview = kind === 'option' && input.costConditions !== undefined ? base.get(key) ?? 0 : undefined;
-      if (input.costConditions !== undefined) {
+      if (input.costConditions !== undefined && kind !== 'trigger') {
         const as = `cost${spends.length}`;
         rule.steps.push({ type: 'let', as, value: amount });
         amount = formula(`results.${as}`);
@@ -1242,6 +1257,7 @@ class SourceConverter {
       this.limit(input.uses, `${path}/uses`, id);
       rule.steps.push({ type: 'use', counter: id });
     } else if (usesSource && this.sourceLimit) rule.steps.push({ type: 'use', counter: 'source' });
+    if (chosen) rule.steps.push(...chosen.paid);
     if (report && report.resource === undefined) {
       if (report.dice !== undefined) {
         rule.steps.push({ type: 'roll', dice: this.dice(report.dice, `${path}/report/dice`), as: 'reportRoll' });
@@ -1250,12 +1266,9 @@ class SourceConverter {
         value: report.amount === undefined ? 0 : this.amount(report.amount, `${path}/report/amount`, true) });
     }
     if (posted) rule.steps.push(...posted.dice);
-    if (input.addDice !== undefined) {
-      const addDice = text(input.addDice, `${path}/addDice`);
-      if (/d/i.test(addDice)) rule.steps.push({ type: 'rollModifier', dice: this.dice(addDice, `${path}/addDice`) });
-      else if (/^[+-]?\d+$/.test(addDice)) rule.steps.push({ type: 'rollModifier', value: Number(addDice) });
-      else reject(`${path}/addDice`, 'v1-unsupported', 'Post-roll bonuses require literal dice or a literal integer in this conversion subset');
-    }
+    // v1's host replaces a trigger's addDice by the selected amount (addToRoll) or by the chosen benefit's own addDice.
+    if (chosen?.amount?.addToRoll) rule.steps.push({ type: 'rollModifier', value: formula('results.amount') });
+    else if (input.addDice !== undefined && !chosen?.choices) rule.steps.push(this.addDice(input.addDice, `${path}/addDice`));
     if (kind === 'action' && input.actionRoll !== undefined) {
       const at = `${path}/actionRoll`;
       const spec = object(input.actionRoll, at, ['trait', 'attack', 'reaction', 'difficulty']);
@@ -1287,6 +1300,7 @@ class SourceConverter {
     const actionSteps = input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`, selectedAmount);
     if (kind !== 'trigger' && input.table !== undefined)
       rule.steps.push(this.table(input.table, `${path}/table`, actionSteps, selectedAmount));
+    else if (chosen) rule.steps.push(...chosen.effects(actionSteps));
     else rule.steps.push(...actionSteps);
     if (report) rule.steps.push({ type: 'report', text: text(report.text, `${path}/report/text`, true),
       values: { amount: formula('max(0, results.reportAmount)') } });
@@ -1459,6 +1473,154 @@ class SourceConverter {
       gates.push(`event.roll.kind == "damage" && event.roll.damageSource == ${literal(input.damageSource, `${path}/damageSource`)}`);
     if (kind === 'trigger' && input.spellDomain !== undefined)
       gates.push(`event.roll.spellDomain == ${literal(input.spellDomain, `${path}/spellDomain`)}`);
+  }
+
+  /** A post-roll `addDice`: literal dice or a literal integer added to the roll in chat. */
+  private addDice(value: unknown, path: string): Step {
+    const addDice = text(value, path);
+    if (/d/i.test(addDice)) return { type: 'rollModifier', dice: this.dice(addDice, path) };
+    if (/^[+-]?\d+$/.test(addDice)) return { type: 'rollModifier', value: Number(addDice) };
+    reject(path, 'v1-unsupported', 'Post-roll bonuses require literal dice or a literal integer in this conversion subset');
+  }
+
+  /**
+   * Per-roll claims of a roll trigger (G2b), as v1 records them in the roll's `featureUses`: once per roll unless `repeatable`,
+   * `exclusiveRollGroup` as a claim group of the source, and the once-per-effect claim (`<actor>:effectBonus:<effect>`) of a
+   * `dualityDieBonus` that also ends its effect as a claim group of the whole character, named after the effect.
+   */
+  private triggerClaims(input: LegacyObject, path: string, trigger: Trigger): void {
+    if (trigger.type !== 'roll') return;
+    if (input.repeatable !== undefined && flag(input.repeatable, `${path}/repeatable`)) trigger.repeatable = true;
+    if (input.exclusiveRollGroup !== undefined) trigger.group = text(input.exclusiveRollGroup, `${path}/exclusiveRollGroup`);
+    if (input.dualityDieBonus !== undefined && input.endEffect !== undefined) {
+      if (trigger.group !== undefined)
+        reject(`${path}/exclusiveRollGroup`, 'v1-ambiguous', 'v1 claims both the exclusive group and the ended effect on the roll; a v2 rule has one claim group, so remove one of them');
+      trigger.group = text(input.endEffect, `${path}/endEffect`);
+      trigger.groupScope = 'actor';
+    }
+  }
+
+  /**
+   * The interactions and paid effects of a roll trigger that v1's chat card asks for and its host applies (G2b): `choices` (one
+   * benefit, whose `addDice` and `steps` replace the trigger's), `selectAmount` (added to the cost of its resource; `store`
+   * refills a pool, `addToRoll` adds it to the roll), `tokenGain` and `spendHopeAmount`, each with v1's host report line, and
+   * `endEffect`. `table`, `confirm` and `keepItem` are inert on a roll trigger in v1 (only sheet actions roll tables, confirm or
+   * consume their item) and `actionRoll` only disables a Spellcast trigger without a Spellcast trait (`rollRowBlockers`).
+   */
+  private triggerInputs(input: LegacyObject, path: string, rule: Rule): {
+    amount?: { resource: string; addToRoll: boolean };
+    choices?: true;
+    paid: Step[];
+    effects: (actionSteps: Step[]) => Step[];
+  } {
+    if (input.table !== undefined) object(input.table, `${path}/table`, ['dice', 'outcomes']);
+    if (input.keepItem !== undefined) flag(input.keepItem, `${path}/keepItem`);
+    const paid: Step[] = [];
+    const before: Step[] = [];
+    let amount: { resource: string; addToRoll: boolean } | undefined;
+    if (input.selectAmount !== undefined) {
+      const at = `${path}/selectAmount`;
+      const selection = object(input.selectAmount, at, ['resource', 'label', 'min', 'store', 'base', 'addToRoll', 'heal']);
+      if (selection.heal !== undefined && flag(selection.heal, `${at}/heal`))
+        reject(`${at}/heal`, 'v1-trigger-heal', "v1's host heals the amount of HP the adversary marked on the posted damage, which has no v2 step yet");
+      const resource = text(selection.resource, `${at}/resource`);
+      const min = selection.min === undefined ? 1 : numeric(selection.min, `${at}/min`);
+      if (!Number.isInteger(min) || min < 0 || min > 1000) reject(`${at}/min`, 'v1-bounds', 'Amount minimum must be an integer from 0 to 1000');
+      const addToRoll = selection.addToRoll !== undefined && flag(selection.addToRoll, `${at}/addToRoll`);
+      if (addToRoll && input.addDice !== undefined)
+        reject(`${path}/addDice`, 'v1-ambiguous', 'v1 adds the selected amount to the roll instead of addDice; remove addDice');
+      rule.steps.push({ type: 'requestAmount', prompt: text(selection.label, `${at}/label`), min,
+        max: this.available(resource, `${at}/resource`), maxLimit: 1000, as: 'amount', unavailable: `Not enough ${resource}` });
+      paid.push({ type: 'report', text: `Selected {amount} ${resource}.`, values: { amount: formula('results.amount') } });
+      if (selection.store !== undefined) {
+        const store = this.customResource(selection.store, `${at}/store`);
+        const base = selection.base === undefined ? 0 : numeric(selection.base, `${at}/base`);
+        if (!Number.isInteger(base) || base < 0 || base > 1000) reject(`${at}/base`, 'v1-bounds', 'The stored base must be a whole number from 0 to 1000');
+        before.push({ type: 'change', resource: { resource: store }, operation: 'clear', amount: 'all' },
+          { type: 'change', resource: { resource: store }, operation: 'gain', amount: base ? formula(`results.amount + ${base}`) : formula('results.amount') });
+      } else if (selection.base !== undefined) reject(`${at}/base`, 'v1-ambiguous', 'v1 reads base only beside store; remove it');
+      amount = { resource, addToRoll };
+    }
+    if (input.tokenGain !== undefined) {
+      const at = `${path}/tokenGain`;
+      const gain = object(input.tokenGain, at, ['resource', 'max']);
+      const id = this.customResource(gain.resource, `${at}/resource`);
+      const max = numeric(gain.max, `${at}/max`);
+      if (!Number.isInteger(max) || max < 1 || max > 1000) reject(`${at}/max`, 'v1-bounds', 'The token maximum must be a whole number from 1 to 1000');
+      const pool = `resources[${JSON.stringify(id)}]`;
+      rule.steps.push({ type: 'requestAmount', prompt: 'HP marked by the target', min: 1, max, as: 'tokens' });
+      // v1's host sets the pool to min(max, pool + amount) (lowering a pool above max) and reports the change against the
+      // pool's total; the report names the pool by the label the v1 entry declares (v1's host wording: "Feed tokens").
+      const label = (this.resourceLabels.get(id) ?? id).replace(/[{}]/g, '');
+      paid.push({ type: 'let', as: 'tokensBefore', value: formula(pool) },
+        { type: 'change', resource: { resource: id }, operation: 'set', amount: formula(`min(${max}, ${pool} + results.tokens)`) },
+        { type: 'report', text: `Gained {gained} ${label} ({total}/${max}).`,
+          values: { gained: formula(`${pool} - results.tokensBefore`), total: formula(pool) } });
+    }
+    if (input.spendHopeAmount !== undefined && flag(input.spendHopeAmount, `${path}/spendHopeAmount`)) {
+      rule.steps.push({ type: 'requestAmount', prompt: 'Hope to spend', min: 1, max: formula('actor.tracks.hope.current'), maxLimit: 1000,
+        as: 'hopeAmount', unavailable: 'Not enough hope', submit: 'Spend Hope' });
+      paid.push({ type: 'spend', resource: { track: 'hope' }, amount: formula('results.hopeAmount') },
+        { type: 'report', text: 'Spent {amount} Hope.', values: { amount: formula('results.hopeAmount') } });
+    }
+    let choices: { id: string; addDice?: Step; steps?: Step[] }[] | undefined;
+    if (input.choices !== undefined) {
+      const at = `${path}/choices`;
+      const options: { id: string; label: string }[] = [];
+      choices = array(input.choices, at).map((value, i) => {
+        const choice = object(value, `${at}/${i}`, ['id', 'label', 'addDice', 'steps']);
+        const id = identifier(choice.id, `${at}/${i}/id`);
+        if (options.some(option => option.id === id)) reject(`${at}/${i}/id`, 'v1-ambiguous', `Duplicate choice ID "${id}"`);
+        options.push({ id, label: text(choice.label, `${at}/${i}/label`) });
+        return { id, ...choice.addDice !== undefined && { addDice: this.addDice(choice.addDice, `${at}/${i}/addDice`) },
+          ...choice.steps !== undefined && { steps: this.steps(choice.steps, `${at}/${i}/steps`) } };
+      });
+      if (!options.length || options.length > 256) reject(at, 'v1-choice', 'Choices must offer 1-256 benefits');
+      if (amount?.addToRoll) reject(`${path}/choices`, 'v1-ambiguous', 'v1 adds the selected amount to the roll and ignores the chosen addDice; remove one of them');
+      // v1's chat card shows the benefits as radio buttons in a dialog titled with the trigger's label.
+      rule.steps.push({ type: 'choose', prompt: text(input.label, `${path}/label`), options, min: 1, max: 1, as: 'choice' });
+    }
+    const trigger = input.addDice === undefined ? undefined : this.addDice(input.addDice, `${path}/addDice`);
+    const ended = input.endEffect === undefined ? undefined : text(input.endEffect, `${path}/endEffect`);
+    return {
+      ...amount && { amount }, ...choices && { choices: true as const }, paid,
+      effects: actionSteps => [
+        // v1's host removes every effect of that name from the character, then applies the steps.
+        ...ended === undefined ? [] : [{ type: 'removeEffect' as const, key: ended }],
+        ...before,
+        ...choices ? choices.map((choice): Step => ({ type: 'branch', condition: formula(`contains(results.choice, ${JSON.stringify(choice.id)})`),
+          then: [...choice.addDice ?? trigger ? [choice.addDice ?? trigger!] : [], ...choice.steps ?? actionSteps] })) : actionSteps,
+      ],
+    };
+  }
+
+  /**
+   * v1 disables a roll trigger while its cost after `costConditions` cannot be paid (actionBlocker, with costBlocker's messages),
+   * but its host pays the declared cost. Each conditioned resource becomes an availability check of the conditioned amount.
+   */
+  private triggerCostChecks(input: LegacyObject, path: string, costs: Map<string, NumberValue>): Step[] {
+    const conditioned = new Map<string, string>();
+    array(input.costConditions, `${path}/costConditions`).forEach((value, i) => {
+      const at = `${path}/costConditions/${i}`;
+      const condition = object(value, at, ['markedHp', 'feature', 'unmarkedHp', 'stressFull', 'cost']);
+      const when = this.sheetCondition(Object.fromEntries(Object.entries(condition).filter(([key]) => key !== 'cost')), at)
+        .map(part => `(${part})`).join(' && ') || 'true';
+      for (const [key, value] of Object.entries(object(condition.cost, `${at}/cost`))) {
+        const amount = this.amount(value, pointer(`${at}/cost`, key));
+        if (typeof amount === 'number' && amount < 0) reject(`${at}/cost/${key}`, 'v1-cost', 'Costs cannot be negative');
+        this.resource(key, pointer(`${at}/cost`, key));
+        conditioned.set(key, `${when} ? (${expression(amount)}) : (${conditioned.get(key) ?? expression(costs.get(key) ?? 0)})`);
+      }
+    });
+    return [...conditioned].map(([key, amount]): Step => {
+      const ref = this.resource(key, pointer(`${path}/cost`, key));
+      const [available, message] = 'track' in ref
+        ? ref.track === 'hope' ? ['actor.tracks.hope.current', 'Not enough Hope']
+          : [`actor.tracks.${ref.track}.max - actor.tracks.${ref.track}.marked`,
+            `Not enough free ${ref.track === 'armor' ? 'Armor Slots' : ref.track.toUpperCase()}`]
+        : [`resources[${JSON.stringify(key)}]`, `Not enough ${this.resourceLabels.get(key) ?? key}`];
+      return { type: 'require', when: formula(`(${amount}) <= ${available}`), unavailable: message };
+    });
   }
 
   /**

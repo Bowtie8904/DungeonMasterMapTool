@@ -277,8 +277,20 @@ export interface RollMessage {
   featureRoll?: { name: string; result: number; consequence: string };
   deathMove?: 'avoid' | 'risk';
   deathResult?: { outcome: 'hope' | 'fear' | 'crit'; hope: number; fear: number; adjustedHope: number; bonus: number; budget: number; claimed: boolean; undying: boolean; converted?: boolean };
-  /** Feature actions already applied to this roll, keyed by actor and action id. */
+  /**
+   * Feature actions already applied to this roll, keyed by actor and action id. Automation v2 after-roll rules add their
+   * per-roll claims here as `<actor>:v2:<source>:<rule>` and `<actor>:v2:[<source>:]group:<group>` (G2b).
+   */
   featureUses?: string[];
+  /**
+   * The roller's sheet-derived identity of the roll, derived by the host when the roll is posted (automation v2, G2b): the
+   * weapon (`slot` and `source` only for an own weapon on a roll without spell damage) and the active domain card. Other
+   * characters' sheets read it to evaluate ally and any after-roll triggers.
+   */
+  rollIdentity?: {
+    weapon?: { name: string; range: string; damageType: string; own: boolean; slot?: 'primary' | 'secondary'; source?: string };
+    spellCard?: { id: string; domain: string };
+  };
   /** Present only on host-supported rolls; persisted and updated after the roller claims the reward. */
   rewardClaimed?: boolean;
 }

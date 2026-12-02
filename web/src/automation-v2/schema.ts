@@ -68,7 +68,13 @@ export type Trigger =
   | { type: 'roll'; phase: 'before' | 'after'; on: RollTarget;
       activation: Activation; audience?: 'self' | 'ally' | 'any';
       scope?: 'any' | 'sourceWeapon' | 'primaryWeapon' | 'secondaryWeapon' | 'anyWeapon';
-      defaultOn?: boolean; section?: 'result' | 'feature' | 'other' }
+      defaultOn?: boolean; section?: 'result' | 'feature' | 'other';
+      /**
+       * After-roll claims (G2b). A rule is applied at most once per roll by each character unless `repeatable`; a rule in a
+       * `group` also claims that group, so no rule of the group applies to that roll again. `groupScope: 'actor'` shares the
+       * group across every source of the character (default `source`: the rules of this source).
+       */
+      repeatable?: true; group?: string; groupScope?: 'source' | 'actor' }
   | { type: 'event'; event: TriggerEvent; activation?: Activation; defaultOn?: boolean }
   | { type: 'watch'; condition: Expression; edge: 'enter' | 'exit' };
 

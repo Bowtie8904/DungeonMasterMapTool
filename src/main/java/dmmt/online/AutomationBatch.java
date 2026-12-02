@@ -59,20 +59,34 @@ final class AutomationBatch {
     static final int MAX_MESSAGE_LINES = 100;
 
     /**
-     * The roll already in chat that a batch changes (its {@code roll} reference), resolved by the caller: {@code roll} is a
-     * copy of the stored roll message, which this class edits; {@code rules} is the validated v2 automation of the
-     * workflow source, or null when that source is not v2 (which rejects every posted-roll change).
+     * The roll already in chat that a batch names (its {@code roll} reference), resolved by the caller: {@code roll} is a
+     * copy of the stored roll message, which this class edits and on which it records per-roll claims (G2b); {@code rules} is
+     * the validated v2 automation of the workflow source, or null when that source is not v2 (which rejects every posted-roll
+     * change and claim); {@code others} reads another declared source's v2 automation (F1); {@code rollerId} is the rolling
+     * character and {@code identity} the roll's host-derived identity (`RollIdentity`), which audiences and scopes are checked
+     * against.
      */
     record PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
                       java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> others,
-                      Map<String, java.util.Optional<dmmt.online.automation.SourceAutomation.V2>> read) {
+                      Map<String, java.util.Optional<dmmt.online.automation.SourceAutomation.V2>> read, String rollerId, JsonNode identity) {
         PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random) {
             this(roll, rules, maxDice, random, key -> null);
         }
 
         PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
                    java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> others) {
-            this(roll, rules, maxDice, random, others, new java.util.HashMap<>());
+            this(roll, rules, maxDice, random, others, roll.path("actorId").asText(""),
+                    RollIdentity.derive(MAPPER.createObjectNode(), roll, Set.of()));
+        }
+
+        PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
+                   String rollerId, JsonNode identity) {
+            this(roll, rules, maxDice, random, key -> null, rollerId, identity);
+        }
+
+        PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
+                   java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> others, String rollerId, JsonNode identity) {
+            this(roll, rules, maxDice, random, others, new java.util.HashMap<>(), rollerId, identity);
         }
 
         /**
@@ -138,9 +152,26 @@ final class AutomationBatch {
         return apply(request, actorId, sheets, fear, posted, disabledActors, (card, spell) -> false);
     }
 
+    /** {@link #apply(JsonNode, String, Map, int, PostedRoll, Set)} for a session without disabled actors. */
+    static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted) {
+        return apply(request, actorId, sheets, fear, posted, Set.of());
+    }
+
     /** @param catalogSpells whether the catalog indexes an unstored domain-card spell a source declaration names (F1) */
     static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted,
                         Set<String> disabledActors, CatalogSpells catalogSpells) {
+        return apply(request, actorId, sheets, fear, posted, disabledActors, catalogSpells, null);
+    }
+
+    /**
+     * @param rulesOfSource the validated v2 automation of a declared source by its key (null when it is not a v2 source the
+     *                      host resolves), used when the batch names no roll: a run of an after-roll rule must name the roll in
+     *                      chat it reacts to, so the host records and checks its per-roll claims, audience and scope (G2b).
+     *                      Null skips that check (unit tests without sources).
+     */
+    static Result apply(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted,
+                        Set<String> disabledActors, CatalogSpells catalogSpells,
+                        java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> rulesOfSource) {
         closed(request, Set.of("version", "actorId", "source", "rule", "sources", "operations", "label", "roll", "reports", "requestId", "runs"),
                 Set.of("version", "actorId", "source", "rule", "sources", "operations"));
         checkVersion(request, actorId);
@@ -166,6 +197,16 @@ final class AutomationBatch {
             reject(413, "Automation batch contains more than " + MAX_OPERATIONS + " operations.", actorId);
         if (request.has("roll")) checkRollReference(request, posted, actorId);
         List<Run> runs = runs(request, operations.size(), sourceKey, ruleId, label, sourceMetadata, actorId);
+        // G2b: every run of an after-roll rule claims the roll in chat, all in its one featureUses list, so two runs that share a
+        // claim or claim group reject the batch; a batch whose runs include one must name the roll.
+        for (Run run : runs) {
+            dmmt.online.automation.SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
+                    : rulesOfSource == null ? null : rulesOfSource.apply(run.source());
+            if (!isAfterRollRule(runRules, run.rule())) continue;
+            if (posted == null || !request.has("roll"))
+                reject(400, "An after-roll rule must name the roll in chat it reacts to.", actorId);
+            claimRoll(posted, runRules, run.source(), run.rule(), actorId);
+        }
 
         Set<String> changed = new java.util.LinkedHashSet<>();
         Set<String> stockChanged = new java.util.LinkedHashSet<>();
@@ -320,7 +361,11 @@ final class AutomationBatch {
                                 Set.of("replaced", "removed", "mode changed", "holder removed"), actorId);
                         ArrayNode effects = array(target, "effects");
                         int index = findEffect(effects, id);
-                        if (index < 0 || !key.equals(effects.get(index).path("key").asText()))
+                        // A v1 effect has no key; the runtime reads its name as the key (dispatch.ts actorSnapshot).
+                        JsonNode saved = index < 0 ? MAPPER.missingNode() : effects.get(index);
+                        String savedKey = saved.path("key").isTextual() && !saved.path("key").asText().isEmpty()
+                                ? saved.path("key").asText() : saved.path("name").asText();
+                        if (index < 0 || !key.equals(savedKey))
                             reject(409, "The effect changed while this workflow was running. Reopen the action and try again.", actorId);
                         JsonNode effect = effects.get(index);
                         if (effect.path("dmManaged").asBoolean(false))
@@ -370,8 +415,6 @@ final class AutomationBatch {
         }
         if (!changed.contains(actorId)) changed.add(actorId);
         if (label.isBlank()) reject(400, "Workflow label cannot be blank.", actorId);
-        if (request.has("roll") && !postedChanges(operations))
-            reject(400, "A batch names a posted roll only when it changes that roll.", actorId);
         return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll(), messages, postedReports.stream().map(List::copyOf).toList());
     }
 
@@ -924,6 +967,82 @@ final class AutomationBatch {
             reject(409, "The roll changed in chat while this workflow was running. Use the action again on the updated roll.", actorId);
     }
 
+    /**
+     * A run's rule as an after-roll rule of the run's source ({@code rules}) that reacts to the roll in chat, as `rollMatches` in
+     * runtime.ts selects it: its `on` matches the roll's tags, its `audience` the acting and rolling characters, and its
+     * `scope` the weapon identity the host derived for the roll (`RollIdentity`). Conditions stay with the client, under
+     * the roll trust boundary.
+     */
+    private static dmmt.online.automation.SourceAutomation.Rule afterRollRule(dmmt.online.automation.SourceAutomation.V2 rules,
+                                                                              PostedRoll posted, String ruleId, String actorId) {
+        if (rules == null) reject(403, "Only an automation v2 rule can use a roll in chat this way.", actorId);
+        dmmt.online.automation.SourceAutomation.Rule rule = null;
+        for (dmmt.online.automation.SourceAutomation.Rule candidate : rules.rules())
+            if (candidate.id().equals(ruleId)) rule = candidate;
+        JsonNode trigger = rule == null ? MAPPER.missingNode() : rule.node().path("trigger");
+        if (rule == null || !"roll".equals(trigger.path("type").asText()) || !"after".equals(trigger.path("phase").asText()))
+            reject(403, "This rule does not react to a roll in chat.", actorId);
+        String audience = trigger.path("audience").asText("self");
+        if ("self".equals(audience) && !actorId.equals(posted.rollerId()))
+            reject(403, "This feature only applies to your own character's roll.", actorId);
+        if ("ally".equals(audience) && actorId.equals(posted.rollerId()))
+            reject(403, "This feature only applies to another character's roll.", actorId);
+        if (!rollOn(trigger.path("on").asText(""), posted.roll()))
+            reject(403, "This rule does not react to this kind of roll.", actorId);
+        return rule;
+    }
+
+    /** Whether {@code ruleId} is an after-roll roll trigger of {@code rules} (null rules: no). */
+    private static boolean isAfterRollRule(dmmt.online.automation.SourceAutomation.V2 rules, String ruleId) {
+        if (rules == null) return false;
+        for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules())
+            if (rule.id().equals(ruleId)) return "roll".equals(rule.node().path("trigger").path("type").asText())
+                    && "after".equals(rule.node().path("trigger").path("phase").asText());
+        return false;
+    }
+
+    /** Checks the weapon scope of a run's rule for its source. */
+    private static void checkScope(PostedRoll posted, dmmt.online.automation.SourceAutomation.V2 rules, String sourceKey, String ruleId,
+                                   String actorId) {
+        JsonNode trigger = afterRollRule(rules, posted, ruleId, actorId).node().path("trigger");
+        if (!RollIdentity.scopeMatches(trigger.path("scope").asText("any"), posted.identity(), actorId, posted.rollerId(), sourceKey))
+            reject(403, "This feature does not apply to the weapon of that roll.", actorId);
+    }
+
+    /**
+     * Per-roll claims of an after-roll rule (G2b), stored on the roll in chat with v1's claims (`featureUses`), so they persist
+     * with the roll, reach every client in the roll update and survive reconnects: a rule applies at most once per roll by
+     * each character unless its trigger is `repeatable`, and a rule in a claim `group` also claims the group (of its source,
+     * or of every source of the character with `groupScope: "actor"`). A repeated or duplicate batch is rejected unchanged.
+     */
+    private static void claimRoll(PostedRoll posted, dmmt.online.automation.SourceAutomation.V2 rules, String sourceKey, String ruleId,
+                                  String actorId) {
+        checkScope(posted, rules, sourceKey, ruleId, actorId);
+        JsonNode trigger = afterRollRule(rules, posted, ruleId, actorId).node().path("trigger");
+        com.fasterxml.jackson.databind.node.ArrayNode uses = posted.roll().withArray("featureUses");
+        List<String> claims = new ArrayList<>();
+        if (!trigger.path("repeatable").asBoolean(false)) claims.add(ruleClaim(actorId, sourceKey, ruleId));
+        if (trigger.path("group").isTextual())
+            claims.add(groupClaim(actorId, sourceKey, trigger.path("group").asText(), trigger.path("groupScope").asText("source")));
+        for (int i = 0; i < claims.size(); i++)
+            for (JsonNode use : uses)
+                if (claims.get(i).equals(use.asText()))
+                    reject(409, i == 0 && !trigger.path("repeatable").asBoolean(false) ? "This feature was already used on that roll."
+                            : "Another choice from this feature was already used on that roll.", actorId);
+        if (uses.size() + claims.size() > 1000) reject(400, "That roll holds too many feature claims.", actorId);
+        claims.forEach(uses::add);
+    }
+
+    /** The claim of one v2 rule on a roll: `<actor>:v2:<source>:<rule>`. */
+    static String ruleClaim(String actorId, String sourceKey, String ruleId) {
+        return actorId + ":v2:" + sourceKey + ":" + ruleId;
+    }
+
+    /** The claim of a v2 claim group on a roll: `<actor>:v2:<source>:group:<group>`, or `<actor>:v2:group:<group>` for the actor. */
+    static String groupClaim(String actorId, String sourceKey, String group, String scope) {
+        return "actor".equals(scope) ? actorId + ":v2:group:" + group : actorId + ":v2:" + sourceKey + ":group:" + group;
+    }
+
     /** Whether a roll trigger's `on` selects the posted roll, as `rollMatches` in runtime.ts does from its tags. */
     private static boolean rollOn(String on, JsonNode roll) {
         List<String> tags = List.of(roll.path("source").asText("").split(","));
@@ -971,18 +1090,7 @@ final class AutomationBatch {
      */
     private static JsonNode authorizingStep(JsonNode op, String type, PostedRoll posted, String source, String workflowSource,
                                             String ruleId, Map<JsonNode, Integer> stepUses, String actorId) {
-        dmmt.online.automation.SourceAutomation.V2 rules = posted.rulesOf(source, workflowSource);
-        if (rules == null) reject(403, "Only an automation v2 rule can change a roll in chat this way.", actorId);
-        dmmt.online.automation.SourceAutomation.Rule rule = null;
-        for (dmmt.online.automation.SourceAutomation.Rule candidate : rules.rules())
-            if (candidate.id().equals(ruleId)) rule = candidate;
-        JsonNode trigger = rule == null ? MAPPER.missingNode() : rule.node().path("trigger");
-        if (rule == null || !"roll".equals(trigger.path("type").asText()) || !"after".equals(trigger.path("phase").asText()))
-            reject(403, "This rule does not react to a roll in chat.", actorId);
-        if (!"self".equals(trigger.path("audience").asText("self")))
-            reject(403, "Changes to another character's roll are not supported yet.", actorId);
-        if (!rollOn(trigger.path("on").asText(""), posted.roll()))
-            reject(403, "This rule does not react to this kind of roll.", actorId);
+        dmmt.online.automation.SourceAutomation.Rule rule = afterRollRule(posted.rulesOf(source, workflowSource), posted, ruleId, actorId);
         List<Allowance> steps = new ArrayList<>();
         allowances(rule.steps(), 1, posted.roll().path("rolls").size(), steps);
         for (Allowance allowance : steps) {

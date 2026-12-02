@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 191 convert today, 305 do not (owners: F, G2, G3, H, I, J, K, L, L2, Q).
+Totals: 496 fields in 20 interfaces; 389 primitive, 87 handler, 20 core; 197 convert today, 299 do not (owners: F, G2, G3, H, I, J, K, L, L2, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -339,19 +339,19 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `halfProficiencyDamage` | primitive | step:requestDamage | G2 | no | Glancing Blow opens the damage dialog of the attack's weapon with half Proficiency (rounded up), and the host validates and rolls it. Needs the weapon form of requestDamage from an after-roll rule that G2c proposes. |
 | `rerollDualityDie` | primitive | step:dualityDice | A2 (converted in G2) | yes | After-roll dualityDice reroll of the Hope or Fear die; the host rolls the new face and applies it to the posted roll. A roll without Duality dice shows the row disabled with v1's host message. |
 | `criticalOnly` | primitive | rule.condition + expr:event | A2 | yes |  |
-| `exclusiveRollGroup` | primitive | rule.condition + expr:event | G2 | no | Exclusivity is persisted per host roll through feature-use state; G owns that commit. |
+| `exclusiveRollGroup` | primitive | trigger:roll | A2 (converted in G2) | yes | Claim group of the source (G2b): once one rule of the group is applied to a roll, no rule of the group applies to it again. The host records and checks the claim on the roll (featureUses), like v1. |
 | `successIfKnown` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `banishDifficulty` | primitive | step:require + step:roll + step:forEach + step:setState + step:report | A2 (converted in N2) | yes | Rolls Spellcast-total d20s and stores the highest in the optional state banishDifficulty of the same card, reporting "Banish difficulty: N." v1 ran it on the host from the chat button and showed its error on click; v2 runs it as a self after-roll trigger (client-staged roll, the G1 roll trust boundary) and disables the button with the same message. |
-| `spendHopeAmount` | primitive | step:requestAmount + step:spend | G2 | no | The Hope amount is selected from a posted roll and must be applied with its host claim by G2. |
+| `spendHopeAmount` | primitive | step:requestAmount + step:spend + step:report | A2 (converted in G2) | yes | requestAmount "Hope to spend" (1 to the current Hope, button "Spend Hope") before the spends, then a Hope spend and v1's host line "Spent N Hope.". v1 opens its dialog at zero Hope with no valid amount; v2 shows the button disabled with "Not enough hope", and v1's dialog note is not shown. |
 | `automatic` | primitive | trigger:roll | A2 | yes |  |
 | `failedOnly` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `rerollResourceDice` | primitive | step:editDice | I | no | Slayer Dice reroll. |
 | `primaryWeapon` | primitive | trigger:roll | A2 | yes |  |
-| `repeatable` | primitive | rule.condition + expr:event | G2 | no | Repeatable trigger usage is tracked in host feature-use state; G owns the commit. |
+| `repeatable` | primitive | trigger:roll | A2 (converted in G2) | yes | The rule takes no per-roll claim (G2b), so it can be applied to the same roll again, as v1 records no featureUses entry for it. |
 | `magicAction` | primitive | rule.condition + expr:event + expr:contains | A2 | yes | A spellcast roll, or an attack roll whose event.roll.magic is true. |
 | `damageDice` | primitive | step:editDice | I | no | Reroll or double the damage dice (Slayer). |
 | `disadvantage` | primitive | step:dualityDice | A2 (converted in G2) | yes | withDisadvantage on the dualityDice repeat of reroll: duality; rejected without it. |
-| `choices` | primitive | step:choose + step:applyEffect | G2 | no | Post-roll choices require a host-validated claim and atomic result commit; G2 owns that interaction contract. |
+| `choices` | primitive | step:choose + step:branch | A2 (converted in G2) | yes | A choose step titled with the trigger label before the spends, then one branch per benefit whose addDice and steps replace the trigger's, as v1's host does. v1 renames the report title and the added dice entry "label: benefit"; v2 keeps the rule label. |
 | `dualityDieBonus` | primitive | step:dualityDice | A2 (converted in G2) | yes | After-roll dualityDice bonus, applied by the host to the posted roll. v1's once-per-effect claim beside endEffect belongs to G2b's claims. |
 | `advanceEffect` | primitive | step:counter + step:removeEffect | F | no | Guardian advancement is the named Focus/stance behavior family piloted by F. |
 | `swapDuality` | primitive | step:dualityDice | A2 (converted in G2) | yes | After-roll dualityDice swap, applied by the host; offered only on a Duality roll with different Hope and Fear dice. |
@@ -365,24 +365,24 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `reroll` | primitive | step:dualityDice | A2 (converted in G2) | yes | dualityDice repeat: after the commit the roller's client posts the roll again (die duality) or a new Hope die (die hope), as v1 does. reroll fear (v1 repeats the whole roll) and hostRollAction (G2c) reject. |
 | `advantage` | primitive | step:dualityDice | A2 (converted in G2) | yes | withAdvantage on the dualityDice repeat of reroll: duality; rejected without it. |
 | `requiresEffect` | primitive | rule.condition + expr:hasEffect | A2 | yes |  |
-| `endEffect` | primitive | step:removeEffect | G2 | no | Parity requires the host to apply or remove effects/resources atomically; that transaction is owned by G2 (posted-roll paths) or G3 (effect and resource lifecycle). |
+| `endEffect` | primitive | step:removeEffect | A2 (converted in G2) | yes | removeEffect of the effect name (a v1 effect's key) after the posted-roll changes and before the steps, as v1's host removes every effect of that name; DM-managed effects stay. Beside dualityDieBonus it is also v1's once-per-effect claim: an actor-wide claim group named after the effect. |
 | `description` | primitive | rule.description | A2 | yes |  |
 | `audience` | primitive | trigger:roll | A2 | yes |  |
 | `outcome` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `weapon` | primitive | rule.condition + expr:event | A2 | yes | Exact match on event.roll.weaponName. |
 | `weaponAttack` | primitive | rule.condition + expr:event | A2 | yes |  |
 | `anyWeapon` | primitive | trigger:roll | A2 | yes |  |
-| `tokenGain` | primitive | step:requestAmount + step:resource | G2 | no | The token amount is selected from a posted roll and must be applied with the host trigger claim by G2. |
+| `tokenGain` | primitive | step:requestAmount + step:change + step:report | A2 (converted in G2) | yes | requestAmount "HP marked by the target" (1 to max), then the pool set to min(max, pool + amount) (a pool above max is lowered, as v1's host does) and v1's host line "Gained N &lt;pool&gt; (total/max).", where v1 always writes "Feed tokens" and v2 the label the entry declares for the pool (Vampire: "Feed tokens"). |
 | `rollSection` | primitive | trigger:roll | A2 | yes |  |
 | `timing` | primitive | trigger:action | A2 (converted in D2) | yes | (Inherited override.) Delivered by D2: timing "action" (the default) is a no-op. v1 disables a roll option or trigger with downtime or rest timing with "Choose this move in the rest dialog"; v2 converts it to a leading `require` step that is never satisfied, so the row is shown disabled with that message. |
 | `chatOnly` | primitive | trigger:action | A2 (converted in D2) | yes | (Inherited override.) Delivered by D2: v1 filters chat-only entries only from sheet action buttons, so the flag is a documented no-op on roll options and triggers. |
-| `keepItem` | primitive | none:keep-item | G2 | no | (Inherited override.) Preserving or consuming an inventory item is a host-applied inventory commit owned by G2 on roll options and triggers. |
+| `keepItem` | primitive | none:keep-item | A2 (converted in G2) | yes | (Inherited override.) Documented no-op delivered by G2b: v1 consumes an item only after a sheet action (useConsumableUnit); its host never consumes one for a chat roll trigger, and the conversion adds no consumeItem step. |
 | `report` | primitive | step:report | A2 | yes | (Inherited override.) |
-| `table` | primitive | step:table | G2 | no | (Inherited override.) v1 runs it when a chat roll trigger is used against a posted roll; needs G2 host-authoritative after-roll transactions and per-roll claims. |
-| `selectAmount` | primitive | step:requestAmount + expr:results | G2 | no | (Inherited override.) v1 opens the amount dialog from the chat roll trigger and sends it with the posted-roll claim; needs G2 host-authoritative after-roll transactions and per-roll claims. |
-| `actionRoll` | primitive | step:requestRoll | G2 | no | (Inherited override.) Inert in v1 chat roll triggers (no requested-roll path); conversion rejects it until G2 defines after-roll trigger workflows. |
-| `confirm` | primitive | rule.presentation.confirm | G2 | no | (Inherited override.) Inert in v1 chat roll triggers (no confirmation path); conversion rejects it until G2 defines after-roll trigger presentation. |
-| `costConditions` | primitive | step:let + step:spend + expr:actor | G2 | no | (Inherited override.) v1 resolves the conditioned cost when a chat roll trigger is used against a posted roll; needs G2 host-authoritative after-roll transactions and per-roll claims. |
+| `table` | primitive | step:table | A2 (converted in G2) | yes | (Inherited override.) Documented no-op delivered by G2b: v1 rolls an action table only in the sheet (runAction); the host that runs a chat roll trigger never reads it. |
+| `selectAmount` | primitive | step:requestAmount + expr:results | A2 (converted in G2) | yes | (Inherited override.) Delivered by G2b: requestAmount of the resource (min, default 1, to what is available) before the spends, added to the cost of that resource, with v1's "Not enough &lt;resource&gt;" blocker and host line "Selected N &lt;resource&gt;."; store refills the pool (amount + base) before the steps and addToRoll adds the amount to the roll in chat. The heal form (Siphon Essence) still rejects with diagnostic code v1-trigger-heal, which the coverage report assigns to G2 (G2c, beside Siphon Essence's hostOwned damage follow-up): no v2 step heals the HP the adversary marked yet. |
+| `actionRoll` | primitive | step:requestRoll | A2 (converted in G2) | yes | (Inherited override.) Delivered by G2b: v1 requests no roll from a chat roll trigger, but actionBlocker disables a Spellcast actionRoll trigger without a Spellcast trait ("No Spellcast trait is available"); that converts to a leading require step and other traits are a no-op. |
+| `confirm` | primitive | rule.presentation.confirm | A2 (converted in G2) | yes | (Inherited override.) Documented no-op delivered by G2b: only sheet action buttons confirm, so v1 ignores it on a chat roll trigger. |
+| `costConditions` | primitive | step:let + step:spend + expr:actor | A2 (converted in G2) | yes | (Inherited override.) Delivered by G2b: v1 disables the chat button while the conditioned cost (actionCost) cannot be paid, with costBlocker's message, but its host pays only the declared cost. Each conditioned resource becomes a require step of the conditioned amount before the spends of the declared cost. |
 | `resourceRoll` | primitive | step:requestAmount + step:requestChatRoll + step:spend | G2 | no | (Inherited override.) v1 runs a roll trigger resourceRoll on the host (OnlineSessionServer, ArcanaSageRules) against the posted roll with its claim, or opens the dialog from the chat card; needs G2 host-authoritative after-roll transactions and claims. |
 | `hopeDice` | primitive | step:requestAmount + step:requestChatRoll + step:spend | A2 (converted in D2) | yes | (Inherited override.) Documented no-op delivered by D2: only the sheet action button reads hopeDice, so v1 ignores it on a roll trigger. |
 | `damage` | primitive | step:requestDamage | G2 | no | (Inherited override.) v1 opens a roll option or trigger damage dialog from the chat card of a posted roll; G2 converts it with the chat follow-up actions. |

@@ -4345,12 +4345,28 @@ class OnlineSessionServerTest {
             ObjectNode other = (ObjectNode) request.deepCopy();
             ((ObjectNode) other.path("roll")).set("rolls", update.path("rolls").deepCopy());
             ((ObjectNode) other.path("operations").get(0)).put("operation", "reroll").put("die", "hope");
-            assertEquals(403, automationBatchHttp(cookie, other).statusCode());
-
-            // F1: a run without a report of its own (reports: []) still shows the host's lines about the roll it changed.
+            // G2b: the rule already claimed this roll, which the host checks before the operations (AutomationBatchPostedRollTest
+            // covers the rejection of a change the rule does not make).
+            var claimed = automationBatchHttp(cookie, other);
+            assertEquals(409, claimed.statusCode());
+            assertTrue(claimed.body().contains("already used on that roll"), claimed.body());
+            // F1: a run without a report of its own (reports: []) still shows the host's lines about the roll it changed. G2b: the
+            // rule already claimed the first roll, so this runs on a fresh one.
+            JsonNode fresh = null;
+            for (int i = 0; i < 20 && fresh == null; i++) {
+                ws.sendText("""
+                        {"type":"roll","kind":"duality","expression":"2d12+2","source":"attack,action","actorId":"guardian",
+                        "contributions":[{"label":"Hope","expression":"1d12"},{"label":"Fear","expression":"1d12"},
+                        {"label":"Modifier","expression":"2"}]}
+                        """, true).join();
+                JsonNode candidate = inbox.next("roll");
+                if (candidate.path("rolls").path(0).asInt() != candidate.path("rolls").path(1).asInt()) fresh = candidate;
+            }
+            assertNotNull(fresh);
             ObjectNode silent = (ObjectNode) request.deepCopy();
-            ((ObjectNode) silent.path("roll")).set("rolls", update.path("rolls").deepCopy());
-            ((ObjectNode) silent.path("roll")).set("total", update.path("total").deepCopy());
+            ObjectNode freshReference = silent.putObject("roll").put("id", fresh.path("id").asLong()).put("ts", fresh.path("ts").asLong());
+            freshReference.set("rolls", fresh.path("rolls").deepCopy());
+            freshReference.set("total", fresh.path("total").deepCopy());
             silent.putArray("reports");
             java.util.function.LongSupplier swaps = () -> dmMessages.stream()
                     .filter(message -> message.path("text").asText().contains("Swapped the original Hope and Fear dice")).count();
@@ -4361,6 +4377,252 @@ class OnlineSessionServerTest {
             String lastAction = dmMessages.stream().filter(message -> message.path("text").asText().startsWith("ACTION USED"))
                     .reduce((first, second) -> second).orElseThrow().path("text").asText();
             assertTrue(lastAction.startsWith("ACTION USED\nNemesis: swap Hope and Fear\n") && lastAction.contains("Swapped"), lastAction);
+        } finally { ws.abort(); }
+    }
+
+    private ObjectNode claimsBatch(String actorId, String sourceKey, String name, String rule, JsonNode roll, int hopeBefore, int cost, String die) {
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actorId).put("rule", rule).put("label", name);
+        request.putObject("source").put("key", sourceKey).put("name", name);
+        request.putObject("sources").putObject(sourceKey).putNull("expected").put("kind", "card").put("name", name);
+        var operations = request.putArray("operations");
+        ObjectNode spend = operations.addObject().put("type", "spend");
+        spend.putObject("resource").putObject("resource").put("actor", actorId).put("track", "hope");
+        spend.put("amount", cost).put("before", hopeBefore).put("after", hopeBefore - cost);
+        operations.addObject().put("type", "dualityDice").put("source", sourceKey).put("operation", "reroll").put("die", die);
+        ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+        reference.set("rolls", roll.path("rolls").deepCopy());
+        reference.set("total", roll.path("total").deepCopy());
+        return request;
+    }
+
+    private ObjectNode claimsCard(String name, String instanceId, JsonNode automation) {
+        ObjectNode card = MAPPER.createObjectNode().put("name", name).put("domain", "Valor").put("level", 1).put("type", "Ability")
+                .put("instanceId", instanceId);
+        card.set("automation", automation.deepCopy());
+        return card;
+    }
+
+    private JsonNode savedRoll(JsonNode roll) throws Exception {
+        return store.historyTail(campaign.getId(), 50).stream().filter(entry -> entry.path("id").asLong() == roll.path("id").asLong()
+                && entry.path("ts").asLong() == roll.path("ts").asLong()).findFirst().orElseThrow();
+    }
+
+    /**
+     * G2b end to end: the converted Endless Charisma and Support Tank (shared fixture, asserted against convert-v1.ts by
+     * g2b-parity.test.ts) claim the roll in chat through the automation batch like v1's featureUses. The claims persist with the
+     * roll and reach every client, a second rule of the claim group, a repeated or duplicate batch and a batch after a reconnect
+     * are rejected unchanged, and an ally rule applies to another character's roll only. The roll carries its host-derived identity.
+     */
+    @Test
+    void v2RollClaimsPersistAcrossReconnectsAndRejectRepeatsLikeV1() throws Exception {
+        JsonNode fixture = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/roll-claims-parity.json").toFile());
+        campaign.getActors().add(Campaign.Actor.builder().id("hero").name("Hero").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("friend").name("Friend").ownerId(playerId()).build());
+        ObjectNode hero = communitySheet("Seaborne");
+        hero.putArray("loadout").add(claimsCard("Endless Charisma", "charisma", fixture.path("endlessCharisma").path("automation")));
+        hero.putArray("activeWeapons").addObject().put("name", "Blade").put("slot", "Primary").put("range", "Melee").put("damageType", "phy")
+                .put("instanceId", "blade");
+        store.saveSheet(campaign.getId(), "hero", hero.toString());
+        ObjectNode friend = communitySheet("Seaborne");
+        friend.putArray("loadout").add(claimsCard("Support Tank", "tank", fixture.path("supportTank").path("automation")));
+        store.saveSheet(campaign.getId(), "friend", friend.toString());
+        compendiumDir = null;
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            ws.sendText("""
+                    {"type":"roll","kind":"duality","expression":"2d12+2","source":"trait:Presence,action","actorId":"hero","weapon":"Blade",
+                    "contributions":[{"label":"Hope","expression":"1d12"},{"label":"Fear","expression":"1d12"},{"label":"Modifier","expression":"2"}]}
+                    """, true).join();
+            JsonNode roll = inbox.next("roll");
+            assertEquals("{\"weapon\":{\"name\":\"Blade\",\"range\":\"Melee\",\"damageType\":\"phy\",\"own\":true,\"slot\":\"primary\",\"source\":\"blade\"}}",
+                    roll.path("rollIdentity").toString());
+
+            ObjectNode hope = claimsBatch("hero", "charisma", "Endless Charisma", "trigger-hope", roll, 5, 1, "hope");
+            var applied = automationBatchHttp(cookie, hope);
+            assertEquals(200, applied.statusCode(), applied.body());
+            JsonNode update = inbox.next("rollUpdate");
+            assertEquals("[\"hero:v2:charisma:trigger-hope\",\"hero:v2:charisma:group:charisma-reroll\"]", update.path("featureUses").toString());
+            assertEquals(update.path("featureUses"), savedRoll(roll).path("featureUses"));
+            assertEquals(4, MAPPER.readTree(store.loadSheet(campaign.getId(), "hero")).path("hope").path("on").asInt());
+
+            // Another rule of the claim group (v1: "Another choice from this feature was already used on that roll.") changes nothing.
+            ObjectNode current = (ObjectNode) roll.deepCopy();
+            current.set("rolls", update.path("rolls").deepCopy());
+            current.set("total", update.path("total").deepCopy());
+            var group = automationBatchHttp(cookie, claimsBatch("hero", "charisma", "Endless Charisma", "trigger-fear", current, 4, 1, "fear"));
+            assertEquals(409, group.statusCode(), group.body());
+            assertTrue(group.body().contains("Another choice from this feature was already used on that roll."), group.body());
+            // A duplicate delivery of the applied batch is stale, and a repeat against the current roll is claimed.
+            assertEquals(409, automationBatchHttp(cookie, hope).statusCode());
+            var repeat = automationBatchHttp(cookie, claimsBatch("hero", "charisma", "Endless Charisma", "trigger-hope", current, 4, 1, "hope"));
+            assertEquals(409, repeat.statusCode(), repeat.body());
+            assertTrue(repeat.body().contains("This feature was already used on that roll."), repeat.body());
+            assertEquals(4, MAPPER.readTree(store.loadSheet(campaign.getId(), "hero")).path("hope").path("on").asInt());
+            assertEquals(update.path("rolls"), savedRoll(roll).path("rolls"));
+        } finally { ws.abort(); }
+
+        // Reconnect: a new connection sees the claims on the stored roll, and the host still rejects the claimed rule.
+        Inbox reconnected = new Inbox();
+        WebSocket again = connect(cookie, reconnected);
+        try {
+            JsonNode stored = savedRoll(store.historyTail(campaign.getId(), 50).stream()
+                    .filter(entry -> "roll".equals(entry.path("type").asText()) && "hero".equals(entry.path("actorId").asText())).reduce((a, b) -> b).orElseThrow());
+            assertEquals("[\"hero:v2:charisma:trigger-hope\",\"hero:v2:charisma:group:charisma-reroll\"]", stored.path("featureUses").toString());
+            assertEquals(409, automationBatchHttp(cookie, claimsBatch("hero", "charisma", "Endless Charisma", "trigger-fear", stored, 4, 1, "fear")).statusCode());
+
+            // Support Tank (ally audience) applies to Hero's roll and claims it for Friend, not for Hero.
+            var ally = automationBatchHttp(cookie, claimsBatch("friend", "tank", "Support Tank", "trigger-use", stored, 5, 2, "hope"));
+            assertEquals(200, ally.statusCode(), ally.body());
+            JsonNode allyUpdate = reconnected.next("rollUpdate");
+            assertTrue(allyUpdate.path("featureUses").toString().contains("\"friend:v2:tank:trigger-use\",\"friend:v2:tank:group:support\""),
+                    allyUpdate.toString());
+            assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "friend")).path("hope").path("on").asInt());
+
+            // An ally rule does not apply to the holder's own roll.
+            again.sendText("""
+                    {"type":"roll","kind":"duality","expression":"2d12","source":"action","actorId":"friend",
+                    "contributions":[{"label":"Hope","expression":"1d12"},{"label":"Fear","expression":"1d12"}]}
+                    """, true).join();
+            JsonNode own = reconnected.next("roll");
+            assertEquals(403, automationBatchHttp(cookie, claimsBatch("friend", "tank", "Support Tank", "trigger-fear", own, 3, 2, "fear")).statusCode());
+        } finally { again.abort(); }
+    }
+
+    private JsonNode postDualityRoll(WebSocket ws, Inbox inbox, String actorId, JsonNode spec) throws Exception {
+        String expression = spec.path("expression").asText();
+        int modifier = expression.contains("+") ? Integer.parseInt(expression.substring(expression.indexOf('+') + 1)) : 0;
+        for (int i = 0; i < 40; i++) {
+            ObjectNode request = MAPPER.createObjectNode().put("type", "roll").put("kind", "duality").put("expression", expression)
+                    .put("source", spec.path("source").asText()).put("actorId", actorId);
+            if (spec.has("difficulty")) request.put("difficulty", spec.path("difficulty").asInt());
+            var contributions = request.putArray("contributions");
+            contributions.addObject().put("label", "Hope").put("expression", "1d12");
+            contributions.addObject().put("label", "Fear").put("expression", "1d12");
+            if (modifier != 0) contributions.addObject().put("label", "Modifier").put("expression", String.valueOf(modifier));
+            ws.sendText(request.toString(), true).join();
+            JsonNode roll = inbox.next("roll");
+            int hope = roll.path("rolls").path(0).asInt(), fear = roll.path("rolls").path(1).asInt();
+            boolean ok = switch (spec.path("need").asText()) {
+                case "failed" -> hope != fear;
+                case "hope" -> hope > fear;
+                default -> true;
+            };
+            if (ok) return roll;
+        }
+        throw new AssertionError("No roll met " + spec);
+    }
+
+    /**
+     * G2b end to end: each maintained entry G2b completes (shared fixture written by g2b-parity.test.ts from convert-v1.ts) applies
+     * the same state on the host as its v1 trigger: the v1 entry through the feature endpoint and the converted rule's batch through
+     * the automation batch, on identical sheets and rolls that both accept. The tracks, the changed roll entries and the number of
+     * per-roll claims match.
+     */
+    @Test
+    void v2TriggerEntriesApplyTheSameStateAsV1() throws Exception {
+        JsonNode fixture = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/trigger-claims-applied.json").toFile());
+        campaign.getActors().add(Campaign.Actor.builder().id("v1").name("V1").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("v2").name("V2").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("roller").name("Roller").ownerId(playerId()).build());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            for (JsonNode test : fixture.path("cases")) {
+                String id = test.path("id").asText();
+                ObjectNode v1Sheet = communitySheet("Seaborne");
+                ObjectNode v2Sheet = communitySheet("Seaborne");
+                JsonNode entry = java.util.stream.StreamSupport.stream(MAPPER.readTree(compendiumDir.resolve(test.path("file").asText()).toFile())
+                        .path("entries").spliterator(), false).filter(item -> id.equals(item.path("id").asText())).findFirst().orElseThrow();
+                ObjectNode v1Row = entry.deepCopy();
+                ObjectNode v2Row = entry.deepCopy();
+                v2Row.set("automation", test.path("automation").deepCopy());
+                v2Row.put("instanceId", test.path("instance").asText());
+                if ("activeArmor".equals(test.path("placement").asText())) {
+                    v1Sheet.set("activeArmor", v1Row);
+                    v2Sheet.set("activeArmor", v2Row);
+                } else {
+                    v1Sheet.putArray("loadout").add(v1Row);
+                    v2Sheet.putArray("loadout").add(v2Row);
+                }
+                store.saveSheet(campaign.getId(), "v1", v1Sheet.toString());
+                store.saveSheet(campaign.getId(), "v2", v2Sheet.toString());
+                store.saveSheet(campaign.getId(), "roller", communitySheet("Seaborne").toString());
+                // The stored copies are read (the maintained catalog still indexes these entries as v1).
+                compendiumDir = null;
+                boolean ally = test.path("ally").asBoolean();
+
+                JsonNode v1Roll = postDualityRoll(ws, inbox, ally ? "roller" : "v1", test.path("roll"));
+                ObjectNode v1Request = MAPPER.createObjectNode().put("actorId", "v1").put("key", test.path("v1Key").asText())
+                        .put("actionId", test.path("v1Action").asText());
+                v1Request.putObject("roll").put("id", v1Roll.path("id").asLong()).put("ts", v1Roll.path("ts").asLong());
+                if (test.has("amount")) v1Request.put("amount", test.path("amount").asInt());
+                var v1Response = featureHttp(cookie, v1Request);
+                assertEquals(200, v1Response.statusCode(), id + ": " + v1Response.body());
+
+                JsonNode v2Roll = postDualityRoll(ws, inbox, ally ? "roller" : "v2", test.path("roll"));
+                ObjectNode batch = (ObjectNode) test.path("batch").deepCopy();
+                ObjectNode reference = batch.putObject("roll").put("id", v2Roll.path("id").asLong()).put("ts", v2Roll.path("ts").asLong());
+                reference.set("rolls", v2Roll.path("rolls").deepCopy());
+                reference.set("total", v2Roll.path("total").deepCopy());
+                var v2Response = automationBatchHttp(cookie, batch);
+                assertEquals(200, v2Response.statusCode(), id + ": " + v2Response.body());
+
+                JsonNode v1After = MAPPER.readTree(store.loadSheet(campaign.getId(), "v1"));
+                JsonNode v2After = MAPPER.readTree(store.loadSheet(campaign.getId(), "v2"));
+                for (String track : List.of("hope", "hp", "stress", "armorTrack"))
+                    assertEquals(v1After.path(track).path("on"), v2After.path(track).path("on"), id + " " + track);
+                JsonNode v1Saved = savedRoll(v1Roll);
+                JsonNode v2Saved = savedRoll(v2Roll);
+                List<String> v1Changed = new ArrayList<>(), v2Changed = new ArrayList<>();
+                v1Saved.path("breakdown").forEach(detail -> v1Changed.add(detail.path("label").asText() + ":" + detail.path("notes").size()));
+                v2Saved.path("breakdown").forEach(detail -> v2Changed.add(detail.path("label").asText() + ":" + detail.path("notes").size()));
+                assertEquals(v1Changed, v2Changed, id + " changed roll entries");
+                assertEquals(v1Saved.path("featureUses").size(), v2Saved.path("featureUses").size(), id + " claims");
+                assertTrue(v2Saved.path("featureUses").get(0).asText().startsWith("v2:v2:" + test.path("instance").asText() + ":"), id);
+                compendiumDir = Path.of("dmmap-daggerheart");
+            }
+        } finally { ws.abort(); }
+    }
+
+    /**
+     * G2b v1 proof: a chat roll trigger's `table`, `confirm` and `keepItem` are never read by v1's host (it rolls no table, asks
+     * nothing and consumes no item for a trigger), so the conversion drops them; its `costConditions` are not paid either.
+     */
+    @Test
+    void v1ChatRollTriggersIgnoreTableConfirmKeepItemAndPayTheDeclaredCost() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("hero").name("Hero").ownerId(playerId()).build());
+        ObjectNode hero = communitySheet("Seaborne");
+        ObjectNode trigger = MAPPER.createObjectNode().put("id", "t").put("label", "Charm").put("on", "action").put("keepItem", false)
+                .put("confirm", "Sure?");
+        trigger.putObject("cost").put("hope", 1);
+        trigger.putArray("costConditions").addObject().put("markedHp", 1).putObject("cost").put("hope", 3);
+        ObjectNode table = trigger.putObject("table").put("dice", "1d6");
+        table.putArray("outcomes").addObject().put("min", 1).put("max", 6).put("text", "Table result")
+                .putArray("steps").addObject().put("op", "gain").put("resource", "hope").put("amount", 1);
+        ObjectNode item = hero.putArray("inventory").addObject().put("name", "Test Charm").put("qty", 2).put("type", "consumable");
+        item.putObject("automation").putArray("rollTriggers").add(trigger);
+        store.saveSheet(campaign.getId(), "hero", hero.toString());
+        compendiumDir = null;
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            ws.sendText("""
+                    {"type":"roll","kind":"duality","expression":"2d12","source":"action","actorId":"hero",
+                    "contributions":[{"label":"Hope","expression":"1d12"},{"label":"Fear","expression":"1d12"}]}
+                    """, true).join();
+            JsonNode roll = inbox.next("roll");
+            ObjectNode request = MAPPER.createObjectNode().put("actorId", "hero").put("key", "item:Test Charm").put("actionId", "t");
+            request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            var response = featureHttp(cookie, request);
+            assertEquals(200, response.statusCode(), response.body());
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "hero"));
+            assertEquals(2, saved.path("inventory").get(0).path("qty").asInt());
+            // The declared cost (1), not the conditioned one (3; Hero has 4 marked HP), and no table outcome's Hope.
+            assertEquals(4, saved.path("hope").path("on").asInt());
         } finally { ws.abort(); }
     }
 

@@ -205,7 +205,8 @@
               "activation": { "enum": ["automatic", "optional", "required"] },
               "audience": { "enum": ["self", "ally", "any"] },
               "scope": { "enum": ["any", "sourceWeapon", "primaryWeapon", "secondaryWeapon", "anyWeapon"] },
-              "defaultOn": { "type": "boolean" }, "section": { "enum": ["result", "feature", "other"] }
+              "defaultOn": { "type": "boolean" }, "section": { "enum": ["result", "feature", "other"] },
+              "repeatable": { "const": true }, "group": { "$ref": "#/$defs/label" }, "groupScope": { "enum": ["source", "actor"] }
             }
           }
         },

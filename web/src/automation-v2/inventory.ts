@@ -358,19 +358,19 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollTrigger.halfProficiencyDamage': p(false, 'step:requestDamage', 'G2', 'Glancing Blow opens the damage dialog of the attack\'s weapon with half Proficiency (rounded up), and the host validates and rolls it. Needs the weapon form of requestDamage from an after-roll rule that G2c proposes.'),
   'RollTrigger.rerollDualityDie': g2(p(true, 'step:dualityDice', 'G2', 'After-roll dualityDice reroll of the Hope or Fear die; the host rolls the new face and applies it to the posted roll. A roll without Duality dice shows the row disabled with v1\'s host message.')),
   'RollTrigger.criticalOnly': p(true, 'rule.condition + expr:event', 'A2'),
-  'RollTrigger.exclusiveRollGroup': p(false, 'rule.condition + expr:event', 'G2', 'Exclusivity is persisted per host roll through feature-use state; G owns that commit.'),
+  'RollTrigger.exclusiveRollGroup': g2(p(true, 'trigger:roll', 'G2', 'Claim group of the source (G2b): once one rule of the group is applied to a roll, no rule of the group applies to it again. The host records and checks the claim on the roll (featureUses), like v1.')),
   'RollTrigger.successIfKnown': p(true, 'rule.condition + expr:event', 'A2'),
   'RollTrigger.banishDifficulty': n2(p(true, 'step:require + step:roll + step:forEach + step:setState + step:report', 'A2', 'Rolls Spellcast-total d20s and stores the highest in the optional state banishDifficulty of the same card, reporting "Banish difficulty: N." v1 ran it on the host from the chat button and showed its error on click; v2 runs it as a self after-roll trigger (client-staged roll, the G1 roll trust boundary) and disables the button with the same message.')),
-  'RollTrigger.spendHopeAmount': p(false, 'step:requestAmount + step:spend', 'G2', 'The Hope amount is selected from a posted roll and must be applied with its host claim by G2.'),
+  'RollTrigger.spendHopeAmount': g2(p(true, 'step:requestAmount + step:spend + step:report', 'G2', 'requestAmount "Hope to spend" (1 to the current Hope, button "Spend Hope") before the spends, then a Hope spend and v1\'s host line "Spent N Hope.". v1 opens its dialog at zero Hope with no valid amount; v2 shows the button disabled with "Not enough hope", and v1\'s dialog note is not shown.')),
   'RollTrigger.automatic': p(true, 'trigger:roll', 'A2'),
   'RollTrigger.failedOnly': p(true, 'rule.condition + expr:event', 'A2'),
   'RollTrigger.rerollResourceDice': p(false, 'step:editDice', 'I', 'Slayer Dice reroll.'),
   'RollTrigger.primaryWeapon': p(true, 'trigger:roll', 'A2'),
-  'RollTrigger.repeatable': p(false, 'rule.condition + expr:event', 'G2', 'Repeatable trigger usage is tracked in host feature-use state; G owns the commit.'),
+  'RollTrigger.repeatable': g2(p(true, 'trigger:roll', 'G2', 'The rule takes no per-roll claim (G2b), so it can be applied to the same roll again, as v1 records no featureUses entry for it.')),
   'RollTrigger.magicAction': p(true, 'rule.condition + expr:event + expr:contains', 'A2', 'A spellcast roll, or an attack roll whose event.roll.magic is true.'),
   'RollTrigger.damageDice': p(false, 'step:editDice', 'I', 'Reroll or double the damage dice (Slayer).'),
   'RollTrigger.disadvantage': g2(p(true, 'step:dualityDice', 'G2', 'withDisadvantage on the dualityDice repeat of reroll: duality; rejected without it.')),
-  'RollTrigger.choices': kid(p(false, 'step:choose + step:applyEffect', 'G2', 'Post-roll choices require a host-validated claim and atomic result commit; G2 owns that interaction contract.'), 'Step', 'array', '[].steps'),
+  'RollTrigger.choices': kid(g2(p(true, 'step:choose + step:branch', 'G2', 'A choose step titled with the trigger label before the spends, then one branch per benefit whose addDice and steps replace the trigger\'s, as v1\'s host does. v1 renames the report title and the added dice entry "label: benefit"; v2 keeps the rule label.')), 'Step', 'array', '[].steps'),
   'RollTrigger.dualityDieBonus': g2(p(true, 'step:dualityDice', 'G2', 'After-roll dualityDice bonus, applied by the host to the posted roll. v1\'s once-per-effect claim beside endEffect belongs to G2b\'s claims.')),
   'RollTrigger.advanceEffect': p(false, 'step:counter + step:removeEffect', 'F', 'Guardian advancement is the named Focus/stance behavior family piloted by F.'),
   'RollTrigger.swapDuality': g2(p(true, 'step:dualityDice', 'G2', 'After-roll dualityDice swap, applied by the host; offered only on a Duality roll with different Hope and Fear dice.')),
@@ -384,14 +384,14 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollTrigger.reroll': g2(p(true, 'step:dualityDice', 'G2', 'dualityDice repeat: after the commit the roller\'s client posts the roll again (die duality) or a new Hope die (die hope), as v1 does. reroll fear (v1 repeats the whole roll) and hostRollAction (G2c) reject.')),
   'RollTrigger.advantage': g2(p(true, 'step:dualityDice', 'G2', 'withAdvantage on the dualityDice repeat of reroll: duality; rejected without it.')),
   'RollTrigger.requiresEffect': p(true, 'rule.condition + expr:hasEffect', 'A2'),
-  'RollTrigger.endEffect': p(false, 'step:removeEffect', 'G2', HOST_COMMIT),
+  'RollTrigger.endEffect': g2(p(true, 'step:removeEffect', 'G2', 'removeEffect of the effect name (a v1 effect\'s key) after the posted-roll changes and before the steps, as v1\'s host removes every effect of that name; DM-managed effects stay. Beside dualityDieBonus it is also v1\'s once-per-effect claim: an actor-wide claim group named after the effect.')),
   'RollTrigger.description': p(true, 'rule.description', 'A2'),
   'RollTrigger.audience': p(true, 'trigger:roll', 'A2'),
   'RollTrigger.outcome': p(true, 'rule.condition + expr:event', 'A2'),
   'RollTrigger.weapon': p(true, 'rule.condition + expr:event', 'A2', 'Exact match on event.roll.weaponName.'),
   'RollTrigger.weaponAttack': p(true, 'rule.condition + expr:event', 'A2'),
   'RollTrigger.anyWeapon': p(true, 'trigger:roll', 'A2'),
-  'RollTrigger.tokenGain': p(false, 'step:requestAmount + step:resource', 'G2', 'The token amount is selected from a posted roll and must be applied with the host trigger claim by G2.'),
+  'RollTrigger.tokenGain': g2(p(true, 'step:requestAmount + step:change + step:report', 'G2', 'requestAmount "HP marked by the target" (1 to max), then the pool set to min(max, pool + amount) (a pool above max is lowered, as v1\'s host does) and v1\'s host line "Gained N <pool> (total/max).", where v1 always writes "Feed tokens" and v2 the label the entry declares for the pool (Vampire: "Feed tokens").')),
   'RollTrigger.rollSection': p(true, 'trigger:roll', 'A2'),
 
   // ---- Automation -----------------------------------------------------------------------------------------------
@@ -634,11 +634,11 @@ const INHERITED_ACTION_NOTES: Record<string, Record<string, string>> = {
     actionRoll: `Delivered by D2: only sheet action buttons request a roll, but actionBlocker disables a Spellcast actionRoll row while no Spellcast trait exists ("No Spellcast trait is available"). That converts to a leading \`require\` step on \`actor.hasSpellcast\`; other traits are a no-op.`,
   },
   RollTrigger: {
-    table: 'v1 runs it when a chat roll trigger is used against a posted roll; needs G2 host-authoritative after-roll transactions and per-roll claims.',
-    costConditions: 'v1 resolves the conditioned cost when a chat roll trigger is used against a posted roll; needs G2 host-authoritative after-roll transactions and per-roll claims.',
-    selectAmount: 'v1 opens the amount dialog from the chat roll trigger and sends it with the posted-roll claim; needs G2 host-authoritative after-roll transactions and per-roll claims.',
-    confirm: 'Inert in v1 chat roll triggers (no confirmation path); conversion rejects it until G2 defines after-roll trigger presentation.',
-    actionRoll: 'Inert in v1 chat roll triggers (no requested-roll path); conversion rejects it until G2 defines after-roll trigger workflows.',
+    table: 'Documented no-op delivered by G2b: v1 rolls an action table only in the sheet (runAction); the host that runs a chat roll trigger never reads it.',
+    costConditions: 'Delivered by G2b: v1 disables the chat button while the conditioned cost (actionCost) cannot be paid, with costBlocker\'s message, but its host pays only the declared cost. Each conditioned resource becomes a require step of the conditioned amount before the spends of the declared cost.',
+    selectAmount: 'Delivered by G2b: requestAmount of the resource (min, default 1, to what is available) before the spends, added to the cost of that resource, with v1\'s "Not enough <resource>" blocker and host line "Selected N <resource>."; store refills the pool (amount + base) before the steps and addToRoll adds the amount to the roll in chat. The heal form (Siphon Essence) still rejects with diagnostic code v1-trigger-heal, which the coverage report assigns to G2 (G2c, beside Siphon Essence\'s hostOwned damage follow-up): no v2 step heals the HP the adversary marked yet.',
+    confirm: 'Documented no-op delivered by G2b: only sheet action buttons confirm, so v1 ignores it on a chat roll trigger.',
+    actionRoll: 'Delivered by G2b: v1 requests no roll from a chat roll trigger, but actionBlocker disables a Spellcast actionRoll trigger without a Spellcast trait ("No Spellcast trait is available"); that converts to a leading require step and other traits are a no-op.',
     resourceRoll: 'v1 runs a roll trigger resourceRoll on the host (OnlineSessionServer, ArcanaSageRules) against the posted roll with its claim, or opens the dialog from the chat card; needs G2 host-authoritative after-roll transactions and claims.',
     hopeDice: 'Documented no-op delivered by D2: only the sheet action button reads hopeDice, so v1 ignores it on a roll trigger.',
     sendRoll: 'v1 runs the sendRoll of a roll trigger on the host (OnlineSessionServer), which rolls and posts it with the claim of the posted roll; needs G2 host-authoritative after-roll transactions and claims.',
@@ -656,7 +656,10 @@ export const OVERRIDES: Readonly<Record<string, FieldMapping>> = (() => {
   for (const type of ['RollOption', 'RollTrigger'])
     for (const key of ['timing', 'chatOnly', 'keepItem', 'report']) {
       if (key === 'report') result[`${type}.${key}`] = { ...INVENTORY[`ActionDef.${key}`], converts: true, owner: 'A2' };
-      else if (key === 'keepItem') result[`${type}.${key}`] = { ...INVENTORY[`ActionDef.${key}`], converts: false, owner: 'G2', note: HOST_ITEM };
+      else if (key === 'keepItem') result[`${type}.${key}`] = type === 'RollTrigger'
+        ? g2({ ...withoutAttribution(INVENTORY[`ActionDef.${key}`]), converts: true, owner: 'A2',
+          note: 'Documented no-op delivered by G2b: v1 consumes an item only after a sheet action (useConsumableUnit); its host never consumes one for a chat roll trigger, and the conversion adds no consumeItem step.' })
+        : { ...INVENTORY[`ActionDef.${key}`], converts: false, owner: 'G2', note: HOST_ITEM };
       else if (key === 'chatOnly') result[`${type}.${key}`] = d2({ ...INVENTORY[`ActionDef.${key}`], converts: true, owner: 'A2',
         note: 'Delivered by D2: v1 filters chat-only entries only from sheet action buttons, so the flag is a documented no-op on roll options and triggers.' });
       else result[`${type}.${key}`] = d2({ ...INVENTORY[`ActionDef.${key}`], converts: true, owner: 'A2',
@@ -669,7 +672,7 @@ export const OVERRIDES: Readonly<Record<string, FieldMapping>> = (() => {
         ? { ...inherited, converts: true, owner: 'A2', note: INHERITED_ACTION_NOTES[type][key] }
         : type === 'RollOption'
         ? d2({ ...inherited, converts: true, owner: 'A2', note: INHERITED_ACTION_NOTES[type][key] })
-        : { ...inherited, converts: false, owner: 'G2', note: INHERITED_ACTION_NOTES[type][key] };
+        : g2({ ...inherited, converts: true, owner: 'A2', note: INHERITED_ACTION_NOTES[type][key] });
     }
   for (const type of ['RollOption', 'RollTrigger']) {
     const host = 'G2';
