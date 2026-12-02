@@ -497,7 +497,7 @@ describe('lossless v1 conversion boundaries', () => {
     [{ actions: [{ id: 'a', label: 'A', steps: [{ op: 'clear', resource: 'permanentHp', amount: 1 }] }] }, '/actions/0/steps/0/op', 'v1-ambiguous'],
     [{ rollTriggers: [{ id: 'a', label: 'A', on: 'option:feat:Signature Move:signature' }] }, '/rollTriggers/0/on', 'v1-reference'],
     [{ rollTriggers: [{ id: 'a', label: 'A', on: 'option:card:Move:roll:other:signature' }] }, '/rollTriggers/0/on', 'v1-reference'],
-    [{ actions: [{ id: 'a', label: 'A', copycat: true }] }, '/actions/0/copycat', 'v1-unsupported'],
+    [{ actions: [{ id: 'a', label: 'A', mutagens: [] }] }, '/actions/0/mutagens', 'v1-unsupported'],
     [{ actions: [{ id: 'a', label: 'A', steps: [{ op: 'clear', resource: 'hp', amount: '1d4+1d6' }] }] }, '/actions/0/steps/0/amount', 'v1-dice'],
     [{ rollOptions: [{ id: 'a', label: 'A', roll: 'action', diceByLevel: { '5': 'd8' } }] }, '/rollOptions/0/dice', 'v1-ambiguous'],
     [{ rollTriggers: [{ id: 'a', label: 'A', on: 'unmapped:A' }] }, '/rollTriggers/0/on', 'v1-reference'],
