@@ -2,6 +2,7 @@ import { CompendiumPanel } from './compendium';
 import { el } from './login';
 import { openVariantDialog } from './variant-dialog';
 import type { CatalogObject } from './catalog-fields';
+import { convertCustomizedCopies } from './daggerheart/customized-copies';
 
 /** Standalone content for the host's JavaFX WebView, not a player login or browser pop-out. */
 export function startDmCompendium(root: HTMLElement): void {
@@ -47,6 +48,13 @@ export function startDmCompendium(root: HTMLElement): void {
   body.append(panel.element);
   let revision = '';
   let refreshing = false;
+  // Task Q2: the DM's v1 customized copies convert to v2 once, here (the host has no v1 converter); rechecked when the catalog
+  // changes. Copies that cannot convert stay v1 with a console diagnostic.
+  const convertCopies = async () => {
+    const reports = await convertCustomizedCopies(request);
+    const converted = reports.filter(report => report.status === 'converted').length;
+    if (converted) status.textContent = `Converted ${converted} customized ${converted === 1 ? 'copy' : 'copies'} to the new automation format.`;
+  };
   const refresh = async () => {
     if (refreshing) return;
     refreshing = true;
@@ -55,6 +63,7 @@ export function startDmCompendium(root: HTMLElement): void {
       actors = await (await request('/api/dm/compendium/actors')).json() as typeof actors;
       if (hadActors !== (actors.length > 0)) panel.refreshActors();
       const index = await (await request('/api/compendium')).json() as { revision?: string };
+      if (index.revision !== revision) await convertCopies();
       if (revision && index.revision !== revision) await panel.reload();
       else await panel.open();
       revision = index.revision ?? '';

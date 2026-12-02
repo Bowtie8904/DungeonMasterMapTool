@@ -13,8 +13,9 @@
 // Every other stored copy is left alone, because the host reads a different copy or protects it (see the schema
 // reference): rows linked to a catalog entry or whose name a catalog indexes, Copycat's borrowed card (host-owned and
 // rebuilt from the catalog), custom and generated rows, gear with attachments or a paired row, stored effect instances
-// (DM effects and other campaign effects: task Q2 for host-protected DM effects, Q3 for effect-instance data) and
-// Customize-copy catalog entries (the host reads the catalog file, which only the host may rewrite: task Q2).
+// (host-protected DM effects are converted by the host on hydration, DmCustomEffects.migrateStored, task Q2; other
+// campaign effects carry effect-instance data, task Q3) and Customize-copy catalog entries (the DM compendium converts them
+// and the host rewrites its catalog file, customized-copies.ts, task Q2).
 
 import { automationKind } from '../automation-v2/catalog';
 import { holdBackRuleReason } from '../automation-v2/hold-back';

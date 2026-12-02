@@ -373,6 +373,7 @@ public final class OnlineSessionServer {
         javalin.get("/api/dm/compendium/actors", this::handleDmCompendiumActors);
         javalin.get("/api/dm/catalog/{category}", ctx -> handleCatalogCopy(ctx, false));
         javalin.put("/api/dm/catalog/{category}", ctx -> handleCatalogCopy(ctx, true));
+        javalin.post("/api/dm/catalog/{category}/convert", this::handleCatalogCopyConversion);
         javalin.post("/api/dm/compendium/add", ctx -> withSheetOperation(ctx, request -> handleDmCompendiumAction(request, false)));
         javalin.post("/api/dm/compendium/link", ctx -> withSheetOperation(ctx, request -> handleDmCompendiumAction(request, true)));
         javalin.put("/api/actors/{id}/artwork", this::handleArtwork);
@@ -572,6 +573,42 @@ public final class OnlineSessionServer {
         }
     }
 
+    /**
+     * Task Q2: the DM compendium's one-time automation v2 conversion of customized copies (CatalogFiles.convertCopies). Hosting
+     * DM only, like Customize copy; every client then reloads the compendium, so both runtimes read the converted copies.
+     */
+    private synchronized void handleCatalogCopyConversion(Context ctx) {
+        if (!requireDmCompendium(ctx)) return;
+        ctx.header("Cache-Control", "no-store");
+        String category = ctx.pathParam("category");
+        try {
+            if (ctx.bodyAsBytes().length > CatalogFiles.MAX_BYTES) {
+                json(ctx, 413, errorBody("The conversion request is too large."));
+                return;
+            }
+            JsonNode request;
+            try {
+                request = MAPPER.readTree(ctx.body());
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                throw new CatalogFiles.Rejected(400, "Invalid conversion request JSON.");
+            }
+            if (request == null || !request.path("revision").isTextual() || !request.path("conversions").isArray())
+                throw new CatalogFiles.Rejected(400, "Specify the conversions and the catalog file revision.");
+            CatalogFiles.CopyConversion result = CatalogFiles.convertCopies(host.compendiumDirectory(), category,
+                    request.path("revision").asText(), request.path("conversions"));
+            broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
+            ObjectNode response = MAPPER.createObjectNode().put("revision", result.document().revision());
+            result.converted().forEach(response.putArray("converted")::add);
+            result.refused().forEach(response.putArray("refused")::add);
+            json(ctx, 200, response);
+        } catch (CatalogFiles.Rejected e) {
+            json(ctx, e.status(), errorBody(e.getMessage()));
+        } catch (IOException e) {
+            json(ctx, 500, errorBody("Could not read or atomically update " + category
+                    + ".json. Check that the Daggerheart data folder is writable."));
+        }
+    }
+
     private void refreshCatalogSheet(ObjectNode sheet) throws IOException {
         refreshCatalogSheet(sheet, null);
     }
@@ -618,6 +655,10 @@ public final class OnlineSessionServer {
     }
 
     private void refreshCatalogSheet(ObjectNode sheet, JsonNode previous) throws IOException {
+        // Task Q2: saved v1 DM effects that convert become their v2 instances in every hydrated copy and in every saved sheet
+        // (a compact save patches the raw stored sheet), so the host, the browser (which loads the hydrated sheet) and the DM
+        // effect protection always see the same instance. Deterministic and cached; the stored file converges on its next save.
+        DmCustomEffects.migrateStored(sheet);
         java.nio.file.Path directory = host.compendiumDirectory();
         if (directory == null || !java.nio.file.Files.isDirectory(directory)) {
             SheetReferences.resolve(sheet, List.of());

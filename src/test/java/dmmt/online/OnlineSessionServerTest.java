@@ -332,11 +332,19 @@ class OnlineSessionServerTest {
         }
     }
 
-    /** A v1 DM effect instance as saved before task K6 (the host now creates v2 ones); the host keeps its v1 rules for it. */
+    /**
+     * A v1 DM effect instance as saved before task K6 (the host now creates v2 ones); the host keeps its v1 rules for it. Since
+     * task Q2 a saved v1 instance that converts is hydrated as its v2 instance, so these v1-path tests add a trailing
+     * mitigation preset, which keeps the instance on the v1 path (DmCustomEffects.v2Blocker) without changing its part IDs.
+     */
     private void applyV1DmEffect(List<String> actorIds, ObjectNode definition) throws Exception {
+        ObjectNode v1Only = definition.deepCopy();
+        v1Only.withArray("parts").addObject().put("type", "mitigation").put("target", "magic").put("mode", "reduce").put("value", 1);
         for (String id : actorIds) {
             ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), id));
-            sheet.withArray("effects").add(DmCustomEffects.createV1(definition));
+            ObjectNode effect = DmCustomEffects.createV1(v1Only);
+            assertNotNull(DmCustomEffects.v2Blocker(effect));
+            sheet.withArray("effects").add(effect);
             store.saveSheet(campaign.getId(), id, sheet.toString());
         }
     }
@@ -372,6 +380,58 @@ class OnlineSessionServerTest {
             inbox.next("roll");
         } finally { socket.abort(); }
         assertEquals(2, server.dmEffectUsesRemaining("blessed", effect.path("id").asText()), "the use is spent by the option's own batch");
+    }
+
+    /**
+     * Task Q2: a saved v1 DM effect that converts is hydrated as its v2 instance (same id, the remaining uses as the use state),
+     * the browser loads that copy, and both a full save of it and a compact save of another field (which patches the raw v1 file)
+     * pass the DM effect protection; the stored file converges to v2 on the save. An effect v2 cannot represent stays v1.
+     */
+    @Test
+    void savedV1DmEffectsHydrateAsV2InstancesAndConvergeOnTheNextSave() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("blessed").name("Blessed").ownerId(playerId()).build());
+        ObjectNode sheet = sageArcanaSheet("Flight");
+        ObjectNode definition = MAPPER.createObjectNode().put("name", "Rally Die").put("kind", "buff").put("until", "scene").put("uses", 3);
+        definition.putArray("parts").addObject().put("type", "option").put("target", "action").put("value", 0).put("dice", "1d6");
+        ObjectNode v1 = DmCustomEffects.createV1(definition).put("dmUsesRemaining", 2);
+        ObjectNode hex = MAPPER.createObjectNode().put("name", "Hex").put("kind", "debuff").put("until", "scene");
+        hex.putArray("parts").addObject().put("type", "roll").put("target", "action").put("value", 0).put("dice", "-d6");
+        ObjectNode blocked = DmCustomEffects.createV1(hex);
+        sheet.withArray("effects").add(v1).add(blocked);
+        store.saveSheet(campaign.getId(), "blessed", sheet.toString());
+        String stored = store.loadSheet(campaign.getId(), "blessed");
+
+        JsonNode effects = server.dmEffects("blessed");
+        assertEquals(DmCustomEffects.toV2(v1), effects.get(0));
+        assertEquals(blocked, effects.get(1), "penalty dice stay on the v1 path");
+        assertEquals(2, server.dmEffectUsesRemaining("blessed", v1.path("id").asText()));
+        assertEquals(3, DmCustomEffects.usesMax(effects.get(0)));
+        assertEquals(stored, store.loadSheet(campaign.getId(), "blessed"), "hydration never writes the stored file");
+
+        String cookie = cookie();
+        JsonNode loaded = MAPPER.readTree(sheetRead(cookie, "blessed").body());
+        assertEquals(effects.get(0), loaded.path("sheet").path("effects").get(0), "the browser loads the host's v2 instance");
+        ObjectNode patch = MAPPER.createObjectNode();
+        patch.putObject("fields").put("notes", "Compact save");
+        patch.putArray("removed");
+        var compact = patchSheet(cookie, "blessed", patch, loaded.path("version").asText());
+        assertEquals(200, compact.statusCode(), compact.body());
+        JsonNode saved = savedSheet("blessed");
+        assertEquals(effects.get(0), saved.path("effects").get(0), "the stored file converges on the save");
+        assertEquals(blocked, saved.path("effects").get(1));
+
+        // A browser still holding the v1 copy (loaded before the conversion) saves the same instance, not a change.
+        ObjectNode stale = (ObjectNode) saved.deepCopy();
+        ((ArrayNode) stale.path("effects")).set(0, v1);
+        stale.put("notes", "Stale save");
+        var full = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/blessed"))
+                .header("Cookie", cookie).PUT(HttpRequest.BodyPublishers.ofString(stale.toString())).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, full.statusCode(), full.body());
+        assertEquals(effects.get(0), savedSheet("blessed").path("effects").get(0));
+        // Converting again changes nothing (idempotent).
+        ObjectNode again = (ObjectNode) savedSheet("blessed").deepCopy();
+        assertEquals(0, DmCustomEffects.migrateStored(again));
+        assertEquals(savedSheet("blessed"), again);
     }
 
     @Test
@@ -1969,6 +2029,7 @@ class OnlineSessionServerTest {
             "thoughtDelverPublishesSpellcastFollowUpOnlyAfterHopePayment",
             "thriveInChaosRequiresDamagePaysStressAndPostsOneFeatureReport",
             "troublemakerKeepsHighestD4AndEndlessCharismaRevisesOnlyChosenDie",
+            "v2ChatClaimAfterAHostingSessionRestartIsRefusedLikeV1",
             "v2ChatClaimMatchesV1BattleCryAndAllowsOneClaimPerPlayer",
             "v2ChatClaimsKeepV1sExclusiveMaxClaimsSourceOnlyAndSourceOwnerRules",
             "v2ClaimsOfRousingStrikeHealingFieldAndBottledSongMatchV1sClaims",
@@ -6030,6 +6091,58 @@ class OnlineSessionServerTest {
         var refused = automationBatchHttp(cookie, fixtureClaim("battle-cry", report, "caster"));
         assertEquals(409, refused.statusCode());
         assertTrue(refused.body().contains("Choose an eligible ally"), refused.body());
+    }
+
+    /**
+     * Carried R3 test item (task Q2): a v2 chat claim of an invitation posted before the hosting session restarted is refused, as
+     * v1's claim of such an invitation is ("not from this hosting session"), and the refused claim changes and records nothing.
+     */
+    @Test
+    void v2ChatClaimAfterAHostingSessionRestartIsRefusedLikeV1() throws Exception {
+        String allyCookie = allyCookie("ally-player");
+        String cookie = cookie();
+        campaign.getActors().add(Campaign.Actor.builder().id("v1caster").name("Old Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
+        ObjectNode v1Caster = claimSheet(2, 3, 3);
+        v1Caster.withArray("loadout").add(catalogEntry("domain-cards.json", "battle-cry").deepCopy());
+        ObjectNode caster = claimSheet(2, 3, 3);
+        caster.withArray("loadout").addObject().put("instanceId", "cry-v2").put("name", "Battle Cry")
+                .set("automation", g3b2Converted("battle-cry").deepCopy());
+        compendiumDir = null;
+        store.saveSheet(campaign.getId(), "v1caster", v1Caster.toString());
+        store.saveSheet(campaign.getId(), "caster", caster.toString());
+        store.saveSheet(campaign.getId(), "ally", fixtureClaimant("battle-cry"));
+
+        assertEquals(200, featureHttp(cookie, MAPPER.createObjectNode().put("actorId", "v1caster").put("key", "card:Battle Cry").put("actionId", "use")).statusCode());
+        JsonNode v1Report = lastInvitation();
+        ObjectNode invite = inviting(v2ClaimBatch("caster", "cry-v2", "Battle Cry", "card", "action-use"), "Battle Cry", "cry-v2", "action-use");
+        sourceUse(invite, "cry-v2", "longRest");
+        var invited = automationBatchHttp(cookie, invite);
+        assertEquals(200, invited.statusCode(), invited.body());
+        JsonNode report = lastInvitation();
+        assertEquals("claim:caster:cry-v2", report.path("actionBenefits").path("options").path(0).path("source").asText());
+
+        server.stop();
+        server.start();
+        String restartedAlly = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/login"))
+                .POST(HttpRequest.BodyPublishers.ofString("{\"playerId\":\"ally-player\",\"password\":\"secret\"}")).build(),
+                HttpResponse.BodyHandlers.ofString()).headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
+        assertFalse(allyCookie.equals(restartedAlly));
+        String allyBefore = store.loadSheet(campaign.getId(), "ally");
+
+        // v1: the restarted host refuses the old invitation.
+        var v1Refused = featureHttp(restartedAlly, benefitRequest("ally", v1Report, "battle-cry"));
+        assertEquals(400, v1Refused.statusCode(), v1Refused.body());
+        assertTrue(v1Refused.body().contains("not from this hosting session"), v1Refused.body());
+        // v2: the claim batch is refused with v1's reason before anything is applied.
+        var v2Refused = automationBatchHttp(restartedAlly, fixtureClaim("battle-cry", report, "ally"));
+        assertEquals(409, v2Refused.statusCode(), v2Refused.body());
+        assertTrue(v2Refused.body().contains("That performance is not from this hosting session."), v2Refused.body());
+        assertEquals(allyBefore, store.loadSheet(campaign.getId(), "ally"), "the refused claim changes nothing");
+        long id = report.path("id").asLong();
+        assertTrue(store.historyTail(campaign.getId(), Integer.MAX_VALUE).stream().filter(entry -> entry.path("id").asLong() == id)
+                .allMatch(entry -> entry.path("actionBenefits").path("claimedBy").isEmpty()), "and records no claim");
     }
 
     @Test
