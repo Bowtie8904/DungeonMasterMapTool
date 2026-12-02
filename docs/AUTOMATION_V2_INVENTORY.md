@@ -433,7 +433,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `criticalMelee` | primitive | step:rollReward + step:outgoingDamage | A2 (converted in F) | yes | Task F4: a roll reward bonus rule (rollReward, folded into the roll's one reward claim) on a critical Melee attack, and a hidden automatic damage rule whose outgoingDamage Proficiency is critical-only. |
 | `grantsFeatures` | handler | handler:party-grant | K | no |  |
 | `groupGrantedFeatures` | handler | handler:party-grant | K | no |  |
-| `usesOverrides` | primitive | resource.max + expr:state | G3 | no | Cross-source use maxima modify host-persisted source state and must commit atomically; G owns it. |
+| `usesOverrides` | primitive | resource.max + expr:state | G3 | no | Cross-source use maxima modify host-persisted source state and must commit atomically; G owns it. G3g blocker: v1 raises another source's use maximum (browser usesMax, host effectiveFeatureUses); no primitive lets one source contribute to another source's counter maximum, and a converted base source cannot know its overriders without breaking mixed v1/v2 sheets. |
 | `actionBenefits` | primitive | trigger:action + step:selectTargets | G3 | no | Map from action key to chat benefits (map keys are walked as *). |
 | `deathMove` | primitive | step:deathMove | L2 | no | Death-state resolution stays code-owned (core:death-resolution). |
 | `restReroll` | primitive | trigger:event + event:rest.move + step:rollOutcome | L2 | no | Reroll a downtime die and keep the higher result. |
@@ -452,7 +452,7 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 | `requirement` | primitive | step:weaponRestriction | A2 | yes |  |
 | `reloading` | primitive | step:reloading | A2 | yes |  |
 | `overflowHope` | handler | handler:resource-overflow | K | no | Armor clear that exceeds the marked slots gains Hope. |
-| `equipEffect` | primitive | trigger:watch + step:applyEffect + step:removeEffect + expr:equipped | G3 | no | Equipping/unequipping applies and removes a persisted effect through a host commit; G owns it. |
+| `equipEffect` | primitive | trigger:watch + step:applyEffect + step:removeEffect + expr:equipped | G3 | no | Equipping/unequipping applies and removes a persisted effect through a host commit; G owns it. G3g blocker: v1 applies it on the host only (ArmorFeatureRules.normalize on every sheet save), while no producer runs a `watch` rule yet (browser or host) and the host has no run of a rule outside a browser batch; the only user (vowkeepers-panoply) also needs ActionDef.endEffect (G3e). |
 | `armorFullEffect` | handler | handler:reactive-armor | K | no | Declarative surface is trigger:watch + step:applyEffect; host enforces it. |
 | `armorHalfEffect` | handler | handler:reactive-armor | K | no |  |
 | `armorFullHeldEffect` | handler | handler:reactive-armor | K | no |  |

@@ -50,16 +50,50 @@ final class PairedEquipment {
                     if (!matches(row, weapon, "weapons") || row.has("generated")) continue;
                     row.set("pairedItem", weapon.get("pairedItem"));
                     // The v1 keys belong only in a v1 row: a v2 row keeps its own rules (a top-level key would invalidate it).
-                    if (!dmmt.online.automation.SourceAutomation.of(row.path("automation")).isV2())
-                    for (String key : List.of("tokenLight", "tokenLightSettings"))
-                        if (weapon.path("automation").has(key) && !row.path("automation").has(key))
-                            row.withObject("/automation").set(key, weapon.path("automation").get(key).deepCopy());
+                    if (!dmmt.online.automation.SourceAutomation.of(row.path("automation")).isV2()) {
+                        if (dmmt.online.automation.SourceAutomation.of(weapon.path("automation")).isV2()) {
+                            // Task G3g: a v2 catalog weapon carries its own rules (the tokenLight rule included), never the v1 keys.
+                            if (carriesOnlyCatalogLight(row.path("automation"), weapon.path("automation")))
+                                row.set("automation", weapon.path("automation").deepCopy());
+                        } else
+                            for (String key : List.of("tokenLight", "tokenLightSettings"))
+                                if (weapon.path("automation").has(key) && !row.path("automation").has(key))
+                                    row.withObject("/automation").set(key, weapon.path("automation").get(key).deepCopy());
+                    }
                     if (left > 0) { remove(sheet, field, row); left--; }
                 }
             }
             for (int index = held; index < target; index++)
                 sheet.withArray("carriedWeapons").add(CatalogSheets.values(sheet, weapon, "weapons"));
         }
+    }
+
+    /**
+     * Whether a sheet weapon's v1 automation holds nothing the v2 catalog automation does not already say, so replacing it loses
+     * no data: it is absent or empty, or holds only the v1 light keys that the catalog's {@code tokenLight} step repeats (an
+     * explicit override that differs from the step stays, as v1 kept it). Mirrors {@code carriesOnlyCatalogLight} in compendium.ts.
+     */
+    private static boolean carriesOnlyCatalogLight(JsonNode row, JsonNode catalog) {
+        if (!row.isObject() || row.isEmpty()) return true;
+        for (var names = row.fieldNames(); names.hasNext(); ) {
+            String name = names.next();
+            if (!name.equals("tokenLight") && !name.equals("tokenLightSettings")) return false;
+        }
+        JsonNode light = null;
+        for (JsonNode rule : catalog.path("rules")) {
+            if (!"passive".equals(rule.path("trigger").path("type").asText())) continue;
+            for (JsonNode step : rule.path("steps")) if (light == null && "tokenLight".equals(step.path("type").asText())) light = step;
+        }
+        if (light == null) return false;
+        if (row.has("tokenLight") && !row.path("tokenLight").equals(light.path("preset"))) return false;
+        for (var settings = row.path("tokenLightSettings").fields(); settings.hasNext(); ) {
+            var setting = settings.next();
+            JsonNode expected = light.path(setting.getKey());
+            boolean same = setting.getValue().isNumber() && expected.isNumber()
+                    ? setting.getValue().decimalValue().compareTo(expected.decimalValue()) == 0 : setting.getValue().equals(expected);
+            if (!same) return false;
+        }
+        return true;
     }
 
     private static JsonNode file(List<ObjectNode> files, String category) {
