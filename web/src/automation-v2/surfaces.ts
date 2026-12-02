@@ -639,6 +639,10 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       if (op.type === 'spend') return `${who}spent ${amount} ${poolLabel(ctx, pool, TRACK_COST)}`;
       if (op.operation === 'set') return `${who}set ${label} to ${number(op.after) ?? 0}`;
       if (!('track' in pool)) return `${who}${op.operation === 'gain' ? 'gained' : 'spent'} ${amount} ${label}`;
+      // v1's wording for the ownerless core tracks (task N2): scars are gained or healed, permanent HP slots are lost.
+      if (pool.track === 'scars')
+        return `${who}${op.operation === 'clear' ? 'healed' : 'gained'} ${amount} scar${amount === 1 ? '' : 's'}`;
+      if (pool.track === 'permanentHp') return `${who}permanently lost ${amount} HP slot${amount === 1 ? '' : 's'}`;
       return `${who}${op.operation === 'clear' ? 'cleared' : op.operation === 'gain' ? 'gained' : 'marked'} ${amount} ${label}`;
     }
     case 'changeFear': {
