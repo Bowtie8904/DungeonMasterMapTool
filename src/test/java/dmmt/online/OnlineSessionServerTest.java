@@ -10618,9 +10618,11 @@ class OnlineSessionServerTest {
 
     @Test
     void abandonedLoginReservationExpires() throws Exception {
+        assertEquals(30_000, server.loginReservationMillis);
+        server.loginReservationMillis = 500;
         String cookie = cookie();
         assertTrue(availablePlayers().isEmpty());
-        Thread.sleep(OnlineSessionServer.LOGIN_RESERVATION_MILLIS + 100);
+        Thread.sleep(server.loginReservationMillis + 200);
         assertEquals(1, availablePlayers().size());
         assertEquals(200, login("secret").statusCode());
         assertThrows(Exception.class, () -> connect(cookie, new Inbox()));

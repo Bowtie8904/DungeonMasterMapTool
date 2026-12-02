@@ -195,6 +195,8 @@ public final class OnlineSessionServer {
     }
 
     static final long LOGIN_RESERVATION_MILLIS = 30_000;
+    /** How long an unconnected login keeps its player reserved; tests shorten it instead of waiting the full time. */
+    volatile long loginReservationMillis = LOGIN_RESERVATION_MILLIS;
 
     /** Published state of one map; players assigned to the same map share its sequence, delta log and measurements. */
     private static final class MapChannel {
@@ -1494,7 +1496,7 @@ public final class OnlineSessionServer {
                 sessions.put(token, playerId);
             }
             long expiresAt = claim != null && claim.expiresAt() == Long.MAX_VALUE
-                    ? Long.MAX_VALUE : System.currentTimeMillis() + LOGIN_RESERVATION_MILLIS;
+                    ? Long.MAX_VALUE : System.currentTimeMillis() + loginReservationMillis;
             loginClaims.put(playerId, new LoginClaim(token, expiresAt));
             ctx.header("Set-Cookie", OnlineProtocol.COOKIE + "=" + token + "; Path=/; HttpOnly; SameSite=Strict");
             json(ctx, 200, MAPPER.createObjectNode().put("playerId", player.getId()).put("playerName", player.getName()));
