@@ -9,6 +9,7 @@ import { loadRulesData } from './rules';
 import { activeCardSources, prepareBorrowedCard } from './copycat';
 import { syncBackgroundDetails } from './background';
 import { syncAutomationState } from './automation-state';
+import { automationKind } from '../automation-v2/catalog';
 
 /** Refresh copied rule metadata without rebuilding a character or resetting spent resources/advancements. */
 export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFile[]): void {
@@ -29,7 +30,9 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
       const entry = entries(category).find((e) => e.name === item.name);
       if (entry?.image && !item.image) item.image = entry.image;
       const rules = entry?.automation;
-      if (!rules) continue;
+      // The metadata below is v1 fields merged into a v1 row (task R1): a v2 block is never mixed with v1 keys, in either
+      // direction. A v1 row of a now-v2 entry keeps its own v1 automation, like any other existing equipment mechanics.
+      if (!rules || automationKind(rules) === 'v2' || item.automation !== undefined && automationKind(item.automation) === 'v2') continue;
       for (const definition of (rules.actions ?? []).flatMap(action => action.steps ?? []).flatMap(step => step.effect ? [step.effect] : [])) {
         if (!definition.disadvantageDie) continue;
         for (const effect of [...c.effects, ...(item.automation?.actions ?? []).flatMap(action => action.steps ?? []).flatMap(step => step.effect ? [step.effect] : [])])

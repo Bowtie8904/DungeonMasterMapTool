@@ -40,10 +40,53 @@ complete runtime-ready migration.
 converts; otherwise it throws the collected diagnostics. `version: 2` catalogs may contain only v2
 sources; a source without `rules` fails with diagnostic code `v1-source`. A v2 source that also
 contains any legacy fields fails the closed v2 shape check. The envelope becomes version 2 only
-after the final source has migrated. Existing app loaders still consume v1. Task C's runtime can
-enumerate and run v2 sources on a sheet beside v1 sources (see [Runtime](#runtime)), and D1's sheet
-surfaces render them, but their results cannot be applied until task F connects the G1 commit path.
-Maintained catalogs therefore stay v1 until their migration tasks wire the affected surfaces.
+after the final source has migrated. Task C's runtime runs v2 sources on a sheet beside v1 sources
+(see [Runtime](#runtime)), D1's sheet surfaces render them, and F1 commits their results through
+the G1 batch path.
+
+### Live catalog loading (R1)
+
+Since task R1 the browser reads every compendium category through the mixed loader:
+`fetchCompendiumCategory` (`web\src\daggerheart\compendium.ts`) passes each downloaded file to
+`loadCompendiumFile` (`web\src\daggerheart\catalog-loader.ts`), which calls `loadCatalogSources`.
+Everything that reads catalog entries (the sheet refresh in `persist.ts`, creation and level-up in
+`rules.ts`, the compendium window, Demiplane import) sees its result.
+
+- **Routing.** Each explicit source runs in exactly one interpreter. A source with `rules` runs in
+  the v2 runtime (`dispatch.ts` `sheetSources`, the D1 surfaces and F1's commit path); every other
+  source stays verbatim on the v1 engine (`engine.ts`), which reads no v2 key. The only key both
+  shapes share is the presentation-only `texts`.
+- **No on-load conversion live (R1 decision).** `LIVE_ON_LOAD_CONVERSION` is `false`: v1 sources
+  of maintained and external catalogs keep running as v1. The host has no v1 converter, so it runs
+  every v1 source as v1 (host reads, stored copies, host-owned actions); converting only in the
+  browser would run one source as v2 in the browser and as v1 on the host. Maintained sources go
+  live as v2 when R3 rewrites their JSON. `loadCompendiumFile(input, category, {convert: true})`
+  applies the contract's on-load conversion for tests and for the later switch: an entry becomes v2
+  only when every one of its sources converts (the coverage test's definition); otherwise all its v1
+  sources stay v1 (status `v1`, and `legacy` for the unconvertible ones).
+- **Envelopes.** A `version: 2` envelope is validated in full and may contain only v2 sources. Any
+  other envelope is treated as version 1, which the host has already checked with its historical v1
+  rules (`CatalogFiles.validate`). As on the host (`CatalogSources.validateV2Sources`), only its
+  explicit v2 sources (all sources with `convert`) are passed to `loadCatalogSources`, each at its own
+  position and without catalog templates, so v1 entries, malformed v1 parts and metadata load exactly
+  as before. A v2 source in a version-1 envelope therefore cannot call a catalog template, and a
+  sheet row that copies a v2 source never sees one either.
+- **Failures.** An invalid v2 source fails the whole category with `Compendium category "<category>"
+  could not be loaded:` and one line per diagnostic naming the entry ID, entry name and JSON Pointer
+  in the served file. No partial file reaches a sheet.
+- **Saved rows.** The sheet refresh copies catalog automation onto feature, heritage and domain-card
+  rows as before, so a source that becomes v2 in the catalog becomes v2 on the sheet and B's legacy
+  mapping seeds its state. The equipment metadata refresh (rest, mitigation, reaction options, timed
+  actions, `disadvantageDie`) is v1 data merged into a v1 row; it is skipped when either the row or
+  the catalog entry is v2, so a v2 block never gains v1 keys and a v1 row of a now-v2 entry keeps its
+  own mechanics (task Q migrates such stored copies).
+- **Fractional v1 modifiers.** v2 modifier values are whole numbers, while v1 adds a fractional
+  constant `value` (without `divisor`) or `markedHpMultiplier`/`markedStressMultiplier` unrounded.
+  The converter rejects these (`v1-unsupported`), so such a source stays on v1 with its v1 result
+  instead of converting into a source that fails. No maintained entry uses one.
+- **Accepted cosmetic difference.** Before the send, the roll dialog's preview shows a v1 roll
+  modifier's dice as authored (`d4`), while the same converted v2 modifier shows `1d4`. The roll
+  itself is the same.
 
 ### Rules, source scope and templates
 

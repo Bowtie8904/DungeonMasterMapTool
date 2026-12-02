@@ -4,6 +4,8 @@ import { Armor, CharacterSheet, DomainCard, InventoryItem, Spell, Weapon } from 
 import type { Automation } from './engine';
 import { formatText } from './texts';
 import { dmSheetAuthorization, hostFetch } from '../api';
+import { CatalogValidationError } from '../automation-v2/diagnostics';
+import { LIVE_ON_LOAD_CONVERSION, loadCompendiumFile } from './catalog-loader';
 
 export interface CompendiumFeature {
   name: string;
@@ -75,6 +77,22 @@ interface CatalogCache {
 }
 const catalogs = new WeakMap<CompendiumFetch, Map<string, CatalogCache>>();
 
+const CATEGORY_URL = '/api/compendium/';
+
+/**
+ * Every category file goes through the mixed loader once per download (task R1): v2 sources are validated and run in the
+ * v2 runtime, v1 sources stay verbatim on the v1 engine. An invalid v2 source fails the whole category visibly, naming
+ * the category, entry and field, instead of reaching a sheet.
+ */
+function loadedCategory(category: string, body: unknown): CompendiumFile {
+  try {
+    return loadCompendiumFile(body, category, { convert: LIVE_ON_LOAD_CONVERSION }).file;
+  } catch (error) {
+    if (error instanceof CatalogValidationError) throw new Error(`Compendium category "${category}" could not be loaded:\n${error.message}`);
+    throw error;
+  }
+}
+
 /** Reconnects and catalog edits invalidate parsed data, including requests still in flight. */
 export function invalidateCompendium(): void { catalogGeneration++; }
 
@@ -99,6 +117,7 @@ async function catalog<T>(url: string, request: CompendiumFetch): Promise<T> {
       const res = await request(url);
       if (!res.ok) throw new Error(`Compendium unavailable (${res.status})`);
       const body = await res.json();
+      if (url.startsWith(CATEGORY_URL)) return loadedCategory(decodeURIComponent(url.slice(CATEGORY_URL.length)), body);
       if (url === '/api/compendium' && generation === catalogGeneration) {
         const index: CompendiumIndexItem[] = Array.isArray(body) ? body : body.categories ?? [];
         cache!.revisions.clear();
