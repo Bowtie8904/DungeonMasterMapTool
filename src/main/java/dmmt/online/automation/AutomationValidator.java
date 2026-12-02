@@ -43,6 +43,7 @@ final class AutomationValidator {
     static final String ENTITY_POOL_CONTEXT = "entityPool must be directly in an unconditional passive rule";
     static final String SUMMON_CONTEXT = "summonEntities requires an action rule";
     static final String SUMMON_REQUESTED_ROLL = "summonEntities cannot run in a rule that requests a roll";
+    static final String BORROW_CONTEXT = "borrowCard must be directly in an action rule";
     /** The context message of an effect.expired rule step the effect lifecycle cannot apply itself (task G3h). */
     static final String EXPIRY_CONTEXT = "An effect.expired rule is an effect lifecycle consequence: only change steps with a literal amount on hp, "
             + "stress, hope, armor or a resource of the source, and report steps without values";
@@ -897,6 +898,7 @@ final class AutomationValidator {
         if ("repostRoll".equals(type) && (!"roll".equals(triggerType) || !"after".equals(phase)))
             throw reject(path, "context", "repostRoll requires an after-roll trigger");
         if ("summonEntities".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", SUMMON_CONTEXT);
+        if ("borrowCard".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", BORROW_CONTEXT);
         if ("rollDifficulty".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
             throw reject(path, "context", "rollDifficulty requires a before-roll trigger");
         if ("rollTrait".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
@@ -1349,6 +1351,11 @@ final class AutomationValidator {
                     if (!topLevel || !"passive".equals(type(context.trigger()))) throw reject(at, "context", ENTITY_POOL_CONTEXT);
                 }
                 case "summonEntities" -> value(step.get("count"), at + "/count", context, NUMBER);
+                case "borrowCard" -> {
+                    // Task J3: a top-level step of an action rule; the chosen card is {name, level, from}.
+                    if (!topLevel) throw reject(at, "context", BORROW_CONTEXT);
+                    output = object("name", STRING, "level", NUMBER, "from", STRING);
+                }
                 case "attach" -> {
                     if (!Js.truthy(step.get("trait")) && !Js.truthy(step.get("feature")) && !Js.truthy(step.get("automation")))
                         throw reject(at, "value", "attach requires a trait, feature or automation");

@@ -11,7 +11,7 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, die
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
 import { CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
-import { CLAIM_STEPS, eventScope, isClaimSourceTarget, MAX_EXPANDED_STEPS, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL } from './validate';
+import { CLAIM_STEPS, eventScope, isClaimSourceTarget, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL } from './validate';
 
 /** Largest die count and die size a runtime roll accepts. */
 export const MAX_DICE = 1000;
@@ -196,6 +196,10 @@ export interface SummonPool { id: string; name: string; label: string; held: num
  * limit, `room` more of `total` (`held` are held now). Infinite limits are `null`. Answered with a count per pool ID.
  */
 export interface SummonRequest { prompt: string; pools: SummonPool[]; perAction: number; total: number | null; held: number; room: number | null }
+/** Task J3: a domain card of another active character's loadout of printed level 1 to `maxLevel`, to borrow (`borrowCard`). */
+export interface BorrowRequest { prompt: string; maxLevel: number }
+/** The lending character's ID and name and the card's name and printed level, as the host lists them. */
+export interface BorrowChoice { actor: string; from: string; name: string; level: number }
 export interface AmountRequest { prompt: string; min: number; max: number; binding?: string;
   /** Label of the dialog's confirming button; the default is "Continue". */
   submit?: string;
@@ -258,6 +262,8 @@ export interface Interactions {
   requestAmount?(request: AmountRequest): Answer<number>;
   /** Task J0: how many entities to add to each pool (`summonEntities`), by pool ID; pools left out add none. */
   summonEntities?(request: SummonRequest): Answer<Readonly<Record<string, number>>>;
+  /** Task J3: the card the player borrows (`borrowCard`). */
+  borrowCard?(request: BorrowRequest): Answer<BorrowChoice>;
   /** Returns the completed roll as documented roll data (validated before use). Options run inside the roll join through `nested`. */
   requestRoll?(request: RollRequest, nested?: NestedRuns): Answer<unknown>;
   /** Posts a plain roll to the chat. Resolves true once it was sent; the host rolls it, so the run never learns the result. */
@@ -510,6 +516,7 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   if (step.type === 'requestDamage' && roll === 'before') return 'requestDamage cannot run in a before-roll rule';
   if (step.type === 'requestRoll' && trigger.type !== 'action') return 'requestRoll can only run in an action rule';
   if (step.type === 'summonEntities' && trigger.type !== 'action') return SUMMON_CONTEXT;
+  if (step.type === 'borrowCard' && trigger.type !== 'action') return BORROW_CONTEXT;
   if (step.type === 'outgoingDamage' && roll !== 'before') return 'outgoingDamage requires a before-roll trigger';
   if (step.type === 'experienceCost' && roll !== 'before') return 'Experience cost replacement requires a before-roll trigger';
   if (step.type === 'rollOutcome' && roll !== 'after') return 'rollOutcome requires an after-roll trigger';
@@ -959,6 +966,7 @@ class Execution {
       case 'clearMode': return this.clearMode(frame, step, path);
       case 'report': return this.report(frame, step, path);
       case 'startCountdown': return this.startCountdown(frame, step, path);
+      case 'borrowCard': return this.borrowCard(frame, step, path);
       default: return this.declarative(frame, step, path);
     }
   }
@@ -2173,6 +2181,20 @@ class Execution {
     if (missing !== undefined) this.fail(frame, `${path}/${textField}`, 'text', `Missing report value "{${missing}}"`);
     // A kept placeholder stays as written; every other one is replaced.
     return formatText(template, { ...values, ...Object.fromEntries(keep.map(name => [name, `{${name}}`])) });
+  }
+
+  /**
+   * Task J3: the player picks a card to borrow; the run emits the closed operation naming the lending character, the card and its
+   * level, which the host checks against its own data and answers with a copy of its catalog card. Binds `{name, level, from}`.
+   */
+  private async borrowCard(frame: Frame, step: Extract<Step, { type: 'borrowCard' }>, path: string): Promise<RuntimeRecord> {
+    const answer = await this.answer(path, this.provider(frame, 'borrowCard', path)({ prompt: step.prompt, maxLevel: step.maxLevel }));
+    const text = (value: unknown, limit: number): value is string => typeof value === 'string' && value.length >= 1 && value.length <= limit;
+    if (typeof answer !== 'object' || answer === null || !text(answer.actor, 200) || !text(answer.from, 240) || !text(answer.name, 240)
+        || !Number.isInteger(answer.level) || answer.level < 1 || answer.level > step.maxLevel)
+      this.fail(frame, path, 'interaction', `Expected a card of level 1 to ${step.maxLevel} and the character that lends it`);
+    this.emit({ type: 'borrowCard', source: frame.source.key, actor: answer.actor, card: answer.name, level: answer.level, maxLevel: step.maxLevel });
+    return record({ name: answer.name, level: answer.level, from: answer.from });
   }
 
   /** Task I5: a GM countdown of the session, started by the host when the run commits. */

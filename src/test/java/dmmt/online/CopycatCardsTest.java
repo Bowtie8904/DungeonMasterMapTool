@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -153,5 +154,50 @@ class CopycatCardsTest {
         assertEquals(0, caster.path("resources").path("Copycat/Invisibility/invisibility").asInt());
         assertEquals(5, caster.path("resources").path("invisibility").asInt());
         assertTrue(recipient.path("effects").isEmpty());
+    }
+    /** Task J3: a v2 effect's group is an ID, so its namespace is an ID too (v1's "Copycat/<card>/<group>" would fail validation). */
+    @Test
+    void aV2EffectGroupIsNamespacedAsAnIdAndAV1GroupKeepsItsSlashes() throws Exception {
+        ObjectNode v2 = (ObjectNode) JSON.readTree("""
+                {"name":"Stance Card","cardType":"Ability","level":3,"domain":"Codex","automation":{"rules":[
+                 {"id":"use","label":"Use","trigger":{"type":"action"},"steps":[
+                  {"type":"applyEffect","effect":{"key":"Stance","name":"Stance","kind":"buff","duration":"rest","stacking":"stack","group":"stance"}}]},
+                 {"id":"state","trigger":{"type":"passive"},"steps":[{"type":"state","id":"stance","valueType":"boolean","initial":false}]}]}}
+                """);
+        JsonNode steps = CopycatCards.prepare(v2, borrower()).path("automation").path("rules");
+        JsonNode effect = steps.get(0).path("steps").get(0).path("effect");
+        assertEquals("Copycat/Stance Card: Stance", effect.path("name").asText());
+        assertEquals("Copycat_Stance_Card_stance", effect.path("group").asText());
+        assertTrue(effect.path("group").asText().matches("[A-Za-z0-9_-]{1,128}"));
+        // Only the effect's own field is rewritten: a state that shares the group's text keeps its ID.
+        assertEquals("stance", steps.get(1).path("steps").get(0).path("id").asText());
+        assertEquals(128, CopycatCards.borrowedGroup("Copycat/X", "g".repeat(200)).length());
+        ObjectNode v1 = (ObjectNode) JSON.readTree("""
+                {"name":"Stance Card","cardType":"Ability","level":3,"domain":"Codex","automation":{"actions":[
+                 {"id":"use","steps":[{"op":"effect","effect":{"name":"Stance","group":"stance"}}]}]}}
+                """);
+        assertEquals("Copycat/Stance Card/stance", CopycatCards.prepare(v1, borrower()).path("automation").path("actions").get(0)
+                .path("steps").get(0).path("effect").path("group").asText());
+    }
+
+    /** Task J3: ending a borrowed v2 card also removes its saved state, effects and spells' state, and nothing of another row. */
+    @Test
+    void clearingAV2BorrowedCardRemovesItsSavedStateAndEffects() throws Exception {
+        ObjectNode sheet = (ObjectNode) JSON.readTree("""
+                {"loadout":[{"name":"Copycat","instanceId":"c1","borrowedCard":{"sourceActorId":"s","card":{"name":"Flight","automation":{"rules":[]}}}}],
+                 "effects":[{"id":"e1","name":"Copycat/Flight: Flying","sourceKey":"c1/borrowed"},{"id":"e2","name":"Other","sourceKey":"c1"},
+                            {"id":"e3","name":"Elsewhere","sourceKey":"c10/borrowed"},{"id":"e4","name":"Unprefixed","sourceKey":"c1/borrowed/spell:Lift"}],
+                 "resources":{"Copycat/Flight/flight":2,"other":1},"usage":{"card:Copycat":{"used":1,"per":"longRest"}},
+                 "automationState":{"version":1,"sources":{"c1":{"source":{"kind":"card","name":"Copycat"}},
+                   "c1/borrowed":{"source":{"kind":"borrowed","name":"Flight"}},"c1/borrowed/spell:Lift":{"source":{"kind":"spell","name":"Lift"}},
+                   "c10/borrowed":{"source":{"kind":"borrowed","name":"Other"}}}}}
+                """);
+        assertTrue(CopycatCards.clear(sheet, (ObjectNode) sheet.path("loadout").get(0)));
+        assertFalse(sheet.path("loadout").get(0).has("borrowedCard"));
+        assertEquals(List.of("e2", "e3"), java.util.stream.StreamSupport.stream(sheet.path("effects").spliterator(), false).map(e -> e.path("id").asText()).toList());
+        assertEquals(List.of("c1", "c10/borrowed"), java.util.stream.StreamSupport.stream(
+                java.util.Spliterators.spliteratorUnknownSize(sheet.path("automationState").path("sources").fieldNames(), 0), false).toList());
+        assertFalse(sheet.path("resources").has("Copycat/Flight/flight"));
+        assertTrue(sheet.path("usage").has("card:Copycat"));
     }
 }

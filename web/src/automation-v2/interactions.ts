@@ -7,6 +7,7 @@ import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions,
 import type { CostPart, V2Commit } from './surfaces';
 import { amountDialog, diceSelectionDialog, reportView, selectionDialog, summonDialog } from './widgets';
 
+export const BORROW_UNAVAILABLE = 'Borrowing a card is not available on this sheet. Nothing was applied.';
 export const ROLL_REQUEST_UNAVAILABLE = 'Rolls requested by automation v2 rules are not available yet. Nothing was applied.';
 export const COMMIT_UNAVAILABLE = 'Applying automation v2 results is not available yet. Nothing was applied or spent.';
 
@@ -62,6 +63,11 @@ export interface DialogInteractionOptions {
    * Without it, such requests show an in-app notice and cancel the run.
    */
   performDamage?: (request: DamageRequest, rollSource: import('../protocol').RollSource | undefined, sourceLabel: string | undefined, pending: DamagePending) => Promise<boolean>;
+  /**
+   * Task J3: lets the player choose the card a `borrowCard` step borrows (the sheet lists the other characters' eligible cards)
+   * and resolves it, or undefined when the player cancels. Without it, such steps show an in-app notice and cancel the run.
+   */
+  performBorrow?: (request: import('./runtime').BorrowRequest, title: string) => Promise<import('./runtime').BorrowChoice | undefined>;
   /** Cost and blocker of the running rule, handed to `performDamage`. */
   pending?: DamagePending;
 }
@@ -80,6 +86,14 @@ export function dialogInteractions(options: DialogInteractionOptions): Interacti
     requestAmount: async request => await amountDialog({ title: options.title, ...request }) ?? CANCELLED,
     // Task J0: v1's summon dialog, titled by the action.
     summonEntities: async request => await summonDialog(request) ?? CANCELLED,
+    // Task J3: the sheet's card picker (Copycat's dialog).
+    borrowCard: async request => {
+      if (!options.performBorrow) {
+        await noticeDialog(BORROW_UNAVAILABLE, options.title);
+        return CANCELLED;
+      }
+      return await options.performBorrow(request, options.title) ?? CANCELLED;
+    },
     requestRoll: async (request, nested) => {
       if (!options.performRoll) {
         await noticeDialog(ROLL_REQUEST_UNAVAILABLE, options.title);

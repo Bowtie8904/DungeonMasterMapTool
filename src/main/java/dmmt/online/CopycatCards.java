@@ -45,34 +45,52 @@ final class CopycatCards {
         }
         discover(card.path("automation"), prefix, replacements);
         for (JsonNode spell : card.path("spells")) discover(spell.path("automation"), prefix, replacements);
-        if (card.has("automation")) card.set("automation", rewrite(card.get("automation"), replacements));
+        if (card.has("automation")) card.set("automation", rewrite(card.get("automation"), replacements, prefix, isV2(card.get("automation"))));
         for (JsonNode spell : card.path("spells"))
             if (spell instanceof ObjectNode object && object.has("automation"))
-                object.set("automation", rewrite(object.get("automation"), replacements));
+                object.set("automation", rewrite(object.get("automation"), replacements, prefix, isV2(object.get("automation"))));
         return card;
     }
 
+    /**
+     * Task J3: a v2 effect's {@code group} is an ID, so its namespace cannot contain the "/" a v1 group gets; it becomes
+     * {@code Copycat_<card>_<group>} (characters other than letters, digits, "_" and "-" replaced by "_", at most 128).
+     * Applied to the effect's own field only: a v2 group is not replaced wherever the same text occurs.
+     */
+    static String borrowedGroup(String prefix, String group) {
+        String id = (prefix + "_" + group).replaceAll("[^A-Za-z0-9_-]", "_");
+        return id.length() <= 128 ? id : id.substring(0, 128);
+    }
+
+    private static boolean isV2(JsonNode automation) {
+        return automation.isObject() && automation.has("rules");
+    }
+
     private static void discover(JsonNode value, String prefix, Map<String, String> replacements) {
+        discover(value, prefix, replacements, isV2(value));
+    }
+
+    private static void discover(JsonNode value, String prefix, Map<String, String> replacements, boolean v2) {
         if (value.isObject()) {
             for (JsonNode resource : value.path("resources"))
                 replacements.put(resource.path("id").asText(), prefix + "/" + resource.path("id").asText());
             JsonNode effect = value.path("effect");
             if (effect.has("name")) replacements.put(effect.path("name").asText(), prefix + ": " + effect.path("name").asText());
-            if (effect.has("group")) replacements.put(effect.path("group").asText(), prefix + "/" + effect.path("group").asText());
+            if (effect.has("group") && !v2) replacements.put(effect.path("group").asText(), prefix + "/" + effect.path("group").asText());
             if (value.path("dicePool").has("id")) {
                 String id = value.path("dicePool").path("id").asText();
                 replacements.put(id, prefix + "/" + id);
             }
         }
-        for (JsonNode child : value) discover(child, prefix, replacements);
+        for (JsonNode child : value) discover(child, prefix, replacements, v2);
     }
 
-    private static JsonNode rewrite(JsonNode value, Map<String, String> replacements) {
+    private static JsonNode rewrite(JsonNode value, Map<String, String> replacements, String prefix, boolean v2) {
         if (value.isTextual()) {
             String text = value.asText();
             // A v2 roll selector ("source:<v1 selector>", task N2) names the same source tag as its v1 form.
             if (text.startsWith("source:"))
-                return TextNode.valueOf("source:" + rewrite(TextNode.valueOf(text.substring("source:".length())), replacements).asText());
+                return TextNode.valueOf("source:" + rewrite(TextNode.valueOf(text.substring("source:".length())), replacements, prefix, v2).asText());
             for (var replacement : replacements.entrySet())
                 if (replacement.getKey().startsWith("card:"))
                     for (String kind : List.of("featureAction", "option"))
@@ -82,12 +100,15 @@ final class CopycatCards {
         }
         if (value instanceof ObjectNode object) {
             ObjectNode out = object.objectNode();
-            object.fields().forEachRemaining(field -> out.set(replacements.getOrDefault(field.getKey(), field.getKey()), rewrite(field.getValue(), replacements)));
+            object.fields().forEachRemaining(field -> out.set(replacements.getOrDefault(field.getKey(), field.getKey()), rewrite(field.getValue(), replacements, prefix, v2)));
+            if (v2 && object.path("effect") instanceof ObjectNode source && source.path("group").isTextual()
+                    && out.path("effect") instanceof ObjectNode copy)
+                copy.put("group", borrowedGroup(prefix, source.path("group").asText()));
             return out;
         }
         if (value instanceof ArrayNode array) {
             ArrayNode out = array.arrayNode();
-            array.forEach(child -> out.add(rewrite(child, replacements)));
+            array.forEach(child -> out.add(rewrite(child, replacements, prefix, v2)));
             return out;
         }
         return value;
@@ -103,7 +124,8 @@ final class CopycatCards {
                 JsonNode effect = effects.get(i);
                 if (effect.path("name").asText().startsWith(prefix + ": ")
                         || effect.path("source").asText().startsWith(prefix)
-                        || effect.path("sourceKey").asText().startsWith(key)) effects.remove(i);
+                        || effect.path("sourceKey").asText().startsWith(key)
+                        || borrowedV2Key(copycat, effect.path("sourceKey").asText())) effects.remove(i);
             }
         }
         if (sheet.path("resources") instanceof ObjectNode resources) {
@@ -116,9 +138,21 @@ final class CopycatCards {
             usage.fieldNames().forEachRemaining(id -> { if (id.equals(key) || id.startsWith(key + "/") || id.startsWith(key + ":")) keys.add(id); });
             usage.remove(keys);
         }
+        // Task J3: a v2 borrowed card (and its spells) keeps its saved state under `<card instanceId>/borrowed[/...]`.
+        if (sheet.path("automationState").path("sources") instanceof ObjectNode sources) {
+            List<String> keys = new java.util.ArrayList<>();
+            sources.fieldNames().forEachRemaining(id -> { if (borrowedV2Key(copycat, id)) keys.add(id); });
+            sources.remove(keys);
+        }
         copycat.remove("borrowedCard");
         sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
         return true;
+    }
+
+    /** Whether {@code key} is the v2 source key of {@code copycat}'s borrowed card or of one of its spells. */
+    static boolean borrowedV2Key(JsonNode copycat, String key) {
+        String id = copycat.path("instanceId").asText("");
+        return !id.isEmpty() && (key.equals(id + "/borrowed") || key.startsWith(id + "/borrowed/"));
     }
 
     static void preserveSave(ObjectNode saved, JsonNode previous) {

@@ -462,7 +462,14 @@ export type Step =
    * Task I5: start a GM countdown of the session at `start` (a whole number from 1 to 100), named by `name` (formatted with
    * `values` like a report, at most 100 characters once formatted; the host clips longer names). Applied by the host batch.
    */
-  | { type: 'startCountdown'; name: string; start: NumberValue; values?: Record<string, Value> };
+  | { type: 'startCountdown'; name: string; start: NumberValue; values?: Record<string, Value> }
+  /**
+   * Task J3 (card borrowing): asks the player to choose a domain card of another active character's loadout whose printed level
+   * is at most `maxLevel` (a whole number from 1 to 12) and binds it as `{name, level, from}` to `as` (`from` is the lending
+   * character's name). The host then gives the acting character's source a copy of the catalog card, ending the one it held before.
+   * The source's own steps pay for it (the cost may read `results.<as>.level`) and report it. Action rules only, top level.
+   */
+  | { type: 'borrowCard'; prompt: string; maxLevel: number; as: string };
 
 export interface AutomationPresentation {
   hideProseControls?: boolean;
