@@ -59,8 +59,9 @@ Everything that reads catalog entries (the sheet refresh in `persist.ts`, creati
 - **No on-load conversion live (R1 decision).** `LIVE_ON_LOAD_CONVERSION` is `false`: v1 sources
   of maintained and external catalogs keep running as v1. The host has no v1 converter, so it runs
   every v1 source as v1 (host reads, stored copies, host-owned actions); converting only in the
-  browser would run one source as v2 in the browser and as v1 on the host. Maintained sources go
-  live as v2 when R3 rewrites their JSON. `loadCompendiumFile(input, category, {convert: true})`
+  browser would run one source as v2 in the browser and as v1 on the host. Maintained sources went
+  live as v2 when R3 rewrote their JSON (`npm run automation:rewrite-catalogs`; rerun after every
+  conversion change, `-- --check` fails when the catalogs are stale). `loadCompendiumFile(input, category, {convert: true})`
   applies the contract's on-load conversion for tests and for the later switch: an entry becomes v2
   only when every one of its sources converts (the coverage test's definition); otherwise all its v1
   sources stay v1 (status `v1`, and `legacy` for the unconvertible ones).
