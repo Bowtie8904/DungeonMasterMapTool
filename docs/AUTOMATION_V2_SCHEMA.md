@@ -284,6 +284,57 @@ that they stay whole. M owns their final conversion.
   shape it does not know.
 - DM Link messages carry no sheet automation.
 
+### One-time data migration (Q3)
+
+User decision 2026-12-02: saved v1 data is converted once, by a backed-up command, instead of by more on-load paths
+(`web/src/automation-v2/data-migration.ts`, `npm run automation:migrate-data`; user steps in
+[DAGGERHEART_DATA.md](DAGGERHEART_DATA.md#migrating-your-data-to-v2)). It is a TypeScript (vite-node) command because every
+converter it runs is the browser's (`convert-v1.ts`, `stored-copies.ts`, `customized-copies.ts`), so a rerun after a later
+conversion merge picks it up, and because its verification uses the browser engine. It reads the data folder directly, with
+the app closed; it never goes through the host.
+
+| Stored data | Conversion | Stays v1 (reported) |
+|---|---|---|
+| Rows no catalog names | Q1's `convertStoredCopies`, unchanged | Q1's legacy and held rows |
+| Rows linked to or named by a catalog object whose copy is v2 | An unchanged linked copy (`row == catalog.values`) takes the catalog copy, as `CatalogSheets` does; any other row takes it only when converting its own v1 copy gives exactly the catalog's v2 copy (a stale copy, lossless by construction) | Overrides (equipment overrides of v2 entries: owner M), links to missing entries |
+| DM effects | K6's `convertV1DmEffect` (Q2's shape) | What it rejects |
+| Vitality effect | I5's `convertV1VitalityEffect` | What it rejects |
+| Other effect instances | `convertV1EffectInstance` (below) | An effect applied by a source that is still v1 on the applying sheet, or whose name a v1 source of the holder contains (v1 reads it by its v1 fields: counters, stances, pools); an unmapped `sourceKey` |
+| Customize copies | Q2's `customizedCopyConversions`; only the copy's `automation` text is replaced (`replaceAutomationTexts`) | Q2's legacy and held copies |
+| Other v1 catalog entries of the DM's folder | none | Outdated maintained entries (compared with the shipped catalogs) and the DM's homebrew entries |
+| Any other v1 `automation` left on a sheet (custom, generated, paired, attached or borrowed gear) | none | Reported by JSON Pointer (owner M) |
+
+**Effect instances (`convertV1EffectInstance`).** A stored v1 instance (no `key`) becomes the v2 instance a host batch stores:
+the definition fields convert as any effect's (`convertV1Effect`), and the instance data maps as follows. `id`, `until` and
+`source` (already the applying source's name in v1) stay. `sourceActorId` stays. `sourceKey` holds the applying source's v1
+key (`feat:<name>`, `card:<name>`, `card:<name>/<spell>`, `effect:<id>`...); v2 holds its instance key, so the migration maps it
+through `sourceInstances` (`legacyKey` to `key`) on the applying sheet (the holder's, or `sourceActorId`'s in the same
+campaign), and an `effect:<id>` key of the holder stays. A key that does not resolve to exactly one row with an instance ID
+keeps the instance v1 (`v1-reference`). `manualChanges` is accepted only on the Manual override (`source:
+"manual:armor-slots"`, stats `hp`, `stress`, `proficiency`, `evasion`, `trait.<Name>`, whole numbers) and kept verbatim: the
+deltas sheet edit mode already applied, never folded. Its Armor adjustment becomes a passive `modify armorScore` rule
+`modifiers-0`, which sheet edit mode edits in place (`engine.ts` `setManualArmor`; a v1 override keeps its `modifiers`). A map
+token condition keeps its host-written `onlineCondition.tokenId` and `appliedByFullStress`. An authored effect that carries
+`manualChanges`, `sourceActorId` or `sourceKey` is rejected (`v1-unsupported`).
+
+**Safety.** Nothing is written when a campaign has an unfinished sheet transaction (`sheet-transfer.json`), when a file cannot
+be read, or when the catalog conversion alone changes a character's verification. Every file to change is copied into a
+timestamped backup folder with a `manifest.json` (target path, SHA-256 before and after) before anything is written; each write
+is a temporary file renamed into place, then read back. `--restore` copies the backups back, skipping files changed since the
+migration unless `--force`. A second run changes nothing (every converted source is v2; the plan is empty and no backup is
+taken).
+
+**Verification.** For each character, the stored sheet with the original catalogs and the converted sheet with the converted
+catalogs are loaded as the browser loads a sheet (compact references resolved as `SheetReferences.resolve`, the compendium
+refresh, `syncAutomationState`, `syncDerived`) and compared: traits, Evasion, Armor Score, thresholds, HP/Stress/Hope/Armor
+slots and HP/Stress totals, Proficiency, loadout size, each source's counters, resources and state, each effect's lifetime,
+DM uses and counter, and the character pools; new v2 problems count as differences. A character that differs is not
+written. `Q3DataMigrationTest` checks the fixture's characters on the host: hydrated as `refreshCatalogSheet` does, their
+`CharacterSheetRules` totals are the same before and after and equal the browser's.
+
+**Versions.** No wire or saved shape is new: the converted rows and instances are the shapes the host already stores.
+`OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
+
 ### Rules, source scope and templates
 
 An automation block is `{rules: Rule[], notes?: string[], texts?: Texts, presentation?}`. A rule is

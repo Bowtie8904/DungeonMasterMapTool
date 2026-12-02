@@ -1,0 +1,2420 @@
+{
+ "description": "Task Q3, written by web/src/automation-v2/data-migration.test.ts: each fixture character as stored (stored), as the one-time migration wrote it (migrated), and the browser's derived values of the migrated sheet. The Customize copy the migration converted is \"weaponCopy\" (append it to weapons.json). Asserted by data-migration.test.ts and Q3DataMigrationTest.",
+ "weaponCopy": {
+  "id": "dm-copy-blade",
+  "image": "/item-icons/delapouite/two-handed-sword.svg",
+  "name": "Greatsword of Embers",
+  "tier": 1,
+  "weapon": {
+   "slot": "primary",
+   "trait": "Strength",
+   "range": "Melee",
+   "damage": {
+    "dice": "1d10",
+    "bonus": 3,
+    "type": "physical"
+   },
+   "burden": "Two-Handed"
+  },
+  "feature": {
+   "name": "Massive",
+   "text": "−1 to Evasion; on a successful attack, roll an additional damage die and discard the lowest result."
+  },
+  "automation": {
+   "rules": [
+    {
+     "id": "damage-rules",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "damageRules",
+       "extraDice": 1,
+       "dropLowest": 1
+      }
+     ]
+    },
+    {
+     "id": "modifiers-0",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "modify",
+       "stat": "evasion",
+       "value": -1
+      }
+     ]
+    }
+   ]
+  },
+  "starter": true,
+  "variantOf": "greatsword"
+ },
+ "characters": [
+  {
+   "name": "Aria",
+   "stored": {
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
+    "name": "Aria",
+    "pronouns": "",
+    "className": "Wizard",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
+    "player": "",
+    "level": 3,
+    "evasion": 1,
+    "effects": [
+     {
+      "id": "manual-1",
+      "name": "Manual override",
+      "kind": "buff",
+      "until": "manual",
+      "source": "manual:armor-slots",
+      "text": "Evasion: +1\nHP slots: +1\nArmor slots: +1",
+      "modifiers": [
+       {
+        "stat": "armorScore",
+        "value": 1
+       }
+      ],
+      "manualChanges": {
+       "evasion": 1,
+       "hp": 1
+      }
+     },
+     {
+      "id": "vitality-permanent",
+      "name": "Vitality",
+      "kind": "buff",
+      "until": "manual",
+      "source": "Vitality",
+      "vitality": true,
+      "manualChanges": {
+       "stress": 1
+      },
+      "vitalityTotalChanges": {},
+      "text": "Permanent benefits: +1 Stress slot, +2 to both damage thresholds.",
+      "modifiers": [
+       {
+        "stat": "thresholds",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "id": "dm-q2-rally",
+      "name": "Rally Die",
+      "kind": "buff",
+      "until": "scene",
+      "dmManaged": true,
+      "text": "",
+      "dmUsesRemaining": 1,
+      "dmUsesMax": 3,
+      "rollOptions": [
+       {
+        "id": "part-0",
+        "label": "Rally Die",
+        "roll": "action",
+        "value": 0,
+        "hostOwned": true,
+        "dice": "1d6",
+        "exclusive": "dm-effect:dm-q2-rally"
+       }
+      ]
+     }
+    ],
+    "usage": {
+     "card:Homebrew Surge": {
+      "used": 1,
+      "per": "longRest"
+     }
+    },
+    "armorTrack": {
+     "slots": 0,
+     "total": 12,
+     "on": 0
+    },
+    "hp": {
+     "slots": 7,
+     "total": 12,
+     "on": 0
+    },
+    "stress": {
+     "slots": 7,
+     "total": 12,
+     "on": 1
+    },
+    "hope": {
+     "slots": 6,
+     "total": 6,
+     "on": 3
+    },
+    "proficiency": {
+     "slots": 6,
+     "total": 6,
+     "on": 1
+    },
+    "traits": [
+     {
+      "name": "Agility",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Strength",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Finesse",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Instinct",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Presence",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Knowledge",
+      "mod": 0,
+      "marked": false
+     }
+    ],
+    "experiences": [],
+    "features": [],
+    "heritage": [],
+    "activeWeapons": [
+     {
+      "name": "Broadsword",
+      "image": "/item-icons/lorc/broadsword.svg",
+      "slot": "Primary",
+      "damageType": "phys",
+      "trait": "Agility",
+      "range": "Melee",
+      "damage": "1d8",
+      "hands": 1,
+      "tier": 1,
+      "feature": {
+       "name": "Reliable",
+       "text": "+1 to attack rolls"
+      },
+      "automation": {
+       "modifiers": [
+        {
+         "roll": "attack",
+         "value": 1
+        }
+       ]
+      },
+      "instanceId": "weapon-3"
+     }
+    ],
+    "carriedWeapons": [],
+    "carriedArmor": [
+     {
+      "name": "Leather Armor",
+      "image": "/item-icons/delapouite/leather-armor.svg",
+      "score": 3,
+      "major": 6,
+      "severe": 13,
+      "tier": 1,
+      "automation": {
+       "modifiers": [
+        {
+         "stat": "evasion",
+         "value": 1
+        }
+       ]
+      },
+      "catalog": {
+       "category": "armor",
+       "id": "leather-armor",
+       "values": {
+        "name": "Leather Armor",
+        "image": "/item-icons/delapouite/leather-armor.svg",
+        "score": 3,
+        "major": 6,
+        "severe": 13,
+        "tier": 1
+       }
+      },
+      "instanceId": "armor-5"
+     }
+    ],
+    "gold": 0,
+    "inventory": [
+     {
+      "name": "Stride Potion",
+      "type": "consumable",
+      "qty": 2,
+      "note": "You gain a +1 bonus to your next Agility Roll.",
+      "automation": {
+       "actions": [
+        {
+         "id": "use",
+         "label": "Drink",
+         "texts": {
+          "button": "Drink",
+          "chatButton": "Drink",
+          "roll": "Drink",
+          "reportTitle": "{source} - Drink"
+         },
+         "steps": [
+          {
+           "op": "effect",
+           "effect": {
+            "name": "Next Agility Roll +1",
+            "kind": "buff",
+            "until": "manual",
+            "text": "Next Agility Roll gets +1.",
+            "modifiers": [
+             {
+              "roll": "trait:Agility",
+              "value": 1,
+              "consume": true
+             }
+            ]
+           }
+          }
+         ]
+        }
+       ],
+       "rollOptions": [
+        {
+         "id": "potion",
+         "label": "Drink",
+         "texts": {
+          "option": "+1 to your next Agility Roll",
+          "applied": "{source} - Drink"
+         },
+         "roll": "trait:Agility",
+         "value": 1,
+         "consumeItem": true
+        }
+       ]
+      },
+      "catalog": {
+       "category": "consumables",
+       "id": "stride-potion",
+       "values": {
+        "name": "Stride Potion",
+        "type": "consumable",
+        "qty": 2,
+        "note": "You gain a +1 bonus to your next Agility Roll.",
+        "automation": {
+         "actions": [
+          {
+           "id": "use",
+           "label": "Drink",
+           "texts": {
+            "button": "Drink",
+            "chatButton": "Drink",
+            "roll": "Drink",
+            "reportTitle": "{source} - Drink"
+           },
+           "steps": [
+            {
+             "op": "effect",
+             "effect": {
+              "name": "Next Agility Roll +1",
+              "kind": "buff",
+              "until": "manual",
+              "text": "Next Agility Roll gets +1.",
+              "modifiers": [
+               {
+                "roll": "trait:Agility",
+                "value": 1,
+                "consume": true
+               }
+              ]
+             }
+            }
+           ]
+          }
+         ],
+         "rollOptions": [
+          {
+           "id": "potion",
+           "label": "Drink",
+           "texts": {
+            "option": "+1 to your next Agility Roll",
+            "applied": "{source} - Drink"
+           },
+           "roll": "trait:Agility",
+           "value": 1,
+           "consumeItem": true
+          }
+         ]
+        }
+       }
+      },
+      "instanceId": "item-6"
+     }
+    ],
+    "loadout": [
+     {
+      "level": 8,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Homebrew Surge",
+      "text": "Once per long rest, **mark 3 Stress** to push your body to its limits. Gain a +2 bonus to all of your character traits until your next rest.",
+      "recall": 1,
+      "automation": {
+       "uses": {
+        "max": 1,
+        "per": "longRest"
+       },
+       "actions": [
+        {
+         "id": "use",
+         "label": "Full Surge",
+         "texts": {
+          "button": "Full Surge",
+          "chatButton": "Full Surge",
+          "roll": "Full Surge"
+         },
+         "steps": [
+          {
+           "op": "effect",
+           "effect": {
+            "name": "Full Surge",
+            "kind": "buff",
+            "until": "rest",
+            "text": "Full Surge",
+            "modifiers": [
+             {
+              "stat": "traits",
+              "value": 2
+             }
+            ]
+           }
+          }
+         ],
+         "cost": {
+          "stress": 3
+         }
+        }
+       ]
+      },
+      "instanceId": "card-1"
+     },
+     {
+      "level": 8,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Full Surge",
+      "text": "Once per long rest, **mark 3 Stress** to push your body to its limits. Gain a +2 bonus to all of your character traits until your next rest.",
+      "recall": 1,
+      "automation": {
+       "uses": {
+        "max": 1,
+        "per": "longRest"
+       },
+       "actions": [
+        {
+         "id": "use",
+         "label": "Full Surge",
+         "texts": {
+          "button": "Full Surge",
+          "chatButton": "Full Surge",
+          "roll": "Full Surge"
+         },
+         "steps": [
+          {
+           "op": "effect",
+           "effect": {
+            "name": "Full Surge",
+            "kind": "buff",
+            "until": "rest",
+            "text": "Full Surge",
+            "modifiers": [
+             {
+              "stat": "traits",
+              "value": 2
+             }
+            ]
+           }
+          }
+         ],
+         "cost": {
+          "stress": 3
+         }
+        }
+       ]
+      },
+      "catalog": {
+       "category": "domain-cards",
+       "id": "full-surge",
+       "values": {
+        "level": 8,
+        "domain": "Valor",
+        "type": "Ability",
+        "name": "Full Surge",
+        "text": "Once per long rest, **mark 3 Stress** to push your body to its limits. Gain a +2 bonus to all of your character traits until your next rest.",
+        "recall": 1,
+        "automation": {
+         "uses": {
+          "max": 1,
+          "per": "longRest"
+         },
+         "actions": [
+          {
+           "id": "use",
+           "label": "Full Surge",
+           "texts": {
+            "button": "Full Surge",
+            "chatButton": "Full Surge",
+            "roll": "Full Surge"
+           },
+           "steps": [
+            {
+             "op": "effect",
+             "effect": {
+              "name": "Full Surge",
+              "kind": "buff",
+              "until": "rest",
+              "text": "Full Surge",
+              "modifiers": [
+               {
+                "stat": "traits",
+                "value": 2
+               }
+              ]
+             }
+            }
+           ],
+           "cost": {
+            "stress": 3
+           }
+          }
+         ]
+        }
+       }
+      },
+      "instanceId": "card-2"
+     }
+    ],
+    "vault": [],
+    "description": {
+     "Name": "Aria",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
+    },
+    "otherDetails": "",
+    "notes": "",
+    "backgroundQuestions": [],
+    "connections": [],
+    "activeArmor": {
+     "name": "Gambeson Armor",
+     "image": "/item-icons/lorc/armor-vest.svg",
+     "score": 3,
+     "major": 5,
+     "severe": 11,
+     "tier": 1,
+     "feature": {
+      "name": "Flexible",
+      "text": "+1 to Evasion"
+     },
+     "automation": {
+      "modifiers": [
+       {
+        "stat": "evasion",
+        "value": 1
+       }
+      ]
+     },
+     "catalog": {
+      "category": "armor",
+      "id": "gambeson-armor",
+      "values": {
+       "name": "Gambeson Armor",
+       "image": "/item-icons/lorc/armor-vest.svg",
+       "score": 3,
+       "major": 5,
+       "severe": 11,
+       "tier": 1,
+       "feature": {
+        "name": "Flexible",
+        "text": "+1 to Evasion"
+       },
+       "automation": {
+        "modifiers": [
+         {
+          "stat": "evasion",
+          "value": 1
+         }
+        ]
+       }
+      }
+     },
+     "instanceId": "armor-4"
+    },
+    "vitalityBenefits": [
+     "stress",
+     "thresholds"
+    ],
+    "nextInstanceId": 7,
+    "automationState": {
+     "version": 1,
+     "sources": {
+      "card-1": {
+       "source": {
+        "kind": "card",
+        "name": "Homebrew Surge"
+       },
+       "legacy": true,
+       "counters": {
+        "source": {
+         "used": 1,
+         "per": "longRest"
+        }
+       }
+      }
+     }
+    },
+    "permanentHp": 0,
+    "scars": 0,
+    "spectralBlocked": false
+   },
+   "migrated": {
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
+    "name": "Aria",
+    "pronouns": "",
+    "className": "Wizard",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
+    "player": "",
+    "level": 3,
+    "evasion": 1,
+    "effects": [
+     {
+      "key": "Manual override",
+      "name": "Manual override",
+      "kind": "buff",
+      "stacking": "replaceKey",
+      "text": "Evasion: +1\nHP slots: +1\nArmor slots: +1",
+      "automation": {
+       "rules": [
+        {
+         "id": "modifiers-0",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "modify",
+           "stat": "armorScore",
+           "value": 1
+          }
+         ]
+        }
+       ]
+      },
+      "id": "manual-1",
+      "until": "manual",
+      "source": "manual:armor-slots",
+      "manualChanges": {
+       "evasion": 1,
+       "hp": 1
+      }
+     },
+     {
+      "key": "Vitality",
+      "name": "Vitality",
+      "kind": "buff",
+      "stacking": "stack",
+      "text": "Permanent benefits: +1 Stress slot, +2 to both damage thresholds.",
+      "automation": {
+       "rules": [
+        {
+         "id": "modifiers-0",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "modify",
+           "stat": "thresholds",
+           "value": 2
+          }
+         ]
+        }
+       ]
+      },
+      "id": "vitality-permanent",
+      "until": "permanent",
+      "source": "Vitality",
+      "permanentGrants": [
+       {
+        "stat": "stress",
+        "slots": 1,
+        "total": 0
+       }
+      ],
+      "vitality": true
+     },
+     {
+      "key": "Rally Die",
+      "name": "Rally Die",
+      "kind": "buff",
+      "stacking": "stack",
+      "text": "",
+      "automation": {
+       "rules": [
+        {
+         "id": "dm-uses",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "state",
+           "id": "dmUses",
+           "valueType": "number",
+           "initial": 1,
+           "max": 3
+          }
+         ]
+        },
+        {
+         "id": "option-part-0",
+         "label": "Rally Die",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "action",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "require",
+           "when": {
+            "expr": "state.dmUses > 0"
+           },
+           "unavailable": "This effect has no uses remaining."
+          },
+          {
+           "type": "rollModifier",
+           "value": 0,
+           "dice": {
+            "count": 1,
+            "sides": 6
+           }
+          },
+          {
+           "type": "setState",
+           "state": "dmUses",
+           "value": {
+            "expr": "state.dmUses - 1"
+           }
+          }
+         ],
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "part-0",
+          "selectionGroup": "dm-effect:dm-q2-rally"
+         }
+        }
+       ]
+      },
+      "while": {
+       "expr": "state.dmUses > 0"
+      },
+      "id": "dm-q2-rally",
+      "until": "scene",
+      "dmManaged": true
+     }
+    ],
+    "usage": {
+     "card:Homebrew Surge": {
+      "used": 1,
+      "per": "longRest"
+     }
+    },
+    "armorTrack": {
+     "slots": 0,
+     "total": 12,
+     "on": 0
+    },
+    "hp": {
+     "slots": 7,
+     "total": 12,
+     "on": 0
+    },
+    "stress": {
+     "slots": 7,
+     "total": 12,
+     "on": 1
+    },
+    "hope": {
+     "slots": 6,
+     "total": 6,
+     "on": 3
+    },
+    "proficiency": {
+     "slots": 6,
+     "total": 6,
+     "on": 1
+    },
+    "traits": [
+     {
+      "name": "Agility",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Strength",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Finesse",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Instinct",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Presence",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Knowledge",
+      "mod": 0,
+      "marked": false
+     }
+    ],
+    "experiences": [],
+    "features": [],
+    "heritage": [],
+    "activeWeapons": [
+     {
+      "name": "Broadsword",
+      "image": "/item-icons/lorc/broadsword.svg",
+      "slot": "Primary",
+      "damageType": "phys",
+      "trait": "Agility",
+      "range": "Melee",
+      "damage": "1d8",
+      "hands": 1,
+      "tier": 1,
+      "feature": {
+       "name": "Reliable",
+       "text": "+1 to attack rolls"
+      },
+      "automation": {
+       "rules": [
+        {
+         "id": "modifiers-0",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "attack",
+          "activation": "automatic",
+          "scope": "sourceWeapon"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": 1
+          }
+         ]
+        }
+       ]
+      },
+      "instanceId": "weapon-3"
+     }
+    ],
+    "carriedWeapons": [],
+    "carriedArmor": [
+     {
+      "name": "Leather Armor",
+      "image": "/item-icons/delapouite/leather-armor.svg",
+      "score": 3,
+      "major": 6,
+      "severe": 13,
+      "tier": 1,
+      "automation": {
+       "modifiers": [
+        {
+         "stat": "evasion",
+         "value": 1
+        }
+       ]
+      },
+      "catalog": {
+       "category": "armor",
+       "id": "leather-armor",
+       "values": {
+        "name": "Leather Armor",
+        "image": "/item-icons/delapouite/leather-armor.svg",
+        "score": 3,
+        "major": 6,
+        "severe": 13,
+        "tier": 1
+       }
+      },
+      "instanceId": "armor-5"
+     }
+    ],
+    "gold": 0,
+    "inventory": [
+     {
+      "name": "Stride Potion",
+      "type": "consumable",
+      "qty": 2,
+      "note": "You gain a +1 bonus to your next Agility Roll.",
+      "automation": {
+       "rules": [
+        {
+         "id": "action-use",
+         "label": "Drink",
+         "trigger": {
+          "type": "action",
+          "timing": "action",
+          "visibility": "sheet"
+         },
+         "steps": [
+          {
+           "type": "applyEffect",
+           "effect": {
+            "key": "Next Agility Roll +1",
+            "name": "Next Agility Roll +1",
+            "kind": "buff",
+            "duration": "manual",
+            "stacking": "replaceKey",
+            "text": "Next Agility Roll gets +1.",
+            "automation": {
+             "rules": [
+              {
+               "id": "prepared-0",
+               "label": "prepared",
+               "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "trait:Agility",
+                "activation": "optional",
+                "defaultOn": true
+               },
+               "texts": {
+                "optionNote": "ready - already used up"
+               },
+               "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "prepared-0"
+               },
+               "steps": [
+                {
+                 "type": "rollModifier",
+                 "value": 1
+                },
+                {
+                 "type": "removeEffect",
+                 "key": "Next Agility Roll +1"
+                }
+               ]
+              }
+             ]
+            }
+           }
+          },
+          {
+           "type": "consumeItem",
+           "amount": 1
+          }
+         ],
+         "texts": {
+          "button": "Drink",
+          "chatButton": "Drink",
+          "roll": "Drink",
+          "reportTitle": "{source} - Drink"
+         }
+        },
+        {
+         "id": "option-potion",
+         "label": "Drink",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "trait:Agility",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": 1
+          },
+          {
+           "type": "consumeItem",
+           "amount": 1
+          }
+         ],
+         "texts": {
+          "option": "+1 to your next Agility Roll",
+          "applied": "{source} - Drink"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "potion"
+         }
+        }
+       ]
+      },
+      "catalog": {
+       "category": "consumables",
+       "id": "stride-potion",
+       "values": {
+        "name": "Stride Potion",
+        "type": "consumable",
+        "qty": 2,
+        "note": "You gain a +1 bonus to your next Agility Roll.",
+        "automation": {
+         "rules": [
+          {
+           "id": "action-use",
+           "label": "Drink",
+           "trigger": {
+            "type": "action",
+            "timing": "action",
+            "visibility": "sheet"
+           },
+           "steps": [
+            {
+             "type": "applyEffect",
+             "effect": {
+              "key": "Next Agility Roll +1",
+              "name": "Next Agility Roll +1",
+              "kind": "buff",
+              "duration": "manual",
+              "stacking": "replaceKey",
+              "text": "Next Agility Roll gets +1.",
+              "automation": {
+               "rules": [
+                {
+                 "id": "prepared-0",
+                 "label": "prepared",
+                 "trigger": {
+                  "type": "roll",
+                  "phase": "before",
+                  "on": "trait:Agility",
+                  "activation": "optional",
+                  "defaultOn": true
+                 },
+                 "texts": {
+                  "optionNote": "ready - already used up"
+                 },
+                 "presentation": {
+                  "mergeRollModifier": true,
+                  "optionId": "prepared-0"
+                 },
+                 "steps": [
+                  {
+                   "type": "rollModifier",
+                   "value": 1
+                  },
+                  {
+                   "type": "removeEffect",
+                   "key": "Next Agility Roll +1"
+                  }
+                 ]
+                }
+               ]
+              }
+             }
+            },
+            {
+             "type": "consumeItem",
+             "amount": 1
+            }
+           ],
+           "texts": {
+            "button": "Drink",
+            "chatButton": "Drink",
+            "roll": "Drink",
+            "reportTitle": "{source} - Drink"
+           }
+          },
+          {
+           "id": "option-potion",
+           "label": "Drink",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "trait:Agility",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": 1
+            },
+            {
+             "type": "consumeItem",
+             "amount": 1
+            }
+           ],
+           "texts": {
+            "option": "+1 to your next Agility Roll",
+            "applied": "{source} - Drink"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "potion"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "instanceId": "item-6"
+     }
+    ],
+    "loadout": [
+     {
+      "level": 8,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Homebrew Surge",
+      "text": "Once per long rest, **mark 3 Stress** to push your body to its limits. Gain a +2 bonus to all of your character traits until your next rest.",
+      "recall": 1,
+      "automation": {
+       "rules": [
+        {
+         "id": "limits",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "counter",
+           "id": "source",
+           "max": 1,
+           "per": "longRest"
+          }
+         ]
+        },
+        {
+         "id": "action-use",
+         "label": "Full Surge",
+         "trigger": {
+          "type": "action",
+          "timing": "action",
+          "visibility": "sheet"
+         },
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 3
+          },
+          {
+           "type": "use",
+           "counter": "source"
+          },
+          {
+           "type": "applyEffect",
+           "effect": {
+            "key": "Full Surge",
+            "name": "Full Surge",
+            "kind": "buff",
+            "duration": "rest",
+            "stacking": "replaceKey",
+            "text": "Full Surge",
+            "automation": {
+             "rules": [
+              {
+               "id": "modifiers-0",
+               "trigger": {
+                "type": "passive"
+               },
+               "steps": [
+                {
+                 "type": "modify",
+                 "stat": "traits",
+                 "value": 2
+                }
+               ]
+              }
+             ]
+            }
+           }
+          }
+         ],
+         "texts": {
+          "button": "Full Surge",
+          "chatButton": "Full Surge",
+          "roll": "Full Surge"
+         }
+        }
+       ]
+      },
+      "instanceId": "card-1"
+     },
+     {
+      "level": 8,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Full Surge",
+      "text": "Once per long rest, **mark 3 Stress** to push your body to its limits. Gain a +2 bonus to all of your character traits until your next rest.",
+      "recall": 1,
+      "automation": {
+       "rules": [
+        {
+         "id": "limits",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "counter",
+           "id": "source",
+           "max": 1,
+           "per": "longRest"
+          }
+         ]
+        },
+        {
+         "id": "action-use",
+         "label": "Full Surge",
+         "trigger": {
+          "type": "action",
+          "timing": "action",
+          "visibility": "sheet"
+         },
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 3
+          },
+          {
+           "type": "use",
+           "counter": "source"
+          },
+          {
+           "type": "applyEffect",
+           "effect": {
+            "key": "Full Surge",
+            "name": "Full Surge",
+            "kind": "buff",
+            "duration": "rest",
+            "stacking": "replaceKey",
+            "text": "Full Surge",
+            "automation": {
+             "rules": [
+              {
+               "id": "modifiers-0",
+               "trigger": {
+                "type": "passive"
+               },
+               "steps": [
+                {
+                 "type": "modify",
+                 "stat": "traits",
+                 "value": 2
+                }
+               ]
+              }
+             ]
+            }
+           }
+          }
+         ],
+         "texts": {
+          "button": "Full Surge",
+          "chatButton": "Full Surge",
+          "roll": "Full Surge"
+         }
+        }
+       ]
+      },
+      "catalog": {
+       "category": "domain-cards",
+       "id": "full-surge",
+       "values": {
+        "level": 8,
+        "domain": "Valor",
+        "type": "Ability",
+        "name": "Full Surge",
+        "text": "Once per long rest, **mark 3 Stress** to push your body to its limits. Gain a +2 bonus to all of your character traits until your next rest.",
+        "recall": 1,
+        "automation": {
+         "rules": [
+          {
+           "id": "limits",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "counter",
+             "id": "source",
+             "max": 1,
+             "per": "longRest"
+            }
+           ]
+          },
+          {
+           "id": "action-use",
+           "label": "Full Surge",
+           "trigger": {
+            "type": "action",
+            "timing": "action",
+            "visibility": "sheet"
+           },
+           "steps": [
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 3
+            },
+            {
+             "type": "use",
+             "counter": "source"
+            },
+            {
+             "type": "applyEffect",
+             "effect": {
+              "key": "Full Surge",
+              "name": "Full Surge",
+              "kind": "buff",
+              "duration": "rest",
+              "stacking": "replaceKey",
+              "text": "Full Surge",
+              "automation": {
+               "rules": [
+                {
+                 "id": "modifiers-0",
+                 "trigger": {
+                  "type": "passive"
+                 },
+                 "steps": [
+                  {
+                   "type": "modify",
+                   "stat": "traits",
+                   "value": 2
+                  }
+                 ]
+                }
+               ]
+              }
+             }
+            }
+           ],
+           "texts": {
+            "button": "Full Surge",
+            "chatButton": "Full Surge",
+            "roll": "Full Surge"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "instanceId": "card-2"
+     }
+    ],
+    "vault": [],
+    "description": {
+     "Name": "Aria",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
+    },
+    "otherDetails": "",
+    "notes": "",
+    "backgroundQuestions": [],
+    "connections": [],
+    "activeArmor": {
+     "name": "Gambeson Armor",
+     "image": "/item-icons/lorc/armor-vest.svg",
+     "score": 3,
+     "major": 5,
+     "severe": 11,
+     "tier": 1,
+     "feature": {
+      "name": "Flexible",
+      "text": "+1 to Evasion"
+     },
+     "automation": {
+      "rules": [
+       {
+        "id": "modifiers-0",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "modify",
+          "stat": "evasion",
+          "value": 1
+         }
+        ]
+       }
+      ]
+     },
+     "catalog": {
+      "category": "armor",
+      "id": "gambeson-armor",
+      "values": {
+       "name": "Gambeson Armor",
+       "image": "/item-icons/lorc/armor-vest.svg",
+       "score": 3,
+       "major": 5,
+       "severe": 11,
+       "tier": 1,
+       "feature": {
+        "name": "Flexible",
+        "text": "+1 to Evasion"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "evasion",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     "instanceId": "armor-4"
+    },
+    "vitalityBenefits": [
+     "stress",
+     "thresholds"
+    ],
+    "nextInstanceId": 7,
+    "automationState": {
+     "version": 1,
+     "sources": {
+      "card-1": {
+       "source": {
+        "kind": "card",
+        "name": "Homebrew Surge"
+       },
+       "legacy": true,
+       "counters": {
+        "source": {
+         "used": 1,
+         "per": "longRest"
+        }
+       }
+      }
+     }
+    },
+    "permanentHp": 0,
+    "scars": 0,
+    "spectralBlocked": false
+   },
+   "browser": {
+    "evasion": 2,
+    "armorScore": 4,
+    "majorThreshold": 10,
+    "severeThreshold": 16,
+    "proficiency": 1,
+    "loadoutMax": 5,
+    "hpSlots": 7,
+    "hpTotal": 12,
+    "stressSlots": 7,
+    "stressTotal": 12,
+    "hopeSlots": 6,
+    "armorSlots": 4,
+    "trait.Agility": 0,
+    "trait.Strength": 0,
+    "trait.Finesse": 0,
+    "trait.Instinct": 0,
+    "trait.Presence": 0,
+    "trait.Knowledge": 0
+   }
+  },
+  {
+   "name": "Bram",
+   "stored": {
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
+    "name": "Bram",
+    "pronouns": "",
+    "className": "Guardian",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
+    "player": "",
+    "level": 3,
+    "evasion": 0,
+    "effects": [
+     {
+      "id": "given-1",
+      "name": "Full Surge",
+      "kind": "buff",
+      "until": "rest",
+      "source": "Homebrew Surge",
+      "sourceActorId": "aria",
+      "sourceKey": "card:Homebrew Surge",
+      "modifiers": [
+       {
+        "stat": "traits",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "id": "oddity-1",
+      "name": "Odd Glow",
+      "kind": "buff",
+      "until": "scene",
+      "source": "Homebrew Oddity",
+      "modifiers": [
+       {
+        "stat": "evasion",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "id": "lost-1",
+      "name": "Ward of the Lost",
+      "kind": "buff",
+      "until": "session",
+      "source": "Ward",
+      "sourceActorId": "gone",
+      "sourceKey": "card:Ward",
+      "modifiers": [
+       {
+        "stat": "majorThreshold",
+        "value": 1
+       }
+      ]
+     }
+    ],
+    "usage": {},
+    "armorTrack": {
+     "slots": 0,
+     "total": 12,
+     "on": 0
+    },
+    "hp": {
+     "slots": 6,
+     "total": 12,
+     "on": 0
+    },
+    "stress": {
+     "slots": 6,
+     "total": 12,
+     "on": 1
+    },
+    "hope": {
+     "slots": 6,
+     "total": 6,
+     "on": 3
+    },
+    "proficiency": {
+     "slots": 6,
+     "total": 6,
+     "on": 1
+    },
+    "traits": [
+     {
+      "name": "Agility",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Strength",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Finesse",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Instinct",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Presence",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Knowledge",
+      "mod": 0,
+      "marked": false
+     }
+    ],
+    "experiences": [],
+    "features": [],
+    "heritage": [],
+    "activeWeapons": [
+     {
+      "name": "Greatsword of Embers",
+      "image": "/item-icons/delapouite/two-handed-sword.svg",
+      "slot": "Primary",
+      "damageType": "phys",
+      "trait": "Strength",
+      "range": "Melee",
+      "damage": "1d10+3",
+      "hands": 2,
+      "tier": 1,
+      "feature": {
+       "name": "Massive",
+       "text": "−1 to Evasion; on a successful attack, roll an additional damage die and discard the lowest result."
+      },
+      "automation": {
+       "modifiers": [
+        {
+         "stat": "evasion",
+         "value": -1
+        }
+       ],
+       "damage": {
+        "extraDice": 1,
+        "dropLowest": 1
+       }
+      },
+      "catalog": {
+       "category": "weapons",
+       "id": "dm-copy-blade",
+       "values": {
+        "name": "Greatsword of Embers",
+        "image": "/item-icons/delapouite/two-handed-sword.svg",
+        "slot": "Primary",
+        "damageType": "phys",
+        "trait": "Strength",
+        "range": "Melee",
+        "damage": "1d10+3",
+        "hands": 2,
+        "tier": 1,
+        "feature": {
+         "name": "Massive",
+         "text": "−1 to Evasion; on a successful attack, roll an additional damage die and discard the lowest result."
+        },
+        "automation": {
+         "modifiers": [
+          {
+           "stat": "evasion",
+           "value": -1
+          }
+         ],
+         "damage": {
+          "extraDice": 1,
+          "dropLowest": 1
+         }
+        }
+       }
+      },
+      "instanceId": "weapon-2"
+     }
+    ],
+    "carriedWeapons": [],
+    "carriedArmor": [],
+    "gold": 0,
+    "inventory": [],
+    "loadout": [
+     {
+      "level": 5,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Homebrew Oddity",
+      "text": "While you’re wearing armor, gain a +1 bonus to your Armor Score.\n\nDuring a rest, when you choose to repair your armor as a downtime move, your allies also clear an Armor Slot.",
+      "recall": 1,
+      "automation": {
+       "conditionalModifiers": [
+        {
+         "stat": "armorScore",
+         "value": 1,
+         "requiresArmor": true
+        }
+       ],
+       "rest": {
+        "modifiers": [
+         {
+          "move": "repair",
+          "repairAllies": 1
+         },
+         {
+          "move": "repair-all",
+          "repairAllies": 1
+         }
+        ]
+       }
+      },
+      "instanceId": "card-1"
+     }
+    ],
+    "vault": [],
+    "description": {
+     "Name": "Bram",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
+    },
+    "otherDetails": "",
+    "notes": "",
+    "backgroundQuestions": [],
+    "connections": [],
+    "nextInstanceId": 3,
+    "permanentHp": 0,
+    "scars": 0,
+    "spectralBlocked": false
+   },
+   "migrated": {
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
+    "name": "Bram",
+    "pronouns": "",
+    "className": "Guardian",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
+    "player": "",
+    "level": 3,
+    "evasion": 0,
+    "effects": [
+     {
+      "key": "Full Surge",
+      "name": "Full Surge",
+      "kind": "buff",
+      "stacking": "replaceKey",
+      "automation": {
+       "rules": [
+        {
+         "id": "modifiers-0",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "modify",
+           "stat": "traits",
+           "value": 2
+          }
+         ]
+        }
+       ]
+      },
+      "id": "given-1",
+      "until": "rest",
+      "source": "Homebrew Surge",
+      "sourceActorId": "aria",
+      "sourceKey": "card-1"
+     },
+     {
+      "id": "oddity-1",
+      "name": "Odd Glow",
+      "kind": "buff",
+      "until": "scene",
+      "source": "Homebrew Oddity",
+      "modifiers": [
+       {
+        "stat": "evasion",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "id": "lost-1",
+      "name": "Ward of the Lost",
+      "kind": "buff",
+      "until": "session",
+      "source": "Ward",
+      "sourceActorId": "gone",
+      "sourceKey": "card:Ward",
+      "modifiers": [
+       {
+        "stat": "majorThreshold",
+        "value": 1
+       }
+      ]
+     }
+    ],
+    "usage": {},
+    "armorTrack": {
+     "slots": 0,
+     "total": 12,
+     "on": 0
+    },
+    "hp": {
+     "slots": 6,
+     "total": 12,
+     "on": 0
+    },
+    "stress": {
+     "slots": 6,
+     "total": 12,
+     "on": 1
+    },
+    "hope": {
+     "slots": 6,
+     "total": 6,
+     "on": 3
+    },
+    "proficiency": {
+     "slots": 6,
+     "total": 6,
+     "on": 1
+    },
+    "traits": [
+     {
+      "name": "Agility",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Strength",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Finesse",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Instinct",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Presence",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Knowledge",
+      "mod": 0,
+      "marked": false
+     }
+    ],
+    "experiences": [],
+    "features": [],
+    "heritage": [],
+    "activeWeapons": [
+     {
+      "name": "Greatsword of Embers",
+      "image": "/item-icons/delapouite/two-handed-sword.svg",
+      "slot": "Primary",
+      "damageType": "phys",
+      "trait": "Strength",
+      "range": "Melee",
+      "damage": "1d10+3",
+      "hands": 2,
+      "tier": 1,
+      "feature": {
+       "name": "Massive",
+       "text": "−1 to Evasion; on a successful attack, roll an additional damage die and discard the lowest result."
+      },
+      "automation": {
+       "rules": [
+        {
+         "id": "damage-rules",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "damageRules",
+           "extraDice": 1,
+           "dropLowest": 1
+          }
+         ]
+        },
+        {
+         "id": "modifiers-0",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "modify",
+           "stat": "evasion",
+           "value": -1
+          }
+         ]
+        }
+       ]
+      },
+      "catalog": {
+       "category": "weapons",
+       "id": "dm-copy-blade",
+       "values": {
+        "name": "Greatsword of Embers",
+        "image": "/item-icons/delapouite/two-handed-sword.svg",
+        "slot": "Primary",
+        "damageType": "phys",
+        "trait": "Strength",
+        "range": "Melee",
+        "damage": "1d10+3",
+        "hands": 2,
+        "tier": 1,
+        "feature": {
+         "name": "Massive",
+         "text": "−1 to Evasion; on a successful attack, roll an additional damage die and discard the lowest result."
+        },
+        "automation": {
+         "rules": [
+          {
+           "id": "damage-rules",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "damageRules",
+             "extraDice": 1,
+             "dropLowest": 1
+            }
+           ]
+          },
+          {
+           "id": "modifiers-0",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "modify",
+             "stat": "evasion",
+             "value": -1
+            }
+           ]
+          }
+         ]
+        }
+       }
+      },
+      "instanceId": "weapon-2"
+     }
+    ],
+    "carriedWeapons": [],
+    "carriedArmor": [],
+    "gold": 0,
+    "inventory": [],
+    "loadout": [
+     {
+      "level": 5,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Homebrew Oddity",
+      "text": "While you’re wearing armor, gain a +1 bonus to your Armor Score.\n\nDuring a rest, when you choose to repair your armor as a downtime move, your allies also clear an Armor Slot.",
+      "recall": 1,
+      "automation": {
+       "conditionalModifiers": [
+        {
+         "stat": "armorScore",
+         "value": 1,
+         "requiresArmor": true
+        }
+       ],
+       "rest": {
+        "modifiers": [
+         {
+          "move": "repair",
+          "repairAllies": 1
+         },
+         {
+          "move": "repair-all",
+          "repairAllies": 1
+         }
+        ]
+       }
+      },
+      "instanceId": "card-1"
+     }
+    ],
+    "vault": [],
+    "description": {
+     "Name": "Bram",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
+    },
+    "otherDetails": "",
+    "notes": "",
+    "backgroundQuestions": [],
+    "connections": [],
+    "nextInstanceId": 3,
+    "permanentHp": 0,
+    "scars": 0,
+    "spectralBlocked": false
+   },
+   "browser": {
+    "evasion": 0,
+    "armorScore": 0,
+    "majorThreshold": 4,
+    "severeThreshold": 6,
+    "proficiency": 1,
+    "loadoutMax": 5,
+    "hpSlots": 6,
+    "hpTotal": 12,
+    "stressSlots": 6,
+    "stressTotal": 12,
+    "hopeSlots": 6,
+    "armorSlots": 0,
+    "trait.Agility": 2,
+    "trait.Strength": 2,
+    "trait.Finesse": 2,
+    "trait.Instinct": 2,
+    "trait.Presence": 2,
+    "trait.Knowledge": 2
+   }
+  },
+  {
+   "name": "Cora",
+   "stored": {
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
+    "name": "Cora",
+    "pronouns": "",
+    "className": "Warrior",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
+    "player": "",
+    "level": 3,
+    "evasion": 0,
+    "effects": [
+     {
+      "id": "e-rally",
+      "name": "Rallied",
+      "kind": "buff",
+      "until": "scene",
+      "source": "Rally",
+      "counter": {
+       "value": 2,
+       "max": 3
+      },
+      "modifiers": [
+       {
+        "stat": "evasion",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "id": "online-condition:tok-1:hidden",
+      "name": "Hidden",
+      "kind": "buff",
+      "text": "Hidden.",
+      "onlineCondition": {
+       "tokenId": "tok-1",
+       "id": "hidden",
+       "iconId": "cond_hidden"
+      }
+     }
+    ],
+    "usage": {},
+    "armorTrack": {
+     "slots": 0,
+     "total": 12,
+     "on": 0
+    },
+    "hp": {
+     "slots": 6,
+     "total": 12,
+     "on": 0
+    },
+    "stress": {
+     "slots": 6,
+     "total": 12,
+     "on": 1
+    },
+    "hope": {
+     "slots": 6,
+     "total": 6,
+     "on": 3
+    },
+    "proficiency": {
+     "slots": 6,
+     "total": 6,
+     "on": 1
+    },
+    "traits": [
+     {
+      "name": "Agility",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Strength",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Finesse",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Instinct",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Presence",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Knowledge",
+      "mod": 0,
+      "marked": false
+     }
+    ],
+    "experiences": [],
+    "features": [
+     {
+      "source": "Warrior class feature",
+      "name": "No Mercy",
+      "catalog": {
+       "category": "classes",
+       "id": "warrior",
+       "featureId": "666bb5b4-0395-3cd0-bbb0-361abd74f430",
+       "values": {},
+       "_storedFields": [
+        "text",
+        "automation"
+       ]
+      },
+      "instanceId": "feat-1"
+     }
+    ],
+    "heritage": [],
+    "activeWeapons": [],
+    "carriedWeapons": [],
+    "carriedArmor": [],
+    "gold": 0,
+    "inventory": [],
+    "loadout": [],
+    "vault": [],
+    "description": {
+     "Name": "Cora",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
+    },
+    "otherDetails": "",
+    "notes": "",
+    "backgroundQuestions": [],
+    "connections": [],
+    "nextInstanceId": 2,
+    "automationState": {
+     "version": 1,
+     "sources": {
+      "effect:e-rally": {
+       "source": {
+        "kind": "effect",
+        "name": "Rallied"
+       },
+       "legacy": true,
+       "state": {
+        "counter": 2
+       }
+      }
+     }
+    },
+    "permanentHp": 0,
+    "scars": 0,
+    "spectralBlocked": false
+   },
+   "migrated": {
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
+    "name": "Cora",
+    "pronouns": "",
+    "className": "Warrior",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
+    "player": "",
+    "level": 3,
+    "evasion": 0,
+    "effects": [
+     {
+      "key": "Rallied",
+      "name": "Rallied",
+      "kind": "buff",
+      "stacking": "replaceKey",
+      "automation": {
+       "rules": [
+        {
+         "id": "effect-counter",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "state",
+           "id": "counter",
+           "valueType": "number",
+           "initial": 2,
+           "max": 3
+          }
+         ]
+        },
+        {
+         "id": "modifiers-0",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "modify",
+           "stat": "evasion",
+           "value": 1
+          }
+         ]
+        }
+       ]
+      },
+      "id": "e-rally",
+      "until": "scene",
+      "source": "Rally"
+     },
+     {
+      "key": "Hidden",
+      "name": "Hidden",
+      "kind": "buff",
+      "stacking": "replaceKey",
+      "text": "Hidden.",
+      "id": "online-condition:tok-1:hidden",
+      "until": "manual",
+      "onlineCondition": {
+       "id": "hidden",
+       "iconId": "cond_hidden",
+       "tokenId": "tok-1"
+      }
+     }
+    ],
+    "usage": {},
+    "armorTrack": {
+     "slots": 0,
+     "total": 12,
+     "on": 0
+    },
+    "hp": {
+     "slots": 6,
+     "total": 12,
+     "on": 0
+    },
+    "stress": {
+     "slots": 6,
+     "total": 12,
+     "on": 1
+    },
+    "hope": {
+     "slots": 6,
+     "total": 6,
+     "on": 3
+    },
+    "proficiency": {
+     "slots": 6,
+     "total": 6,
+     "on": 1
+    },
+    "traits": [
+     {
+      "name": "Agility",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Strength",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Finesse",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Instinct",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Presence",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Knowledge",
+      "mod": 0,
+      "marked": false
+     }
+    ],
+    "experiences": [],
+    "features": [
+     {
+      "source": "Warrior class feature",
+      "name": "No Mercy",
+      "catalog": {
+       "category": "classes",
+       "id": "warrior",
+       "featureId": "666bb5b4-0395-3cd0-bbb0-361abd74f430",
+       "values": {},
+       "_storedFields": [
+        "text",
+        "automation"
+       ]
+      },
+      "instanceId": "feat-1"
+     }
+    ],
+    "heritage": [],
+    "activeWeapons": [],
+    "carriedWeapons": [],
+    "carriedArmor": [],
+    "gold": 0,
+    "inventory": [],
+    "loadout": [],
+    "vault": [],
+    "description": {
+     "Name": "Cora",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
+    },
+    "otherDetails": "",
+    "notes": "",
+    "backgroundQuestions": [],
+    "connections": [],
+    "nextInstanceId": 2,
+    "automationState": {
+     "version": 1,
+     "sources": {
+      "effect:e-rally": {
+       "source": {
+        "kind": "effect",
+        "name": "Rallied"
+       },
+       "legacy": true,
+       "state": {
+        "counter": 2
+       }
+      }
+     }
+    },
+    "permanentHp": 0,
+    "scars": 0,
+    "spectralBlocked": false
+   },
+   "browser": {
+    "evasion": 1,
+    "armorScore": 0,
+    "majorThreshold": 3,
+    "severeThreshold": 6,
+    "proficiency": 1,
+    "loadoutMax": 5,
+    "hpSlots": 6,
+    "hpTotal": 12,
+    "stressSlots": 6,
+    "stressTotal": 12,
+    "hopeSlots": 6,
+    "armorSlots": 0,
+    "trait.Agility": 0,
+    "trait.Strength": 0,
+    "trait.Finesse": 0,
+    "trait.Instinct": 0,
+    "trait.Presence": 0,
+    "trait.Knowledge": 0
+   }
+  }
+ ]
+}

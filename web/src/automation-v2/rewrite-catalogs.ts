@@ -199,7 +199,6 @@ function serialize(value: unknown, indent: string, eol: string): string {
 export function rewriteCatalogText(file: string, text: string, previous: ArchiveFile = {}): FileRewrite {
   const raw = JSON.parse(text) as Record<string, unknown>;
   if (raw.version !== 1) return { text, archive: previous, rewritten: [], held: [] };
-  const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const entries = Array.isArray(raw.entries) ? raw.entries : [];
   const ids = new Set<string>();
   const archive: ArchiveFile = {};
@@ -240,16 +239,26 @@ export function rewriteCatalogText(file: string, text: string, previous: Archive
     }
   });
   if (!replacements.length) return { text, archive, rewritten, held };
+  return { text: replaceAutomationTexts(text, replacements), archive, rewritten, held };
+}
+
+/**
+ * Replaces the text of the named explicit automation values (`/entries/<i>[/features|spells/<j>...]/automation`) of a catalog
+ * file and leaves every other byte as it is (also used by the one-time data migration, data-migration.ts). Pure.
+ */
+export function replaceAutomationTexts(text: string, replacements: ReadonlyArray<{ pointer: string; automation: unknown }>): string {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const spans = automationSpans(text);
+  for (const { pointer } of replacements) if (!spans.has(pointer)) throw new Error(`No automation value at ${pointer}`);
   let result = text;
   // Splice from the end so earlier spans stay valid.
-  for (const { pointer, automation } of replacements.sort((a, b) => spans.get(b.pointer)![0] - spans.get(a.pointer)![0])) {
+  for (const { pointer, automation } of [...replacements].sort((a, b) => spans.get(b.pointer)![0] - spans.get(a.pointer)![0])) {
     const [start, end] = spans.get(pointer)!;
     const lineStart = result.lastIndexOf('\n', start - 1) + 1;
     const indent = /^[ \t]*/.exec(result.slice(lineStart, start))![0];
     result = result.slice(0, start) + serialize(automation, indent, eol) + result.slice(end);
   }
-  return { text: result, archive, rewritten, held };
+  return result;
 }
 
 export function catalogFiles(): string[] {

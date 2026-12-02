@@ -1083,12 +1083,37 @@ function manualOverride(c: CharacterSheet): ActiveEffect {
   return existing ?? addEffect(c, { name: 'Manual override', kind: 'buff', until: 'manual', modifiers: [] }, MANUAL_OVERRIDE_SOURCE);
 }
 
+type ManualRules = { rules: Array<{ id: string; trigger: { type: string }; steps: Array<{ type: string; stat?: unknown; value?: unknown }> }> };
+
+/** The automation of a Manual override converted to a v2 instance (task Q3, `convertV1EffectInstance`), else undefined. */
+function manualV2(effect: ActiveEffect): ManualRules | undefined {
+  const automation = (effect as { automation?: unknown }).automation;
+  return automation && typeof automation === 'object' && Object.hasOwn(automation, 'rules') ? automation as ManualRules : undefined;
+}
+
+/** The Manual override's Armor adjustment: its v1 `armorScore` modifier, or the passive `modify` of a converted v2 instance. */
+function manualArmor(effect: ActiveEffect): number {
+  const v2 = manualV2(effect);
+  if (v2) return v2.rules.flatMap(rule => rule.trigger.type === 'passive' ? rule.steps : [])
+    .filter(step => step.type === 'modify' && step.stat === 'armorScore').reduce((sum, step) => sum + Number(step.value), 0);
+  return Number(effect.modifiers?.find(modifier => modifier.stat === 'armorScore')?.value ?? 0);
+}
+
+/** Sets the Manual override's Armor adjustment in the instance's own form, so a converted v2 instance never gains v1 keys. */
+function setManualArmor(effect: ActiveEffect, value: number): void {
+  if (manualV2(effect)) {
+    // A new automation object, so nothing cached for the previous one is reused.
+    (effect as { automation?: unknown }).automation = { rules: value ? [{ id: 'modifiers-0', trigger: { type: 'passive' },
+      steps: [{ type: 'modify', stat: 'armorScore', value }] }] : [] };
+  } else effect.modifiers = value ? [{ stat: 'armorScore', value }] : [];
+}
+
 function updateManualOverride(c: CharacterSheet, effect: ActiveEffect): void {
   const changes = Object.entries(effect.manualChanges ?? {}).filter(([, value]) => value);
-  effect.modifiers = (effect.modifiers ?? []).filter(modifier => modifier.value !== 0);
-  const armor = effect.modifiers.find(modifier => modifier.stat === 'armorScore');
+  if (!manualV2(effect)) effect.modifiers = (effect.modifiers ?? []).filter(modifier => modifier.value !== 0);
+  const armor = manualArmor(effect);
   const rows = [...changes.map(([key, value]) => `${key.startsWith('trait.') ? `${key.slice(6)} base trait` : key === 'hp' ? 'HP slots' : key === 'stress' ? 'Stress slots' : key === 'evasion' ? 'Evasion' : 'Proficiency'}: ${signed(value!)}`),
-    ...(armor ? [`Armor slots: ${signed(Number(armor.value))}`] : [])];
+    ...(armor ? [`Armor slots: ${signed(armor)}`] : [])];
   effect.name = 'Manual override';
   effect.kind = 'buff';
   effect.until = 'manual';
@@ -1140,9 +1165,8 @@ export function setTrackSlots(c: CharacterSheet, kind: 'hp' | 'stress' | 'armor'
   slots = Math.max(floor, Math.min(track.total, slots));
   if (kind === 'armor') {
     const effect = manualOverride(c);
-    effect.modifiers = [];
-    const adjustment = slots - derivedStats(c).armorSlots;
-    if (adjustment) effect.modifiers.push({ stat: 'armorScore', value: adjustment });
+    setManualArmor(effect, 0);
+    setManualArmor(effect, slots - derivedStats(c).armorSlots);
     updateManualOverride(c, effect);
     syncDerived(c);
   } else setManualStat(c, kind, slots);
