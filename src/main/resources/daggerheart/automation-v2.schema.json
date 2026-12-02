@@ -303,7 +303,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollOutcome", "dualityDice", "editDice", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollOutcome", "dualityDice", "editDice", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -328,6 +328,8 @@
         { "if": { "properties": { "type": { "const": "weaponProfile" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/weaponProfileStep" } },
         { "if": { "properties": { "type": { "const": "weaponRestriction" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/weaponRestrictionStep" } },
         { "if": { "properties": { "type": { "const": "reloading" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/reloadingStep" } },
+        { "if": { "properties": { "type": { "const": "tokenLight" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/tokenLightStep" } },
+        { "if": { "properties": { "type": { "const": "tokenMovement" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/tokenMovementStep" } },
         { "if": { "properties": { "type": { "const": "attach" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/attachStep" } },
         { "if": { "properties": { "type": { "const": "restConfig" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/restConfigStep" } },
         { "if": { "properties": { "type": { "const": "deathMove" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/deathMoveStep" } },
@@ -539,6 +541,23 @@
     "reloadingStep": {
       "type": "object", "required": ["type", "dice", "fail"], "additionalProperties": false,
       "properties": { "type": { "const": "reloading" }, "dice": { "$ref": "#/$defs/dice" }, "fail": { "type": "integer", "minimum": 1, "maximum": 1000 } }
+    },
+    "tokenLightStep": {
+      "type": "object", "required": ["type", "preset"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "tokenLight" }, "preset": { "enum": ["torch"] },
+        "rangeTiles": { "type": "number", "minimum": 0.5, "maximum": 1000 },
+        "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "brightness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "flicker": { "type": "number", "minimum": 0, "maximum": 1 },
+        "flickerSpeed": { "type": "number", "minimum": 0.05, "maximum": 20 },
+        "castsShadows": { "type": "boolean" },
+        "revealMode": { "enum": ["WHILE_LIT", "PERSISTENT", "NONE"] }
+      }
+    },
+    "tokenMovementStep": {
+      "type": "object", "required": ["type", "blocked"], "additionalProperties": false,
+      "properties": { "type": { "const": "tokenMovement" }, "blocked": { "type": "boolean" } }
     },
     "attachStep": {
       "type": "object", "required": ["type", "to"], "additionalProperties": false,

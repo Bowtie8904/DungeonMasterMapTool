@@ -46,6 +46,66 @@ class MoveValidatorTest {
                 .path("tokens").get(0).path("phaseMovement").asBoolean());
     }
 
+    /** The stored form of an applied v2 effect: its definition without the duration, plus the instance fields. */
+    private static com.fasterxml.jackson.databind.node.ObjectNode instance(com.fasterxml.jackson.databind.JsonNode effect) {
+        var stored = effect.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) stored).remove("duration");
+        ((com.fasterxml.jackson.databind.node.ObjectNode) stored).put("id", "e1").put("until", "longRest").put("source", "Test");
+        return (com.fasterxml.jackson.databind.node.ObjectNode) stored;
+    }
+
+    private static String blockReason(com.fasterxml.jackson.databind.JsonNode effect) {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var sheet = mapper.createObjectNode();
+        sheet.putArray("effects").add(effect);
+        return MoveValidator.movementBlockReason(sheet);
+    }
+
+    @Test
+    void v1AndConvertedV2EffectsBlockMovementTheSame() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        com.fasterxml.jackson.databind.JsonNode fixture;
+        try (var in = MoveValidatorTest.class.getResourceAsStream("/daggerheart/automation-v2/g3f-token-parity.json")) {
+            fixture = mapper.readTree(in);
+        }
+        String reason = "This character cannot move while a movement-blocking effect is active.";
+        var blocking = fixture.path("effects").get(0);
+        assertEquals(reason, blockReason(blocking.path("v1")));
+        assertEquals(reason, blockReason(instance(blocking.path("v2"))));
+        var plain = fixture.path("effects").get(1);
+        assertNull(blockReason(plain.path("v1")));
+        assertNull(blockReason(instance(plain.path("v2"))));
+
+        // One blocking effect among others, and a v2 effect that blocks only through its own marker step.
+        var sheet = mapper.createObjectNode();
+        var effects = sheet.putArray("effects");
+        effects.add(instance(plain.path("v2")));
+        effects.add(mapper.createObjectNode().put("name", "Other"));
+        assertNull(MoveValidator.movementBlockReason(sheet));
+        effects.add(instance(blocking.path("v2")));
+        assertEquals(reason, MoveValidator.movementBlockReason(sheet));
+    }
+
+    @Test
+    void anInvalidOrUnmarkedV2EffectDoesNotBlock() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var unmarked = instance(mapper.readTree("""
+                {"key":"Glow","name":"Glow","kind":"buff","automation":{"rules":[{"id":"mod","trigger":{"type":"passive"},
+                 "steps":[{"type":"modify","stat":"evasion","value":1}]}]}}
+                """));
+        assertNull(blockReason(unmarked));
+        var conditional = instance(mapper.readTree("""
+                {"key":"Stone","name":"Stone","kind":"debuff","automation":{"rules":[{"id":"blocks-movement",
+                 "trigger":{"type":"passive"},"condition":{"expr":"true"},"steps":[{"type":"tokenMovement","blocked":true}]}]}}
+                """));
+        assertNull(blockReason(conditional), "a marker the validator rejects is ignored, not honoured");
+        var released = instance(mapper.readTree("""
+                {"key":"Stone","name":"Stone","kind":"debuff","automation":{"rules":[{"id":"blocks-movement",
+                 "trigger":{"type":"passive"},"steps":[{"type":"tokenMovement","blocked":false}]}]}}
+                """));
+        assertNull(blockReason(released));
+    }
+
     private static Campaign campaign() {
         Campaign c = new Campaign();
         c.setName("c");

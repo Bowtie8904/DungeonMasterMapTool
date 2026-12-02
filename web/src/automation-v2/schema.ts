@@ -261,6 +261,9 @@ export type Step =
   | { type: 'weaponProfile'; label: string; trait: Trait; range: string; damage: Dice; damageType?: 'phys' | 'magic' }
   | { type: 'weaponRestriction'; trait: Trait; min?: number; max?: number }
   | { type: 'reloading'; dice: Dice; fail: number }
+  | { type: 'tokenLight'; preset: 'torch'; rangeTiles?: number; color?: string; brightness?: number; flicker?: number;
+      flickerSpeed?: number; castsShadows?: boolean; revealMode?: 'WHILE_LIT' | 'PERSISTENT' | 'NONE' }
+  | { type: 'tokenMovement'; blocked: boolean }
   | { type: 'attach'; to: 'weapon' | 'armor';
       requires?: { noFeature?: boolean; range?: string; nameIncludes?: string[]; damageType?: 'phys' | 'magic' };
       trait?: Trait; feature?: { name: string; text: string }; automation?: Automation }

@@ -3,9 +3,12 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.model.DmProject;
+import dmmt.online.automation.SourceAutomation;
 
 /** Host-side rules for a player-requested token move: ownership, visibility, walls and closed doors. */
 public final class MoveValidator {
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(MoveValidator.class.getName());
+
     private MoveValidator() {
     }
 
@@ -14,10 +17,36 @@ public final class MoveValidator {
         JsonNode effects = saved.path("effects");
         if (effects.isArray()) {
             for (JsonNode effect : effects)
-                if (effect.path("blocksMovement").asBoolean())
+                if (blocksMovement(effect))
                     return "This character cannot move while a movement-blocking effect is active.";
         }
         return null;
+    }
+
+    /**
+     * Whether a stored effect instance stops its holder's player moves: v1's {@code blocksMovement} field on the effect,
+     * or a v2 effect's passive {@code tokenMovement {blocked: true}} step (task G3f). An invalid v2 effect is reported
+     * and does not block, as a v1 effect without the field would not.
+     */
+    private static boolean blocksMovement(JsonNode effect) {
+        SourceAutomation v2 = SourceAutomation.of(effect.path("automation"));
+        if (v2.isV2()) {
+            // Validate only an effect that has the marker at the top level of a rule (the only place the validator allows it).
+            boolean marked = false;
+            for (JsonNode rule : v2.raw().path("rules"))
+                for (JsonNode step : rule.path("steps"))
+                    marked |= "tokenMovement".equals(step.path("type").asText());
+            if (!marked) return false;
+            var validation = v2.validate("classes", effect.path("name").asText("effect"));
+            if (!validation.valid()) {
+                LOG.warning("Ignoring the movement block of an invalid v2 effect: " + validation.problem());
+                return false;
+            }
+            return validation.automation().steps("passive", "tokenMovement").stream()
+                    .anyMatch(step -> step.node().path("blocked").asBoolean());
+        }
+        SourceAutomation automation = SourceAutomation.of(effect);
+        return automation.isV1() && automation.v1().path("blocksMovement").asBoolean();
     }
 
     static boolean phaseMovement(JsonNode saved) {

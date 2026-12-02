@@ -141,7 +141,7 @@ class SourceConverter {
       'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers',
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
-      'spellcastSuccessSteps']);
+      'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -280,6 +280,35 @@ class SourceConverter {
         type: 'reloading', dice: this.dice(definition.dice, `${at}/dice`),
         fail: numeric(definition.fail, `${at}/fail`),
       }] });
+    }
+    if (input.tokenLight !== undefined || input.tokenLightSettings !== undefined) {
+      // Task G3f: the host's ActorEquipmentLights reads the step of an equipped weapon (`activeWeapons`).
+      if (input.tokenLight === undefined)
+        reject(`${path}/tokenLightSettings`, 'v1-ambiguous', 'v1 reads tokenLightSettings only with tokenLight; set tokenLight or remove the settings');
+      const step: Extract<Step, { type: 'tokenLight' }> = { type: 'tokenLight', preset: oneOf(input.tokenLight, ['torch'], `${path}/tokenLight`) };
+      if (input.tokenLightSettings !== undefined) {
+        const at = `${path}/tokenLightSettings`;
+        const settings = object(input.tokenLightSettings, at, ['rangeTiles', 'color', 'brightness', 'flicker', 'flickerSpeed', 'castsShadows', 'revealMode']);
+        const bounded = (key: 'rangeTiles' | 'brightness' | 'flicker' | 'flickerSpeed', min: number, max: number) => {
+          if (settings[key] === undefined) return;
+          const value = numeric(settings[key], `${at}/${key}`);
+          if (value < min || value > max) reject(`${at}/${key}`, 'v1-bounds', `${key} must be a number between ${min} and ${max}`);
+          step[key] = value;
+        };
+        bounded('rangeTiles', 0.5, 1000);
+        bounded('brightness', 0, 1);
+        bounded('flicker', 0, 1);
+        bounded('flickerSpeed', 0.05, 20);
+        if (settings.color !== undefined) {
+          const color = text(settings.color, `${at}/color`);
+          if (!/^#[0-9a-fA-F]{6}$/.test(color)) reject(`${at}/color`, 'v1-bounds', 'color must use #RRGGBB');
+          step.color = color;
+        }
+        if (settings.castsShadows !== undefined) step.castsShadows = flag(settings.castsShadows, `${at}/castsShadows`);
+        if (settings.revealMode !== undefined)
+          step.revealMode = oneOf(settings.revealMode, ['WHILE_LIT', 'PERSISTENT', 'NONE'], `${at}/revealMode`);
+      }
+      result.rules.push({ id: 'token-light', trigger: { type: 'passive' }, steps: [step] });
     }
     if (input.attach !== undefined) {
       const at = `${path}/attach`;
@@ -818,7 +847,7 @@ class SourceConverter {
   private effect(value: unknown, path: string): Effect {
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
-      ...LIFECYCLE_FIELDS]);
+      'blocksMovement', ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
@@ -867,6 +896,11 @@ class SourceConverter {
       effect.while = formula(lifecycle.while.length === 1 ? lifecycle.while[0] : lifecycle.while.map(part => `(${part})`).join(' && '));
     if (converted && counter) converted.rules.unshift({ id: 'effect-counter', trigger: { type: 'passive' }, steps: [counter] });
     if (converted && input.unique !== undefined && flag(input.unique, `${path}/unique`)) this.uniqueOptions(converted, input, path);
+    // Task G3f: the host's MoveValidator reads the marker of a stored effect instance and refuses the holder's player moves.
+    if (input.blocksMovement !== undefined && flag(input.blocksMovement, `${path}/blocksMovement`)) {
+      converted ??= { rules: [] };
+      converted.rules.push({ id: 'blocks-movement', trigger: { type: 'passive' }, steps: [{ type: 'tokenMovement', blocked: true }] });
+    }
     if (converted) effect.automation = converted;
     return effect;
   }

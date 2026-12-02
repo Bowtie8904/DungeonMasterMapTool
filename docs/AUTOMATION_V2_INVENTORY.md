@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 497 fields in 20 interfaces; 397 primitive, 83 handler, 17 core; 227 convert today, 270 do not (owners: F, G2, G3, H, I, J, K, L, L2, Q).
+Totals: 497 fields in 20 interfaces; 400 primitive, 83 handler, 14 core; 230 convert today, 267 do not (owners: F, G2, G3, H, I, J, K, L, L2, Q).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -98,7 +98,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `until` | primitive | effect.duration | A2 | yes |  |
 | `text` | primitive | effect.text | A2 | yes |  |
 | `modifiers` | primitive | effect.automation + step:modify | A2 | yes |  |
-| `blocksMovement` | core | core:token-movement | G3 | no | Host prevents token movement while active. |
+| `blocksMovement` | primitive | step:tokenMovement | A2 (converted in G3) | yes | Host prevents player token movement while the effect lasts: a passive tokenMovement {blocked: true} step in the effect automation, read by MoveValidator from the stored instance. |
 | `unconsciousHp` | core | core:death-resolution | L2 | no |  |
 | `spectralHp` | core | core:death-resolution | L2 | no |  |
 | `phaseMovement` | core | core:death-resolution | L2 | no | Spectral Form wall phasing is a host token rule. |
@@ -393,8 +393,8 @@ Extends `ActionDef`: inherited fields keep the ActionDef mapping except the over
 
 | Field | Maps to | v2 target | Owner | Converts | Note |
 |---|---|---|---|---|---|
-| `tokenLight` | core | core:token-light | G3 | no |  |
-| `tokenLightSettings` | core | core:token-light | G3 | no |  |
+| `tokenLight` | primitive | step:tokenLight | A2 (converted in G3) | yes | Passive tokenLight {preset: "torch"} step; the host lights the actor tokens while the weapon is equipped (ActorEquipmentLights). |
+| `tokenLightSettings` | primitive | step:tokenLight | A2 (converted in G3) | yes | The settings are fields of the same tokenLight step (rangeTiles, color, brightness, flicker, flickerSpeed, castsShadows, revealMode). |
 | `helpAllyEvasion` | handler | handler:host-roll-modifier | K | no |  |
 | `helpAllyExperience` | handler | handler:host-roll-modifier | K | no |  |
 | `helpAllyDie` | handler | handler:host-roll-modifier | K | no |  |

@@ -1,0 +1,20 @@
+{
+  "description": "Task G3f: v1 token light and movement fields beside their v2 conversions. web g3f-token.test.ts asserts convert-v1.ts produces each v2 form; ActorEquipmentLightsTest and MoveValidatorTest run the host reads on both and expect the same outcome.",
+  "lights": [
+    { "name": "preset only", "v1": { "tokenLight": "torch" },
+      "v2": { "rules": [{ "id": "token-light", "trigger": { "type": "passive" }, "steps": [{ "type": "tokenLight", "preset": "torch" }] }] } },
+    { "name": "every setting", "v1": { "tokenLight": "torch", "tokenLightSettings": { "rangeTiles": 6, "color": "#FFB35C", "brightness": 1, "flicker": 0.22, "flickerSpeed": 1.4, "castsShadows": false, "revealMode": "PERSISTENT" } },
+      "v2": { "rules": [{ "id": "token-light", "trigger": { "type": "passive" }, "steps": [{ "type": "tokenLight", "preset": "torch", "rangeTiles": 6, "color": "#FFB35C", "brightness": 1, "flicker": 0.22, "flickerSpeed": 1.4, "castsShadows": false, "revealMode": "PERSISTENT" }] }] } },
+    { "name": "no flicker", "v1": { "tokenLight": "torch", "tokenLightSettings": { "rangeTiles": 9, "flicker": 0 } },
+      "v2": { "rules": [{ "id": "token-light", "trigger": { "type": "passive" }, "steps": [{ "type": "tokenLight", "preset": "torch", "rangeTiles": 9, "flicker": 0 }] }] } },
+    { "name": "empty settings", "v1": { "tokenLight": "torch", "tokenLightSettings": {} },
+      "v2": { "rules": [{ "id": "token-light", "trigger": { "type": "passive" }, "steps": [{ "type": "tokenLight", "preset": "torch" }] }] } }
+  ],
+  "effects": [
+    { "name": "blocks movement", "v1": { "name": "Retracted", "kind": "debuff", "until": "longRest", "blocksMovement": true },
+      "v2": { "key": "Retracted", "name": "Retracted", "kind": "debuff", "duration": "longRest", "stacking": "replaceKey",
+              "automation": { "rules": [{ "id": "blocks-movement", "trigger": { "type": "passive" }, "steps": [{ "type": "tokenMovement", "blocked": true }] }] } } },
+    { "name": "does not block movement", "v1": { "name": "Calm", "kind": "buff", "blocksMovement": false },
+      "v2": { "key": "Calm", "name": "Calm", "kind": "buff", "duration": "manual", "stacking": "replaceKey" } }
+  ]
+}
