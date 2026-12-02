@@ -26,7 +26,7 @@ class AutomationBatchI2Test {
 
     private static ObjectNode sheet(JsonNode start) {
         ObjectNode sheet = MAPPER.createObjectNode().put("name", "Hero").put("level", start.path("level").asInt());
-        for (String key : new String[]{"hp", "stress", "hope", "armorTrack", "resources", "features", "automationState"})
+        for (String key : new String[]{"permanentHp", "hp", "stress", "hope", "armorTrack", "resources", "features", "automationState"})
             if (start.has(key)) sheet.set(key, start.path(key).deepCopy());
         return sheet;
     }
@@ -40,7 +40,7 @@ class AutomationBatchI2Test {
     @Test
     void batchesOfTheV2RuntimeLeaveTheSheetAsV1sHostDid() throws Exception {
         JsonNode scenarios = MAPPER.readTree(FIXTURE.toFile());
-        assertEquals(6, scenarios.size());
+        assertEquals(7, scenarios.size());
         for (JsonNode raw : scenarios) {
             JsonNode scenario = MAPPER.readTree(raw.toString().replace("ACTOR", "pc-1"));
             String name = scenario.path("name").asText();

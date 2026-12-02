@@ -73,6 +73,8 @@ export interface ActorSnapshot {
   tier: number;
   /** The character has a Spellcast trait (its total may be 0). Absent reads as false. */
   hasSpellcast?: boolean;
+  /** HP locked by the character's effects (`lockedHp`); with permanently marked HP it is the floor a clear of HP stops at. */
+  lockedHp?: number;
   base: { proficiency: number; spellcast: number; traits: Record<Trait, number> };
   stats: { proficiency: number; spellcast: number; evasion: number; armorScore: number; majorThreshold: number;
     severeThreshold: number; traits: Record<Trait, number> };

@@ -1,7 +1,7 @@
 // Task I2: Warlock Patron Dice (`ActionDef.patronDice`) and Favor spending (`ActionDef.spendFavor`, also on a roll trigger), with the
 // level-based Patron Die. v1 resolves them on the Online Play host (`OnlineSessionServer.resolveWarlockAction`, covered by
 // `OnlineSessionServerTest.warlockPatronActionsValidateSpendRollHealAndShareRestLimits`); the browser's v1 side is `actionBlocker`,
-// `availableRollTriggers` and `patronSides`. `v1Host` below restates the host's code. The batches the v2 runtime builds are pinned in
+// `availableRollTriggers` and `patronSides`. `v1Host` below restates the host's code for the browser test; `OnlineSessionServerTest.warlockV1HostAndV2BatchesLeaveTheSameFavorAndHp` runs the real v1 host on the pinned scenarios' dice and compares (report wording is not compared: v2 words its lines differently). The batches the v2 runtime builds are pinned in
 // a fixture that `AutomationBatchI2Test` replays against the host. `Automation.hopeReward` is not converted: see the last describe.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -51,11 +51,11 @@ const features = {
 const ALL: Array<[string, () => V1Automation]> = [['Deathless Embrace', features.deathless], ['Otherworldly Ire', features.ire],
   ['Deadly Vengeance', features.vengeance], ['Diminish My Foes', features.diminish]];
 
-function sheet(version: 1 | 2, level: number, favor = 12, hpOn = 4, hpSlots = 6): CharacterSheet {
+function sheet(version: 1 | 2, level: number, favor = 12, hpOn = 4, hpSlots = 6, permanentHp = 0): CharacterSheet {
   const c = mockCharacter();
   c.heritage = []; c.loadout = []; c.vault = []; c.inventory = []; c.effects = []; c.usage = {}; c.activeWeapons = []; c.name = 'Hero';
   c.level = level;
-  c.hp.slots = hpSlots; c.hp.on = hpOn; c.stress.on = 0; c.hope.on = 4;
+  c.permanentHp = permanentHp; c.hp.slots = hpSlots; c.hp.on = hpOn; c.stress.on = 0; c.hope.on = 4;
   c.features = [['Favor', () => FAVOR] as [string, () => V1Automation], ...ALL].map(([name, make]) =>
     ({ source: 'Class', name, text: '', automation: version === 1 ? make() : convert(make()) as unknown as V1Automation }));
   syncResources(c);
@@ -107,7 +107,7 @@ function v1Host(mode: Mode, c: CharacterSheet, amount: number, faces: number[]) 
   lines.push(`Rolled ${amount}d${sides}: [${dice.join(', ')}].`);
   const hits = dice.filter(n => n >= 4).length;
   if (mode === 'heal') {
-    const cleared = Math.min(hpOn, hits);
+    const cleared = Math.max(0, Math.min(hits, hpOn - Math.min(c.hp.slots, c.permanentHp ?? 0)));
     hpOn -= cleared;
     lines.push(`${hits} results of 4+: cleared ${cleared} HP.`);
   } else if (mode === 'vengeance') lines.push(`For ${amount} HP marked from the attack, the attacker marks ${hits} HP (one per 4+).`);
@@ -209,6 +209,22 @@ describe('I2 host parity: the staged result equals v1\'s host result', () => {
     expect(report.lines[0]).toBe(`spent ${mode === 'vengeance' ? 1 : amount} Favor`);
   });
 
+  it('heal stops at the healing floor of permanently marked HP and locked HP, as v1 does', async () => {
+    // 4 HP marked, 3 permanently: two results of 4+ clear only 1 HP.
+    const v1 = v1Host('heal', sheet(1, 3, 12, 4, 6, 3), 2, [5, 6]);
+    expect(v1.hpOn).toBe(3);
+    const c = sheet(2, 3, 12, 4, 6, 3);
+    const { result, report } = await run(c, 'Deathless Embrace', 'action-use', 2, [5, 6]);
+    expect(result.state.actors.self.tracks.hp.marked).toBe(3);
+    expect(report.lines.at(-1)).toBe('2 results of 4+: cleared 1 HP.');
+    // Locked HP (Volatile Toxins) counts the same, and with the floor reached nothing clears.
+    const locked = sheet(2, 3, 12, 4, 6, 1);
+    locked.effects.push({ id: 'lock', name: 'Volatile Toxins', kind: 'debuff', until: 'rest', lockedHp: 3 } as never);
+    const again = await run(locked, 'Deathless Embrace', 'action-use', 2, [5, 6]);
+    expect(again.result.state.actors.self.tracks.hp.marked).toBe(4);
+    expect(again.report.lines.at(-1)).toBe('2 results of 4+: cleared 0 HP.');
+  });
+
   it('shares the uses of the source: Deathless Embrace is once per rest, as v1', async () => {
     const c = sheet(2, 3);
     const first = await run(c, 'Deathless Embrace', 'action-use', 1, [5]);
@@ -278,19 +294,19 @@ describe('I2 Diminish My Foes roll trigger parity', () => {
 describe('I2 batches for the host (read by AutomationBatchI2Test)', () => {
   const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/i2-warlock-batches.json', import.meta.url));
 
-  async function scenario(name: string, mode: Mode, level: number, amount: number, faces: number[], hpOn = 4) {
+  async function scenario(name: string, mode: Mode, level: number, amount: number, faces: number[], hpOn = 4, permanentHp = 0) {
     const entry = MODES.find(item => item[0] === mode)!;
-    const c = sheet(2, level, 12, hpOn);
+    const c = sheet(2, level, 12, hpOn, 6, permanentHp);
     const { src, before, result, sources } = await run(c, entry[1], entry[2], amount, faces);
     const request = buildBatch(before, result, { actor: 'self', actors: { self: 'ACTOR' }, source: src, sources, rule: entry[2] });
     // Only the Favor feature (the pool's owner) and the acting feature go to the host.
     const kept = c.features.filter(item => item.name === 'Favor' || item.name === entry[1]);
     const keys = new Set(kept.map(item => item.instanceId));
     const states = Object.fromEntries(Object.entries(c.automationState?.sources ?? {}).filter(([key]) => keys.has(key)));
-    const start = structuredClone({ level: c.level, hp: c.hp, stress: c.stress, hope: c.hope, armorTrack: c.armorTrack, resources: c.resources,
+    const start = structuredClone({ level: c.level, permanentHp: c.permanentHp, hp: c.hp, stress: c.stress, hope: c.hope, armorTrack: c.armorTrack, resources: c.resources,
       features: kept, ...c.automationState && { automationState: { ...c.automationState, sources: states } } });
-    const v1 = v1Host(mode, sheet(1, level, 12, hpOn), amount, faces);
-    return { name, source: src.key, start, request, expected: { resources: { favor: v1.favor }, hpOn: v1.hpOn } };
+    const v1 = v1Host(mode, sheet(1, level, 12, hpOn, 6, permanentHp), amount, faces);
+    return { name, source: src.key, start, request, v1: { key: `feat:${entry[1]}`, amount, faces, level, hpOn, permanentHp }, expected: { resources: { favor: v1.favor }, hpOn: v1.hpOn } };
   }
 
   it('pins the batches of the runtime for every Patron Dice mode, matching v1\'s host result', async () => {
@@ -298,6 +314,7 @@ describe('I2 batches for the host (read by AutomationBatchI2Test)', () => {
       await scenario('heal: two of three dice clear HP', 'heal', 3, 3, [5, 2, 4]),
       await scenario('heal: no result of 4+', 'heal', 3, 2, [1, 3]),
       await scenario('heal: more results than marked HP', 'heal', 3, 4, [6, 6, 4, 5], 3),
+      await scenario('heal: stops at the healing floor of permanently marked HP', 'heal', 3, 2, [5, 6], 4, 3),
       await scenario('ire: level 5 d8s', 'ire', 5, 3, [7, 2, 8]),
       await scenario('vengeance: two HP marked', 'vengeance', 3, 2, [4, 3]),
       await scenario('diminish: two Favor', 'spendFavor', 3, 2, []),

@@ -3819,6 +3819,49 @@ class OnlineSessionServerTest {
         assertTrue(store.historyTail(campaign.getId(), 1).getLast().path("text").asText().contains("the target marks 2 Stress"));
     }
 
+    /**
+     * Task I2: v1's real host path ({@code resolveWarlockAction}) and the v2 batches pinned in {@code i2-warlock-batches.json} leave
+     * the same Favor and marked HP for the same dice. Each scenario's dice are found as a seed of the host's dice source. Report
+     * wording is not compared (v2 words its lines differently).
+     */
+    @Test
+    void warlockV1HostAndV2BatchesLeaveTheSameFavorAndHp() throws Exception {
+        JsonNode scenarios = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/i2-warlock-batches.json").toFile());
+        String cookie = cookie();
+        int n = 0;
+        for (JsonNode scenario : scenarios) {
+            String name = scenario.path("name").asText();
+            JsonNode v1 = scenario.path("v1");
+            int level = v1.path("level").asInt();
+            int sides = level >= 5 ? 8 : 6;
+            List<Integer> faces = new ArrayList<>();
+            for (JsonNode face : v1.path("faces")) faces.add(face.asInt());
+            long seed = 0;
+            if (!faces.isEmpty()) {
+                search:
+                for (seed = 0; ; seed++) {
+                    var random = new java.util.Random(seed);
+                    for (int face : faces) if (random.nextInt(sides) + 1 != face) continue search;
+                    break;
+                }
+                diceSeed(seed);
+            }
+            String id = "i2-" + n++;
+            campaign.getActors().add(Campaign.Actor.builder().id(id).name("Warlock").ownerId(playerId()).build());
+            ObjectNode sheet = warlockSheet(level);
+            sheet.withObject("/hp").put("on", v1.path("hpOn").asInt()).put("slots", 6);
+            sheet.put("permanentHp", v1.path("permanentHp").asInt());
+            store.saveSheet(campaign.getId(), id, sheet.toString());
+            var response = featureHttp(cookie, MAPPER.createObjectNode().put("actorId", id).put("key", v1.path("key").asText())
+                    .put("actionId", "use").put("amount", v1.path("amount").asInt()));
+            assertEquals(200, response.statusCode(), name + ": " + response.body());
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), id));
+            // v1's real result, the restatement the browser test computed, and the v2 batch on the host all agree.
+            assertEquals(scenario.path("expected").path("resources").path("favor").asInt(), saved.path("resources").path("favor").asInt(), name + ": v1 Favor");
+            assertEquals(scenario.path("expected").path("hpOn").asInt(), saved.path("hp").path("on").asInt(), name + ": v1 marked HP");
+        }
+    }
+
     @Test
     void warlockReachDiminishAndRepeatableRerollsValidateChatContextAndPersist() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("warlock").name("Warlock").ownerId(playerId()).build());
