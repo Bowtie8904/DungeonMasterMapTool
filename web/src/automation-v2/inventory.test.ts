@@ -220,7 +220,10 @@ describe('v1 inventory vocabulary', () => {
     const attributed = everyMapping.filter(([, mapping]) => mapping.convertedBy === 'D');
     // D2, G2 and N2 (Banish difficulty) attribute the conversions they delivered.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy)
-      .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K'].includes(mapping.convertedBy!))).toBe(true);
+      .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I'].includes(mapping.convertedBy!))).toBe(true);
+    // Task I3 (Druid and effect groups).
+    expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'I').map(([key]) => key).sort())
+      .toEqual(['Automation.elementChoice', 'EffectDef.group']);
     // Task K5 (reactive armor) and K6 (DM custom effect) rows.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'K').map(([key]) => key).sort())
       .toEqual(['Automation.armorFullEffect', 'Automation.armorFullHeldEffect', 'Automation.armorHalfEffect',

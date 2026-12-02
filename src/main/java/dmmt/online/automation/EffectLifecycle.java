@@ -364,8 +364,19 @@ public final class EffectLifecycle {
         }
     }
 
+    /** Task I3: removes the holder's effects of the named {@code group} (v1 or v2) that are not DM-managed, as v1's addEffect. */
+    public static void removeGroup(ObjectNode sheet, String group, List<JsonNode> removed) {
+        if (!(sheet.get("effects") instanceof ArrayNode effects)) return;
+        for (int i = effects.size() - 1; i >= 0; i--) {
+            JsonNode effect = effects.get(i);
+            if (!effect.isObject() || effect.path("dmManaged").asBoolean(false) || !group.equals(effect.path("group").asText(null))) continue;
+            removed.add(0, effects.remove(i));
+        }
+    }
+
     private static void applyEffect(ObjectNode sheet, JsonNode definition, PassiveStatFold.Watch watch, String actorId, List<JsonNode> removed) {
         String key = definition.path("key").asText();
+        if (definition.path("group").isTextual()) removeGroup(sheet, definition.path("group").asText(), removed);
         switch (definition.path("stacking").asText()) {
             case "replaceKey" -> removeEffects(sheet, key, null, removed);
             case "replaceSource" -> removeEffects(sheet, key, watch.sourceKey(), removed);

@@ -8,7 +8,7 @@ import { additionalBackgroundFields, backgroundFields, backgroundValue } from '.
 import { rich } from './rich';
 import { groupFeatures } from './feature-groups';
 import { ancestryPicker } from './ancestry-choice';
-import { ancestryFeatureChoices, creationIgnoresWeaponBurden } from './rules';
+import { ancestryFeatureChoices, creationIgnoresWeaponBurden, elementChoices } from './rules';
 import { levelUpStances } from './rules';
 import { stanceProblems } from './brawler';
 import { syncAutomationState } from './automation-state';
@@ -399,7 +399,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
       },
     });
     const companion = creationCompanionRules(data, ch);
-    const elements = subclassCard(data, ch.subclass, 'foundation')?.features?.flatMap(f => f.automation?.elementChoice ?? []) ?? [];
+    const elements = subclassCard(data, ch.subclass, 'foundation')?.features?.flatMap(f => elementChoices(f.automation)) ?? [];
     if (elements.length) list.push({
       key: 'element', title: 'Choose your element', hint: 'Your Elementalist magic takes the shape of this element.',
       problem: () => elements.includes(ch.element ?? '') ? null : 'Choose one element.',

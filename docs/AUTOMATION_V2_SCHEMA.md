@@ -189,7 +189,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `resource {reset?, loss?, group?, groupMax?, cardOnly?, while?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. `while` (a shared pool only) holds the pool at 0 while it is false ([effect lifecycle](#effect-lifecycle-g3a)). |
 | `counterMax {source, counter, max}` | Task G3h: while this source is active, the counter `counter` of the source whose usage key is `source` (`feat:`, `card:`, `weapon:`, `armor:` or `item:` and the name) allows at least `max` (a literal 1-1000000) uses. A host-read marker, directly in an unconditional passive rule (code `context`). See [Reusable G3 extensions](#reusable-g3-extensions-g3h). |
 | `counter {id, max, per}` / `use {counter, deferred?}` | Declare and consume a shared use limit. A `deferred: true` use (task G2c, v1 `deferSourceUse`) fails the run with `exhausted` when no use is left, which blocks the row like any use, but consumes nothing and emits no operation: a later rule of the source consumes it. `per` is `rest`, `shortRest`, `longRest`, `scene` or `session`. A long rest satisfies short-rest/rest limits; scene limits also reset on rests/new sessions; session limits only on new sessions. Reconnects reset nothing. |
-| `state {id, valueType, initial?, reset?, max?, optional?}` / `setState {state, value}` or `setState {state, clear: true}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). An `optional: true` state (task N2, numbers only) may hold no value: `initial` is then optional, the state reads as an optional number (`present`, `coalesce`), `setState` stores a plain number and `clear: true` (optional states only) removes the saved value. `initial` is required otherwise. |
+| `state {id, valueType, initial?, reset?, max?, optional?}` / `setState {state, value}` or `setState {state, clear: true}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). An `optional: true` state (task N2 for numbers; task I3 adds `string` and `enum` states) may hold no value: `initial` is then optional, the state reads as an optional value of its type (`present`, `coalesce`), `setState` stores a plain value and `clear: true` (optional states only) removes the saved value. `initial` is required otherwise. A `boolean` or array state cannot be optional (JSON Schema). See [Effect groups and element choice (I3)](#effect-groups-and-element-choice-i3). |
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
 | `grant {stat, amount, lifetime}` | Capacity/stat grant. `lifetime: "source"` is passive and reversed on removal; `"permanent"` is an explicit non-passive grant. This declares intent, not a new persistence implementation. |
 | `spend {resource, amount, preview?}` | Pay a nonnegative cost: mark HP/Stress/Armor; subtract Hope/custom points. Unpayable costs fail, never clamp to a partial payment. Optional `preview` is a nonnegative number or expression that roll-option row text shows instead of `amount` (availability checks, combined-cost blocking and payment always use `amount`); v1 converts a roll option's `costConditions` with it because the v1 row keeps previewing the unconditioned base cost. Only a top-level spend of a before-roll rule honors it, so validation rejects it anywhere else (diagnostic code `preview`); a negative preview value shows as 0. v1 rolls an option table once after the send and applies its outcome silently. v2 cuts a roll option's rule before its first top-level `table` step (task F1): the steps before it (roll changes, costs, uses) stage, fold into the roll and commit (after the send, task F1b) or join like any option; the steps from the table onward are dry-run for their roll changes only (nothing shown, chained or committed), then run again after a successful send from the then-current state, seeing the literal results the first part bound, and commit with no report after the option stage, or join the requesting workflow while it still waits for its roll (a requested roll's or damage action's run, which then commits them with its own operations). So a before-roll rule's first `table` step must be a top-level step: a table nested in a `branch` or `forEach` before it is rejected (validation code `context`; the v1 converter always emits the option table as the rule's last top-level step). The roll dialog replays the first faces each part drew on every re-stage and in the post-send run, so a retried send or a retried declined commit never produces a new outcome. The part after the table may ask for nothing beyond the option's inline controls. |
@@ -222,7 +222,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `branch {condition, then, else?}` | Execute exactly one ordered branch; omitted `else` is empty. Both branches are validated. |
 | `forEach {collection, item, maxIterations, steps, collect?, as?}` | Iterate a finite typed collection. Optional `collect` plus `as` returns a bounded array from body scope; both are required together. If the collection exceeds its cap, fail rather than truncate. There is no `while`, recursive call or unbounded repeat. |
 | `call` / `handler` | Invoke the validated template/signature above. `as` is invalid when no output is declared. |
-| `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` | Apply/remove typed effects subject to core ownership/protection. An effect is `{key, name, kind, duration, stacking, text?, bindings?, ends?, while?, onlineCondition?, automation?}`. Each end condition has a lifecycle `event`, optional boolean `when`, optional `count`, optional `actor: "holder"|"source"` and optional `unlessOption`; the [effect lifecycle](#effect-lifecycle-g3a) runs them and `while`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. |
+| `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` | Apply/remove typed effects subject to core ownership/protection. An effect is `{key, name, kind, duration, stacking, text?, bindings?, ends?, while?, onlineCondition?, automation?}`. Each end condition has a lifecycle `event`, optional boolean `when`, optional `count`, optional `actor: "holder"|"source"` and optional `unlessOption`; the [effect lifecycle](#effect-lifecycle-g3a) runs them and `while`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. An optional `group` (an ID, task I3) first replaces the holder's other effects of that group, whatever their key or source ([Effect groups and element choice (I3)](#effect-groups-and-element-choice-i3)). |
 | `createEntity`, `selectEntities`, `updateEntity`, `removeEntity`, `setMode`, `clearMode` | Describe bounded source-owned entities and mutually exclusive named modes; entity stats are declared and validated per source. They persist in the source's `entities`/`modes` (see [Persisted automation state](#persisted-automation-state)); these shapes do not introduce UI. |
 | `report {text, values?}` | Format explicit scalar substitutions using the existing brace escaping. A value may also be a bounded array of scalars, which is listed as its items joined by ", " (task F2; for example the faces of a roll collected with `forEach`). Missing substitutions fail; report text never executes mechanics. |
 
@@ -995,6 +995,58 @@ longer fits is refused with 409 and a v2 message.
 rejects both with its error), `sources`, `source` and `rule` are new optional fields of `actionBenefits` (an older client shows a
 v2 option's button, whose v1 claim the host refuses). `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
 
+### Effect groups and element choice (I3)
+
+Task I3 owns the Druid rows (`ActionDef.channel`, `aura`, `Automation.channelBenefit`, `EffectDef.earthAuraGrant`), the Sorcerer
+rows `ActionDef.channelRawPower` and `Automation.elementChoice`, Warlock `ActionDef.menacingReach`, and `EffectDef.group` and
+`features` (handed over by I1). Converted: `EffectDef.group` and `Automation.elementChoice` (floor 766: the Elementalist entry).
+
+**`Effect.group` (v1 `EffectDef.group`).** An effect may name a group (an ID). Applying it first removes every other effect of that
+group the holder carries, v1 or v2, whatever its key or source, except DM-managed ones; then its `stacking` applies. This is v1's
+`addEffect` (`c.effects.filter(e => e.dmManaged || e.group !== def.group)`, then the effect of the same name). The runtime reads
+the group from the actor snapshot (`ActorSnapshot.effects[].group`, `sheetActor` in dispatch.ts) and emits each removal as a
+`removeEffect` operation (`reason: "replaced"`) before the `applyEffect`. The host stores the group on the instance (it is part of
+the definition, `AutomationBatch.validateEffect`, an ID) and refuses an `applyEffect` while a non-DM-managed member of its group is
+still held (409, stale), as for `replaceKey`; a host watch rule's `applyEffect` removes the group first (`EffectLifecycle.removeGroup`).
+v1's `addEffect` also replaces a stored v2 instance of its group, since the instance carries `group`. v1's host applies an effect step
+of a host-run action without its group, so the converter rejects a grouped effect there (`v1-host-stacking`). Parity: the shared
+fixture `effect-group-parity.json` (`i3-effect-group-element.test.ts` against v1's engine, `EffectGroupParityTest` on the host).
+
+**Element choice (v1 `Automation.elementChoice`).** v1 asks for the element at creation (`creationProblems`, `buildCharacter`, the
+Mancer's "Choose your element" step; it saves the sheet's `element`) and lets a sheet without a choice set it once on the feature
+(a select, then the line "Element: X"). It converts (class and subclass features only; each element an ID, no duplicates, at least
+one) to a passive rule `element-choice` declaring the optional enum state `element`, and the state field
+`{state: "element", label: "Element", once: true}`. The state is the reserved legacy slot of the sheet's `element` (task B), so a
+saved choice seeds it. The creation wizard and its validation read the choices through `elementChoices` (rules.ts): v1
+`elementChoice`, or the enum of a v2 source's passive state `element`. The host reads the state as an optional enum
+(`PassiveStatFold`) and accepts a state write of one of the values (`ElementChoiceStateTest`). Difference from v1: the field follows
+the source's actions on its row (v1 placed the select before them); a choice made on the sheet is saved in the source's state, not
+in the sheet's `element` field.
+
+**Not converted (named blockers).**
+- `ActionDef.channel` and `Automation.channelBenefit`: after the channel action, v1 applies the `channelBenefit` effect of every active
+  feature whose `element` equals the action's `channel`, overriding its `requiresEffect` with the live channel effect's name. Those
+  benefits belong to other sources, linked only by the element string, so neither side converts alone (a v2 channel action would drop
+  the benefits of v1 Dominion features). Proposed reusable extension: effect tags (`Effect.tags`, the converter deriving
+  `channel:<element>` from the action's `channel`) and an expression `hasEffectTag(tag)` (evaluate.ts, the host evaluator, the
+  conformance fixtures); a benefit then becomes a host-applied watch rule (G3h) that enters on `hasEffectTag("channel:<element>")` and
+  applies the effect with `while: hasEffectTag("channel:<element>")`. The entries are also held by `grantsFeatures` (K4) and the Earth
+  Dominion mitigation (L).
+- `ActionDef.aura`: v1 picks the effect of the active feature named `Elemental Aura: <element>`, the element read from the channel
+  effect's name; no v2 primitive applies another source's effect, and none may select one by name. With the tag extension, each aura
+  feature's benefit becomes a watch rule entering on `hasEffectTag("aura") && hasEffectTag("channel:<element>")`, which needs a catalog
+  change naming each aura feature's element (today `element: "aura"`). Held by K4 too.
+- `EffectDef.earthAuraGrant`: never authored; the host grants every saved player-owned sheet an Earth aura option while a druid holds
+  both Earth effects (`DruidEffects.synchronizeEarth`). A cross-actor grant following another actor's effects is K2's linked-grant
+  handler (owner K).
+- `ActionDef.channelRawPower`: choosing a loadout card and vaulting it is J4's card-vaulting handler (owner J); the Sorcerer entry is
+  also held by `damageDice` (I4).
+- `ActionDef.menacingReach`: needs expression access to the primary weapon's name and range (proposed `weaponName(slot)`,
+  `weaponRange(slot)` beside `weaponDie`) and effect text filled from bindings (proposed `{param}` placeholders in `Effect.text`); the
+  Warlock entry is also held by `spendFavor` (I2).
+- `EffectDef.features`: every catalog user is Beastform data (the form's temporary features, Cannonball's granted feature); effect
+  sources carrying named features are defined with the wildshape handler (J1, owner J).
+
 ### Persisted automation state
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
@@ -1107,7 +1159,8 @@ character-level `resources` map under their pool key (see [Shared and cross-sour
 Only local resources are seeded from `resources[<id>]`; a saved `null` there counts as absent.
 
 These remain legacy-only until their owning task migrates them: `companion` (J), the borrowed-card
-snapshot (J/K), `witchTalisman` (K), Lunar Phases, channel and beastform effect groups (I/J/K),
+snapshot (J/K), `witchTalisman` (K), Lunar Phases, the groups of v1 channel and beastform effects (I/J/K; a v2 instance
+carries its own `Effect.group`, task I3),
 `permanentlyVaulted`, `resurrectionVaulted`, `transferClaims`, `featureRevision`, `vitalityRemoval`,
 effect weapons, and effect resources whose IDs are not local IDs. Summons remain counted resources; no
 legacy shape fills `entities`. Remove a legacy field only after its owner reads generic state and
@@ -1314,7 +1367,10 @@ rejects. The trigger's parity is pinned by the shared fixture `banish-parity.jso
 faces, stored difficulty, report and errors. Minor differences, each tested: above the host's `online.maxDice` (default 100)
 v1 refuses the roll while v2 rolls up to its own limit of 1000 dice; v2 rolls in the browser under the G1 roll trust boundary
 and disables the button with v1's error instead of failing on click, and the field's error names its label ("the banish
-difficulty" for v1's "the difficulty"). On the host, `handleFeature` reads the source through `SourceAutomation` (G2a's port) and refuses a
+difficulty" for v1's "the difficulty"). Task I3 adds choice fields: a state field may name an `enum` state (optional or not), shown as a
+select of its values after a blank "Choose your <label>" prompt (choosing the prompt changes nothing), and `once: true` (an optional
+state only, else validation code `state`) shows the field as the read-only line "<label>: <value>" once the state holds a value.
+The edit commits `setState` of the chosen value; the host checks it against the enum. On the host, `handleFeature` reads the source through `SourceAutomation` (G2a's port) and refuses a
 v2 source explicitly (its actions apply through the batch), so the v1 Banish roll runs only for v1 copies;
 `CopycatCards.preserveSave` lets a player edit a copied card's difficulty field only for a v1 copy (a v2 copy keeps it in its
 saved state); the copied card's field itself is card data and is kept for both.

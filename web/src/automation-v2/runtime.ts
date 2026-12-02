@@ -1667,7 +1667,7 @@ class Execution {
 
   // ---- effects, entities and modes ----
 
-  private effectsOf(frame: Frame, holder: string, path: string): { id: string; key: string; source?: string; protected?: boolean }[] {
+  private effectsOf(frame: Frame, holder: string, path: string): { id: string; key: string; source?: string; protected?: boolean; group?: string }[] {
     if (holder.startsWith('entity:')) {
       let list = this.entityEffects.get(holder);
       if (!list) { list = []; this.entityEffects.set(holder, list); }
@@ -1676,7 +1676,7 @@ class Execution {
     return this.actorSnapshot(frame, holder, path).effects;
   }
 
-  private removeEffects(holder: string, list: { id: string; key: string; source?: string; protected?: boolean }[],
+  private removeEffects(holder: string, list: { id: string; key: string; source?: string; protected?: boolean; group?: string }[],
     match: (effect: { id: string; key: string; source?: string }) => boolean, reason: string): void {
     for (let i = list.length - 1; i >= 0; i--) {
       if (!match(list[i])) continue;
@@ -1697,13 +1697,16 @@ class Execution {
     const bindings = Object.fromEntries(Object.entries(effect.bindings ?? {})
       .map(([key, value]) => [key, toJson(this.value(frame, value, `${path}/bindings/${key}`))]));
     const list = this.effectsOf(frame, holder, path);
+    // Task I3: a grouped effect first replaces the holder's other effects of its group (v1 addEffect), then its stacking applies.
+    if (effect.group !== undefined)
+      this.removeEffects(holder, list, other => (other as { group?: string }).group === effect.group && !(other as { protected?: boolean }).protected, 'replaced');
     if (effect.stacking === 'replaceKey') this.removeEffects(holder, list, other => other.key === effect.key && !(other as { protected?: boolean }).protected, 'replaced');
     else if (effect.stacking === 'replaceSource')
       this.removeEffects(holder, list, other => other.key === effect.key && other.source === frame.source.key
         && !(other as { protected?: boolean }).protected, 'replaced');
     if (list.length >= MAX_RUNTIME_ITEMS) this.fail(frame, path, 'limit', `A holder carries at most ${MAX_RUNTIME_ITEMS} effects`);
     const id = this.newId(frame, path);
-    list.push({ id, key: effect.key, source: frame.source.key });
+    list.push({ id, key: effect.key, source: frame.source.key, ...effect.group !== undefined && { group: effect.group } });
     const { bindings: _unused, ...definition } = structuredClone(effect);
     this.emit({ type: 'applyEffect', holder, id, source: frame.source.key, effect: definition as unknown as JsonValue, params: bindings });
     return new EffectRef(holder, id, effect.key);

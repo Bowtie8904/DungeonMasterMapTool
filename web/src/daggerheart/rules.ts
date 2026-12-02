@@ -245,12 +245,33 @@ function creationItemProblems(d: RulesData, ch: CreationChoices): string[] {
   return problems;
 }
 
+/**
+ * The creation element choices a feature's automation offers: v1 `elementChoice`, or (task I3) the values of the v2 source's
+ * passive enum state `element`, the state the sheet's legacy `element` field maps to (see the schema reference's reserved
+ * state slots), which seeds it.
+ */
+export function elementChoices(automation: unknown): string[] {
+  if (!automation || typeof automation !== 'object') return [];
+  const a = automation as { elementChoice?: unknown; rules?: unknown };
+  if (Array.isArray(a.elementChoice)) return a.elementChoice.filter((x): x is string => typeof x === 'string');
+  if (!Array.isArray(a.rules)) return [];
+  for (const rule of a.rules as { trigger?: { type?: unknown }; steps?: unknown }[]) {
+    if (rule?.trigger?.type !== 'passive' || !Array.isArray(rule.steps)) continue;
+    for (const step of rule.steps as { type?: unknown; id?: unknown; valueType?: unknown }[]) {
+      const type = step?.valueType as { enum?: unknown } | undefined;
+      if (step?.type === 'state' && step.id === 'element' && type && Array.isArray(type.enum))
+        return type.enum.filter((x): x is string => typeof x === 'string');
+    }
+  }
+  return [];
+}
+
 /** Why the choices cannot be turned into a character yet, or an empty list. */
 export function creationProblems(d: RulesData, ch: CreationChoices): string[] {
   const p: string[] = [];
   if (!findClass(d, ch.className)) p.push('Choose a class.');
   if (!ch.subclass) p.push('Choose a subclass.');
-  const elements = subclassCard(d, ch.subclass, 'foundation')?.features?.flatMap(f => f.automation?.elementChoice ?? []) ?? [];
+  const elements = subclassCard(d, ch.subclass, 'foundation')?.features?.flatMap(f => elementChoices(f.automation)) ?? [];
   if (elements.length && !elements.includes(ch.element ?? '')) p.push('Choose your Elementalist element.');
   const companion = creationCompanionRules(d, ch);
   if (companion) p.push(...(ch.companion ? companionChoiceProblems(ch.companion) : ['Set up your companion.']));
@@ -321,8 +342,8 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
   const foundation = subclassCard(d, ch.subclass, 'foundation');
   c.subclass = shortSubclass(ch.subclass);
   for (const f of foundation?.features ?? []) c.features.push(toFeature(`Subclass foundation - ${c.subclass}`, f));
-  if (foundation?.features?.some(f => f.automation?.elementChoice)) {
-    const elements = foundation.features.flatMap(f => f.automation?.elementChoice ?? []);
+  if (foundation?.features?.some(f => elementChoices(f.automation).length)) {
+    const elements = foundation.features.flatMap(f => elementChoices(f.automation));
     if (!elements.includes(ch.element ?? '') && !prev?.testingCharacter) throw new Error('Choose your Elementalist element.');
     c.element = ch.element;
   }

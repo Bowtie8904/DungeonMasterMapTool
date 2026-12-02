@@ -1461,8 +1461,11 @@ final class AutomationBatch {
     }
 
     private static void validateEffect(JsonNode effect, String actorId) {
-        closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "text", "ends", "while", "onlineCondition", "automation"),
+        closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "group", "text", "ends", "while", "onlineCondition", "automation"),
                 Set.of("key", "name", "kind", "duration", "stacking"));
+        // Task I3: a named effect group (v1 EffectDef.group), an ID as in the catalog schema.
+        if (effect.has("group") && !text(effect.path("group"), "effect group", 1, 128).matches("[A-Za-z0-9_-]{1,128}"))
+            reject(400, "Effect group must be an ID.", actorId);
         text(effect.path("key"), "effect key", 1, 240);
         if (text(effect.path("name"), "effect name", 1, 240).isBlank())
             reject(400, "Effect name cannot be blank.", actorId);
@@ -1537,6 +1540,13 @@ final class AutomationBatch {
 
     private static void rejectStackConflict(ArrayNode effects, ObjectNode added, String actorId) {
         String stacking = added.path("stacking").asText();
+        // Task I3: the runtime removes the holder's other effects of a grouped effect's group first (removeEffect operations,
+        // DM-managed ones stay), so one still held means the effect set changed since the workflow ran.
+        String group = added.path("group").asText("");
+        if (!group.isEmpty())
+            for (JsonNode existing : effects)
+                if (group.equals(existing.path("group").asText(null)) && !existing.path("dmManaged").asBoolean(false))
+                    reject(409, "The active effect set changed while this workflow was running. Reopen the action and try again.", actorId);
         if (stacking.equals("stack")) return;
         for (JsonNode existing : effects) {
             boolean sameKey = added.path("key").asText().equals(effectKey(existing));

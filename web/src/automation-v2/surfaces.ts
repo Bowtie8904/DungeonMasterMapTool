@@ -300,8 +300,11 @@ export async function resourceAdjustment(ctx: RuntimeContext, source: RuntimeSou
   return commitRun(ctx, source, rule, result, labels, { label: step.label });
 }
 
-/** An editable number state of a source (task N2): its value, or none for an optional state that holds none. */
-export interface StateFieldView { state: string; label: string; value?: number; optional: boolean }
+/**
+ * An editable state of a source (task N2): its value, or none for an optional state that holds none. Task I3: `options` lists the
+ * values of an enum state (a choice field, whose value is one of them); `once` shows a field that holds a value read-only.
+ */
+export interface StateFieldView { state: string; label: string; value?: number | string; optional: boolean; options?: string[]; once?: boolean }
 
 /** The `presentation.stateFields` of a source with their current values. A value that cannot be read is left out. */
 export async function stateFieldViews(ctx: RuntimeContext, source: RuntimeSource): Promise<StateFieldView[]> {
@@ -311,12 +314,20 @@ export async function stateFieldViews(ctx: RuntimeContext, source: RuntimeSource
     if (!step) continue;
     const ref = `state[${JSON.stringify(field.state)}]`;
     const optional = step.optional === true;
+    const options = typeof step.valueType === 'object' && 'enum' in step.valueType ? [...step.valueType.enum] : undefined;
+    const base = { state: field.state, label: field.label, optional, ...options && { options }, ...field.once && { once: true } };
     if (optional && await probe(ctx, source, { expr: `present(${ref})` }) !== true) {
-      views.push({ state: field.state, label: field.label, optional });
+      views.push(base);
+      continue;
+    }
+    if (options) {
+      // A choice field: the saved value must be one of the enum's values (the runtime checks the type when it reads it).
+      const value = await probe(ctx, source, { expr: optional ? `coalesce(${ref}, ${JSON.stringify(options[0])})` : ref });
+      if (typeof value === 'string' && options.includes(value)) views.push({ ...base, value });
       continue;
     }
     const value = number(await probe(ctx, source, { expr: optional ? `coalesce(${ref}, 0)` : ref }));
-    if (value !== undefined) views.push({ state: field.state, label: field.label, value, optional });
+    if (value !== undefined) views.push({ ...base, value });
   }
   return views;
 }
@@ -328,7 +339,7 @@ export const STATE_FIELD_RULE = 'state-field';
  * A state field edit as a one-step rule of the source (the probe's pattern), so it commits through the ordinary commit
  * path: `setState` of a whole number, or `clear` for a blank optional field. It logs no report, as v1's field does not.
  */
-export function stateFieldEdit(source: RuntimeSource, view: StateFieldView, value: number | undefined): { source: RuntimeSource; rule: Rule } {
+export function stateFieldEdit(source: RuntimeSource, view: StateFieldView, value: number | string | undefined): { source: RuntimeSource; rule: Rule } {
   const rule: Rule = { id: STATE_FIELD_RULE, label: view.label, trigger: { type: 'action', visibility: 'chat' }, presentation: { noReport: true },
     steps: [value === undefined ? { type: 'setState', state: view.state, clear: true } : { type: 'setState', state: view.state, value }] };
   return { source: { ...source, automation: { ...source.automation, rules: [...source.automation.rules.filter(item => item.id !== STATE_FIELD_RULE), rule] } }, rule };

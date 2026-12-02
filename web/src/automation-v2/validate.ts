@@ -353,14 +353,19 @@ class Validator {
       });
     }
     this.texts(automation.texts, `${path}/texts`);
-    // Task N2: an editable state field names a declared number state (optional or not), once.
+    // Task N2: an editable state field names a declared number state (optional or not), once. Task I3: or an enum state (a
+    // choice field); `once` (an optional state only) makes the field read-only once it holds a value.
     const fields = new Set<string>();
     automation.presentation?.stateFields?.forEach((field, i) => {
       const at = `${path}/presentation/stateFields/${i}/state`;
       const type = declared.states.get(field.state);
       if (!type) reject(at, 'reference', `Undeclared state "${field.state}"`);
-      if ((typeof type === 'object' && 'optional' in type ? type.optional : type) !== 'number')
-        reject(at, 'state', `State field "${field.state}" must be a number state`);
+      const optional = typeof type === 'object' && 'optional' in type;
+      const inner = optional ? type.optional : type;
+      if (inner !== 'number' && !(typeof inner === 'object' && 'enum' in inner))
+        reject(at, 'state', `State field "${field.state}" must be a number or enum state`);
+      if (field.once && !optional)
+        reject(`${path}/presentation/stateFields/${i}/once`, 'state', `State field "${field.state}" can only be set once when its state is optional`);
       if (fields.has(field.state)) reject(at, 'duplicate', `Duplicate state field "${field.state}"`);
       fields.add(field.state);
     });

@@ -266,6 +266,13 @@ A token resource that the character keeps in its `resources` pool (Boomberry Jam
 its actions `spend` `{ "resource": "jam_portions" }`); dice are `{ "count", "sides", "bonus"? }` objects
 (`{ "type": "roll", "dice": { "count": 1, "sides": 4 }, "as": "heal" }`), read back as `results.heal.total`.
 
+An effect with `"group": "<id>"` replaces the holder's other effects of that group when it is applied (DM-managed effects
+stay), as v1 `group` does: `{ "key": "Channeling: Fire", ..., "stacking": "replaceKey", "group": "channel" }`. A player
+choice that is made once and kept (Elementalist) is an optional enum state shown as a set-once choice field:
+`{ "type": "state", "id": "element", "valueType": { "enum": ["Air", "Fire"] }, "optional": true }` in a passive rule and
+`"presentation": { "stateFields": [{ "state": "element", "label": "Element", "once": true }] }`. The creation wizard asks
+for the state `element` (the saved character's `element`) from a foundation feature that declares it.
+
 The full step, trigger, effect and expression reference, with every field's meaning and the validation errors, is the
 [schema reference](AUTOMATION_V2_SCHEMA.md). The quickest way to author a new v2 entry is often to write the v1 form,
 run it through the converter (the rewrite script does this for maintained entries) and adjust the result.
@@ -906,7 +913,8 @@ feature with independently limited sub-abilities: a source-wide limit applies to
   children are not hidden. Leave it unset when a grant is a separate rules feature, such as Focus.
 - **Sorcerer selections:** `elementChoice: ["Air", ...]` on a foundation feature adds a required creation
   step, persisted as `element` on the choices and sheet. Existing sheets without a choice can set it once
-  on the feature. Action `chooseEffects: {count, options: [{id, label, effect, chooseTrait?}]}` requires
+  on the feature. The maintained Elementalist is v2: the optional enum state `element` with a set-once "Element" field
+  (see [Writing a v2 entry](#writing-a-v2-entry)). Action `chooseEffects: {count, options: [{id, label, effect, chooseTrait?}]}` requires
   exactly `count` distinct choices; `chooseTrait` replaces `@choice` in a modifier's stat path with the
   selected trait (Transcendence). These are normal removable effects with configured rest expiry.
   Action `channelRawPower: <EffectDef>` chooses an active domain card and vaults it. The player chooses

@@ -84,7 +84,8 @@ export interface ActorSnapshot {
   tracks: { hp: MarkedTrack; stress: MarkedTrack; armor: MarkedTrack; hope: { current: number; max: number };
     scars?: MarkedTrack; permanentHp?: MarkedTrack; gold?: { current: number } };
   /** Active effects by explicit key; `source` is the applying source instance key when known. */
-  effects: { id: string; key: string; source?: string; /** DM-managed: never replaced by a stacking rule. */ protected?: boolean }[];
+  effects: { id: string; key: string; source?: string; /** DM-managed: never replaced by a stacking rule. */ protected?: boolean;
+    /** The effect's named group (task I3, `Effect.group`; v1 `EffectDef.group`). */ group?: string }[];
   /** Whether the actor belongs to the connected party (for `selectTargets from: "connectedParty"`). */
   connected?: boolean;
 }
