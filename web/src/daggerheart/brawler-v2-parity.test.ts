@@ -281,6 +281,12 @@ describe('F2 Otherworldly damage type choice in the damage dialog', () => {
     for (const version of [1, 2] as const)
       expect(await damageDialog(await otherworldly(version, false)), `v${version}`).toMatchObject({ offered: false, label: 'Fists damage' });
   });
+
+  it('keeps the choice for a v1 Otherworldly stance effect without the flag (homebrew or saved before it) until task M', async () => {
+    const c = await otherworldly(1);
+    delete (c.effects[0] as { damageTypeChoice?: boolean }).damageTypeChoice;
+    expect(await damageDialog(c)).toMatchObject({ offered: true, label: 'Fists damage (magic)' });
+  });
 });
 
 describe('F2 refocus parity', () => {

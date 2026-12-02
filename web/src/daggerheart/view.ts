@@ -3281,7 +3281,9 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
     el('option', { value: 'physical' }, 'Physical damage'), el('option', { value: 'magic' }, 'Magic damage'));
   damageType.value = weapon?.damageType === 'magic' ? 'magic' : 'physical';
   // The physical/magic choice of a v1 effect or weapon flag, or of an active passive v2 `damageRules typeChoice` (task F2).
-  const otherworldly = () => !!weapon && (c.effects.some(e => e.damageTypeChoice) || !!weapon.automation?.damageTypeChoice
+  // v1 compatibility until task M: a v1 stance effect named Otherworldly (homebrew or saved before the flag) keeps the choice.
+  const otherworldly = () => !!weapon && (c.effects.some(e => e.damageTypeChoice || (e.stance && e.name === 'Otherworldly'))
+    || !!weapon.automation?.damageTypeChoice
     || !!v2Panel?.damageTypeChoice());
   const damageTypeField = el('label', { class: 'dh-roll-field' }, 'Otherworldly: damage type', damageType);
   damageTypeField.hidden = !otherworldly();
