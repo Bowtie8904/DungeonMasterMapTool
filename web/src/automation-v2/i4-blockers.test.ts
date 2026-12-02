@@ -61,7 +61,8 @@ describe('I4 blockers', () => {
     // [file, entry, the first unconverted field, its inventory owner]
     ['classes.json', 'warrior-call-of-the-slayer-foundation', 'hopeReward', 'I'],
     ['classes.json', 'warrior-call-of-the-slayer-mastery', 'partyDowntime', 'K'],
-    ['classes.json', 'druid', 'evolution', 'J'],
+    // Task J1 converted the Beastform rows and K1 Help an Ally; the Armored Sentry form's Armored Shell mitigation effect (L) stays.
+    ['classes.json', 'druid', 'mitigation', 'L'],
   ] as const)('%s %s stays v1 for %s (owner %s), not for an I4 field', (file, id, field, owner) => {
     const raw = JSON.parse(v1CatalogText(file)) as Row;
     const { legacy } = loadCatalogSources({ ...raw, entries: [entryOf(file, id)] });

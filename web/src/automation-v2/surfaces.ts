@@ -117,7 +117,7 @@ export interface RollRuleView {
 const PROBE_RULE = '__v2-ui-probe';
 const PROBE_RESULT = '__v2UiProbe';
 const STOPS = new Set<Step['type']>(['choose', 'requestAmount', 'selectTargets', 'selectEntities', 'requestRoll',
-  'branch', 'forEach', 'call', 'handler', 'repostRoll', 'summonEntities', 'borrowCard']);
+  'branch', 'forEach', 'call', 'handler', 'repostRoll', 'summonEntities', 'borrowCard', 'transform']);
 const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', scars: 'Scar',
   permanentHp: 'permanent HP', gold: 'gold coins', companionStress: 'companion Stress' };
 const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slots', hp: 'HP', scars: 'Scars',
@@ -139,7 +139,7 @@ const DUALITY_KINDS = new Set(['action', 'reaction']);
 const CANCEL_ALL: Interactions = {
   choose: () => CANCELLED, selectTargets: () => CANCELLED, selectEntities: () => CANCELLED, selectDice: () => CANCELLED,
   requestAmount: () => CANCELLED, requestRoll: () => CANCELLED, requestChatRoll: () => CANCELLED, requestDamage: () => CANCELLED,
-  summonEntities: () => CANCELLED, borrowCard: () => CANCELLED,
+  summonEntities: () => CANCELLED, borrowCard: () => CANCELLED, transform: () => CANCELLED,
 };
 
 const number = (value: JsonValue | undefined): number | undefined => typeof value === 'number' ? value : undefined;
@@ -429,6 +429,13 @@ export async function ruleCost(ctx: RuntimeContext, source: RuntimeSource, rule:
       if (typeof selected !== 'string' || !step.options.some(option => option.id === selected)) break;
       lets.push({ type: 'let', as: step.as, value: [selected] });
       continue;
+    }
+    // Task J1: a transformation pays its Stress after the form is chosen; the button shows it as the action's cost, as v1 does.
+    if (step.type === 'transform' && step.stress) {
+      const pool: PoolId = { actor: ctx.actor, track: 'stress' };
+      const existing = parts.find(part => samePool(part.pool, pool));
+      if (existing) existing.amount += step.stress;
+      else parts.push({ pool, label: poolLabel(ctx, pool, TRACK_COST), amount: step.stress });
     }
     if (STOPS.has(step.type)) break;
     if (step.type === 'let') { lets.push(step); continue; }

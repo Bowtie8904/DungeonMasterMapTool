@@ -70,6 +70,8 @@ const j3 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'J' });
 /** Marks a converting field delivered by backlog task J (card vaulting, subtask J4). */
 const j4 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'J' });
 const MOVE_CARD = 'step:moveCard';
+/** Marks a converting field delivered by backlog task J (transformation forms, subtask J1). */
+const j1 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'J' });
 /** Marks a converting field delivered by backlog task K (linked grants and source ends, subtask K2). */
 const k2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'K' });
 /** Marks a converting field delivered by backlog task K (the Splendor workflow, subtask K3). */
@@ -90,7 +92,6 @@ const kid = (m: FieldMapping, type: string, shape: Shape = 'object', path?: stri
 
 const DAMAGE_BEFORE = 'trigger:event + event:damage.before + step:adjustDamage';
 const DEATH = 'core:death-resolution';
-const WILDSHAPE = 'handler:wildshape-transformation';
 const COMPANION = 'handler:companion-lifecycle';
 /** Marks a converting field delivered by backlog task J (the companion lifecycle, subtask J2). */
 const j2 = (m: FieldMapping): FieldMapping => ({ ...m, convertedBy: 'J' });
@@ -181,9 +182,9 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'EffectDef.requiresEffect': g3(p(true, 'effect.while + expr:hasEffect', 'G3', 'effect.while hasEffect(<name>); the lifecycle ends dependent effects in turn.')),
   'EffectDef.endOnDamage': g3(p(true, 'effect.ends + event:damage.after', 'G3', 'Ends on damage.after when event.damage.amount > 0 (not negated) and event.damage.severity reaches the value.')),
   'EffectDef.endAfterIncomingDamage': g3(p(true, 'effect.ends + event:damage.after', 'G3', 'Ends on damage.after when event.damage.amount > 0 (damage taken, not negated). Preservation by a mitigation option is L\'s (preserveAfterIncomingDamage).')),
-  'EffectDef.beastform': h(false, WILDSHAPE, 'J'),
-  'EffectDef.features': kid(h(false, WILDSHAPE, 'J', 'Effect-granted features (the sheet\'s activeFeatures, hasFeature and the host feature lookup read them). Blocked (I3): every catalog user is Beastform data, the temporary features buildBeastform puts on a form effect and the feature a beastform chat benefit grants (Cannonball, ChatBenefit.featureAction); no Druid channel or aura effect carries features. Converting needs effect sources that carry named features (each a nested source with its own automation, counted by hasFeature, activeFeatures and the host lookup), which the wildshape handler (J1) defines with the form effect it builds, so the parity tests can run against a catalog user.'), 'Automation', 'object', '[].automation'),
-  'EffectDef.weapon': kid(h(false, WILDSHAPE, 'J', 'Replacement weapon (beastform attack).'), 'Automation', 'object', 'automation'),
+  'EffectDef.beastform': j1(p(true, 'effect.transformation', 'J', 'Task J1: `Effect.transformation {label}` (label "Beastform"): while held the holder cannot cast domain-card spells, the sheet shows the effect on its own page with a Drop button, and it ends when the last Hit Point is marked (browser syncEffectDependencies and damage.ts, host DruidEffects.normalize), as v1 reads beastform. Built by the transform step; a catalog effect carrying it converts too.')),
+  'EffectDef.features': kid(j1(p(true, 'effect.features', 'J', 'Task J1: `Effect.features`, nested sources `effect:<id>/feature:<i>` (automation-state source instances, host AutomationBatch effectFeature), counted by activeFeatures/hasFeature and the host feature lookup as v1. Converted with their own automation; v1 ignores a feature\'s own damage rules (only weapons and effects carry them), so `damage`/`damageTypeChoice` there reject. On a Beastform effect, effects a feature\'s sheet action applies last only while the form is held (v1 requiresEffect, engine.ts runActionDetailed): their `while` gains `hasEffect(<form>)`. A feature\'s v2 state follows its name to the next effect that grants it, as v1 keys its usage `feat:<name>` (syncAutomationState). Cannonball (its only other catalog user) is held by ChatBenefit.featureAction (G3).')), 'Automation', 'object', '[].automation'),
+  'EffectDef.weapon': kid(j1(p(true, 'effect.weapon', 'J', 'Task J1: `Effect.weapon` replaces the holder\'s active weapons while held (activeWeapons, host BrowserStatRules), stored with `generated: "effect"`. v1 weapon automation on it is not converted (unknown field).')), 'Automation', 'object', 'automation'),
   'EffectDef.stance': f2(p(true, 'step:setMode + effect.ends', 'F', `v1 marks the effect of every stance it shifts into (never authored; an authored stance flag rejects). A stance is the source's stance mode: setMode ends the previous stance's effect, and the effect ends on Severe damage that was not negated (damage.after, amount > 0 and severity >= 3) and when the last Hit Point is marked (hp.marked), as v1 drops it; those end conditions run with the effect lifecycle of G3. v1 also drops a stance the character no longer knows or whose tier is above theirs (syncDerived); v2 keeps such a mode until it ends.`)),
   'EffectDef.damageTypeChoice': f2(p(true, 'effect.automation + step:damageRules', 'F', `While the effect is active, successful attacks may deal physical or magic damage (the Otherworldly stance; v1 used to find that stance by name). Becomes damageRules typeChoice.`)),
   'EffectDef.mitigation': kid(p(false, DAMAGE_BEFORE, 'L'), 'MitigationOption', 'array'),
@@ -280,9 +281,9 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'ActionDef.requiresCompanion': j2(p(true, 'step:require + expr:companionAvailable', 'J', 'Delivered by J2: a leading require "Your companion is unavailable", ranked after the Hope minimum and before the Druid aura as in v1\'s actionBlocker; on roll options and triggers the same row blocker.')),
   'ActionDef.confirm': d2(p(true, 'rule.presentation.confirm', 'A2')),
   'ActionDef.companion': j2(p(true, 'step:require + step:change + expr:companionAvailable', 'J', 'Delivered by J2 for sheet actions: the companion availability blocker, then (after cost and uses, before the steps, as v1 runAction) comfortHope gains one Hope and comfortStress clears one owner Stress and one companionStress (track) with v1\'s single report line (explicitReport; only fields v1 reports before it may sit beside it). v1 also runs it from roll options and local roll triggers (commitRollOptions, the chat card) but not on its host trigger path; those rows stay open (no catalog user).')),
-  'ActionDef.beastform': h(false, WILDSHAPE, 'J'),
-  'ActionDef.assumeBeastform': h(false, WILDSHAPE, 'J', 'Item transformation into a fixed Beastform category.'),
-  'ActionDef.evolution': h(false, WILDSHAPE, 'J'),
+  'ActionDef.beastform': j1(p(true, 'step:transform', 'J', 'Task J1: a transform step of the beastform family after the action\'s cost, uses, steps and report (v1 runs the action, then adds the form effect). The player picks a form of the character\'s tier or lower in v1\'s dialog; the declared Stress becomes the step\'s waivable `stress`, paid after the choice unless a formWaiver covers the form, plus a hybrid\'s Stress. Other action paths beside it reject.')),
+  'ActionDef.assumeBeastform': j1(p(true, 'step:transform', 'J', 'Task J1: transform {form, catalog: true, duration: until}: the fixed ordinary form from the served class catalog (RuntimeContext.catalogForms, which reads v1 beastforms and v2 form steps), any tier, the action\'s own cost, "Transformed into <form> for the scene."')),
+  'ActionDef.evolution': j1(p(true, 'step:transform', 'J', 'Task J1: transform {evolution: true}: the dialog also asks for a trait, raised by 1 while the form lasts; the cost stays a plain spend (no waiver), as v1.')),
   'ActionDef.channel': i7(p(true, 'step:applyEffect + effect.group + effect.tags', 'I', 'Task I7: Druid Elemental Incarnation (druid.ts channelElement). The action\'s steps must apply the channel effect (group "channel"), which carries the tags channel and channel:<element>; v1 benefits of other sources become their own host watch rules on the tag (Automation.channelBenefit), and the host links the benefits of v1 features to a new v2 channel effect (DruidEffects.linkLegacyChannelBenefits, requiresEffect = the channel effect\'s name, as v1). A v1 channel effect reads as tagged (group channel, element from its name, as v1\'s activateAura reads it). Its entry is also held by grantsFeatures (K4).')),
   'ActionDef.aura': i7(p(true, 'step:require + step:use + step:applyEffect + effect.group + effect.tags + expr:hasEffectTag', 'I', 'Task I7: Druid Elemental Aura (druid.ts activateAura): the row blocker hasEffectTag("channel") ("Channel an element first"), the once-per-rest use, then an aura request effect (named after the action, group aura, tag aura, while hasEffectTag("channel")). The aura feature of the channeled element is a host watch rule on hasEffectTag("aura") && hasEffectTag("channel:<element>") that applies its aura in group aura, replacing the request in the same host transaction (Automation.channelBenefit; it needs auraElement, which the catalog now names). Differences: the report has no "Gained <aura>." line, and without a matching aura feature the request stays instead of v1 refusing before the use. Its entry is also held by grantsFeatures (K4).')),
   'ActionDef.report': p(true, 'step:report', 'A2'),
@@ -359,7 +360,7 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'RollOption.diceResource': i4(p(true, 'step:rollModifier + step:spend + expr:resource', 'I', 'Delivered by I4b: `rollModifier.diceResource` names the pool. The roll owner writes v1\'s "Dice resource" note on the contribution, the host keeps it on the breakdown entry (`RollDetail.notes`), and rules of any source read the dice as `event.roll.dice[].resource`; v1\'s readers (the chat card\'s rollContext and the host\'s WarriorAutomation) find the same note. An option without dice marks nothing in v1, so diceResource without dice rejects. The Slayer entries stay v1 for ResourceDef.sessionHope, hopeReward and partyDowntime.')),
   'RollOption.matchingDice': g2(p(true, 'step:outgoingDamage', 'G2', 'Delivered by G2d: the setting `matchingDice` of the option’s outgoingDamage step. v1 sends `damageRules.matchingDice` with the weapon damage request and the host doubles the matching dice when it rolls (it never edits a posted damage roll), so v2 carries the same flag on that request exactly as it does for `combo`, and blocks the roll on a host without Sacred Resonance. Offered on weapon damage rolls only.')),
   'RollOption.effectValue': d2(p(true, 'step:rollModifier + expr:state', 'D', 'Reads the effect-owned counter state as the option value (0 without a counter); inert and rejected outside effect-provided options.')),
-  'RollOption.rerollBelowProficiency': i4(p(true, 'step:outgoingDamage + expr:actor', 'I', 'Delivered by I4b: `outgoingDamage.rerollBelow` with the value actor.stats.proficiency, evaluated when the option is staged (v1 reads the derived Proficiency at the send). Beside rerollBelow it rejects (v1 uses Proficiency and ignores rerollBelow). Deadly Raptor on the Druid card stays v1 for the card\'s beastform fields.')),
+  'RollOption.rerollBelowProficiency': i4(p(true, 'step:outgoingDamage + expr:actor', 'I', 'Delivered by I4b: `outgoingDamage.rerollBelow` with the value actor.stats.proficiency, evaluated when the option is staged (v1 reads the derived Proficiency at the send). Beside rerollBelow it rejects (v1 uses Proficiency and ignores rerollBelow). Deadly Raptor on the Druid card converts with the card\'s Beastform categories (J1); the card stays v1 for other owners\' fields.')),
   'RollOption.exclusive': d2(p(true, 'rule.presentation.selectionGroup', 'A2')),
   'RollOption.combo': d2(p(true, 'step:outgoingDamage', 'D', 'A weapon damage roll carries the Combo die (damageRules.comboDie) and needs a host that rolls Combo Strike; only one Combo cost may be chosen across v1 and v2 options. F retains the Brawler handler itself.')),
   'RollOption.proficiency': d2(p(true, 'step:outgoingDamage', 'D', 'A damage roll adds the Proficiency dice; any other roll (an attack) carries the sum as the proficiency:N tag that the attack chat card hands to the damage dialog.')),
@@ -471,8 +472,8 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'Automation.companion': kid(j2(p(true, COMPANION_STEP, 'J', COMPANION_NOTE)), 'CompanionRules'),
   'Automation.companionTraining': j2(p(true, 'step:companionTraining', 'J', 'Delivered by J2: a companionTraining declaration of the extra picks (0 converts to nothing, as v1 adds nothing).')),
   'Automation.effectCounters': d2(p(true, 'automation.presentation.effectCounters', 'D', 'Read-only "value / dMax" or "Inactive" of the first active effect with that name, on the source row and (unless cardOnly) the sheet header.')),
-  'Automation.beastforms': kid(h(false, WILDSHAPE, 'J'), 'BeastformDef', 'array'),
-  'Automation.beastformFree': h(false, WILDSHAPE, 'J'),
+  'Automation.beastforms': kid(j1(p(true, 'step:form', 'J', 'Task J1: one form declaration of the beastform family per category (class and transformation features only). v1 ends a form holding a feature named Fragile on Major or greater damage (druid.ts); that feature\'s `ends` carry it.')), 'BeastformDef', 'array'),
+  'Automation.beastformFree': j1(p(true, 'step:formWaiver', 'J', 'Task J1: formWaiver {group: beastform, forms} of an active inventory item (v1 freeBeastformItem reads items with quantity); v1 freeBeastformItem also reads a v2 item\'s formWaiver on a mixed sheet, and the runtime a v1 item\'s beastformFree (legacyFormWaivers).')),
   'Automation.channelBenefit': kid(i7(p(true, 'trigger:watch + step:applyEffect + effect.while + expr:hasEffectTag', 'I', 'Task I7: Druid channel benefits. A benefit of element <E> (Elemental Dominion) is a host-applied watch rule (G3h) entering on hasEffectTag("channel:<E>") that applies the effect (replaceKey, as v1 addEffect) with while hasEffectTag("channel:<E>") in place of v1\'s overridden requiresEffect. An aura benefit (element "aura") enters on hasEffectTag("aura") && hasEffectTag("channel:<A>") and applies its effect in group aura; v1 names its element only in the feature name, so it needs channelBenefit.auraElement: <A> (the catalog names it for the four Elemental Aura features; without it the converter rejects it, v1-aura-element). Class, heritage and transformation features only. Its entries are also held by grantsFeatures (K4) and the Earth Dominion mitigation (L).')), 'EffectDef', 'object', 'effect'),
   'Automation.unarmedWeapon': f2(p(true, 'step:generatedWeapon + step:state', 'F', 'Task F4: a generatedWeapon step (the active weapon while no other weapon is active) whose trait is the source state unarmedTrait (seeded from the legacy brawlerTrait; default the highest trait) and whose own modify step is v1\'s hard-coded +1 Evasion while it is active.')),
   'Automation.stances': f2(kid(p(true, 'step:state + step:setMode', 'F', `Declares the known stances as state.knownStances (string array, seeded from the legacy knownStances list); the stances themselves are the choices and setMode effects of the source's shiftStance actions. A shiftStance action of a source without stances rejects (v1-reference).`), 'EffectDef', 'object', '[].effect')),
@@ -519,18 +520,18 @@ export const INVENTORY: Readonly<Record<string, FieldMapping>> = {
   'WeaponProfile.damageType': p(true, 'step:weaponProfile', 'A2'),
 
   // ---- BeastformDef ---------------------------------------------------------------------------------------------
-  'BeastformDef.name': h(false, WILDSHAPE, 'J'),
-  'BeastformDef.tier': h(false, WILDSHAPE, 'J'),
-  'BeastformDef.examples': h(false, WILDSHAPE, 'J'),
-  'BeastformDef.trait': h(false, WILDSHAPE, 'J'),
-  'BeastformDef.bonus': h(false, WILDSHAPE, 'J'),
-  'BeastformDef.evasion': h(false, WILDSHAPE, 'J'),
-  'BeastformDef.damage': h(false, WILDSHAPE, 'J'),
-  'BeastformDef.range': h(false, WILDSHAPE, 'J'),
-  'BeastformDef.advantages': h(false, WILDSHAPE, 'J'),
-  'BeastformDef.features': kid(h(false, WILDSHAPE, 'J'), 'Automation', 'object', '[].automation'),
-  'BeastformDef.evolved': h(false, WILDSHAPE, 'J'),
-  'BeastformDef.hybrid': h(false, WILDSHAPE, 'J'),
+  'BeastformDef.name': j1(p(true, 'step:form', 'J')),
+  'BeastformDef.tier': j1(p(true, 'step:form', 'J')),
+  'BeastformDef.examples': j1(p(true, 'step:form', 'J')),
+  'BeastformDef.trait': j1(p(true, 'step:form', 'J')),
+  'BeastformDef.bonus': j1(p(true, 'step:form', 'J')),
+  'BeastformDef.evasion': j1(p(true, 'step:form', 'J')),
+  'BeastformDef.damage': j1(p(true, 'step:form', 'J')),
+  'BeastformDef.range': j1(p(true, 'step:form', 'J')),
+  'BeastformDef.advantages': j1(p(true, 'step:form', 'J')),
+  'BeastformDef.features': kid(j1(p(true, 'step:form + effect.features', 'J', 'Task J1: form features, each converted as its own source (FormFeature); the composed effect grants the chosen ones and keeps the damage rules of the first that has any (druid.ts copies one feature\'s damage).')), 'Automation', 'object', '[].automation'),
+  'BeastformDef.evolved': j1(p(true, 'step:form', 'J')),
+  'BeastformDef.hybrid': j1(p(true, 'step:form', 'J')),
 
   // ---- RestBenefit (extends ActionDef) --------------------------------------------------------------------------
   'RestBenefit.chooseAlly': p(false, 'trigger:event + event:rest.started + step:selectTargets', 'L2'),

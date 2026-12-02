@@ -1,7 +1,9 @@
 import { CatalogValidationError, isObject, pointer, reject } from './diagnostics';
 import { CATEGORIES, HELP_DICE, TOKEN_CONDITION_ICONS, TRAITS, type Automation, type HelpDie, type Catalog, type Category, type Dice, type Effect,
+  type EffectFeature, type EffectWeapon, type FormFeature, type FormStep,
   ROLL_TRAITS, type Expression, type NumberValue, type ResourceRef, type RollTarget, type Rule, type Stat, type Step,
   type Texts, type Trigger, type ValidationOptions } from './schema';
+import { linkFormFeatures, V1_FORM_GROUP, V1_FORM_LABEL } from './transform';
 import { requireEnvelope, validateCatalog } from './validate';
 import { validateTexts } from '../daggerheart/texts';
 
@@ -284,7 +286,7 @@ class SourceConverter {
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
       'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'actionBenefits', 'usesOverrides',
       'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice', 'channelBenefit', 'entity',
-      'mitigation', 'conditionalMitigation', 'companion', 'companionTraining', 'helpAllyDie', 'helpAllyEvasion', 'helpAllyExperience']);
+      'mitigation', 'conditionalMitigation', 'companion', 'companionTraining', 'helpAllyDie', 'helpAllyEvasion', 'helpAllyExperience', 'beastforms', 'beastformFree']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -541,6 +543,11 @@ class SourceConverter {
       if (!Number.isInteger(count) || count < 0 || count > 100) reject(at, 'v1-bounds', 'companionTraining must be a whole number from 0 to 100');
       if (count > 0) result.rules.push({ id: 'companion-training', trigger: { type: 'passive' }, steps: [{ type: 'companionTraining', count }] });
     }
+    if (input.beastforms !== undefined) {
+      const forms = this.beastforms(input.beastforms, `${path}/beastforms`);
+      if (forms.length) result.rules.push({ id: 'beastforms', trigger: { type: 'passive' }, steps: forms });
+    }
+    if (input.beastformFree !== undefined) result.rules.push(this.beastformFree(input.beastformFree, `${path}/beastformFree`));
     if (input.unarmedWeapon !== undefined) result.rules.push(unarmedWeapon(input.unarmedWeapon, `${path}/unarmedWeapon`));
     if (input.criticalMelee !== undefined) result.rules.push(...criticalMelee(input.criticalMelee, `${path}/criticalMelee`));
     this.attackRoll = ['actions', 'conditionalActions'].some(key => Array.isArray(input[key]) && (input[key] as unknown[]).some(action =>
@@ -1415,7 +1422,7 @@ class SourceConverter {
       reject(pointer(path, field), 'v1-unsupported', `${field} is effect-instance data written when the effect is applied or edited, never authored; remove it`);
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
-      'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', ...LIFECYCLE_FIELDS]);
+      'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', 'beastform', 'weapon', 'features', ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
@@ -1487,7 +1494,158 @@ class SourceConverter {
       converted.rules.push({ id: 'blocks-movement', trigger: { type: 'passive' }, steps: [{ type: 'tokenMovement', blocked: true }] });
     }
     if (converted) effect.automation = converted;
+    // Task J1: a replacement weapon, granted features and the transformation marker (v1 `weapon`, `features`, `beastform`).
+    if (input.weapon !== undefined) effect.weapon = this.effectWeapon(input.weapon, `${path}/weapon`);
+    const transformation = input.beastform !== undefined && flag(input.beastform, `${path}/beastform`);
+    if (transformation) effect.transformation = { label: V1_FORM_LABEL };
+    if (input.features !== undefined) {
+      const features = array(input.features, `${path}/features`).map((value, i) => this.effectFeature(value, `${path}/features/${i}`, false));
+      if (features.length > 32) reject(`${path}/features`, 'v1-bounds', 'An effect grants at most 32 features');
+      // v1 links what a feature of a Beastform effect applies to that effect (engine.ts runActionDetailed); other effects' features apply plainly.
+      if (features.length) effect.features = transformation ? linkFormFeatures(features, effect.key) : features;
+    }
     return effect;
+  }
+
+  /** Task J1: v1 `EffectDef.weapon`, a sheet weapon without automation (the host stamps `generated`). */
+  private effectWeapon(value: unknown, path: string): EffectWeapon {
+    const weapon = object(value, path, ['name', 'generated', 'trait', 'damage', 'damageType', 'range', 'slot', 'hands', 'tier']);
+    if (weapon.generated !== undefined) text(weapon.generated, `${path}/generated`);
+    const damage = text(weapon.damage, `${path}/damage`);
+    if (!/^[0-9]{0,3}d[0-9]{1,4}(\+[0-9]{0,3}d[0-9]{1,4})*([+-][0-9]{1,4})?$/.test(damage) || damage.length > 64)
+      reject(`${path}/damage`, 'v1-shape', 'Expected weapon damage dice such as "d8+2"');
+    if (weapon.hands !== 1 && weapon.hands !== 2) reject(`${path}/hands`, 'v1-shape', 'Expected 1 or 2 hands');
+    const tier = numeric(weapon.tier, `${path}/tier`);
+    if (!Number.isInteger(tier) || tier < 1 || tier > 4) reject(`${path}/tier`, 'v1-bounds', 'Tier must be a whole number from 1 to 4');
+    return { name: text(weapon.name, `${path}/name`), trait: oneOf(weapon.trait, TRAITS, `${path}/trait`), damage,
+      damageType: weapon.damageType === undefined ? 'phys' : oneOf(weapon.damageType, ['phys', 'magic'], `${path}/damageType`),
+      range: text(weapon.range, `${path}/range`), slot: oneOf(weapon.slot, ['Primary', 'Secondary'], `${path}/slot`),
+      hands: weapon.hands, tier };
+  }
+
+  /**
+   * Task J1: a feature an effect grants (v1 `EffectDef.features`) or a Beastform category's feature (`form`, v1 `BeastformDef.features`):
+   * a nested source with its own converted automation. v1 reads damage rules only from weapons and effects, so a feature's own
+   * `damage` is inert on an effect; a Beastform copies its first feature's `damage` onto the form effect (druid.ts), which the form's
+   * composed effect keeps as that feature's rule.
+   */
+  private effectFeature(value: unknown, path: string, form: boolean): EffectFeature {
+    const feature = object(value, path, ['name', 'text', 'automation', 'source']);
+    if (feature.source !== undefined) text(feature.source, `${path}/source`, true);
+    const result: EffectFeature = { name: text(feature.name, `${path}/name`), text: feature.text === undefined ? '' : text(feature.text, `${path}/text`, true) };
+    if (result.name.length > 240) reject(`${path}/name`, 'v1-bounds', 'Feature names are at most 240 characters');
+    if (feature.automation !== undefined) {
+      const automation = object(feature.automation, `${path}/automation`);
+      for (const field of form ? ['damageTypeChoice'] : ['damage', 'damageTypeChoice'])
+        if (automation[field] !== undefined)
+          reject(`${path}/automation/${field}`, 'v1-ambiguous', `v1 ignores ${field} of a feature an effect grants; remove it`);
+      result.automation = new SourceConverter('classes').convert(automation, `${path}/automation`);
+    }
+    return result;
+  }
+
+  /**
+   * Task J1: v1 `Automation.beastforms` (a class feature's Beastform categories; druid.ts reads every feature's, and the class
+   * catalog's for an item's fixed Beastform). Each category becomes a `form` declaration of the `beastform` family; v1 ends a form
+   * holding a feature named "Fragile" when its holder takes Major or greater damage (druid.ts `endOnDamage: 2`), which becomes that
+   * feature's `ends`.
+   */
+  private beastforms(value: unknown, path: string): FormStep[] {
+    if (this.category !== undefined && this.category !== 'classes' && this.category !== 'transformations')
+      reject(path, 'v1-ambiguous', 'v1 reads Beastform categories only from class and transformation features; remove beastforms');
+    const names = new Set<string>();
+    return array(value, path).map((item, i) => {
+      const at = `${path}/${i}`;
+      const input = object(item, at, ['name', 'tier', 'examples', 'trait', 'bonus', 'evasion', 'damage', 'range', 'advantages',
+        'features', 'evolved', 'hybrid']);
+      const whole = (key: string, value: unknown, min: number, max: number) => {
+        const n = numeric(value, key);
+        if (!Number.isInteger(n) || n < min || n > max) reject(key, 'v1-bounds', `Expected a whole number from ${min} to ${max}`);
+        return n;
+      };
+      const name = text(input.name, `${at}/name`);
+      if (name.length > 240) reject(`${at}/name`, 'v1-bounds', 'Beastform names are at most 240 characters');
+      if (names.has(name)) reject(`${at}/name`, 'v1-ambiguous', `Beastform "${name}" is listed twice; v1 offers both but transforms into the first`);
+      names.add(name);
+      const form: FormStep = { type: 'form', group: V1_FORM_GROUP, name, tier: whole(`${at}/tier`, input.tier, 1, 4) };
+      if (input.examples !== undefined) form.examples = text(input.examples, `${at}/examples`, true);
+      if (input.trait !== undefined) form.trait = oneOf(input.trait, TRAITS, `${at}/trait`);
+      if (input.bonus !== undefined) form.bonus = whole(`${at}/bonus`, input.bonus, -100, 100);
+      if (input.evasion !== undefined) form.evasion = whole(`${at}/evasion`, input.evasion, -100, 100);
+      if (input.damage !== undefined) {
+        const damage = text(input.damage, `${at}/damage`);
+        if (!/^[0-9]{0,3}d[0-9]{1,4}(\+[0-9]{0,3}d[0-9]{1,4})*([+-][0-9]{1,4})?$/.test(damage) || damage.length > 64)
+          reject(`${at}/damage`, 'v1-shape', 'Expected weapon damage dice such as "d8+2"');
+        form.damage = damage;
+      }
+      if (input.range !== undefined) form.range = text(input.range, `${at}/range`);
+      if (input.advantages !== undefined) {
+        form.advantages = array(input.advantages, `${at}/advantages`).map((advantage, j) => text(advantage, `${at}/advantages/${j}`));
+        if (new Set(form.advantages).size !== form.advantages.length) reject(`${at}/advantages`, 'v1-ambiguous', 'An advantage is listed twice');
+        if (form.advantages.length > 32) reject(`${at}/advantages`, 'v1-bounds', 'A Beastform lists at most 32 advantages');
+      }
+      if (input.features !== undefined) {
+        form.features = array(input.features, `${at}/features`).map((feature, j): FormFeature => {
+          const converted: FormFeature = this.effectFeature(feature, `${at}/features/${j}`, true);
+          if (converted.name === 'Fragile')
+            converted.ends = [{ event: 'damage.after', when: formula('event.damage.amount > 0 && event.damage.severity >= 2') }];
+          return converted;
+        });
+        if (form.features.length > 32) reject(`${at}/features`, 'v1-bounds', 'A Beastform has at most 32 features');
+      }
+      if (input.evolved !== undefined) {
+        const evolved = object(input.evolved, `${at}/evolved`, ['maxTier', 'damage', 'trait', 'evasion', 'increaseDie']);
+        form.evolved = { maxTier: whole(`${at}/evolved/maxTier`, evolved.maxTier, 1, 4), damage: whole(`${at}/evolved/damage`, evolved.damage, -100, 100),
+          trait: whole(`${at}/evolved/trait`, evolved.trait, -100, 100), evasion: whole(`${at}/evolved/evasion`, evolved.evasion, -100, 100) };
+        if (evolved.increaseDie !== undefined && flag(evolved.increaseDie, `${at}/evolved/increaseDie`)) form.evolved.increaseDie = true;
+      }
+      if (input.hybrid !== undefined) {
+        const hybrid = object(input.hybrid, `${at}/hybrid`, ['count', 'maxTier', 'advantages', 'features', 'stress']);
+        form.hybrid = { count: whole(`${at}/hybrid/count`, hybrid.count, 2, 8), maxTier: whole(`${at}/hybrid/maxTier`, hybrid.maxTier, 1, 4),
+          advantages: whole(`${at}/hybrid/advantages`, hybrid.advantages, 0, 32), features: whole(`${at}/hybrid/features`, hybrid.features, 0, 32),
+          stress: whole(`${at}/hybrid/stress`, hybrid.stress, 0, 100) };
+      }
+      return form;
+    });
+  }
+
+  /** Task J1: v1 `beastformFree` (Puddleduck's Fins): an inventory item with quantity waives the Beastform Stress of these categories. */
+  private beastformFree(value: unknown, path: string): Rule {
+    if (this.category !== undefined && this.category !== 'items' && this.category !== 'consumables')
+      reject(path, 'v1-ambiguous', 'v1 reads beastformFree only from inventory items; remove it');
+    const forms = array(value, path).map((form, i) => text(form, `${path}/${i}`));
+    if (!forms.length) reject(path, 'v1-shape', 'beastformFree needs at least one Beastform category');
+    if (forms.length > 64 || new Set(forms).size !== forms.length) reject(path, 'v1-ambiguous', 'beastformFree lists 1-64 distinct categories');
+    return { id: 'beastform-free', trigger: { type: 'passive' }, steps: [{ type: 'formWaiver', group: V1_FORM_GROUP, forms }] };
+  }
+
+  /**
+   * Task J1: v1's Beastform, Evolution and fixed-Beastform actions (view.ts reaches them after its other action paths, then druid.ts
+   * runs the action and adds the form effect). `assumeBeastform` transforms into a category of the class catalog for its `until`;
+   * `evolution` asks for the raised trait; a plain `beastform` action's Stress is paid after the choice unless a waiver covers it.
+   */
+  private transformAction(input: LegacyObject, path: string): { step: Extract<Step, { type: 'transform' }>; waivable: boolean } | undefined {
+    const field = ['assumeBeastform', 'evolution', 'beastform'].find(key => input[key] !== undefined);
+    if (!field) return undefined;
+    for (const other of ['selectAmount', 'hostOwned', 'resourceRoll', 'hopeDice', 'patronDice', 'spendFavor', 'menacingReach', 'target',
+      'check', 'chatBenefits', 'actionRoll', 'damage', 'table', 'layerRoll', 'portions', 'shiftStance', 'refocus', 'chatDamage',
+      'followUpAction', 'selectedAmount', 'hostRollAction', 'deferSourceUse', 'channel', 'aura', 'summon', 'specialAction',
+      'copycat', 'codexSwap', 'channelRawPower', 'chooseEffects', 'helpAlly', 'splendorAction'])
+      if (input[other] !== undefined)
+        reject(pointer(path, other), 'v1-ambiguous', `v1 handles ${other} on its own path instead of the Beastform transformation; remove one of them`);
+    if (input.assumeBeastform !== undefined) {
+      if (input.beastform !== undefined || input.evolution !== undefined)
+        reject(`${path}/assumeBeastform`, 'v1-ambiguous', 'v1 assumes the fixed Beastform and ignores beastform and evolution beside assumeBeastform; remove one of them');
+      const spec = object(input.assumeBeastform, `${path}/assumeBeastform`, ['form', 'until']);
+      const form = text(spec.form, `${path}/assumeBeastform/form`);
+      if (form.length > 240) reject(`${path}/assumeBeastform/form`, 'v1-bounds', 'Beastform names are at most 240 characters');
+      return { waivable: false, step: { type: 'transform', group: V1_FORM_GROUP, label: V1_FORM_LABEL, form, catalog: true,
+        ...spec.until !== undefined && { duration: oneOf(spec.until, ['manual', ...WINDOWS], `${path}/assumeBeastform/until`) } } };
+    }
+    const evolution = input.evolution !== undefined && flag(input.evolution, `${path}/evolution`);
+    const beastform = input.beastform !== undefined && flag(input.beastform, `${path}/beastform`);
+    if (!evolution && !beastform) reject(`${path}/${field}`, 'v1-ambiguous', `${field}: false does nothing in v1; remove it`);
+    return { waivable: !evolution, step: { type: 'transform', group: V1_FORM_GROUP, label: V1_FORM_LABEL, ...evolution && { evolution: true } } };
   }
 
   /**
@@ -2015,7 +2173,9 @@ class SourceConverter {
       // Task J2: companion actions and their availability check.
       'requiresCompanion', 'companion',
       // Task K3: Splendor's host workflow (every kind but one is rejected with its named blocker).
-      'splendorAction']
+      'splendorAction',
+      // Task J1: Beastform, Evolution and an item's fixed Beastform.
+      'beastform', 'evolution', 'assumeBeastform']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -2120,6 +2280,7 @@ class SourceConverter {
     if (reach) gateBlockers.push(...reach.blockers);
     const comfort = kind === 'action' ? this.companionAction(input, path) : undefined;
     if (comfort) gateBlockers.push(comfort.blocker);
+    const transform = kind === 'action' ? this.transformAction(input, path) : undefined;
     const effectOption = kind === 'option' && !active && input.effect !== undefined ? this.optionEffect(input, path) : undefined;
     if (effectOption) gates.push(`!hasEffect(${JSON.stringify(effectOption.name)})`);
     if (active) gates.push(`hasEffect(${JSON.stringify(active.name)})`);
@@ -2496,6 +2657,13 @@ class SourceConverter {
         rule.steps.push({ type: 'let', as, value: amount });
         amount = formula(`results.${as}`);
       }
+      // Task J1: v1 pays the Beastform action's Stress after the form is chosen, unless an item waives it for that form.
+      if (transform?.waivable && key === 'stress') {
+        if (typeof amount !== 'number' || !Number.isInteger(amount) || amount > 100)
+          reject(pointer(`${path}/cost`, key), 'v1-cost', 'The Stress cost of a Beastform action must be a whole number from 0 to 100');
+        if (amount > 0) transform.step.stress = amount;
+        continue;
+      }
       // v1 pays a gold cost from the character's coins (task N2: the gold core track).
       spends.push({ type: 'spend', resource: this.resource(key, pointer(`${path}/cost`, key), true, ['gold']), amount,
         ...(preview !== undefined && { preview }) });
@@ -2632,6 +2800,13 @@ class SourceConverter {
       if (this.category !== 'domain-cards')
         reject(`${path}/vaultSource`, 'v1-ambiguous', 'v1 vaults a domain card after its roll; only a domain card can be vaulted');
       rule.steps.push({ type: 'moveCard', operation: 'vault' });
+    }
+    // Task J1: v1 adds the form effect after running the action (cost, uses, steps, report). v1 logs no line for the form effect it
+    // adds or replaces, only its own: without steps of the action's own, the report keeps the cost line and the report steps.
+    if (transform) {
+      rule.steps.push(transform.step);
+      if (input.steps === undefined && input.toggleEffect === undefined && input.endEffect === undefined)
+        rule.presentation = { ...rule.presentation, explicitReport: true };
     }
     // v1 sends the reroll from the chat card once the host has paid for the trigger.
     if (posted?.repeat) rule.steps.push(posted.repeat);

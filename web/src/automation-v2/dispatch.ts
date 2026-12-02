@@ -16,6 +16,7 @@ import { availableActions, collectPassiveRollModifiers, collectPassiveStats, gro
   type LegacyResource, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
+import { V1_FORM_GROUP } from './transform';
 
 export interface DispatchOptions {
   /** Acting actor ID used in the workflow state; defaults to `"self"`. */
@@ -413,6 +414,11 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
     // Read only by group rooms and re-clamping (task N2), so it is built on first read.
     get legacyResources() { return legacy ??= legacyResources(c); },
     get legacyUsesOverrides() { return legacyUsesOverrides(c); },
+    // Task J1: v1 beastformFree of inventory items with quantity, which a v2 transform reads after the v2 waivers (a mixed sheet).
+    get legacyFormWaivers() {
+      return c.inventory.filter(item => item.qty > 0 && automationKind(item.automation) === 'v1' && Array.isArray(item.automation?.beastformFree))
+        .map(item => ({ name: item.name, group: V1_FORM_GROUP, forms: [...item.automation!.beastformFree!] }));
+    },
     templates: options.templates,
     handlers: options.handlers,
     interactions: options.interactions,

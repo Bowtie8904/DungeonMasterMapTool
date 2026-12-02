@@ -9,9 +9,11 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, die
   evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
   Optional, optionalGold, optionalTrack, toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
-import { CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
+import { CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type FormStep, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
-import { CLAIM_STEPS, eventScope, isClaimSourceTarget, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL } from './validate';
+import { CLAIM_STEPS, eventScope, isClaimSourceTarget, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
+  TRANSFORM_CONTEXT } from './validate';
+import { composeForm, transformedLine, type TransformChoice, type TransformRequest } from './transform';
 
 /** Largest die count and die size a runtime roll accepts. */
 export const MAX_DICE = 1000;
@@ -264,6 +266,8 @@ export interface Interactions {
   summonEntities?(request: SummonRequest): Answer<Readonly<Record<string, number>>>;
   /** Task J3: the card the player borrows (`borrowCard`). */
   borrowCard?(request: BorrowRequest): Answer<BorrowChoice>;
+  /** Task J1: the form a `transform` step applies (v1's Beastform dialog). */
+  transform?(request: TransformRequest): Answer<TransformChoice>;
   /** Returns the completed roll as documented roll data (validated before use). Options run inside the roll join through `nested`. */
   requestRoll?(request: RollRequest, nested?: NestedRuns): Answer<unknown>;
   /** Posts a plain roll to the chat. Resolves true once it was sent; the host rolls it, so the run never learns the result. */
@@ -335,6 +339,16 @@ export interface RuntimeContext {
    * `optionTag("<id>")` reads (task G2e); undefined where the owner writes none. Without it, `optionTag` fails the run.
    */
   optionTag?(source: RuntimeSource, optionId: string): string | undefined;
+  /**
+   * Task J1: the forms of a family that the served class catalog declares (a `transform` with `catalog`, v1 `assumeBeastform`, which
+   * reads the Druid class catalog). Without it such a step fails.
+   */
+  catalogForms?(group: string): readonly FormStep[] | Promise<readonly FormStep[]>;
+  /**
+   * Task J1: form waivers of the sheet's active v1 sources (v1 `beastformFree` of an inventory item with quantity), after those the
+   * v2 sources declare (`formWaiver`).
+   */
+  legacyFormWaivers?: readonly { name: string; group: string; forms: readonly string[] }[];
   /** Returns an integer in 1..sides. Defaults to a uniform cryptographic die. */
   rollDie?(sides: number): number;
   /** Returns a new effect ID (1-300 characters). Defaults to a random UUID. */
@@ -404,6 +418,12 @@ function nestedSteps(step: Step): Step[][] {
     case 'table': return step.outcomes.map(outcome => outcome.steps ?? []);
     default: return [];
   }
+}
+
+/** Task J1: the `form` or `formWaiver` declarations of an automation (top-level steps of its unconditional passive rules). */
+export function formSteps<T extends 'form' | 'formWaiver'>(automation: Automation, type: T): Extract<Step, { type: T }>[] {
+  return automation.rules.filter(rule => rule.trigger.type === 'passive' && rule.condition === undefined)
+    .flatMap(rule => rule.steps.filter((step): step is Extract<Step, { type: T }> => step.type === type));
 }
 
 /** Declarations of one automation block: top-level steps of passive rules plus entity kinds and mode groups. */
@@ -483,7 +503,7 @@ export function cryptoDie(sides: number): number {
 
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
   'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax',
-  'entityPool', 'helpDie', 'helpExperiences', 'helpEvasion']);
+  'entityPool', 'helpDie', 'helpExperiences', 'helpEvasion', 'form', 'formWaiver']);
 const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
 const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
   'disadvantageDie', 'replaceDie', 'extraDie', 'helperDie']);
@@ -518,6 +538,7 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   if (step.type === 'summonEntities' && trigger.type !== 'action') return SUMMON_CONTEXT;
   if (step.type === 'borrowCard' && trigger.type !== 'action') return BORROW_CONTEXT;
   if (step.type === 'helpAlly' && trigger.type !== 'action') return 'helpAlly requires an action rule';
+  if (step.type === 'transform' && trigger.type !== 'action') return TRANSFORM_CONTEXT;
   if (step.type === 'outgoingDamage' && roll !== 'before') return 'outgoingDamage requires a before-roll trigger';
   if (step.type === 'experienceCost' && roll !== 'before') return 'Experience cost replacement requires a before-roll trigger';
   if (step.type === 'rollOutcome' && roll !== 'after') return 'rollOutcome requires an after-roll trigger';
@@ -971,6 +992,7 @@ class Execution {
       case 'updateEntity': return this.updateEntity(frame, step, path);
       case 'removeEntity': return this.removeEntity(frame, step, path);
       case 'summonEntities': return this.summonEntities(frame, step, path);
+      case 'transform': return this.transform(frame, step, path);
       case 'setMode': return this.setMode(frame, step, path);
       case 'clearMode': return this.clearMode(frame, step, path);
       case 'report': return this.report(frame, step, path);
@@ -1091,6 +1113,9 @@ class Execution {
       case 'weaponRestriction': case 'attach': case 'restConfig': case 'deathMove': case 'tokenLight': case 'tokenMovement': case 'counterMax':
       case 'entityPool': case 'helpDie': case 'helpExperiences': case 'helpEvasion':
         this.emit({ ...structuredClone(step) as unknown as Operation, source }); break;
+      // Task J1: read by `transform` steps from the declaring source, never folded.
+      case 'form': this.emit({ type: 'form', source, group: step.group, name: step.name }); break;
+      case 'formWaiver': this.emit({ type: 'formWaiver', source, group: step.group, forms: [...step.forms] }); break;
       default: this.fail(frame, path, 'unsupported', `Unsupported step type "${(step as { type: unknown }).type}"`);
     }
     return undefined;
@@ -2037,6 +2062,73 @@ class Execution {
       else merged.push({ ...part });
     }
     return merged.length > 1 || merged[0]?.source !== main ? merged : undefined;
+  }
+
+  /**
+   * Task J1: the forms of `group` the character's active sources declare, in source order (v1 `beastformCatalog` reads every
+   * feature's `beastforms`); the running source counts even when the caller did not list it.
+   */
+  private declaredForms(from: RuntimeSource, group: string): FormStep[] {
+    return this.poolSources(from).filter(source => !source.inactive || source.key === from.key)
+      .flatMap(source => formSteps(source.automation, 'form').filter(step => step.group === group));
+  }
+
+  /** Task J1: the name of the first active source whose `formWaiver` of `group` lists `form` (v1 `freeBeastformItem`). */
+  private formWaiver(from: RuntimeSource, group: string, form: string): string | undefined {
+    const own = this.poolSources(from).find(source => !source.inactive
+      && formSteps(source.automation, 'formWaiver').some(step => step.group === group && step.forms.includes(form)));
+    return own?.name ?? this.ctx.legacyFormWaivers?.find(waiver => waiver.group === group && waiver.forms.includes(form))?.name;
+  }
+
+  /**
+   * Task J1: v1's Beastform, Evolution and assume-Beastform actions (druid.ts `transformBeastform`, `assumeBeastform`). The player
+   * picks a form (unless the step fixes one), the run pays the step's Stress (none while a waiver covers the form) plus a hybrid's
+   * own, applies the composed form effect (its group replaces the previous form) and reports v1's lines.
+   */
+  private async transform(frame: Frame, step: Extract<Step, { type: 'transform' }>, path: string): Promise<undefined> {
+    const actor = this.actorSnapshot(frame, this.ctx.actor, path);
+    const { label, group } = step;
+    let catalog: FormStep[];
+    if (step.catalog) {
+      if (!this.ctx.catalogForms) return this.fail(frame, path, 'unavailable', `The class catalog's ${label} forms are not available here`);
+      const served = await this.ctx.catalogForms(group);
+      catalog = structuredClone([...served]).filter(form => form.group === group);
+    } else catalog = structuredClone(this.declaredForms(frame.source, group));
+    let choice: TransformChoice;
+    if (step.form !== undefined) {
+      const fixed = catalog.find(form => form.name === step.form);
+      if (!fixed || fixed.evolved || fixed.hybrid)
+        this.fail(frame, `${path}/form`, 'unavailable', step.catalog ? `The class catalog has no ${step.form} ${label}.` : `No ${step.form} ${label} is available.`);
+      choice = { form: step.form };
+    } else {
+      const rule = frame.rule === undefined ? undefined : frame.source.automation.rules.find(item => item.id === frame.rule);
+      const request: TransformRequest = { prompt: rule?.label ?? frame.source.name, label, evolution: !!step.evolution, tier: actor.tier,
+        forms: structuredClone(catalog) };
+      const answer = await this.answer(path, this.provider(frame, 'transform', path)(request));
+      if (typeof answer !== 'object' || answer === null || Array.isArray(answer) || typeof (answer as { form?: unknown }).form !== 'string')
+        return this.fail(frame, path, 'interaction', `Expected a ${label} choice`);
+      choice = structuredClone(answer) as TransformChoice;
+    }
+    let composed: ReturnType<typeof composeForm>;
+    try {
+      composed = composeForm(catalog, choice, { group, label, tier: actor.tier, anyTier: step.form !== undefined,
+        evolution: !!step.evolution, duration: step.duration });
+    } catch (error) {
+      return this.fail(frame, path, 'interaction', error instanceof Error ? error.message : String(error));
+    }
+    // v1 waives the Beastform action's own Stress for a covered form; Evolution and a fixed form pay their costs as declared.
+    const waiver = step.evolution || step.form !== undefined ? undefined : this.formWaiver(frame.source, group, choice.form);
+    const stress = (waiver ? 0 : step.stress ?? 0) + composed.stress;
+    if (stress > 0) await this.spend(frame, { type: 'spend', resource: { track: 'stress' }, amount: stress }, path);
+    this.apply(frame, composed.effect, this.ctx.actor, `${path}/form`);
+    const lines = [...waiver ? [`${waiver}: no Stress marked for this ${label}.`] : [],
+      transformedLine(composed.effect, label, { ...step.form !== undefined && { fixed: step.form, duration: step.duration },
+        ...step.evolution && { trait: choice.trait } })];
+    for (const text of lines) {
+      this.reports.push(text);
+      this.emit({ type: 'report', source: frame.source.key, text });
+    }
+    return undefined;
   }
 
   private async summonEntities(frame: Frame, step: Extract<Step, { type: 'summonEntities' }>, path: string): Promise<undefined> {

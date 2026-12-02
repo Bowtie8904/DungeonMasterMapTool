@@ -36,7 +36,7 @@ final class AutomationValidator {
     private static final Set<String> CURRENT_TRACKS = Set.of("hope", "gold");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement",
-            "counterMax", "entityPool", "companion", "companionTraining", "helpDie", "helpExperiences", "helpEvasion");
+            "counterMax", "entityPool", "form", "formWaiver", "companion", "companionTraining", "helpDie", "helpExperiences", "helpEvasion");
     /** Task J2: the context message of a misplaced companion declaration. */
     static final String COMPANION_CONTEXT = "companion and companionTraining must be directly in an unconditional passive rule";
     /** Task K1: the context messages of a misplaced Help an Ally marker and help step. */
@@ -44,6 +44,9 @@ final class AutomationValidator {
     static final String HELP_ALLY_CONTEXT = "helpAlly must be directly in an action rule, at most once";
     /** Task K1: the advantage die sizes of a helper's die. */
     private static final Set<Integer> HELP_DICE = Set.of(4, 6, 8, 10, 12, 20, 100);
+    /** Task J1: the context messages of a misplaced form declaration and transformation. */
+    static final String FORM_CONTEXT = "form and formWaiver must be directly in an unconditional passive rule";
+    static final String TRANSFORM_CONTEXT = "transform requires an action rule";
     /** The context message of a misplaced counter maximum (task G3h). */
     static final String COUNTER_MAX_CONTEXT = "counterMax must be directly in an unconditional passive rule";
     /** Task J0: the context messages of a misplaced entity pool declaration and summon step. */
@@ -345,6 +348,8 @@ final class AutomationValidator {
         Set<String> companionSteps = new HashSet<>();
         // Task J0: entity pools by resource (resource, path), checked against the declarations once every rule was read.
         List<String[]> entityPools = new ArrayList<>();
+        // Task J1: the forms this source declares, as "<group>/<name>".
+        Set<String> forms = new HashSet<>();
         for (int i = 0; i < rules.size(); i++) {
             JsonNode rule = rules.get(i);
             // Task F4: a generated weapon is source configuration the sheet reads without running the rule.
@@ -401,6 +406,15 @@ final class AutomationValidator {
                     if (entityPools.stream().anyMatch(pool -> pool[0].equals(resource)))
                         throw reject(at + "/resource", "duplicate", "Resource \"" + resource + "\" already counts entities of this source");
                     entityPools.add(new String[]{resource, at + "/resource"});
+                }
+                if ("form".equals(kind) || "formWaiver".equals(kind)) {
+                    String at = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
+                    if (!"passive".equals(type(rule.get("trigger"))) || present(rule, "condition"))
+                        throw reject(at, "context", FORM_CONTEXT);
+                    // Task J1: a form is found by its name within its family, so a source declares each name once.
+                    if ("form".equals(kind) && !forms.add(text(step, "group") + "/" + text(step, "name")))
+                        throw reject(at + "/name", "duplicate", "Form \"" + text(step, "name") + "\" of \"" + text(step, "group")
+                                + "\" is already declared by this source");
                 }
                 if (!DECLARATIONS.contains(kind)) continue;
                 String declarationPath = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
@@ -722,6 +736,33 @@ final class AutomationValidator {
             if (!values.has(name)) throw reject(textPath, "text", "Missing report value \"{" + name + "}\"");
     }
 
+    /**
+     * Task J1 ({@code form} in validate.ts): a form declaration. Its features are nested sources (each validated as its own automation)
+     * whose {@code ends} are end conditions of the composed effect.
+     */
+    private void form(JsonNode step, String path, Context context) {
+        List<JsonNode> features = list(step, "features");
+        for (int i = 0; i < features.size(); i++) {
+            JsonNode feature = features.get(i);
+            String at = path + "/features/" + i;
+            if (Js.truthy(feature.get("automation"))) automation(feature.get("automation"), at + "/automation", false, Map.of(), null);
+            List<JsonNode> ends = list(feature, "ends");
+            for (int j = 0; j < ends.size(); j++) {
+                JsonNode end = ends.get(j);
+                // The composed effect has no options of its own, and only its holder's events end it.
+                if (present(end, "unlessOption"))
+                    throw reject(at + "/ends/" + j + "/unlessOption", "context", "A form feature end cannot keep the effect by an option");
+                if (present(end, "actor") && !"holder".equals(text(end, "actor")))
+                    throw reject(at + "/ends/" + j + "/actor", "context", "A form feature end runs on the holder");
+                if (!present(end, "when")) continue;
+                ObjectNode trigger = MAPPER.createObjectNode().put("type", "event").put("event", text(end, "event"));
+                Context scoped = new Context(scopeFor(new Declarations(), Map.of(), trigger), context.declared(), trigger,
+                        context.inventory(), context.stats(), context.rules());
+                value(end.get("when"), at + "/ends/" + j + "/when", scoped, BOOLEAN);
+            }
+        }
+    }
+
     private void effect(JsonNode effect, String path, Context context) {
         // Task I5: only sheet edit mode removes a permanent effect, so nothing else may end it.
         if ("permanent".equals(text(effect, "duration")) && (effect.has("ends") || effect.has("while")))
@@ -771,6 +812,11 @@ final class AutomationValidator {
         }
         Declarations declared = Js.truthy(effect.get("automation"))
                 ? automation(effect.get("automation"), path + "/automation", false, bindings, null) : new Declarations();
+        // Task J1: each feature the effect grants is a nested source with its own automation.
+        List<JsonNode> features = list(effect, "features");
+        for (int i = 0; i < features.size(); i++)
+            if (Js.truthy(features.get(i).get("automation")))
+                automation(features.get(i).get("automation"), path + "/features/" + i + "/automation", false, Map.of(), null);
         if (present(effect, "while"))
             value(effect.get("while"), path + "/while", new Context(scopeFor(declared, bindings, null), declared, null,
                     context.inventory(), context.stats(), context.rules()), BOOLEAN);
@@ -930,6 +976,7 @@ final class AutomationValidator {
         if ("summonEntities".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", SUMMON_CONTEXT);
         if ("borrowCard".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", BORROW_CONTEXT);
         if ("helpAlly".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", HELP_ALLY_CONTEXT);
+        if ("transform".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", TRANSFORM_CONTEXT);
         if ("rollDifficulty".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
             throw reject(path, "context", "rollDifficulty requires a before-roll trigger");
         if ("rollTrait".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
@@ -1425,6 +1472,20 @@ final class AutomationValidator {
                     if (!topLevel || !"passive".equals(type(context.trigger()))) throw reject(at, "context", HELP_MARKER_CONTEXT);
                 }
                 case "helpDie" -> { }
+                case "form" -> {
+                    if (!topLevel || !"passive".equals(type(context.trigger()))) throw reject(at, "context", FORM_CONTEXT);
+                    form(step, at, context);
+                }
+                case "formWaiver" -> {
+                    if (!topLevel || !"passive".equals(type(context.trigger()))) throw reject(at, "context", FORM_CONTEXT);
+                }
+                case "transform" -> {
+                    // Task J1: a catalog form is always named (v1 assumeBeastform); evolution raises a trait of a form the player picks.
+                    if (present(step, "catalog") && !present(step, "form"))
+                        throw reject(at + "/catalog", "value", "A catalog transformation names its form");
+                    if (present(step, "evolution") && present(step, "form"))
+                        throw reject(at + "/evolution", "value", "Evolution raises a trait of a form the player picks; remove form or evolution");
+                }
                 case "summonEntities" -> value(step.get("count"), at + "/count", context, NUMBER);
                 case "borrowCard" -> {
                     // Task J3: a top-level step of an action rule; the chosen card is {name, level, from}.
@@ -1638,6 +1699,23 @@ final class AutomationValidator {
         return size;
     }
 
+    /** An effect's own automation and the automation of each feature it grants (task J1). */
+    private Size effectSize(JsonNode effect, String path, List<String> stack) {
+        Size own = automationSize(effect.get("automation"), path + "/automation", stack);
+        Size features = featuresSize(effect.get("features"), path + "/features", stack);
+        return new Size(own.count() + features.count(), Math.max(own.depth(), features.depth()));
+    }
+
+    private Size featuresSize(JsonNode features, String path, List<String> stack) {
+        Size size = new Size(0, 0);
+        if (features == null || !features.isArray()) return size;
+        for (int i = 0; i < features.size(); i++) {
+            Size next = automationSize(features.get(i).get("automation"), path + "/" + i + "/automation", stack);
+            size = new Size(size.count() + next.count(), Math.max(size.depth(), next.depth()));
+        }
+        return size;
+    }
+
     private Size automationSize(JsonNode automation, String path, List<String> stack) {
         Size size = new Size(0, 0);
         List<JsonNode> rules = list(automation, "rules");
@@ -1679,7 +1757,8 @@ final class AutomationValidator {
                     Size body = measure(list(step, "steps"), at + "/steps", stack);
                     size = new Size(body.count() * step.get("maxIterations").longValue(), body.depth());
                 }
-                case "applyEffect", "setMode" -> size = automationSize(step.get("effect").get("automation"), at + "/effect/automation", stack);
+                case "applyEffect", "setMode" -> size = effectSize(step.get("effect"), at + "/effect", stack);
+                case "form" -> size = featuresSize(step.get("features"), at + "/features", stack);
                 case "attach" -> size = automationSize(step.get("automation"), at + "/automation", stack);
                 case "handler" -> {
                     if (handlers.has(text(step, "handler"))) {

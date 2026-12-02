@@ -285,19 +285,7 @@
         "stacking": { "enum": ["stack", "replaceSource", "replaceKey"] }, "group": { "$ref": "#/$defs/id" },
         "tags": { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "$ref": "#/$defs/effectTag" } },
         "text": { "$ref": "#/$defs/text" }, "bindings": { "$ref": "#/$defs/arguments" },
-        "ends": {
-          "type": "array", "maxItems": 16,
-          "items": {
-            "type": "object", "required": ["event"], "additionalProperties": false,
-            "properties": {
-              "event": { "enum": ["rest.started", "rest.move", "rest.completed", "scene.ended", "session.started", "damage.before", "damage.after", "damage.dealt", "hp.marked", "action.used", "attack.made", "effect.applied", "effect.removed"] },
-              "when": { "$ref": "#/$defs/boolean" },
-              "count": { "type": "integer", "minimum": 1, "maximum": 1000 },
-              "actor": { "enum": ["holder", "source"] },
-              "unlessOption": { "$ref": "#/$defs/id" }
-            }
-          }
-        },
+        "ends": { "$ref": "#/$defs/effectEnds" },
         "while": { "$ref": "#/$defs/boolean" },
         "onlineCondition": {
           "type": "object", "required": ["id"], "additionalProperties": false,
@@ -310,6 +298,25 @@
         "linked": {
           "type": "object", "required": ["to", "effect"], "additionalProperties": false,
           "properties": { "to": { "enum": ["party"] }, "effect": { "$ref": "#/$defs/effect" } }
+        },
+        "weapon": { "$ref": "#/$defs/effectWeapon" },
+        "features": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "#/$defs/effectFeature" } },
+        "transformation": {
+          "type": "object", "required": ["label"], "additionalProperties": false,
+          "properties": { "label": { "$ref": "#/$defs/label" } }
+        }
+      }
+    },
+    "effectEnds": {
+      "type": "array", "maxItems": 16,
+      "items": {
+        "type": "object", "required": ["event"], "additionalProperties": false,
+        "properties": {
+          "event": { "enum": ["rest.started", "rest.move", "rest.completed", "scene.ended", "session.started", "damage.before", "damage.after", "damage.dealt", "hp.marked", "action.used", "attack.made", "effect.applied", "effect.removed"] },
+          "when": { "$ref": "#/$defs/boolean" },
+          "count": { "type": "integer", "minimum": 1, "maximum": 1000 },
+          "actor": { "enum": ["holder", "source"] },
+          "unlessOption": { "$ref": "#/$defs/id" }
         }
       }
     },
@@ -328,7 +335,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "companion", "companionTraining", "companionIntercept", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "helpAlly", "helpDie", "helpExperiences", "helpEvasion"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "form", "formWaiver", "transform", "companion", "companionTraining", "companionIntercept", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "helpAlly", "helpDie", "helpExperiences", "helpEvasion"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -375,6 +382,9 @@
         { "if": { "properties": { "type": { "const": "companion" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/companionStep" } },
         { "if": { "properties": { "type": { "const": "companionTraining" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/companionTrainingStep" } },
         { "if": { "properties": { "type": { "const": "companionIntercept" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/companionInterceptStep" } },
+        { "if": { "properties": { "type": { "const": "form" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/formStep" } },
+        { "if": { "properties": { "type": { "const": "formWaiver" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/formWaiverStep" } },
+        { "if": { "properties": { "type": { "const": "transform" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/transformStep" } },
         { "if": { "properties": { "type": { "const": "modify" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/modifyStep" } },
         { "if": { "properties": { "type": { "const": "grant" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/grantStep" } },
         { "if": { "properties": { "type": { "const": "startCountdown" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/startCountdownStep" } },
@@ -759,6 +769,68 @@
     "summonEntitiesStep": {
       "type": "object", "required": ["type", "count"], "additionalProperties": false,
       "properties": { "type": { "const": "summonEntities" }, "count": { "$ref": "#/$defs/number" }, "unavailable": { "$ref": "#/$defs/text" } }
+    },
+    "weaponDamage": { "type": "string", "maxLength": 64, "pattern": "^[0-9]{0,3}d[0-9]{1,4}(\\+[0-9]{0,3}d[0-9]{1,4})*([+-][0-9]{1,4})?$" },
+    "effectWeapon": {
+      "type": "object", "required": ["name", "trait", "damage", "damageType", "range", "slot", "hands", "tier"], "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/label" }, "trait": { "$ref": "#/$defs/trait" }, "damage": { "$ref": "#/$defs/weaponDamage" },
+        "damageType": { "enum": ["phys", "magic"] }, "range": { "$ref": "#/$defs/label" }, "slot": { "enum": ["Primary", "Secondary"] },
+        "hands": { "enum": [1, 2] }, "tier": { "type": "integer", "minimum": 1, "maximum": 4 }
+      }
+    },
+    "effectFeature": {
+      "type": "object", "required": ["name", "text"], "additionalProperties": false,
+      "properties": { "name": { "$ref": "#/$defs/label" }, "text": { "$ref": "#/$defs/text" }, "automation": { "$ref": "#/$defs/automation" } }
+    },
+    "formFeature": {
+      "type": "object", "required": ["name", "text"], "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/label" }, "text": { "$ref": "#/$defs/text" }, "automation": { "$ref": "#/$defs/automation" },
+        "ends": { "$ref": "#/$defs/effectEnds" }
+      }
+    },
+    "formStep": {
+      "type": "object", "required": ["type", "group", "name", "tier"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "form" }, "group": { "$ref": "#/$defs/id" }, "name": { "$ref": "#/$defs/label" },
+        "tier": { "type": "integer", "minimum": 1, "maximum": 4 }, "examples": { "$ref": "#/$defs/text" }, "trait": { "$ref": "#/$defs/trait" },
+        "bonus": { "type": "integer", "minimum": -100, "maximum": 100 }, "evasion": { "type": "integer", "minimum": -100, "maximum": 100 },
+        "damage": { "$ref": "#/$defs/weaponDamage" }, "range": { "$ref": "#/$defs/label" },
+        "advantages": { "type": "array", "maxItems": 32, "uniqueItems": true, "items": { "$ref": "#/$defs/label" } },
+        "features": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/formFeature" } },
+        "evolved": {
+          "type": "object", "required": ["maxTier", "damage", "trait", "evasion"], "additionalProperties": false,
+          "properties": {
+            "maxTier": { "type": "integer", "minimum": 1, "maximum": 4 }, "damage": { "type": "integer", "minimum": -100, "maximum": 100 },
+            "trait": { "type": "integer", "minimum": -100, "maximum": 100 }, "evasion": { "type": "integer", "minimum": -100, "maximum": 100 },
+            "increaseDie": { "const": true }
+          }
+        },
+        "hybrid": {
+          "type": "object", "required": ["count", "maxTier", "advantages", "features", "stress"], "additionalProperties": false,
+          "properties": {
+            "count": { "type": "integer", "minimum": 2, "maximum": 8 }, "maxTier": { "type": "integer", "minimum": 1, "maximum": 4 },
+            "advantages": { "type": "integer", "minimum": 0, "maximum": 32 }, "features": { "type": "integer", "minimum": 0, "maximum": 32 },
+            "stress": { "type": "integer", "minimum": 0, "maximum": 100 }
+          }
+        }
+      }
+    },
+    "formWaiverStep": {
+      "type": "object", "required": ["type", "group", "forms"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "formWaiver" }, "group": { "$ref": "#/$defs/id" },
+        "forms": { "type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true, "items": { "$ref": "#/$defs/label" } }
+      }
+    },
+    "transformStep": {
+      "type": "object", "required": ["type", "group", "label"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "transform" }, "group": { "$ref": "#/$defs/id" }, "label": { "$ref": "#/$defs/label" },
+        "evolution": { "const": true }, "form": { "$ref": "#/$defs/label" }, "catalog": { "const": true },
+        "stress": { "type": "integer", "minimum": 0, "maximum": 100 }, "duration": { "$ref": "#/$defs/duration" }
+      }
     },
     "modifyStep": {
       "type": "object", "required": ["type", "stat", "value"], "additionalProperties": false,

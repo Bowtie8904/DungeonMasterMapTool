@@ -18224,6 +18224,28 @@
      ]
     }
    },
+   "puddleducks-fins": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "land",
+       "label": "Move beyond Very Close on land",
+       "texts": {
+        "button": "Move beyond Very Close on land",
+        "chatButton": "Move beyond Very Close on land",
+        "roll": "Move beyond Very Close on land",
+        "reportTitle": "{source} - Move beyond Very Close on land"
+       },
+       "cost": {
+        "stress": 1
+       }
+      }
+     ],
+     "beastformFree": [
+      "Aquatic Scout"
+     ]
+    }
+   },
    "red-nose-of-hope": {
     "/automation": {
      "rollOptions": [
@@ -19020,6 +19042,39 @@
        "description": "Only against psychic attacks.",
        "texts": {
         "option": "+1 per trapped spirit against psychic attacks"
+       }
+      }
+     ]
+    }
+   },
+   "yeti-coat": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Transform into a Yeti",
+       "texts": {
+        "button": "Transform into a Yeti",
+        "chatButton": "Transform into a Yeti",
+        "roll": "Transform into a Yeti",
+        "reportTitle": "{source} - Transform into a Yeti"
+       },
+       "cost": {
+        "stress": 3
+       },
+       "assumeBeastform": {
+        "form": "Powerful Beast",
+        "until": "scene"
+       }
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "cold",
+       "label": "Yeti Coat: cold exposure",
+       "halve": true,
+       "texts": {
+        "option": "Take half damage from exposure to cold"
        }
       }
      ]

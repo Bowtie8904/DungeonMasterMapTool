@@ -20,7 +20,8 @@ final class DruidEffects {
             for (int i = effects.size() - 1; i >= 0; i--) {
                 JsonNode effect = effects.get(i);
                 boolean missingParent = effect.has("requiresEffect") && !hasEffect(sheet, effect.path("requiresEffect").asText());
-                boolean lastHp = effect.path("beastform").asBoolean()
+                // v1 Beastform effects and v2 transformation forms (task J1, Effect.transformation) end at the last Hit Point.
+                boolean lastHp = (effect.path("beastform").asBoolean() || effect.path("transformation").isObject())
                         && sheet.path("hp").path("slots").asInt() > 0
                         && sheet.path("hp").path("on").asInt() >= sheet.path("hp").path("slots").asInt();
                 if (missingParent || lastHp) {

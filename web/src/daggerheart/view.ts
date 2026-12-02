@@ -16,7 +16,8 @@ import {
 } from './engine';
 import { comboDie, criticalMeleeBonus, refocus, shiftStance } from './brawler';
 import { chooseStance } from './brawler-view';
-import { activateAura, assumeBeastform, canCastDomain, catalogBeastforms, channelElement, transformBeastform } from './druid';
+import { activateAura, assumeBeastform, canCastDomain, catalogBeastforms, channelElement, domainCastBlocker, transformBeastform } from './druid';
+import { isTransformationEffect, transformationLabel } from './engine';
 import { cachedInventoryRarity, fetchCompendiumCategory, syncPairedEquipment } from './compendium';
 import { gradedItemName, rarityGrade, tierGrade } from './inventory-grade';
 import { chooseBeastform } from './druid-view';
@@ -1091,7 +1092,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     }
     const textVars = actionTextVars({ actor: c.name, source: label, action });
     if (key.startsWith('card:') && !canCastDomain(c) && action.actionRoll?.trait === 'spellcast') {
-      return el('button', { type: 'button', class: 'small', disabled: true, title: 'Cannot cast domain spells in Beastform' },
+      return el('button', { type: 'button', class: 'small', disabled: true, title: domainCastBlocker(c)! },
         actionButtonText(action.texts?.button, action.label, textVars, costText(actionCost(c, action), c)));
     }
     const highest = () => {
@@ -1914,10 +1915,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     nav.setAttribute('role', 'tablist');
     for (const [id, label] of PAGES) {
       if (id === 'companion' && !companionRules(c)) continue;
-      if (id === 'beastform' && !c.effects.some(e => e.beastform)) continue;
+      // The transformation page is named by its form's label (task J1; "Beastform" for v1).
+      if (id === 'beastform' && !c.effects.some(isTransformationEffect)) continue;
       const effectCount = c.effects.filter(e => !e.dicePool).length;
       const count = id === 'effects' && effectCount ? ` (${effectCount})` : '';
-      const b = el('button', { class: 'tab', type: 'button' }, label + count);
+      const b = el('button', { class: 'tab', type: 'button' }, (id === 'beastform' ? transformationLabel(c)! : label) + count);
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(id === page));
       b.addEventListener('click', () => { page = id; render(false); });
@@ -2062,7 +2064,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       if (e.clientY < r.top + zone) wrap.scrollTop -= Math.ceil((r.top + zone - e.clientY) / 4);
       else if (e.clientY > r.bottom - zone) wrap.scrollTop += Math.ceil((e.clientY - (r.bottom - zone)) / 4);
     });
-    if (page === 'beastform' && !c.effects.some(e => e.beastform)) page = 'char';
+    if (page === 'beastform' && !c.effects.some(isTransformationEffect)) page = 'char';
     if (page === 'companion' && !companionRules(c)) page = 'char';
     wrap.append(page === 'char' ? charPage() : page === 'companion' ? companionPage() : page === 'beastform' ? beastformPage() : page === 'effects' ? effectsPage() : page === 'equip' ? equipPage() : page === 'loot' ? lootPage() : page === 'cards' ? cardsPage() : bgPage());
     return wrap;
@@ -2186,7 +2188,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
           ? `Deathrun: ${e.counter.value} damage use${e.counter.value === 1 ? '' : 's'}${e.deathrunRemaining ? ` · ${e.deathrunRemaining.length} weapon dice remain` : ''}`
           : `Die: ${e.counter.value} / d${effectCounterMax(c, e)}`))] : []),
         ...(mods.length ? [el('div', { class: 'badges' }, ...mods.map((m) => tag(m)))] : []),
-        ...(e.beastform || !actorAutomationAvailable(e.sourceActorId) ? [] : e.features ?? []).map(f => {
+        ...(isTransformationEffect(e) || !actorAutomationAvailable(e.sourceActorId) ? [] : e.features ?? []).map(f => {
           const node = featureCard(f);
           const actions = actionRow(`feat:${f.name}`, f.automation, f.name);
           if (actions) node.append(actions);
@@ -2344,12 +2346,13 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   }
 
   function beastformPage(): HTMLElement {
-    const form = c.effects.find(e => e.beastform)!;
-    const drop = el('button', { type: 'button', class: 'small' }, 'Drop Beastform');
+    const form = c.effects.find(isTransformationEffect)!;
+    const drop = el('button', { type: 'button', class: 'small' }, `Drop ${transformationLabel(c)!}`);
     drop.addEventListener('click', () => { c.effects = c.effects.filter(e => e !== form); render(); });
-    const rows = (form.features ?? []).map(f => {
+    // A v2 form's features are nested sources of the effect (task J1); a v1 form's are keyed by name.
+    const rows = (form.features ?? []).map((f, i) => {
       const node = featureCard(f);
-      const actions = actionRow(`feat:${f.name}`, f.automation, f.name);
+      const actions = actionRow(automationKind(f.automation) === 'v2' ? `effect:${form.id}/feature:${i}` : `feat:${f.name}`, f.automation, f.name);
       if (actions) node.append(actions);
       return node;
     });
@@ -2691,7 +2694,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     }
     if (loadout) {
       const actions = actionRow(`${cardKey}/${s.name}`, s.automation, s.name, {
-        extraBlock: () => canCastDomain(c) ? null : 'Cannot cast domain spells in Beastform',
+        extraBlock: () => domainCastBlocker(c),
       });
       if (actions) acts.append(actions);
     }
@@ -2722,7 +2725,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     // buttons of its spells hidden) render on the card; a v1 grimoire keeps only its spells' controls, as before.
     if (loadout && (!spells || automationKind(d.automation) === 'v2')) {
       const actions = actionRow(cardKey, d.automation, d.name, {
-        extraBlock: () => d.type === 'Ability' || canCastDomain(c) ? null : 'Cannot cast domain spells in Beastform',
+        extraBlock: () => d.type === 'Ability' ? null : domainCastBlocker(c),
       });
       if (actions) acts.append(actions);
     }
