@@ -3210,6 +3210,278 @@
      ]
     }
    },
+   "druid-warden-of-the-elements-foundation": {
+    "/features/name=Elemental Incarnation/automation": {
+     "grantsFeatures": [
+      "Elemental Incarnation: Fire",
+      "Elemental Incarnation: Earth",
+      "Elemental Incarnation: Water",
+      "Elemental Incarnation: Air"
+     ],
+     "groupGrantedFeatures": true
+    },
+    "/features/name=Elemental Incarnation: Fire/automation": {
+     "actions": [
+      {
+       "id": "channel",
+       "label": "Channel Fire",
+       "texts": {
+        "button": "Channel Fire",
+        "chatButton": "Channel Fire",
+        "roll": "Channel Fire"
+       },
+       "channel": "Fire",
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Channeling: Fire",
+          "kind": "buff",
+          "group": "channel",
+          "until": "rest",
+          "endOnDamage": 3,
+          "text": "An adversary within Melee range that damages you takes 1d10 magic damage."
+         }
+        }
+       ]
+      },
+      {
+       "id": "retaliate",
+       "label": "Fire retaliation",
+       "texts": {
+        "button": "Fire retaliation",
+        "chatButton": "Fire retaliation",
+        "roll": "Fire retaliation"
+       },
+       "requiresEffect": "Channeling: Fire",
+       "sendRoll": {
+        "dice": "1d10",
+        "label": "Elemental Incarnation: Fire - magic damage"
+       }
+      }
+     ]
+    },
+    "/features/name=Elemental Incarnation: Earth/automation": {
+     "actions": [
+      {
+       "id": "channel",
+       "label": "Channel Earth",
+       "texts": {
+        "button": "Channel Earth",
+        "chatButton": "Channel Earth",
+        "roll": "Channel Earth"
+       },
+       "channel": "Earth",
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Channeling: Earth",
+          "kind": "buff",
+          "group": "channel",
+          "until": "rest",
+          "endOnDamage": 3,
+          "modifiers": [
+           {
+            "stat": "thresholds",
+            "value": "@proficiency"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "/features/name=Elemental Incarnation: Water/automation": {
+     "actions": [
+      {
+       "id": "channel",
+       "label": "Channel Water",
+       "texts": {
+        "button": "Channel Water",
+        "chatButton": "Channel Water",
+        "roll": "Channel Water"
+       },
+       "channel": "Water",
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Channeling: Water",
+          "kind": "buff",
+          "group": "channel",
+          "until": "rest",
+          "endOnDamage": 3,
+          "text": "When you damage an adversary within Melee range, all other adversaries within Very Close range mark a Stress."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "/features/name=Elemental Incarnation: Air/automation": {
+     "actions": [
+      {
+       "id": "channel",
+       "label": "Channel Air",
+       "texts": {
+        "button": "Channel Air",
+        "chatButton": "Channel Air",
+        "roll": "Channel Air"
+       },
+       "channel": "Air",
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Channeling: Air",
+          "kind": "buff",
+          "group": "channel",
+          "until": "rest",
+          "endOnDamage": 3,
+          "text": "You can hover.",
+          "rollOptions": [
+           {
+            "id": "hover",
+            "label": "Hover: Agility advantage",
+            "roll": "trait:Agility",
+            "advantage": "advantage",
+            "defaultOn": true,
+            "texts": {
+             "name": "Channeling: Air",
+             "option": "Advantage on Agility while hovering"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "druid-warden-of-the-elements-specialization": {
+    "/features/name=Elemental Aura/automation": {
+     "grantsFeatures": [
+      "Elemental Aura: Fire",
+      "Elemental Aura: Earth",
+      "Elemental Aura: Water",
+      "Elemental Aura: Air"
+     ],
+     "groupGrantedFeatures": true,
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Elemental Aura",
+       "texts": {
+        "button": "Elemental Aura",
+        "chatButton": "Elemental Aura",
+        "roll": "Elemental Aura"
+       },
+       "aura": true
+      }
+     ]
+    },
+    "/features/name=Elemental Aura: Fire/automation": {
+     "channelBenefit": {
+      "element": "aura",
+      "auraElement": "Fire",
+      "effect": {
+       "name": "Elemental Aura: Fire",
+       "kind": "buff",
+       "until": "rest",
+       "text": "Adversaries within Close range that mark HP must also mark a Stress."
+      }
+     }
+    },
+    "/features/name=Elemental Aura: Earth/automation": {
+     "channelBenefit": {
+      "element": "aura",
+      "auraElement": "Earth",
+      "effect": {
+       "name": "Elemental Aura: Earth",
+       "kind": "buff",
+       "until": "rest",
+       "text": "Every player character may explicitly select +1 on a Strength roll while within Close range."
+      }
+     }
+    },
+    "/features/name=Elemental Aura: Water/automation": {
+     "channelBenefit": {
+      "element": "aura",
+      "auraElement": "Water",
+      "effect": {
+       "name": "Elemental Aura: Water",
+       "kind": "buff",
+       "until": "rest",
+       "text": "Mark a Stress after being damaged to move the adversary within Very Close range of their position."
+      }
+     },
+     "actions": [
+      {
+       "id": "move",
+       "label": "Move attacker",
+       "texts": {
+        "button": "Move attacker",
+        "chatButton": "Move attacker",
+        "roll": "Move attacker"
+       },
+       "requiresEffect": "Elemental Aura: Water",
+       "cost": {
+        "stress": 1
+       },
+       "report": {
+        "text": "Move the damaging adversary anywhere within Very Close range of their current position."
+       }
+      }
+     ]
+    },
+    "/features/name=Elemental Aura: Air/automation": {
+     "channelBenefit": {
+      "element": "aura",
+      "auraElement": "Air",
+      "effect": {
+       "name": "Elemental Aura: Air",
+       "kind": "buff",
+       "until": "rest",
+       "text": "Reduce damage from beyond Melee range to you or an ally within Close range by 1d8."
+      }
+     },
+     "actions": [
+      {
+       "id": "reduce",
+       "label": "Roll damage reduction",
+       "texts": {
+        "button": "Roll damage reduction",
+        "chatButton": "Roll damage reduction",
+        "roll": "Roll damage reduction"
+       },
+       "requiresEffect": "Elemental Aura: Air",
+       "sendRoll": {
+        "dice": "1d8",
+        "label": "Elemental Aura: Air - damage reduction"
+       }
+      }
+     ]
+    }
+   },
    "guardian-stalwart-foundation": {
     "/features/name=Unwavering/automation": {
      "modifiers": [

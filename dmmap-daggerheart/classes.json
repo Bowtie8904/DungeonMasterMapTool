@@ -8771,29 +8771,75 @@
      "text": "Once per rest while *Channeling*, you can assume an aura matching your element. The aura affects targets within Close range until your *Channeling* ends.",
      "type": "subclass",
      "automation": {
-      "grantsFeatures": [
-       "Elemental Aura: Fire",
-       "Elemental Aura: Earth",
-       "Elemental Aura: Water",
-       "Elemental Aura: Air"
-      ],
-      "groupGrantedFeatures": true,
-      "uses": {
-       "max": 1,
-       "per": "rest"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Elemental Aura",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "hasEffectTag(\"channel\")"
+          },
+          "unavailable": "Channel an element first"
+         },
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Elemental Aura",
+           "name": "Elemental Aura",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "group": "aura",
+           "tags": [
+            "aura"
+           ],
+           "while": {
+            "expr": "hasEffectTag(\"channel\")"
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Elemental Aura",
          "chatButton": "Elemental Aura",
          "roll": "Elemental Aura"
-        },
-        "aura": true
+        }
        }
-      ]
+      ],
+      "presentation": {
+       "grantsFeatures": [
+        "Elemental Aura: Fire",
+        "Elemental Aura: Earth",
+        "Elemental Aura: Water",
+        "Elemental Aura: Air"
+       ],
+       "groupGrantedFeatures": true
+      }
      }
     },
     {
@@ -8801,16 +8847,35 @@
      "text": "While your Fire aura is active, adversaries within Close range that mark HP must also mark a Stress.",
      "type": "subclass",
      "automation": {
-      "channelBenefit": {
-       "element": "aura",
-       "auraElement": "Fire",
-       "effect": {
-        "name": "Elemental Aura: Fire",
-        "kind": "buff",
-        "until": "rest",
-        "text": "Adversaries within Close range that mark HP must also mark a Stress."
+      "rules": [
+       {
+        "id": "aura-benefit",
+        "trigger": {
+         "type": "watch",
+         "condition": {
+          "expr": "hasEffectTag(\"aura\") && hasEffectTag(\"channel:Fire\")"
+         },
+         "edge": "enter"
+        },
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Elemental Aura: Fire",
+           "name": "Elemental Aura: Fire",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "group": "aura",
+           "text": "Adversaries within Close range that mark HP must also mark a Stress.",
+           "while": {
+            "expr": "hasEffectTag(\"channel:Fire\")"
+           }
+          }
+         }
+        ]
        }
-      }
+      ]
      }
     },
     {
@@ -8818,16 +8883,35 @@
      "text": "While your Earth aura is active, allies within Close range gain +1 Strength. Each player explicitly selects the bonus when in range.",
      "type": "subclass",
      "automation": {
-      "channelBenefit": {
-       "element": "aura",
-       "auraElement": "Earth",
-       "effect": {
-        "name": "Elemental Aura: Earth",
-        "kind": "buff",
-        "until": "rest",
-        "text": "Every player character may explicitly select +1 on a Strength roll while within Close range."
+      "rules": [
+       {
+        "id": "aura-benefit",
+        "trigger": {
+         "type": "watch",
+         "condition": {
+          "expr": "hasEffectTag(\"aura\") && hasEffectTag(\"channel:Earth\")"
+         },
+         "edge": "enter"
+        },
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Elemental Aura: Earth",
+           "name": "Elemental Aura: Earth",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "group": "aura",
+           "text": "Every player character may explicitly select +1 on a Strength roll while within Close range.",
+           "while": {
+            "expr": "hasEffectTag(\"channel:Earth\")"
+           }
+          }
+         }
+        ]
        }
-      }
+      ]
      }
     },
     {
@@ -8835,31 +8919,76 @@
      "text": "While your Water aura is active, when an adversary within Close range damages you, mark a Stress to move them anywhere within Very Close range of their position.",
      "type": "subclass",
      "automation": {
-      "channelBenefit": {
-       "element": "aura",
-       "auraElement": "Water",
-       "effect": {
-        "name": "Elemental Aura: Water",
-        "kind": "buff",
-        "until": "rest",
-        "text": "Mark a Stress after being damaged to move the adversary within Very Close range of their position."
-       }
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "move",
+        "id": "aura-benefit",
+        "trigger": {
+         "type": "watch",
+         "condition": {
+          "expr": "hasEffectTag(\"aura\") && hasEffectTag(\"channel:Water\")"
+         },
+         "edge": "enter"
+        },
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Elemental Aura: Water",
+           "name": "Elemental Aura: Water",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "group": "aura",
+           "text": "Mark a Stress after being damaged to move the adversary within Very Close range of their position.",
+           "while": {
+            "expr": "hasEffectTag(\"channel:Water\")"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "action-move",
         "label": "Move attacker",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "hasEffect(\"Elemental Aura: Water\")"
+          },
+          "unavailable": "Required effect is not active"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "let",
+          "as": "reportAmount",
+          "value": 0
+         },
+         {
+          "type": "report",
+          "text": "Move the damaging adversary anywhere within Very Close range of their current position.",
+          "values": {
+           "amount": {
+            "expr": "max(0, results.reportAmount)"
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Move attacker",
          "chatButton": "Move attacker",
          "roll": "Move attacker"
-        },
-        "requiresEffect": "Elemental Aura: Water",
-        "cost": {
-         "stress": 1
-        },
-        "report": {
-         "text": "Move the damaging adversary anywhere within Very Close range of their current position."
         }
        }
       ]
@@ -8870,29 +8999,61 @@
      "text": "While your Air aura is active, when you or an ally within Close range takes damage from beyond Melee range, reduce it by 1d8.",
      "type": "subclass",
      "automation": {
-      "channelBenefit": {
-       "element": "aura",
-       "auraElement": "Air",
-       "effect": {
-        "name": "Elemental Aura: Air",
-        "kind": "buff",
-        "until": "rest",
-        "text": "Reduce damage from beyond Melee range to you or an ally within Close range by 1d8."
-       }
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "reduce",
+        "id": "aura-benefit",
+        "trigger": {
+         "type": "watch",
+         "condition": {
+          "expr": "hasEffectTag(\"aura\") && hasEffectTag(\"channel:Air\")"
+         },
+         "edge": "enter"
+        },
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Elemental Aura: Air",
+           "name": "Elemental Aura: Air",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "group": "aura",
+           "text": "Reduce damage from beyond Melee range to you or an ally within Close range by 1d8.",
+           "while": {
+            "expr": "hasEffectTag(\"channel:Air\")"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "action-reduce",
         "label": "Roll damage reduction",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "hasEffect(\"Elemental Aura: Air\")"
+          },
+          "unavailable": "Required effect is not active"
+         },
+         {
+          "type": "requestChatRoll",
+          "label": "Elemental Aura: Air - damage reduction",
+          "count": 1,
+          "sides": 8
+         }
+        ],
         "texts": {
          "button": "Roll damage reduction",
          "chatButton": "Roll damage reduction",
          "roll": "Roll damage reduction"
-        },
-        "requiresEffect": "Elemental Aura: Air",
-        "sendRoll": {
-         "dice": "1d8",
-         "label": "Elemental Aura: Air - damage reduction"
         }
        }
       ]
@@ -8918,13 +9079,16 @@
      "text": "**Mark a Stress** to *Channel* one of the following elements until you take Severe damage or until your next rest:",
      "type": "subclass",
      "automation": {
-      "grantsFeatures": [
-       "Elemental Incarnation: Fire",
-       "Elemental Incarnation: Earth",
-       "Elemental Incarnation: Water",
-       "Elemental Incarnation: Air"
-      ],
-      "groupGrantedFeatures": true
+      "rules": [],
+      "presentation": {
+       "grantsFeatures": [
+        "Elemental Incarnation: Fire",
+        "Elemental Incarnation: Earth",
+        "Elemental Incarnation: Water",
+        "Elemental Incarnation: Air"
+       ],
+       "groupGrantedFeatures": true
+      }
      }
     },
     {
@@ -8932,45 +9096,81 @@
      "text": "Mark a Stress to Channel Fire until Severe damage or your next rest. When an adversary within Melee range damages you, they take 1d10 magic damage.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "channel",
+        "id": "action-channel",
         "label": "Channel Fire",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Channeling: Fire",
+           "name": "Channeling: Fire",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "group": "channel",
+           "text": "An adversary within Melee range that damages you takes 1d10 magic damage.",
+           "ends": [
+            {
+             "event": "damage.after",
+             "when": {
+              "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+             }
+            }
+           ],
+           "tags": [
+            "channel",
+            "channel:Fire"
+           ]
+          }
+         }
+        ],
         "texts": {
          "button": "Channel Fire",
          "chatButton": "Channel Fire",
          "roll": "Channel Fire"
-        },
-        "channel": "Fire",
-        "cost": {
-         "stress": 1
+        }
+       },
+       {
+        "id": "action-retaliate",
+        "label": "Fire retaliation",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
         },
         "steps": [
          {
-          "op": "effect",
-          "effect": {
-           "name": "Channeling: Fire",
-           "kind": "buff",
-           "group": "channel",
-           "until": "rest",
-           "endOnDamage": 3,
-           "text": "An adversary within Melee range that damages you takes 1d10 magic damage."
-          }
+          "type": "require",
+          "when": {
+           "expr": "hasEffect(\"Channeling: Fire\")"
+          },
+          "unavailable": "Required effect is not active"
+         },
+         {
+          "type": "requestChatRoll",
+          "label": "Elemental Incarnation: Fire - magic damage",
+          "count": 1,
+          "sides": 10
          }
-        ]
-       },
-       {
-        "id": "retaliate",
-        "label": "Fire retaliation",
+        ],
         "texts": {
          "button": "Fire retaliation",
          "chatButton": "Fire retaliation",
          "roll": "Fire retaliation"
-        },
-        "requiresEffect": "Channeling: Fire",
-        "sendRoll": {
-         "dice": "1d10",
-         "label": "Elemental Incarnation: Fire - magic damage"
         }
        }
       ]
@@ -8981,37 +9181,71 @@
      "text": "Mark a Stress to Channel Earth until Severe damage or your next rest. Add your Proficiency to damage thresholds.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "channel",
+        "id": "action-channel",
         "label": "Channel Earth",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Channeling: Earth",
+           "name": "Channeling: Earth",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "group": "channel",
+           "ends": [
+            {
+             "event": "damage.after",
+             "when": {
+              "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+             }
+            }
+           ],
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "thresholds",
+                "value": {
+                 "expr": "actor.base.proficiency"
+                }
+               }
+              ]
+             }
+            ]
+           },
+           "tags": [
+            "channel",
+            "channel:Earth"
+           ]
+          }
+         }
+        ],
         "texts": {
          "button": "Channel Earth",
          "chatButton": "Channel Earth",
          "roll": "Channel Earth"
-        },
-        "channel": "Earth",
-        "cost": {
-         "stress": 1
-        },
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Channeling: Earth",
-           "kind": "buff",
-           "group": "channel",
-           "until": "rest",
-           "endOnDamage": 3,
-           "modifiers": [
-            {
-             "stat": "thresholds",
-             "value": "@proficiency"
-            }
-           ]
-          }
-         }
-        ]
+        }
        }
       ]
      }
@@ -9021,32 +9255,53 @@
      "text": "Mark a Stress to Channel Water until Severe damage or your next rest. When you damage an adversary within Melee range, all other adversaries within Very Close range mark a Stress.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "channel",
+        "id": "action-channel",
         "label": "Channel Water",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Channeling: Water",
+           "name": "Channeling: Water",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "group": "channel",
+           "text": "When you damage an adversary within Melee range, all other adversaries within Very Close range mark a Stress.",
+           "ends": [
+            {
+             "event": "damage.after",
+             "when": {
+              "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+             }
+            }
+           ],
+           "tags": [
+            "channel",
+            "channel:Water"
+           ]
+          }
+         }
+        ],
         "texts": {
          "button": "Channel Water",
          "chatButton": "Channel Water",
          "roll": "Channel Water"
-        },
-        "channel": "Water",
-        "cost": {
-         "stress": 1
-        },
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Channeling: Water",
-           "kind": "buff",
-           "group": "channel",
-           "until": "rest",
-           "endOnDamage": 3,
-           "text": "When you damage an adversary within Melee range, all other adversaries within Very Close range mark a Stress."
-          }
-         }
-        ]
+        }
        }
       ]
      }
@@ -9056,45 +9311,88 @@
      "text": "Mark a Stress to Channel Air until Severe damage or your next rest. You can hover and gain advantage on Agility rolls.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "channel",
+        "id": "action-channel",
         "label": "Channel Air",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Channeling: Air",
+           "name": "Channeling: Air",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "group": "channel",
+           "text": "You can hover.",
+           "ends": [
+            {
+             "event": "damage.after",
+             "when": {
+              "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+             }
+            }
+           ],
+           "automation": {
+            "rules": [
+             {
+              "id": "option-hover",
+              "label": "Hover: Agility advantage",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "trait:Agility",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "defaultOn": true
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 0
+               },
+               {
+                "type": "dualityDice",
+                "operation": "advantage"
+               }
+              ],
+              "texts": {
+               "name": "Channeling: Air",
+               "option": "Advantage on Agility while hovering"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "hover"
+              }
+             }
+            ]
+           },
+           "tags": [
+            "channel",
+            "channel:Air"
+           ]
+          }
+         }
+        ],
         "texts": {
          "button": "Channel Air",
          "chatButton": "Channel Air",
          "roll": "Channel Air"
-        },
-        "channel": "Air",
-        "cost": {
-         "stress": 1
-        },
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Channeling: Air",
-           "kind": "buff",
-           "group": "channel",
-           "until": "rest",
-           "endOnDamage": 3,
-           "text": "You can hover.",
-           "rollOptions": [
-            {
-             "id": "hover",
-             "label": "Hover: Agility advantage",
-             "roll": "trait:Agility",
-             "advantage": "advantage",
-             "defaultOn": true,
-             "texts": {
-              "name": "Channeling: Air",
-              "option": "Advantage on Agility while hovering"
-             }
-            }
-           ]
-          }
-         }
-        ]
+        }
        }
       ]
      }

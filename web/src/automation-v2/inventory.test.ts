@@ -262,6 +262,8 @@ describe('v1 inventory vocabulary', () => {
     // Task K5 (reactive armor) and K6 (DM custom effect) rows.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'K').map(([key]) => key).sort())
       .toEqual(['ActionDef.helpAlly', 'ActionDef.splendorAction', 'Automation.armorFullEffect', 'Automation.armorFullHeldEffect', 'Automation.armorHalfEffect',
+        // Task K4 (feature grants).
+        'Automation.grantsFeatures', 'Automation.groupGrantedFeatures',
         // Task K1 (Help an Ally).
         'Automation.helpAllyDie', 'Automation.helpAllyEvasion', 'Automation.helpAllyExperience',
         'EffectDef.dmConsumeOnRoll', 'EffectDef.dmManaged', 'EffectDef.dmUsesMax', 'EffectDef.dmUsesRemaining',

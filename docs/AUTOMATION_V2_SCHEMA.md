@@ -1477,7 +1477,7 @@ both validators' signatures and a host executor, none of which exist yet.
 Task I7 adds `Effect.tags` with the expression `hasEffectTag(tag)`, the expressions `weaponName(slot)`/`weaponRange(slot)` and
 `{param}` placeholders in effect text, and converts `ActionDef.channel`, `Automation.channelBenefit`, `ActionDef.aura` and
 `ActionDef.menacingReach`. Floor 770 (769 before I7): the Pact of the Wrathful specialization (Menacing Reach, Diminish My Foes) is rewritten; the
-Warden of the Elements entries stay held by `grantsFeatures` (K4) and the Earth Dominion mitigation (L); the aura features themselves
+Warden of the Elements entries stay held by `grantsFeatures` (K4, converted since) and the Earth Dominion mitigation (L); the aura features themselves
 convert since the catalog names their element (below).
 
 **`Effect.tags`.** An effect may carry 1-16 distinct tags, each an ID or two IDs joined by `:` (`channel:Fire`; JSON Schema
@@ -1645,6 +1645,31 @@ Reuse fixture: "Beast Caller" in `j0-entities.test.ts` (two local resources in a
 a conditional `entities.summoned` rule). Parity: `j0-entities.test.ts` runs v1's `summonCircles`, `summonLimits`, `summonProblem`,
 `actionBlocker` and `summonEntities` on the same Summoner sheets; `AutomationBatchJ0Test` replays the pinned batches
 (`j0-summon-batches.json`) on the host and checks v1's resulting circles, Stress and extra Hope dice.
+
+### Feature grants and party downtime (K4)
+
+Task K4 converts `Automation.grantsFeatures` and `Automation.groupGrantedFeatures` (floor 820, 818 before K4: the Elemental Aura and Elemental
+Incarnation entries) with **no handler and no new rule or step**: both are catalog presentation, so
+they become two optional fields of `Automation.presentation` (JSON Schema, both validators through the shared schema, conformance fixtures):
+
+- `presentation.grantsFeatures` (1-64 distinct labels): the other features of the same source that the feature grants. A character
+  that holds the feature but not the named one gets a catalog copy on load, and a held copy's text refreshes (`updateCharacterAutomation`,
+  counters and usage are kept). Class, subclass and heritage features only (the converter rejects other categories, as v1 reads them there only).
+- `presentation.groupGrantedFeatures: true`: nests the unambiguously matched granted features under this feature on the sheet,
+  quick access, creation and the compendium. v1's `false` reads as absent.
+
+`feature-groups.ts` (`grantedFeatures`, `groupFeatures`) reads either form (v1 keys on the automation, or the v2 `presentation` of a
+block with `rules`), so a converted feature groups and hydrates exactly as before; a stored v1 copy keeps working. The host never
+reads either field. Parity: `k4-feature-grants.test.ts` compares v1 and v2 grouping and on-load hydration for every maintained source.
+
+**Still held, with their blockers.** `Automation.partyDowntime` and `EffectDef.partyDowntimeGrant` need RD1 (v2 downtime actions in the
+rest dialog): Martial Preparation is a `downtime` action that `WarriorAutomation.synchronizeDowntime` copies, as a host-written
+`partyDowntimeGrant` effect, onto every other party sheet, and `HOLD_BACK_RULES` holds any non-`action` timing until the dialog lists v2
+downtime actions. Plan after RD1: the feature declares the action as `downtime`, and the grant is a host-applied `Effect.linked
+{to: party}` (K2 `LinkedGrants`) whose effect carries the same rest-dialog action; `synchronizeDowntime` retires with v1 (M). The Troubadour foundation (Gifted Performer and the songs) fully converts but is held by name in `HELD_BACK` until the host has a test for the v2 songs
+(the host song tests drive v1's host-run song path, which refuses a v2 source). The Slayer
+mastery entry (I4b) stays on v1 until then. Stance Fighter (Brawler foundation) and the Earth Dominion entry (Warden mastery) still carry
+stance and channel-benefit `mitigation` (L), so their entries stay v1 though `grantsFeatures` no longer blocks them.
 
 ### Card borrowing (J3)
 

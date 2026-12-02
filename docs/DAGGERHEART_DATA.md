@@ -1062,7 +1062,8 @@ feature with independently limited sub-abilities: a source-wide limit applies to
   `groupGrantedFeatures: true` presents unambiguous linked features from the same source as sections of
   their parent on the sheet, in creation and in the browser compendium. The features remain separate
   automation sources, with independent actions, counters and chat-sharing controls. Missing or ambiguous
-  children are not hidden. Leave it unset when a grant is a separate rules feature, such as Focus.
+  children are not hidden. In a v2 block both live in `presentation` (`presentation.grantsFeatures`,
+  `presentation.groupGrantedFeatures: true`) with the same meaning. Leave it unset when a grant is a separate rules feature, such as Focus.
 - **Sorcerer selections:** `elementChoice: ["Air", ...]` on a foundation feature adds a required creation
   step, persisted as `element` on the choices and sheet. Existing sheets without a choice can set it once
   on the feature. The maintained Elementalist is v2: the optional enum state `element` with a set-once "Element" field

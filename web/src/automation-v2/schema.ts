@@ -640,6 +640,14 @@ export interface AutomationPresentation {
    * a value, as v1's set-once choices.
    */
   stateFields?: { state: string; label: string; once?: true }[];
+  /**
+   * Task K4: names of the other features of the same source (same `source` text on the character, same catalog entry in the
+   * compendium) this feature grants. Each is hydrated from the catalog onto a character that holds this feature but not it
+   * (the stored copy's text refreshes), and `groupGrantedFeatures` nests the unambiguously matched ones under this feature on
+   * the sheet, the quick-access list and the compendium. Class, subclass and heritage features only.
+   */
+  grantsFeatures?: string[];
+  groupGrantedFeatures?: true;
 }
 
 export interface Automation {
