@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadCatalogSources } from '../automation-v2/catalog';
-import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { loadCompendiumFile } from './catalog-loader';
 
 const directory = new URL('../../../dmmap-daggerheart/', import.meta.url);
@@ -11,7 +10,6 @@ const raw = (file: string) => JSON.parse(readFileSync(new URL(file, directory), 
 const v2 = (value: unknown = 1) => ({ rules: [{ id: 'ward', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value }] }] });
 const envelope = (entries: unknown[], extra: Record<string, unknown> = {}) =>
   ({ format: 'dmmap-daggerheart', version: 1, category: 'classes', label: 'Classes', entries, ...extra });
-const failure = (run: () => unknown) => { try { run(); } catch (error) { return error as CatalogValidationError; } return undefined; };
 
 describe('live compendium loader (task R1)', () => {
   it('returns every maintained catalog unchanged with each source on the v1 engine', () => {
@@ -41,14 +39,28 @@ describe('live compendium loader (task R1)', () => {
     ]);
   });
 
-  it('rejects an invalid v2 source with the real entry, name and JSON Pointer', () => {
-    const input = envelope([{ id: 'first', name: 'First' },
-      { id: 'warden', name: 'Warden', features: [{ name: 'Plain' }, { name: 'Ward', automation: v2({ expr: 'nope.value' }) }] }]);
-    const error = failure(() => loadCompendiumFile(input, 'classes'));
-    expect(error).toBeInstanceOf(CatalogValidationError);
-    expect(error!.diagnostics).toEqual([expect.objectContaining({ path: '/entries/1/features/1/automation/rules/0/steps/0/value/expr',
+  it('isolates an invalid v2 source: it runs nowhere and is reported with the real entry, name and JSON Pointer', () => {
+    const input = envelope([{ id: 'first', name: 'First', automation: v2() },
+      { id: 'warden', name: 'Warden', features: [{ name: 'Plain' }, { name: 'Ward', automation: v2({ expr: 'nope.value' }) },
+        { name: 'Bad too', automation: { rules: [{ id: 'x' }] } }, { name: 'Good', automation: v2(2) }] }]);
+    const loaded = loadCompendiumFile(input, 'classes');
+    expect(loaded.file).toEqual(input);
+    expect(loaded.sources.map(source => [source.name, source.status, source.route])).toEqual([
+      ['First', 'v2', 'v2'], ['Ward', 'invalid', 'none'], ['Bad too', 'invalid', 'none'], ['Good', 'v2', 'v2']]);
+    expect(loaded.problems.map(item => [item.path, item.entryId, item.name])).toEqual([
+      ['/entries/1/features/1/automation', undefined, 'Ward'], ['/entries/1/features/2/automation', undefined, 'Bad too']]);
+    expect(loaded.problems[0].diagnostics).toEqual([expect.objectContaining({ path: '/entries/1/features/1/automation/rules/0/steps/0/value/expr',
       code: 'expression', category: 'classes', entryId: 'warden', entryName: 'Warden' })]);
-    expect(error!.message).toContain('classes entry "warden" (Warden) /entries/1/features/1/automation/rules/0/steps/0/value/expr');
+    expect(loaded.problems[0].message).toContain('classes entry "warden" (Warden) /entries/1/features/1/automation/rules/0/steps/0/value/expr');
+    expect(loaded.problems[1].diagnostics[0]).toMatchObject({ entryId: 'warden' });
+    expect(loaded.problems[1].diagnostics.every(item => item.path.startsWith('/entries/1/features/2/automation'))).toBe(true);
+  });
+
+  it('fails every source it cannot blame individually, still without throwing', () => {
+    const loaded = loadCompendiumFile({ ...envelope([{ id: 'a', name: 'A', automation: v2() }]), category: 'nonsense' }, 'nonsense');
+    expect(loaded.sources.map(source => source.status)).toEqual(['invalid']);
+    expect(loaded.problems[0].diagnostics[0].path).toBe('/category');
+    expect(loadCompendiumFile('not a catalog', 'classes')).toMatchObject({ sources: [], problems: [expect.objectContaining({ path: '' })] });
   });
 
   it('keeps the host\'s lenient version-1 envelope checks: only explicit v2 sources are validated', () => {
@@ -68,10 +80,18 @@ describe('live compendium loader (task R1)', () => {
     const input = { ...envelope([{ id: 'warden', name: 'Warden', automation: v2() }]), version: 2 };
     expect(loadCompendiumFile(input, 'classes').sources).toEqual([
       { path: '/entries/0/automation', entryId: 'warden', name: 'Warden', status: 'v2', route: 'v2' }]);
+    // A v1 source in a version-2 envelope runs nowhere: it loses its automation, and the other sources still load.
     const mixed = { ...input, entries: [...input.entries, { id: 'old', name: 'Old', automation: { uses: { max: 1, per: 'rest' } } }] };
-    expect(failure(() => loadCompendiumFile(mixed, 'classes'))!.diagnostics).toEqual([
+    const loaded = loadCompendiumFile(mixed, 'classes');
+    expect(loaded.sources.map(source => [source.name, source.status, source.route])).toEqual([['Warden', 'v2', 'v2'], ['Old', 'invalid', 'none']]);
+    expect(loaded.file.entries[1]).toEqual({ id: 'old', name: 'Old' });
+    expect(loaded.file.entries[0]).toEqual(input.entries[0]);
+    expect(loaded.problems.flatMap(item => item.diagnostics)).toEqual([
       expect.objectContaining({ path: '/entries/1/automation', code: 'v1-source', entryId: 'old' })]);
-    expect(failure(() => loadCompendiumFile({ ...input, entries: [{ name: 'No id', automation: v2() }] }, 'classes'))).toBeInstanceOf(CatalogValidationError);
+    // Envelope problems are reported without failing its valid sources.
+    const noId = loadCompendiumFile({ ...input, entries: [{ name: 'No id', automation: v2() }] }, 'classes');
+    expect(noId.sources.map(source => source.route)).toEqual(['v2']);
+    expect(noId.problems).toEqual([expect.objectContaining({ path: '/entries/0/id' })]);
   });
 
   it('converts on load only whole entries, keeping every v1 source of an entry with an unconvertible source', () => {

@@ -71,9 +71,18 @@ Everything that reads catalog entries (the sheet refresh in `persist.ts`, creati
   position and without catalog templates, so v1 entries, malformed v1 parts and metadata load exactly
   as before. A v2 source in a version-1 envelope therefore cannot call a catalog template, and a
   sheet row that copies a v2 source never sees one either.
-- **Failures.** An invalid v2 source fails the whole category with `Compendium category "<category>"
-  could not be loaded:` and one line per diagnostic naming the entry ID, entry name and JSON Pointer
-  in the served file. No partial file reaches a sheet.
+- **Failures are per source.** The host logs an invalid catalog and still serves it, so the loader
+  never fails a category for its automation. A source that fails validation is left out of the
+  batch and the rest is loaded again; it gets status `invalid` and runs in neither runtime. An invalid
+  v2 block stays in the file: the sheet's v2 dispatch reports it on that source ("Invalid v2
+  automation: ...", also on its stat breakdown rows) and refuses to run it, and the v1 engine reads no
+  v2 key. A v1 source in a `version: 2` envelope loses its automation. Problems of a `version: 2`
+  envelope itself are reported without failing its valid sources; a failure no single source can be
+  blamed for (an unknown category, invalid templates) makes every remaining source invalid. Each
+  problem carries diagnostics attributed to the served file (category, entry ID and name, JSON
+  Pointer); `fetchCompendiumCategory` logs them with `console.warn` once per download and keeps them
+  in `compendiumProblems(category)`. Every other entry, the sheet refresh, creation and level-up and
+  import keep working.
 - **Saved rows.** The sheet refresh copies catalog automation onto feature, heritage and domain-card
   rows as before, so a source that becomes v2 in the catalog becomes v2 on the sheet and B's legacy
   mapping seeds its state. The equipment metadata refresh (rest, mitigation, reaction options, timed

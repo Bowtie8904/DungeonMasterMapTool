@@ -25,11 +25,25 @@ export const LIVE_ON_LOAD_CONVERSION = false;
  * - `converted`: a v1 source converted on load (only with `convert`), runs in the v2 runtime;
  * - `legacy`: a v1 source that cannot convert (see `legacy`), runs verbatim on the v1 engine;
  * - `v1`: a v1 source that runs verbatim on the v1 engine because conversion is off, or because another source of the
- *   same entry cannot convert (an entry is v2 only when its whole entry converts, as the coverage test counts it).
+ *   same entry cannot convert (an entry is v2 only when its whole entry converts, as the coverage test counts it);
+ * - `invalid`: runs nowhere (see `problems`). An invalid v2 block stays in the file, where the sheet's v2 dispatch
+ *   reports it on that source and refuses to run it (the v1 engine reads no v2 key); a v1 source in a version-2 envelope
+ *   loses its automation, so the v1 engine cannot run it either.
  */
 export interface SourceRoute extends Omit<SourceReport, 'status'> {
-  status: 'v2' | 'converted' | 'legacy' | 'v1';
-  route: 'v1' | 'v2';
+  status: 'v2' | 'converted' | 'legacy' | 'v1' | 'invalid';
+  route: 'v1' | 'v2' | 'none';
+}
+
+/** A problem of the file: one invalid source (`path` its automation), or the envelope itself (no `name`). */
+export interface CatalogProblem {
+  path: string;
+  entryId?: string;
+  name?: string;
+  /** Attributed to the served file: category, entry ID and name, JSON Pointer. */
+  diagnostics: readonly Diagnostic[];
+  /** One line per diagnostic, as `CatalogValidationError` prints them. */
+  message: string;
 }
 
 export interface CompendiumLoad {
@@ -39,6 +53,8 @@ export interface CompendiumLoad {
   sources: SourceRoute[];
   /** v1 sources that could not convert (only with `convert`), with diagnostics and owning backlog tasks. */
   legacy: LegacySource[];
+  /** Invalid sources and envelope problems. They never fail the rest of the file. */
+  problems: CatalogProblem[];
 }
 
 interface Located { path: string; holder: Record<string, unknown>; entry: number; top: boolean; name?: string; entryId?: string }
@@ -70,71 +86,119 @@ function realPath(path: string, map: ReadonlyArray<[string, string]>): string {
   return path;
 }
 
-function attributed(error: CatalogValidationError, map: ReadonlyArray<[string, string]>, document: unknown): CatalogValidationError {
-  return new CatalogValidationError(error.diagnostics.map(({ entryId: _id, entryName: _name, category: _category, ...diagnostic }): Diagnostic =>
+function attributed(diagnostics: readonly Diagnostic[], map: ReadonlyArray<[string, string]>, document: unknown): CatalogValidationError {
+  return new CatalogValidationError(diagnostics.map(({ entryId: _id, entryName: _name, category: _category, ...diagnostic }): Diagnostic =>
     ({ ...diagnostic, path: realPath(diagnostic.path, map) })), document);
 }
 
+const problem = (error: CatalogValidationError, source?: Located): CatalogProblem => ({
+  path: source?.path ?? error.diagnostics[0]?.path ?? '',
+  ...source?.entryId !== undefined && { entryId: source.entryId }, ...source?.name !== undefined && { name: source.name },
+  diagnostics: error.diagnostics, message: error.message,
+});
+
 /**
- * Loads one compendium category file through the mixed loader. A version-2 envelope is validated in full and may hold only
- * v2 sources (`loadCatalogSources`). Any other envelope is a version-1 envelope, which the host has already checked with its
- * historical v1 rules; as on the host (`CatalogSources.validateV2Sources`), only its explicit sources are passed to the
- * mixed loader, each at its own position and without catalog templates, so v1 metadata and entries keep loading exactly
- * as before. Invalid v2 sources throw a `CatalogValidationError` naming the category, entry and JSON Pointer; the file is
- * never returned partially. The input is not changed.
+ * Loads one compendium category file through the mixed loader; it never throws for invalid automation. A version-2 envelope
+ * is validated in full; any other envelope is a version-1 envelope, which the host has already checked with its historical
+ * v1 rules. In either, explicit sources are passed to the mixed loader each at its own position (catalog templates only in
+ * a version-2 envelope), as on the host (`CatalogSources.validateV2Sources`), so v1 metadata and entries keep loading
+ * exactly as before. A source that fails validation is reported in `problems` with the category, entry and JSON Pointer of
+ * the served file and runs in neither runtime (see `SourceRoute`), while every other source loads; problems of the
+ * version-2 envelope itself are reported without failing its sources. The input is not changed.
  */
 export function loadCompendiumFile(input: unknown, category: string, options: { convert?: boolean } = {}): CompendiumLoad {
-  if (!isObject(input)) throw new CatalogValidationError([{ path: '', code: 'catalog', message: 'Expected a catalog object' }], input);
-  const file = structuredClone(input) as unknown as CompendiumFile & Record<string, unknown>;
+  const file = structuredClone(isObject(input) ? input : { entries: [] }) as unknown as CompendiumFile & Record<string, unknown>;
+  const problems: CatalogProblem[] = [];
+  if (!isObject(input)) problems.push(problem(new CatalogValidationError([{ path: '', code: 'catalog', message: 'Expected a catalog object' }], input)));
   const entries: unknown[] = Array.isArray(file.entries) ? file.entries : [];
   const located = locate(entries);
-  const convert = options.convert === true;
-  if (input.version === 2) {
-    const result = loadCatalogSources(input);
-    return { file, sources: result.sources.map(source => ({ ...source, status: 'v2', route: 'v2' })), legacy: [] };
-  }
-  const included = located.filter(source => convert || automationKind(source.holder.automation) === 'v2');
   const routes: SourceRoute[] = located.map(({ path, name, entryId }) => ({ path, ...entryId !== undefined && { entryId },
     ...name !== undefined && { name }, status: 'v1', route: 'v1' }));
-  if (!included.length) return { file, sources: routes, legacy: [] };
+  const v2Envelope = isObject(input) && input.version === 2;
+  if (v2Envelope) {
+    try {
+      loadCatalogSources(input);
+      routes.forEach(route => { route.status = 'v2'; route.route = 'v2'; });
+      return { file, sources: routes, legacy: [], problems };
+    } catch (error) {
+      if (!(error instanceof CatalogValidationError)) throw error;
+      // Envelope problems are reported; the sources are isolated below, each failing on its own.
+      const own = error.diagnostics.filter(diagnostic => !located.some(source =>
+        diagnostic.path === source.path || diagnostic.path.startsWith(`${source.path}/`)));
+      if (own.length) problems.push(problem(new CatalogValidationError(own, input)));
+    }
+  }
+  const convert = options.convert === true || v2Envelope;
   const catalogCategory = typeof file.category === 'string' ? file.category : category;
+  const templates = v2Envelope && file.templates !== undefined ? { templates: file.templates } : {};
+  const invalid = new Set<Located>();
+  const failures = new Map<Located, CatalogProblem>();
+  let pending = located.filter(source => convert || automationKind(source.holder.automation) === 'v2');
+  let result: ReturnType<typeof loadCatalogSources> | undefined;
+  let map: Array<[string, string]> = [];
   // Each source becomes its own synthetic entry (a nested source the only feature of one), so a malformed or unvalidated
   // v1 part of the real entry cannot fail it, while the converter still sees entry-level sources with their entry name.
-  const map: Array<[string, string]> = [];
-  const synthetic = included.map((source, i) => {
-    const name = validName(source.name) ? source.name : 'source';
-    const automation = structuredClone(source.holder.automation);
-    map.push([source.top ? `/entries/${i}/automation` : `/entries/${i}/features/0/automation`, source.path]);
-    return source.top ? { id: `source-${i}`, name, automation }
-      : { id: `source-${i}`, name: 'source', features: [{ name, automation }] };
-  });
-  let result: ReturnType<typeof loadCatalogSources>;
-  try {
-    result = loadCatalogSources({ format: 'dmmap-daggerheart', version: 1, category: catalogCategory, entries: synthetic });
-  } catch (error) {
-    if (!(error instanceof CatalogValidationError)) throw error;
-    throw attributed(error, map, input);
+  // A source whose validation fails leaves the batch and the rest is loaded again, so one source never fails another.
+  while (pending.length) {
+    map = [];
+    const synthetic = pending.map((source, i) => {
+      const name = validName(source.name) ? source.name : 'source';
+      const automation = structuredClone(source.holder.automation);
+      map.push([source.top ? `/entries/${i}/automation` : `/entries/${i}/features/0/automation`, source.path]);
+      return source.top ? { id: `source-${i}`, name, automation }
+        : { id: `source-${i}`, name: 'source', features: [{ name, automation }] };
+    });
+    try {
+      result = loadCatalogSources({ format: 'dmmap-daggerheart', version: v2Envelope ? 2 : 1, category: catalogCategory,
+        entries: synthetic, ...templates });
+      break;
+    } catch (error) {
+      if (!(error instanceof CatalogValidationError)) throw error;
+      const failed = new Map<number, Diagnostic[]>();
+      for (const diagnostic of error.diagnostics) {
+        const index = /^\/entries\/(\d+)(?:\/|$)/.exec(diagnostic.path);
+        if (index) failed.set(Number(index[1]), [...failed.get(Number(index[1])) ?? [], diagnostic]);
+      }
+      // Without a source to blame (an unknown category, invalid templates), every remaining source fails with it.
+      const blamed = failed.size ? [...failed] : pending.map((_, i): [number, Diagnostic[]] => [i, [...error.diagnostics]]);
+      for (const [i, diagnostics] of blamed) {
+        invalid.add(pending[i]);
+        failures.set(pending[i], problem(attributed(diagnostics, map, input), pending[i]));
+      }
+      pending = pending.filter(source => !invalid.has(source));
+      result = undefined;
+    }
   }
-  const status = new Map(result.sources.map(source => [realPath(source.path, map), source.status]));
-  const legacy = result.legacy.map(({ entryId: _synthetic, name: _name, ...source }): LegacySource => {
+  // Sources fail across retries in any order; report them in document order after the envelope's own problems.
+  problems.push(...located.flatMap(source => failures.has(source) ? [failures.get(source)!] : []));
+  const status = new Map(result?.sources.map(source => [realPath(source.path, map), source.status]) ?? []);
+  const legacy = (result?.legacy ?? []).map(({ entryId: _synthetic, name: _name, ...source }): LegacySource => {
     const path = realPath(source.path, map);
     const real = located.find(item => item.path === path);
     return { ...source, path, ...real?.entryId !== undefined && { entryId: real.entryId }, ...real?.name !== undefined && { name: real.name },
-      diagnostics: attributed(new CatalogValidationError(source.diagnostics), map, input).diagnostics };
+      diagnostics: attributed(source.diagnostics, map, input).diagnostics };
   });
+  for (const source of invalid) {
+    const route = routes[located.indexOf(source)];
+    // A v1 source whose conversion fails validation is unconvertible: it stays on v1 like any other legacy source.
+    if (!v2Envelope && automationKind(source.holder.automation) === 'v1') { route.status = 'legacy'; continue; }
+    route.status = 'invalid';
+    route.route = 'none';
+    if (automationKind(source.holder.automation) === 'v1') delete source.holder.automation;
+  }
   // An entry is v2 only when every one of its sources converts; otherwise all of its v1 sources stay v1.
-  const blocked = new Set(located.filter(source => status.get(source.path) === 'legacy').map(source => source.entry));
-  const converted = result.catalog.entries;
-  included.forEach((source, i) => {
+  const blocked = new Set(located.filter(source => status.get(source.path) === 'legacy' || routes[located.indexOf(source)].status === 'legacy')
+    .map(source => source.entry));
+  pending.forEach((source, i) => {
     const kind = status.get(source.path);
     const route = routes[located.indexOf(source)];
     if (kind === 'v2') { route.status = 'v2'; route.route = 'v2'; return; }
     if (kind === 'legacy') { route.status = 'legacy'; return; }
     if (kind !== 'converted' || blocked.has(source.entry)) return;
-    const holder = source.top ? converted[i] : converted[i].features![0];
-    source.holder.automation = holder.automation as V2Automation;
+    const converted = result!.catalog.entries[i];
+    source.holder.automation = (source.top ? converted : converted.features![0]).automation as V2Automation;
     route.status = 'converted';
     route.route = 'v2';
   });
-  return { file, sources: routes, legacy };
+  return { file, sources: routes, legacy, problems };
 }

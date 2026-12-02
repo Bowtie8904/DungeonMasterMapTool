@@ -6,7 +6,7 @@ import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import { TRAITS } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
 import { LIVE_ON_LOAD_CONVERSION, loadCompendiumFile } from './catalog-loader';
-import { addToSheet, armorFrom, fetchCompendiumCategory, invalidateCompendium, weaponFrom, type CompendiumFile } from './compendium';
+import { addToSheet, armorFrom, compendiumProblems, fetchCompendiumCategory, invalidateCompendium, weaponFrom, type CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import { derivedStats, rollBonus, sheetActions, statBreakdown, syncDerived, traitTotal, type Automation } from './engine';
 import { refreshCharacterAutomation, updateCharacterAutomation } from './persist';
@@ -100,15 +100,41 @@ describe('live catalog loading (task R1)', () => {
     expect(c).toEqual(before);
   });
 
-  it('fails a category visibly when one of its v2 sources is invalid, naming the entry and field', async () => {
+  it('isolates an invalid v2 source to that source: the category, sheet refresh and Mancer data still load', async () => {
+    const bad = { rules: [{ id: 'bad', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: { expr: 'nope.value' } }] }] };
     const cards = raw('domain-cards');
-    const index = cards.entries.findIndex(entry => entry.automation === undefined);
-    (cards.entries[index] as { automation?: unknown }).automation = { rules: [{ id: 'bad', trigger: { type: 'passive' },
-      steps: [{ type: 'modify', stat: 'evasion', value: { expr: 'nope.value' } }] }] };
-    serve({ 'domain-cards': cards });
-    const error = await fetchCompendiumCategory('domain-cards').then(() => undefined, (failure: Error) => failure);
-    expect(error?.message).toContain('Compendium category "domain-cards" could not be loaded');
-    expect(error?.message).toContain(`entry "${cards.entries[index].id}" (${cards.entries[index].name}) /entries/${index}/automation/rules/0/steps/0/value`);
+    const index = cards.entries.findIndex(entry => entry.domain === 'Valor' && entry.level === 1 && !entry.spells);
+    cards.entries[index].automation = bad as unknown as Automation;
+    const files: Record<string, unknown> = Object.fromEntries(CATEGORIES.map(category => [category, raw(category)]));
+    files['domain-cards'] = cards;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    serve(files);
+    expect(await fetchCompendiumCategory('domain-cards')).toEqual(cards);
+    expect(compendiumProblems('domain-cards')).toEqual([expect.objectContaining({ path: `/entries/${index}/automation`,
+      entryId: cards.entries[index].id, name: cards.entries[index].name })]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(
+      `entry "${cards.entries[index].id}" (${cards.entries[index].name}) /entries/${index}/automation/rules/0/steps/0/value/expr`));
+    // The Mancer and import data load; only that card differs from the served files.
+    const rules = await loadRulesData();
+    expect(rules).toEqual({ ...v1Data, cards: cards.entries });
+
+    // A saved sheet holding the card refreshes from every category; the card runs in neither runtime and the sheet says why.
+    const c = Object.assign(emptyCharacter('Tester'), { testingCharacter: true as const });
+    applyTestingBuild(v1Data, c, { className: 'Guardian', subclass: subclassesOf(v1Data, 'Guardian')[0], stage: 'mastery', level: 7,
+      ancestry: v1Data.ancestries[1].name, community: v1Data.communities[2].name, multiclasses: [] });
+    expect(c.domains).toContain('Valor');
+    // The derived values without that card's automation: an invalid source contributes nothing.
+    delete c.loadout.find(item => item.name === cards.entries[index].name)!.automation;
+    const before = derived(c);
+    await refreshCharacterAutomation(c);
+    const card = c.loadout.find(item => item.name === cards.entries[index].name)!;
+    expect(card.automation).toEqual(bad);
+    expect(syncAutomationState(c)).toBeUndefined();
+    expect(sheetSources(c).problems).toEqual([expect.objectContaining({ name: card.name, message: expect.stringContaining('Invalid v2 automation') })]);
+    expect(sheetSources(c).sources.some(source => source.name === card.name)).toBe(false);
+    expect(sheetActions(card.automation)).toEqual([]);
+    expect(derivedStats(c)).toEqual(before.stats);
+    expect(statBreakdown(c).evasion.find(row => row.label === card.name)?.problem).toContain('Invalid v2 automation');
   });
 });
 
