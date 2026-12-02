@@ -289,7 +289,8 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
     effects: c.effects.map(effect => {
       const key = (effect as { key?: unknown }).key;
       return { id: effect.id, key: typeof key === 'string' && key ? key : effect.name,
-        ...effect.dmManaged && { protected: true },
+        // A DM-managed effect, and (task I5) a permanent one that only sheet edit mode removes, is never replaced or removed by a rule.
+        ...(effect.dmManaged || (effect.until as string | undefined) === 'permanent') && { protected: true },
         ...typeof effect.group === 'string' && effect.group && { group: effect.group },
         ...(typeof effect.sourceKey === 'string' ? { source: effect.sourceKey }
           : effect.source !== undefined ? { source: effect.source } : {}) };

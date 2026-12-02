@@ -8857,18 +8857,42 @@
    "recall": 0,
    "text": "When you have a few minutes of silence to focus, you can **mark a Stress** to change the appearance of all willing creatures within Close range. Their new forms must share a general body structure and size, and can be somebody or something you’ve seen before or entirely fabricated. A disguised creature has advantage on Presence Rolls to avoid scrutiny.\n\nActivate a Countdown (8). It ticks down as a consequence the GM chooses. When it triggers, the disguise drops.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Mass Disguise",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "startCountdown",
+        "name": "Mass Disguise — {actor}",
+        "values": {
+         "actor": {
+          "expr": "actor.name"
+         }
+        },
+        "start": 8
+       },
+       {
+        "type": "report",
+        "text": "The GM ticks it down as a consequence; the disguises drop when it triggers."
+       }
+      ],
       "texts": {
        "button": "Mass Disguise",
        "chatButton": "Mass Disguise",
        "roll": "Mass Disguise"
-      },
-      "specialAction": "massDisguise",
-      "cost": {
-       "stress": 1
       }
      }
     ]
@@ -9645,20 +9669,100 @@
    "recall": 2,
    "text": "Once per long rest, choose any targets within Very Close range to perceive you as a nightmarish horror. The targets must succeed on a Reaction Roll (16) or become temporarily *Horrified*. While *Horrified*, they’re *Vulnerable*. Steal a number of Fear from the GM equal to the number of targets that are *Horrified* (up to the number of Fear in the GM’s pool). Roll a number of **d6s** equal to the number of stolen Fear and deal the total damage to each *Horrified* target. Discard the stolen Fear.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Night Terror",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "requestAmount",
+        "prompt": "Fear stolen (number of Horrified targets)",
+        "min": 0,
+        "max": {
+         "expr": "gm.fear"
+        },
+        "maxLimit": 1000,
+        "as": "stolen",
+        "submit": "Steal Fear and roll"
+       },
+       {
+        "type": "changeFear",
+        "operation": "clear",
+        "amount": {
+         "expr": "results.stolen"
+        }
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "results.stolen > 0"
+        },
+        "then": [
+         {
+          "type": "requestChatRoll",
+          "label": "Night Terror damage",
+          "count": {
+           "expr": "results.stolen"
+          },
+          "sides": 6,
+          "damage": "physical",
+          "host": true,
+          "consequence": "Stole and discarded {stolen} GM Fear (remaining: {fear}). Damage to each Horrified target: {result}.",
+          "values": {
+           "stolen": {
+            "expr": "results.stolen"
+           }
+          }
+         }
+        ],
+        "else": [
+         {
+          "type": "report",
+          "text": "Stole and discarded 0 GM Fear (remaining: {remaining}).",
+          "values": {
+           "remaining": {
+            "expr": "gm.fear"
+           }
+          }
+         },
+         {
+          "type": "report",
+          "text": "Damage to each Horrified target: 0 (no Fear stolen)."
+         }
+        ]
+       }
+      ],
       "texts": {
        "button": "Night Terror",
        "chatButton": "Night Terror",
        "roll": "Night Terror"
       },
-      "specialAction": "nightTerror"
+      "presentation": {
+       "explicitReport": true
+      }
      }
     ]
    }

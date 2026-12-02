@@ -267,7 +267,7 @@
       ]
     },
     "stat": { "enum": ["evasion", "armorScore", "majorThreshold", "severeThreshold", "thresholds", "proficiency", "loadoutMax", "traits", "trait.Agility", "trait.Strength", "trait.Finesse", "trait.Instinct", "trait.Presence", "trait.Knowledge"] },
-    "duration": { "enum": ["manual", "rest", "shortRest", "longRest", "scene", "session"] },
+    "duration": { "enum": ["manual", "rest", "shortRest", "longRest", "scene", "session", "permanent"] },
     "dice": {
       "type": "object", "required": ["count", "sides"], "additionalProperties": false,
       "properties": {
@@ -322,7 +322,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -364,6 +364,7 @@
         { "if": { "properties": { "type": { "const": "counterMax" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/counterMaxStep" } },
         { "if": { "properties": { "type": { "const": "modify" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/modifyStep" } },
         { "if": { "properties": { "type": { "const": "grant" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/grantStep" } },
+        { "if": { "properties": { "type": { "const": "startCountdown" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/startCountdownStep" } },
         { "if": { "properties": { "type": { "const": "spend" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/spendStep" } },
         { "if": { "properties": { "type": { "const": "change" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/changeStep" } },
         { "if": { "properties": { "type": { "const": "use" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/useStep" } },
@@ -441,7 +442,7 @@
           "properties": { "label": { "$ref": "#/$defs/label" }, "value": { "$ref": "#/$defs/count" } } },
         "minimumCount": { "type": "integer", "minimum": 0, "maximum": 1000 }, "unavailable": { "$ref": "#/$defs/text" },
         "damage": { "enum": ["magic", "physical"] }, "bonus": { "$ref": "#/$defs/count" }, "spent": { "$ref": "#/$defs/label" },
-        "consequence": { "type": "string", "minLength": 1, "maxLength": 1000, "pattern": "\\S" }, "action": { "$ref": "#/$defs/id" } }
+        "consequence": { "type": "string", "minLength": 1, "maxLength": 1000, "pattern": "\\S" }, "values": { "$ref": "#/$defs/arguments" }, "host": { "const": true }, "action": { "$ref": "#/$defs/id" } }
     },
     "requireStep": {
       "type": "object", "required": ["type", "when", "unavailable"], "additionalProperties": false,
@@ -670,7 +671,7 @@
     },
     "grantStep": {
       "type": "object", "required": ["type", "stat", "amount", "lifetime"], "additionalProperties": false,
-      "properties": { "type": { "const": "grant" }, "stat": { "anyOf": [{ "$ref": "#/$defs/stat" }, { "enum": ["hp", "stress", "hope", "armor"] }] }, "amount": { "$ref": "#/$defs/number" }, "lifetime": { "enum": ["source", "permanent"] } }
+      "properties": { "type": { "const": "grant" }, "stat": { "anyOf": [{ "$ref": "#/$defs/stat" }, { "enum": ["hp", "stress", "hope", "armor"] }] }, "amount": { "$ref": "#/$defs/number" }, "lifetime": { "enum": ["source", "permanent"] }, "record": { "$ref": "#/$defs/expression" } }
     },
     "spendStep": {
       "type": "object", "required": ["type", "resource", "amount"], "additionalProperties": false,
@@ -779,6 +780,11 @@
     "setModeStep": {
       "type": "object", "required": ["type", "group", "mode", "effect"], "additionalProperties": false,
       "properties": { "type": { "const": "setMode" }, "group": { "$ref": "#/$defs/id" }, "mode": { "$ref": "#/$defs/id" }, "effect": { "$ref": "#/$defs/effect" } }
+    },
+    "startCountdownStep": {
+      "type": "object", "required": ["type", "name", "start"], "additionalProperties": false,
+      "properties": { "type": { "const": "startCountdown" }, "name": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "\\S" },
+        "start": { "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 100 }, { "$ref": "#/$defs/expression" }] }, "values": { "$ref": "#/$defs/arguments" } }
     },
     "reportStep": {
       "type": "object", "required": ["type", "text"], "additionalProperties": false,

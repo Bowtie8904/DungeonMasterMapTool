@@ -123,7 +123,8 @@ function mapOperation(operation: Operation, options: BatchOptions, result: Compl
     const resource = mapped.resource.resource;
     if (typeof resource.actor === 'string') resource.actor = actorId(resource.actor, options);
   }
-  if ((mapped.type === 'applyEffect' || mapped.type === 'removeEffect') && typeof mapped.holder === 'string'
+  // Task I5: a recorded permanent grant names the acting character holding its record effect.
+  if ((mapped.type === 'applyEffect' || mapped.type === 'removeEffect' || mapped.type === 'grant') && typeof mapped.holder === 'string'
       && !mapped.holder.startsWith('entity:')) {
     mapped.holder = actorId(mapped.holder, options);
   }

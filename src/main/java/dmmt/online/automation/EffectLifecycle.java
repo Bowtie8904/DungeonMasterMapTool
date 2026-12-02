@@ -358,7 +358,9 @@ public final class EffectLifecycle {
         if (!(sheet.get("effects") instanceof ArrayNode effects)) return;
         for (int i = effects.size() - 1; i >= 0; i--) {
             JsonNode effect = effects.get(i);
-            if (!effect.isObject() || effect.path("dmManaged").asBoolean(false) || !key.equals(effectKey(effect))) continue;
+            // Task I5: a permanent effect, like a DM-managed one, is removed only outside rules (sheet edit mode).
+            if (!effect.isObject() || effect.path("dmManaged").asBoolean(false) || "permanent".equals(effect.path("until").asText())
+                    || !key.equals(effectKey(effect))) continue;
             if (sourceKey != null && !sourceKey.equals(effect.path("sourceKey").asText(null))) continue;
             removed.add(0, effects.remove(i));
         }

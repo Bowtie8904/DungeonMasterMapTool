@@ -432,6 +432,13 @@ public final class CampaignStore {
         writeSheetTransaction(campaignId, transaction);
     }
 
+    /** Task I5: an automation batch's sheets and results with the session's Fear and countdowns (a countdown it started). */
+    public synchronized void saveSheetsResultsAndCountdowns(String campaignId, java.util.Map<String, ObjectNode> sheets,
+                                                            ObjectNode replacement, List<ObjectNode> messages, int fear,
+                                                            List<Campaign.Countdown> countdowns) throws IOException {
+        saveSheetsAndResults(campaignId, sheets, replacement, messages, fear, null, null, countdowns);
+    }
+
     private void saveSheetsAndResults(String campaignId, java.util.Map<String, ObjectNode> sheets,
                                       ObjectNode replacement, List<ObjectNode> messages, Integer fear) throws IOException {
         saveSheetsAndResults(campaignId, sheets, replacement, messages, fear, null, null);
@@ -440,6 +447,12 @@ public final class CampaignStore {
     private void saveSheetsAndResults(String campaignId, java.util.Map<String, ObjectNode> sheets,
                                       ObjectNode replacement, List<ObjectNode> messages, Integer fear,
                                       Campaign.Actor actor, String name) throws IOException {
+        saveSheetsAndResults(campaignId, sheets, replacement, messages, fear, actor, name, null);
+    }
+
+    private void saveSheetsAndResults(String campaignId, java.util.Map<String, ObjectNode> sheets,
+                                      ObjectNode replacement, List<ObjectNode> messages, Integer fear,
+                                      Campaign.Actor actor, String name, List<Campaign.Countdown> countdowns) throws IOException {
         recoverSheetTransfer(campaignId);
         ObjectNode transaction = MAPPER.createObjectNode();
         for (var entry : sheets.entrySet()) {
@@ -450,6 +463,7 @@ public final class CampaignStore {
         if (messages.size() == 1) transaction.set("$message", messages.getFirst());
         else if (!messages.isEmpty()) transaction.set("$messages", MAPPER.valueToTree(messages));
         if (fear != null) transaction.put("$fear", fear);
+        if (countdowns != null) transaction.set("$countdowns", MAPPER.valueToTree(countdowns));
         if (actor != null) transaction.putObject("$actorName").put("id", actor.getId()).put("name", name);
         writeSheetTransaction(campaignId, transaction);
     }

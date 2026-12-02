@@ -21,7 +21,8 @@ import { applyReportLines, damageRollLabel, formatText } from './texts';
 import type { ActionTexts, TextVars } from './texts';
 
 export type Resource = string;
-export type Until = 'manual' | 'rest' | 'shortRest' | 'longRest' | 'scene' | 'session';
+/** `permanent` (task I5): a v2 effect only sheet edit mode removes, reversing its `permanentGrants` (permanent-effect.ts). */
+export type Until = 'manual' | 'rest' | 'shortRest' | 'longRest' | 'scene' | 'session' | 'permanent';
 
 /** Value of a modifier: a number or an expression such as "@spellcast", "@tier" or "-@level". */
 export type ModValue = number | string;
@@ -602,6 +603,11 @@ export interface ActiveEffect extends EffectDef {
   params?: Record<string, number | boolean | string>;
   hpMaintenance?: number;
   onlineCondition?: { tokenId?: string; id: string; iconId?: string };
+  /**
+   * Task I5: the reversal records of the permanent HP/Stress slot grants (`grant.record`) the host committed onto this permanent
+   * effect: `slots` added and how much the track's `total` rose. Removing the effect in sheet edit mode reverses them.
+   */
+  permanentGrants?: { stat: 'hp' | 'stress'; slots: number; total: number }[];
 }
 
 const TRAIT_SET = new Set<string>(TRAIT_ORDER);

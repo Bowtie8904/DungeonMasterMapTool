@@ -875,6 +875,7 @@ class Execution {
       case 'setMode': return this.setMode(frame, step, path);
       case 'clearMode': return this.clearMode(frame, step, path);
       case 'report': return this.report(frame, step, path);
+      case 'startCountdown': return this.startCountdown(frame, step, path);
       default: return this.declarative(frame, step, path);
     }
   }
@@ -889,8 +890,20 @@ class Execution {
     const source = frame.source.key;
     switch (step.type) {
       case 'modify': this.emit({ type: 'modify', source, stat: step.stat, value: this.number(frame, step.value, `${path}/value`) }); break;
-      case 'grant': this.emit({ type: 'grant', source, stat: step.stat, lifetime: step.lifetime,
-        amount: this.number(frame, step.amount, `${path}/amount`) }); break;
+      case 'grant': {
+        // Task I5: a recorded permanent grant names the permanent effect of the actor that records its reversal.
+        let record: EffectRef | undefined;
+        if (step.record !== undefined) {
+          const value = this.value(frame, step.record, `${path}/record`);
+          if (!(value instanceof EffectRef) || value.holder !== this.ctx.actor)
+            this.fail(frame, `${path}/record`, 'value', 'A permanent grant is recorded on an effect of the acting character');
+          record = value;
+        }
+        const amount = record ? this.integer(frame, step.amount, `${path}/amount`, 1, 100) : this.number(frame, step.amount, `${path}/amount`);
+        this.emit({ type: 'grant', source, stat: step.stat, lifetime: step.lifetime, amount,
+          ...record && { holder: record.holder, effect: record.id } });
+        break;
+      }
       case 'experienceCost':
         if (frame.depth !== 1 || step.resource !== 'stress' || !Number.isFinite(step.multiplier)
             || this.operations.some(operation => operation.type === 'experienceCost'))
@@ -1486,11 +1499,22 @@ class Execution {
     if (base && !Number.isInteger(base.value)) this.fail(frame, `${path}/base/value`, 'value', 'The base must be a whole number');
     const bonus = step.bonus === undefined ? undefined : this.number(frame, step.bonus, `${path}/bonus`);
     if (bonus !== undefined && (!Number.isInteger(bonus) || bonus < 0)) this.fail(frame, `${path}/bonus`, 'value', 'The bonus must be a whole number of at least 0');
+    // Task I5: the consequence's own placeholders are filled now; `{result}` is left for the host, which knows the total.
+    const consequence = step.consequence === undefined ? undefined : step.values === undefined ? step.consequence
+      : this.formatted(frame, step.consequence, step.values, path, 'consequence', step.host ? ['result', 'fear'] : ['result']).slice(0, 1000);
+    // Task I5: the host rolls and posts it with the run's commit (in its transaction), so nothing is posted before the host applies it.
+    if (step.host) {
+      if (count < 1) this.fail(frame, `${path}/count`, 'value', 'A host-posted roll needs at least one die');
+      this.emit({ type: 'hostRoll', source: frame.source.key, label: step.label, count, sides: step.sides!,
+        ...bonus !== undefined && bonus > 0 && { bonus }, ...step.damage !== undefined && { damage: step.damage },
+        ...consequence !== undefined && { consequence } });
+      return undefined;
+    }
     const request: ChatRollRequest = { label: step.label, count, ...step.sides !== undefined && { sides: step.sides },
       ...step.keep !== undefined && { keep: step.keep }, ...base && { base },
       ...step.damage !== undefined && { damage: step.damage }, ...bonus !== undefined && { bonus },
       ...step.spent !== undefined && { spent: step.spent },
-      ...step.consequence !== undefined && { consequence: step.consequence }, ...step.action !== undefined && { action: step.action },
+      ...consequence !== undefined && { consequence }, ...step.action !== undefined && { action: step.action },
       origin: { source: frame.source.key, ...frame.rule && { rule: frame.rule } } };
     const answer = await this.answer(path, this.provider(frame, 'requestChatRoll', path)(request));
     if (answer !== true) this.fail(frame, path, 'interaction', 'The roll was not sent');
@@ -1498,7 +1522,7 @@ class Execution {
       ...step.keep !== undefined && { keep: step.keep }, ...base && { base },
       ...step.damage !== undefined && { damage: step.damage }, ...bonus !== undefined && { bonus },
       ...step.spent !== undefined && { spent: step.spent },
-      ...step.consequence !== undefined && { consequence: step.consequence }, ...step.action !== undefined && { action: step.action } });
+      ...consequence !== undefined && { consequence }, ...step.action !== undefined && { action: step.action } });
     return undefined;
   }
 
@@ -1875,8 +1899,20 @@ class Execution {
   }
 
   private async report(frame: Frame, step: Extract<Step, { type: 'report' }>, path: string): Promise<undefined> {
+    const text = this.formatted(frame, step.text, step.values, path);
+    this.reports.push(text);
+    this.emit({ type: 'report', source: frame.source.key, text });
+    return undefined;
+  }
+
+  /**
+   * `text` with its placeholders replaced by the evaluated `values` (a report's, and task I5's chat-roll consequence and countdown
+   * name); `keep` names placeholders left for a later formatter (the host's `{result}`).
+   */
+  private formatted(frame: Frame, template: string, stepValues: Record<string, Value> | undefined, path: string,
+    textField = 'text', keep: readonly string[] = []): string {
     const values: Record<string, string> = {};
-    for (const [key, value] of Object.entries(step.values ?? {})) {
+    for (const [key, value] of Object.entries(stepValues ?? {})) {
       const result = this.value(frame, value, `${path}/values/${key}`);
       const scalar = (item: RuntimeValue) => typeof item === 'number' || typeof item === 'string' || typeof item === 'boolean';
       // An array of scalars is listed as its items joined by ", " (for example the faces of a roll).
@@ -1885,11 +1921,18 @@ class Execution {
         this.fail(frame, `${path}/values/${key}`, 'type', `Report values must be numbers, strings, booleans or arrays of them, got ${describe(result)}`);
       values[key] = String(result);
     }
-    const missing = templatePlaceholders(step.text).find(name => !Object.hasOwn(values, name));
-    if (missing !== undefined) this.fail(frame, `${path}/text`, 'text', `Missing report value "{${missing}}"`);
-    const text = formatText(step.text, values);
-    this.reports.push(text);
-    this.emit({ type: 'report', source: frame.source.key, text });
+    const missing = templatePlaceholders(template).find(name => !Object.hasOwn(values, name) && !keep.includes(name));
+    if (missing !== undefined) this.fail(frame, `${path}/${textField}`, 'text', `Missing report value "{${missing}}"`);
+    // A kept placeholder stays as written; every other one is replaced.
+    return formatText(template, { ...values, ...Object.fromEntries(keep.map(name => [name, `{${name}}`])) });
+  }
+
+  /** Task I5: a GM countdown of the session, started by the host when the run commits. */
+  private async startCountdown(frame: Frame, step: Extract<Step, { type: 'startCountdown' }>, path: string): Promise<undefined> {
+    const start = this.integer(frame, step.start, `${path}/start`, 1, 100);
+    const name = this.formatted(frame, step.name, step.values, path, 'name').trim().slice(0, 100);
+    if (!name) this.fail(frame, `${path}/name`, 'value', 'A countdown needs a name');
+    this.emit({ type: 'startCountdown', source: frame.source.key, name, start });
     return undefined;
   }
 }

@@ -31,7 +31,12 @@ final class AutomationBatch {
     private static final Set<String> OPERATIONS = Set.of("spend", "change", "changeFear", "use", "consumeItem",
             "setState", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode",
             "clearMode", "report", "roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll",
-            "rollModifier", "rollOutcome", "dualityDice", "repostRoll");
+            "rollModifier", "rollOutcome", "dualityDice", "repostRoll", "grant", "startCountdown", "hostRoll");
+    /** Task I5: the effect lifetime that only sheet edit mode ends (it reverses the effect's {@code permanentGrants}). */
+    static final String PERMANENT = "permanent";
+    /** Task I5: the most slots one recorded permanent grant adds, and the most a track holds after it. */
+    static final int MAX_PERMANENT_GRANT = 100;
+    static final int MAX_TRACK_SLOTS = 1000;
 
     static final class Rejection extends RuntimeException {
         private final int status;
@@ -50,14 +55,28 @@ final class AutomationBatch {
     /**
      * {@code reposted}: new roll messages of {@code repostRoll} operations (task H1), without id and time, which the caller posts
      * after the batch's own messages in the same store transaction.
+     * {@code countdowns}: the GM countdowns the batch starts (task I5 {@code startCountdown}), in order; the caller adds them to
+     * the session with new IDs in the batch's store transaction. {@code hostRolls}: the chat rolls the host rolls and posts with
+     * the batch (task I5 {@code hostRoll}).
      */
     record Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged,
                   List<String> reports, ObjectNode postedRoll, List<Message> messages, List<List<String>> postedReports,
-                  List<int[]> inviterGains, List<ObjectNode> reposted) {
+                  List<int[]> inviterGains, List<ObjectNode> reposted, List<NewCountdown> countdowns, List<HostRoll> hostRolls) {
         Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged, List<String> reports) {
-            this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()), List.of(), List.of());
+            this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()), List.of(), List.of(),
+                    List.of(), List.of());
         }
     }
+
+    /**
+     * Task I5: a chat roll the host rolls and posts with the batch ({@code requestChatRoll {host: true}}): {@code count} dice of
+     * {@code sides} plus {@code bonus}, a damage roll when {@code damage} is set, labelled {@code label}, with the card line
+     * {@code consequence} ({@code {result}} becomes the total, {@code {fear}} the GM's Fear after the batch), from {@code source}.
+     */
+    record HostRoll(String source, String label, int count, int sides, int bonus, String damage, String consequence) { }
+
+    /** Task I5: a countdown a batch starts at {@code start}, named {@code name} (1-100 characters without control characters). */
+    record NewCountdown(String name, int start) { }
     /** A client-supplied action report; {@code rollSource} is null or a validated {name, text, source} object. */
     record Message(String title, List<String> lines, ObjectNode rollSource, ObjectNode followUp, Invite invite) {
         Message(String title, List<String> lines, ObjectNode rollSource) { this(title, lines, rollSource, null, null); }
@@ -269,6 +288,8 @@ final class AutomationBatch {
         // Step usage per (source, rule) across the whole batch: a rule repeated in several runs shares its allowances.
         Map<String, Map<JsonNode, Integer>> stepUsesByRule = new java.util.HashMap<>();
         int nextFear = fear;
+        List<NewCountdown> countdowns = new ArrayList<>();
+        List<HostRoll> hostRolls = new ArrayList<>();
         int runIndex = 0;
         int runEnd = runs.getFirst().operations();
         for (int i = 0; i < operations.size(); i++) {
@@ -294,16 +315,22 @@ final class AutomationBatch {
                 case "changeFear" -> {
                     closed(op, Set.of("type", "operation", "requested", "before", "after"),
                             Set.of("type", "operation", "requested", "before", "after"));
+                    // Task I5: the GM's Fear is shared state other players change all the time, so a gain or clear applies to the
+                    // live pool, as v1's host did (it gave Fear up to the maximum and refused to remove more Fear than the pool
+                    // holds), instead of requiring the pool the browser read. `before` and `after` are the browser's view only.
                     int before = boundedInt(op.path("before"), "Fear before", 0, Campaign.MAX_FEAR, actorId);
-                    if (nextFear != before) reject(409, "Fear changed while this workflow was running. Reopen the action and try again.", actorId);
                     int amount = boundedInt(op.path("requested"), "Fear amount", 0, 1000000, actorId);
                     String action = oneOf(op.path("operation"), "operation", Set.of("gain", "clear", "set"), actorId);
-                    int expected = action.equals("set") ? amount
-                            : action.equals("gain") ? Math.min(Campaign.MAX_FEAR, before + amount) : Math.max(0, before - amount);
                     if (action.equals("set") && amount > Campaign.MAX_FEAR)
                         reject(400, "Fear cannot exceed " + Campaign.MAX_FEAR + ".", actorId);
+                    if (action.equals("clear") && amount > nextFear)
+                        reject(409, "The GM has only " + nextFear + " Fear now. Reopen the action and try again.", actorId);
+                    int expected = action.equals("set") ? amount
+                            : action.equals("gain") ? Math.min(Campaign.MAX_FEAR, before + amount) : Math.max(0, before - amount);
+                    // The browser's own result must still follow from the pool it read.
                     checkAfter(op.path("after"), expected, "Fear", actorId);
-                    nextFear = expected;
+                    nextFear = action.equals("set") ? amount
+                            : action.equals("gain") ? Math.min(Campaign.MAX_FEAR, nextFear + amount) : nextFear - amount;
                 }
                 case "use" -> {
                     closed(op, Set.of("type", "source", "counter", "used", "max", "per"),
@@ -423,6 +450,8 @@ final class AutomationBatch {
                         JsonNode effect = effects.get(index);
                         if (effect.path("dmManaged").asBoolean(false))
                             reject(403, "Only the DM can remove this managed effect.", actorId);
+                        if (PERMANENT.equals(effect.path("until").asText()))
+                            reject(403, "A permanent effect can only be removed in sheet edit mode.", actorId);
                         if (!actorId.equals(targetId) && !actorId.equals(effect.path("sourceActorId").asText()))
                             reject(403, "You can remove only effects created by this character from another character.", actorId);
                         effects.remove(index);
@@ -431,6 +460,37 @@ final class AutomationBatch {
                 }
                 case "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode" -> {
                     applyEntityOp(op, type, sheets, sourceMetadata, changed, actorId);
+                }
+                case "grant" -> {
+                    if (claim != null) reject(400, "A claim cannot grant permanent slots.", actorId);
+                    applyPermanentGrant(op, sheets, sourceMetadata, actorId);
+                    changed.add(actorId);
+                }
+                case "startCountdown" -> {
+                    // Task I5: a GM countdown of the session, added by the caller with a new ID in the batch's transaction.
+                    if (claim != null) reject(400, "A claim cannot start a countdown.", actorId);
+                    closed(op, Set.of("type", "source", "name", "start"), Set.of("type", "source", "name", "start"));
+                    sourceKey(op, sourceMetadata, actorId);
+                    String name = text(op.path("name"), "countdown name", 1, 1000).replaceAll("\\p{Cntrl}", " ").strip();
+                    if (name.isEmpty()) reject(400, "A countdown needs a name.", actorId);
+                    // As v1's Mass Disguise, a long name is clipped to the countdown's 100 characters.
+                    int start = boundedInt(op.path("start"), "countdown start", 1, 100, actorId);
+                    countdowns.add(new NewCountdown(name.substring(0, Math.min(100, name.length())).strip(), start));
+                }
+                case "hostRoll" -> {
+                    // Task I5: a chat roll the host rolls and posts in the batch's transaction, after its Fear and costs applied.
+                    if (claim != null) reject(400, "A claim cannot post a host roll.", actorId);
+                    closed(op, Set.of("type", "source", "label", "count", "sides", "bonus", "damage", "consequence"),
+                            Set.of("type", "source", "label", "count", "sides"));
+                    String source = sourceKey(op, sourceMetadata, actorId);
+                    String rollLabel = text(op.path("label"), "roll label", 1, 240);
+                    int count = boundedInt(op.path("count"), "roll dice", 1, 1000, actorId);
+                    int sides = boundedInt(op.path("sides"), "roll sides", 2, 1000, actorId);
+                    int bonus = op.has("bonus") ? boundedInt(op.path("bonus"), "roll bonus", 0, 1000000, actorId) : 0;
+                    String damage = op.has("damage") ? oneOf(op.path("damage"), "damage type", Set.of("magic", "physical"), actorId) : null;
+                    String consequence = op.has("consequence") ? text(op.path("consequence"), "roll consequence", 1, 1000) : null;
+                    if (hostRolls.size() >= 20) reject(400, "A batch posts at most 20 host rolls.", actorId);
+                    hostRolls.add(new HostRoll(source, rollLabel, count, sides, bonus, damage, consequence));
                 }
                 case "report" -> {
                     closed(op, Set.of("type", "source", "text"), Set.of("type", "source", "text"));
@@ -473,8 +533,9 @@ final class AutomationBatch {
         }
         if (!changed.contains(actorId)) changed.add(actorId);
         if (label.isBlank()) reject(400, "Workflow label cannot be blank.", actorId);
-        return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll(), messages, postedReports.stream().map(List::copyOf).toList(), inviterGains,
-                List.copyOf(reposted));
+        return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll(), messages,
+                postedReports.stream().map(List::copyOf).toList(), inviterGains, List.copyOf(reposted), List.copyOf(countdowns),
+                List.copyOf(hostRolls));
     }
 
     /** Rejects a batch whose version this host does not support; checked before any other field. */
@@ -1516,7 +1577,9 @@ final class AutomationBatch {
         if (text(effect.path("name"), "effect name", 1, 240).isBlank())
             reject(400, "Effect name cannot be blank.", actorId);
         oneOf(effect.path("kind"), "effect kind", Set.of("buff", "debuff"), actorId);
-        oneOf(effect.path("duration"), "effect duration", Set.of("manual", "rest", "shortRest", "longRest", "scene", "session"), actorId);
+        oneOf(effect.path("duration"), "effect duration", Set.of("manual", "rest", "shortRest", "longRest", "scene", "session", PERMANENT), actorId);
+        if (PERMANENT.equals(effect.path("duration").asText()) && (effect.has("ends") || effect.has("while")))
+            reject(400, "A permanent effect ends only in sheet edit mode.", actorId);
         oneOf(effect.path("stacking"), "effect stacking", Set.of("stack", "replaceSource", "replaceKey"), actorId);
         if (effect.has("text")) text(effect.path("text"), "effect text", 0, 16000);
         if (effect.has("ends")) {
@@ -1584,6 +1647,40 @@ final class AutomationBatch {
         return wrapper.path("roll");
     }
 
+    /**
+     * Task I5: a permanent HP or Stress slot grant (v1 Vitality). The track gains {@code amount} slots and its total rises to at
+     * least the slots; the change is recorded on the named permanent effect of the acting character, which the same source
+     * applied (its {@code permanentGrants}), so removing that effect in sheet edit mode reverses it. Only a recorded grant commits.
+     */
+    private static void applyPermanentGrant(JsonNode op, Map<String, ObjectNode> sheets, Map<String, SourceMeta> metadata, String actorId) {
+        if (!PERMANENT.equals(op.path("lifetime").asText()) || !op.has("effect"))
+            reject(400, "A permanent grant must record its reversal on a permanent effect.", actorId);
+        closed(op, Set.of("type", "source", "stat", "lifetime", "amount", "holder", "effect"),
+                Set.of("type", "source", "stat", "lifetime", "amount", "holder", "effect"));
+        String key = sourceKey(op, metadata, actorId);
+        String stat = oneOf(op.path("stat"), "granted track", Set.of("hp", "stress"), actorId);
+        int amount = boundedInt(op.path("amount"), "granted slots", 1, MAX_PERMANENT_GRANT, actorId);
+        if (!actorId.equals(text(op.path("holder"), "grant holder", 1, 500)))
+            reject(403, "A permanent grant changes only the acting character.", actorId);
+        ObjectNode sheet = sheets.get(actorId);
+        ArrayNode effects = array(sheet, "effects");
+        int index = findEffect(effects, text(op.path("effect"), "grant record", 1, 300));
+        if (index < 0 || !(effects.get(index) instanceof ObjectNode effect) || !PERMANENT.equals(effect.path("until").asText())
+                || !key.equals(effect.path("sourceKey").asText()))
+            reject(400, "A permanent grant is recorded on a permanent effect its source applied.", actorId);
+        ObjectNode record = (ObjectNode) effects.get(index);
+        if (!(sheet.get(stat) instanceof ObjectNode track))
+            throw new Rejection(400, "Missing character resource track.", actorId);
+        int slots = boundedInt(track.path("slots"), "saved slots", 0, MAX_TRACK_SLOTS, actorId) + amount;
+        if (slots > MAX_TRACK_SLOTS) reject(400, "A track holds at most " + MAX_TRACK_SLOTS + " slots.", actorId);
+        int total = track.path("total").asInt(slots);
+        int raised = Math.max(slots, total);
+        track.put("slots", slots).put("total", raised);
+        ArrayNode grants = record.withArray("permanentGrants");
+        if (grants.size() >= 16) reject(400, "An effect records at most 16 permanent grants.", actorId);
+        grants.addObject().put("stat", stat).put("slots", amount).put("total", raised - total);
+    }
+
     private static void rejectStackConflict(ArrayNode effects, ObjectNode added, String actorId) {
         String stacking = added.path("stacking").asText();
         // Task I3: the runtime removes the holder's other effects of a grouped effect's group first (removeEffect operations,
@@ -1600,6 +1697,8 @@ final class AutomationBatch {
             if (sameKey && (stacking.equals("replaceKey") || stacking.equals("replaceSource") && sameSource)) {
                 if (existing.path("dmManaged").asBoolean(false))
                     reject(403, "Only the DM can replace a managed effect.", actorId);
+                if (PERMANENT.equals(existing.path("until").asText()))
+                    reject(403, "A permanent effect can only be removed in sheet edit mode.", actorId);
                 reject(409, "The active effect set changed while this workflow was running. Reopen the action and try again.", actorId);
             }
         }
@@ -1683,7 +1782,7 @@ final class AutomationBatch {
         return result;
     }
 
-    private static ObjectNode findRow(ObjectNode sheet, String id) {
+    static ObjectNode findRow(ObjectNode sheet, String id) {
         for (String field : List.of("features", "heritage", "loadout", "vault", "activeWeapons", "carriedWeapons",
                 "activeArmor", "carriedArmor", "inventory")) {
             JsonNode rows = sheet.path(field);

@@ -499,7 +499,26 @@ class Validator {
     return { definition: kind };
   }
 
+  /**
+   * Explicit text substitutions (`report.values`, and task I5's `requestChatRoll.values` and `startCountdown.values`): scalar values
+   * or bounded arrays of scalars, one for every placeholder of `text`.
+   */
+  private substitutions(values: Record<string, Value>, text: string, textPath: string, at: string, context: Context): void {
+    for (const [key, value] of Object.entries(values)) {
+      const type = this.value(value, pointer(`${at}/values`, key), context);
+      const scalar = (item: unknown) => ['number', 'string', 'boolean'].some(name => name === item);
+      // A bounded array of scalars is listed as its items joined by ", " (task F2: the faces of a roll).
+      if (!scalar(type) && !(typeof type === 'object' && 'array' in type && scalar(type.array)))
+        reject(pointer(`${at}/values`, key), 'type', 'Report substitutions must be scalar values or arrays of scalar values');
+    }
+    for (const name of templatePlaceholders(text))
+      if (!Object.hasOwn(values, name)) reject(textPath, 'text', `Missing report value "{${name}}"`);
+  }
+
   private effect(effect: Effect, path: string, context: Context): void {
+    // Task I5: only sheet edit mode removes a permanent effect, so nothing else may end it.
+    if (effect.duration === 'permanent' && (effect.ends !== undefined || effect.while !== undefined))
+      reject(`${path}/${effect.ends !== undefined ? 'ends' : 'while'}`, 'effect', 'A permanent effect ends only in sheet edit mode; remove its ends and while');
     const bindings = Object.fromEntries(Object.entries(effect.bindings ?? {})
       .map(([key, value]) => [key, this.value(value, pointer(`${path}/bindings`, key), context)]));
     effect.ends?.forEach((end, i) => {
@@ -725,7 +744,21 @@ class Validator {
         }
         case 'changeFear': this.value(step.amount, `${at}/amount`, context, 'number'); break;
         case 'modify': this.value(step.value, `${at}/value`, context, 'number'); break;
-        case 'grant': this.value(step.amount, `${at}/amount`, context, 'number'); break;
+        case 'grant':
+          this.value(step.amount, `${at}/amount`, context, 'number');
+          // Task I5: a permanent HP or Stress slot grant records its reversal on a permanent effect of the run.
+          if (step.record !== undefined) {
+            if (step.lifetime !== 'permanent') reject(`${at}/record`, 'context', 'Only a permanent grant has a reversal record');
+            if (step.stat !== 'hp' && step.stat !== 'stress')
+              reject(`${at}/stat`, 'value', 'A recorded permanent grant adds HP or Stress slots');
+            this.value(step.record, `${at}/record`, context, 'effect');
+          }
+          break;
+        case 'startCountdown':
+          // Task I5: a GM countdown the host starts; its name is formatted like a report.
+          this.value(step.start, `${at}/start`, context, 'number');
+          this.substitutions(step.values ?? {}, step.name, `${at}/name`, at, context);
+          break;
         case 'spend':
         case 'change':
           this.resource(step.resource, `${at}/resource`, context);
@@ -785,8 +818,29 @@ class Validator {
             reject(`${at}/bonus`, 'value', 'bonus requires spent or damage');
           if (typeof step.bonus === 'number' && step.bonus < 0)
             reject(`${at}/bonus`, 'bounds', 'bonus cannot be negative');
-          if (step.consequence !== undefined && /[{}]/.test(step.consequence.replaceAll('{result}', '')))
-            reject(`${at}/consequence`, 'value', 'A consequence can only contain the {result} placeholder');
+          // Task I5: a host-posted roll is rolled and posted by the host with an action's commit.
+          if (step.host) {
+            if (context.trigger?.type !== 'action') reject(`${at}/host`, 'context', 'A host-posted chat roll runs only in an action rule');
+            const extra = (['spent', 'base', 'keep', 'minimumCount', 'action'] as const).find(field => step[field] !== undefined);
+            if (extra) reject(`${at}/${extra}`, 'value', 'A host-posted chat roll takes only a label, dice, a bonus, a damage type and a consequence');
+            if (step.sides === undefined) reject(`${at}/sides`, 'value', 'A host-posted chat roll requires sides');
+          }
+          // Task I5: `values` fill the consequence's other placeholders when the step runs; `{result}` is the host's roll total (and, for
+          // a host-posted roll, `{fear}` the GM's Fear after the commit).
+          if (step.values !== undefined && Object.hasOwn(step.values, 'result'))
+            reject(pointer(`${at}/values`, 'result'), 'value', 'The consequence placeholder {result} is the roll total; it cannot be a value');
+          if (step.host && step.values !== undefined && Object.hasOwn(step.values, 'fear'))
+            reject(pointer(`${at}/values`, 'fear'), 'value', 'The consequence placeholder {fear} is the GM\'s Fear after the commit; it cannot be a value');
+          if (step.values !== undefined && step.consequence === undefined)
+            reject(`${at}/values`, 'value', 'values fill the placeholders of a consequence');
+          {
+            const hostText = step.consequence === undefined ? '' : step.consequence.replaceAll('{result}', '');
+            const own = step.host ? hostText.replaceAll('{fear}', '') : hostText;
+            if (step.consequence !== undefined && step.values === undefined && /[{}]/.test(own))
+              reject(`${at}/consequence`, 'value', step.host ? 'A host-posted consequence can only contain the {result} and {fear} placeholders'
+                : 'A consequence can only contain the {result} placeholder');
+            if (step.consequence !== undefined && step.values !== undefined) this.substitutions(step.values, own, `${at}/consequence`, at, context);
+          }
           break;
         case 'require':
           this.value(step.when, `${at}/when`, context, 'boolean');
@@ -1137,19 +1191,7 @@ class Validator {
           if (!context.declared.modes.has(step.group))
             reject(`${at}/group`, 'reference', `No setMode step of this source uses the mode group "${step.group}"`);
           break;
-        case 'report': {
-          const values = step.values ?? {};
-          for (const [key, value] of Object.entries(values)) {
-            const type = this.value(value, pointer(`${at}/values`, key), context);
-            const scalar = (item: unknown) => ['number', 'string', 'boolean'].some(name => name === item);
-            // A bounded array of scalars is listed as its items joined by ", " (task F2: the faces of a roll).
-            if (!scalar(type) && !(typeof type === 'object' && 'array' in type && scalar(type.array)))
-              reject(pointer(`${at}/values`, key), 'type', 'Report substitutions must be scalar values or arrays of scalar values');
-          }
-          for (const name of templatePlaceholders(step.text))
-            if (!Object.hasOwn(values, name)) reject(`${at}/text`, 'text', `Missing report value "{${name}}"`);
-          break;
-        }
+        case 'report': this.substitutions(step.values ?? {}, step.text, `${at}/text`, at, context); break;
       }
       if ('as' in step && step.as) {
         if (!output) reject(`${at}/as`, 'output', 'This operation does not return a value');

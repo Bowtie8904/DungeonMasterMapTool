@@ -623,7 +623,27 @@ final class AutomationValidator {
         return new DefinitionType(kind);
     }
 
+    /**
+     * Explicit text substitutions ({@code report.values}, and task I5's {@code requestChatRoll.values} and
+     * {@code startCountdown.values}): scalar values or bounded arrays of scalars, one for every placeholder of {@code text}.
+     */
+    private void substitutions(JsonNode values, String text, String textPath, String at, Context context) {
+        for (String key : Js.keys(values)) {
+            ValueType valueType = value(values.get(key), Js.pointer(at + "/values", key), context, null);
+            // A bounded array of scalars is listed as its items joined by ", " (task F2: the faces of a roll).
+            ValueType item = valueType instanceof ValueType.ArrayType array ? array.element() : valueType;
+            if (!(item instanceof Scalar scalar) || !List.of("number", "string", "boolean").contains(scalar.name()))
+                throw reject(Js.pointer(at + "/values", key), "type", "Report substitutions must be scalar values or arrays of scalar values");
+        }
+        for (String name : TextTemplates.placeholders(text))
+            if (!values.has(name)) throw reject(textPath, "text", "Missing report value \"{" + name + "}\"");
+    }
+
     private void effect(JsonNode effect, String path, Context context) {
+        // Task I5: only sheet edit mode removes a permanent effect, so nothing else may end it.
+        if ("permanent".equals(text(effect, "duration")) && (effect.has("ends") || effect.has("while")))
+            throw reject(path + "/" + (effect.has("ends") ? "ends" : "while"), "effect",
+                    "A permanent effect ends only in sheet edit mode; remove its ends and while");
         Map<String, ValueType> bindings = new LinkedHashMap<>();
         JsonNode values = effect.get("bindings");
         if (values != null) for (String key : Js.keys(values))
@@ -907,7 +927,23 @@ final class AutomationValidator {
                 }
                 case "changeFear" -> value(step.get("amount"), at + "/amount", context, NUMBER);
                 case "modify" -> value(step.get("value"), at + "/value", context, NUMBER);
-                case "grant" -> value(step.get("amount"), at + "/amount", context, NUMBER);
+                case "grant" -> {
+                    value(step.get("amount"), at + "/amount", context, NUMBER);
+                    // Task I5: a permanent HP or Stress slot grant records its reversal on a permanent effect of the run.
+                    if (present(step, "record")) {
+                        if (!"permanent".equals(text(step, "lifetime")))
+                            throw reject(at + "/record", "context", "Only a permanent grant has a reversal record");
+                        if (!"hp".equals(text(step, "stat")) && !"stress".equals(text(step, "stat")))
+                            throw reject(at + "/stat", "value", "A recorded permanent grant adds HP or Stress slots");
+                        value(step.get("record"), at + "/record", context, EFFECT);
+                    }
+                }
+                case "startCountdown" -> {
+                    // Task I5: a GM countdown the host starts; its name is formatted like a report.
+                    value(step.get("start"), at + "/start", context, NUMBER);
+                    substitutions(step.has("values") ? step.get("values") : MAPPER.createObjectNode(), text(step, "name"),
+                            at + "/name", at, context);
+                }
                 case "spend", "change" -> {
                     JsonNode resource = step.get("resource");
                     resource(resource, at + "/resource", context);
@@ -969,8 +1005,33 @@ final class AutomationValidator {
                         throw reject(at + "/bonus", "value", "bonus requires spent or damage");
                     if (present(step, "bonus") && step.get("bonus").isNumber() && step.get("bonus").doubleValue() < 0)
                         throw reject(at + "/bonus", "bounds", "bonus cannot be negative");
-                    if (present(step, "consequence") && step.get("consequence").textValue().replace("{result}", "").matches("(?s).*[{}].*"))
-                        throw reject(at + "/consequence", "value", "A consequence can only contain the {result} placeholder");
+                    // Task I5: a host-posted roll is rolled and posted by the host with an action's commit.
+                    boolean host = Js.truthy(step.get("host"));
+                    if (host) {
+                        if (!"action".equals(type(context.trigger())))
+                            throw reject(at + "/host", "context", "A host-posted chat roll runs only in an action rule");
+                        for (String field : List.of("spent", "base", "keep", "minimumCount", "action"))
+                            if (present(step, field))
+                                throw reject(at + "/" + field, "value", "A host-posted chat roll takes only a label, dice, a bonus, a damage type and a consequence");
+                        if (!present(step, "sides")) throw reject(at + "/sides", "value", "A host-posted chat roll requires sides");
+                    }
+                    // Task I5: values fill the consequence's other placeholders when the step runs; {result} is the host's roll total
+                    // (and, for a host-posted roll, {fear} the GM's Fear after the commit).
+                    if (present(step, "values") && step.get("values").has("result"))
+                        throw reject(Js.pointer(at + "/values", "result"), "value", "The consequence placeholder {result} is the roll total; it cannot be a value");
+                    if (host && present(step, "values") && step.get("values").has("fear"))
+                        throw reject(Js.pointer(at + "/values", "fear"), "value", "The consequence placeholder {fear} is the GM's Fear after the commit; it cannot be a value");
+                    if (present(step, "values") && !present(step, "consequence"))
+                        throw reject(at + "/values", "value", "values fill the placeholders of a consequence");
+                    if (present(step, "consequence")) {
+                        String own = step.get("consequence").textValue().replace("{result}", "");
+                        if (host) own = own.replace("{fear}", "");
+                        if (!present(step, "values") && own.matches("(?s).*[{}].*"))
+                            throw reject(at + "/consequence", "value", host
+                                    ? "A host-posted consequence can only contain the {result} and {fear} placeholders"
+                                    : "A consequence can only contain the {result} placeholder");
+                        if (present(step, "values")) substitutions(step.get("values"), own, at + "/consequence", at, context);
+                    }
                 }
                 case "require" -> {
                     value(step.get("when"), at + "/when", context, BOOLEAN);
@@ -1285,18 +1346,8 @@ final class AutomationValidator {
                     if (!context.declared().modes.contains(text(step, "group")))
                         throw reject(at + "/group", "reference", "No setMode step of this source uses the mode group \"" + text(step, "group") + "\"");
                 }
-                case "report" -> {
-                    JsonNode values = step.has("values") ? step.get("values") : MAPPER.createObjectNode();
-                    for (String key : Js.keys(values)) {
-                        ValueType valueType = value(values.get(key), Js.pointer(at + "/values", key), context, null);
-                        // A bounded array of scalars is listed as its items joined by ", " (task F2: the faces of a roll).
-                        ValueType item = valueType instanceof ValueType.ArrayType array ? array.element() : valueType;
-                        if (!(item instanceof Scalar scalar) || !List.of("number", "string", "boolean").contains(scalar.name()))
-                            throw reject(Js.pointer(at + "/values", key), "type", "Report substitutions must be scalar values or arrays of scalar values");
-                    }
-                    for (String name : TextTemplates.placeholders(text(step, "text")))
-                        if (!values.has(name)) throw reject(at + "/text", "text", "Missing report value \"{" + name + "}\"");
-                }
+                case "report" -> substitutions(step.has("values") ? step.get("values") : MAPPER.createObjectNode(),
+                        text(step, "text"), at + "/text", at, context);
                 default -> { }
             }
             if (Js.truthy(step.get("as"))) {

@@ -135,14 +135,20 @@ class AutomationBatchEffectToggleAndFearTest {
         assertEquals(12, AutomationBatch.apply(capped, "hero", sheets(sheet()), 12).fear());
     }
 
-    /** Fear that changed since the browser read it (the GM spent it) rejects the whole batch and its payment. */
+    /**
+     * Task I5: Fear that changed since the browser read it applies to the live pool, as v1's host did; removing Fear the pool no
+     * longer holds rejects the whole batch and its payment (v1: "There is no GM Fear to remove.").
+     */
     @Test
-    void staleFearRejectsTheWholeBatch() {
-        ObjectNode hero = sheet();
+    void fearChangesApplyToTheLivePoolAndRemovingMissingFearRejectsTheBatch() {
         ObjectNode takeAway = request("trigger-use");
         spend(takeAway, 3);
         fear(takeAway, "clear", 5, 4);
-        assertEquals(409, status(() -> AutomationBatch.apply(takeAway, "hero", sheets(hero), 3)));
+        assertEquals(2, AutomationBatch.apply(takeAway, "hero", sheets(sheet()), 3).fear());
+        ObjectNode give = request("trigger-use");
+        fear(give, "gain", 4, 5);
+        assertEquals(8, AutomationBatch.apply(give, "hero", sheets(sheet()), 7).fear());
+        assertEquals(409, status(() -> AutomationBatch.apply(takeAway, "hero", sheets(sheet()), 0)));
         // A result the host cannot reproduce is refused too.
         ObjectNode wrong = request("trigger-damage");
         fear(wrong, "gain", 4, 6);

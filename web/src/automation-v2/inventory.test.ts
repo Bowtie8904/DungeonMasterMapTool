@@ -221,9 +221,9 @@ describe('v1 inventory vocabulary', () => {
     // D2, G2 and N2 (Banish difficulty) attribute the conversions they delivered.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy)
       .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I', 'H'].includes(mapping.convertedBy!))).toBe(true);
-    // Task I3 (Druid and effect groups).
+    // Tasks I3 (Druid and effect groups) and I5 (special card actions and Vitality).
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'I').map(([key]) => key).sort())
-      .toEqual(['Automation.elementChoice', 'EffectDef.group']);
+      .toEqual(['ActionDef.specialAction', 'Automation.elementChoice', 'EffectDef.group', 'EffectDef.vitality', 'EffectDef.vitalityTotalChanges']);
     // Task H1 (multi-target dice) rows.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'H').map(([key]) => key).sort())
       .toEqual(['EffectDef.deathrun', 'EffectDef.deathrunRemaining', 'EffectDef.deathrunRoll', 'RollOption.deathrun', 'RollTrigger.deathrunResult']);
