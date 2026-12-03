@@ -461,7 +461,7 @@ posted-roll changes, host-linked workflows and so on) is documented in the [sche
 and every automation field of the maintained catalogs is traced to its v2 step in the
 [inventory](AUTOMATION_V2_INVENTORY.md). The maintained catalogs remain the source of truth for individual entries.
 The optional `hello` capabilities the host advertises to browser clients (for example `weaponAutomation` or
-`druidAutomation`) gate the newer host workflows; see the schema reference for the workflow each one covers.
+`druidAutomation`) gate the newer host workflows; each one is listed in [Online Play](ONLINE_PLAY.md#host-capabilities-hello).
 
 ## Saved automation state
 
