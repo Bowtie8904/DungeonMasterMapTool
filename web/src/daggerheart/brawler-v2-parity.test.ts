@@ -273,19 +273,11 @@ describe('F2 Otherworldly damage type choice in the damage dialog', () => {
     return { offered, label: rolls[0]?.label, damageRules: rolls[0]?.damageRules };
   }
 
-  it('offers the physical/magic choice while the stance is active, through v1 and through the v2 damage rules', async () => {
-    const v1 = await damageDialog(await otherworldly(1));
-    expect(v1).toMatchObject({ offered: true, label: 'Fists damage (magic)' });
+  it('offers the physical/magic choice while the stance is active, through the v2 damage rules (the v1 stance flag retired in M2)', async () => {
+    const v2 = await damageDialog(await otherworldly(2));
     // The type-choice-only rules add no damage pool, so the roll carries no damage rules either.
-    expect(await damageDialog(await otherworldly(2))).toEqual(v1);
-    for (const version of [1, 2] as const)
-      expect(await damageDialog(await otherworldly(version, false)), `v${version}`).toMatchObject({ offered: false, label: 'Fists damage' });
-  });
-
-  it('keeps the choice for a v1 Otherworldly stance effect without the flag (homebrew or saved before it) until task M', async () => {
-    const c = await otherworldly(1);
-    delete (c.effects[0] as { damageTypeChoice?: boolean }).damageTypeChoice;
-    expect(await damageDialog(c)).toMatchObject({ offered: true, label: 'Fists damage (magic)' });
+    expect(v2).toMatchObject({ offered: true, label: 'Fists damage (magic)' });
+    expect(await damageDialog(await otherworldly(2, false))).toMatchObject({ offered: false, label: 'Fists damage' });
   });
 });
 
