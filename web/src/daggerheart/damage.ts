@@ -4,6 +4,7 @@
 import type { CharacterSheet, InventoryItem } from './data';
 import { DiceRoll, activeFeatures, activeWeapons, derivedStats, evalValue, rollLocal, syncEffectDependencies, syncResources, isTransformationEffect } from './engine';
 import { formatDamageReport } from './damage-summary';
+import { notEnoughTrackText, trackCountText } from './texts';
 import { syncDeathState } from './death';
 import { armoredTraining, markCompanionDamage, resolveBonded } from './companion';
 import { activeCardSources, activeCards } from './copycat';
@@ -502,10 +503,10 @@ function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, sco
     if (why) return why;
   }
   const armor = r.armorMarked + (r.costs.armor ?? 0);
-  if (armor > c.armorTrack.slots - c.armorTrack.on) return 'Not enough free Armor Slots';
-  if ((r.costs.hope ?? 0) > c.hope.on) return 'Not enough Hope';
-  if (c.stress.on + (r.costs.stress ?? 0) > c.stress.slots) return 'Not enough free Stress slots';
-  if (c.hp.on + r.hp + (r.costs.hp ?? 0) > c.hp.slots && (r.costs.hp ?? 0) > 0) return 'Not enough free HP slots';
+  if (armor > c.armorTrack.slots - c.armorTrack.on) return notEnoughTrackText('armor');
+  if ((r.costs.hope ?? 0) > c.hope.on) return notEnoughTrackText('hope');
+  if (c.stress.on + (r.costs.stress ?? 0) > c.stress.slots) return notEnoughTrackText('stress');
+  if (c.hp.on + r.hp + (r.costs.hp ?? 0) > c.hp.slots && (r.costs.hp ?? 0) > 0) return notEnoughTrackText('hp');
   for (const [res, n] of Object.entries(r.costs)) {
     if (['hp', 'stress', 'hope', 'armor'].includes(res)) continue;
     // A v2 option's pool may be shared by a v2 source only (task L1), so its label comes from that declaration.
@@ -593,7 +594,7 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
   return damageSummary(c, r, type, notes);
 }
 
-const COST_LABELS: Record<string, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', gold: 'gold coins' };
+const COST_TRACKS = new Set(['hope', 'stress', 'armor', 'hp', 'gold']);
 
 /** Mitigation cost text: a character pool a v2 source shares is named by its declared label (task L1). */
 export function mitigationCostText(cost: MitigationCost | Record<string, number> | undefined, c: CharacterSheet): string {
@@ -602,7 +603,7 @@ export function mitigationCostText(cost: MitigationCost | Record<string, number>
   for (const [res, value] of Object.entries(cost ?? {})) {
     if (value === undefined) continue;
     const n = evalValue(value, c);
-    if (n) parts.push(`${n} ${COST_LABELS[res] ?? v2PoolLabel(scope ??= v2Scope(c), res) ?? res}`);
+    if (n) parts.push(COST_TRACKS.has(res) ? trackCountText(res, n) : `${n} ${v2PoolLabel(scope ??= v2Scope(c), res) ?? res}`);
   }
   return parts.join(', ');
 }

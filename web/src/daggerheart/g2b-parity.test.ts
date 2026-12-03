@@ -169,7 +169,7 @@ describe('G2b field conversion', () => {
   it('converts a conditioned trigger cost to an availability check while the declared cost is paid, as v1\'s host does', () => {
     expect(steps(convert(trigger({ cost: { stress: 1 }, costConditions: [{ markedHp: 2, cost: { stress: 3 } }] })))).toEqual([
       { type: 'require', when: { expr: '((actor.tracks.hp.marked >= 2) ? (3) : (1)) <= actor.tracks.stress.max - actor.tracks.stress.marked' },
-        unavailable: 'Not enough free STRESS' },
+        unavailable: 'Not enough free Stress' },
       { type: 'spend', resource: { track: 'stress' }, amount: 1 }]);
   });
 
@@ -187,7 +187,7 @@ describe('G2b field conversion', () => {
 describe('G2b conditioned trigger cost', () => {
   it('checks a trigger\'s conditioned cost for availability but pays the declared cost, as v1\'s host did', async () => {
     const v1 = { rollTriggers: [{ id: 't', label: 'T', on: 'action', cost: { stress: 1 }, costConditions: [{ markedHp: 2, cost: { stress: 3 } }] }] };
-    // v1 blocked with 'Not enough free STRESS' at 3 marked HP and offered the trigger at 0 (v1 retired, task M2).
+    // v1 blocked with 'Not enough free Stress' at 3 marked HP and offered the trigger at 0 (v1 retired, task M2).
     for (const [hp, blocked] of [[3, true], [0, false]] as const) {
       const v2 = emptyCharacter('Hero');
       v2.stress.on = 4; v2.stress.slots = 6; v2.hp.on = hp;
@@ -195,7 +195,7 @@ describe('G2b conditioned trigger cost', () => {
       expect(syncAutomationState(v2)).toBeUndefined();
       const source = sheetSources(v2).sources[0];
       const result = await runRule(sheetContext(v2, { sources: [source] }), source, 'trigger-t', { roll: postedRoll(v2, message())!.roll });
-      if (blocked) expect(result).toMatchObject({ status: 'failed', diagnostics: [{ code: 'unavailable', message: 'Not enough free STRESS' }] });
+      if (blocked) expect(result).toMatchObject({ status: 'failed', diagnostics: [{ code: 'unavailable', message: 'Not enough free Stress' }] });
       else expect(result).toMatchObject({ status: 'completed', operations: [{ type: 'spend', amount: 1 }] });
     }
   });

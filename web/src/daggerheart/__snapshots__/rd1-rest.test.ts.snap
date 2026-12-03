@@ -2522,7 +2522,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 {
   "dice": [],
   "lines": [
-    "Patchwork Bastion: clear 1 more Armor Slot if any is marked: cleared 1 Armor Slots",
+    "Patchwork Bastion: clear 1 more Armor Slot if any is marked: cleared 1 Armor Slot",
   ],
   "slots": [
     "Move 1",
@@ -2635,7 +2635,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 {
   "dice": [],
   "lines": [
-    "Patchwork Bastion: clear 1 more Armor Slot if any is marked: cleared 1 Armor Slots",
+    "Patchwork Bastion: clear 1 more Armor Slot if any is marked: cleared 1 Armor Slot",
   ],
   "slots": [
     "Move 1",
@@ -3424,7 +3424,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 {
   "dice": [],
   "lines": [
-    "Trollhide Cuirass: clear 1 Armor Slot: cleared 1 Armor Slots",
+    "Trollhide Cuirass: clear 1 Armor Slot: cleared 1 Armor Slot",
   ],
   "slots": [
     "Move 1",
@@ -3539,7 +3539,7 @@ exports[`v2 rest choices in the rest dialog (RD1) > applies every newly live res
 {
   "dice": [],
   "lines": [
-    "Trollhide Cuirass: clear 1 Armor Slot: cleared 1 Armor Slots",
+    "Trollhide Cuirass: clear 1 Armor Slot: cleared 1 Armor Slot",
   ],
   "slots": [
     "Move 1",

@@ -89,7 +89,7 @@ const SCENARIOS: Scenario[] = [
     states: [{ label: 'any sheet', apply: () => undefined, blocked: null }] },
   { name: 'the amount blocker outranks an unpayable cost', automation: withOption({ selectAmount: { resource: 'hope', label: 'Hope' }, cost: { stress: 2 } }),
     states: [{ label: 'no Hope and full Stress', apply: c => { c.hope.on = 0; c.stress.slots = 6; c.stress.on = 6; }, blocked: 'Not enough hope' },
-      { label: 'Hope but full Stress', apply: c => { c.hope.on = 2; c.stress.slots = 6; c.stress.on = 6; }, blocked: 'Not enough free STRESS' }] },
+      { label: 'Hope but full Stress', apply: c => { c.hope.on = 2; c.stress.slots = 6; c.stress.on = 6; }, blocked: 'Not enough free Stress' }] },
 ];
 
 function sheet(automation: Automation, apply: (c: Sheet) => void): Sheet {

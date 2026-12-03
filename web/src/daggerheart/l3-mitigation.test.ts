@@ -226,12 +226,12 @@ describe('L3 mitigation: stored rolls, stored halved damage and the counterfactu
     const { applied, digest } = resolve('Ward', FIELDS, 'classes', 1, 120, HELD);
     expect(applied).toBeGreaterThan(150);
     // Recorded from the v1 options on the last v1 engine.
-    expect(digest).toBe('c37e91c2688da40b4a71affa6e404fc95cb1c240');
+    expect(digest).toBe('1bf54515ecf7963e0eadec201f85f1286c7ce1e9');
   }, 120_000);
 
   it('resolves Sparkleweave and Claws of Yifang exactly like v1', () => {
     for (const [category, id, seed, v1Digest] of [['armor', 'sparkleweave', 11, 'af8f52529fefa78b11ebd7bb0f7ab5a840db3db9'],
-      ['weapons', 'claws-of-yifang', 12, 'ecfbeca4425f4ab57590006b4e67afb4a02071d4']] as const) {
+      ['weapons', 'claws-of-yifang', 12, '9951d3254492e8542dd1fd24fcf10e0f95b8aa79']] as const) {
       const v1 = entryOf(v1CatalogText(category), id);
       const { applied, digest } = resolve(v1.name, v1.automation!, category, seed, 40, []);
       expect(applied, id).toBeGreaterThan(40);

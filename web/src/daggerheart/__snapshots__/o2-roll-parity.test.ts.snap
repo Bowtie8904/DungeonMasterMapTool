@@ -852,7 +852,7 @@ exports[`O2 rendered roll dialogs > shows the same weapon attack and damage dial
         "label": "Rapier damage (Proficiency 1)",
         "notes": [
           {
-            "impact": "1 dice",
+            "impact": "1 die",
             "label": "Base Proficiency",
           },
         ],
@@ -940,7 +940,7 @@ exports[`O2 rendered roll dialogs > shows the same weapon attack and damage dial
         "label": "Rapier damage (Proficiency 1)",
         "notes": [
           {
-            "impact": "1 dice",
+            "impact": "1 die",
             "label": "Base Proficiency",
           },
         ],
@@ -1046,7 +1046,7 @@ exports[`O2 rendered roll dialogs > shows the same weapon attack and damage dial
         "label": "Dagger damage (Proficiency 1)",
         "notes": [
           {
-            "impact": "1 dice",
+            "impact": "1 die",
             "label": "Base Proficiency",
           },
         ],
@@ -1139,7 +1139,7 @@ exports[`O2 rendered roll dialogs > shows the same weapon attack and damage dial
         "label": "Dagger damage (Proficiency 1)",
         "notes": [
           {
-            "impact": "1 dice",
+            "impact": "1 die",
             "label": "Base Proficiency",
           },
         ],

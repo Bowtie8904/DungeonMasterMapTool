@@ -10,6 +10,7 @@ import { companionAvailable, companionRules } from '../daggerheart/companion';
 import { ancestryFeatureNames, type AncestryCatalogEntry } from '../daggerheart/ancestry-catalog';
 import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
 import { activeWeapons, automationSources, derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
+import { noUsesLeftText } from '../daggerheart/texts';
 import { automationKind } from './catalog';
 import { CatalogValidationError, isObject } from './diagnostics';
 import { effectTags, type ActorSnapshot, type RollContextData } from './evaluate';
@@ -227,14 +228,19 @@ export function applyPeriodResourceResets(c: CharacterSheet, periods: ReadonlySe
  * source without the field or a counter that cannot be read.
  */
 export function spellcastCounterSpent(c: CharacterSheet, automation: object | undefined): boolean {
+  return spellcastCounterBlocker(c, automation) !== undefined;
+}
+
+/** Task TX0: why a spent Spellcast counter blocks the Spellcast roll ("No uses left until a long rest"), else undefined. */
+export function spellcastCounterBlocker(c: CharacterSheet, automation: object | undefined): string | undefined {
   // Only a source that declares the counter pays for the source lookup (the sheet asks this once per Spellcast button it renders).
-  if (!automation || typeof (automation as { presentation?: { spellcastCounter?: unknown } }).presentation?.spellcastCounter !== 'string') return false;
+  if (!automation || typeof (automation as { presentation?: { spellcastCounter?: unknown } }).presentation?.spellcastCounter !== 'string') return undefined;
   const all = sheetSources(c);
   const source = all.sources.find(item => item.automation === automation);
   const counter = source?.automation.presentation?.spellcastCounter;
-  if (!source || counter === undefined) return false;
+  if (!source || counter === undefined) return undefined;
   const uses = counterUses(contextFor(c, lazyActor(c, 'self'), { sources: all.sources }, false), source, counter);
-  return uses.ok && uses.used >= uses.max;
+  return uses.ok && uses.used >= uses.max ? noUsesLeftText(uses.per) : undefined;
 }
 
 const traitValues = (pick:(name: TraitName) => number) =>

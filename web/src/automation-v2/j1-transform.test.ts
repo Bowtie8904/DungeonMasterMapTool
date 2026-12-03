@@ -346,7 +346,7 @@ describe('J1 browser parity with v1 (druid.ts)', () => {
 
   it('blocks and prices the Beastform button as v1 (the waiver does not lift the blocker)', async () => {
     // v1's actionBlocker (retired, task M2): its cost check refused a Stress past the last slot.
-    for (const [stress, v1Blocker] of [[0, null], [5, null], [6, 'Not enough free STRESS']] as const) {
+    for (const [stress, v1Blocker] of [[0, null], [5, null], [6, 'Not enough free Stress']] as const) {
       const two = druid(2, 10, ['puddleducks-fins']);
       two.stress.on = stress;
       const { ctx, sources } = v2(two);

@@ -109,7 +109,7 @@ export function rollDetails(m: RollMessage): RollDetail[] {
       } else {
         const advantage = m.kind === 'duality' && index === 2 && count === 1 && Number(match[3]) === 6;
         details.push({
-          label: advantage ? (match[1] === '-' ? 'Disadvantage' : 'Advantage') : `${count}d${match[3]} dice`,
+          label: advantage ? (match[1] === '-' ? 'Disadvantage' : 'Advantage') : `${count}d${match[3]} ${count === 1 ? 'die' : 'dice'}`,
           expression, rolls: values,
           total: values.reduce((n, v, i) => n + (keptRolls(expression, values)[i] ? v : 0), 0),
         });

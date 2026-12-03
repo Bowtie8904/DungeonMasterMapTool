@@ -330,7 +330,7 @@
   "counter:source": "1/1 per scene",
   "event:mitigation-phase": {
    "label": "Phasebound",
-   "cost": "2 Armor Slot"
+   "cost": "2 Armor Slots"
   }
  },
  "armor.json stonebound-mail (Stonebound Mail)": {
@@ -598,13 +598,13 @@
  "armor.json resonant-harness (Resonant Harness)": {
   "event:mitigation-vitreous": {
    "label": "Vitreous",
-   "cost": "2 Armor Slot"
+   "cost": "2 Armor Slots"
   }
  },
  "classes.json summoner/features/0 (Aid of the Spirits)": {
   "action:action-use": {
    "button": "Aid of the Spirits (3 Hope)",
-   "blocker": "At least 1 targets are required, but only 0 available"
+   "blocker": "At least 1 target is required, but only 0 available"
   }
  },
  "classes.json summoner/features/1 (Summon Entity)": {
@@ -1572,7 +1572,7 @@
  "communities.json hearthborne/features/0 (Close-Knit)": {
   "action:action-use": {
    "button": "Close-Knit",
-   "blocker": "At least 1 targets are required, but only 0 available"
+   "blocker": "At least 1 target is required, but only 0 available"
   },
   "counter:source": "1/1 per long rest"
  },
@@ -3642,7 +3642,7 @@
  "domain-cards.json life-ward (Life Ward)": {
   "action:action-use": {
    "button": "Life Ward (3 Hope)",
-   "blocker": "At least 1 targets are required, but only 0 available"
+   "blocker": "At least 1 target is required, but only 0 available"
   }
  },
  "domain-cards.json lifeblood-talisman (Lifeblood Talisman)": {

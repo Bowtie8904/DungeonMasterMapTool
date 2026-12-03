@@ -6,7 +6,7 @@ import { CATEGORIES, DEATH_MOVE_KINDS, DEATH_MOVES, HELP_DICE, TOKEN_CONDITION_I
 import { linkFormFeatures, V1_FORM_GROUP, V1_FORM_LABEL } from './transform';
 import { requireEnvelope, validateCatalog } from './validate';
 import { fillBoundTexts } from './runtime';
-import { validateTexts } from '../daggerheart/texts';
+import { notEnoughTrackText, validateTexts } from '../daggerheart/texts';
 
 /**
  * Fields that cannot combine with a resource roll: v1 reads some of them before the roll's dialog (`selectAmount`, `confirm`, the `actionRoll` label and
@@ -6120,7 +6120,7 @@ class SourceConverter {
       const [available, message] = 'track' in ref
         ? ref.track === 'hope' ? ['actor.tracks.hope.current', 'Not enough Hope']
           : [`actor.tracks.${ref.track}.max - actor.tracks.${ref.track}.marked`,
-            `Not enough free ${ref.track === 'armor' ? 'Armor Slots' : ref.track.toUpperCase()}`]
+            notEnoughTrackText(ref.track)]
         : [`resources[${JSON.stringify(key)}]`, `Not enough ${this.resourceLabels.get(key) ?? key}`];
       return { type: 'require', when: formula(`(${amount}) <= ${available}`), unavailable: message };
     });

@@ -222,18 +222,18 @@ const taken = (hp: number, ...lines: string[]) => [`DAMAGE TAKEN\nRanger\n9 phys
 const refused = (reason: string, unavailable = false) => ({ labels: loyalLabels, blocker: reason, hp: 1, inactive: [reason], error: null,
   report: taken(1), tracks: [hpTrack(6), armorTrack(0), companionStress(0), unavailable] });
 const V1_LOYAL_FRIEND: Record<string, unknown> = {
-  'an available companion': { labels: loyalLabels, blocker: 'No uses left until a rest', hp: 0, inactive: [], error: null,
+  'an available companion': { labels: loyalLabels, blocker: 'No uses left until a long rest', hp: 0, inactive: [], error: null,
     report: taken(0, '• Used Loyal Friend: companion intercepts', '• Ash: marked 1 Stress.'),
     tracks: [hpTrack(5), armorTrack(0), companionStress(1), false] },
   'an unavailable companion': refused('Your companion is unavailable', true),
   'Armored untrained': refused('Your companion has not learned Armored'),
-  'Armored trained': { labels: loyalLabels, blocker: 'No uses left until a rest', hp: 0, inactive: [], error: null,
+  'Armored trained': { labels: loyalLabels, blocker: 'No uses left until a long rest', hp: 0, inactive: [], error: null,
     report: taken(0, '• Used Loyal Friend: Armored companion intercepts', '• Paid 1 Armor Slot',
       '• Armored: marked one owner Armor Slot instead of companion Stress for Loyal Friend.'),
     tracks: [hpTrack(5), armorTrack(1), companionStress(0), false] },
   'Armored with every Armor Slot marked': { labels: loyalLabels, blocker: null, hp: 0, inactive: [], error: 'Not enough free Armor Slots',
     report: null, tracks: [hpTrack(5), armorTrack(3), companionStress(0), false] },
-  'the use spent': refused('No uses left until a rest'),
+  'the use spent': refused('No uses left until a long rest'),
 };
 type ComfortOutcome = { blocker: string | null; lines?: string[]; tracks?: number[] };
 /** v1's Creature Comfort (comfortHope, comfortStress): its blocker, log lines and the Hope, Stress and companion Stress it left. */

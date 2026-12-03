@@ -5,7 +5,7 @@
 import { randomId } from '../random-id';
 import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, type EntityState,
   type SourceKind, type SourceState, type StateValue } from '../daggerheart/automation-state';
-import { formatText, templatePlaceholders } from '../daggerheart/texts';
+import { formatText, pluralName, templatePlaceholders } from '../daggerheart/texts';
 import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, dieRecord, EffectRef, effectTags, EntityRef, isRecord,
   evaluateToJson, evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
   Optional, optionalGold, optionalTrack, toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
@@ -127,7 +127,7 @@ export function summonProblem(request: Pick<SummonRequest, 'pools' | 'perAction'
     const pool = request.pools.find(item => item.id === id);
     if (!pool) return 'That circle is not unlocked.';
     if (!Number.isInteger(n) || n < 0) return 'Enter whole numbers of Entities.';
-    if (n > pool.space) return `${pool.label} can hold ${pool.space} more ${pool.name}${plural(pool.space, '', 's')}.`;
+    if (n > pool.space) return `${pool.label} can hold ${pool.space} more ${plural(pool.space, pool.name, pluralName(pool.name))}.`;
     sum += n;
   }
   if (sum > request.perAction) return `One summon adds at most ${request.perAction} Entit${plural(request.perAction, 'y', 'ies')}.`;
@@ -1661,8 +1661,9 @@ class Execution {
     return ids;
   }
 
-  private available(frame: Frame, count: number, min: number, what: string, path: string): void {
-    if (count < min) this.fail(frame, path, 'unavailable', `At least ${min} ${what} required, but only ${count} available`);
+  /** `what`: the singular and plural noun with its verb ("target is", "targets are"). */
+  private available(frame: Frame, count: number, min: number, what: readonly [string, string], path: string): void {
+    if (count < min) this.fail(frame, path, 'unavailable', `At least ${min} ${plural(min, ...what)} required, but only ${count} available`);
   }
 
   private async choose(frame: Frame, step: Extract<Step, { type: 'choose' }>, path: string): Promise<RuntimeValue> {
@@ -1703,7 +1704,7 @@ class Execution {
       }
     } else this.fail(frame, path, 'choice', 'A choice requires options or optionsFrom');
     const { min, max } = this.bounds(frame, step, path);
-    if (checkAvailable) this.available(frame, options.length, min, 'options are', path);
+    if (checkAvailable) this.available(frame, options.length, min, ['option is', 'options are'], path);
     return { options, min, max: Math.min(max, options.length) };
   }
 
@@ -1730,7 +1731,7 @@ class Execution {
       candidates.push(actor);
     }
     const { min, max } = this.bounds(frame, step, path);
-    this.available(frame, candidates.length, min, 'targets are', path);
+    this.available(frame, candidates.length, min, ['target is', 'targets are'], path);
     // Task K8: every candidate, without a prompt (v1's party and allActors targets).
     if (step.all) {
       if (candidates.length > max)
@@ -1758,7 +1759,7 @@ class Execution {
       candidates.push(entity);
     }
     const { min, max } = this.bounds(frame, step, path);
-    this.available(frame, candidates.length, min, `"${step.kind}" entities are`, path);
+    this.available(frame, candidates.length, min, [`"${step.kind}" entity is`, `"${step.kind}" entities are`], path);
     const limit = Math.min(max, candidates.length);
     if (limit === 0) return Object.freeze([]);
     const answer = await this.answer(path, this.provider(frame, 'selectEntities', path)({ prompt: step.prompt,

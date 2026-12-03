@@ -19,7 +19,7 @@ exports[`D2-c3 damage action: sheet and dialog parity > disables the action like
   "state": [
     "Strike (9 Stress)",
     true,
-    "Not enough free STRESS",
+    "Not enough free Stress",
   ],
 }
 `;

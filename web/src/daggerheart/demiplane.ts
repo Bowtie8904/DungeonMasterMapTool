@@ -1,6 +1,7 @@
 import { Advancement, CharacterSheet, COMMON_BACKGROUND_FIELDS, handsUsed, ignoresWeaponBurden, LevelUpRecord, TRAIT_ORDER, TraitName } from './data';
 import { addToSheet, armorFrom, CompendiumEntry, weaponFrom } from './compendium';
 import { derivedStats, syncDerived } from './engine';
+import { plural } from './texts';
 import { syncAutomationState } from './automation-state';
 import { stanceCatalog } from './creation-declarations';
 import { CLASS_GUIDES } from './guide';
@@ -458,7 +459,7 @@ export function recreateDemiplane(source: DemiplaneCharacter, data: RulesData, i
   }
   const scars = scalar('character_scars_current');
   if (scars !== undefined && scars !== 0)
-    issues.push(`Demiplane records ${String(scars)} scars. Death/scar benefits were not imported; review them manually.`);
+    issues.push(`Demiplane records ${String(scars)} ${plural(Number(scars), 'scar', 'scars')}. Death/scar benefits were not imported; review them manually.`);
   issues.push('Features, equipment mechanics and derived stats use the local catalogs, not Demiplane overrides. Active effects, limited-use counters and manual stat overrides are not transferred.');
   if (all.some(e => e.name === 'character_avatar') && !source.portrait)
     reportIssues.push(source.portraitIssue ?? 'The Demiplane portrait could not be downloaded. The actor keeps its current token artwork.');

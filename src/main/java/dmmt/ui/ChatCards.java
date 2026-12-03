@@ -151,7 +151,7 @@ public final class ChatCards {
                 } else {
                     boolean advantage = duality && index == 2 && count == 1 && matcher.group(3).equals("6");
                     String label = advantage ? ("-".equals(matcher.group(1)) ? "Disadvantage" : "Advantage")
-                            : count + "d" + matcher.group(3) + " dice";
+                            : count + "d" + matcher.group(3) + (count == 1 ? " die" : " dice");
                     boolean[] kept = keptRolls(term, values);
                     int total = 0;
                     for (int i = 0; i < values.size(); i++) {
@@ -449,7 +449,7 @@ public final class ChatCards {
 
         VBox body = new VBox(4, heading, pair, details);
         if (help.path("evasion").asInt() > 0) {
-            Label bonus = wrapped("Helper armor: +" + help.path("evasion").asInt() + " Evasion to both characters.",
+            Label bonus = wrapped("Helper armor: +" + help.path("evasion").asInt() + " Evasion to both characters",
                     "chat-help-ally-bonus");
             body.getChildren().add(bonus);
         }

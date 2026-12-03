@@ -177,10 +177,11 @@ function compare(name: string, v1: Automation, category: Category, seed: number,
 }
 
 const digest = (outcomes: unknown[]) => createHash('sha256').update(JSON.stringify(outcomes)).digest('hex');
-/** The digests of the outcomes v1's resolution of the same options produced (equal to the converted rules' when v1 was retired). */
+/** The digests of the outcomes v1's resolution of the same options produced (equal to the converted rules' when v1 was retired;
+ * task TX0 re-pinned them after a wording-only change: plural cost nouns and the "Not enough free Stress/HP" blocker). */
 const V1_DIGEST = {
-  fields: '838d479ecfcc976591cf48d194c4527a63bd1de9e21cc286f811cc405c4e3339',
-  catalog: '5aaed4f88670cdce355e0d267588c9e75d7ae351e60b4e211ad0c880f6da8f98',
+  fields: '5cfcb9343aeafa6477393dfbaf0e7dbb6e630d773a2db314caab7f521b7ea34d',
+  catalog: 'f61947baaf70ed3dd14efcce36cfb08808ac4ab6923f422099e791b7cb9a411f',
 };
 
 describe('L1 mitigation framework: v2 damage.before rules resolve like their v1 options', () => {

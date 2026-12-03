@@ -90,8 +90,8 @@ describe('J3 parity with v1 (CopycatCards.cost, OnlineSessionServer.copycatActio
     const rule = (): Rule => source(v2, 'Copycat').automation.rules.find(item => item.id === 'action-use')!;
     expect(await ruleBlocker(ctx(), source(v2, 'Copycat'), rule())).toBeUndefined();
     v2.automationState = { version: 1, sources: { c1: { source: { kind: 'card', name: 'Copycat' }, counters: { source: { used: 1, per: 'longRest' } } } } };
-    // v1's actionBlocker (retired, task M2) said this for an exhausted long-rest use.
-    expect(await ruleBlocker(ctx(), source(v2, 'Copycat'), rule())).toBe('No uses left until a rest');
+    // The blocker of an exhausted long-rest use (v1 said 'until a rest'; task TX0 names the long rest).
+    expect(await ruleBlocker(ctx(), source(v2, 'Copycat'), rule())).toBe('No uses left until a long rest');
   });
 
   it('cannot pay for a card it cannot afford, and a cancelled choice changes nothing', async () => {
