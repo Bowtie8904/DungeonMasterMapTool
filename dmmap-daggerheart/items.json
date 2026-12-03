@@ -27,6 +27,9 @@
    "id": "50-feet-of-rope",
    "image": "/item-icons/delapouite/rope-coil.svg",
    "name": "50 feet of rope",
+   "aliases": [
+    "50ft of rope"
+   ],
    "text": "A 50-foot length of rope for climbing, securing gear, and other adventuring tasks."
   },
   {

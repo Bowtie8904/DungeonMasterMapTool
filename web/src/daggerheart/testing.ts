@@ -1,7 +1,8 @@
 import { CharacterSheet, TestingBuild, TestingStage } from './data';
 import { cardFrom, CompendiumEntry } from './compendium';
 import { resourceDefinitions, syncDerived } from './engine';
-import { martialStances } from './brawler';
+import { martialStances, setKnownStances } from './brawler';
+import { creationGrant } from './creation-declarations';
 import { syncBackgroundDetails } from './background';
 import { carryInstanceIds, syncAutomationState } from './automation-state';
 import { tierOf } from './data';
@@ -77,11 +78,11 @@ export function applyTestingBuild(d: RulesData, c: CharacterSheet, build: Testin
     addStages(m.subclass, m.stage, `Multiclass ${m.className}`, 0);
     base.domains.push(m.domain);
     for (const entry of [cls, ...STAGES.slice(0, STAGES.indexOf(m.stage) + 1).map((s) => subclassCard(d, m.subclass, s))]) {
-      base.domains.push(...(entry?.automation?.creation?.domains ?? []), ...(entry?.features ?? []).flatMap((f) => f.automation?.creation?.domains ?? []));
+      base.domains.push(...(creationGrant(entry?.automation)?.domains ?? []), ...(entry?.features ?? []).flatMap((f) => creationGrant(f.automation)?.domains ?? []));
     }
   }
   base.domains.push(...creationAllowances(d, choices).domains);
-  for (const f of base.features) base.domains.push(...(f.automation?.creation?.domains ?? []));
+  for (const f of base.features) base.domains.push(...(creationGrant(f.automation)?.domains ?? []));
   base.domains = [...new Set(base.domains)];
   base.loadout = d.cards.filter((card) => card.domain && base.domains.includes(card.domain))
     .map((card) => cardFrom(card, base));
@@ -122,7 +123,7 @@ export function applyTestingBuild(d: RulesData, c: CharacterSheet, build: Testin
   carryInstanceIds([...c.loadout, ...c.vault], base.loadout);
   c.features = base.features;
   const stances = martialStances(c);
-  c.knownStances = stances.length ? stances.filter(s => s.tier <= tierOf(b.level)).map(s => s.name) : undefined;
+  setKnownStances(c, stances.length ? stances.filter(s => s.tier <= tierOf(b.level)).map(s => s.name) : undefined);
   c.heritage = base.heritage;
   c.loadout = base.loadout;
   c.vault = [];

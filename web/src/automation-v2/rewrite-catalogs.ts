@@ -34,10 +34,8 @@ export const ARCHIVE_PATH = fileURLToPath(new URL('../../../src/test/resources/d
 export const HELD_BACK: Readonly<Record<string, string>> = {
   // Task K7 released the Summoner subclass entries and Heavenly Aid (held by J0 and K1): the `summoner` class entry, which shares the
   // summoning circle pools they bind, converts now that its distributeHope does.
-  // Task L2c: Stance Fighter converts since its Stable stance's mitigation does, but the stance list has no v2 declaration the
-  // character creation and level-up stance choices (mancer.ts, rules.ts), the Demiplane import and the known-stance dialog
-  // (brawler-view.ts) read; they read v1 `stances` only (carried items F2 and R1, owner RD5 or a schema extension).
-  'classes.json :: brawler-martial-artist-foundation': 'character creation, level-up, the Demiplane import and the known-stance dialog read the stance list from v1 stances only; v2 declares no stance list they can read (F2/R1 carried item, RD5)',
+  // Task RD5 released Stance Fighter, the last entry held here: creation, level-up, the Demiplane import and the known-stance
+  // dialog read the stance list of a v2 source (`stanceCatalog`, creation-declarations.ts).
 };
 
 /**

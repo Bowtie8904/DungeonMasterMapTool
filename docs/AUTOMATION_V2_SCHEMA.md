@@ -2653,9 +2653,9 @@ nothing runs it through `runRule`, and nothing reaches the host before the damag
 17 entries convert. Sixteen ship as v2: Endure-All Bulwark (Last Bastion), Night's Glamour (`witch-moon-foundation`), Elemental
 Dominion (`druid-warden-of-the-elements-mastery`), the Guardian class entry (Unstoppable), Circle of the Void, Pastries of Warmth,
 Vial of Featherfall, Bare Bones, Blood-Touched, Book of Yarrow, Conjure Swarm, Frenzy, Specter of the Dark, Valor-Touched, the
-Soulweave Cloak and the Two-Faced Aegis Brooch. Stance Fighter (`brawler-martial-artist-foundation`) converts but stays v1
-(`HELD_BACK`): character creation, level-up, the Demiplane import and the known-stance dialog read the stance list from v1
-`stances` only (carried items F2/R1, RD5). The Druid class entry's Retracted Shell converts; the entry stays v1 for Cannonball's
+Soulweave Cloak and the Two-Faced Aegis Brooch. Stance Fighter (`brawler-martial-artist-foundation`) converted too but stayed v1
+(`HELD_BACK`) until RD5 made character creation, level-up, the Demiplane import and the known-stance list read a v2 stance
+declaration ([Creation, burden and import (RD5)](#creation-burden-and-import-rd5)). The Druid class entry's Retracted Shell converts; the entry stays v1 for Cannonball's
 `featureAction` (G3, converted by G3x). Rejuvenation Barrier and Spectral Mist convert their effects mitigation (and since G3x the effect a claim
 and the source's own action both apply, carried item D2-b).
 
@@ -2921,7 +2921,7 @@ v2 sources, the v2 moves, switches and extra slots follow the v1 ones (each in v
 Gyre Cap, Martyr's Grass, Mucin of Slipperiness, Paragon's Chain, the two Alconite Crystals, Croakroot Pad, Quill of Memory, Tome of
 Ancient Knowledge, Witherroot Charm, Resonant Harness and the Warlock class entry with its Favor tribute), and 16 that now convert
 (the Elf, Frostborne, Dormant Sigil Armor, Patchwork Bastion, Trollhide Cuirass, Blessed Anlace, Premium Bedroll, Insomniac's Periapt,
-Temporal Sanctuary, Timekeeper's Pendant, Forager, the Potioncraft Kit and the four recipes). Mutagens (J5) and Martial Preparation (K4) convert later (see [J5 and party downtime](#j5-and-party-downtime)). Still v1, with their owners: Shapeshifter (I6, `ancestryChoice`), Clank (RD5, `creation`), Duneborne (RD3, `restReroll`), and the
+Temporal Sanctuary, Timekeeper's Pendant, Forager, the Potioncraft Kit and the four recipes). Mutagens (J5) and Martial Preparation (K4) convert later (see [J5 and party downtime](#j5-and-party-downtime)). Still v1, with their owners: Shapeshifter (I6, `ancestryChoice`), Clank (converted by RD5, `creation`), Duneborne (RD3, `restReroll`), and the
 benefits that needed RD2's fields: Potion of Stability, Sleeping Sap, Sweet Moss, Pipeweed, Hopekeeper Locket and Soothing Speech
 converted in RD2 ([Rest gating and targets (RD2)](#rest-gating-and-targets-rd2)); Recovery, Safe Haven and Armorer keep named blockers there. Browser
 parity: `rd1-rest.test.ts` (each live entry and the rest order against its v1 original, the K4 effect hook, the conversion); host:
@@ -3114,6 +3114,62 @@ sees the grant effect beside its own copy.
 customized copies stay v1 too): its shared move gains Slayer Dice, a pool the Slayer foundation defines, and a v2 step on a pool only a
 v1 source defines fails on a mixed sheet; the foundation stays v1 until `ResourceDef.session` and `sessionHope` convert (task RD3, with
 I8's `hopeReward`), and releasing the mastery then needs only removing the rule. Coverage floor 957/994 (955 before J5, after RD4).
+
+### Creation, burden and import (RD5)
+
+Task RD5 converts `Automation.creation` and `Automation.ignoreWeaponBurden`, makes character creation, level-up, the Demiplane
+import and the known-stance list read the martial stances of a v2 source, and makes the Demiplane equipment aliases data. It closes
+L2. The coverage floor is **965/994** (957 before, after J5). Released: Stance Fighter (`HELD_BACK` is empty now), Clank and the seven other
+entries that declared `creation` or `ignoreWeaponBurden` (the Giant, Human and Simiah ancestries, the Wizard School of Knowledge and
+School of War and Guardian Vengeance foundations, the Warrior class); they were not held back, they simply convert now.
+
+**`creation` and `ignoreWeaponBurden` steps.** Both are code-owned declarations read without running the rule, like `companion` and
+`unarmoredBase`. `{type: "creation", hp?, stress?, evasion?, domainCards?, experienceBonus?, domains?}` (at least one field; whole numbers
+from -100 to 100, up to 32 domain names) is v1's `creation`: the starting HP, Stress and Evasion the source adds, the change of the
+starting domain cards and Experience bonus, and extra domains for the card pool. `{type: "ignoreWeaponBurden"}` is v1's
+`ignoreWeaponBurden` (Combat Training): two-handed weapons use no hand. Each sits directly in an unconditional passive rule (the converter
+writes the rules `creation` and `ignore-weapon-burden`), at most once per source, in a class (including subclass), ancestry, community or
+transformation entry and not in an effect (`context`; `duplicate` for a second one; the shared JSON Schema and the Java validator say the
+same, fixtures `RD5: ...`). A v1 `creation` of a fraction, an unknown field or a source other than those categories does not convert
+(`v1-bounds`, `v1-unsupported`, `v1-ambiguous`); v1 truncated a fraction. An empty `creation` and a false `ignoreWeaponBurden` read as
+absent and convert to no rule.
+
+**Readers (`creation-declarations.ts`).** `creationGrant`, `ignoresBurden` and `stanceCatalog` return the v1 field or the v2 declaration
+of one automation object. The creation allowances (`creationAllowances`, the Mancer's card, Experience and domain steps, the build), the
+ancestry swap (`rules.ts`), the testing builds, the compendium text (`describeAutomation`), `creationIgnoresWeaponBurden`, the sheet's
+hands check (`ignoresWeaponBurden`, `handsUsed`) and the Demiplane import read them, so every one of them works for a v1 or a v2 source
+and a mixed sheet. The host reads none of them (it never builds a character); it validates and stores the steps.
+
+**Martial stances.** A v2 source declares its stances as F2 wrote them (`Automation.stances`): the passive state `knownStances` and the
+`shiftStance` action's `choose` (`as: "stance"`, one option per stance whose condition carries `actor.tier >= <tier>`) with one
+`setMode` of group `stance` per stance. `stanceCatalog` reads that shape back: the options in order (a stance an action lists twice, as
+Stance Fighter's flow shift does, counts once), the tier of the condition (1 without one), the stance's `setMode` effect (its text is the
+stance text) and `chooseTrait` when the branch that shifts into it first asks for a `trait` choice. A source without the
+`knownStances` state has no stances. `martialStances` (the known-stance dialog list, the testing builds), `levelUpStances` (including a
+multiclass Martial Artist foundation), the creation and level-up validation, the Mancer steps and the Demiplane import use it.
+**Where the list is saved.** `setKnownStances` writes the sheet's `knownStances` and the `knownStances` state of every v2 source that
+declares stances: a v2 record is authoritative once it exists (a sync only seeds absent slots), so a level-up (or a testing build)
+that wrote only the sheet list would leave the shift action's choice at the old stances. A new character's record is seeded from the
+sheet list by the sync after the build, as for the element choice. The v1 `shiftStance` dialog (`chooseStance`, `shiftStance`) still reads
+v1 `stances` only: a v2 source shifts through its own action, whose choice lists the known stances of the character's tier, and the
+v1 dialog's section that saves missing stance choices for an existing character remains v1-only (unchanged from F2).
+
+**Demiplane aliases.** A catalog entry may list `aliases` (other spellings of its name). The import matches equipment by its exact name
+first and then by an alias, case, spacing and apostrophe-insensitively, as it matched names before; the ambiguity refusal (two entries for
+one spelling) is unchanged. The only alias in the catalogs is "50ft of rope" on "50 feet of rope" (v1 hard-coded it in `demiplane.ts`).
+Nothing else in the import changed.
+
+**`Step.itemId` (named blocker).** The only producer of a step `{op: "inventory", itemId}` is the host's foraged-item claim of a rest, a
+v1-shaped chat benefit it builds itself; no catalog authors it, and the v2 forage (`restConfig`, RD1) already commits through the host.
+A v2 chat benefit or claim rule has no step that adds an inventory item and the host batch has no such operation, so an authored step
+cannot convert. Proposed extension: a step `giveItem {item}` plus a batch operation `addItem` that the host applies to the claimant's
+inventory (the consumable's catalog entry, the claim-limit rules of any chat benefit), with the carry-cap check of the forage.
+
+**Tests.** Browser: `rd5-creation.test.ts` (conversion and rejections, the validator contexts, every class against every
+creation-granting ancestry built from v1 and from the live catalogs, the subclass foundations and the Warrior, the stances read from v1
+and v2, creation and level-up validation and results, the v2 state, the known-stance list) and the Demiplane parity and alias tests in
+`demiplane.test.ts`. Host: the shared conformance fixtures `RD5: ...` (`CatalogSourcesConformanceTest`). No v1 test is pinned: no v1
+endpoint is driven by these entries.
 
 ### Persisted automation state
 
@@ -4259,7 +4315,7 @@ which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or rem
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
 failure, and enforces a monotonic floor of **957/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5). The 994 total (`automationEntries`) is pinned by the same test; removing or
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

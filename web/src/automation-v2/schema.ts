@@ -397,6 +397,15 @@ export type Step =
    */
   | { type: 'unarmoredBase'; score: number; trait: Trait; thresholdsByTier: Partial<Record<'1' | '2' | '3' | '4', [number, number]>> }
   /**
+   * Task RD5: what the source changes at character creation (v1 `creation`): HP, Stress and Evasion added to the starting values,
+   * more (or fewer) starting domain cards, extra domains for the card pool and extra starting Experience bonus. The creation wizard,
+   * the build and an ancestry swap read it from the class, subclass foundation, ancestry, community or transformation source
+   * without running the rule. Directly in an unconditional passive rule of such a source (not of an effect), at most one.
+   */
+  | { type: 'creation'; hp?: number; stress?: number; evasion?: number; domainCards?: number; domains?: string[]; experienceBonus?: number }
+  /** Task RD5: two-handed weapons leave no hand used (v1 `ignoreWeaponBurden`). A declaration like `creation`, at most one. */
+  | { type: 'ignoreWeaponBurden' }
+  /**
    * Task J2: in a `damage.before` rule, the option is the companion taking the hit: on apply the companion marks one Stress, or
    * with `armored` the option's own cost (the owner's Armor Slot) replaces that Stress. At most one per rule.
    */

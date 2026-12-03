@@ -150,6 +150,18 @@
      ]
     }
    },
+   "clank": {
+    "/features/name=Purposeful Design/automation": {
+     "creation": {
+      "experienceBonus": 1
+     }
+    },
+    "/features/name=Efficient/automation": {
+     "rest": {
+      "longMovesInShort": true
+     }
+    }
+   },
    "drakona": {
     "/features/name=Scales/automation": {
      "actions": [
@@ -598,6 +610,13 @@
      ]
     }
    },
+   "giant": {
+    "/features/name=Endurance/automation": {
+     "creation": {
+      "hp": 1
+     }
+    }
+   },
    "gnome": {
     "/features/name=Nimble Fingers/automation": {
      "rollTriggers": [
@@ -687,6 +706,31 @@
        "when": "hopeDie",
        "die": 1,
        "reroll": "hope"
+      }
+     ]
+    }
+   },
+   "human": {
+    "/features/name=High Stamina/automation": {
+     "creation": {
+      "stress": 1
+     }
+    },
+    "/features/name=Adaptability/automation": {
+     "rollTriggers": [
+      {
+       "id": "reroll",
+       "label": "Adaptability: reroll",
+       "texts": {
+        "chatButton": "Adaptability: reroll"
+       },
+       "on": "duality",
+       "when": "failure",
+       "description": "Only when the failed roll used one of your Experiences.",
+       "cost": {
+        "stress": 1
+       },
+       "reroll": "duality"
       }
      ]
     }
@@ -811,6 +855,27 @@
        }
       }
      ]
+    }
+   },
+   "simiah": {
+    "/features/name=Natural Climber/automation": {
+     "rollOptions": [
+      {
+       "id": "climber",
+       "label": "Natural Climber",
+       "roll": "trait:Agility",
+       "advantage": "advantage",
+       "description": "Agility rolls only.",
+       "texts": {
+        "option": "Advantage on balancing and climbing"
+       }
+      }
+     ]
+    },
+    "/features/name=Nimble/automation": {
+     "creation": {
+      "evasion": 1
+     }
     }
    },
    "skykin": {
@@ -4224,6 +4289,408 @@
      ]
     }
    },
+   "brawler-martial-artist-foundation": {
+    "/features/name=Stance Fighter/automation": {
+     "grantsFeatures": [
+      "Focus"
+     ],
+     "actions": [
+      {
+       "id": "shift",
+       "label": "Shift stance",
+       "texts": {
+        "button": "Shift stance",
+        "chatButton": "Shift stance",
+        "roll": "Shift stance"
+       },
+       "shiftStance": true,
+       "cost": {
+        "focus": 1
+       }
+      },
+      {
+       "id": "flow-shift",
+       "label": "Flow State: shift stance",
+       "texts": {
+        "button": "Flow State: shift stance",
+        "chatButton": "Flow State: shift stance",
+        "roll": "Flow State: shift stance"
+       },
+       "shiftStance": true,
+       "requiresFeature": "Flow State",
+       "cost": {
+        "stress": 1
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "invigorating",
+       "label": "Invigorating: successful attack",
+       "texts": {
+        "chatButton": "Invigorating: successful attack"
+       },
+       "on": "attack",
+       "requiresEffect": "Invigorating",
+       "check": {
+        "dice": "1d4",
+        "success": 4,
+        "gain": "focus"
+       }
+      },
+      {
+       "id": "grapple-focus",
+       "label": "Grappling: Restrain or throw (successful Melee hit)",
+       "texts": {
+        "chatButton": "Grappling: Restrain or throw (successful Melee hit)"
+       },
+       "on": "attack",
+       "requiresEffect": "Grappling",
+       "weaponRange": "Melee",
+       "cost": {
+        "focus": 1
+       }
+      },
+      {
+       "id": "grapple-stress",
+       "label": "Grappling: Restrain or throw (successful Melee hit)",
+       "texts": {
+        "chatButton": "Grappling: Restrain or throw (successful Melee hit)"
+       },
+       "on": "attack",
+       "requiresEffect": "Grappling",
+       "weaponRange": "Melee",
+       "cost": {
+        "stress": 1
+       }
+      },
+      {
+       "id": "scary",
+       "label": "Scary: target marks a Stress (on success)",
+       "texts": {
+        "chatButton": "Scary: target marks a Stress (on success)"
+       },
+       "on": "attack",
+       "requiresEffect": "Scary"
+      },
+      {
+       "id": "crushing",
+       "label": "Crushing: target marks +1 HP (Severe damage)",
+       "texts": {
+        "chatButton": "Crushing: target marks +1 HP (Severe damage)"
+       },
+       "on": "damage",
+       "requiresEffect": "Crushing",
+       "cost": {
+        "hope": 1
+       }
+      }
+     ],
+     "stances": [
+      {
+       "name": "Favored",
+       "tier": 1,
+       "chooseTrait": true,
+       "effect": {
+        "name": "Favored",
+        "kind": "buff",
+        "until": "scene",
+        "text": "Gain a bonus to damage rolls equal to a trait of your choice."
+       }
+      },
+      {
+       "name": "Invigorating",
+       "tier": 1,
+       "effect": {
+        "name": "Invigorating",
+        "kind": "buff",
+        "until": "scene",
+        "text": "On a successful attack, roll a d4. On a result of 4, gain a Focus."
+       }
+      },
+      {
+       "name": "Quick",
+       "tier": 1,
+       "effect": {
+        "name": "Quick",
+        "kind": "buff",
+        "until": "scene",
+        "text": "When you make an attack, you can spend a Focus or mark a Stress to target another creature within range with that attack.",
+        "rollOptions": [
+         {
+          "id": "quick-focus",
+          "label": "Quick: additional target",
+          "roll": "attack",
+          "exclusive": "quick",
+          "cost": {
+           "focus": 1
+          },
+          "texts": {
+           "option": "Target another creature with this attack"
+          }
+         },
+         {
+          "id": "quick-stress",
+          "label": "Quick: additional target",
+          "roll": "attack",
+          "exclusive": "quick",
+          "cost": {
+           "stress": 1
+          },
+          "texts": {
+           "option": "Target another creature with this attack"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "name": "Reliable",
+       "tier": 1,
+       "effect": {
+        "name": "Reliable",
+        "kind": "buff",
+        "until": "scene",
+        "text": "Gain a +1 bonus to your attack rolls.",
+        "modifiers": [
+         {
+          "roll": "attack",
+          "value": 1
+         }
+        ]
+       }
+      },
+      {
+       "name": "Aggressive",
+       "tier": 2,
+       "effect": {
+        "name": "Aggressive",
+        "kind": "buff",
+        "until": "scene",
+        "text": "Gain a −1 penalty to your Evasion. On a successful attack, roll an additional damage die and discard the lowest result.",
+        "modifiers": [
+         {
+          "stat": "evasion",
+          "value": -1
+         }
+        ],
+        "damage": {
+         "extraDice": 1,
+         "dropLowest": 1
+        }
+       }
+      },
+      {
+       "name": "Anchored",
+       "tier": 2,
+       "effect": {
+        "name": "Anchored",
+        "kind": "buff",
+        "until": "scene",
+        "text": "Gain a +2 bonus to your damage thresholds. While in this stance, you can’t be moved against your will.",
+        "modifiers": [
+         {
+          "stat": "thresholds",
+          "value": 2
+         }
+        ]
+       }
+      },
+      {
+       "name": "Defensive",
+       "tier": 2,
+       "effect": {
+        "name": "Defensive",
+        "kind": "buff",
+        "until": "scene",
+        "text": "Attack rolls targeting you from within Melee range have disadvantage unless the attacker marks a Stress to negate the disadvantage."
+       }
+      },
+      {
+       "name": "Otherworldly",
+       "tier": 2,
+       "effect": {
+        "name": "Otherworldly",
+        "kind": "buff",
+        "until": "scene",
+        "text": "On a successful attack, you can deal physical or magic damage.",
+        "damageTypeChoice": true
+       }
+      },
+      {
+       "name": "Grappling",
+       "tier": 3,
+       "effect": {
+        "name": "Grappling",
+        "kind": "buff",
+        "until": "scene",
+        "text": "On a successful attack within Melee range, you can spend a Focus or mark a Stress to temporarily Restrain the target or throw the target up to Close range."
+       }
+      },
+      {
+       "name": "Scary",
+       "tier": 3,
+       "effect": {
+        "name": "Scary",
+        "kind": "buff",
+        "until": "scene",
+        "text": "On a successful attack, the target must mark a Stress."
+       }
+      },
+      {
+       "name": "Stable",
+       "tier": 3,
+       "effect": {
+        "name": "Stable",
+        "kind": "buff",
+        "until": "scene",
+        "text": "You can spend a Focus instead of an Armor Slot to reduce damage.",
+        "mitigation": [
+         {
+          "id": "stable",
+          "label": "Stable: spend Focus instead of Armor",
+          "cost": {
+           "focus": 1
+          },
+          "severity": 1,
+          "insteadOfArmor": true,
+          "texts": {
+           "option": "Spend Focus instead of an Armor Slot"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "name": "Vigilant",
+       "tier": 3,
+       "effect": {
+        "name": "Vigilant",
+        "kind": "buff",
+        "until": "scene",
+        "text": "When you are targeted by an attack, you can mark a Stress to gain a d6 bonus to your Evasion against the attack.",
+        "actions": [
+         {
+          "id": "vigilant",
+          "label": "Vigilant: defend",
+          "texts": {
+           "button": "Defend",
+           "chatButton": "Vigilant: defend",
+           "roll": "Vigilant: defend"
+          },
+          "cost": {
+           "stress": 1
+          },
+          "sendRoll": {
+           "dice": "1d6",
+           "base": "evasion",
+           "label": "Vigilant: Evasion against this attack"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "name": "Crushing",
+       "tier": 4,
+       "effect": {
+        "name": "Crushing",
+        "kind": "buff",
+        "until": "scene",
+        "text": "When you deal Severe damage, you can spend a Hope to force the target to mark an additional Hit Point."
+       }
+      },
+      {
+       "name": "Exacting",
+       "tier": 4,
+       "effect": {
+        "name": "Exacting",
+        "kind": "buff",
+        "until": "scene",
+        "text": "When you roll a 1 on a damage die, you can treat it as the highest value on the die instead.",
+        "damage": {
+         "extraDice": 0,
+         "dropLowest": 0,
+         "maximumOnes": true
+        }
+       }
+      },
+      {
+       "name": "Honed",
+       "tier": 4,
+       "effect": {
+        "name": "Honed",
+        "kind": "buff",
+        "until": "scene",
+        "text": "Spend a Focus before you make an attack roll to gain a +1 bonus to your Proficiency for that attack.",
+        "rollOptions": [
+         {
+          "id": "honed",
+          "label": "Honed: +1 Proficiency for this attack",
+          "roll": "attack",
+          "cost": {
+           "focus": 1
+          },
+          "proficiency": 1,
+          "texts": {
+           "option": "+1 Proficiency for this attack"
+          },
+          "description": "Before you make the attack roll."
+         }
+        ]
+       }
+      },
+      {
+       "name": "Isolating",
+       "tier": 4,
+       "effect": {
+        "name": "Isolating",
+        "kind": "buff",
+        "until": "scene",
+        "text": "Gain advantage on attack rolls when there are no other creatures within Very Close range of you or your target.",
+        "rollOptions": [
+         {
+          "id": "isolated",
+          "label": "Isolating: no nearby creatures",
+          "roll": "attack",
+          "advantage": "advantage",
+          "description": "Only with no other creatures within Very Close range of you or your target.",
+          "texts": {
+           "option": "Advantage on attack rolls"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "/features/name=Focus/automation": {
+     "resources": [
+      {
+       "id": "focus",
+       "label": "Focus",
+       "initial": 0,
+       "max": 6
+      }
+     ],
+     "actions": [
+      {
+       "id": "refocus",
+       "label": "Refocus (moment of calm)",
+       "texts": {
+        "button": "Refocus (moment of calm)",
+        "chatButton": "Refocus (moment of calm)",
+        "roll": "Refocus (moment of calm)"
+       },
+       "refocus": true,
+       "uses": {
+        "max": 1,
+        "per": "rest"
+       }
+      }
+     ]
+    }
+   },
    "brawler-martial-artist-mastery": {
     "/features/name=Limit Breaker/automation": {
      "uses": {
@@ -6329,6 +6796,29 @@
        },
        "cost": {
         "armor": 1
+       }
+      }
+     ]
+    }
+   },
+   "guardian-vengeance-foundation": {
+    "/features/name=At Ease/automation": {
+     "creation": {
+      "stress": 1
+     }
+    },
+    "/features/name=Revenge/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Revenge",
+       "texts": {
+        "button": "Revenge",
+        "chatButton": "Revenge",
+        "roll": "Revenge"
+       },
+       "cost": {
+        "stress": 2
        }
       }
      ]
@@ -8473,6 +8963,71 @@
      ]
     }
    },
+   "warrior": {
+    "/features/name=No Mercy/automation": {
+     "rollOptions": [
+      {
+       "id": "no-mercy",
+       "label": "No Mercy",
+       "roll": "attack",
+       "value": 1,
+       "cost": {
+        "hope": 3
+       },
+       "description": "Until your next rest.",
+       "effect": {
+        "name": "No Mercy",
+        "kind": "buff",
+        "until": "rest",
+        "text": "+1 bonus to attack rolls."
+       },
+       "texts": {
+        "option": "+1 to attack rolls"
+       }
+      }
+     ],
+     "actions": [
+      {
+       "id": "activate",
+       "label": "No Mercy",
+       "texts": {
+        "button": "No Mercy",
+        "chatButton": "No Mercy",
+        "roll": "No Mercy"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "No Mercy",
+          "kind": "buff",
+          "until": "rest",
+          "text": "+1 bonus to attack rolls."
+         }
+        }
+       ],
+       "cost": {
+        "hope": 3
+       }
+      }
+     ]
+    },
+    "/features/name=Combat Training/automation": {
+     "ignoreWeaponBurden": true,
+     "rollOptions": [
+      {
+       "id": "training",
+       "label": "Combat Training",
+       "roll": "damage",
+       "value": "@level",
+       "description": "Physical damage only.",
+       "texts": {
+        "option": "Add your level to physical damage"
+       }
+      }
+     ]
+    }
+   },
    "warrior-call-of-the-brave-foundation": {
     "/features/name=Courage/automation": {
      "rollTriggers": [
@@ -9113,6 +9668,30 @@
      ]
     }
    },
+   "wizard-school-of-knowledge-foundation": {
+    "/features/name=Prepared/automation": {
+     "creation": {
+      "domainCards": 1
+     }
+    },
+    "/features/name=Adept/automation": {
+     "rollOptions": [
+      {
+       "id": "adept",
+       "label": "Adept",
+       "roll": "duality",
+       "experience": {
+        "resource": "stress",
+        "multiplier": 2
+       },
+       "description": "Requires an Experience.",
+       "texts": {
+        "option": "Mark a Stress instead of spending Hope; double the Experience modifier"
+       }
+      }
+     ]
+    }
+   },
    "wizard-school-of-knowledge-mastery": {
     "/features/name=Honed Expertise/automation": {
      "experienceRefund": {
@@ -9135,6 +9714,31 @@
         "button": "Perfect Recall",
         "chatButton": "Perfect Recall",
         "roll": "Perfect Recall"
+       }
+      }
+     ]
+    }
+   },
+   "wizard-school-of-war-foundation": {
+    "/features/name=Battlemage/automation": {
+     "creation": {
+      "hp": 1
+     }
+    },
+    "/features/name=Face Your Fear/automation": {
+     "rollOptions": [
+      {
+       "id": "fear",
+       "label": "Face Your Fear",
+       "roll": "damage",
+       "dice": "1d10",
+       "diceByFeature": {
+        "Fueled by Fear": "2d10",
+        "Have No Fear": "3d10"
+       },
+       "description": "Only after a successful attack with Fear.",
+       "texts": {
+        "option": "Extra 1d10 magic damage"
        }
       }
      ]

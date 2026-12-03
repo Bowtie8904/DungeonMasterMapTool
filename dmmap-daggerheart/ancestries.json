@@ -144,18 +144,40 @@
      "name": "Purposeful Design",
      "text": "Decide who made you and for what purpose. At character creation, choose one of your Experiences that best aligns with this purpose and gain a permanent +1 bonus to it.",
      "automation": {
-      "creation": {
-       "experienceBonus": 1
-      }
+      "rules": [
+       {
+        "id": "creation",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "creation",
+          "experienceBonus": 1
+         }
+        ]
+       }
+      ]
      }
     },
     {
      "name": "Efficient",
      "text": "When you take a short rest, you can choose a long rest move instead of a short rest move.",
      "automation": {
-      "rest": {
-       "longMovesInShort": true
-      }
+      "rules": [
+       {
+        "id": "rest-config",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "restConfig",
+          "longMovesInShort": true
+         }
+        ]
+       }
+      ]
      }
     }
    ]
@@ -1229,9 +1251,20 @@
      "name": "Endurance",
      "text": "Gain an additional Hit Point slot at character creation.",
      "automation": {
-      "creation": {
-       "hp": 1
-      }
+      "rules": [
+       {
+        "id": "creation",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "creation",
+          "hp": 1
+         }
+        ]
+       }
+      ]
      }
     },
     {
@@ -1511,29 +1544,66 @@
      "name": "High Stamina",
      "text": "Gain an additional Stress slot at character creation.",
      "automation": {
-      "creation": {
-       "stress": 1
-      }
+      "rules": [
+       {
+        "id": "creation",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "creation",
+          "stress": 1
+         }
+        ]
+       }
+      ]
      }
     },
     {
      "name": "Adaptability",
      "text": "When you fail a roll that utilized one of your Experiences, you can **mark a Stress** to reroll.",
      "automation": {
-      "rollTriggers": [
+      "rules": [
        {
-        "id": "reroll",
+        "id": "trigger-reroll",
         "label": "Adaptability: reroll",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "duality",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "event.roll.hasDuality"
+          },
+          "unavailable": "This feature requires a Duality roll."
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "dualityDice",
+          "operation": "repeat",
+          "die": "duality"
+         }
+        ],
+        "description": "Only when the failed roll used one of your Experiences.",
         "texts": {
          "chatButton": "Adaptability: reroll"
         },
-        "on": "duality",
-        "when": "failure",
-        "description": "Only when the failed roll used one of your Experiences.",
-        "cost": {
-         "stress": 1
-        },
-        "reroll": "duality"
+        "condition": {
+         "expr": "(event.roll.kind != \"damage\")"
+        }
        }
       ]
      }
@@ -1847,15 +1917,35 @@
      "name": "Natural Climber",
      "text": "You have advantage on Agility Rolls that involve balancing and climbing.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "climber",
+        "id": "option-climber",
         "label": "Natural Climber",
-        "roll": "trait:Agility",
-        "advantage": "advantage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "trait:Agility",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "advantage"
+         }
+        ],
         "description": "Agility rolls only.",
         "texts": {
          "option": "Advantage on balancing and climbing"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "climber"
         }
        }
       ]
@@ -1865,9 +1955,20 @@
      "name": "Nimble",
      "text": "Gain a permanent +1 bonus to your Evasion at character creation.",
      "automation": {
-      "creation": {
-       "evasion": 1
-      }
+      "rules": [
+       {
+        "id": "creation",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "creation",
+          "evasion": 1
+         }
+        ]
+       }
+      ]
      }
     }
    ]

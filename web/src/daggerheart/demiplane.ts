@@ -2,6 +2,7 @@ import { Advancement, CharacterSheet, COMMON_BACKGROUND_FIELDS, handsUsed, ignor
 import { addToSheet, armorFrom, CompendiumEntry, weaponFrom } from './compendium';
 import { derivedStats, syncDerived } from './engine';
 import { syncAutomationState } from './automation-state';
+import { stanceCatalog } from './creation-declarations';
 import { CLASS_GUIDES } from './guide';
 import { backgroundFields, characterBackgroundFields, syncBackgroundDetails } from './background';
 import {
@@ -39,10 +40,10 @@ export class DemiplaneAncestryChoiceRequired extends Error {
 
 const text = (value: unknown): string => typeof value === 'string' ? value : '';
 const normalize = (value: string): string => value.normalize('NFKC').trim().replace(/\s+/g, ' ').replace(/[‘’]/g, "'").toLowerCase();
+/** Equipment matches its exact name first, then the `aliases` its catalog entry lists (task RD5: the other spellings Demiplane uses). */
 const itemMatches = (entries: CompendiumEntry[], name: string): CompendiumEntry[] => {
   const exact = entries.filter(e => normalize(e.name) === normalize(name));
-  if (exact.length || normalize(name) !== '50ft of rope') return exact;
-  return entries.filter(e => normalize(e.name) === '50 feet of rope');
+  return exact.length ? exact : entries.filter(e => Array.isArray(e.aliases) && e.aliases.some(alias => typeof alias === 'string' && normalize(alias) === normalize(name)));
 };
 const title = (e: DemiplaneSelection): string => text(e.args.name) || text(e.args.customName)
   || e.name.split('/').pop()?.replace(/\.eng$/, '').replace(/-/g, ' ') || e.name;
@@ -205,7 +206,7 @@ export function recreateDemiplane(source: DemiplaneCharacter, data: RulesData, i
     }
   }
   if (!traitsValid(ch.traits)) throw new Error('The starting trait allocation could not be reconstructed. Nothing was imported.');
-  const stances = foundations.find(e => e.name === ch.subclass)?.features?.flatMap(f => f.automation?.stances ?? []) ?? [];
+  const stances = foundations.find(e => e.name === ch.subclass)?.features?.flatMap(f => stanceCatalog(f.automation)) ?? [];
   if (stances.length && sub) {
     ch.stances = selected(/^tabula\/unique-element\//)
       .filter(e => e.args.parentEngine === sub.key && e.args.sharedSelectionPoolID === 'martial-artist-form')

@@ -93,9 +93,12 @@ interface Context {
 const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
   'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax',
-  'entityPool', 'companion', 'companionTraining', 'helpDie', 'helpExperiences', 'helpEvasion', 'form', 'formWaiver', 'unarmoredBase']);
+  'entityPool', 'companion', 'companionTraining', 'helpDie', 'helpExperiences', 'helpEvasion', 'form', 'formWaiver', 'unarmoredBase', 'creation', 'ignoreWeaponBurden']);
 /** Task L2c: the unarmored base the stat derivation reads from an active loadout card without running the rule. */
 export const UNARMORED_CONTEXT = 'unarmoredBase must be directly in an unconditional passive rule of a domain card, not of an effect';
+/** Task RD5: the creation wizard, the build and the hands check read these declarations from a source without running the rule. */
+export const CREATION_CONTEXT = 'creation and ignoreWeaponBurden must be directly in an unconditional passive rule of a class, subclass, ancestry, community or transformation, not of an effect';
+const CREATION_CATEGORIES: readonly (string | undefined)[] = ['classes', 'ancestries', 'communities', 'transformations'];
 /** Task L2c: the damage resolution applies the damage.after rules of the character's active loadout cards. */
 export const DAMAGE_AFTER_CONTEXT = 'A damage.after rule runs only from a domain card, not from an effect';
 /** Task K1: Help an Ally markers the host reads from the source without running a rule. */
@@ -411,9 +414,10 @@ class Validator {
           reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`, 'context', 'Token light and movement markers require an unconditional passive rule');
         if (step.type === 'counterMax' && rule.condition !== undefined)
           reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`, 'context', COUNTER_MAX_CONTEXT);
-        if (step.type === 'companion' || step.type === 'companionTraining' || step.type === 'unarmoredBase') {
+        if (step.type === 'companion' || step.type === 'companionTraining' || step.type === 'unarmoredBase'
+          || step.type === 'creation' || step.type === 'ignoreWeaponBurden') {
           const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
-          const message = step.type === 'unarmoredBase' ? UNARMORED_CONTEXT : COMPANION_CONTEXT;
+          const message = step.type === 'unarmoredBase' ? UNARMORED_CONTEXT : step.type === 'creation' || step.type === 'ignoreWeaponBurden' ? CREATION_CONTEXT : COMPANION_CONTEXT;
           if (rule.trigger.type !== 'passive' || rule.condition !== undefined) reject(at, 'context', message);
           if (companionSteps.has(step.type)) reject(at, 'duplicate', `A source declares at most one ${step.type} step`);
           companionSteps.add(step.type);
@@ -1408,6 +1412,10 @@ class Validator {
             reject(at, 'context', UNARMORED_CONTEXT);
           for (const [tier, pair] of Object.entries(step.thresholdsByTier))
             if (pair[0] > pair[1]) reject(pointer(`${at}/thresholdsByTier`, tier), 'bounds', 'The Major threshold cannot exceed the Severe threshold');
+          break;
+        case 'creation': case 'ignoreWeaponBurden':
+          if (!topLevel || context.trigger?.type !== 'passive' || !CREATION_CATEGORIES.includes(this.category) || this.effectDepth > 0)
+            reject(at, 'context', CREATION_CONTEXT);
           break;
         case 'companionIntercept':
           if (steps.some((other, k) => k < i && other.type === 'companionIntercept'))

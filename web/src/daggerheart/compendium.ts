@@ -3,6 +3,7 @@
 import { Armor, CharacterSheet, DomainCard, InventoryItem, Spell, Weapon } from './data';
 import type { Automation } from './engine';
 import { formatText } from './texts';
+import { creationGrant } from './creation-declarations';
 import { dmSheetAuthorization, hostFetch } from '../api';
 import { LIVE_ON_LOAD_CONVERSION, loadCompendiumFile, type CatalogProblem } from './catalog-loader';
 
@@ -50,6 +51,8 @@ export interface CompendiumEntry {
   spellcastTrait?: string;
   /** Basic gear offered at character creation (weapons and armor). */
   starter?: boolean;
+  /** Other spellings of the name the Demiplane import also accepts for equipment (matched after the exact name). */
+  aliases?: string[];
 }
 
 export interface CompendiumFile {
@@ -383,12 +386,13 @@ export function describeAutomation(a?: Automation): string[] {
   if (a.experienceRefund) out.push(`Experience: roll ${a.experienceRefund.dice}; on ${a.experienceRefund.min}+ refund its Hope or Stress cost`);
   for (const ac of a.actions ?? []) out.push(`Button: ${ac.label}`);
   for (const resource of a.resources ?? []) out.push(`${resource.label}: starts at ${resource.initial}${resource.max !== undefined ? `, maximum ${resource.max}` : ''}${resource.session ? ', resets when the GM starts a new session' : ''}`);
-  if (a.creation) {
+  const creation = creationGrant(a);
+  if (creation) {
     for (const stat of ['hp', 'stress', 'evasion', 'domainCards'] as const) {
-      const value = a.creation[stat];
+      const value = creation[stat];
       if (value) out.push(`At creation: ${stat === 'domainCards' ? 'domain cards' : stat.toUpperCase()} ${value > 0 ? '+' : ''}${value}`);
     }
-    if (a.creation.domains?.length) out.push(`At creation: additional domains ${a.creation.domains.join(', ')}`);
+    if (creation.domains?.length) out.push(`At creation: additional domains ${creation.domains.join(', ')}`);
   }
   for (const option of a.rollOptions ?? []) {
     if (option.experience) out.push(`Experience required: ${option.label} costs 1 Stress instead of Hope and multiplies its modifier by ${option.experience.multiplier}`);

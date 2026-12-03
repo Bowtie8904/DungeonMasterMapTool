@@ -310,6 +310,8 @@ class SourceConverter {
       'unarmoredBase', 'conditionalDamageRewards',
       // Task RD1.
       'rest',
+      // Task RD5.
+      'creation', 'ignoreWeaponBurden',
       // Task K9: the Lunar Phases effects the witchAction lunarRoll/lunarAdvance actions apply.
       'lunarPhases',
       // Task RD4.
@@ -341,7 +343,7 @@ class SourceConverter {
       // Task K4: v1 names the features a feature grants (hydrated onto a sheet that holds the feature, text refreshed) and may
       // nest them under it. Both are catalog presentation read from class, subclass and heritage features only.
       const at = `${path}/grantsFeatures`;
-      if (this.category !== undefined && !['classes', 'ancestries', 'communities', 'transformations'].includes(this.category))
+      if (this.category !== undefined && !(['classes', 'ancestries', 'communities', 'transformations'] as (string | undefined)[]).includes(this.category))
         reject(at, 'v1-ambiguous', 'v1 reads granted features from class, subclass and heritage features only');
       if (input.grantsFeatures !== undefined) {
         const names = array(input.grantsFeatures, at).map((value, i) => text(value, `${at}/${i}`));
@@ -388,7 +390,7 @@ class SourceConverter {
       result.notes =array(input.manual, `${path}/manual`).map((note, i) => text(note, `${path}/manual/${i}`, true));
     if (input.experienceRefund !== undefined) {
       const at = `${path}/experienceRefund`;
-      if (this.category && !['classes', 'ancestries', 'communities', 'transformations'].includes(this.category))
+      if (this.category && !(['classes', 'ancestries', 'communities', 'transformations'] as (string | undefined)[]).includes(this.category))
         reject(at, 'v1-ambiguous', 'v1 reads Experience refunds from features and heritage, not this source category');
       const refund = object(input.experienceRefund, at, ['dice', 'min']);
       const diceText = text(refund.dice, `${at}/dice`);
@@ -582,6 +584,8 @@ class SourceConverter {
       array(input[key], `${path}/${key}`).forEach((modifier, i) =>
         result.rules.push(this.modifier(modifier, `${path}/${key}/${i}`, `${key}-${i}`)));
     }
+    if (input.creation !== undefined) result.rules.push(...this.creation(input.creation, `${path}/creation`));
+    if (input.ignoreWeaponBurden !== undefined) result.rules.push(...this.ignoreWeaponBurden(input.ignoreWeaponBurden, `${path}/ignoreWeaponBurden`));
     if (input.stances !== undefined) {
       this.stances = this.stanceList(input.stances, `${path}/stances`);
       // v1 keeps the character's known stances in the sheet's knownStances list (task B: state.knownStances of the source that
@@ -1113,6 +1117,43 @@ class SourceConverter {
       });
     }
     return rules;
+  }
+
+  /** Task RD5: the sources v1 reads `creation` and `ignoreWeaponBurden` from (rules.ts `creationEntries`, the sheet's features and heritage). */
+  private creationSource(path: string, field: string): void {
+    if (!(['classes', 'ancestries', 'communities', 'transformations'] as (string | undefined)[]).includes(this.category) || this.effectContext)
+      reject(path, 'v1-ambiguous', `v1 reads ${field} only from a class, subclass, ancestry, community or transformation; remove it`);
+  }
+
+  /**
+   * Task RD5: v1 `Automation.creation` (creation allowances, `creationAllowances` in rules.ts and the ancestry swap): HP, Stress,
+   * Evasion, starting domain cards, extra domains and the starting Experience bonus the source grants. It becomes the code-owned
+   * declaration `creation` the creation wizard, the build and the ancestry swap read. v1 truncates a fractional amount; the
+   * declaration holds whole numbers only, so a fraction is rejected. An empty object grants nothing and converts to no rule.
+   */
+  private creation(value: unknown, path: string): Rule[] {
+    this.creationSource(path, 'creation');
+    const input = object(value, path, ['hp', 'stress', 'evasion', 'domainCards', 'domains', 'experienceBonus']);
+    const step: Extract<Step, { type: 'creation' }> = { type: 'creation' };
+    for (const key of ['hp', 'stress', 'evasion', 'domainCards', 'experienceBonus'] as const) {
+      if (input[key] === undefined) continue;
+      const n = numeric(input[key], `${path}/${key}`);
+      if (!Number.isInteger(n) || n < -100 || n > 100) reject(`${path}/${key}`, 'v1-bounds', 'Expected a whole number from -100 to 100');
+      step[key] = n;
+    }
+    if (input.domains !== undefined) {
+      const domains = array(input.domains, `${path}/domains`).map((domain, i) => text(domain, `${path}/domains/${i}`));
+      if (domains.length > 32 || domains.some(domain => domain.length > 100))
+        reject(`${path}/domains`, 'v1-bounds', 'Expected at most 32 domain names of at most 100 characters');
+      if (domains.length) step.domains = domains;
+    }
+    return Object.keys(step).length > 1 ? [{ id: 'creation', trigger: { type: 'passive' }, steps: [step] }] : [];
+  }
+
+  /** Task RD5: v1 `Automation.ignoreWeaponBurden` (Combat Training): two-handed weapons use no hands. False reads as absent, as in v1. */
+  private ignoreWeaponBurden(value: unknown, path: string): Rule[] {
+    this.creationSource(path, 'ignoreWeaponBurden');
+    return flag(value, path) ? [{ id: 'ignore-weapon-burden', trigger: { type: 'passive' }, steps: [{ type: 'ignoreWeaponBurden' }] }] : [];
   }
 
   /**
@@ -4717,7 +4758,7 @@ class SourceConverter {
    * feature's element only in the feature name ("Elemental Aura: <element>"), so an aura benefit needs `auraElement`.
    */
   private channelBenefit(value: unknown, path: string): Rule {
-    if (this.category !== undefined && !['classes', 'ancestries', 'communities', 'transformations'].includes(this.category))
+    if (this.category !== undefined && !(['classes', 'ancestries', 'communities', 'transformations'] as (string | undefined)[]).includes(this.category))
       reject(path, 'v1-ambiguous', 'v1 reads channel benefits from character features only; remove channelBenefit');
     const input = object(value, path, ['element', 'effect', 'auraElement']);
     const aura = text(input.element, `${path}/element`) === 'aura';

@@ -12,6 +12,7 @@ import { syncAutomationState } from './automation-state';
 import { automationKind } from '../automation-v2/catalog';
 import { convertStoredCopies } from './stored-copies';
 import { companionDeclaration } from './companion';
+import { stanceCatalog } from './creation-declarations';
 import { grantedFeatures } from './feature-groups';
 
 /** Refresh copied rule metadata without rebuilding a character or resetting spent resources/advancements. */
@@ -120,8 +121,8 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
       }
       const witchChart = ['Commune', 'Lunar Phases'].includes(feature.name)
         && candidates.some(e => (e.id === 'witch' || e.parent === 'Witch') && e.features?.includes(feature));
-      if (feature.automation?.stances || feature.automation?.grantsFeatures || companionDeclaration(feature.automation) || witchChart) f.text = feature.text;
-      if (feature.automation?.stances || grantedFeatures(feature.automation).names.length || companionDeclaration(feature.automation) || witchChart) f.text = feature.text;
+      if (stanceCatalog(feature.automation).length || feature.automation?.grantsFeatures || companionDeclaration(feature.automation) || witchChart) f.text = feature.text;
+      if (stanceCatalog(feature.automation).length || grantedFeatures(feature.automation).names.length || companionDeclaration(feature.automation) || witchChart) f.text = feature.text;
       for (const name of grantedFeatures(feature.automation).names) {
         const granted = candidates.flatMap(e => e.features ?? []).find(item => item.name === name);
         if (!granted) continue;
@@ -142,7 +143,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
       delete c.usage['feat:Stance Fighter:action:refocus'];
     }
   }
-  const stances = c.features.flatMap(f => f.automation?.stances ?? []);
+  const stances = c.features.flatMap(f => stanceCatalog(f.automation));
   for (const feature of [...c.features, ...c.heritage]) {
     const pool = feature.automation?.dicePool;
     if (!pool) continue;

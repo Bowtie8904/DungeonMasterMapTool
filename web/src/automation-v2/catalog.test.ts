@@ -487,7 +487,7 @@ describe('lossless v1 conversion boundaries', () => {
 
   it.each([
     [{ partyDowntime: true }, '/partyDowntime', 'v1-ambiguous'],
-    [{ creation: { hp: 1 } }, '/creation', 'v1-unsupported'],
+    [{ creation: { hp: 1 } }, '/creation', 'v1-ambiguous'],
     [{ resources: [{ id: 'favor', label: 'Favor', initial: 0, session: true }] }, '/resources/0/session', 'v1-unsupported'],
     [{ resources: [{ id: 'hp', label: 'HP', initial: 0 }] }, '/resources/0/id', 'v1-ambiguous'],
     [{ modifiers: [{ stat: 'evasion', roll: 'action', value: 1 }] }, '/modifiers/0', 'v1-ambiguous'],

@@ -37,11 +37,14 @@ final class AutomationValidator {
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement",
             "counterMax", "entityPool", "form", "formWaiver", "companion", "companionTraining", "helpDie", "helpExperiences", "helpEvasion",
-            "unarmoredBase");
+            "unarmoredBase", "creation", "ignoreWeaponBurden");
     /** Task J2: the context message of a misplaced companion declaration. */
     static final String COMPANION_CONTEXT = "companion and companionTraining must be directly in an unconditional passive rule";
     /** Task L2c: the unarmored base the stat derivation reads from an active loadout card without running the rule. */
     static final String UNARMORED_CONTEXT = "unarmoredBase must be directly in an unconditional passive rule of a domain card, not of an effect";
+    /** Task RD5: the creation wizard, the build and the hands check read these declarations from a source without running the rule. */
+    static final String CREATION_CONTEXT = "creation and ignoreWeaponBurden must be directly in an unconditional passive rule of a class, subclass, ancestry, community or transformation, not of an effect";
+    private static final Set<String> CREATION_CATEGORIES = Set.of("classes", "ancestries", "communities", "transformations");
     /** Task L2c: the damage resolution applies the damage.after rules of the character's active loadout cards. */
     static final String DAMAGE_AFTER_CONTEXT = "A damage.after rule runs only from a domain card, not from an effect";
     /** Task K1: the context messages of a misplaced Help an Ally marker and help step. */
@@ -449,10 +452,12 @@ final class AutomationValidator {
                             "Token light and movement markers require an unconditional passive rule");
                 if ("counterMax".equals(kind) && present(rule, "condition"))
                     throw reject((singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j, "context", COUNTER_MAX_CONTEXT);
-                if ("companion".equals(kind) || "companionTraining".equals(kind) || "unarmoredBase".equals(kind)) {
+                if ("companion".equals(kind) || "companionTraining".equals(kind) || "unarmoredBase".equals(kind)
+                        || "creation".equals(kind) || "ignoreWeaponBurden".equals(kind)) {
                     String at = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
                     if (!"passive".equals(type(rule.get("trigger"))) || present(rule, "condition"))
-                        throw reject(at, "context", "unarmoredBase".equals(kind) ? UNARMORED_CONTEXT : COMPANION_CONTEXT);
+                        throw reject(at, "context", "unarmoredBase".equals(kind) ? UNARMORED_CONTEXT
+                                : "creation".equals(kind) || "ignoreWeaponBurden".equals(kind) ? CREATION_CONTEXT : COMPANION_CONTEXT);
                     if (!companionSteps.add(kind)) throw reject(at, "duplicate", "A source declares at most one " + kind + " step");
                 }
                 if (("helpExperiences".equals(kind) || "helpEvasion".equals(kind)) && present(rule, "condition"))
@@ -1652,6 +1657,10 @@ final class AutomationValidator {
                         if (pair.get(0).doubleValue() > pair.get(1).doubleValue())
                             throw reject(Js.pointer(at + "/thresholdsByTier", tier), "bounds", "The Major threshold cannot exceed the Severe threshold");
                     }
+                }
+                case "creation", "ignoreWeaponBurden" -> {
+                    if (!topLevel || !"passive".equals(type(context.trigger())) || !CREATION_CATEGORIES.contains(category) || effectDepth > 0)
+                        throw reject(at, "context", CREATION_CONTEXT);
                 }
                 case "companionIntercept" -> {
                     for (int k = 0; k < i; k++)
