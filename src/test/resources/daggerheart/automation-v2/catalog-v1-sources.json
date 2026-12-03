@@ -2489,6 +2489,55 @@
      ]
     }
    },
+   "sparkleweave": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "scene"
+     },
+     "mitigation": [
+      {
+       "id": "capacitor",
+       "label": "Capacitor",
+       "description": "Once per scene; add the stored result to your next magic damage.",
+       "when": {
+        "type": "magic"
+       },
+       "roll": {
+        "sides": 8
+       },
+       "uses": "source",
+       "storeRoll": {
+        "name": "Sparkleweave: Capacitor",
+        "kind": "buff",
+        "until": "manual",
+        "text": "Add the stored Capacitor result to the next magic damage you deal.",
+        "rollOptions": [
+         {
+          "id": "stored",
+          "label": "Capacitor: stored",
+          "texts": {
+           "option": "Add the stored result to magic damage",
+           "applied": "{source} - Capacitor: stored",
+           "name": "Capacitor"
+          },
+          "roll": "damage",
+          "value": 0,
+          "magicOnly": true,
+          "defaultOn": true,
+          "endEffect": "Sparkleweave: Capacitor",
+          "description": "Your next magic damage roll."
+         }
+        ]
+       },
+       "texts": {
+        "name": "Capacitor",
+        "option": "Reduce magic damage by 1d8 and store it"
+       }
+      }
+     ]
+    }
+   },
    "spellglass-mantle": {
     "/automation": {
      "mitigation": [
@@ -19893,6 +19942,54 @@
      ]
     }
    },
+   "shield-aura": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Shield Aura",
+       "texts": {
+        "button": "Shield Aura",
+        "chatButton": "Shield Aura",
+        "roll": "Shield Aura"
+       },
+       "target": "anyActor",
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Shield Aura",
+          "kind": "buff",
+          "until": "manual",
+          "exclusiveSource": true,
+          "unique": true,
+          "text": "When the chosen actor marks an Armor Slot, reduce the attack's severity by one additional threshold. Ends if this reduction prevents all HP marking, or the caster casts Shield Aura again.",
+          "mitigation": [
+           {
+            "id": "aura",
+            "label": "Shield Aura",
+            "passive": true,
+            "when": {
+             "armor": true
+            },
+            "armorSeverity": 1,
+            "endEffectIfNoHp": "Shield Aura",
+            "texts": {
+             "option": "Reduce attack severity by one additional threshold"
+            },
+            "description": "When the chosen actor marks an Armor Slot; ends if it prevents all HP marking."
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "shrug-it-off": {
     "/automation": {
      "actions": [
@@ -26004,6 +26101,51 @@
        "roll": "attack",
        "cost": {
         "stress": 1
+       }
+      }
+     ]
+    }
+   },
+   "claws-of-yifang": {
+    "/automation": {
+     "mitigation": [
+      {
+       "id": "channeling",
+       "label": "Channeling",
+       "description": "Stored damage lasts until your next rest.",
+       "when": {
+        "type": "magic"
+       },
+       "halve": true,
+       "cost": {
+        "stress": 1
+       },
+       "storeHalvedDamage": {
+        "name": "Claws of Yifang: Channeling",
+        "kind": "buff",
+        "until": "rest",
+        "text": "Damage stored in the Claws of Yifang; it is added to your next damage roll with them.",
+        "rollOptions": [
+         {
+          "id": "stored",
+          "label": "Channeling: stored damage",
+          "texts": {
+           "option": "Add the stored damage to your damage roll",
+           "applied": "{source} - Channeling: stored damage",
+           "name": "Channeling"
+          },
+          "roll": "damage",
+          "value": 0,
+          "weaponName": "Claws of Yifang",
+          "defaultOn": true,
+          "endEffect": "Claws of Yifang: Channeling",
+          "description": "Your next damage roll with this weapon."
+         }
+        ]
+       },
+       "texts": {
+        "name": "Channeling",
+        "option": "Halve magic damage and store the rest"
        }
       }
      ]

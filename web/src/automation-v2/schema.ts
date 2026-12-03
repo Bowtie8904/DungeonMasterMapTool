@@ -766,4 +766,9 @@ export interface ValidationOptions {
   templates?: readonly Template[];
   /** When present, literal catalog references are checked against these IDs. */
   catalogs?: CatalogIds;
+  /**
+   * Task L3: the scalar types of a held effect instance's saved bindings (its `params`), which every source automation of the
+   * catalog reads as `params` (the browser and the host validate an instance's automation as a one-entry catalog).
+   */
+  params?: Readonly<Record<string, 'number' | 'string' | 'boolean'>>;
 }

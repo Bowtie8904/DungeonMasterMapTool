@@ -498,9 +498,24 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
 }
 
 /** What a v2 option's consequences see as the resolved damage (`applyV2Consequences`). */
-function appliedDamage(r: DamageResult, m: AvailableMitigation, type: DamageType): AppliedDamage {
+function appliedDamage(r: DamageResult, m: AvailableMitigation, type: DamageType, markedHpWithout?: number): AppliedDamage {
   return { amount: r.input, severity: r.negated ? 0 : r.final, markedHp: r.hp, type, quantity: r.quantities[m.id] ?? 1,
-    ...r.recovery !== undefined && { recovery: r.recovery }, ...r.used[m.id] && { faces: r.used[m.id] } };
+    ...r.recovery !== undefined && { recovery: r.recovery }, ...r.used[m.id] && { faces: r.used[m.id] },
+    ...markedHpWithout !== undefined && { markedHpWithout } };
+}
+
+/**
+ * Task L3: `event.damage.markedHpWithout` of an applied v2 option whose rule reads it: the HP the damage would mark (after
+ * replacements) with every other applied option and the same dice but without this one, as v1's `endEffectIfNoHp` resolves it;
+ * 0 for a negated damage. Read on the sheet before the damage is applied. Undefined (0 in the scope) for a rule that does not read it.
+ */
+function hpWithout(c: CharacterSheet, r: DamageResult, m: AvailableMitigation, type: DamageType, roll: DiceRoll): number | undefined {
+  if (!m.v2?.rule || !JSON.stringify(m.v2.rule.steps).includes('markedHpWithout')) return undefined;
+  if (r.negated) return 0;
+  return computeDamage(c, r.applied.filter(other => other !== m), {
+    damage: r.input, type, armor: r.armorUsed > 0, armorCount: r.armorUsed,
+    selected: new Set(r.applied.map(other => other.id)), quantities: r.quantities, rolls: r.rolls,
+  }, roll).hp;
 }
 
 /**
@@ -513,7 +528,7 @@ function consequenceProblem(c: CharacterSheet, r: DamageResult, type: DamageType
   const copy = structuredClone(c);
   try {
     // Only whether every value can be evaluated matters on the copy, so its dice show their lowest faces.
-    for (const m of applied) applyV2Consequences(copy, m.v2!, appliedDamage(r, m, type), () => 1);
+    for (const m of applied) applyV2Consequences(copy, m.v2!, appliedDamage(r, m, type, hpWithout(c, r, m, type, () => 1)), () => 1);
   } catch (error) {
     return (error as Error).message;
   }
@@ -571,6 +586,8 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
       damage: r.input, type, armor: r.armorUsed > 0, armorCount: r.armorUsed,
       selected: new Set(r.applied.map(other => other.id)), quantities: r.quantities, rolls: r.rolls,
     }, roll).hp > 0).map(m => m.option.endEffectIfNoHp) : [];
+  // Task L3: the v2 counterpart, read on the sheet before the damage changes it.
+  const without = new Map(r.applied.flatMap(m => m.v2 ? [[m, hpWithout(c, r, m, type, roll)] as const] : []));
   const armor = r.armorMarked + (r.costs.armor ?? 0);
   const hpMarked = Math.min(r.hp, Math.max(0, c.hp.slots - c.hp.on));
   c.armorTrack.on = Math.min(c.armorTrack.slots, c.armorTrack.on + armor);
@@ -675,7 +692,7 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
     }
     if (m.option.effect) addEffect(c, m.option.effect, m.source);
     // Task L2a: a v2 option's consequence steps, where v1 applied its effect, stored rolls and damage, ended effects and follow-up.
-    if (m.v2 && hasV2Consequences(m.v2)) notes.push(...applyV2Consequences(c, m.v2, appliedDamage(r, m, type), roll));
+    if (m.v2 && hasV2Consequences(m.v2)) notes.push(...applyV2Consequences(c, m.v2, appliedDamage(r, m, type, without.get(m)), roll));
     if (m.option.storeHalvedDamage && m.option.halve) {
       const stored = Math.max(0, Math.floor(r.input) - Math.ceil(Math.floor(r.input) / 2));
       const definition = m.option.storeHalvedDamage;

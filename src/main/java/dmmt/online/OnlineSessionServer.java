@@ -3074,7 +3074,7 @@ public final class OnlineSessionServer {
                         if (row == null) return null;
                     }
                     SourceAutomation stored = SourceAutomation.of(row.path("automation"));
-                    return stored.isV2() ? stored.v2("classes", row.path("name").asText(name)) : null;
+                    return stored.isV2() ? stored.v2("classes", row.path("name").asText(name), SourceAutomation.paramTypes(effect)) : null;
                 }
             return null;
         }

@@ -246,9 +246,10 @@ describe('L2c conversion rules', () => {
     expect(fail({ conditionalDamageRewards: [{ minHp: 1 }] }, 'domain-cards')).toMatchObject({ code: 'v1-ambiguous' });
   });
 
-  it('keeps a DM effect\'s mitigation preset on v1, as the host does (DmCustomEffects.v2Blocker)', () => {
-    expect(() => convertV1DmEffect({ id: 'dm-1', name: 'Shielded', kind: 'buff', dmManaged: true,
-      mitigation: [{ id: 'm', label: 'Shield', passive: true, reduce: 1 }] })).toThrow(/mitigation presets stay v1/);
+  it('converts a DM effect\'s mitigation preset to its own damage.before rule since L3, as the host does (DmCustomEffects.toV2)', () => {
+    expect(convertV1DmEffect({ id: 'dm-1', name: 'Shielded', kind: 'buff', dmManaged: true,
+      mitigation: [{ id: 'm', label: 'Shield', passive: true, reduce: 1 }] }).automation!.rules).toEqual([{ id: 'mitigation-m', label: 'Shield',
+      trigger: { type: 'event', event: 'damage.before', activation: 'automatic' }, steps: [{ type: 'adjustDamage', operation: 'reduce', amount: 1 }] }]);
   });
 
   it('ships the newly converting entries as v2 and keeps Stance Fighter on v1 with its named blocker', () => {

@@ -457,7 +457,8 @@ describe('v2 runtime: source state', () => {
       { type: 'let', value: expr('hasEffect("ward")'), as: 'has' }])] });
     const result = completed(await runRule(context(), src, 'act'));
     expect(result.results.has).toBe(true);
-    expect(result.state.actors.hero.effects).toEqual([{ id: 'effect-2', key: 'ward', source: 'src-1' }]);
+    // Task L3: the staged instance carries its evaluated bindings, which effectParam reads.
+    expect(result.state.actors.hero.effects).toEqual([{ id: 'effect-2', key: 'ward', source: 'src-1', params: { amount: 2 } }]);
     expect(result.operations[0]).toMatchObject({ type: 'applyEffect', holder: 'hero', params: { amount: 2 } });
     expect(result.operations[0].effect).not.toHaveProperty('bindings');
   });

@@ -396,6 +396,14 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         check(node.args[1], type.optional);
         return type.optional;
       }
+      if (node.name === 'effectParam') {
+        // Task L3: a saved binding (`params`) of the first held effect with the key, or the default of the same scalar type.
+        arity(3); check(node.args[0], 'string');
+        if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(literal(1))) return error('effectParam requires a literal parameter name');
+        const type = scalarOf(typeOf(node.args[2]));
+        if (type !== 'number' && type !== 'string' && type !== 'boolean') return error('effectParam requires a number, string or boolean default');
+        return type;
+      }
       if (node.name === 'entityStat') {
         arity(2); check(node.args[0], 'entity');
         const stat = literal(1);

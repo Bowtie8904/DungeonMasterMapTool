@@ -18,7 +18,9 @@ import type { Automation, NumberValue, ResourceRef, Rule, Step } from '../automa
 const CORE_COSTS = ['hp', 'stress', 'hope', 'armor'] as const;
 
 /** The damage a mitigation is evaluated against: the `event.damage` scope of a `damage.before` rule. */
-export interface DamageEvent { amount: number; severity: number; markedHp: number; type: 'physical' | 'magic' }
+export interface DamageEvent { amount: number; severity: number; markedHp: number; type: 'physical' | 'magic';
+  /** Task L3: the HP the damage would mark without the option; 0 until the damage is resolved (see `AppliedDamage`). */
+  markedHpWithout: number }
 
 /** A v2 mitigation option: the source and its `damage.before` rule, or why the source's rules cannot be read. */
 export interface V2Mitigation { source?: RuntimeSource; rule?: Rule; problem?: string }
@@ -36,8 +38,8 @@ export const isV2Automation = (automation: unknown): automation is Automation =>
 
 const damageBefore = (rule: Rule) => rule.trigger.type === 'event' && rule.trigger.event === 'damage.before';
 
-const eventData = (damage: DamageEvent) => ({ damage: { ...damage } });
-const STATIC = (type: DamageEvent['type'] = 'physical', amount = 0): DamageEvent => ({ amount, severity: 0, markedHp: 0, type });
+const eventData = (damage: object) => ({ damage: { ...damage } });
+const STATIC = (type: DamageEvent['type'] = 'physical', amount = 0): DamageEvent => ({ amount, severity: 0, markedHp: 0, type, markedHpWithout: 0 });
 
 /**
  * The mitigation options of a v2 source: its `damage.before` rules whose condition holds (the condition is read when the dialog
@@ -62,7 +64,7 @@ function number(scope: V2Scope, v2: V2Mitigation, value: NumberValue, index: num
   return numberAt(scope, v2, value, `${pointer(v2)}/steps/${index}/${field}`, damage, results);
 }
 
-function numberAt(scope: V2Scope, v2: V2Mitigation, value: NumberValue, path: string, damage: DamageEvent, results?: Results): number {
+function numberAt(scope: V2Scope, v2: V2Mitigation, value: NumberValue, path: string, damage: object, results?: Results): number {
   if (typeof value === 'number') return value;
   const result = ruleValue(scope.ctx, v2.source!, v2.rule!, value, path, 'number', eventData(damage), results);
   if (!result.ok) throw new Error(result.diagnostic.message);
@@ -281,7 +283,12 @@ export interface AppliedDamage { amount: number; severity: number; markedHp: num
   quantity?: number;
   recovery?: string;
   /** Task L2c: in a `damage.after` rule, the Armor Slots the damage and its costs marked. */
-  armorMarked?: number }
+  armorMarked?: number;
+  /**
+   * Task L3: in a `damage.before` rule, the HP the damage would mark (after replacements) without this option, with the other
+   * applied options and the same dice; 0 for a negated damage, and when the rule does not read it.
+   */
+  markedHpWithout?: number }
 
 /**
  * Task L2a: applies the consequence steps of an applied v2 mitigation to the sheet after the damage, in step order, and returns the
@@ -309,7 +316,8 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
   };
   const changed = () => { scope = undefined; };
   const event = { damage: { amount: damage.amount, severity: damage.severity, markedHp: damage.markedHp, type: damage.type,
-    ...damage.armorMarked !== undefined && { armorMarked: damage.armorMarked } } };
+    ...damage.armorMarked !== undefined && { armorMarked: damage.armorMarked },
+    ...damageBefore(rule) && { markedHpWithout: damage.markedHpWithout ?? 0 } } };
   // Task L2c: the Overflowing lines of Armor clears, after the rule's own lines (v1 reported them after the clear's line).
   const overflow: (string | null)[] = [];
   const problem = (result: { ok: false; diagnostic: { message: string } }) => new Error(`${label}: ${result.diagnostic.message}`);

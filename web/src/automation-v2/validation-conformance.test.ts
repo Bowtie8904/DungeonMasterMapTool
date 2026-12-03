@@ -11,7 +11,8 @@ const read = (name: string): unknown => JSON.parse(readFileSync(new URL(name, di
 interface Case {
   name: string;
   input: { file?: string; catalog?: unknown; text?: string; textParts?: Array<[string, number]> };
-  options?: { handlers?: string | Record<string, unknown>; templates?: unknown[]; catalogs?: Record<string, string[]> };
+  options?: { handlers?: string | Record<string, unknown>; templates?: unknown[]; catalogs?: Record<string, string[]>;
+    params?: Record<string, 'number' | 'string' | 'boolean'> };
   expect: { sources?: unknown[]; diagnostics?: unknown[] };
 }
 
@@ -23,6 +24,7 @@ function outcome(item: Case): Case['expect'] {
     options.handlers = (typeof item.options.handlers === 'string' ? read(item.options.handlers) : item.options.handlers) as ValidationOptions['handlers'];
   if (item.options?.templates) options.templates = item.options.templates as ValidationOptions['templates'];
   if (item.options?.catalogs) options.catalogs = item.options.catalogs;
+  if (item.options?.params) options.params = item.options.params;
   const input = item.input.file ? read(item.input.file)
     : item.input.textParts ? item.input.textParts.map(([part, count]) => part.repeat(count)).join('')
       : item.input.text ?? item.input.catalog;

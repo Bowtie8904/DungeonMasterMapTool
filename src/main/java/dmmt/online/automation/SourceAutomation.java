@@ -101,13 +101,22 @@ public final class SourceAutomation {
      * The problem lists up to five diagnostics as {@code <path in the automation>: <message>}.
      */
     public Validation validate(String category, String name) {
+        return validate(category, name, Map.of());
+    }
+
+    /**
+     * Task L3: validates a held effect instance's v2 automation with its saved bindings typed as {@code params}
+     * ({@code validationProblem} in dispatch.ts with {@code ValidationOptions.params}); see {@link #paramTypes}.
+     */
+    public Validation validate(String category, String name, Map<String, String> params) {
         if (version != Version.V2) throw new IllegalStateException("Not a v2 automation source (" + version + ")");
         ObjectNode catalog = JsonNodeFactory.instance.objectNode();
         catalog.put("format", "dmmap-daggerheart").put("version", 2).put("category", category);
         ObjectNode entry = catalog.putArray("entries").addObject();
         entry.put("id", "source").put("name", name == null || name.isEmpty() ? "source" : name).set("automation", automation);
         try {
-            CatalogSources.validate(catalog, CatalogSources.Options.NONE);
+            CatalogSources.validate(catalog, params.isEmpty() ? CatalogSources.Options.NONE
+                    : new CatalogSources.Options(null, List.of(), null, params));
         } catch (CatalogValidationException e) {
             List<Diagnostic> diagnostics = e.diagnostics();
             List<String> parts = new ArrayList<>();
@@ -121,9 +130,31 @@ public final class SourceAutomation {
         return new Validation(new V2(automation), null);
     }
 
+    /**
+     * Task L3: the scalar types of an effect instance's saved bindings ({@code params}: finite numbers, booleans and strings;
+     * anything else is ignored, as {@code effectParams} in dispatch.ts), by name. Empty for null or an instance without them.
+     */
+    public static Map<String, String> paramTypes(JsonNode effect) {
+        Map<String, String> types = new java.util.LinkedHashMap<>();
+        JsonNode saved = effect == null ? null : effect.get("params");
+        if (saved == null || !saved.isObject()) return types;
+        for (var field : saved.properties()) {
+            JsonNode value = field.getValue();
+            if (value.isNumber() && Double.isFinite(value.doubleValue())) types.put(field.getKey(), "number");
+            else if (value.isBoolean()) types.put(field.getKey(), "boolean");
+            else if (value.isTextual()) types.put(field.getKey(), "string");
+        }
+        return types;
+    }
+
     /** The validated v2 view; throws with the source's name and the validation problem when it is invalid. */
     public V2 v2(String category, String name) {
-        Validation validation = validate(category, name);
+        return v2(category, name, Map.of());
+    }
+
+    /** {@link #v2(String, String)} for a held effect instance with typed saved bindings ({@link #paramTypes}). */
+    public V2 v2(String category, String name, Map<String, String> params) {
+        Validation validation = validate(category, name, params);
         if (!validation.valid())
             throw new IllegalArgumentException("The v2 automation of " + name + " is invalid: " + validation.problem());
         return validation.automation();

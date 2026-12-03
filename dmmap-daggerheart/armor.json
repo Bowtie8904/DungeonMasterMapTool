@@ -1315,45 +1315,126 @@
     "text": "Once per scene, reduce magic damage taken by 1d8. The next time you deal magic damage, add the last result."
    },
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "scene"
-    },
-    "mitigation": [
+    "rules": [
      {
-      "id": "capacitor",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "mitigation-capacitor",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Capacitor",
-      "description": "Once per scene; add the stored result to your next magic damage.",
-      "when": {
-       "type": "magic"
-      },
-      "roll": {
-       "sides": 8
-      },
-      "uses": "source",
-      "storeRoll": {
-       "name": "Sparkleweave: Capacitor",
-       "kind": "buff",
-       "until": "manual",
-       "text": "Add the stored Capacitor result to the next magic damage you deal.",
-       "rollOptions": [
-        {
-         "id": "stored",
-         "label": "Capacitor: stored",
-         "texts": {
-          "option": "Add the stored result to magic damage",
-          "applied": "{source} - Capacitor: stored",
-          "name": "Capacitor"
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"magic\""
+        },
+        "unavailable": "Magic damage only"
+       },
+       {
+        "type": "damageDice",
+        "dice": {
+         "count": 1,
+         "sides": 8
+        },
+        "as": "dice"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "results.dice.total > 0"
+        },
+        "then": [
+         {
+          "type": "report",
+          "text": "Sparkleweave: Capacitor: stored +{stored} for your next magic damage roll.",
+          "values": {
+           "stored": {
+            "expr": "results.dice.total"
+           }
+          }
          },
-         "roll": "damage",
-         "value": 0,
-         "magicOnly": true,
-         "defaultOn": true,
-         "endEffect": "Sparkleweave: Capacitor",
-         "description": "Your next magic damage roll."
-        }
-       ]
-      },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Sparkleweave: Capacitor",
+           "name": "Sparkleweave: Capacitor",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "Add the stored Capacitor result to the next magic damage you deal. Stored: +{stored}.",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-stored",
+              "label": "Capacitor: stored",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "damage",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "defaultOn": true
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": {
+                 "expr": "params.stored"
+                }
+               },
+               {
+                "type": "removeEffect",
+                "key": "Sparkleweave: Capacitor"
+               }
+              ],
+              "description": "Your next magic damage roll.",
+              "texts": {
+               "name": "Capacitor",
+               "option": "Add the stored result to magic damage",
+               "applied": "{source} - Capacitor: stored"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "stored"
+              },
+              "condition": {
+               "expr": "(event.roll.magic)"
+              }
+             }
+            ]
+           },
+           "bindings": {
+            "stored": {
+             "expr": "results.dice.total"
+            }
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "description": "Once per scene; add the stored result to your next magic damage.",
       "texts": {
        "name": "Capacitor",
        "option": "Reduce magic damage by 1d8 and store it"

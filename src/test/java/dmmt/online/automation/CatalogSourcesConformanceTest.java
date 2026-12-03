@@ -50,7 +50,9 @@ class CatalogSourcesConformanceTest {
                 catalogs.put(field.getKey(), ids);
             }
         }
-        return new CatalogSources.Options(handlers, templates, catalogs);
+        Map<String, String> params = new LinkedHashMap<>();
+        for (var field : options.path("params").properties()) params.put(field.getKey(), field.getValue().textValue());
+        return new CatalogSources.Options(handlers, templates, catalogs, params);
     }
 
     /** {@code text}, or {@code textParts} as [text, count] pairs concatenated as repeated text. */

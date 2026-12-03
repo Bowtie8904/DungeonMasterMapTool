@@ -235,13 +235,14 @@ describe('v1 inventory vocabulary', () => {
         'MitigationOption.companionArmored', 'MitigationOption.companionIntercept'].sort());
     // Task L1 (mitigation framework): the core MitigationOption fields, every MitigationWhen field, the option texts (L2b) and
     // the Automation containers (L2c), taken early so the converted options reach the catalogs. Task L2a: stored rolls and
-    // effect-coupled options (every MitigationRoll field; endEffectIfNoHp, preserveEffect, preserveAfterIncomingDamage, storeRoll
-    // and storeHalvedDamage stay open with named blockers).
+    // effect-coupled options (every MitigationRoll field).
     // Task L2c: entry-level mitigation (an effect's options, the unarmored base, damage rewards) and effect preservation.
+    // Task L3: the counterfactual end, stored rolls and stored halved damage.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'L').map(([key]) => key).sort()).toEqual([
       'Automation.conditionalMitigation', 'Automation.mitigation',
       'Automation.conditionalDamageRewards', 'Automation.unarmoredBase', 'EffectDef.mitigation',
       'MitigationOption.preserveAfterIncomingDamage', 'MitigationOption.preserveEffect',
+      'MitigationOption.endEffectIfNoHp', 'MitigationOption.storeHalvedDamage', 'MitigationOption.storeRoll',
       ...['armorBlocked', 'armorCost', 'armorSeverity', 'armorSlots', 'cost', 'defaultOn', 'description', 'double', 'finalSevere',
         'halve', 'hp', 'id', 'insteadOfArmor', 'label', 'markedHpOnly', 'negate', 'passive', 'reduce', 'replaceHp', 'saveArmor',
         'severity', 'texts', 'thresholds', 'uses', 'when',

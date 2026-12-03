@@ -932,7 +932,7 @@ unchanged. Host reads go through the P4 accessor: `DmCustomEffects.isV2`, `usesR
 initial value) and `usesMax`, which the DM dialog shows. The v1 host paths (host-rolled DM options in `resolveCardOptionRoll`,
 `DmCustomEffects.consume`/`matchingRolls`, the plain-roll refusal of a DM option tag) apply only to v1 instances.
 
-**Stays v1 (named blockers).** A definition with a damage **mitigation** preset (incoming-damage mitigation is task L) or a
+**Stays v1 (named blockers).** A definition with a damage **mitigation** preset (converts since L3, see that section) or a
 **penalty die** (`-1d6`: a v2 `rollModifier` has no subtracted dice; proposed reusable extension: `rollModifier.dice.subtract:
 true`, or a negative `count`, rendered and rolled as subtracted dice in the roll dialog and on the host) is created as a v1
 instance (`DmCustomEffects.v2Blocker`), and `convertV1DmEffect` rejects it.
@@ -2655,6 +2655,82 @@ conformance fixtures); the host skips an inactive card's rewards as the browser 
   `event.damage.markedHpWithout` consequence value is not built.
 - `protectionZone` (L2b) and an attachment's mitigation (Valorstone, `v1-attached-mitigation`) stay open as before.
 
+Since L3, `storeRoll`, `storeHalvedDamage`, `endEffectIfNoHp` and DM mitigation presets convert; see
+[Remaining mitigation rows (L3)](#l3-remaining-mitigation-rows).
+
+### L3: remaining mitigation rows
+
+Built on L1's declarations and L2a–L2c's consequences, with two reusable extensions and one host change. Floor **934/994** (931
+before L3, after G3x): Sparkleweave (Capacitor, `storeRoll`), Claws of Yifang (Channeling, `storeHalvedDamage`) and Shield Aura
+(`endEffectIfNoHp`, the last field holding it since K8) convert and ship as v2.
+
+**Typed effect-instance bindings.** A held v2 effect instance's automation is validated with its saved bindings typed as `params`
+(`ValidationOptions.params`, scalar types `number`, `string`, `boolean` by name; the browser's `validationProblem` in dispatch.ts
+types them from the instance's saved `params` as `effectParams` reads them, the host's `SourceAutomation.validate(category, name,
+params)` with `SourceAutomation.paramTypes`, used by `PassiveStatFold`, the batch's effect source and `MoveValidator`). Every source
+automation of the validated catalog reads them; the validation conformance cases pass `options.params`. Before L3 a held instance
+whose rules read `params` (an effect with bindings) was an invalid source.
+
+**`effectParam(key, name, default)`** (expression.ts, evaluate.ts, the host's `Expressions`/`HostEvaluator`, in the host subset):
+the saved binding `name` (a literal binding name) of the first held effect with the key (its name without one, as `hasEffect`),
+when it is a scalar of the default's type; otherwise the default (no such effect, no such binding, another type). The type is the
+default's scalar type (`number`, `string` or `boolean`; anything else is code `expression`, and a non-scalar default at runtime
+`value`). Sheet query `effectParam` (`CharacterQueries`, host `SheetQueries`); the runtime answers it from the staged effects, whose
+snapshots now carry `params` (an effect applied earlier in the run carries its evaluated bindings).
+
+**`event.damage.markedHpWithout`** (the `damage.before` scope only, both validators): in a mitigation's consequences, the HP the
+damage would mark after replacements without this option, with the other applied options and the same dice (v1's counterfactual
+`computeDamage`), and 0 for a negated damage; 0 before the damage is resolved and when the rule does not read it (damage.ts computes
+it only for a rule that reads it, on the sheet before the damage is applied).
+
+**v1 conversion** (`mitigation` in convert-v1.ts, in v1's order: after `effect`, before `gainHope`; `endEffectIfNoHp` after
+`endEffect`):
+
+| v1 field | v2 |
+|---|---|
+| `storeRoll: EffectDef` | the `damageDice` binds `dice`; a `branch` on `results.dice.total > 0` around v1's line "<name>: stored +{stored} for your next magic damage roll." and `applyEffect` of the converted effect with binding `stored = results.dice.total`. The value of each of its roll options with the ID `stored` becomes `params.stored`, and the text gets " Stored: +{stored}." (v1's literal text, braces doubled). Without a `roll` v1 never stores (`v1-unsupported`); an effect with `die` is `v1-unsupported`. |
+| `storeHalvedDamage: EffectDef` | a `branch` on a positive total (`max(0, floor(amount) - ceil(floor(amount) / 2)) + effectParam(<name>, "stored", 0)`) around v1's line "<name>: stored {amount} damage ({total} total) for the next damage roll with {source}." (read before the replacing effect is applied) and `applyEffect` with binding `stored` = the total; the text gets " Stored: {stored} damage.". Only beside `halve` (`v1-unsupported` otherwise). |
+| `endEffectIfNoHp: name` | a `branch` on `event.damage.markedHp == 0 && event.damage.markedHpWithout > 0` around `removeEffect` of that key. |
+
+**DM mitigation presets (K6 follow-up).** `DmCustomEffects.toV2` emits each v1 mitigation preset as the effect's own automatic
+`damage.before` rule `mitigation-<preset id>` (label the effect's name; a `require` on the damage type with v1's "Magic damage
+only"/"Physical damage only", then the `adjustDamage` of its `halve`, `double`, `negate`, `reduce` or `severity`), after the option
+rules and before the roll-expiry rule, exactly as `convertV1DmEffect` converts the stored v1 instance (shared fixture
+`dm-custom-effects.json`); `v2Blocker` no longer names mitigation, so the DM dialog creates such an effect as v2. A preset spends no
+DM use (v1's damage resolution never did). Saved v1 DM effects with presets of exactly the shape `createV1` writes (passive, an
+optional damage type, one damage rule whose `reduce`/`severity` is an integral number from 1 to 100, written 2 or 2.0) convert on hydration (Q2's `migrateStored`, `q2-stored-dm-effects.json`); any other shape
+stays v1 on both sides, so existing saved effects keep working.
+
+**Differences from v1.** A stored effect is a v2 instance whose stored value is its saved binding `stored` (v1 overwrote the option's
+`value`). A v1 stored-value effect held at the upgrade keeps its amount: the one-time data migration (`convertV1EffectInstance`, Q3)
+seeds `params.stored` from its `stored` roll option's value, so a later `storeHalvedDamage` adds to it as in v1. An ended effect keeps
+DM-managed and permanent effects (L2a). Report lines, stored values, texts and ends otherwise match v1.
+
+**Not converted (named blockers).**
+- `EffectDef.dicePool`, `ActionDef.rollDicePool`, `Automation.dicePool` (Seraph, Prayer Dice): the agreed extensions are not built.
+  Besides an effect whose key and name are templated from its bindings and a step that ends the running effect instance, parity needs
+  the pool's sheet surface: v1 shows the kept dice in a vital box (`dicePoolControls`, also in the quick-access tray) with per-die
+  "spend for Hope" and "remove" controls, hides the pool's effects from the effect list, and `persist.ts`/`automation-state.ts`
+  mirror the pool as `pool-<id>` state. Proposed: (1) `Effect.keyTemplate`/`nameTemplate` filled from bindings; (2) a
+  `removeEffect {self: true}` step valid only in an effect's own rules; (3) `Effect.presentation.pool {id, label, value}` that groups
+  an effect into a named dice-pool display, with the effect's own action rules (spend for Hope, remove) as its controls; (4) the
+  roll step keeping the highest dice (`roll {keepHighest}`) with a `forEach` applying one effect per kept die. Not built in L3.
+- `protectionZone` (L2b): no generic zone mechanism fell out of L3; it stays with Zone of Protection's K blockers.
+- An attachment's mitigation (`v1-attached-mitigation`) stays open as before.
+
+**Parity.** `l3-mitigation.test.ts` resolves every converting field (randomized damage, sheets, held effects, dice and selections,
+four hits in a row so stored values accumulate) and Sparkleweave, Claws of Yifang and Shield Aura's held effect through v1's
+`computeDamage`/`applyDamage` and through the converted rules: arithmetic, dice, blockers, costs, report, stored values, texts, kept
+and ended effects, and that the stored instance is a runnable v2 source; the stored Capacitor value is offered on the next magic
+damage roll as v1's option. Validation and evaluation conformance cases (TS and Java) cover `markedHpWithout`, typed `params` and
+`effectParam`; `DmCustomEffectsV2Test`, `k6-dm-effect.test.ts`, `DmCustomEffectsQ2Test` and `q2-stored-copies.test.ts` the DM
+presets. The host reads none of the stored or ended fields (the browser's applied sheet is what the host stores, as for v1):
+`MitigationRulesTest.readsTheConvertedL3OptionsLikeTheirV1OriginalsAndValidatesStoredEffectsWithTheirBindings` compares the host's
+read with the v1 options and validates the stored effects with and without their bindings. v1's `/api/feature` test of Shield Aura is
+pinned to the v1 catalogs (`V1_ENGINE_TESTS`); `liveV2ShieldAuraRecastMovesOnlyTheCastingActorsProtection` casts the live v2 card
+through the batch. The v1 DM-effect host tests that needed a v1 instance keep one with a damage-tag modifier pair instead of a
+mitigation preset.
+
 ### Hope reward alternatives (I8)
 
 Task I8 converts v1's `Automation.hopeReward`: on a roll with Hope the roller may take a reward **instead of** the Hope claim (v1's
@@ -3915,8 +3991,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **931/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **934/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 934 after L3). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

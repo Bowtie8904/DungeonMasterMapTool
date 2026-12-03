@@ -73,10 +73,14 @@ class DmCustomEffectsTest {
     void createsDamageMitigationWithTheSelectedType() {
         ObjectNode definition = mapper.createObjectNode().put("name", "Ward").put("kind", "buff");
         definition.putArray("parts").addObject().put("type", "mitigation").put("target", "magic").put("mode", "halve");
-        var option = DmCustomEffects.create(definition).path("mitigation").get(0);
+        var option = DmCustomEffects.createV1(definition).path("mitigation").get(0);
         assertTrue(option.path("passive").asBoolean());
         assertTrue(option.path("halve").asBoolean());
         assertEquals("magic", option.path("when").path("type").asText());
+        // Task L3: the DM dialog now creates it as the v2 effect's own damage.before rule.
+        var rule = DmCustomEffects.create(definition).path("automation").path("rules").get(0);
+        assertEquals("damage.before", rule.path("trigger").path("event").asText());
+        assertEquals("halve", rule.path("steps").get(1).path("operation").asText());
     }
 
     @Test

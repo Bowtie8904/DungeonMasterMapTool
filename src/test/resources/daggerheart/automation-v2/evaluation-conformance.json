@@ -38,7 +38,8 @@
    "weaponName",
    "weaponRange",
    "companionAvailable",
-   "companionTraining"
+   "companionTraining",
+   "effectParam"
   ],
   "excludedFunctions": [],
   "operators": [
@@ -305,7 +306,15 @@
      "name": "Vulnerable Mark",
      "key": "vulnerable",
      "kind": "debuff",
-     "until": "rest"
+     "until": "rest",
+     "params": {
+      "stored": 5,
+      "label": "x",
+      "flag": true,
+      "list": [
+       1
+      ]
+     }
     },
     {
      "id": "e2",
@@ -6541,6 +6550,65 @@
     "error": {
      "code": "reference",
      "message": "The companionStress track of actor \"self\" is not available"
+    }
+   }
+  },
+  {
+   "name": "effectParam reads a held effect's saved number",
+   "expr": "effectParam(\"vulnerable\", \"stored\", 0)",
+   "verified": "spec",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "name": "effectParam reads a saved string and boolean",
+   "expr": "effectParam(\"vulnerable\", \"label\", \"none\") == \"x\" && effectParam(\"vulnerable\", \"flag\", false)",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "effectParam of another type gives the default",
+   "expr": "effectParam(\"vulnerable\", \"stored\", \"none\")",
+   "verified": "spec",
+   "expect": {
+    "value": "none"
+   }
+  },
+  {
+   "name": "effectParam of a non-scalar binding gives the default",
+   "expr": "effectParam(\"vulnerable\", \"list\", 3)",
+   "verified": "spec",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "effectParam without the effect gives the default",
+   "expr": "effectParam(\"missing\", \"stored\", 7)",
+   "verified": "spec",
+   "expect": {
+    "value": 7
+   }
+  },
+  {
+   "name": "effectParam of an effect without bindings gives the default",
+   "expr": "effectParam(\"Shield\", \"stored\", 1)",
+   "verified": "spec",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "effectParam requires a scalar default",
+   "expr": "effectParam(\"vulnerable\", \"stored\", xs)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "effectParam requires a number, string or boolean default (column 37)"
     }
    }
   }

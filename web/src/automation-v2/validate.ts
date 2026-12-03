@@ -181,7 +181,9 @@ export function eventScope(event: string): ValueType | undefined {
     case 'rest.started': case 'rest.completed': case 'rest.ended':
       return { object: { rest: { object: { kind: 'string', start: REST_START } } } };
     case 'rest.move': return { object: { rest: { object: { kind: 'string', move: 'string', ally: 'boolean', start: REST_START } } } };
-    case 'damage.before': return { object: { damage: DAMAGE_SCOPE } };
+    // Task L3: a mitigation's consequences also read the HP the damage would have marked without the option (v1
+    // `endEffectIfNoHp`); 0 before the damage is resolved and for a negated damage.
+    case 'damage.before': return { object: { damage: { object: { ...(DAMAGE_SCOPE as { object: Record<string, ValueType> }).object, markedHpWithout: 'number' } } } };
     // Task L2c: after the damage, also the Armor Slots the damage and its costs marked (v1 `noArmorMarked`).
     case 'damage.after': return { object: { damage: { object: { ...(DAMAGE_SCOPE as { object: Record<string, ValueType> }).object, armorMarked: 'number' } } } };
     case 'damage.dealt': return { object: { damage: { object: { amount: 'number', type: 'string' } } } };
@@ -323,11 +325,14 @@ class Validator {
   /** Task L2c: the depth of effect automation being validated (an effect's damage.after rules and unarmored base never run). */
   private effectDepth = 0;
   private readonly catalogs?: CatalogIds;
+  /** Task L3: the typed saved bindings of the effect instance being validated (`ValidationOptions.params`). */
+  private readonly params: Record<string, ValueType>;
 
   constructor(private readonly category: Category | undefined, templates: readonly Template[] | undefined,
     options: ValidationOptions) {
     this.handlers = options.handlers ?? {};
     this.catalogs = options.catalogs;
+    this.params = { ...options.params ?? {} };
     for (const [i, template] of (options.templates ?? []).entries()) {
       if (this.templates.has(template.id)) reject(`/options/templates/${i}/id`, 'duplicate', `Duplicate template "${template.id}"`);
       this.templates.set(template.id, { value: template, path: `/options/templates/${i}` });
@@ -362,7 +367,7 @@ class Validator {
   }
 
   private source(source: CatalogSource, path: string): void {
-    if (source.automation) this.automation(source.automation, `${path}/automation`);
+    if (source.automation) this.automation(source.automation, `${path}/automation`, undefined, this.params);
     for (const key of ['features', 'spells'] as const)
       source[key]?.forEach((child, i) => this.source(child, `${path}/${key}/${i}`));
   }

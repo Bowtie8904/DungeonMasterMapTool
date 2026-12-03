@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -202,6 +203,50 @@ class MitigationRulesTest {
         }
         // Fourteen effects; the Tekaira Armored Beetles have two options.
         assertEquals(15, compared);
+    }
+
+    /**
+     * Task L3 host parity: Sparkleweave's and Claws of Yifang's options read as their archived v1 options do on the host (which
+     * reads none of the stored fields), Shield Aura's effect option likewise, and the effect a stored option applies is a valid
+     * v2 source on the host once it holds its saved binding (typed params), and invalid without it.
+     */
+    @Test
+    void readsTheConvertedL3OptionsLikeTheirV1OriginalsAndValidatesStoredEffectsWithTheirBindings() throws Exception {
+        JsonNode archive = MAPPER.readTree(Path.of("src", "test", "resources", "daggerheart", "automation-v2", "catalog-v1-sources.json").toFile())
+                .path("files");
+        int compared = 0, stored = 0;
+        for (String[] pair : new String[][] {{"armor.json", "sparkleweave"}, {"weapons.json", "claws-of-yifang"}}) {
+            JsonNode catalog = MAPPER.readTree(Path.of("dmmap-daggerheart", pair[0]).toFile());
+            JsonNode entry = null;
+            for (JsonNode candidate : catalog.path("entries")) if (pair[1].equals(candidate.path("id").asText())) entry = candidate;
+            assertNotNull(entry, pair[1]);
+            SourceAutomation.V2 v2 = SourceAutomation.of(entry.path("automation")).v2(pair[0].replace(".json", ""), entry.path("name").asText());
+            for (JsonNode option : archive.path(pair[0]).path(pair[1]).path("/automation").path("mitigation")) {
+                assertEquals(hostRead(option), MitigationRules.legacyOption(v2, "mitigation-" + option.path("id").asText()), pair[1]);
+                compared++;
+            }
+            for (JsonNode effect : find(entry, node -> node.has("bindings") && node.has("stacking"))) {
+                SourceAutomation automation = SourceAutomation.of(effect.path("automation"));
+                assertFalse(automation.validate("classes", effect.path("name").asText()).valid(), pair[1] + ": params.stored needs the binding");
+                ObjectNode instance = MAPPER.createObjectNode();
+                instance.putObject("params").put("stored", 4);
+                assertTrue(automation.validate("classes", effect.path("name").asText(), SourceAutomation.paramTypes(instance)).valid(), pair[1]);
+                stored++;
+            }
+        }
+        JsonNode cards = MAPPER.readTree(Path.of("dmmap-daggerheart", "domain-cards.json").toFile());
+        for (JsonNode candidate : cards.path("entries")) {
+            if (!"shield-aura".equals(candidate.path("id").asText())) continue;
+            JsonNode original = find(archive.path("domain-cards.json").path("shield-aura"), node -> node.path("mitigation").isArray() && node.has("kind")).get(0);
+            JsonNode live = find(candidate, node -> "Shield Aura".equals(node.path("key").asText()) && node.has("stacking")).get(0);
+            SourceAutomation.V2 v2 = SourceAutomation.of(live.path("automation")).v2("classes", "Shield Aura");
+            for (JsonNode option : original.path("mitigation")) {
+                assertEquals(hostRead(option), MitigationRules.legacyOption(v2, "mitigation-" + option.path("id").asText()), "Shield Aura");
+                compared++;
+            }
+        }
+        assertEquals(3, compared);
+        assertEquals(2, stored);
     }
 
     /**
