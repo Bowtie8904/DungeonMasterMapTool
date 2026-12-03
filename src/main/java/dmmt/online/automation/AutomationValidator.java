@@ -1295,6 +1295,7 @@ final class AutomationValidator {
                 case "resource", "bindPool", "counter", "state" -> {
                     if (!topLevel || context.trigger() == null)
                         throw reject(at, "declaration", "Declare resources, counters and state directly in an unconditional passive rule, not a workflow or template");
+                    if (type.equals("bindPool") && present(step, "display")) value(step.get("display"), at + "/display", context, NUMBER);
                     if (type.equals("resource")) {
                         value(step.get("initial"), at + "/initial", context.with("resources", new ObjectType()), NUMBER);
                         if (present(step, "max")) value(step.get("max"), at + "/max", context, NUMBER);
@@ -1303,6 +1304,7 @@ final class AutomationValidator {
                             throw reject(at + "/initial", "bounds", "Initial value exceeds the resource maximum");
                         if (present(step.get("reset"), "to")) value(step.get("reset").get("to"), at + "/reset/to", context, NUMBER);
                         if (present(step, "loss")) value(step.get("loss"), at + "/loss", context, NUMBER);
+                        if (present(step, "display")) value(step.get("display"), at + "/display", context, NUMBER);
                         if (present(step, "groupMax")) {
                             if (!present(step, "group")) throw reject(at + "/groupMax", "resource", "groupMax requires group");
                             value(step.get("groupMax"), at + "/groupMax", context, NUMBER);

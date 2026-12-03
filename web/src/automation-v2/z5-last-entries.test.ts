@@ -20,7 +20,9 @@ import { linkedActorSnapshot, sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, sourcePoolKey, type RuntimeSource } from './runtime';
 import type { Automation, Effect, SpentUse, Step } from './schema';
-import { actionReport } from './surfaces';
+import { actionReport, resourceViews } from './surfaces';
+import { FakeElement, installFakeDom } from './test-dom';
+import { resourceField } from './widgets';
 
 const CASTER = 'pc-1';
 const ALLY = 'pc-2';
@@ -165,6 +167,35 @@ describe('Z5 Zone of Protection (v1 splendorAction zone, protectionZone)', () =>
       // The sixth use spent the last step: the zone ends, as v1 ended it above 6.
       syncEffectDependencies(v2);
       expect(v2.effects).toEqual([]);
+    }
+  });
+
+  it('shows the Protection value (1 at the cast, up to 6, none without a zone) on the caster card and the holder effect, not the stored steps', async () => {
+    installFakeDom();
+    const shown = async (c: CharacterSheet, name: string) => {
+      const { sources } = sheetSources(c);
+      const source = sources.find(item => item.name === name)!;
+      const view = (await resourceViews(sheetContext(c, { sources }), source)).find(item => item.id === 'protection')!;
+      const input = (resourceField(view, async () => { throw new Error('a displayed value is read-only'); }) as unknown as FakeElement).querySelector('input')!;
+      return { view, value: input.value, readOnly: input.readOnly };
+    };
+    const caster = cardHolder('zone-of-protection');
+    const holder = bare('Ally');
+    const { duration, ...definition } = structuredClone(zone);
+    holder.effects.push({ ...definition, id: 'zone-1', until: duration, source: 'Zone of Protection', sourceActorId: CASTER,
+      sourceKey: `claim:${CASTER}:card-1`, params: {} } as never);
+    // No zone: nothing (0), though the stored pool holds no step either.
+    expect((await shown(caster, 'Zone of Protection')).value).toBe('0');
+    holder.resources = { [sourcePoolKey(CASTER, 'protection')]: 0 };
+    expect(syncAutomationState(holder)).toBeUndefined();
+    for (let steps = 6; steps >= 1; steps--) {
+      const value = String(7 - steps);
+      caster.resources = { protection: steps };
+      holder.resources = { [sourcePoolKey(CASTER, 'protection')]: steps };
+      const own = await shown(caster, 'Zone of Protection');
+      expect(own, `${steps}`).toMatchObject({ value, readOnly: true, view: { value: steps, shown: 7 - steps } });
+      const held = await shown(holder, 'Zone of Protection');
+      expect(held, `${steps}`).toMatchObject({ value, readOnly: true, view: { label: 'Protection', value: steps, shown: 7 - steps } });
     }
   });
 });

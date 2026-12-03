@@ -424,7 +424,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 |---|---|
 | `resource {id, label, initial, max?}` | Declare a numeric local pool with minimum zero. |
 | `resource {pool?}` / `bindPool {id, pool, access}` | Share the resource as the character pool `pool` (its value is the character's, stored in the sheet's `resources` map), or bind a shared pool under the local resource ID `id` with `access` `read` or `write`. See [Shared and cross-source pools](#shared-and-cross-source-pools). |
-| `resource {reset?, loss?, group?, groupMax?, cardOnly?, while?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. Rests apply `reset` and `loss` by v1's `resetOn`/`longRestLoss` rules (see "Period resets" under [Persisted automation state](#persisted-automation-state)). `while` (a shared pool only) holds the pool at 0 while it is false ([effect lifecycle](#effect-lifecycle-g3a)). |
+| `resource {reset?, loss?, group?, groupMax?, cardOnly?, while?, display?}` | Configure a reset period/value, long-rest loss, shared pool cap and presentation hint without inventing recharge behavior. Rests apply `reset` and `loss` by v1's `resetOn`/`longRestLoss` rules (see "Period resets" under [Persisted automation state](#persisted-automation-state)). `while` (a shared pool only) holds the pool at 0 while it is false ([effect lifecycle](#effect-lifecycle-g3a)). `display` (also on `bindPool`) is the number the sheet shows instead of the stored value, read-only (see [Z5: last entries](#z5-last-entries)). |
 | `counterMax {source, counter, max}` | Task G3h: while this source is active, the counter `counter` of the source whose usage key is `source` (`feat:`, `card:`, `weapon:`, `armor:` or `item:` and the name) allows at least `max` (a literal 1-1000000) uses. A host-read marker, directly in an unconditional passive rule (code `context`). See [Reusable G3 extensions](#reusable-g3-extensions-g3h). |
 | `counter {id, max, per}` / `use {counter, deferred?}` | Declare and consume a shared use limit. A `deferred: true` use (task G2c, v1 `deferSourceUse`) fails the run with `exhausted` when no use is left, which blocks the row like any use, but consumes nothing and emits no operation: a later rule of the source consumes it. `per` is `rest`, `shortRest`, `longRest`, `scene` or `session`. A long rest satisfies short-rest/rest limits; scene limits also reset on rests/new sessions; session limits only on new sessions. Reconnects reset nothing. Where each reset runs: [Persisted automation state](#persisted-automation-state), "Period resets". |
 | `state {id, valueType, initial?, reset?, max?, optional?}` / `setState {state, value}` or `setState {state, clear: true}` | Declare a source-namespaced persisted value and assign values of its declared scalar, enum or bounded-array type. Saved in the source's `automationState` record (see [Persisted automation state](#persisted-automation-state)). An `optional: true` state (task N2 for numbers; task I3 adds `string` and `enum` states) may hold no value: `initial` is then optional, the state reads as an optional value of its type (`present`, `coalesce`), `setState` stores a plain value and `clear: true` (optional states only) removes the saved value. `initial` is required otherwise. A `boolean` or array state cannot be optional (JSON Schema). See [Effect groups and element choice (I3)](#effect-groups-and-element-choice-i3). |
@@ -4927,6 +4927,11 @@ are rewritten in the maintained catalogs (`SPLENDOR_BLOCKERS` is empty).
 - *Claimed effects bind the inviting character's pool*: a claimed effect's `sourceKey` is `claim:<inviter>:<source>` (G3b2); the
   host's `LinkedGrants` reads its `bindPool {actor: "source"}` binding at that source of the inviter (`sourceBindings`), so its
   mirror holds the inviter's pool and its drops are spent there (Z1's mirror, unchanged otherwise).
+- *`display` on `resource` and `bindPool` steps* (a number value, TS and Java validators and the JSON Schema, conformance fixtures `Z6: ...`;
+  presentation only): the number the sheet shows for the resource instead of its stored value, in a read-only field (a displayed value
+  cannot be set by hand). `ResourceView.shown` carries it and `ResourceView.value` stays the raw value that costs, rules and
+  availability read. A `bindPool` with a `display` is listed too, under its `label` (else the pool ID): it is the holder's field for a
+  pool the holder does not declare; a binding without `display` shows no field, as before.
 
 **v1 conversion.**
 - `splendorAction: "invigoration"` (a roll trigger, beside `containsDie` and `usesSource`): the trigger's steps are one `restoreUse`
@@ -4947,7 +4952,9 @@ are rewritten in the maintained catalogs (`SPLENDOR_BLOCKERS` is empty).
   (`requiresSourceEffect`, K9), binds the caster's pool (`bindPool {actor: "source"}`, Z1), lasts while it holds a step, and its
   optional, default-on `damage.before` rule spends one step, reduces the damage by `7 - steps` and reports v1's host line "Zone of
   Protection: reduced damage by N; increased the shared Protection value.". Z1's mirror can only be lowered by its holders, so the
-  pool holds the zone's remaining steps (6 at the cast) rather than v1's rising value: the Protection value 1 to 6 is `7 - steps`,
+  pool holds the zone's remaining steps (6 at the cast) rather than v1's rising value: the Protection value 1 to 6 is `7 - steps`
+  (the caster's resource and the claimed effect's binding both declare `display: (7 - steps) * min(steps, 1)`, so the card and the
+  holders' effect show 1 at the cast rising to 6, and 0 without a zone, as v1 did),
   and the sixth use spends the last step, which ends the claimed zones and the marker, as v1 ended the zone above 6. The pool keeps
   v1's declaration (0 to 6, 0 after a long rest; 0 is no zone in both).
 
@@ -4959,8 +4966,7 @@ the rest's sheet, as for v1's), but its rest check (`BoneValorRules.restGrantsHo
 unless the armor held v1's `overflowHope`, so such a rest was refused ("The selected downtime moves do not grant that much Hope.")
 when the live Reservoir Plate's rule gained Hope. It now also exempts an active armor with an `armor.cleared` rule that gains Hope.
 
-**Differences from v1.** The zone's card shows its remaining steps (6 to 1) instead of v1's value (1 to 6); the claimed zone's
-dialog row reads the same value v1 showed. A zone use is committed with the damage's sheet save (the holder's mirror drop, settled
+**Differences from v1.** A zone use is committed with the damage's sheet save (the holder's mirror drop, settled
 on the caster's pool) where v1's host advanced the value in the damage's own transaction; two allies applying the zone from the same
 stale value can both reduce by it (v1 refused the second, "Protection changed. Reopen incoming damage."), and a drop the caster's
 pool no longer holds is refused. The caster's marker is removed by the last step (and by the long rest), as v1 removed it.

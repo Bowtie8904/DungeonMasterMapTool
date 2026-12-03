@@ -32,6 +32,8 @@ export interface ResourceView {
   id: string;
   label: string;
   value: number;
+  /** The number to show instead of `value` (the step's `display`): read-only; `value` stays the raw one costs and rules read. */
+  shown?: number;
   max?: number;
   /** Highest value it may hold now: its maximum minus what the rest of its group holds, when it declares a groupMax. */
   room?: number;
@@ -261,15 +263,23 @@ export async function resourceViews(ctx: RuntimeContext, source: RuntimeSource):
   for (const rule of source.automation.rules) {
     if (rule.trigger.type !== 'passive' || rule.condition !== undefined) continue;
     for (const step of rule.steps) {
+      if (step.type === 'bindPool' && step.display !== undefined) {
+        // A bound pool with a display is shown read-only under its binding's label (the applying character's pool, for a held effect).
+        const value = await resourceRead(ctx, source, step.id);
+        const shown = value === undefined ? undefined : number(await probe(ctx, source, step.display));
+        if (value !== undefined && shown !== undefined) views.push({ id: step.id, label: step.label ?? step.pool, value, shown });
+        continue;
+      }
       if (step.type !== 'resource') continue;
       const value = await resourceRead(ctx, source, step.id);
       if (value === undefined) continue;
+      const shown = step.display === undefined ? undefined : number(await probe(ctx, source, step.display));
       const max = step.max === undefined ? undefined : number(await probe(ctx, source, step.max));
       let room: number | undefined;
       if (step.group !== undefined && step.groupMax !== undefined) {
         try { room = await resourceRoom(ctx, source, step); } catch { room = undefined; }
       }
-      views.push({ id: step.id, label: step.label, value, ...max !== undefined && { max }, ...room !== undefined && { room },
+      views.push({ id: step.id, label: step.label, value, ...shown !== undefined && { shown }, ...max !== undefined && { max }, ...room !== undefined && { room },
         ...step.group && { group: step.group }, ...(step.cardOnly || rule.presentation?.cardOnly) && { cardOnly: true } });
     }
   }

@@ -228,6 +228,7 @@ class SourceConverter {
   private readonly resourceLabels = new Map<string, string>();
   /** The declared maximum of each pool this source declares (task I8: an alternative reward into a full pool is unavailable). */
   private readonly resourceMaxes = new Map<string, NumberValue>();
+  private readonly resourceSteps = new Map<string, Extract<Step, { type: 'resource' }>>();
   /** Pools this source references but does not declare, by ID, with the access its references need (task N2). */
   private readonly bindings = new Map<string, 'read' | 'write'>();
   private readonly counters: Step[] = [];
@@ -449,6 +450,7 @@ class SourceConverter {
           else step.initial = formula(`min(${expression(step.initial)}, ${expression(step.max)})`);
         }
         this.resourceInitial.set(id, step.initial);
+        this.resourceSteps.set(id, step);
         if (definition.resetOn !== undefined) {
           step.reset = { per: oneOf(definition.resetOn, ['rest', 'shortRest', 'longRest'], `${at}/resetOn`) };
           // Task RD3: v1 `applyRest` sets a resource to max(minimumReset ?? 0, resetValue ?? initial) (unclamped; the rest's resource
@@ -5144,6 +5146,10 @@ class SourceConverter {
       reject(at, 'v1-reference', `v1 keeps the Protection value in the pool "${pool}" (at most 6); declare it in this automation's resources with max 6`);
     const marker = 'Zone of Protection source';
     const value = formula(`7 - resources[${JSON.stringify(pool)}]`);
+    // The stored pool holds the remaining steps, but v1's card and zone effect show the Protection value (1 at the cast, up to 6):
+    // the resource and the claimed effect's binding display it (0 without a zone), the stored pool stays as it is.
+    const display = formula(`(7 - resources[${JSON.stringify(pool)}]) * min(resources[${JSON.stringify(pool)}], 1)`);
+    this.resourceSteps.get(pool)!.display = display;
     const claim: Rule = { id: `trigger-${identifier(input.id, `${at}/id`)}-claim-join`, label: 'Join Zone of Protection',
       trigger: { type: 'claim' }, steps: [{ type: 'applyEffect', effect: { key: 'Zone of Protection', name: 'Zone of Protection',
         kind: 'buff', duration: 'manual', stacking: 'replaceSource', requiresSourceEffect: marker,
@@ -5151,7 +5157,7 @@ class SourceConverter {
         while: formula(`resources[${JSON.stringify(pool)}] > 0`),
         automation: { rules: [
           { id: 'pool-bindings', trigger: { type: 'passive' },
-            steps: [{ type: 'bindPool', id: pool, pool, access: 'write', actor: 'source', label: 'Protection' }] },
+            steps: [{ type: 'bindPool', id: pool, pool, access: 'write', actor: 'source', label: 'Protection', display }] },
           { id: 'mitigation-protection', label: 'Zone of Protection',
             trigger: { type: 'event', event: 'damage.before', activation: 'optional', defaultOn: true },
             steps: [{ type: 'spend', resource: { resource: pool }, amount: 1 },

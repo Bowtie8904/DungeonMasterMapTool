@@ -21,7 +21,9 @@ export type ResourceAdjust = (resource: ResourceView, value: number) => Promise<
  * otherwise it is read-only.
  */
 export function resourceField(view: ResourceView, adjust?: ResourceAdjust): HTMLElement {
-  const input = el('input', { type: 'number', min: '0', step: '1', value: String(view.value), ariaLabel: view.label,
+  // A displayed value (the step's `display`) is a read-only presentation of the stored one.
+  if (view.shown !== undefined) adjust = undefined;
+  const input = el('input', { type: 'number', min: '0', step: '1', value: String(view.shown ?? view.value), ariaLabel: view.label,
     ...!adjust && { readOnly: true, title: RESOURCE_READ_ONLY } });
   // Like the v1 input, the maximum is the room the resource's group leaves it.
   const max = view.room ?? view.max;
