@@ -1,15 +1,20 @@
 package dmmt.ui;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.concurrent.Worker;
+import javafx.geometry.BoundingBox;
+import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -26,6 +31,7 @@ import java.util.function.Consumer;
  */
 public final class DmChatView extends StackPane {
     static final String NOT_HOSTING = "Not hosting. The chat appears when you host an Online Play session.";
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final WebView web = new WebView();
     private final Label placeholder = new Label(NOT_HOSTING);
@@ -33,6 +39,8 @@ public final class DmChatView extends StackPane {
     /** Strong reference: WebKit holds the bridge weakly, so without this it could be collected while the page runs. */
     private final Bridge bridge = new Bridge();
     private final Consumer<Boolean> secretRollSaver;
+    /** Source previews: the page is only 320 px wide, so they are drawn beside it by JavaFX, as the native chat did. */
+    private final HostedSourcePreview preview = new HostedSourcePreview(web);
     private boolean secretRoll;
     private boolean shown;
     private String url;
@@ -54,6 +62,10 @@ public final class DmChatView extends StackPane {
         placeholder.setPadding(new Insets(8));
         StackPane.setAlignment(placeholder, Pos.TOP_LEFT);
         getChildren().addAll(web, placeholder);
+        // Leaving the chat (or a row removed under the pointer) hides the preview unless the pointer moves onto it.
+        web.addEventHandler(MouseEvent.MOUSE_EXITED, event -> preview.hide(false));
+        // Docking, popping out or closing: the popup belongs to the old window.
+        sceneProperty().addListener((o, before, scene) -> preview.hideNow());
         web.getEngine().getLoadWorker().stateProperty().addListener((o, before, state) -> {
             if (url == null) return;
             if (state == Worker.State.SUCCEEDED) connectPage();
@@ -75,6 +87,19 @@ public final class DmChatView extends StackPane {
             else Platform.runLater(() -> unread.set(next));
         }
 
+        /** A source preview row is hovered or focused: a JSON {@code SourcePreviewRequest} (web/src/chat.ts). */
+        public void showPreview(Object request) {
+            String json = String.valueOf(request);
+            if (Platform.isFxApplicationThread()) DmChatView.this.showPreview(json);
+            else Platform.runLater(() -> DmChatView.this.showPreview(json));
+        }
+
+        public void hidePreview(Object immediate) {
+            boolean now = truthy(immediate);
+            if (Platform.isFxApplicationThread()) preview.hide(now);
+            else Platform.runLater(() -> preview.hide(now));
+        }
+
         public void secretRollChanged(Object value) {
             boolean next = truthy(value);
             Runnable apply = () -> {
@@ -90,6 +115,26 @@ public final class DmChatView extends StackPane {
         return value instanceof Boolean b ? b : "true".equals(String.valueOf(value));
     }
 
+    /** Converts the row from page coordinates to the screen and shows the preview beside it (left of a chat at the right edge). */
+    private void showPreview(String json) {
+        try {
+            JsonNode request = JSON.readTree(json);
+            double zoom = web.getZoom();
+            double left = request.path("left").asDouble(), top = request.path("top").asDouble();
+            Bounds row = web.localToScreen(new BoundingBox(left * zoom, top * zoom,
+                    Math.max(0, request.path("right").asDouble() - left) * zoom,
+                    Math.max(0, request.path("bottom").asDouble() - top) * zoom));
+            if (row == null || !isLoaded()) return;
+            preview.show(new HostedSourcePreview.Content(request.path("source").asText(""), request.path("name").asText(""),
+                    request.path("text").asText(""), request.path("detail").asText(null)), row, request.path("focus").asBoolean());
+        } catch (java.io.IOException | RuntimeException e) {
+            preview.hideNow();
+        }
+    }
+
+    /** The source preview popup (tests). */
+    HostedSourcePreview sourcePreview() { return preview; }
+
     /** Loads {@code url} (a new {@code dmChatUrl()}), or shows the "not hosting" placeholder for {@code null}. Same URL: no reload. */
     public void syncUrl(String url) {
         if (Objects.equals(this.url, url)) return;
@@ -98,6 +143,7 @@ public final class DmChatView extends StackPane {
             return;
         }
         this.url = url;
+        preview.hideNow();
         unread.set(false);
         web.setVisible(true);
         placeholder.setVisible(false);
@@ -107,6 +153,7 @@ public final class DmChatView extends StackPane {
     /** Drops the page (closing its socket) and shows the placeholder. */
     public void unload() {
         url = null;
+        preview.hideNow();
         web.getEngine().load(null);
         showPlaceholder(NOT_HOSTING);
     }
@@ -156,6 +203,7 @@ public final class DmChatView extends StackPane {
     /** The flyout or pop-out was shown ({@code true}, which also marks read) or hidden. */
     public void setShown(boolean shown) {
         this.shown = shown;
+        if (!shown) preview.hideNow();
         callPage("setVisible(" + shown + ")");
         if (shown) markRead();
     }

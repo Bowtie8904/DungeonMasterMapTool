@@ -227,6 +227,163 @@ class DmChatViewTest {
         assertFalse(fx(() -> chat.containsFocus(scene)));
     }
 
+    @Test
+    void deleteButtonIsAPlainIconLikeTheNativeChatNotABlueChip() throws Exception {
+        OnlineSessionServer server = host("delete");
+        DmChatView chat = fx(() -> new DmChatView(false, value -> { }));
+        fx(() -> { stage(new StackPane(chat), 320, 600); chat.syncUrl(server.dmChatUrl()); return null; });
+        await(() -> "true".equals(call(chat, "String(Boolean(window.dmChat))")), "page loads");
+        server.dmChat("Delete me", null);
+        await(() -> "true".equals(call(chat, "String(document.querySelector('.message-delete') !== null)")), "card with delete");
+        String style = "getComputedStyle(document.querySelector('.message-delete'))";
+        // Before the fix `.entry button:not(.share-icon)` won: background rgba(79, 195, 247, 0.1) and a solid border.
+        assertEquals("rgba(0, 0, 0, 0)", call(chat, style + ".backgroundColor"));
+        assertEquals("0px", call(chat, style + ".borderTopWidth"));
+        assertEquals("0.4", call(chat, style + ".opacity"));
+        assertEquals("rgb(157, 169, 185)", call(chat, style + ".color"), "the native chat's #9da9b9 icon");
+        assertEquals("14px", call(chat, "getComputedStyle(document.querySelector('.message-delete svg')).width"));
+    }
+
+    @Test
+    void enterSendsAndOtherKeysEditTheInputDockedAndPoppedOut() throws Exception {
+        OnlineSessionServer server = host("enter");
+        DmChatView chat = fx(() -> new DmChatView(false, value -> { }));
+        AtomicInteger mapShortcuts = new AtomicInteger();
+        Scene docked = fx(() -> {
+            // Like the rail flyout: the view inside a ScrollPane, under a key filter guarded like the DM scene's.
+            javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(new VBox(chat));
+            scroll.setFitToWidth(true);
+            scroll.setFitToHeight(true);
+            Stage stage = stage(scroll, 320, 600);
+            stage.getScene().addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+                if (!chat.containsFocus(stage.getScene())) mapShortcuts.incrementAndGet();
+            });
+            chat.syncUrl(server.dmChatUrl());
+            return stage.getScene();
+        });
+        await(() -> "true".equals(call(chat, "String(Boolean(window.dmChat))")), "page loads");
+        server.dmChat("Socket ready", null);
+        await(() -> call(chat, "document.querySelector('.log').textContent").contains("Socket ready"), "connected");
+        typeAndSend(chat, docked, "Sent from the flyout");
+        assertEquals(0, mapShortcuts.get(), "keys typed in the chat never reach map shortcuts");
+
+        Scene popped = fx(() -> {
+            ((VBox) chat.getParent()).getChildren().remove(chat);
+            return stage(new VBox(chat), 380, 640).getScene();
+        });
+        typeAndSend(chat, popped, "Sent from the pop-out");
+    }
+
+    /** Real JavaFX key events through the scene's focus owner (the WebView), as typing does. */
+    private void typeAndSend(DmChatView chat, Scene scene, String message) throws Exception {
+        fx(() -> { chat.focusInput(); return null; });
+        await(() -> fx(() -> chat.containsFocus(scene)), "the WebView owns the focus");
+        call(chat, "document.querySelector('.composer input').value = '', ''");
+        // Letters including the pause key letter, Backspace, Left, then Ctrl+A so the message replaces everything.
+        keys(scene, "a", "p", "BACK_SPACE", "LEFT", "x");
+        await(() -> "xa".equals(call(chat, "document.querySelector('.composer input').value")), "letters, Backspace and arrows edit");
+        fx(() -> { press(scene, KeyCode.A, "a", false, true); return null; });
+        keys(scene, message.split(""));
+        await(() -> message.equals(call(chat, "document.querySelector('.composer input').value")), "Ctrl+A selects all");
+        fx(() -> { press(scene, KeyCode.ENTER, "\r", false, false); return null; });
+        await(() -> call(chat, "document.querySelector('.log').textContent").contains(message), "Enter sent dmChat: " + message);
+        await(() -> "".equals(call(chat, "document.querySelector('.composer input').value")), "input cleared by dmResult");
+        call(chat, "document.querySelector('.composer input').value = 'Shift and Enter', ''");
+        fx(() -> { press(scene, KeyCode.ENTER, "\r", true, false); return null; });
+        await(() -> call(chat, "document.querySelector('.log').textContent").contains("Shift and Enter"),
+                "Shift+Enter sends, as in the player chat");
+    }
+
+    private static void keys(Scene scene, String... keys) throws Exception {
+        fx(() -> {
+            for (String key : keys) {
+                switch (key) {
+                    case "BACK_SPACE" -> press(scene, KeyCode.BACK_SPACE, "\b", false, false);
+                    case "LEFT" -> press(scene, KeyCode.LEFT, "", false, false);
+                    case " " -> press(scene, KeyCode.SPACE, " ", false, false);
+                    default -> press(scene, KeyCode.getKeyCode(key.toUpperCase()), key, key.equals(key.toUpperCase())
+                            && !key.equals(key.toLowerCase()), false);
+                }
+            }
+            return null;
+        });
+    }
+
+    private static void press(Scene scene, KeyCode code, String text, boolean shift, boolean control) {
+        javafx.scene.Node target = scene.getFocusOwner();
+        KeyCode key = code == null ? KeyCode.UNDEFINED : code;
+        KeyEvent.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", text, key, shift, control, false, false));
+        if (!control && key != KeyCode.LEFT && key != KeyCode.BACK_SPACE)
+            KeyEvent.fireEvent(target, new KeyEvent(KeyEvent.KEY_TYPED, text, "", KeyCode.UNDEFINED, shift, control, false, false));
+        KeyEvent.fireEvent(target, new KeyEvent(KeyEvent.KEY_RELEASED, "", text, key, shift, control, false, false));
+    }
+
+    @Test
+    void sourcePreviewsShowBesideTheChatOutsideTheWebViewDockedAndPoppedOut() throws Exception {
+        OnlineSessionServer server = host("preview");
+        DmChatView chat = fx(() -> new DmChatView(false, value -> { }));
+        javafx.geometry.Rectangle2D screen = fx(() -> javafx.stage.Screen.getPrimary().getVisualBounds());
+        StackPane dock = fx(() -> {
+            StackPane pane = new StackPane(chat);
+            Stage stage = stage(pane, 320, 600);
+            // Docked: the rail flyout at the right edge of the screen.
+            stage.setX(screen.getMaxX() - 330);
+            stage.setY(screen.getMinY() + 20);
+            chat.syncUrl(server.dmChatUrl());
+            chat.setShown(true);
+            return pane;
+        });
+        await(() -> "true".equals(call(chat, "String(Boolean(window.dmChatHost))")), "bridge injected");
+        String request = "JSON.stringify({ source: 'Bard', name: 'Rally', text: 'Rally your **allies**.', left: 10, top: 200,"
+                + " right: 300, bottom: 230, focus: %s })";
+
+        call(chat, "window.dmChatHost.showPreview(" + request.formatted("false") + "), ''");
+        assertFalse(fx(() -> chat.sourcePreview().isShowing()), "the hover delay comes first");
+        await(() -> fx(() -> chat.sourcePreview().isShowing()), "shown after the tooltip delay");
+        assertLeftOfTheChat(chat, 200);
+        javafx.scene.control.Tooltip tooltip = fx(() -> chat.sourcePreview().tooltip());
+        assertTrue(fx(() -> tooltip.getGraphic().getStyleClass().contains("source-preview")));
+        assertEquals("Rally", fx(() -> ((javafx.scene.control.Label) ((VBox) tooltip.getGraphic()).getChildren().get(1)).getText()));
+
+        call(chat, "window.dmChatHost.hidePreview(false), ''");
+        assertTrue(fx(() -> chat.sourcePreview().isShowing()), "hides after a short delay");
+        await(() -> !fx(() -> chat.sourcePreview().isShowing()), "hidden");
+        call(chat, "window.dmChatHost.showPreview(" + request.formatted("true") + "), ''");
+        assertTrue(fx(() -> chat.sourcePreview().isShowing()), "keyboard focus shows at once");
+        call(chat, "window.dmChatHost.hidePreview(true), ''");
+        assertFalse(fx(() -> chat.sourcePreview().isShowing()), "Escape or a click hides at once");
+
+        call(chat, "window.dmChatHost.showPreview(" + request.formatted("true") + "), ''");
+        assertTrue(fx(() -> chat.sourcePreview().isShowing()));
+        fx(() -> { chat.setShown(false); return null; });
+        assertFalse(fx(() -> chat.sourcePreview().isShowing()), "closing the flyout hides it");
+
+        // Popped out near the right edge too: the preview follows the pop-out window.
+        Stage popout = fx(() -> {
+            dock.getChildren().clear();
+            Stage window = stage(new VBox(chat), 380, 640);
+            window.setX(screen.getMaxX() - 400);
+            window.setY(screen.getMinY() + 60);
+            chat.setShown(true);
+            return window;
+        });
+        call(chat, "window.dmChatHost.showPreview(" + request.formatted("true") + "), ''");
+        assertTrue(fx(() -> chat.sourcePreview().isShowing()));
+        assertLeftOfTheChat(chat, 200);
+        assertSame(popout, fx(tooltip::getOwnerWindow), "owned by the pop-out window");
+        fx(() -> { ((VBox) chat.getParent()).getChildren().clear(); return null; });
+        assertFalse(fx(() -> chat.sourcePreview().isShowing()), "re-parenting hides it");
+    }
+
+    private static void assertLeftOfTheChat(DmChatView chat, double rowTop) throws Exception {
+        javafx.geometry.Bounds web = fx(() -> chat.webView().localToScreen(chat.webView().getBoundsInLocal()));
+        javafx.scene.control.Tooltip tooltip = fx(() -> chat.sourcePreview().tooltip());
+        double right = fx(() -> tooltip.getAnchorX() + tooltip.getWidth());
+        assertTrue(right <= web.getMinX(), "preview ends at " + right + ", left of the chat at " + web.getMinX());
+        assertTrue(fx(tooltip::getWidth) > 320, "wider than the chat, as the native preview");
+        assertEquals(web.getMinY() + rowTop, fx(tooltip::getAnchorY), 1, "level with the hovered row");
+    }
+
     private static boolean placeholderVisible(DmChatView chat) {
         return chat.getChildren().stream().anyMatch(node -> node instanceof javafx.scene.control.Label && node.isVisible())
                 && !chat.webView().isVisible();

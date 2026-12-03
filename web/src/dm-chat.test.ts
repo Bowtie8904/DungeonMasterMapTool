@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeDom, settle, FakeElement } from './automation-v2/test-dom';
 import { DmChatPage, dmCommand, startDmChat, type DmChatHostBridge, type DmServerMessage, type SocketLike } from './dm-chat';
 import { ChatPanel } from './chat-panel';
-import { renderLogEntry } from './chat';
+import { renderLogEntry, setSourcePreviewHost } from './chat';
 import type { ChatMessage, RollMessage } from './protocol';
 
 class FakeSocket implements SocketLike {
@@ -63,6 +63,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ available: 1 }) })));
 });
 afterEach(() => {
+  setSourcePreviewHost(null);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -355,16 +356,35 @@ describe('DM chat page', () => {
     expect(log.scrollTop).toBe(1400);
   });
 
-  it('positions source previews inside a 320 px pane without a sidebar', () => {
-    const { socket } = page();
-    socket.receive({ type: 'dmHistory', messages: [chat(1, { rollSource: { name: 'Rally', source: 'Bard', text: 'Rally your allies.' } })] });
+  it('shows source previews through the DM app beside the chat instead of inside the 320 px page', async () => {
+    const shown: Array<Record<string, unknown>> = [];
+    const hidden: boolean[] = [];
+    const { socket } = page({ showPreview: json => shown.push(JSON.parse(json)), hidePreview: immediate => hidden.push(immediate) });
+    socket.receive({ type: 'dmHistory', messages: [chat(1, { rollSource: { name: 'Rally', source: 'Bard', text: 'Rally your **allies**.' } })] });
     const row = cardOf(1)!.querySelector('.has-source-preview')!;
+    expect(row.querySelector('.roll-source-preview')).toBeNull();
+    expect(body.querySelector('.roll-source-preview')).toBeNull();
     row.getBoundingClientRect = () => ({ top: 300, bottom: 330, left: 20, right: 300, width: 280, height: 30 });
-    void row.dispatch('mouseenter');
-    const preview = row.querySelector('.roll-source-preview')! as FakeElement & { style: Record<string, string> };
-    expect(preview.style.width).toBe('296px');
-    expect(preview.style.left).toBe('12px');
-    expect(Number.parseFloat(preview.style.top)).toBeGreaterThanOrEqual(0);
+    await row.dispatch('mouseenter');
+    expect(shown).toEqual([{ source: 'Bard', name: 'Rally', text: 'Rally your **allies**.', left: 20, top: 300, right: 300, bottom: 330, focus: false }]);
+    await row.dispatch('mouseleave');
+    expect(hidden).toEqual([false]);
+    await row.dispatch('focus');
+    expect(shown.at(-1)).toMatchObject({ name: 'Rally', focus: true });
+    for (const handler of row.listeners.get('keydown') ?? []) await handler({ key: '', keyCode: 27 } as never);
+    await row.dispatch('mousedown');
+    expect(hidden).toEqual([false, true, true]);
+  });
+
+  it('sends on Enter from the JavaFX WebView, whose key events have an empty key and only a key code', async () => {
+    const { page: p, socket } = page();
+    input(p).value = 'Hello from the WebView';
+    for (const handler of input(p).listeners.get('keydown') ?? []) await handler({ key: '', keyCode: 13 } as never);
+    expect(socket.sent.at(-1)).toMatchObject({ type: 'dmChat', text: 'Hello from the WebView' });
+    const count = socket.sent.length;
+    for (const handler of input(p).listeners.get('keydown') ?? []) await handler({ key: '', keyCode: 65 } as never);
+    for (const handler of input(p).listeners.get('keydown') ?? []) await handler({ key: 'a', keyCode: 13 } as never);
+    expect(socket.sent.length).toBe(count);
   });
 
   it('starts from the URL: strips the grant from the hash, exposes window.dmChat and reads stock with the bearer', async () => {

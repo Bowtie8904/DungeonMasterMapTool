@@ -1,5 +1,5 @@
 import { el } from './login';
-import type { LogEntry } from './chat';
+import { isKey, type LogEntry } from './chat';
 import type { ChatMessage, RollMessage } from './protocol';
 
 /**
@@ -113,7 +113,8 @@ export class ChatPanel implements ChatLogState {
       if (text) void options.submit(text);
     };
     this.sendButton.addEventListener('click', submit);
-    this.input.addEventListener('keydown', (e) => (e as KeyboardEvent).key === 'Enter' && submit());
+    // Enter sends (Shift+Enter too: the input is one line). `isKey` also matches JavaFX's WebView, which leaves `key` empty.
+    this.input.addEventListener('keydown', (e) => isKey(e as KeyboardEvent, 'Enter') && submit());
     this.element = el('div', { class: 'chat-section' },
       el('div', { class: 'chat-history' }, this.logEl, this.latestButton),
       el('div', { class: 'composer' },

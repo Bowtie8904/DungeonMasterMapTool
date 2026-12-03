@@ -1,5 +1,5 @@
 import { el } from './login';
-import { renderLogEntry, type LogEntry } from './chat';
+import { renderLogEntry, setSourcePreviewHost, type LogEntry } from './chat';
 import { ChatPanel } from './chat-panel';
 import { iconButton } from './icons';
 import { configureDmSheet } from './api';
@@ -35,6 +35,10 @@ export type DmServerMessage =
 export interface DmChatHostBridge {
   unreadChanged?(unread: boolean): void;
   secretRollChanged?(secret: boolean): void;
+  /** Shows a source preview beside the chat: a JSON `SourcePreviewRequest` (chat.ts). The page shows none of its own. */
+  showPreview?(request: string): void;
+  /** Hides it: `immediate` for Escape or a click, otherwise after the host's short delay. */
+  hidePreview?(immediate: boolean): void;
 }
 
 /** `window.dmChat`: what the host calls (docs/dm-chat/protocol.md, "Bridge for the DM app"). */
@@ -140,6 +144,11 @@ export class DmChatPage {
       },
     });
     this.changeSecretRoll(false, false);
+    // The WebView is only 320 px wide: previews are drawn by the DM app beside the chat, as the native chat did.
+    setSourcePreviewHost({
+      show: request => this.host()?.showPreview?.(JSON.stringify(request)),
+      hide: immediate => this.host()?.hidePreview?.(immediate),
+    });
     this.element = el('div', { class: 'dm-chat' }, this.state, this.chat.element);
     this.api = {
       setSecretRoll: secret => this.changeSecretRoll(secret === true, false),
