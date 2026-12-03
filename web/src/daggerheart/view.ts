@@ -898,7 +898,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     };
     /** v1's chat-card reroll of a roll trigger, posted for a v2 rule's `dualityDice repeat` before its run commits. */
     v2Options.repeatRoll = async (m, repeat) => {
-      const request = rerollRequestFor(m, repeat, undefined, c);
+      const request = rerollRequestFor(m, repeat);
       if (!request) return false;
       const sent = await opts.onRoll(request);
       if (sent && request.ref) {

@@ -4,24 +4,16 @@
 import { el } from '../login';
 import { actionPreview } from '../chat';
 import { applyDeathRecovery, claimRollReward } from '../api';
-import { useSheetAction, type SheetSave } from './persist';
+import type { SheetSave } from './persist';
 import { openDeathRecovery } from './death-view';
 import type { ChatMessage, RollMessage, RollSource } from '../protocol';
 import type { AdvantageDie, CharacterSheet } from './data';
-import { formatText } from './texts';
-import { actionBlocker, actionButtonText, actionTextVars, activeFeatures, activeWeapons, automationSources, availableRollOptions, availableRollTriggers, costText, evalValue, resourceDefinitions, rollAdvantageDie, rollDisadvantageDie, rollTriggerSection, runAction, usesLeft } from './engine';
-import { activeCardSources } from './copycat';
 import { rollSourceFor } from './roll-source';
-import type { Automation, AvailableRollTrigger, RollActionSection, RollContext } from './engine';
+import { actionButtonText, type RollActionSection, type RollContext } from './engine';
 import type { RollRequest, SheetBus } from './view';
 import type { V2ChatAction } from './v2-sheet';
 import type { RollRewardBonus } from '../automation-v2/surfaces';
 import { criticalMeleeBonus } from './brawler';
-import { chooseRollModification, damageDieChoices } from './sorcerer-view';
-import { chooseWarlockAmount } from './warlock-view';
-import { chooseActionAmount } from './amount-view';
-import { openSplendorAction } from './splendor-view';
-import { pickActor } from '../actor-picker';
 import type { Actor } from '../protocol';
 
 export interface RollButtonSheet {
@@ -80,86 +72,10 @@ export function rollContext(m: RollMessage): RollContext | null {
   return { source: m.source ?? '', hope: values[0], fear: values[1], total: m.total, outcome: m.outcome, weapon: m.weapon, difficulty: m.difficulty, resourceOnes } as RollContext;
 }
 
-const SECTION_BUTTON_CLASS: Record<RollActionSection, string> = { result: 'small primary', feature: 'small', other: 'small related' };
 const SECTION_LABEL: Record<RollActionSection, string> = { result: 'Roll result', feature: 'Feature effects', other: 'Other features' };
-
-function rewardSource(c: CharacterSheet, reward: NonNullable<Automation['hopeReward']>): RollSource | undefined {
-  const feature = [...activeFeatures(c), ...c.heritage].find(item => item.automation?.hopeReward === reward);
-  return feature ? rollSourceFor(c, `feat:${feature.name}`) : undefined;
-}
 
 function newRef(): string {
   return Math.random().toString(36).slice(2, 12);
-}
-
-function triggerVars(t: AvailableRollTrigger) {
-  return actionTextVars({ source: t.source, action: t.trigger });
-}
-
-function openTokenGain(t: AvailableRollTrigger, cost: string, submit: (amount: number) => Promise<void>, onClose: () => void): void {
-  const max = t.trigger.tokenGain!.max;
-  const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: t.trigger.label });
-  const amount = el('input', { type: 'number', min: '1', max: String(max), step: '1', value: '1', ariaLabel: 'HP marked by the target' });
-  const error = el('div', { class: 'error', role: 'alert' });
-  const cancel = el('button', { type: 'button' }, 'Cancel');
-  const go = el('button', { type: 'button', class: 'primary' }, actionButtonText(t.trigger.texts?.chatButton, t.trigger.label, triggerVars(t), cost));
-  let pending = false;
-  cancel.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('cancel', (event) => { if (pending) event.preventDefault(); });
-  dialog.addEventListener('close', () => { dialog.remove(); onClose(); }, { once: true });
-  go.addEventListener('click', async () => {
-    if (pending) return;
-    const n = amount.valueAsNumber;
-    if (!Number.isInteger(n) || n < 1 || n > max) {
-      error.textContent = `Enter a whole number from 1 to ${max}.`;
-      return;
-    }
-    pending = true;
-    go.disabled = cancel.disabled = amount.disabled = true;
-    error.textContent = '';
-    try { await submit(n); dialog.close(); }
-    catch (e) { error.textContent = (e as Error).message; }
-    finally { pending = false; go.disabled = cancel.disabled = amount.disabled = false; }
-  });
-  dialog.append(el('h4', {}, actionButtonText(t.trigger.texts?.chatButton, t.trigger.label, triggerVars(t), '')),
-    el('p', { class: 'muted' }, t.trigger.description ?? 'Enter the tokens gained.'),
-    el('label', {}, `HP marked by the target (1-${max})`, amount), error, el('div', { class: 'acts' }, cancel, go));
-  document.body.append(dialog);
-  dialog.showModal();
-  amount.focus();
-  amount.select();
-}
-
-function openHopeAmount(t: AvailableRollTrigger, c: CharacterSheet, submit: (amount: number) => Promise<void>, onClose: () => void): void {
-  const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: t.trigger.label });
-  const amount = el('input', { type: 'number', min: '1', max: String(c.hope.on), step: '1', value: '1', ariaLabel: 'Hope to spend' });
-  const error = el('div', { class: 'error', role: 'alert' });
-  const cancel = el('button', { type: 'button' }, 'Cancel');
-  const go = el('button', { type: 'button', class: 'primary' }, 'Spend Hope');
-  let pending = false;
-  cancel.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('cancel', event => { if (pending) event.preventDefault(); });
-  dialog.addEventListener('close', () => { dialog.remove(); onClose(); }, { once: true });
-  go.addEventListener('click', async () => {
-    if (pending) return;
-    const n = amount.valueAsNumber;
-    if (!Number.isInteger(n) || n < 1 || n > c.hope.on) {
-      error.textContent = `Enter a whole number from 1 to ${c.hope.on}.`;
-      return;
-    }
-    pending = true;
-    go.disabled = cancel.disabled = amount.disabled = true;
-    error.textContent = '';
-    try { await submit(n); dialog.close(); }
-    catch (e) { error.textContent = (e as Error).message; }
-    finally { pending = false; go.disabled = cancel.disabled = amount.disabled = false; }
-  });
-  dialog.append(el('h4', {}, actionButtonText(t.trigger.texts?.chatButton, t.trigger.label, triggerVars(t), '')), el('p', { class: 'muted' }, 'Spend 1 Hope for yourself and 1 additional Hope for each willing creature.'),
-    el('label', {}, 'Hope to spend', amount), error, el('div', { class: 'acts' }, cancel, go));
-  document.body.append(dialog);
-  dialog.showModal();
-  amount.focus();
-  amount.select();
 }
 
 /** Attack-linked damage changes carried by source tags (Versatile profile, Devastating d20). */
@@ -202,15 +118,8 @@ function parseV2WeaponTag(tags: readonly string[]): { source: string; rule: stri
 export interface RerollSpec { title: string; source: string; die: 'hope' | 'duality'; advantage?: boolean; disadvantage?: boolean;
   advantageDie?: AdvantageDie; disadvantageDie?: AdvantageDie }
 
-/** Request repeating the roll (optionally with advantage) or rolling only the Hope Die again. */
-export function rerollRequest(m: RollMessage, t: AvailableRollTrigger, original?: RollRequest, roller?: CharacterSheet): RollRequest | null {
-  return rerollRequestFor(m, { title: t.trigger.texts?.roll ? formatText(t.trigger.texts.roll, triggerVars(t)) : t.trigger.label,
-    source: t.source, die: t.trigger.reroll === 'hope' ? 'hope' : 'duality', advantage: t.trigger.advantage, disadvantage: t.trigger.disadvantage },
-  original, roller);
-}
-
-/** The repeat of a posted roll described by `spec`: v1 roll triggers and automation v2 `dualityDice repeat` post the same request. */
-export function rerollRequestFor(m: RollMessage, spec: RerollSpec, original?: RollRequest, roller?: CharacterSheet): RollRequest | null {
+/** The repeat of a posted roll described by `spec` (automation v2 `dualityDice repeat`). */
+export function rerollRequestFor(m: RollMessage, spec: RerollSpec, original?: RollRequest): RollRequest | null {
   const label = `${m.label ?? 'Roll'} - ${spec.title}`.slice(0, 80);
   const base = { ref: newRef(), actorId: m.actorId, weapon: m.weapon, rollSource: m.rollSource ?? original?.rollSource };
   if (spec.die === 'hope') return { ...base, label, expression: m.expression.startsWith('1d20+') ? '1d20' : '1d12',
@@ -239,13 +148,8 @@ export function rerollRequestFor(m: RollMessage, spec: RerollSpec, original?: Ro
   const advantage = spec.advantage;
   const disadvantage = !advantage && spec.disadvantage;
   const tags = (m.source ?? '').split(',').filter(tag => tag && !m.helpAlly?.sourceKeys.some(key => tag.startsWith(`option:${key}:`)));
-  const targets = tags.includes('action') || tags.includes('reaction') ? tags : ['action', ...tags];
-  const weapon = roller && advantage ? activeWeapons(roller).find(candidate => candidate.name === m.weapon) : undefined;
-  const selected = roller && advantage ? availableRollOptions(roller, targets, weapon).filter(option =>
-    (option.option.required || tags.includes(`option:${option.key}:${option.option.id}`))
-      && !actionBlocker(roller, option.key, option.automation, option.option)) : [];
-  const advantageDie = rollAdvantageDie(selected, spec.advantageDie);
-  const disadvantageDie = roller ? rollDisadvantageDie(roller, spec.disadvantageDie) : spec.disadvantageDie ?? 6;
+  const advantageDie = spec.advantageDie ?? 6;
+  const disadvantageDie = spec.disadvantageDie ?? 6;
   return {
     ...original, ...base, label, source: (tags.includes('reroll') || !tags.length ? tags : [...tags, 'reroll']).join(','),
     expression: original.expression + (advantage ? `+1d${advantageDie}` : disadvantage ? `-1d${disadvantageDie}` : ''),
@@ -275,14 +179,12 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
           if (benefit.sourceOnly && actorId !== m.actorId) continue;
           // Task G3b2: a v2 option is a claim rule of the inviting character's source, which this sheet runs for its character.
           const v2 = benefit.source !== undefined && benefit.rule !== undefined;
+          // A v1 benefit (no source rule) is no longer offered: automation v1 is retired (task M2).
           const claim = v2 ? await sheet.bus.v2Claim?.({ id: m.id, ts: m.ts, claims, ...m.rollSource && { rollSource: m.rollSource } }, benefit.id) : undefined;
-          if (v2 && !claim) continue;
-          if (!v2 && (benefit.sourceOnly || benefit.cost || benefit.steps.some(step => step.effect?.requiresSourceEffect))
-              && !host.supportsBloodAutomation?.()) continue;
-          if (!v2 && (benefit.transferStress || benefit.steps.some(step => step.effect?.rest)) && !host.supportsDomainCardAutomation?.()) continue;
+          if (!claim) continue;
           const button = el('button', { type: 'button', class: 'small' },
             actionButtonText(benefit.texts?.chatButton, benefit.label, { source: sheet.character.name, label: benefit.label, actor: sheet.character.name }, ''));
-          const blocker = claim ? claim.blocker : actionBlocker(sheet.character, '', {}, { id: benefit.id, label: benefit.label, cost: benefit.cost });
+          const blocker = claim.blocker;
           button.disabled = pending || !!blocker;
           if (blocker) button.title = blocker;
           button.addEventListener('click', async () => {
@@ -290,28 +192,13 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
             pending = true;
             buttons.forEach(b => { b.disabled = true; });
             try {
-              if (claim) {
-                await sheet.save.flush?.();
-                const outcome = await claim.run();
-                if (outcome.message) host.toast(outcome.message);
-                if (!outcome.claimed) return;
-                if (!claims.claimedBy.includes(host.playerId!)) claims.claimedBy.push(host.playerId!);
-                // Task G3x: the action the claim opens (v1's featureAction) starts on the sheet without holding up this card.
-                if (outcome.open) void outcome.open().then(message => { if (message) host.toast(message); }, (e: Error) => host.toast(e.message));
-                return;
-              }
-              let amount: number | undefined;
-              if (benefit.transferStress) {
-                amount = await chooseStressTransfer(Math.min(sheet.character.stress.on, claims.stressCapacity ?? 0));
-                if (amount === undefined) return;
-              }
               await sheet.save.flush?.();
-              await useSheetAction(sheet.save, { actorId, key: '', actionId: 'claim', benefitId: benefit.id, amount, roll: { id: m.id, ts: m.ts } });
+              const outcome = await claim.run();
+              if (outcome.message) host.toast(outcome.message);
+              if (!outcome.claimed) return;
               if (!claims.claimedBy.includes(host.playerId!)) claims.claimedBy.push(host.playerId!);
-              if (benefit.featureAction) {
-                if (!sheet.bus.featureAction?.(benefit.featureAction.name, benefit.featureAction.id))
-                  host.toast('Cannonball is prepared. Open its effect on your sheet to make the throw.');
-              }
+              // Task G3x: the action the claim opens starts on the sheet without holding up this card.
+              if (outcome.open) void outcome.open().then(message => { if (message) host.toast(message); }, (e: Error) => host.toast(e.message));
             } catch (e) { host.toast((e as Error).message); }
             finally { pending = false; await paint(); }
           });
@@ -326,31 +213,6 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
   box.addEventListener('refresh-roll-actions', () => { void paint().catch((e: Error) => host.toast(e.message)); });
   void paint().catch((e: Error) => host.toast(e.message));
   return box;
-}
-
-function chooseStressTransfer(max: number): Promise<number | undefined> {
-  return new Promise(resolve => {
-    const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: 'Transfer Stress' });
-    const amount = el('input', { type: 'number', min: '1', max: String(max), step: '1', value: '1', ariaLabel: 'Stress to transfer' });
-    const error = el('div', { class: 'error', role: 'alert' });
-    const cancel = el('button', { type: 'button' }, 'Cancel');
-    const go = el('button', { type: 'button', class: 'primary', disabled: max < 1 }, 'Transfer Stress');
-    let selected: number | undefined;
-    cancel.addEventListener('click', () => dialog.close());
-    go.addEventListener('click', () => {
-      if (!Number.isInteger(amount.valueAsNumber) || amount.valueAsNumber < 1 || amount.valueAsNumber > max) {
-        error.textContent = `Enter a whole number from 1 to ${max}.`;
-        return;
-      }
-      selected = amount.valueAsNumber;
-      dialog.close();
-    });
-    dialog.addEventListener('close', () => { dialog.remove(); resolve(selected); }, { once: true });
-    dialog.append(el('h4', {}, 'Share the Burden'), el('p', {}, `Transfer up to ${max} marked Stress. The caster gains 1 Hope per Stress received.`),
-      amount, error, el('div', { class: 'acts' }, cancel, go));
-    document.body.append(dialog);
-    dialog.showModal();
-  });
 }
 
 function chatDamageButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
@@ -379,33 +241,19 @@ function chatFollowUpButtons(m: ChatMessage, host: RollButtonHost): HTMLElement 
     box.replaceChildren();
     box.hidden = true;
     if (host.isActorActive?.(m.actorId!) === false) return;
+    // A v2 follow-up (task G2e) names its source instance and chat action rule; the button runs exactly that rule. A v1
+    // follow-up (no source rule) is no longer offered: automation v1 is retired (task M2).
+    if (action.source === undefined || action.rule === undefined) return;
     const sheet = await host.sheet(m.actorId!);
-    if (action.source !== undefined && action.rule !== undefined) {
-      // A v2 follow-up (task G2e) names its source instance and chat action rule; the button runs exactly that rule.
-      const followUp = await sheet?.bus.v2FollowUp?.(action.source, action.rule);
-      if (!followUp) return;
-      const button = el('button', { type: 'button', class: 'small primary' }, followUp.text);
-      button.disabled = !!followUp.blocker;
-      button.title = followUp.blocker ?? '';
-      button.addEventListener('click', () => {
-        void followUp.run().then(message => { if (message) host.toast(message); }, (e: Error) => host.toast(e.message));
-      });
-      box.append(actionPreview(button, followUp.rollSource));
-      box.hidden = false;
-      return;
-    }
-    const source = sheet && activeCardSources(sheet.character).find(source => source.name === action.name);
-    const definition = source?.auto?.actions?.find(candidate => candidate.id === action.id && candidate.chatOnly && candidate.actionRoll);
-    if (!sheet || !source?.auto || !definition) return;
-    const button = el('button', { type: 'button', class: 'small primary' }, actionButtonText(definition.texts?.chatButton, action.label, actionTextVars({ actor: sheet.character.name, source: source.name, action: definition }), ''));
-    const blocked = actionBlocker(sheet.character, source.key, source.auto, definition);
-    button.disabled = !!blocked;
-    button.title = blocked ?? '';
+    const followUp = await sheet?.bus.v2FollowUp?.(action.source, action.rule);
+    if (!followUp) return;
+    const button = el('button', { type: 'button', class: 'small primary' }, followUp.text);
+    button.disabled = !!followUp.blocker;
+    button.title = followUp.blocker ?? '';
     button.addEventListener('click', () => {
-      if (!sheet.bus.featureAction?.(action.name, action.id))
-        host.toast('This follow-up roll is no longer available.');
+      void followUp.run().then(message => { if (message) host.toast(message); }, (e: Error) => host.toast(e.message));
     });
-    box.append(actionPreview(button, rollSourceFor(sheet.character, source.key)));
+    box.append(actionPreview(button, followUp.rollSource));
     box.hidden = false;
   };
   box.addEventListener('refresh-roll-actions', () => { void paint().catch((e: Error) => host.toast(e.message)); });
@@ -423,34 +271,7 @@ function restButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
     for (const actorId of host.isActorActive?.(m.actorId!) === false ? [] : host.actorIds?.() ?? []) {
       const sheet = await host.sheet(actorId);
       if (!sheet) continue;
-      for (const feature of [...sheet.character.features, ...sheet.character.heritage].filter(f => f.automation?.restReroll)) {
-        const key = `feat:${feature.name}`;
-        if (usesLeft(sheet.character, key, feature.automation!) === 0) continue;
-        m.restDice!.forEach((die, index) => {
-          if (die.used) return;
-          const resource = die.resource === 'hp' ? 'HP' : die.resource === 'stress' ? 'Stress' : die.resource === 'armor' ? 'Armor' : undefined;
-          const button = el('button', { type: 'button', class: 'small' },
-            `${feature.name}: reroll ${resource ?? `die ${index + 1}`} ${die.expression}`);
-          button.disabled = claiming;
-          button.addEventListener('click', async () => {
-            if (claiming) return;
-            claiming = true;
-            buttons.forEach(b => { b.disabled = true; });
-            try {
-              await sheet.save.flush?.();
-              await useSheetAction(sheet.save, { actorId, key, actionId: 'reroll', roll: { id: m.id, ts: m.ts }, restDie: index });
-              die.used = true;
-            } catch (e) { host.toast((e as Error).message); }
-            finally {
-              claiming = false;
-              await paint();
-            }
-          });
-          buttons.push(button);
-          controls.push(actionPreview(button, rollSourceFor(sheet.character, key)));
-        });
-      }
-      // Task Z2: a v2 source's rest.reported rule (v1 restReroll) offers each die of the report the same way, while it is usable.
+      // Task Z2: a v2 source's rest.reported rule offers each die of the report for a reroll, while it is usable.
       for (const [index, die] of m.restDice!.entries()) {
         if (die.used) continue;
         for (const reroll of await sheet.bus.v2RestRerolls?.({ id: m.id, ts: m.ts }, { index, expression: die.expression, value: die.value }) ?? []) {
@@ -536,19 +357,7 @@ function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElem
       if (id === m.actorId) continue;
       const sheet = await host.sheet(id);
       if (!sheet) continue;
-      for (const t of availableRollTriggers(sheet.character, { source: 'incomingDamage', hope: 0, fear: 0, total: 0, kind: 'damage' })) {
-        if (t.trigger.audience !== 'ally' || !t.trigger.actionRoll) continue;
-        const button = el('button', { type: 'button', class: 'small' },
-          actionButtonText(t.trigger.texts?.chatButton, t.trigger.label, triggerVars(t), ''));
-        const blocked = actionBlocker(sheet.character, t.key, t.automation, t.trigger);
-        button.disabled = !!blocked;
-        button.title = blocked ?? 'Use when this ally is within Close range and you can see the attacker.';
-        button.addEventListener('click', () => {
-          if (!sheet.bus.featureAction?.(t.source, t.trigger.id)) host.toast('This reaction is no longer available.');
-        });
-        buttons.push(actionPreview(button, rollSourceFor(sheet.character, t.key)));
-      }
-      // Task Z4: the v2 actions offered on an ally's damage (trigger `offer: "allyDamage"`), after the v1 reactions. Each is used
+      // Task Z4: the v2 actions offered on an ally's damage (trigger `offer: "allyDamage"`). Each is used
       // at most once per damage report (and character), like the one claim of a roll's reaction.
       for (const reaction of await sheet.bus.v2AllyDamageReactions?.() ?? []) {
         const used = `${m.id}:${m.ts}:${id}:${reaction.key}`;
@@ -640,65 +449,6 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
 
       });
       buttons.push(reward);
-      const slayer = !critical && automationSources(c).map(a => a.hopeReward)
-        .find(r => r?.resource === 'slayer-dice' && ctx!.source.split(',').includes(r.roll));
-      if (slayer) {
-        const definition = resourceDefinitions(c).find(r => r.id === slayer.resource);
-        const full = !!definition && definition.max !== undefined && (c.resources?.[definition.id] ?? 0) >= evalValue(definition.max, c);
-        const gain = el('button', { class: 'small primary', type: 'button' }, 'Gain a Slayer Die instead of Hope');
-        gain.disabled = claiming || full || !host.supportsWarriorAutomation?.();
-        gain.title = full ? 'Slayer Dice pool is full' : !host.supportsWarriorAutomation?.() ? 'Update the host to use Warrior automation.' : 'Claim this roll reward once';
-        gain.addEventListener('click', async () => {
-          if (claiming || m.rewardClaimed) return;
-          claiming = true;
-          gain.disabled = true;
-          try {
-            await save.flush?.();
-            await claimRollReward(rolledActor.actorId, { id: m.id, ts: m.ts }, 'slayer');
-            m.rewardClaimed = true;
-          } catch (e) { host.toast((e as Error).message); }
-          finally { claiming = false; await paintFor(); }
-        });
-        buttons.push(actionPreview(gain, rewardSource(c, slayer)));
-      }
-      const alternative = !critical && (ctx!.difficulty === undefined || ctx!.total >= ctx!.difficulty) && automationSources(c).map(a => a.hopeReward)
-        .find(r => r?.removeFear && ctx!.source.split(',').includes(r.roll));
-      if (alternative) {
-        const remove = el('button', { class: 'small primary', type: 'button' }, `Remove ${alternative.removeFear} Fear instead`);
-        remove.disabled = claiming || !host.supportsSeraphAutomation?.();
-        remove.title = host.supportsSeraphAutomation?.() ? 'Only on a successful Presence roll with Hope' : 'Update the host to use Seraph automation.';
-        remove.addEventListener('click', async () => {
-          if (claiming || m.rewardClaimed) return;
-          claiming = true;
-          remove.disabled = true;
-          try {
-            await save.flush?.();
-            await claimRollReward(rolledActor.actorId, { id: m.id, ts: m.ts }, 'removeFear');
-            m.rewardClaimed = true;
-          } catch (e) { host.toast((e as Error).message); }
-          finally { claiming = false; await paintFor(); }
-        });
-        buttons.push(actionPreview(remove, rewardSource(c, alternative)));
-      }
-      const favor = !critical && (ctx!.difficulty === undefined || ctx!.total >= ctx!.difficulty) && automationSources(c).map(a => a.hopeReward)
-        .find(r => r?.favor && ctx!.source.split(',').includes(r.roll));
-      if (favor) {
-        const gain = el('button', { class: 'small primary', type: 'button' }, `Gain ${favor.favor} Favor instead of Hope`);
-        gain.disabled = claiming || !host.supportsWarlockAutomation?.();
-        gain.title = host.supportsWarlockAutomation?.() ? 'Only on a successful action roll with Hope' : 'Update the host to use Warlock automation.';
-        gain.addEventListener('click', async () => {
-          if (claiming || m.rewardClaimed) return;
-          claiming = true;
-          gain.disabled = true;
-          try {
-            await save.flush?.();
-            await claimRollReward(rolledActor.actorId, { id: m.id, ts: m.ts }, 'favor');
-            m.rewardClaimed = true;
-          } catch (e) { host.toast((e as Error).message); }
-          finally { claiming = false; await paintFor(); }
-        });
-        buttons.push(actionPreview(gain, rewardSource(c, favor)));
-      }
     }
     if (rolledActor && isAttack && m.weapon) {
       const damage = el('button', { class: 'small primary', type: 'button', title: `Roll damage for ${m.weapon}` }, 'Damage');
@@ -723,212 +473,6 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
       buttons.push(actionPreview(damage, rollSourceFor(rolledActor.sheet.character, `weapon:${m.weapon}`)));
     }
 
-    const canContinueDeathrun = (c: CharacterSheet) => !!m.deathrun && c.effects.some(effect =>
-      effect.deathrun && effect.id === m.deathrun!.effectId && !!effect.deathrunRoll
-      && effect.counter?.value === m.deathrun!.count + 1 && (effect.deathrunRemaining?.length ?? 0) > 1);
-    if (rolledActor && ctx?.kind === 'damage' && m.weapon && m.fromId === host.playerId
-        && host.supportsDomainCardAutomation?.() && canContinueDeathrun(rolledActor.sheet.character)) {
-      const next = el('button', { class: 'small primary', type: 'button' }, 'Continue Deathrun');
-      next.addEventListener('click', async () => {
-        next.disabled = true;
-        try {
-          const current = await host.sheet(rolledActor.actorId);
-          if (!current || !canContinueDeathrun(current.character))
-            throw new Error('This Deathrun result is no longer current. Continue from its latest damage result.');
-          if (!current.bus.damage?.(m.weapon!)) throw new Error(`${m.weapon} is no longer equipped.`);
-        } catch (error) { host.toast((error as Error).message); }
-        finally { next.disabled = false; }
-      });
-      buttons.push(actionPreview(next, rollSourceFor(rolledActor.sheet.character, `effect:${m.deathrun!.effectId}`)));
-    }
-
-    for (const { actorId: featureActorId, sheet } of sheets) {
-      const c = sheet.character;
-      for (const t of availableRollTriggers(c, ctx ?? { source: m.source ?? '', hope: 0, fear: 0, total: m.total, kind: 'damage' })) {
-        if (t.trigger.damageDiceBelow && !damageDieChoices(m).some(die => die.value > 0 && die.value < t.trigger.damageDiceBelow!)) continue;
-        if (!ctx && t.trigger.on !== 'any') continue;
-        if (usesLeft(c, t.key, t.automation) === 0) continue;
-        const trigger = t.trigger as typeof t.trigger & {
-          audience?: string; outcome?: 'hope' | 'fear'; target?: 'actor' | 'party';
-        };
-        const actualOutcome = ctx ? (ctx.hope === ctx.fear ? 'crit' : ctx.outcome ?? (ctx.hope > ctx.fear ? 'hope' : 'fear')) : undefined;
-        if (trigger.outcome && (actualOutcome === 'crit' || actualOutcome === trigger.outcome)) continue;
-        const audience = trigger.audience ?? 'self';
-        if (t.trigger.otherPlayerOnly && m.fromId === host.playerId) continue;
-        if (audience === 'self' && featureActorId !== actorId) continue;
-        if (audience === 'ally' && featureActorId === actorId) continue;
-        if (!t.trigger.repeatable && m.featureUses?.includes(`${featureActorId}:${t.key}:${t.trigger.id}`)) continue;
-        if (t.trigger.exclusiveRollGroup && m.featureUses?.includes(`${featureActorId}:${t.key}:group:${t.trigger.exclusiveRollGroup}`)) continue;
-        if (trigger.dualityDieBonus && trigger.endEffect
-            && m.featureUses?.includes(`${featureActorId}:effectBonus:${trigger.endEffect}`)) continue;
-        const cost = costText(t.trigger.cost, c);
-        const section = rollTriggerSection(t, m.source ?? '');
-        const b = el('button', { class: SECTION_BUTTON_CLASS[section], type: 'button' },
-          actionButtonText(t.trigger.texts?.chatButton, t.trigger.label, { ...triggerVars(t), actor: c.name }, cost));
-        const blocked = actionBlocker(c, t.key, t.automation, t.trigger);
-        const unsupported = t.trigger.splendorAction && !host.supportsSplendorAutomation?.()
-          ? 'Update the host to use Splendor automation.'
-          : t.trigger.bloodAutomation && !host.supportsBloodAutomation?.()
-          ? 'Update the host to use Blood automation.'
-          : t.trigger.halfProficiencyDamage && !host.supportsGlancingBlowDamage?.()
-          ? 'Update the host to resolve paid Glancing Blow damage.'
-          : (t.automation.conditionalRollTriggers?.includes(t.trigger)
-          || t.trigger.target === 'anyActor' || t.trigger.giveFear || t.trigger.chatDamage || t.trigger.rerollDualityDie
-          || t.trigger.steps?.some(step => step.effect?.linkedTokenResource)) && !host.supportsDomainCardAutomation?.()
-          ? 'Update the host to use this domain-card action.'
-          : (t.trigger.steps?.some(s => s.effect?.tokenResource || s.effect?.endOnMarkedHp) && !host.supportsWitchAutomation?.())
-          ? 'Update the host to use Witch roll actions.'
-          : t.trigger.rerollResourceDice && !host.supportsWarriorAutomation?.()
-          ? 'Update the host to reroll Slayer Dice.'
-          : (t.trigger.spendFavor || t.trigger.primaryWeapon || t.trigger.repeatable && !t.trigger.damageDiceBelow) && !host.supportsWarlockAutomation?.()
-          ? 'Update the host to use Warlock automation.'
-          : (t.trigger.damageDice || t.trigger.choices) && !host.supportsSorcererAutomation?.()
-          ? 'Update the host to use Sorcerer roll actions.'
-          : t.key.startsWith('effect:pool-') && !host.supportsSeraphAutomation?.()
-          ? 'Update the host to spend Prayer Dice on chat rolls.'
-          : (t.trigger.advanceEffect || t.trigger.swapDuality) && !host.supportsGuardianRolls?.()
-          ? 'Update the host to use Guardian roll actions.'
-          : t.trigger.dualityDieBonus && !host.supportsDualityDieBonus?.() ? 'Update the host to adjust Duality dice after a roll.'
-          : (t.trigger.check && !t.trigger.check.gain && t.trigger.check.success !== undefined || t.trigger.choices?.some(choice => choice.steps))
-            && !host.supportsWeaponAutomation?.() ? 'Update the host to use this weapon feature.'
-          : t.trigger.addDice && !host.supportsPartyFeatures?.() ? 'Update the host to add dice to finished rolls.' : undefined;
-        b.disabled = !!blocked || !!unsupported;
-        b.title = unsupported ?? blocked ?? t.trigger.description ?? t.source;
-        b.addEventListener('click', async () => {
-          if (b.disabled) return;
-          b.disabled = true;
-          if (t.trigger.splendorAction) {
-            try {
-              await sheet.save.flush?.();
-              await openSplendorAction(c, featureActorId, t.trigger, host.targetActors?.() ?? [], async choice => {
-                await sheet.save.flush?.();
-                await useSheetAction(sheet.save, { actorId: featureActorId, key: t.key, actionId: t.trigger.id,
-                  roll: { id: m.id, ts: m.ts }, ...choice });
-              }, ctx ?? undefined);
-            } catch (e) { host.toast((e as Error).message); }
-            finally { b.disabled = false; }
-            return;
-          }
-          if (t.trigger.selectAmount || t.trigger.resourceRoll) {
-            try {
-              const amount = await chooseActionAmount(c, t.trigger);
-              if (amount === undefined) return;
-              await sheet.save.flush?.();
-              await useSheetAction(sheet.save, { actorId: featureActorId, key: t.key, actionId: t.trigger.id, roll: { id: m.id, ts: m.ts }, amount });
-            } catch (e) { host.toast((e as Error).message); }
-            finally { b.disabled = false; }
-            return;
-          }
-          if (t.trigger.halfProficiencyDamage) {
-            const opened = m.weapon && sheet.bus.damage?.(m.weapon, false, ctx?.fear, 0, 0, {
-              pending: { key: t.key, automation: t.automation, action: t.trigger, blocker: () =>
-                !t.trigger.repeatable && m.featureUses?.includes(`${featureActorId}:${t.key}:${t.trigger.id}`)
-                  ? 'This feature was already used on this roll.'
-                  : availableRollTriggers(c, ctx!).some(current => current.key === t.key && current.trigger.id === t.trigger.id)
-                    ? null : 'The feature is no longer available for this roll.' },
-              submit: async damage => {
-                await sheet.save.flush?.();
-                await useSheetAction(sheet.save, { actorId: featureActorId, key: t.key, actionId: t.trigger.id,
-                  roll: { id: m.id, ts: m.ts }, damage });
-                m.featureUses ??= [];
-                m.featureUses.push(`${featureActorId}:${t.key}:${t.trigger.id}`);
-                return true;
-              },
-            });
-            if (!opened) host.toast(`${m.weapon} is no longer equipped.`);
-            b.disabled = false;
-            return;
-          }
-          if (t.trigger.spendHopeAmount) {
-            openHopeAmount(t, c, async amount => {
-              await sheet.save.flush?.();
-              await useSheetAction(sheet.save, { actorId: featureActorId, key: t.key, actionId: t.trigger.id, roll: { id: m.id, ts: m.ts }, amount });
-            }, () => { b.disabled = false; });
-            return;
-          }
-          if (t.trigger.spendFavor) {
-            chooseWarlockAmount(c, t.trigger, async amount => {
-              await sheet.save.flush?.();
-              await useSheetAction(sheet.save, { actorId: featureActorId, key: t.key, actionId: t.trigger.id, roll: { id: m.id, ts: m.ts }, amount });
-            }, () => { b.disabled = false; });
-            return;
-          }
-          if (t.trigger.damageDice || t.trigger.choices) {
-            chooseRollModification(m, t.trigger, async choice => {
-              await sheet.save.flush?.();
-              await useSheetAction(sheet.save, { actorId: featureActorId, key: t.key, actionId: t.trigger.id, roll: { id: m.id, ts: m.ts },
-                ...choice });
-            }, () => { b.disabled = false; });
-            return;
-          }
-          if (t.trigger.damage && !t.trigger.damage.fixed && !t.trigger.hostOwned) {
-            const opened = sheet.bus.spellDamage?.(t.trigger.label, t.trigger.damage, critical, () => {
-              const report = runAction(c, t.key, t.automation, t.trigger, t.source);
-              if (!report) throw new Error('The feature payment changed before the damage roll completed.');
-              m.featureUses ??= [];
-              m.featureUses.push(`${featureActorId}:${t.key}:${t.trigger.id}`);
-              if (t.trigger.exclusiveRollGroup) m.featureUses.push(`${featureActorId}:${t.key}:group:${t.trigger.exclusiveRollGroup}`);
-              sheet.save();
-            }, m.rollSource, { key: t.key, automation: t.automation, action: t.trigger, blocker: () => {
-              if (!t.trigger.repeatable && m.featureUses?.includes(`${featureActorId}:${t.key}:${t.trigger.id}`))
-                return 'This feature was already used on this roll.';
-              return availableRollTriggers(c, ctx ?? { source: m.source ?? '', hope: 0, fear: 0, total: m.total, kind: 'damage' })
-                .some(current => current.key === t.key && current.trigger.id === t.trigger.id)
-                ? null : 'The feature is no longer available for this roll.';
-            } });
-            if (!opened) host.toast('Open this character sheet to roll feature damage.');
-            b.disabled = false;
-            return;
-          }
-          if (t.trigger.tokenGain) {
-            openTokenGain(t, cost, async (amount) => {
-              await sheet.save.flush?.();
-              await useSheetAction(sheet.save, { actorId: featureActorId, key: t.key, actionId: t.trigger.id, roll: { id: m.id, ts: m.ts }, amount });
-            }, () => { b.disabled = false; });
-            return;
-          }
-          try {
-            if (t.trigger.reroll === 'duality' && !t.trigger.hostRollAction
-                && (t.trigger.advantage || t.trigger.disadvantage) && !rolledActor)
-              throw new Error("The rolling character's sheet is unavailable. Ask its player to make the reroll.");
-            let targetActorId: string | undefined;
-            if (t.trigger.target === 'actor' || t.trigger.target === 'anyActor') {
-              const targets = (host.targetActors?.() ?? []).filter(actor => !actor.disabled
-                && (!t.trigger.excludeSourceActor || actor.id !== featureActorId));
-              const target = await pickActor(targets, 'Choose a character', 'Apply spell', true);
-              if (!target) { b.disabled = false; return; }
-              targetActorId = target.id;
-            }
-            await sheet.save.flush?.();
-            await useSheetAction(sheet.save, {
-              actorId: featureActorId,
-              key: t.key,
-              actionId: t.trigger.id,
-              targetActorId,
-              roll: { id: m.id, ts: m.ts },
-            });
-            if (t.trigger.reroll && !t.trigger.hostRollAction) {
-              const request = rerollRequest(m, t, undefined, rolledActor?.sheet.character);
-              if (!request) throw new Error('The original roll is no longer available to repeat.');
-              if (!host.send(request)) throw new Error('Not connected. The reroll was not sent.');
-              if (rolledActor && request.ref) {
-                const original = m.ref ? rolledActor.sheet.bus.sent.get(m.ref) : undefined;
-                const rollSource = request.rollSource ?? original?.input.rollSource;
-                rolledActor.sheet.bus.recordSent(request.ref, { request, input: {
-                  tags: request.source?.split(',').filter(Boolean) ?? [],
-                  ...original?.input.weapon && { weapon: original.input.weapon },
-                  ...rollSource && { rollSource },
-                } });
-              }
-            }
-          } catch (error) {
-            host.toast((error as Error).message);
-            b.disabled = false;
-          }
-        });
-        sections[section].push(actionPreview(b, rollSourceFor(c, t.key)));
-      }
-    }
     for (const action of v2) sections[action.section].push(action.element);
     const groups = (Object.keys(sections) as RollActionSection[]).filter(section => sections[section].length)
       .map(section => el('div', { class: `roll-action-group ${section}`, role: 'group', ariaLabel: SECTION_LABEL[section] }, ...sections[section]));
