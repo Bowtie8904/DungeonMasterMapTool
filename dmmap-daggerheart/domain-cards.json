@@ -21078,6 +21078,9 @@
         "reset": {
          "per": "longRest",
          "to": 0
+        },
+        "display": {
+         "expr": "(7 - resources[\"protection\"]) * min(resources[\"protection\"], 1)"
         }
        }
       ]
@@ -21189,7 +21192,10 @@
               "pool": "protection",
               "access": "write",
               "actor": "source",
-              "label": "Protection"
+              "label": "Protection",
+              "display": {
+               "expr": "(7 - resources[\"protection\"]) * min(resources[\"protection\"], 1)"
+              }
              }
             ]
            },

@@ -382,6 +382,8 @@ export type Step =
       cardOnly?: boolean;
       /** Shares this resource as the character pool with this ID; other sources reach it only through `bindPool`. */
       pool?: string;
+      /** Presentation only: the number the sheet shows for the resource instead of its stored value (a read-only field); costs, rules and stored state keep the raw value. */
+      display?: NumberValue;
       /** The resource holds 0 while this is false (task G3a, v1 `whileEffect`); the lifecycle stores the 0 when it settles. */
       while?: BooleanValue }
   /**
@@ -392,7 +394,9 @@ export type Step =
    * fall. Without an applier (any other source, an effect applied locally) it binds the holder's own pool. `label` names the
    * pool in costs (the holder has no definition of it).
    */
-  | { type: 'bindPool'; id: string; pool: string; access: 'read' | 'write'; actor?: 'source'; label?: string }
+  | { type: 'bindPool'; id: string; pool: string; access: 'read' | 'write'; actor?: 'source'; label?: string;
+      /** Presentation only: the number the holder's sheet shows for the bound pool (a read-only field, labelled by `label`); without it the binding shows no field. */
+      display?: NumberValue }
   | { type: 'counter'; id: string; max: NumberValue; per: Reset }
   /**
    * Task G3h: while this source is active, the counter `counter` of the source whose usage key is `source` (`feat:<name>`,

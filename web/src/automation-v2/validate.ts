@@ -1080,6 +1080,7 @@ class Validator {
         case 'state':
           if (!topLevel || !context.trigger)
             reject(at, 'declaration', 'Declare resources, counters and state directly in an unconditional passive rule, not a workflow or template');
+          if (step.type === 'bindPool' && step.display !== undefined) this.value(step.display, `${at}/display`, context, 'number');
           if (step.type === 'resource') {
             const initial = { ...context, scope: { ...context.scope, resources: { object: {} } } };
             this.value(step.initial, `${at}/initial`, initial, 'number');
@@ -1088,6 +1089,7 @@ class Validator {
               reject(`${at}/initial`, 'bounds', 'Initial value exceeds the resource maximum');
             if (step.reset?.to !== undefined) this.value(step.reset.to, `${at}/reset/to`, context, 'number');
             if (step.loss !== undefined) this.value(step.loss, `${at}/loss`, context, 'number');
+            if (step.display !== undefined) this.value(step.display, `${at}/display`, context, 'number');
             if (step.groupMax !== undefined) {
               if (step.group === undefined) reject(`${at}/groupMax`, 'resource', 'groupMax requires group');
               this.value(step.groupMax, `${at}/groupMax`, context, 'number');

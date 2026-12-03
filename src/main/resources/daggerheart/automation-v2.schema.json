@@ -464,14 +464,15 @@
         },
         "loss": { "$ref": "#/$defs/nonnegative" }, "group": { "$ref": "#/$defs/label" },
         "groupMax": { "$ref": "#/$defs/nonnegative" }, "cardOnly": { "type": "boolean" }, "pool": { "$ref": "#/$defs/id" },
-        "while": { "$ref": "#/$defs/boolean" }
+        "while": { "$ref": "#/$defs/boolean" }, "display": { "$ref": "#/$defs/nonnegative" }
       }
     },
     "bindPoolStep": {
       "type": "object", "required": ["type", "id", "pool", "access"], "additionalProperties": false,
       "properties": {
         "type": { "const": "bindPool" }, "id": { "$ref": "#/$defs/id" }, "pool": { "$ref": "#/$defs/id" },
-        "access": { "enum": ["read", "write"] }, "actor": { "const": "source" }, "label": { "$ref": "#/$defs/label" }
+        "access": { "enum": ["read", "write"] }, "actor": { "const": "source" }, "label": { "$ref": "#/$defs/label" },
+        "display": { "$ref": "#/$defs/nonnegative" }
       }
     },
     "trait": { "enum": ["Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge"] },
