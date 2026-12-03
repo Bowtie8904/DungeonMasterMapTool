@@ -5901,9 +5901,7 @@
       "id": "action-use",
       "label": "Startling",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6186,9 +6184,7 @@
       "id": "action-use",
       "label": "Startling",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6339,9 +6335,7 @@
       "id": "action-parry",
       "label": "Parry",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6605,9 +6599,7 @@
       "id": "action-use",
       "label": "Startling",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6692,9 +6684,7 @@
       "id": "action-use",
       "label": "Deflecting",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7057,9 +7047,7 @@
       "id": "action-use",
       "label": "Startling",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7353,9 +7341,7 @@
       "id": "action-use",
       "label": "Swatter",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7466,9 +7452,7 @@
       "id": "action-use",
       "label": "Watchful: cast Floating Eye",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7820,9 +7804,7 @@
       "id": "action-use",
       "label": "Webslinger: Restrain a target",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8584,9 +8566,7 @@
       "id": "action-parry",
       "label": "Parry",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -11436,9 +11416,7 @@
       "id": "action-conjure",
       "label": "Conjure",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -12152,9 +12130,7 @@
       "id": "action-use",
       "label": "Deflecting",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -13293,9 +13269,7 @@
       "id": "action-use",
       "label": "Make Them Dance",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {

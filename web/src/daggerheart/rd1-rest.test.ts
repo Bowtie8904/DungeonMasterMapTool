@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convertV1Automation } from '../automation-v2/convert-v1';
+import { compactAutomation, convertV1Automation } from '../automation-v2/convert-v1';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { addEffect, type RestKind } from './engine';
 import { availableMoves, resolveRest, restPassives, restSlots } from './rest';
@@ -191,7 +191,7 @@ describe('the live Warlock Favor reward (RD1 released the class entry)', () => {
   it('is the conversion of its v1 original, whose roll card offers and refusals i8-parity.test.ts compares with v1', () => {
     const v1 = lookup(v1Files, warlock);
     const live = lookup(liveFiles, warlock);
-    expect(live.automation).toEqual(convertV1Automation(v1.automation, 'classes', '/automation', new Map(), 'Favor'));
+    expect(live.automation).toEqual(compactAutomation(convertV1Automation(v1.automation, 'classes', '/automation', new Map(), 'Favor')));
   });
 });
 

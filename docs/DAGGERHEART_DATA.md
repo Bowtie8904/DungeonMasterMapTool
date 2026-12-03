@@ -280,7 +280,13 @@ for the state `element` (the saved character's `element`) from a foundation feat
 An effect that grants the whole party another effect while it lasts (Circle of Power, Moonbeam) carries
 `"linked": { "to": "party", "effect": { ...an effect... } }`: the host gives every saved player character of the campaign
 that is not disabled, the holder included, one copy, ends every copy with the granting effect and does not give a copy
-again to a character who removed theirs. An effect that ends when the character who applied it takes Severe damage
+again to a character who removed theirs. With `"to": "itemHolder"` and `"item": { "name": "Rune Ward", "note": "...",
+"image": "/item-icons/lorc/rune-stone.svg" }` (Enchanted Talisman, Lifeblood Talisman, Rune Ward) the host instead creates
+that item once on the holder; it moves only by an inventory transfer, whoever holds it has the copy, and it goes with the
+granting effect. A granted (or applied) effect spends the pool of the character who applied it through
+`{ "type": "bindPool", "id": "sprites", "pool": "sprites", "access": "write", "actor": "source", "label": "Forest Sprites tokens" }`
+in a passive rule: the holder sees a copy of that pool the host keeps current, and the host takes every spend of it off
+the applying character's pool. An effect that ends when the character who applied it takes Severe damage
 (Patron's Mantle) has the end
 `{ "event": "damage.after", "actor": "source", "when": { "expr": "event.damage.severity >= 3" } }`; an end on the applying
 actor reads only `event.damage.severity`.

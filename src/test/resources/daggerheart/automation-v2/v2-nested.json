@@ -21,7 +21,7 @@
         }, {
           "id": "action-rest",
           "label": "Pause",
-          "trigger": { "type": "action", "timing": "downtime", "visibility": "sheet" },
+          "trigger": { "type": "action", "timing": "downtime" },
           "steps": [
             { "type": "use", "counter": "source" },
             { "type": "change", "operation": "clear", "resource": { "track": "stress" }, "amount": 1 }

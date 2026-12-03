@@ -642,8 +642,9 @@ public final class OnlineSessionServer {
             JsonNode values = sheet.path(row[0]);
             for (JsonNode entry : values.isArray() ? values : values.isObject() ? List.of(values) : List.<JsonNode>of()) {
                 // Rows CatalogSheets links to a catalog entry follow its rules (an override is kept whole on a version switch).
+                // Task Z1: a linked grant's item (and v1's talisman) is named after the card that created it, never a copy of it.
                 if (!(entry instanceof ObjectNode object) || object.path("custom").asBoolean() || object.has("generated")
-                        || object.has("catalog")) continue;
+                        || object.has("catalog") || object.has(LinkedGrants.ITEM) || object.has("witchTalisman")) continue;
                 String name = object.path("name").asText("");
                 JsonNode catalog = catalogCopy.apply(row[1] + ":" + name, name);
                 if (catalog == null || !catalog.isObject()) continue;
@@ -1987,6 +1988,7 @@ public final class OnlineSessionServer {
             validateDeathSave(saved, previous);
             WitchEffects.validateSave(saved, previous);
             InvisibilityEffects.validateSave(saved, previous);
+            LinkedGrants.validateSave(saved, previous);
             if (!saved.has("scars") && previous.has("scars"))
                 saved.set("scars", previous.get("scars"));
             JsonNode scars = saved.path("scars");
@@ -6695,6 +6697,10 @@ public final class OnlineSessionServer {
         Map<String, ObjectNode> previousParty = new java.util.LinkedHashMap<>();
         for (String id : party.keySet()) previousParty.put(id, normalizationOriginal(originals, id));
         WitchEffects.synchronize(party, previousParty);
+        // Task Z1: a holder's spends of another character's pool (its mirror fell) reach that pool, and every mirror is refreshed
+        // before the lifecycle reads them (an effect that lasts while its applier's tokens remain).
+        LinkedGrants.settleSourcePools(party, previousParty, sourcePoolLocator());
+        LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
         // Task G3a: the v2 effect lifecycle's hp.marked event and while conditions of each party sheet (problems are logged).
         List<String> effectReports = new ArrayList<>();
         for (var entry : party.entrySet())
@@ -6705,6 +6711,8 @@ public final class OnlineSessionServer {
         effectReportLines.addAll(effectReports);
         // Task K2: v2 linked grants (Effect.linked), after the lifecycle settled which grants are still held.
         LinkedGrants.synchronize(party, previousParty);
+        // Task Z1: mirrors of the copies and items the grants just gave, and of pools the lifecycle changed.
+        LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
         // Task K9: v2 effects that last while their applier holds a cast's effect (Effect.requiresSourceEffect), as v1's pass below.
         Set<String> disabledAppliers = new java.util.HashSet<>();
         for (Campaign.Actor actor : campaign.getActors()) if (actor.isDisabled()) disabledAppliers.add(actor.getId());
@@ -6754,6 +6762,17 @@ public final class OnlineSessionServer {
         return reports;
     }
 
+    /**
+     * Task Z1: where an applying character's pool is kept for the source that applied an effect, read from that character's sheet as
+     * it is now (each sheet folded once per call).
+     */
+    private LinkedGrants.SourcePools sourcePoolLocator() {
+        Map<ObjectNode, dmmt.online.automation.PassiveStatFold> folds = new java.util.IdentityHashMap<>();
+        Set<String> disabled = CharacterSheetRules.disabledActors(campaign);
+        return (sheet, sourceKey, pool) -> folds.computeIfAbsent(sheet,
+                key -> CharacterSheetRules.lifecycleFold(key, campaign.getFear(), disabled)).sourcePool(sourceKey, pool);
+    }
+
     private void restoreDisabledSourceEffects(ObjectNode sheet, ObjectNode before) {
         if (before == null) return;
         for (JsonNode old : before.path("effects")) {
@@ -6774,7 +6793,23 @@ public final class OnlineSessionServer {
             for (JsonNode item : inventory) if (item.path("witchTalisman").equals(old.path("witchTalisman"))) present = true;
             if (!present) inventory.add(old.deepCopy());
         }
+        // Task Z1: a disabled character's linked item stays where it is.
+        for (JsonNode old : before.path("inventory")) {
+            Campaign.Actor source = campaign.actor(old.path(LinkedGrants.ITEM).path("sourceActorId").asText());
+            if (source == null || !source.isDisabled()) continue;
+            ArrayNode inventory = sheet.withArray("inventory");
+            boolean present = false;
+            for (JsonNode item : inventory) if (item.path(LinkedGrants.ITEM).equals(old.path(LinkedGrants.ITEM))) present = true;
+            if (!present) inventory.add(old.deepCopy());
+        }
         before.path("resources").fields().forEachRemaining(entry -> {
+            // Task Z1: so does the mirror of a disabled character's pool.
+            if (dmmt.online.automation.PassiveStatFold.isSourcePoolKey(entry.getKey())) {
+                String[] parts = entry.getKey().split(":", 3);
+                Campaign.Actor source = parts.length > 2 ? campaign.actor(parts[1]) : null;
+                if (source != null && source.isDisabled()) sheet.withObject("/resources").set(entry.getKey(), entry.getValue().deepCopy());
+                return;
+            }
             if (!entry.getKey().startsWith("talisman-tokens:")) return;
             String[] parts = entry.getKey().split(":", 3);
             Campaign.Actor source = parts.length > 1 ? campaign.actor(parts[1]) : null;

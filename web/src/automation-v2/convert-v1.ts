@@ -1,6 +1,6 @@
 import { CatalogValidationError, isObject, pointer, reject } from './diagnostics';
 import { CATEGORIES, DEATH_MOVE_KINDS, DEATH_MOVES, HELP_DICE, TOKEN_CONDITION_ICONS, TRAITS, type Automation, type HelpDie, type Catalog, type Category, type Dice, type Effect,
-  type EffectFeature, type EffectWeapon, type FormFeature, type FormStep,
+  type EffectFeature, type EffectWeapon, type FormFeature, type FormStep, type LinkedItem,
   ROLL_TRAITS, type Expression, type NumberValue, type ResourceRef, type RollTarget, type Rule, type Stat, type Step,
   type Texts, type Trigger, type ValidationOptions } from './schema';
 import { linkFormFeatures, V1_FORM_GROUP, V1_FORM_LABEL } from './transform';
@@ -252,6 +252,8 @@ class SourceConverter {
   private sweep = false;
   /** Task K9: the steps being converted are a chat benefit's, whose effects may require the caster's effect (requiresSourceEffect). */
   private claimEffects = false;
+  /** Task Z1: the applying character's pools the effect being converted (a linked grant's effect) spends, by ID with their label. */
+  private linkedSourcePools?: Readonly<Record<string, string>>;
   /** Task K9: the source's v1 `lunarPhases` (each phase's faces and v1 effect definition), read by its lunar actions. */
   private lunarPhases?: { faces: number[]; effect: LegacyObject; path: string }[];
   /** Task Z3: the source's v1 dice pool (`Automation.dicePool`), which its `rollDicePool` actions roll. */
@@ -289,7 +291,12 @@ class SourceConverter {
     /** Task L3: a stored-value effect; its `@stored` reads the binding `stored`. */
     stored?: boolean;
     /** The effect being converted: its name and, when it declares a counter, the counter's maximum (task F3, `advanceEffect`). */
-    name?: string; counterMax?: NumberValue },
+    name?: string; counterMax?: NumberValue;
+    /**
+     * Task Z1: pools of the character that applied the effect, by ID with their label: the effect binds each with write access as
+     * `bindPool {actor: "source"}` (v1's `talisman-tokens` mirrors and `linkedTokenResource`).
+     */
+    sourcePools?: Readonly<Record<string, string>> },
   /** The name of the catalog entry whose own automation this is, when known (its `card:<name>` roll tag, task G2c). */
   private readonly entryName?: string,
   /** The name of the source (a feature, card, item, ...) being converted, when known (task K4: a party downtime grant is named by it). */
@@ -745,8 +752,12 @@ class SourceConverter {
     if (Array.isArray(input.actions) && input.actions.some(action => isObject(action)
         && isObject(action.actionRoll) && action.actionRoll.trait === 'spellcast'))
       result.presentation = { ...result.presentation, hideProseControls: true };
+    // Task Z1: the applying character's pools an effect spends are bound with `actor: "source"`.
+    const sourcePools = this.effectContext?.sourcePools ?? {};
     if (this.bindings.size) result.rules.unshift({ id: 'pool-bindings', trigger: { type: 'passive' },
-      steps: [...this.bindings].map(([id, access]) => ({ type: 'bindPool', id, pool: id, access })) });
+      steps: [...this.bindings].map(([id, access]): Step => Object.hasOwn(sourcePools, id)
+        ? { type: 'bindPool', id, pool: id, access: 'write', actor: 'source', label: sourcePools[id] }
+        : { type: 'bindPool', id, pool: id, access }) });
     if (this.counters.length) result.rules.unshift({ id: 'limits', trigger: { type: 'passive' }, steps: this.counters });
     return result;
   }
@@ -1348,6 +1359,9 @@ class SourceConverter {
     const literal = (value: string) => value.replace(/[{}]/g, brace => brace + brace);
     const declaredPool = (value: unknown, at: string, what: string): { id: string; label: string } => {
       const pool = identifier(value, at);
+      // Task Z1: a linked effect destroys the caster's pool it binds (v1's talisman-tokens mirror), which the host applies there.
+      const sourcePools = this.effectContext?.sourcePools;
+      if (what === 'destroys' && sourcePools && Object.hasOwn(sourcePools, pool)) return { id: pool, label: sourcePools[pool] };
       const declared = (Array.isArray(automation.resources) ? automation.resources : []).find(item => isObject(item) && item.id === pool);
       if (!isObject(declared) || declared.group !== undefined)
         reject(at, 'v1-unsupported', `v1 ${what} a pool of this automation's own resources without a group; the damage resolution cannot change a pool another source declares`);
@@ -2011,7 +2025,7 @@ class SourceConverter {
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
       'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', 'beastform', 'weapon', 'features', 'mitigation', 'exclusiveSource',
-      'requiresSourceEffect', 'lifeWard', 'lockedHp', ...LIFECYCLE_FIELDS]);
+      'requiresSourceEffect', 'lifeWard', 'lockedHp', 'linkedTokenResource', ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
     // Task RD4: a Life Ward (v1 `lifeWard`), which v1's host gives only from its Life Ward source's targeted action.
     const ward = input.lifeWard !== undefined && flag(input.lifeWard, `${path}/lifeWard`);
@@ -2032,8 +2046,9 @@ class SourceConverter {
         reject(`${path}/requiresSourceEffect`, 'v1-ambiguous', "v1 ties an effect to its caster's effect only on a chat benefit; elsewhere it removes it on the next save, so remove requiresSourceEffect");
       effect.requiresSourceEffect = text(input.requiresSourceEffect, `${path}/requiresSourceEffect`);
     }
+    let grant: ReturnType<typeof linkedGrant> | undefined;
     if (input.witchGrant !== undefined) {
-      const grant = linkedGrant(input, path);
+      grant = linkedGrant(input, path);
       // v1's host keeps the grant effect for the duration of its kind, whatever the definition says (WitchEffects.synchronize).
       effect.duration = grant.duration;
       effect.linked = grant.link;
@@ -2059,7 +2074,16 @@ class SourceConverter {
     const multiTarget = input.deathrun !== undefined && flag(input.deathrun, `${path}/deathrun`)
       ? this.deathrunRun(input, automation, path, name) : undefined;
     const prepared = this.preparedModifiers(input, automation, path, name);
-    const lifecycle = this.lifecycle(input, path, name);
+    // Task Z1: v1 ends a token-bound grant when its kind's pool is empty, also when the definition names no tokenResource.
+    const lifecycle = this.lifecycle(grant?.tokens !== undefined && input.tokenResource === undefined
+      ? { ...input, tokenResource: grant.tokens } : input, path, name);
+    if (grant?.while) lifecycle.while.push(grant.while);
+    const sourcePools: Record<string, string> = { ...this.linkedSourcePools };
+    if (input.linkedTokenResource !== undefined) {
+      const linked = this.linkedTokens(input, automation, path);
+      sourcePools[linked.id] = linked.label;
+      lifecycle.while.push(`resources[${JSON.stringify(linked.id)}] > 0`);
+    }
     if (lifecycle.ends.length) effect.ends = lifecycle.ends;
     if (input.onlineCondition !== undefined) effect.onlineCondition = this.tokenCondition(input.onlineCondition, `${path}/onlineCondition`);
     const counter = input.counter === undefined ? undefined : this.effectCounter(input.counter, `${path}/counter`);
@@ -2079,7 +2103,10 @@ class SourceConverter {
     let converted: Automation | undefined;
     const effectConverter = () => {
       const converter = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined, name, counterMax: counter?.max,
-        ...this.cardLevelEffect && { cardLevel: true }, ...this.storedValueEffect && { stored: true } });
+        ...this.cardLevelEffect && { cardLevel: true }, ...this.storedValueEffect && { stored: true },
+        ...Object.keys(sourcePools).length && { sourcePools } });
+      // Task Z1: the applying character's pools the effect spends (its write bindings with actor "source").
+      for (const id of Object.keys(sourcePools)) converter.bind(id, path, true);
       // The token pool the effect lasts on is read through the effect's own scope: declared by it or bound (task G3a).
       if (lifecycle.tokenResource && !declaresResource(input, lifecycle.tokenResource.id))
         converter.bind(lifecycle.tokenResource.id, lifecycle.tokenResource.path, false);
@@ -2095,7 +2122,7 @@ class SourceConverter {
       converted = effectConverter().convert(automation, path);
       converted.rules.push({ id: 'effect-disadvantage-die', trigger: { type: 'roll', phase: 'before', on: 'any',
         activation: 'automatic' }, steps: [{ type: 'dualityDice', operation: 'disadvantageDie', size }] });
-    } else if (Object.keys(automation).length || counter || prepared.length || lifecycle.tokenResource || surge) {
+    } else if (Object.keys(automation).length || counter || prepared.length || lifecycle.tokenResource || surge || Object.keys(sourcePools).length) {
       converted = effectConverter().convert(automation, path);
     }
     if (converted && prepared.length) converted.rules.push(...prepared);
@@ -2503,6 +2530,49 @@ class SourceConverter {
   private stacking(input: LegacyObject, path: string): Effect['stacking'] {
     const unique = input.unique !== undefined && flag(input.unique, `${path}/unique`);
     return !this.hostRun || unique ? 'replaceKey' : 'replaceSource';
+  }
+
+  /**
+   * Task Z1: v1 `linkedTokenResource` (InvisibilityEffects): the effect lasts while the caster's token pool (a pool of this source)
+   * holds tokens, and its `spend-token` action roll option (v1's host reads that option by ID, `spendSelected`) spends one of the
+   * caster's tokens with the holder's roll. The effect binds the caster's pool (`bindPool {actor: "source"}`), the option gets that
+   * cost and the effect a `while` on it (in `effect`). v1's host keeps the pool only for an effect its feature action gives a chosen
+   * character (the cast trigger's target, `prepareCast`).
+   */
+  private linkedTokens(input: LegacyObject, automation: LegacyObject, path: string): { id: string; label: string } {
+    const at = `${path}/linkedTokenResource`;
+    if (!this.sweep)
+      reject(at, 'v1-ambiguous', "v1's host keeps a linked token pool only for the effect its targeted feature action gives a character; remove linkedTokenResource");
+    const id = identifier(input.linkedTokenResource, at);
+    const label = this.resourceLabels.get(id);
+    if (label === undefined) reject(at, 'v1-reference', `v1 spends the caster's own pool "${id}"; declare it in this automation's resources`);
+    const options = Array.isArray(input.rollOptions) ? input.rollOptions : [];
+    const spending = options.filter(option => isObject(option) && option.id === 'spend-token');
+    if (spending.length !== 1)
+      reject(`${path}/rollOptions`, 'v1-ambiguous', "v1 spends a linked token only through the effect's one roll option spend-token");
+    const option = spending[0] as LegacyObject;
+    if (option.roll !== 'action' || option.cost !== undefined || option.uses !== undefined)
+      reject(`${path}/rollOptions/${options.indexOf(option)}`, 'v1-ambiguous',
+        "v1 spends one linked token on a Duality action roll with the option spend-token, which has no cost or uses of its own; set roll \"action\" and remove cost and uses");
+    automation.rollOptions = options.map(item => item === option ? { ...option, cost: { [id]: 1 } } : item);
+    return { id, label };
+  }
+
+  /**
+   * Task Z1: the steps v1's host runs before it applies a `linkedTokenResource` effect to the chosen character
+   * (`InvisibilityEffects.prepareCast`): the caster's token pool is set to its Spellcast total (never below 0), reported.
+   */
+  private linkedTokenPreparation(input: LegacyObject, path: string): Step[] {
+    const linked = (Array.isArray(input.steps) ? input.steps : []).flatMap(step => isObject(step) && isObject(step.effect)
+      && step.effect.linkedTokenResource !== undefined ? [step.effect.linkedTokenResource] : []);
+    if (!linked.length) return [];
+    if (linked.length > 1 || input.id !== 'cast')
+      reject(`${path}/steps`, 'v1-ambiguous', "v1's host prepares the linked token pool of one effect of its cast trigger (id \"cast\") only");
+    const id = identifier(linked[0], `${path}/steps`);
+    const label = this.resourceLabels.get(id) ?? id;
+    const tokens = formula('max(0, actor.stats.spellcast)');
+    return [{ type: 'report', text: `Prepared {tokens} ${label.replace(/[{}]/g, brace => brace + brace)} on the caster's card.`, values: { tokens } },
+      { type: 'change', resource: { resource: id }, operation: 'set', amount: tokens }];
   }
 
   /**
@@ -3155,10 +3225,49 @@ class SourceConverter {
     return rule;
   }
 
+  /**
+   * Task Z1: v1 `witchAction: "talisman" | "lifeblood"` (v1's host feature action, `OnlineSessionServer.handleFeature`): the action's
+   * cost and uses, then (talisman) an amount of Hope from 1 to the Hope held (v1's dialog; "Not enough Hope" below 1), spent and
+   * set as the source's token pool `enchanted-talisman`, and the grant effect whose linked effect goes to the holder of the
+   * talisman item the host creates (`witchGrant`, see `LINKED_GRANTS`); a new talisman replaces the character's earlier one (v1
+   * removes the earlier grant by name). v1's report lines are kept (`explicitReport`).
+   */
+  private witchItemAction(value: LegacyObject, path: string): Rule {
+    const { witchAction, bloodAutomation, ...rest } = value;
+    const kind = oneOf(witchAction, ['talisman', 'lifeblood'] as const, `${path}/witchAction`);
+    // bloodAutomation is v1's host-capability gate of the button only (task G3e).
+    if (bloodAutomation !== undefined) flag(bloodAutomation, `${path}/bloodAutomation`);
+    for (const key of Object.keys(rest))
+      if (!['id', 'label', 'description', 'texts', 'uses', 'usesSource', 'cost'].includes(key))
+        reject(pointer(path, key), 'v1-ambiguous', `v1's host creates the ${kind} item for this action and ignores ${key}; remove it`);
+    if (kind === 'talisman' && !this.resources.has('enchanted-talisman'))
+      reject(`${path}/witchAction`, 'v1-reference', 'v1 stores the talisman\'s tokens in the source\'s pool "enchanted-talisman"; declare it in resources');
+    const rule = this.action(rest, path, 'action');
+    const marker = (name: string, until: string, extra: LegacyObject = {}) =>
+      this.effect({ name, kind: 'buff', until, witchGrant: kind, ...extra }, `${path}/witchAction`);
+    if (kind === 'talisman') {
+      rule.steps.push(
+        { type: 'requestAmount', prompt: 'Hope to spend', min: 1, max: formula('actor.tracks.hope.current'), maxLimit: 1000, as: 'amount',
+          unavailable: 'Not enough Hope', submit: 'Imbue talisman' },
+        { type: 'spend', resource: { track: 'hope' }, amount: formula('results.amount') },
+        { type: 'change', resource: { resource: 'enchanted-talisman' }, operation: 'set', amount: formula('results.amount') },
+        { type: 'applyEffect', effect: marker('Enchanted Talisman source', 'rest', { tokenResource: 'enchanted-talisman' }) },
+        { type: 'report', text: 'Spent {amount} Hope to create an Enchanted Talisman with {amount} tokens.', values: { amount: formula('results.amount') } });
+    } else {
+      rule.steps.push(
+        { type: 'applyEffect', effect: marker('Lifeblood Talisman source', 'manual') },
+        { type: 'report', text: 'Created a Lifeblood Talisman. Give it from Loot to transfer its protection.' });
+    }
+    rule.presentation = { ...rule.presentation, explicitReport: true };
+    return rule;
+  }
+
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger', active?: { name: string }): Rule {
     if (kind === 'action' && isObject(value) && value.helpAlly !== undefined) return this.helpAction(value, path);
     if (kind === 'action' && isObject(value) && (value.witchAction === 'lunarRoll' || value.witchAction === 'lunarAdvance'))
       return this.lunarAction(value, path);
+    if (kind === 'action' && isObject(value) && (value.witchAction === 'talisman' || value.witchAction === 'lifeblood'))
+      return this.witchItemAction(value, path);
     // Task RD4: v1's sheet routes a death-move action to the death-move dialog before it reads any other field.
     if (kind === 'action' && isObject(value) && value.deathMove !== undefined) return this.deathMoveAction(value, path);
     if (kind !== 'action' && isObject(value) && value.deathMove !== undefined)
@@ -3821,7 +3930,11 @@ class SourceConverter {
         then: [{ type: 'removeEffect', key: toggled.key }], else: [{ type: 'applyEffect', effect: toggled }] }, ...actionSteps];
     }
     // Task K7: the action's steps apply to each chosen target, after v1's host gave the Hope it transfers or distributes.
-    if (targeting) actionSteps = [...targeting.select, ...targeting.wrap(actionSteps)];
+    // Task Z1: v1's host prepares the caster's linked token pool before it applies the effect to the target.
+    const linkedPreparation = kind === 'option' ? [] : this.linkedTokenPreparation(input, path);
+    if (linkedPreparation.length && !targeting)
+      reject(`${path}/steps`, 'v1-ambiguous', "v1's host prepares a linked token pool only for the chosen target of its cast trigger; add a target");
+    if (targeting) actionSteps = [...targeting.select, ...linkedPreparation, ...targeting.wrap(actionSteps)];
     if (kind === 'trigger' && input.advanceEffect !== undefined) rule.steps.push(...this.advanceEffect(input, path));
     if (input.check !== undefined) {
       if (kind === 'option') this.checkSpec(input.check, `${path}/check`);
@@ -5987,7 +6100,13 @@ class SourceConverter {
  * effect for the kind's duration, ends a token-bound grant when the caster's fixed pool is empty, and drops every recipient's copy
  * when the grant effect ends. These are those code-defined effects, as v1 effect definitions, so they convert like any other.
  */
-const LINKED_GRANTS: Readonly<Record<string, { duration: Effect['duration']; tokens?: string; effect: LegacyObject }>> = {
+const LINKED_GRANTS: Readonly<Record<string, { duration: Effect['duration']; tokens?: string; effect: LegacyObject;
+  /** Task Z1: who receives the effect (default `party`) and, for the holder of a transferable item, the item v1's host creates. */
+  to?: 'party' | 'itemHolder'; item?: LinkedItem;
+  /** Task Z1: the grant also lasts only while this holds (v1 removes a lifeblood grant when its caster has no marked HP). */
+  while?: string;
+  /** Task Z1: the caster's pools the linked effect spends (v1's `talisman-tokens` mirrors), by ID with their label. */
+  sourcePools?: Readonly<Record<string, string>> }>> = {
   circle: { duration: 'rest', tokens: 'circle-of-power', effect: { name: 'Circle of Power benefits', kind: 'buff', until: 'rest',
     text: '+2 damage thresholds, +2 Evasion, and +2 attack rolls while within the Circle of Power. '
       + 'Remove these benefits manually when you leave the circle; a new activation grants them again.',
@@ -5997,30 +6116,63 @@ const LINKED_GRANTS: Readonly<Record<string, { duration: Effect['duration']; tok
     text: '+1 Spellcast while within the Close-range moonlight, and you can see through illusions. '
       + 'Remove these benefits manually when you leave the moonlight.',
     rollOptions: [{ id: 'moonbeam', label: 'Moonbeam', roll: 'spellcast', value: 1, defaultOn: true }] } },
+  // Task Z1: the item-held grants (v1 `WitchEffects.item()`: talisman, lifeblood, runeWard) and Forest Sprites, whose effects spend
+  // the caster's pool. Item names, images and notes are v1's (`WitchEffects.synchronize`).
+  talisman: { duration: 'rest', tokens: 'enchanted-talisman', to: 'itemHolder', sourcePools: { 'enchanted-talisman': 'Talisman tokens' },
+    item: { name: 'Enchanted Talisman', image: '/item-icons/lorc/gem-pendant.svg',
+      note: 'Imbued with protective essence. The holder can spend tokens to reduce HP marked by one per token. Tokens are tracked on the creator. Expires when the creator rests or its tokens are depleted.' },
+    effect: { name: 'Enchanted Talisman benefits', kind: 'buff', until: 'rest',
+      text: 'Protective essence from the talisman\'s creator. Spend tokens from the creator\'s Enchanted Talisman pool to reduce HP marked by one per token. '
+        + 'Expires when the creator rests or this pool is depleted.',
+      mitigation: [{ id: 'protect', label: 'Enchanted Talisman', hp: -1, quantity: true, markedHpOnly: true,
+        description: 'Spend this talisman\'s tokens to reduce HP marked by one per token.', cost: { 'enchanted-talisman': 1 }, when: { markingHp: true } }] } },
+  lifeblood: { duration: 'manual', to: 'itemHolder', while: 'actor.tracks.hp.marked > 0',
+    item: { name: 'Lifeblood Talisman', image: '/item-icons/lorc/gem-pendant.svg',
+      note: 'Enchanted with the caster\'s life essence. When marking 2 or more HP, spend 1 Hope to mark 1 fewer. Disappears when the caster has no marked HP or casts this spell again.' },
+    effect: { name: 'Lifeblood Talisman benefits', kind: 'buff', until: 'manual',
+      text: 'When marking 2 or more HP, spend 1 Hope to mark 1 fewer. Ends when the caster has no marked HP or casts Lifeblood Talisman again.',
+      mitigation: [{ id: 'protect', label: 'Lifeblood Talisman', hp: -1, markedHpOnly: true, when: { minMarkedHp: 2 }, cost: { hope: 1 } }] } },
+  runeWard: { duration: 'manual', tokens: 'rune-ward', to: 'itemHolder', sourcePools: { 'rune-ward': 'Rune Ward tokens' },
+    item: { name: 'Rune Ward', image: '/item-icons/lorc/rune-stone.svg',
+      note: 'Spend 1 Hope to reduce incoming damage by 1d8. On an 8 the ward is destroyed after reducing damage. The caster can infuse it again after resting.' },
+    effect: { name: 'Rune Ward benefits', kind: 'buff', until: 'manual',
+      mitigation: [{ id: 'ward', label: 'Rune Ward', description: 'Spend 1 Hope to reduce damage by 1d8. On an 8 destroy the ward after the reduction.',
+        destroyResourceOnMax: 'rune-ward', reportRoll: true, cost: { hope: 1 }, roll: { sides: 8 } }] } },
+  sprites: { duration: 'manual', tokens: 'sprites', sourcePools: { sprites: 'Forest Sprites tokens' },
+    effect: { name: 'Forest Sprites benefits', kind: 'buff', until: 'manual',
+      text: 'Use within Melee range of a sprite. Each benefit consumes one sprite shared by the party.',
+      rollOptions: [{ id: 'sprite-attack', label: 'Forest Sprite nearby', roll: 'attack', value: 3, cost: { sprites: 1 } }],
+      mitigation: [{ id: 'sprite-armor', label: 'Forest Sprite: additional Armor Slot', armorSlots: 1, when: { armor: true }, cost: { sprites: 1 } }] } },
 };
 
 /** The v1 `witchGrant` kinds (engine.ts `EffectDef.witchGrant`). */
 const WITCH_GRANTS = ['circle', 'moonbeam', 'talisman', 'lifeblood', 'runeWard', 'sprites'] as const;
 
 /** Task K2: v1 `witchGrant` on an effect becomes the effect's linked grant (`Effect.linked`), see {@link LINKED_GRANTS}. */
-function linkedGrant(input: LegacyObject, path: string): { duration: Effect['duration']; link: NonNullable<Effect['linked']> } {
+function linkedGrant(input: LegacyObject, path: string): { duration: Effect['duration']; link: NonNullable<Effect['linked']>;
+  tokens?: string; while?: string } {
   const at = `${path}/witchGrant`;
   const kind = oneOf(input.witchGrant, WITCH_GRANTS, at);
   const grant = LINKED_GRANTS[kind];
-  if (!grant)
-    reject(at, 'v1-unsupported', `v1's "${kind}" grant gives its linked effect to the holder of a transferable item or spends the caster's token pool from every recipient (talisman-tokens mirrors); that needs an item-held linked recipient (a host-created transferable item row) and a recipient pool binding to the caster's pool, which no v2 primitive expresses (its effect mitigation converts since L2c)`);
-  // v1 ends a token-bound grant when the kind's own pool is empty, whichever pool the definition names.
-  if (grant.tokens !== undefined && input.tokenResource !== grant.tokens)
+  // v1 ends a token-bound grant when the kind's own pool is empty, whichever pool the definition names (task Z1: also when it
+  // names none; the grant then binds the kind's pool itself).
+  if (grant.tokens !== undefined && input.tokenResource !== undefined && input.tokenResource !== grant.tokens)
     reject(at, 'v1-ambiguous', `v1 ends a "${kind}" grant when the pool "${grant.tokens}" is empty; set tokenResource to "${grant.tokens}"`);
   if (grant.tokens === undefined && input.tokenResource !== undefined)
     reject(`${path}/tokenResource`, 'v1-ambiguous', `v1 keeps a "${kind}" grant whatever its tokens; remove tokenResource`);
-  return { duration: grant.duration, link: { to: 'party', effect: convertV1Effect(structuredClone(grant.effect), false, at) } };
+  const effect = convertV1Effect(structuredClone(grant.effect), false, at, grant.sourcePools);
+  return { duration: grant.duration, ...grant.tokens !== undefined && { tokens: grant.tokens }, ...grant.while && { while: grant.while },
+    link: { to: grant.to ?? 'party', ...grant.item && { item: { ...grant.item } }, effect } };
 }
 
-/** Converts one v1 effect definition the way an action converts its `effect` step; `hostRun` selects the host stacking rules. */
-export function convertV1Effect(value: unknown, hostRun: boolean, path = '/effect'): Effect {
+/**
+ * Converts one v1 effect definition the way an action converts its `effect` step; `hostRun` selects the host stacking rules.
+ * Task Z1: `sourcePools` are pools of the character that applied the effect, which it spends (see `bindPool {actor: "source"}`).
+ */
+export function convertV1Effect(value: unknown, hostRun: boolean, path = '/effect', sourcePools?: Readonly<Record<string, string>>): Effect {
   const converter = new SourceConverter();
   (converter as unknown as { hostRun: boolean }).hostRun = hostRun;
+  if (sourcePools) (converter as unknown as { linkedSourcePools: Readonly<Record<string, string>> }).linkedSourcePools = sourcePools;
   return (converter as unknown as { effect(value: unknown, path: string): Effect }).effect(value, path);
 }
 
@@ -6514,6 +6666,30 @@ export function convertV1EffectInstance(value: unknown, options: EffectInstanceO
 }
 
 /** Converts one legacy source while preserving the catalog-wide identity check for v1 pools. */
+/**
+ * Task Z1: a converted automation without its action triggers' default `timing: "action"` and `visibility: "sheet"`, which every
+ * reader (browser runtime, sheet surfaces, validators, host batch) reads for an absent field. Catalog conversion
+ * (`loadCatalogSources`: the maintained catalogs' rewrite, the on-load conversion, stored copies, the one-time migration) writes
+ * this form: the catalog rows a character holds carry these blocks, and leaving the defaults out keeps a sheet that holds every
+ * class and domain card (a DM testing build) within the host's sheet size limit (`OnlineSessionServer.MAX_SHEET_BYTES`). Pure.
+ */
+export function compactAutomation<T>(automation: T): T {
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk);
+    if (!isObject(value)) return value;
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (key === 'trigger' && isObject(item) && item.type === 'action') {
+        const { timing, visibility, ...rest } = item;
+        out[key] = { ...rest, ...timing !== undefined && timing !== 'action' && { timing },
+          ...visibility !== undefined && visibility !== 'sheet' && { visibility } };
+      } else out[key] = walk(item);
+    }
+    return out;
+  };
+  return walk(automation) as T;
+}
+
 export function convertV1Automation(value: unknown, category: Category | undefined, path: string,
   resourceOwners = new Map<string, string>(), entryName?: string, sourceName?: string): Automation {
   const input = object(value, path);
@@ -6551,7 +6727,9 @@ export function convertV1Catalog(value: unknown, options: ValidationOptions = {}
             reject(`${path}/automation/resources/${i}/id`, 'v1-ambiguous', `Global v1 resource "${resource.id}" is also declared at ${owner}; choose an explicit shared-source binding`);
           resourceOwners.set(id, path);
         });
-        source.automation = new SourceConverter(category, undefined, entry ? source.name as string : undefined, source.name as string).convert(automation, `${path}/automation`);
+        // Task Z1: a catalog's converted source leaves out the action triggers' defaults (`compactAutomation`).
+        source.automation = compactAutomation(new SourceConverter(category, undefined, entry ? source.name as string : undefined, source.name as string)
+          .convert(automation, `${path}/automation`));
       }
       for (const key of ['features', 'spells'] as const) if (source[key] !== undefined)
         source[key] = array(source[key], `${path}/${key}`).map((child, i) => visit(child, `${path}/${key}/${i}`));

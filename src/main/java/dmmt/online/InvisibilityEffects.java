@@ -90,10 +90,20 @@ final class InvisibilityEffects {
         });
     }
 
+    /** Task Z1: whether the {@code option:effect:<id>:spend-token} tag names a v2 effect instance (it has a key) of the holder. */
+    private static boolean v2Option(JsonNode holder, String tag) {
+        if (holder == null) return false;
+        for (JsonNode effect : holder.path("effects"))
+            if (effect.path("key").isTextual() && tag.equals("option:effect:" + effect.path("id").asText() + ":spend-token")) return true;
+        return false;
+    }
+
     static boolean spendSelected(Map<String, ObjectNode> sheets, String actorId, ObjectNode roll) {
         List<String> tags = List.of(roll.path("source").asText("").split(","));
+        ObjectNode holder = sheets.get(actorId);
+        // Task Z1: a v2 effect's option carries the same tag (its option ID is v1's); its token is spent by the roll's batch.
         List<String> requested = tags.stream().filter(tag -> tag.startsWith("option:effect:")
-                && tag.endsWith(":spend-token")).toList();
+                && tag.endsWith(":spend-token") && !v2Option(holder, tag)).toList();
         if (requested.isEmpty()) return false;
         if (!"duality".equals(roll.path("kind").asText()) || !tags.contains("action") || tags.contains("reaction"))
             throw new IllegalArgumentException("Invisibility tokens can only be spent on an action roll.");

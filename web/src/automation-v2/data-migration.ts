@@ -361,7 +361,7 @@ function followCatalog(sheet: Row, ctx: SheetContext, findings: Finding[]): void
     if (!rowHasV1(row)) continue;
     const linked = isObject(row.catalog);
     if (!linked && !ctx.names.has(String(row.name)) && !spellsOf(row).some(spell => ctx.names.has(String(spell.name)))) continue;
-    if (!linked && ['custom', 'generated', 'attachments', 'attachmentBase', 'pairedItem', 'pairedWeapon', 'witchTalisman', 'borrowedCard']
+    if (!linked && ['custom', 'generated', 'attachments', 'attachmentBase', 'pairedItem', 'pairedWeapon', 'witchTalisman', 'linkedItem', 'borrowedCard']
       .some(key => row[key] !== undefined && row[key] !== false)) continue;
     const definition = linked ? linkedDefinition(ctx.catalogs, row.catalog) : namedDefinition(ctx.catalogs, category(row), String(row.name));
     if (!definition) {

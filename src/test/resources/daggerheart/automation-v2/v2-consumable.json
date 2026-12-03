@@ -16,7 +16,7 @@
         "id": "action-drink",
         "label": "Drink",
         "texts": { "button": "Drink {item}", "report": ["{effects}"] },
-        "trigger": { "type": "action", "timing": "action", "visibility": "sheet" },
+        "trigger": { "type": "action" },
         "steps": [{
           "type": "applyEffect",
           "effect": {

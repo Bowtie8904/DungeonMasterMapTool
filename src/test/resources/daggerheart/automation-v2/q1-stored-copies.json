@@ -669,9 +669,7 @@
        "id": "action-eat",
        "label": "Eat a portion",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -713,9 +711,7 @@
        "id": "action-throw",
        "label": "Throw the jar",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -786,9 +782,7 @@
        "id": "action-use",
        "label": "Full Surge",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -898,9 +892,7 @@
          "id": "action-armor",
          "label": "Tava's Armor",
          "trigger": {
-          "type": "action",
-          "timing": "action",
-          "visibility": "sheet"
+          "type": "action"
          },
          "steps": [
           {

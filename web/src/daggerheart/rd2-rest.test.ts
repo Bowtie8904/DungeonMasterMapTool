@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convertV1Automation } from '../automation-v2/convert-v1';
+import { compactAutomation, convertV1Automation } from '../automation-v2/convert-v1';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { addEffect, syncDerived, type Automation, type RestKind } from './engine';
 import { resolveRest, restPassives } from './rest';
@@ -122,7 +122,7 @@ describe('the live Hopekeeper Locket (RD2) matches v1', () => {
   it('is the conversion of its v1 original, whose zero-Hope action and Imbued resource convert with it', () => {
     const v1 = lookup(v1Files, locket);
     const live = lookup(liveFiles, locket);
-    expect(live.automation).toEqual(convertV1Automation(v1.automation, 'items', '/automation', new Map(), 'Hopekeeper Locket'));
+    expect(live.automation).toEqual(compactAutomation(convertV1Automation(v1.automation, 'items', '/automation', new Map(), 'Hopekeeper Locket')));
     const ids = (live.automation as unknown as { rules: Array<{ id: string }> }).rules.map(rule => rule.id);
     expect(ids).toEqual(['resources', 'action-use', 'rest-imbue']);
   });

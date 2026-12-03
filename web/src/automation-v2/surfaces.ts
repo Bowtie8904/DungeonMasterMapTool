@@ -9,7 +9,7 @@ import { noUsesLeftText, signedDice, sourceActionLabel, type ExtraDamagePool } f
 import { applyReportLines, formatText, type TextVars } from '../daggerheart/texts';
 import type { RollSource } from '../protocol';
 import type { JsonValue, RollContextData, RollData } from './evaluate';
-import { CANCELLED, collectPassive, counterOverride, isPassiveRollModifier, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule,
+import { CANCELLED, collectPassive, counterOverride, isPassiveRollModifier, isSourcePoolKey, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, sourcePoolLabel,
   summonUnavailable, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
@@ -212,6 +212,7 @@ export function ruleChatButtonText(source: RuntimeSource, rule: Rule, labels: Su
 function poolLabel(ctx: RuntimeContext, pool: PoolId, table: Record<Track, string>): string {
   if ('track' in pool) return table[pool.track];
   if ('pool' in pool) {
+    if (isSourcePoolKey(pool.pool)) return sourcePoolLabel(Object.values(ctx.sources ?? {}), pool.pool);
     const definition = poolDefinitionByKey(Object.values(ctx.sources ?? {}), pool.pool);
     return definition ? declarations(definition.source.automation).resources.find(r => r.id === definition.resource)?.label ?? pool.pool
       : pool.pool;
@@ -523,7 +524,7 @@ async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule
       available = track && ('current' in track ? track.current : track.max - track.marked);
     } else if ('pool' in cost.pool) {
       const definition = poolDefinitionByKey(Object.values(ctx.sources ?? {}), cost.pool.pool);
-      available = ctx.state.pools?.[cost.pool.pool] ?? (definition
+      available = ctx.state.pools?.[cost.pool.pool] ?? (isSourcePoolKey(cost.pool.pool) ? 0 : undefined) ?? (definition
         ? number(await probe(ctx, definition.source, { expr: `resources[${JSON.stringify(definition.resource)}]` })) : undefined);
     } else available = number(await probe(ctx, source, { expr: `resources[${JSON.stringify(cost.pool.resource)}]` }));
     if (available !== undefined && cost.amount > available) return unpayableText(ctx, cost.pool, cost.amount);

@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
+import { v1CatalogText } from '../catalog-fixtures';
 import { emptyCharacter } from './data';
 import { availableRollOptions, availableRollTriggers, rollBonus, syncEffectDependencies, type Automation, type EffectDef } from './engine';
 import { openRollDialog, type RollRequest } from './view';
 
-const catalog = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
+// v1's Invisibility (the live card is v2 since task Z1; z1-witch-linked.test.ts covers it): the v1 engine paths stay until task M.
+const catalog = JSON.parse(v1CatalogText('domain-cards'));
 const card = catalog.entries.find((entry: { id: string }) => entry.id === 'invisibility');
 const automation: Automation = card.automation;
 const invisible = (): EffectDef & { id: string; source: string } => ({

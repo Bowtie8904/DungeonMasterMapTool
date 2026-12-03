@@ -8,8 +8,8 @@ import type { CharacterSheet, InventoryItem } from './data';
 import type { CountedRoll, ListedOption, MitigationWhen } from './damage';
 import { armorOverflowHope, noUsesLeftText, syncEffectDependencies, type DiceRoll } from './engine';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { counterUses, fillBoundTexts, plainRoll, poolDeclarations, resolvePool, ruleBindings, ruleCollect, ruleCondition, ruleReport, ruleValue, type RuntimeContext,
-  type RuntimeSource } from '../automation-v2/runtime';
+import { counterUses, fillBoundTexts, isSourcePoolKey, plainRoll, poolDeclarations, resolvePool, ruleBindings, ruleCollect, ruleCondition, ruleReport,
+  ruleValue, sourcePoolLabel, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
 import type { RuntimeValue } from '../automation-v2/evaluate';
 import type { Automation, NumberValue, ResourceRef, Rule, Step } from '../automation-v2/schema';
 
@@ -403,6 +403,20 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
           // v1 `storeDamage`/`gainTokens`/`destroyResourceOnMax` changed a character pool the source declares (a bound or
           // source-local resource is not read); a maximum clamps a gain as v1 clamped a gained token.
           const id = (step.resource as { resource: string }).resource;
+          // Task Z1: a mirror of the applying character's pool can only be cleared (v1 `destroyResourceOnMax` of a talisman's
+          // tokens); the host applies the drop to that character's pool.
+          const sourceBound = poolDeclarations(source.automation).bound.find(binding => binding.id === id && binding.actor === 'source'
+            && binding.access === 'write');
+          if (sourceBound) {
+            if (step.operation !== 'clear') throw new Error(`${label}: the damage resolution can only clear the pool of the character that applied the effect`);
+            const key = resourceKey(current(), source, step.resource);
+            const before = c.resources?.[key] ?? 0;
+            const next = requested === 'all' ? 0 : before - Math.min(requested as number, before);
+            c.resources = { ...c.resources, [key]: next };
+            if (step.as !== undefined) results[step.as] = before - next;
+            changed();
+            return;
+          }
           const declared = source.automation.rules.flatMap((item, ruleIndex) => item.trigger.type === 'passive'
             ? item.steps.map((entry, stepIndex) => ({ item, entry, path: `/rules/${ruleIndex}/steps/${stepIndex}` })) : [])
             .find(({ entry }) => entry.type === 'resource' && entry.id === id);
@@ -565,7 +579,9 @@ export function v2Blocker(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent,
         if (!item || item.qty <= 0) return 'None left';
       } else if (step.type === 'spend') {
         const key = resourceKey(scope, v2.source!, step.resource);
-        if (!(CORE_COSTS as readonly string[]).includes(key) && !scope.ctx.queries?.hasPool?.(key)) return `Resource unavailable: ${key}`;
+        // Task Z1: a mirror of the applying character's pool is the host's; it may hold nothing yet.
+        if (!(CORE_COSTS as readonly string[]).includes(key) && !isSourcePoolKey(key) && !scope.ctx.queries?.hasPool?.(key))
+          return `Resource unavailable: ${key}`;
       }
     }
   } catch (error) {
@@ -576,6 +592,8 @@ export function v2Blocker(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent,
 
 /** The label of a character pool an active v2 source shares (`resource {pool}`), for cost lines and blockers. */
 export function v2PoolLabel(scope: V2Scope, pool: string): string | undefined {
+  // Task Z1: the holder's mirror of the applying character's pool is named by its binding.
+  if (isSourcePoolKey(pool)) return sourcePoolLabel(scope.sources.filter(source => !source.inactive), pool);
   for (const source of scope.sources) {
     if (source.inactive) continue;
     for (const rule of source.automation.rules)

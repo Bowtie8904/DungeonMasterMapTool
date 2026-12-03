@@ -45,10 +45,53 @@ public final class PassiveStatFold {
 
     /** {@code RuntimeSource}; {@code v2} is the validated automation read through {@link SourceAutomation}. */
     private record Source(String key, String kind, String id, String name, String category, SourceAutomation.V2 v2,
-                          boolean inventory, Map<String, Object> params, String poolScope, int poolOrder) {
+                          boolean inventory, Map<String, Object> params, String poolScope, int poolOrder, String applier) {
         /** Whether this source is active and so can define a shared pool. */
         boolean active() { return poolOrder >= 0; }
         JsonNode automation() { return v2.raw(); }
+    }
+
+    /**
+     * Task Z1 ({@code sourcePoolKey} in runtime.ts): the key of the holder's mirror of pool {@code pool} of the character
+     * {@code actor} (a {@code bindPool {actor: "source"}} binding of an effect that character applied).
+     */
+    public static String sourcePoolKey(String actor, String pool) {
+        return "source:" + actor + ":" + pool;
+    }
+
+    /** Task Z1: whether a resources-map key is a mirror of another character's pool. */
+    public static boolean isSourcePoolKey(String key) {
+        return key.startsWith("source:");
+    }
+
+    /** Task Z1: the applier of an effect instance (its {@code sourceActorId}), whose pool its source bindings mirror, or null. */
+    private static String applier(String kind, JsonNode effect) {
+        if (!"effect".equals(kind) || effect == null) return null;
+        JsonNode actor = effect.get("sourceActorId");
+        return actor != null && actor.isTextual() && !actor.textValue().isEmpty() ? actor.textValue() : null;
+    }
+
+    /**
+     * Task Z1 ({@code resolvePool} in runtime.ts): the key a binding of {@code from} reaches: the mirror of the applying character's
+     * pool for an effect's {@code actor: "source"} binding, else the pool's key ({@link #poolKey}).
+     */
+    private String bindingKey(Source from, JsonNode step) {
+        String pool = step.path("pool").asText();
+        if ("source".equals(step.path("actor").asText(null)) && from.applier() != null) return sourcePoolKey(from.applier(), pool);
+        return poolKey(from, pool);
+    }
+
+    /**
+     * Task Z1: where the pool {@code pool} that the source {@code sourceKey} (an instance key) applied an effect with is stored on this
+     * sheet ({@link #poolKey}, so a Copycat borrowed card's namespace applies), and whether that source is still a runnable, active
+     * source here. A source that is gone or cannot run is inactive and keeps the pool ID as its key.
+     */
+    public record SourcePool(String key, boolean active) { }
+
+    public SourcePool sourcePool(String sourceKey, String pool) {
+        for (Source source : prepare().ordered)
+            if (source.key().equals(sourceKey)) return new SourcePool(poolKey(source, pool), source.active());
+        return new SourcePool(pool, false);
     }
 
     /** {@code prefix} is the legacy resource ID prefix of a Copycat borrowed card and its spells (also its pool namespace). */
@@ -165,12 +208,20 @@ public final class PassiveStatFold {
                 if (resource.pool() != null && poolKey(source, resource.pool()).equals(key)) writable = true;
             if (source.active())
                 for (SourceAutomation.Declaration binding : source.v2().declarations().bindings())
-                    if ("write".equals(binding.step().node().path("access").asText()) && poolKey(source, binding.pool()).equals(key))
+                    if ("write".equals(binding.step().node().path("access").asText()) && bindingKey(source, binding.step().node()).equals(key))
                         writable = true;
         }
         if (!writable)
             throw new IllegalArgumentException("The workflow's v2 source does not share the pool \"" + key
                     + "\" or bind it with write access while active.");
+        // Task Z1: the holder's mirror of the applying character's pool can only fall (the host applies the drop to that pool).
+        if (isSourcePoolKey(key)) {
+            JsonNode stored = sheet.path("resources").get(key);
+            if (stored != null && !stored.isNull() && !(stored.isNumber() && Double.isFinite(stored.doubleValue())))
+                throw new IllegalArgumentException("The saved value of \"" + key + "\" is not a number.");
+            double current = stored == null || stored.isNull() ? 0 : stored.doubleValue();
+            return new PoolWrite(current, current);
+        }
         Definition definition = definition(key);
         if (definition == null)
             throw new IllegalArgumentException("Resource unavailable: no active v2 source shares the pool \"" + pool(key) + "\".");
@@ -254,7 +305,7 @@ public final class PassiveStatFold {
             ObjectNode empty = JsonNodeFactory.instance.objectNode();
             empty.putArray("rules");
             source = new Source(sourceKey, "effect", name, name, "classes", SourceAutomation.of(empty).v2("classes", name.isBlank() ? "effect" : name),
-                    false, effectParams(effect), "", -1);
+                    false, effectParams(effect), "", -1, applier("effect", effect));
         }
         Exec exec = new Exec(source);
         exec.event = event;
@@ -371,7 +422,7 @@ public final class PassiveStatFold {
             for (SourceAutomation.Declaration resource : source.v2().declarations().resources())
                 if (resource.id().equals(id) && resource.pool() != null) return poolKey(source, resource.pool());
             for (SourceAutomation.Declaration binding : source.v2().declarations().bindings())
-                if (binding.id().equals(id)) return poolKey(source, binding.pool());
+                if (binding.id().equals(id)) return bindingKey(source, binding.step().node());
         }
         throw new IllegalArgumentException("\"" + id + "\" is not a shared pool of the effect");
     }
@@ -911,7 +962,7 @@ public final class PassiveStatFold {
             String id = catalogId != null && catalogId.isTextual() && !catalogId.textValue().isEmpty() ? catalogId.textValue() : instance.name();
             Source source = new Source(instance.key(), instance.kind(), id, instance.name(), category,
                     checked.automation(), category.equals("items") || category.equals("consumables"), effectParams(instance.effect()),
-                    instance.prefix(), active.getOrDefault(instance.automation(), -1));
+                    instance.prefix(), active.getOrDefault(instance.automation(), -1), applier(instance.kind(), instance.effect()));
             out.ordered.add(source);
             out.byAutomation.putIfAbsent(instance.automation(), source);
         }
@@ -1520,7 +1571,7 @@ public final class PassiveStatFold {
         private Object resource(Frame frame, String id) {
             String actor = hostActor().id();
             Declaration binding = frame.declared.bindings().get(id);
-            if (binding != null) return HostValues.ResourceHandle.pool(actor, poolKey(source, binding.step().path("pool").asText()));
+            if (binding != null) return HostValues.ResourceHandle.pool(actor, bindingKey(source, binding.step()));
             Declaration declaration = declarationsOf(source).resources().get(id);
             if (declaration == null)
                 throw new EvaluationException("reference", "Undeclared source resource \"" + id + "\"; pass a resource handle explicitly");
@@ -1561,7 +1612,7 @@ public final class PassiveStatFold {
                     Map<String, Supplier<Object>> getters = new LinkedHashMap<>();
                     for (String id : frame.declared.resources().keySet()) getters.put(id, () -> resourceValue(id));
                     for (Map.Entry<String, Declaration> binding : frame.declared.bindings().entrySet())
-                        getters.put(binding.getKey(), () -> poolValue(binding.getValue().step().path("pool").asText()));
+                        getters.put(binding.getKey(), () -> boundValue(binding.getValue().step()));
                     return HostValues.lazy(getters);
                 }
                 case "state" -> {
@@ -1601,6 +1652,17 @@ public final class PassiveStatFold {
          * shares the pool, else under the pool ID. An absent or null value is the defining source's initial value; the
          * last active source sharing the pool under that key defines it.
          */
+        /**
+         * The value a pool binding reads: task Z1's mirror of the applying character's pool (an absent mirror holds 0), else
+         * {@link #poolValue}.
+         */
+        private double boundValue(JsonNode step) {
+            String key = bindingKey(source, step);
+            if (!isSourcePoolKey(key)) return poolValue(step.path("pool").asText());
+            JsonNode stored = sheet.path("resources").get(key);
+            return stored != null && stored.isNumber() ? stored.doubleValue() : 0;
+        }
+
         private double poolValue(String pool) {
             String scope = source.poolScope();
             boolean family = false;

@@ -9368,6 +9368,36 @@
      ]
     }
    },
+   "witch-hedge-foundation": {
+    "/features/name=Enchanted Talisman/automation": {
+     "resources": [
+      {
+       "id": "enchanted-talisman",
+       "label": "Tokens",
+       "initial": 0,
+       "resetOn": "rest",
+       "whileEffect": "Enchanted Talisman source",
+       "cardOnly": true
+      }
+     ],
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Imbue talisman",
+       "texts": {
+        "button": "Imbue talisman",
+        "chatButton": "Imbue talisman",
+        "roll": "Imbue talisman"
+       },
+       "witchAction": "talisman"
+      }
+     ]
+    }
+   },
    "witch-hedge-mastery": {
     "/features/name=Circle of Power/automation": {
      "resources": [
@@ -19078,6 +19108,44 @@
      ]
     }
    },
+   "forest-sprites": {
+    "/automation": {
+     "spellcastDifficulty": 13,
+     "resources": [
+      {
+       "id": "sprites",
+       "label": "Forest Sprites tokens",
+       "initial": 0
+      }
+     ],
+     "conditionalRollTriggers": [
+      {
+       "id": "summon",
+       "label": "Summon Forest Sprites",
+       "on": "card:Forest Sprites",
+       "successIfKnown": true,
+       "selectAmount": {
+        "resource": "hope",
+        "label": "Hope to spend",
+        "store": "sprites"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Forest Sprites source",
+          "kind": "buff",
+          "until": "manual",
+          "witchGrant": "sprites",
+          "tokenResource": "sprites",
+          "text": "Use only within Melee range of a sprite. Each attack bonus or additional Armor Slot consumes one shared sprite."
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "fortified-armor": {
     "/automation": {
      "conditionalModifiers": [
@@ -19918,6 +19986,59 @@
      ]
     }
    },
+   "invisibility": {
+    "/automation": {
+     "spellcastDifficulty": 10,
+     "resources": [
+      {
+       "id": "invisibility",
+       "label": "Invisibility tokens",
+       "initial": 0
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "cast",
+       "label": "Choose Invisibility recipient",
+       "texts": {
+        "chatButton": "Choose Invisibility recipient"
+       },
+       "on": "card:Invisibility",
+       "when": "success",
+       "difficulty": 10,
+       "target": "anyActor",
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Invisibility",
+          "kind": "buff",
+          "until": "manual",
+          "exclusiveSource": true,
+          "linkedTokenResource": "invisibility",
+          "text": "Invisible: unseen except by magical means; attacks against you have disadvantage. Each selected action roll spends one token on the caster's Invisibility card. The effect ends after the last-token action resolves.",
+          "rollOptions": [
+           {
+            "id": "spend-token",
+            "label": "Invisibility: spend token",
+            "roll": "action",
+            "defaultOn": true,
+            "description": "The effect ends after the last token.",
+            "texts": {
+             "option": "Spend an Invisibility token on this action roll"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "invoke-torment": {
     "/automation": {
      "rollOptions": [
@@ -20153,6 +20274,26 @@
      ],
      "manual": [
       "Choose an ally within Close range; map coordinates do not establish range automatically."
+     ]
+    }
+   },
+   "lifeblood-talisman": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Lifeblood Talisman",
+       "texts": {
+        "button": "Lifeblood Talisman",
+        "chatButton": "Lifeblood Talisman",
+        "roll": "Lifeblood Talisman"
+       },
+       "bloodAutomation": true,
+       "witchAction": "lifeblood",
+       "cost": {
+        "hp": 1
+       }
+      }
      ]
     }
    },
@@ -21376,6 +21517,56 @@
         }
        ],
        "allowSourceOwner": true
+      }
+     ]
+    }
+   },
+   "rune-ward": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "resources": [
+      {
+       "id": "rune-ward",
+       "label": "Rune Ward power",
+       "initial": 0,
+       "max": 1
+      }
+     ],
+     "actions": [
+      {
+       "id": "infuse",
+       "label": "Infuse Rune Ward trinket",
+       "texts": {
+        "button": "Infuse trinket",
+        "chatButton": "Infuse Rune Ward trinket",
+        "roll": "Infuse Rune Ward trinket",
+        "reportTitle": "{source} - Infuse Rune Ward trinket"
+       },
+       "hostOwned": true,
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "rune-ward",
+         "amount": "all"
+        },
+        {
+         "op": "gain",
+         "resource": "rune-ward",
+         "amount": 1
+        },
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Rune Ward source",
+          "kind": "buff",
+          "until": "manual",
+          "witchGrant": "runeWard"
+         }
+        }
+       ]
       }
      ]
     }

@@ -152,8 +152,13 @@ public final class MitigationRules {
         if (ref.path("track").isTextual()) return ref.path("track").textValue();
         String id = ref.path("resource").asText(null);
         if (id == null) throw new IllegalArgumentException("This mitigation uses a cost the host cannot apply.");
-        for (SourceAutomation.Declaration declaration : automation.declarations().bindings())
-            if (id.equals(declaration.id())) return declaration.pool();
+        for (SourceAutomation.Declaration declaration : automation.declarations().bindings()) {
+            if (!id.equals(declaration.id())) continue;
+            // Task Z1: a mirror of the applying character's pool is settled by the save that lowers it, not by the host's damage.
+            if ("source".equals(declaration.step().node().path("actor").asText(null)))
+                throw new IllegalArgumentException("This mitigation spends another character's pool, which the host cannot settle with this damage. Apply it in a separate damage.");
+            return declaration.pool();
+        }
         for (SourceAutomation.Declaration declaration : automation.declarations().resources())
             if (id.equals(declaration.id()) && declaration.pool() != null) return declaration.pool();
         return id;
