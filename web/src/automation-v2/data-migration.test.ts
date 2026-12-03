@@ -57,7 +57,7 @@ function played(name: string, className: string): CharacterSheet {
   return c;
 }
 
-/** Saved as the host saves it: instance IDs assigned and the legacy state mirrored (task B). */
+/** Saved as the host saves it: instance IDs assigned and the generic state synced (task B; a v1 source has no record, task M2c). */
 const saved = (c: CharacterSheet): Record<string, any> => {
   expect(syncAutomationState(c)).toBeUndefined();
   return JSON.parse(JSON.stringify(normalizeSheet(JSON.parse(JSON.stringify(c)), c.name)));
@@ -365,8 +365,8 @@ describe('the migration', () => {
     expect(Object.values(base.state).some(value => value.startsWith('uses 1/longRest'))).toBe(true);
     const tampered = structuredClone(migrated);
     tampered.effects.find((effect: Record<string, any>) => effect.id === 'manual-1').automation.rules[0].steps[0].value = 2;
+    // The converted card seeds its use counter from the saved `usage` on load.
     tampered.usage['card:Homebrew Surge'].used = 0;
-    tampered.automationState.sources[tampered.loadout.find((card: Record<string, any>) => card.name === 'Homebrew Surge').instanceId].counters = {};
     const dm = tampered.effects.find((effect: Record<string, any>) => effect.dmManaged);
     dm.automation.rules[0].steps[0].initial = 2;
     const changes = differences(base, observe(tampered, files, 'Aria'));

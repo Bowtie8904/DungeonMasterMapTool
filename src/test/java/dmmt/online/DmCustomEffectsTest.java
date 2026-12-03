@@ -34,7 +34,7 @@ class DmCustomEffectsTest {
     void capacityEffectsAdjustSlotsAndRestoreThemWhenRemoved() {
         ObjectNode definition = mapper.createObjectNode().put("name", "Vigor").put("kind", "buff");
         definition.putArray("parts").addObject().put("type", "stat").put("target", "hpSlots").put("value", 2);
-        ObjectNode effect = DmCustomEffects.createV1(definition);
+        ObjectNode effect = DmCustomEffects.v1Shape(definition);
         ObjectNode sheet = mapper.createObjectNode();
         sheet.putObject("hp").put("total", 12).put("slots", 6).put("on", 6);
         sheet.putObject("stress").put("total", 12).put("slots", 6).put("on", 0);
@@ -54,7 +54,7 @@ class DmCustomEffectsTest {
     void createsDamageMitigationWithTheSelectedType() {
         ObjectNode definition = mapper.createObjectNode().put("name", "Ward").put("kind", "buff");
         definition.putArray("parts").addObject().put("type", "mitigation").put("target", "magic").put("mode", "halve");
-        var option = DmCustomEffects.createV1(definition).path("mitigation").get(0);
+        var option = DmCustomEffects.v1Shape(definition).path("mitigation").get(0);
         assertTrue(option.path("passive").asBoolean());
         assertTrue(option.path("halve").asBoolean());
         assertEquals("magic", option.path("when").path("type").asText());
@@ -69,7 +69,7 @@ class DmCustomEffectsTest {
         ObjectNode definition = mapper.createObjectNode().put("name", "Hex").put("kind", "debuff");
         ObjectNode part = definition.putArray("parts").addObject().put("type", "roll")
                 .put("target", "attack").put("value", -1).put("dice", "-d6");
-        var modifier = DmCustomEffects.createV1(definition).path("modifiers").get(0);
+        var modifier = DmCustomEffects.v1Shape(definition).path("modifiers").get(0);
         assertEquals(-1, modifier.path("value").asInt());
         assertEquals("-1d6", modifier.path("dice").asText());
         // Task M3b: the penalty die is a subtracted rollModifier die of an automatic before-roll rule.

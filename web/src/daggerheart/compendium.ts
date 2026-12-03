@@ -2,8 +2,6 @@
 
 import { Armor, CharacterSheet, DomainCard, InventoryItem, Spell, Weapon } from './data';
 import type { Automation } from './engine';
-import { formatText } from './texts';
-import { creationGrant } from './creation-declarations';
 import { dmSheetAuthorization, hostFetch } from '../api';
 import { loadCompendiumFile, type CatalogProblem } from './catalog-loader';
 import { convertStoredRow } from './stored-copies';
@@ -364,38 +362,6 @@ export function syncPairedEquipment(c: CharacterSheet, previous?: Pick<Character
     }
     for (let index = held; index < target; index++) c.carriedWeapons.push(weaponFrom(structuredClone(weaponEntry)));
   }
-}
-
-/** One line per automated behaviour, for the compendium detail view. */
-export function describeAutomation(a?: Automation): string[] {
-  if (!a) return [];
-  const out: string[] = [];
-  if (a.tokenLight) out.push(`Equipped token light: ${a.tokenLight}`);
-  for (const m of a.modifiers ?? []) {
-    const v = typeof m.value === 'number' ? (m.value >= 0 ? `+${m.value}` : `${m.value}`) : m.dice ? `+${m.dice}` : String(m.value);
-    if (m.stat) out.push(`${m.stat} ${v}${m.hopeMin === undefined ? '' : ` (while at ${m.hopeMin}+ Hope)`}`);
-    else if (m.roll) out.push(`${m.roll} rolls ${v}${m.consume ? ' (next roll only)' : ''}`);
-  }
-  if (a.uses) out.push(`${a.uses.max} use(s) per ${a.uses.per}`);
-  if (a.restReroll) out.push('Chat: reroll a short-rest downtime die and keep the higher result');
-  if (a.experienceRefund) out.push(`Experience: roll ${a.experienceRefund.dice}; on ${a.experienceRefund.min}+ refund its Hope or Stress cost`);
-  for (const ac of a.actions ?? []) out.push(`Button: ${ac.label}`);
-  for (const resource of a.resources ?? []) out.push(`${resource.label}: starts at ${resource.initial}${resource.max !== undefined ? `, maximum ${resource.max}` : ''}${resource.session ? ', resets when the GM starts a new session' : ''}`);
-  const creation = creationGrant(a);
-  if (creation) {
-    for (const stat of ['hp', 'stress', 'evasion', 'domainCards'] as const) {
-      const value = creation[stat];
-      if (value) out.push(`At creation: ${stat === 'domainCards' ? 'domain cards' : stat.toUpperCase()} ${value > 0 ? '+' : ''}${value}`);
-    }
-    if (creation.domains?.length) out.push(`At creation: additional domains ${creation.domains.join(', ')}`);
-  }
-  for (const option of a.rollOptions ?? []) {
-    if (option.experience) out.push(`Experience required: ${option.label} costs 1 Stress instead of Hope and multiplies its modifier by ${option.experience.multiplier}`);
-    const cost = Object.entries(option.cost ?? {}).map(([resource, amount]) => `${amount} ${resource}`).join(', ');
-    out.push(`Optional ${option.roll} bonus: ${option.texts?.option ? formatText(option.texts.option, { label: option.label }) : option.label}${cost ? ` (cost: ${cost}${option.quantity ? ' per token' : ''})` : ''}${option.hopeDie ? `; Hope d${option.hopeDie}` : ''}${option.input ? `; ${option.input.label} (default +${option.input.default})` : ''}${option.quantity ? '; choose how many tokens to spend' : ''}`);
-  }
-  if (a.damage) out.push(`Weapon damage: ${a.damage.extraDice} extra dice, discard ${a.damage.dropLowest} lowest`);
-  return out;
 }
 
 /** Features of a class/ancestry/community entry as sheet features. */

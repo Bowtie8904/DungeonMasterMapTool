@@ -44,7 +44,6 @@ import { openDeathDialog, openScarsDialog } from './death-view';
 import { damageRollLabel } from './texts';
 import { formatActionReport } from './action-summary';
 import { iconButton } from '../icons';
-import { mutagenEffectSource } from '../effects';
 import { INVENTORY_DRAG, prepareInventoryDrag, transferable, type SharedEntry } from '../shared-cards';
 import { actorAutomationAvailable, copiedCardAvailable } from './copycat';
 import { pickCopycatCard } from './copycat-view';
@@ -1024,7 +1023,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       : spec.dice).replace(/@([a-z_][\w-]*?)(?=d\d)/gi, (value) => String(Math.max(0, evalValue(value, c))));
     return { name: label, generated: 'feature', slot: 'Primary', damageType: spec.type === 'magic' ? 'magic' : 'phys', trait: 'Instinct',
       range: '', damage: dice, hands: 1, tier: 0, fixedDice: spec.fixed || spec.count === 'spellcast',
-      ...(spec.extraDice ? { automation: { damage: { extraDice: spec.extraDice, dropLowest: 0 } } } : {}) };
+      ...(spec.extraDice ? { featureExtraDice: spec.extraDice } : {}) };
   }
 
   let previousEquipment = structuredClone({ inventory: c.inventory, activeWeapons: c.activeWeapons, carriedWeapons: c.carriedWeapons });
@@ -1680,7 +1679,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         'div', { class: `feat${e.kind === 'buff' ? ' hope' : ''}`, style: e.kind === 'debuff' ? 'border-left:3px solid var(--hp, #c55)' : '' },
         el('div', { class: 'src' }, `${e.kind === 'buff' ? 'Buff' : 'Debuff'} - ${untilText(e)}${e.source ? ` - from ${manual ? 'sheet edit mode' : e.source}` : ''}`),
         el('div', { class: 'ft' }, e.name, el('span', { style: 'float:right' }, dismiss)),
-        rich(mutagenEffectSource(c, e)?.text ?? e.text),
+        rich(e.text),
         ...(dmUses
           ? [el('div', { class: 'badges' }, tag(`${dmUses.remaining} / ${dmUses.max} uses remaining`),
             ...(dmUses.expires ? [tag(dmUses.expires)] : []))] : []),
@@ -1743,20 +1742,6 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (useButton && use) useButton.addEventListener('click', use);
     const node = quick ? quickEntry('feature', f, f.source, [rich(f.text)], useButton ? [useButton] : []) : featureCard(f, use);
     const actions = actionRow(`feat:${f.name}`, f.automation, f.name);
-    if (f.automation?.elementChoice && (c.element || c.mancer?.choices?.element)) {
-      node.append(el('p', { class: 'muted' }, `Element: ${c.element || c.mancer?.choices?.element}`));
-    } else if (f.automation?.elementChoice) {
-      const select = el('select', { ariaLabel: 'Elementalist element' }, el('option', { value: '' }, 'Choose your element'),
-        ...f.automation.elementChoice.map(element => el('option', { value: element }, element)));
-      select.value = c.element ?? c.mancer?.choices?.element ?? '';
-      select.addEventListener('change', () => {
-        if (!select.value) return;
-        c.element = select.value;
-        if (c.mancer?.choices) c.mancer.choices.element = select.value;
-        render();
-      });
-      node.append(el('label', { class: 'row' }, 'Element', select));
-    }
     if (actions) node.append(actions);
     if (quick && automationKind(f.automation) === 'v2' && (f.automation as { presentation?: { resourceLayout?: string } }).presentation?.resourceLayout === 'card') {
       const resources = v2SourceRow(c, v2Options, { automation: f.automation, label: f.name, part: 'resources', onAdjusted: () => render(false) });
@@ -2191,7 +2176,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const paragraphs = spells ? d.text.split(/\n\s*\n/) : [];
     const firstSpell = paragraphs.findIndex(paragraph => spells?.some(spell => paragraph.includes(spell.name)));
     const introduction = spells ? (firstSpell < 0 ? d.text : paragraphs.slice(0, firstSpell).join('\n\n')).trim() : '';
-    if (!spells && d.spellcast && !d.automation?.hideSpellcast && !v2HidesProse(d.automation)
+    if (!spells && d.spellcast && !v2HidesProse(d.automation)
       && asksSpellcastRoll(d.text)) {
       const sp = el('button', { class: 'small primary', type: 'button' }, 'Spellcast roll');
       const spent = spellcastCounterSpent(c, d.automation); // task RD3
@@ -2205,23 +2190,6 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (loadout && (!spells || automationKind(d.automation) === 'v2')) {
       const actions = actionRow(cardKey, d.automation, d.name);
       if (actions) acts.append(actions);
-    }
-    if (d.automation?.banishDifficulty) {
-      const input = el('input', { type: 'number', class: 'banish-difficulty', step: '1', value: d.banishDifficulty === undefined ? '' : String(d.banishDifficulty), ariaLabel: 'Banish difficulty' });
-      const error = el('span', { class: 'error', role: 'alert' });
-      input.addEventListener('change', () => {
-        if (input.value.trim() === '') {
-          delete d.banishDifficulty;
-        } else if (Number.isSafeInteger(input.valueAsNumber)) {
-          d.banishDifficulty = input.valueAsNumber;
-        } else {
-          error.textContent = 'Enter a whole number or leave the difficulty blank.';
-          return;
-        }
-        error.textContent = '';
-        opts.onChange?.();
-      });
-      acts.append(el('label', { class: 'banish-field' }, 'Banish difficulty', input), error);
     }
     if (quick) {
       const copied = d.name === 'Copycat' && d.borrowedCard ? [

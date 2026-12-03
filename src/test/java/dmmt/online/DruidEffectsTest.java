@@ -37,7 +37,8 @@ class DruidEffectsTest {
         }
         DruidEffects.synchronizeEarth(sheets);
         assertEquals(1, ally.path("effects").size());
-        druid.withArray("effects").remove(0);
+        // The channel ends, and the aura with it (the v2 aura's `while`; v1's requiresEffect is read by no live path, task M2c).
+        druid.withArray("effects").removeAll();
         DruidEffects.synchronizeEarth(sheets);
         assertEquals(0, druid.path("effects").size());
         assertEquals(0, ally.path("effects").size());
@@ -59,15 +60,15 @@ class DruidEffectsTest {
     }
 
     @Test
-    void lastHpRemovesFormAndDependentEffectsTransitively() throws Exception {
+    void lastHpRemovesTheTransformationForm() throws Exception {
         ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
                 {"hp":{"on":6,"slots":6},"effects":[
-                 {"name":"Beastform: Armored Sentry","beastform":true},
-                 {"name":"Shell","requiresEffect":"Beastform: Armored Sentry"},
-                 {"name":"Child","requiresEffect":"Shell"}]}
+                 {"name":"Beastform: Armored Sentry","transformation":{"label":"Beastform"}},
+                 {"name":"Blessing"}]}
                 """);
         DruidEffects.normalize(sheet);
-        assertEquals(0, sheet.path("effects").size());
+        assertEquals(1, sheet.path("effects").size());
+        assertEquals("Blessing", sheet.path("effects").get(0).path("name").asText());
     }
 
     @Test

@@ -61,7 +61,7 @@ public final class DmCustomEffects {
      * host no longer stores as a v1 instance.
      */
     public static ObjectNode create(JsonNode definition) {
-        return toV2(createV1(definition));
+        return toV2(v1Shape(definition));
     }
 
     /**
@@ -89,7 +89,7 @@ public final class DmCustomEffects {
     private static final Set<String> DAMAGE_TAGS = Set.of("damage", "physicaldamage", "magicdamage", "spelldamage");
 
     /**
-     * Task K6: the v2 instance of a v1 DM effect instance built by {@link #createV1}, the same JSON that
+     * Task K6: the v2 instance of a v1 DM effect instance built by {@link #v1Shape}, the same JSON that
      * {@code convertV1DmEffect} (convert-v1.ts) produces for it (shared fixture {@code dm-custom-effects.json}). Its own presets
      * become effect rules (stat modifiers {@code modify}, HP/Stress slots {@code grant}, roll modifiers automatic before-roll
      * {@code rollModifier} rules, options optional before-roll rules, resource actions action rules); its uses become the
@@ -190,7 +190,7 @@ public final class DmCustomEffects {
         return effect;
     }
 
-    /** Fields {@link #createV1} writes on a v1 DM effect instance; a stored instance with any other field stays v1 (task Q2). */
+    /** Fields {@link #v1Shape} writes on a v1 DM effect instance; a stored instance with any other field stays v1 (task Q2). */
     private static final Set<String> V1_FIELDS = Set.of("id", "name", "kind", "until", "dmManaged", "text", "dmUsesRemaining",
             "dmUsesMax", "dmConsumeOnRoll", "modifiers", "rollOptions", "mitigation", "actions");
     private static final Set<String> V1_MODIFIER = Set.of("stat", "roll", "value", "dice");
@@ -237,7 +237,7 @@ public final class DmCustomEffects {
 
     /**
      * Why a saved v1 DM effect instance stays v1 (task Q2), or null when {@link #toV2} represents it exactly. Besides
-     * {@link #v2Blocker}, the instance must have exactly the shape {@link #createV1} writes (no other field anywhere, valid
+     * {@link #v2Blocker}, the instance must have exactly the shape {@link #v1Shape} writes (no other field anywhere, valid
      * presets, one to 100 remaining uses), as {@code convertV1DmEffect} (convert-v1.ts) requires: a field {@code toV2} does not
      * read would otherwise be dropped.
      */
@@ -292,7 +292,7 @@ public final class DmCustomEffects {
         // v1 spends one use per roll however many of the effect's options are selected; v2 needs them in one selection group.
         if (uses && !effect.has("dmConsumeOnRoll") && effect.path("rollOptions").size() > 1 && (groups.size() > 1 || groups.contains(null)))
             return "roll options of a use-limited effect must share one exclusive group";
-        // Task L3: a mitigation preset exactly as createV1 writes it: passive, an optional damage type and one damage rule.
+        // Task L3: a mitigation preset exactly as v1Shape writes it: passive, an optional damage type and one damage rule.
         for (JsonNode option : effect.path("mitigation")) {
             if (unknownField(option, V1_MITIGATION) != null || !option.path("id").isTextual() || !option.path("label").isTextual()
                     || !option.path("passive").isBoolean() || !option.path("passive").asBoolean())
@@ -431,8 +431,12 @@ public final class DmCustomEffects {
         return null;
     }
 
-    /** The v1 effect instance the DM dialog definition describes (the instance every DM effect was before task K6). */
-    public static ObjectNode createV1(JsonNode definition) {
+    /**
+     * The v1 instance shape of a DM dialog definition (every DM effect before task K6): only the intermediate {@link #create} converts
+     * with {@link #toV2}, the same conversion a saved v1 instance takes on hydration ({@link #migrateStored}), so the two cannot drift.
+     * Never stored since task M3; tests build saved v1 instances with it (task M2c: no longer public).
+     */
+    static ObjectNode v1Shape(JsonNode definition) {
         String name = definition.path("name").asText("").trim();
         String kind = definition.path("kind").asText();
         String until = definition.path("until").asText("manual");

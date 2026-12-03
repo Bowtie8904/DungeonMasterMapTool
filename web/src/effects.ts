@@ -19,30 +19,8 @@ export interface EffectSource {
   text: string;
 }
 
-/** Resolve brewed effects from current rules, including effects saved before descriptions were added. */
-export function mutagenEffectSource(c: CharacterSheet, e: ActiveEffect): EffectSource | null {
-  const features = [...c.features, ...c.heritage];
-  for (const feature of features) {
-    for (const action of feature.automation?.actions ?? []) {
-      if (!action.mutagens) continue;
-      const benefit = action.mutagens.benefits.find(b => b.effect.name === e.name);
-      if (benefit && e.source === feature.name)
-        return { title: benefit.effect.name, text: benefit.effect.text ?? e.text ?? '' };
-      if (e.lockedHp && (e.source === feature.name || e.source === e.name)) {
-        const source = features.find(f => f.name === e.name);
-        return { title: `From ${e.name}`, text: source?.text ?? e.text ?? '' };
-      }
-      if (e.name === feature.name && e.source === feature.name)
-        return { title: feature.name, text: e.text ?? '' };
-    }
-  }
-  return null;
-}
-
 /** The action that started the effect, with its description when available. */
 export function effectSource(c: CharacterSheet, e: ActiveEffect): EffectSource | null {
-  const mutagen = mutagenEffectSource(c, e);
-  if (mutagen) return mutagen;
   const name = e.source?.trim().toLowerCase();
   let sourceText: string | undefined;
   if (name) {
@@ -74,7 +52,7 @@ export function renderEffects(
 ): void {
   const blocks: HTMLElement[] = [];
   for (const g of groups) {
-    // Task Z3: the dice of a pool the sheet shows are hidden, as on the sheet's effects page (isPoolDie, v1 and v2 dice alike).
+    // Task Z3: the dice of a pool the sheet shows are hidden, as on the sheet's effects page (isPoolDie).
     const pools = dicePoolEffectKeys(g.character);
     const effects = (g.character.effects ?? []).filter(e => !isPoolDie(e, pools) && !isManualOverride(e) && !isVitalityEffect(e));
     if (!effects.length) continue;

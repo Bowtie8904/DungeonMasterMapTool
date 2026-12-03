@@ -6399,7 +6399,7 @@ export const DM_USES_STATE = 'dmUses';
 export const DM_USE_ON_ROLL_RULE = 'dm-use-on-roll';
 
 /**
- * Task K6 (`dm-custom-effect`): converts a stored v1 DM-managed effect instance, as `DmCustomEffects.createV1` builds it, to the
+ * Task K6 (`dm-custom-effect`): converts a stored v1 DM-managed effect instance, as `DmCustomEffects.v1Shape` builds it, to the
  * v2 instance `DmCustomEffects.create` builds. The effect's own fields convert as any effect's. The DM fields map to existing
  * primitives:
  * - `dmManaged` stays the host-stamped protection marker on the instance: the runtime reads it as a protected effect (never
@@ -6420,7 +6420,7 @@ export function convertV1DmEffect(value: unknown, path = '/effect'): DmEffectIns
     if (dmManaged !== true) reject(`${path}/dmManaged`, 'v1-shape', 'Expected a DM-managed effect instance (dmManaged: true)');
     // Task L3: a mitigation preset converts as any effect's mitigation (its own damage.before rules, L2c); the host's
     // DmCustomEffects.toV2 emits the same rules. A preset spends no DM use (v1's damage resolution never spent one). Only the
-    // shape DmCustomEffects.createV1 writes converts (its storedV1Blocker): passive, an optional damage type and one damage rule.
+    // shape DmCustomEffects.v1Shape writes converts (its storedV1Blocker): passive, an optional damage type and one damage rule.
     if (definition.mitigation !== undefined) array(definition.mitigation, `${path}/mitigation`).forEach((preset, i) => {
       const at = `${path}/mitigation/${i}`;
       const option = object(preset, at, ['id', 'label', 'passive', 'when', 'halve', 'double', 'negate', 'reduce', 'severity']);

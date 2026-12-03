@@ -35,8 +35,8 @@ class CopycatCardsTest {
         ObjectNode copy = CopycatCards.prepare(catalog, borrower());
         assertEquals("Grimoire", copy.path("type").asText());
         assertEquals("Presence", copy.path("spellcast").asText());
-        assertEquals("Copycat/Test Card/tokens", copy.path("automation").path("resources").get(0).path("id").asText());
-        assertTrue(copy.path("automation").path("actions").get(0).path("cost").has("Copycat/Test Card/tokens"));
+        // Task M2c: v1 resource IDs are no longer renamed (a v2 borrowed source runs scoped by its pool scope).
+        assertEquals("tokens", copy.path("automation").path("resources").get(0).path("id").asText());
         assertEquals("Copycat/Test Card: Bonus", copy.path("automation").path("actions").get(0).path("steps").get(0).path("effect").path("name").asText());
         assertEquals("featureAction:card:Copycat/Test Card:use", copy.path("automation").path("rollTriggers").get(0).path("on").asText());
         assertEquals("card:Copycat/Test Card/Spell", copy.path("spells").get(0).path("automation").path("rollTriggers").get(0).path("on").asText());
@@ -105,7 +105,7 @@ class CopycatCardsTest {
 
     /** Task J3: a v2 effect's group is an ID, so its namespace is an ID too (v1's "Copycat/<card>/<group>" would fail validation). */
     @Test
-    void aV2EffectGroupIsNamespacedAsAnIdAndAV1GroupKeepsItsSlashes() throws Exception {
+    void aV2EffectGroupIsNamespacedAsAnId() throws Exception {
         ObjectNode v2 = (ObjectNode) JSON.readTree("""
                 {"name":"Stance Card","cardType":"Ability","level":3,"domain":"Codex","automation":{"rules":[
                  {"id":"use","label":"Use","trigger":{"type":"action"},"steps":[
@@ -120,12 +120,6 @@ class CopycatCardsTest {
         // Only the effect's own field is rewritten: a state that shares the group's text keeps its ID.
         assertEquals("stance", steps.get(1).path("steps").get(0).path("id").asText());
         assertEquals(128, CopycatCards.borrowedGroup("Copycat/X", "g".repeat(200)).length());
-        ObjectNode v1 = (ObjectNode) JSON.readTree("""
-                {"name":"Stance Card","cardType":"Ability","level":3,"domain":"Codex","automation":{"actions":[
-                 {"id":"use","steps":[{"op":"effect","effect":{"name":"Stance","group":"stance"}}]}]}}
-                """);
-        assertEquals("Copycat/Stance Card/stance", CopycatCards.prepare(v1, borrower()).path("automation").path("actions").get(0)
-                .path("steps").get(0).path("effect").path("group").asText());
     }
 
     /**

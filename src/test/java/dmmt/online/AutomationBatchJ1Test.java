@@ -59,12 +59,11 @@ class AutomationBatchJ1Test {
     }
 
     @Test
-    void theHostDropsAV2FormAtTheLastHitPointAsItDropsAV1Beastform() throws Exception {
+    void theHostDropsAV2FormAtTheLastHitPointAsItDroppedAV1Beastform() throws Exception {
         JsonNode scenario = scenarios().get(0);
         ObjectNode sheet = (ObjectNode) scenario.path("start").deepCopy();
         AutomationBatch.apply(scenario.path("request"), "pc-1", sheets(sheet), 0);
-        ObjectNode v1 = (ObjectNode) scenario.path("v1").deepCopy();
-        for (ObjectNode candidate : List.of(sheet, v1)) {
+        for (ObjectNode candidate : List.of(sheet)) {
             candidate.withObject("/hp").put("on", candidate.path("hp").path("slots").asInt() - 1);
             DruidEffects.normalize(candidate);
             assertTrue(form(candidate) != null, "kept above the last Hit Point");

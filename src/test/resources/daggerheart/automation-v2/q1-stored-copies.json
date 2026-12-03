@@ -392,44 +392,6 @@
    "strange-pattern": 7
   },
   "nextInstanceId": 7,
-  "automationState": {
-   "version": 1,
-   "sources": {
-    "feat-1": {
-     "source": {
-      "kind": "feature",
-      "name": "Odd Patterns"
-     },
-     "legacy": true,
-     "resources": {
-      "strange-pattern": 7
-     }
-    },
-    "card-3": {
-     "source": {
-      "kind": "card",
-      "name": "Homebrew Surge"
-     },
-     "legacy": true,
-     "counters": {
-      "source": {
-       "used": 1,
-       "per": "longRest"
-      }
-     }
-    },
-    "item-6": {
-     "source": {
-      "kind": "item",
-      "name": "Homebrew Jam"
-     },
-     "legacy": true,
-     "resources": {
-      "jam_portions": 3
-     }
-    }
-   }
-  },
   "permanentHp": 0,
   "scars": 0
  },
@@ -1081,6 +1043,8 @@
    "strange-pattern": 7
   },
   "nextInstanceId": 7,
+  "permanentHp": 0,
+  "scars": 0,
   "automationState": {
    "version": 1,
    "sources": {
@@ -1097,9 +1061,7 @@
      }
     }
    }
-  },
-  "permanentHp": 0,
-  "scars": 0
+  }
  },
  "browser": {
   "evasion": 1,

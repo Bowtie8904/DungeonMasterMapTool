@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { CompendiumEntry, describeAutomation } from './compendium';
+import { CompendiumEntry } from './compendium';
 import { emptyCharacter, normalizeSheet } from './data';
 import { syncDerived } from './engine';
 import { buildCharacter, creationAllowances, creationCardProblems, creationExperienceProblems, creationProblems, emptyChoices, RulesData, startingCards } from './rules';
 import { applyTestingBuild } from './testing';
 
-const feature = (name: string, creation: NonNullable<NonNullable<CompendiumEntry['automation']>['creation']>) => ({
-  name, text: '', automation: { creation },
-});
+type Creation = { hp?: number; stress?: number; evasion?: number; domainCards?: number; domains?: string[]; experienceBonus?: number };
+/** A v2 source declaring a creation grant (the `creation` step of an unconditional passive rule). */
+const grant = (creation: Creation) => ({ rules: [{ id: 'creation', trigger: { type: 'passive' }, steps: [{ type: 'creation', ...creation }] }] }) as never;
+const feature = (name: string, creation: Creation) => ({ name, text: '', automation: grant(creation) });
 const data = (): RulesData => ({
   items: JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/items.json', import.meta.url), 'utf8')).entries,
   classes: [
@@ -21,7 +22,7 @@ const data = (): RulesData => ({
     { id: 'a', name: 'First', features: [feature('First gift', { stress: 1 }), feature('Not inherited', { hp: 8, domainCards: 3 })] },
     { id: 'b', name: 'Second', features: [feature('Also not inherited', { hp: 8 }), feature('Second gift', { evasion: 2 })] },
   ],
-  communities: [{ id: 'community', name: 'Town', automation: { creation: { stress: 1 } }, features: [feature('Breadth', { domains: ['Grace'] })] }],
+  communities: [{ id: 'community', name: 'Town', automation: grant({ stress: 1 }), features: [feature('Breadth', { domains: ['Grace'] })] }],
   transformations: [{ id: 'form', name: 'Changed', features: [feature('New life', { hp: 1 })] }],
   cards: [
     { id: 'a1', name: 'Arcana one', domain: 'Arcana', level: 1 },
@@ -45,18 +46,6 @@ function choices() {
 }
 
 describe('data-driven creation grants', () => {
-  it('describes additive creation and resource automation in the compendium', () => {
-    expect(describeAutomation({ creation: { hp: 1, stress: 1, evasion: 1, domainCards: 1, domains: ['Grace'] },
-      resources: [{ id: 'favor', label: 'Favor', initial: 3, max: 6 }],
-      rollOptions: [{ id: 'patron', label: 'Patron Die', roll: 'attack', cost: { favor: 1 } }],
-      damage: { extraDice: 1, dropLowest: 1 },
-    })).toEqual([
-      'Favor: starts at 3, maximum 6', 'At creation: HP +1', 'At creation: STRESS +1', 'At creation: EVASION +1',
-      'At creation: domain cards +1', 'At creation: additional domains Grace',
-      'Optional attack bonus: Patron Die (cost: 1 favor)', 'Weapon damage: 1 extra dice, discard 1 lowest',
-    ]);
-  });
-
   it('combines class, foundation, selected mixed heritage, community and transformation grants', () => {
     const d = data(), ch = choices();
     expect(creationAllowances(d, ch)).toEqual({ hp: 2, stress: 2, evasion: 2, domainCards: 3, experienceBonus: 0, domains: ['Arcana', 'Grace'] });
@@ -121,9 +110,9 @@ describe('data-driven creation grants', () => {
 
     it('aggregates grants from every supported creation source without inferring feature names', () => {
       const d = bonusData(), ch = { ...choices(), experienceBonusIndex: 0 };
-      d.classes[0].automation = { creation: { experienceBonus: 1 } };
+      d.classes[0].automation = grant({ experienceBonus: 1 });
       d.communities[0].features!.push(feature('Another source', { experienceBonus: 1 }));
-      d.transformations[0].automation = { creation: { experienceBonus: 1 } };
+      d.transformations[0].automation = grant({ experienceBonus: 1 });
       expect(creationAllowances(d, ch).experienceBonus).toBe(4);
       expect(buildCharacter(d, ch).experiences.map((e) => e.mod)).toEqual([6, 2]);
       d.ancestries[0].features![0] = { name: 'Purposeful Design', text: 'Not an automated feature.' };
@@ -132,13 +121,13 @@ describe('data-driven creation grants', () => {
 
     it('uses whole-ancestry bonuses only when unmixed and ignores invalid grant values', () => {
       const d = data(), ch = { ...choices(), experienceBonusIndex: 0 };
-      d.ancestries[0].automation = { creation: { experienceBonus: 1 } };
+      d.ancestries[0].automation = grant({ experienceBonus: 1 });
       d.ancestries[0].features![1] = { name: 'Other feature', text: '' };
       expect(buildCharacter(d, ch).experiences.map((e) => e.mod)).toEqual([2, 2]);
       ch.ancestry2 = '';
       expect(buildCharacter(d, ch).experiences.map((e) => e.mod)).toEqual([3, 2]);
       for (const experienceBonus of [NaN, Infinity, -1, 0]) {
-        d.ancestries[0].automation = { creation: { experienceBonus } };
+        d.ancestries[0].automation = grant({ experienceBonus });
         expect(creationAllowances(d, ch).experienceBonus).toBe(0);
         expect(creationExperienceProblems(d, ch)).toEqual([]);
       }
@@ -154,7 +143,7 @@ describe('data-driven creation grants', () => {
 
     it('does not reapply new compendium creation metadata on a legacy sheet reload', () => {
       const c = buildCharacter(data(), choices());
-      c.heritage[0].automation = { creation: { experienceBonus: 1 } };
+      c.heritage[0].automation = grant({ experienceBonus: 1 });
       const restored = normalizeSheet(JSON.parse(JSON.stringify(c)), c.name);
       syncDerived(restored);
       expect(restored.experiences.map((e) => e.mod)).toEqual([2, 2]);
@@ -186,7 +175,7 @@ describe('data-driven creation grants', () => {
 
   it('uses whole-ancestry automation only for an unmixed ancestry', () => {
     const d = data(), ch = choices();
-    d.ancestries[0].automation = { creation: { hp: 2 } };
+    d.ancestries[0].automation = grant({ hp: 2 });
     expect(creationAllowances(d, ch).hp).toBe(2);
     ch.ancestry2 = '';
     expect(creationAllowances(d, ch).hp).toBe(12);
@@ -195,7 +184,7 @@ describe('data-driven creation grants', () => {
   it('does not infer automation from names and applies entry-level transformation grants once', () => {
     const d = data(), ch = choices();
     d.ancestries[0].features![0] = { name: 'Endurance', text: 'Not an automated grant.' };
-    d.transformations[0].automation = { creation: { stress: 1 } };
+    d.transformations[0].automation = grant({ stress: 1 });
     const c = buildCharacter(d, ch);
     expect(c.hp.slots).toBe(8);
     expect(c.stress.slots).toBe(8);
@@ -217,7 +206,7 @@ describe('data-driven creation grants', () => {
 
   it('caps tracks, routes overflow cards to the vault and never mutates catalog automation', () => {
     const d = data(), ch = choices();
-    d.classes[0].automation = { creation: { hp: 100, stress: 100, domainCards: 3 } };
+    d.classes[0].automation = grant({ hp: 100, stress: 100, domainCards: 3 });
     for (let i = 3; i <= 5; i++) d.cards.push({ id: `extra${i}`, name: `Extra ${i}`, level: 1, domain: 'Arcana' });
     ch.cards.push('Extra 3', 'Extra 4', 'Extra 5');
     const original = structuredClone(d);
@@ -234,7 +223,7 @@ describe('data-driven creation grants', () => {
     c.hp.slots = 9;
     c.stress.slots = 8;
     c.evasion = 13;
-    c.heritage.push({ name: 'Previously applied', source: 'Ancestry', text: '', automation: { creation: { hp: 1, stress: 1, evasion: 1 } } });
+    c.heritage.push({ name: 'Previously applied', source: 'Ancestry', text: '', automation: grant({ hp: 1, stress: 1, evasion: 1 }) });
     const restored = normalizeSheet(JSON.parse(JSON.stringify(c)), c.name);
     syncDerived(restored);
     expect([restored.hp.slots, restored.stress.slots, restored.evasion]).toEqual([9, 8, 13]);

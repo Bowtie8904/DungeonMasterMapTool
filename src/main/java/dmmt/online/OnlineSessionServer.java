@@ -642,9 +642,9 @@ public final class OnlineSessionServer {
             JsonNode values = sheet.path(row[0]);
             for (JsonNode entry : values.isArray() ? values : values.isObject() ? List.of(values) : List.<JsonNode>of()) {
                 // Rows CatalogSheets links to a catalog entry follow its rules (an override is kept whole on a version switch).
-                // Task Z1: a linked grant's item (and v1's talisman) is named after the card that created it, never a copy of it.
+                // Task Z1: a linked grant's item is named after the card that created it, never a copy of it.
                 if (!(entry instanceof ObjectNode object) || object.path("custom").asBoolean() || object.has("generated")
-                        || object.has("catalog") || object.has(LinkedGrants.ITEM) || object.has("witchTalisman")) continue;
+                        || object.has("catalog") || object.has(LinkedGrants.ITEM)) continue;
                 String name = object.path("name").asText("");
                 JsonNode catalog = catalogCopy.apply(row[1] + ":" + name, name);
                 if (catalog == null || !catalog.isObject()) continue;
@@ -1986,7 +1986,6 @@ public final class OnlineSessionServer {
             setSheetName(saved, name);
             boolean renamed = !name.equals(actor.getName());
             validateDeathSave(saved, previous);
-            WitchEffects.validateSave(saved, previous);
             InvisibilityEffects.validateSave(saved, previous);
             LinkedGrants.validateSave(saved, previous);
             if (!saved.has("scars") && previous.has("scars"))
@@ -4823,7 +4822,6 @@ public final class OnlineSessionServer {
         party.forEach((id, sheet) -> before.put(id, sheet.deepCopy()));
         Map<String, ObjectNode> previousParty = new java.util.LinkedHashMap<>();
         for (String id : party.keySet()) previousParty.put(id, normalizationOriginal(originals, id));
-        WitchEffects.synchronize(party, previousParty);
         // Task Z1: a holder's spends of another character's pool (its mirror fell) reach that pool, and every mirror is refreshed
         // before the lifecycle reads them (an effect that lasts while its applier's tokens remain).
         LinkedGrants.settleSourcePools(party, previousParty, sourcePoolLocator());
@@ -4912,14 +4910,6 @@ public final class OnlineSessionServer {
             for (JsonNode effect : effects)
                 if (effect.path("id").equals(old.path("id")) && effect.path("sourceActorId").equals(old.path("sourceActorId"))) present = true;
             if (!present) effects.add(old.deepCopy());
-        }
-        for (JsonNode old : before.path("inventory")) {
-            Campaign.Actor source = campaign.actor(old.path("witchTalisman").path("sourceActorId").asText());
-            if (source == null || !source.isDisabled()) continue;
-            ArrayNode inventory = sheet.withArray("inventory");
-            boolean present = false;
-            for (JsonNode item : inventory) if (item.path("witchTalisman").equals(old.path("witchTalisman"))) present = true;
-            if (!present) inventory.add(old.deepCopy());
         }
         // Task Z1: a disabled character's linked item stays where it is.
         for (JsonNode old : before.path("inventory")) {

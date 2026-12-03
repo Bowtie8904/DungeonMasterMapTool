@@ -82,7 +82,7 @@ class DmCustomEffectsQ2Test {
         definition.withArray("parts").addObject().put("type", "action").put("target", "stress").put("operation", "clear")
                 .put("label", "Breathe").put("value", 1).put("stressCost", 0).put("hopeCost", 1);
         definition.withArray("parts").addObject().put("type", "stat").put("target", "stressSlots").put("value", 1);
-        ObjectNode v1 = DmCustomEffects.createV1(definition);
+        ObjectNode v1 = DmCustomEffects.v1Shape(definition);
         ObjectNode sheet = sheetWith(v1);
         assertEquals(1, DmCustomEffects.migrateStored(sheet));
         assertEquals(DmCustomEffects.toV2(v1), sheet.path("effects").get(0));

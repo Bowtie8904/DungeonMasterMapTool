@@ -1,11 +1,11 @@
-import { v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, handsUsed, ignoresWeaponBurden, type Weapon } from './data';
 import { syncDerived } from './engine';
 import { creationIgnoresWeaponBurden, emptyChoices, type RulesData } from './rules';
 
-const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
+const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
 const primary: Weapon = { name: 'Greatsword', slot: 'Primary', damage: 'd10+3', damageType: 'phys', trait: 'Strength', range: 'Melee', hands: 2, tier: 1 };
 const secondary: Weapon = { ...primary, name: 'Dagger', slot: 'Secondary', damage: 'd8+2', hands: 1 };
 

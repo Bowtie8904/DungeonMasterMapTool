@@ -2,6 +2,7 @@
 // Rules content follows the Daggerheart SRD 1.0 (Darrington Press Community Gaming License).
 
 import type { ActiveEffect, Automation } from './engine';
+import type { Reset } from '../automation-v2/schema';
 import { syncDeathState } from './death';
 import { migrateVitality } from './vitality';
 import { syncAutomationState, type AutomationState } from './automation-state';
@@ -51,6 +52,8 @@ export interface Weapon {
   profile?: string;
   /** Transient: attack-linked replacement damage die size (Devastating); never saved. */
   dieOverride?: number;
+  /** Transient: extra damage dice of a feature weapon the sheet builds for a v2 `requestDamage` (`generated: "feature"`); never saved. */
+  featureExtraDice?: number;
 }
 
 export interface Armor {
@@ -248,7 +251,8 @@ export interface CharacterSheet {
   /** Active buffs and debuffs (Effects tab) */
   effects: ActiveEffect[];
   /** Limited-use counters keyed by source (features, cards, items) */
-  usage: Record<string, { used: number; per: NonNullable<Automation['uses']>['per'] }>;
+  /** Saved use counters by source key; a v2 source's declared counters are seeded from them (automation-state.ts). */
+  usage: Record<string, { used: number; per: Reset }>;
   /** Current custom spendable pools. Definitions live on active automation sources. */
   resources?: Record<string, number>;
   /** Generic source-namespaced automation state; unreadable values are preserved (see automation-state.ts). */

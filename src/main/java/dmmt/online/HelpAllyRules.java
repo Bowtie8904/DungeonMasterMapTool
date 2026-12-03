@@ -6,11 +6,8 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Random;
 import java.util.Set;
 
 /** One-use assistance; helper dice share a highest-result pool with the acting character's advantage. */
@@ -123,46 +120,6 @@ final class HelpAllyRules {
         if (!value.isInt() || !DICE.contains(value.asInt()))
             throw new IllegalArgumentException("Choose a Help advantage die: d4, d6, d8, d10, d12, d20 or d100.");
         return value.asInt();
-    }
-
-    static ObjectNode effect(String helperId, String helperName, JsonNode rule, JsonNode experiences) {
-        int sides = die(rule.path("die"));
-        ObjectNode effect = MAPPER.createObjectNode().put("id", "help-" + java.util.UUID.randomUUID())
-                .put("name", "Help from " + helperName).put("kind", "buff").put("until", "manual")
-                .put("source", "Help an Ally").put("sourceActorId", helperId)
-                .put("text", "d" + sides + " advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.");
-        ObjectNode help = effect.putObject("helpAlly").put("die", sides);
-        if (rule.path("spellcastOnly").asBoolean()) help.put("spellcastOnly", true);
-        String target = help.path("spellcastOnly").asBoolean() ? "spellcast" : "action";
-        ArrayNode options = effect.putArray("rollOptions");
-        options.addObject().put("id", "help").put("label", "Help an Ally").put("roll", target)
-                .put("advantage", "advantage").put("helpAllyDie", sides).put("defaultOn", true).put("hostOwned", true)
-                .put("description", "Fixed d" + sides + " helper die; only the highest advantage result is added. Consumed by this action.");
-        ((ObjectNode) options.get(0)).putArray("excludeRolls").add("reaction").add("damage");
-        int index = 0;
-        for (JsonNode experience : experiences) {
-            if (!experience.path("name").isTextual() || !experience.path("mod").isInt()) continue;
-            ObjectNode option = options.addObject().put("id", "experience-" + index++)
-                    .put("label", "Tactician: " + experience.path("name").asText())
-                    .put("roll", target).put("value", experience.path("mod").asInt()).put("hostOwned", true)
-                    .put("exclusive", "tactician-experience");
-            option.putObject("cost").put("hope", 1);
-            option.putArray("excludeRolls").add("reaction").add("damage");
-        }
-        return effect;
-    }
-
-    static void validateEffects(JsonNode before, JsonNode next) {
-        Map<String, JsonNode> previous = new HashMap<>();
-        for (JsonNode effect : before.path("effects"))
-            if (effect.has("helpAlly")) previous.put(effect.path("id").asText(), effect);
-        Set<String> ids = new HashSet<>();
-        for (JsonNode effect : next.path("effects")) {
-            String id = effect.path("id").asText();
-            if (!effect.has("helpAlly") && !previous.containsKey(id)) continue;
-            if (!ids.add(id) || !effect.equals(previous.get(id)))
-                throw new IllegalArgumentException("Help buffs and their dice are determined by the host. Remove the buff with X.");
-        }
     }
 
     static void refreshPool(ObjectNode roll) {

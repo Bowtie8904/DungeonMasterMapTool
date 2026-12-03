@@ -8,7 +8,7 @@ import { CompendiumEntry, addToSheet, armorFrom, cardFrom, fetchCompendiumCatego
 import { Automation, syncDerived } from './engine';
 import { CLASS_GUIDES, ClassGuide, GENERIC_GUIDE } from './guide';
 import { martialStances, setKnownStances, stanceProblems } from './brawler';
-import { creationGrant, ignoresBurden, stanceCatalog } from './creation-declarations';
+import { creationGrant, ignoresBurden, stanceCatalog, type Stance } from './creation-declarations';
 import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionDeclaration, companionRules, companionTrainingCount, companionTrainingProblems } from './companion';
 import type { CompanionRules } from './companion';
 import { syncBackgroundDetails } from './background';
@@ -255,14 +255,13 @@ function creationItemProblems(d: RulesData, ch: CreationChoices): string[] {
 }
 
 /**
- * The creation element choices a feature's automation offers: v1 `elementChoice`, or (task I3) the values of the v2 source's
- * passive enum state `element`, the state the sheet's legacy `element` field maps to (see the schema reference's reserved
- * state slots), which seeds it.
+ * The creation element choices a feature's automation offers (task I3): the values of the v2 source's passive enum state
+ * `element`, the state the sheet's `element` field maps to (see the schema reference's reserved state slots), which seeds it.
+ * v1 `elementChoice` is read by no live path (task M2c).
  */
 export function elementChoices(automation: unknown): string[] {
   if (!automation || typeof automation !== 'object') return [];
-  const a = automation as { elementChoice?: unknown; rules?: unknown };
-  if (Array.isArray(a.elementChoice)) return a.elementChoice.filter((x): x is string => typeof x === 'string');
+  const a = automation as { rules?: unknown };
   if (!Array.isArray(a.rules)) return [];
   for (const rule of a.rules as { trigger?: { type?: unknown }; steps?: unknown }[]) {
     if (rule?.trigger?.type !== 'passive' || !Array.isArray(rule.steps)) continue;
@@ -549,7 +548,7 @@ export function levelUpProblems(d: RulesData, c: CharacterSheet, rec: LevelUpRec
   return p;
 }
 
-export function levelUpStances(d: RulesData, c: CharacterSheet, rec: LevelUpRecord): { catalog: NonNullable<Automation['stances']>; count: number } {
+export function levelUpStances(d: RulesData, c: CharacterSheet, rec: LevelUpRecord): { catalog: Stance[]; count: number } {
   const catalog = martialStances(c);
   if (catalog.length) return { catalog, count: 1 };
   const foundation = rec.advancements.find(a => a.multiclass)?.multiclass?.subclass;

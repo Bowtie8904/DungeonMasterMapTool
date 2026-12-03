@@ -388,11 +388,6 @@ export interface RuntimeContext {
    * reads the Druid class catalog). Without it such a step fails.
    */
   catalogForms?(group: string): readonly FormStep[] | Promise<readonly FormStep[]>;
-  /**
-   * Task J1: form waivers of the sheet's active v1 sources (v1 `beastformFree` of an inventory item with quantity), after those the
-   * v2 sources declare (`formWaiver`).
-   */
-  legacyFormWaivers?: readonly { name: string; group: string; forms: readonly string[] }[];
   /** Returns an integer in 1..sides. Defaults to a uniform cryptographic die. */
   rollDie?(sides: number): number;
   /** Returns a new effect ID (1-300 characters). Defaults to a random UUID. */
@@ -2291,9 +2286,8 @@ class Execution {
 
   /** Task J1: the name of the first active source whose `formWaiver` of `group` lists `form` (v1 `freeBeastformItem`). */
   private formWaiver(from: RuntimeSource, group: string, form: string): string | undefined {
-    const own = this.poolSources(from).find(source => !source.inactive
-      && formSteps(source.automation, 'formWaiver').some(step => step.group === group && step.forms.includes(form)));
-    return own?.name ?? this.ctx.legacyFormWaivers?.find(waiver => waiver.group === group && waiver.forms.includes(form))?.name;
+    return this.poolSources(from).find(source => !source.inactive
+      && formSteps(source.automation, 'formWaiver').some(step => step.group === group && step.forms.includes(form)))?.name;
   }
 
   /**
