@@ -1,10 +1,13 @@
 // Task RD5: creation, burden and import from v2 sources. The maintained catalogs hold the entries that declare `creation`,
 // `ignoreWeaponBurden` and martial stances as v2 now; the v1 originals (the archive) are the oracle: creation, level-up, the
 // known-stance list and the hands check give the same sheets from either.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { convertV1Automation } from '../automation-v2/convert-v1';
 import { loadCatalog } from '../automation-v2/catalog';
+import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { rollEventContext, rollEventData } from '../automation-v2/roll-event';
+import { runRule, type RuntimeContext } from '../automation-v2/runtime';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { readAutomationState } from './automation-state';
 import { martialStances, missingStanceChoices, setKnownStances, stanceProblems } from './brawler';
@@ -253,5 +256,91 @@ describe('RD5 martial stances from v2 sources', () => {
       expect(levelUpStances(d, c, levelUp(d))).toMatchObject({ count: 2 });
       expect(levelUpStances(d, c, levelUp(d)).catalog.every(s => s.tier === 1)).toBe(true);
     }
+  });
+});
+
+describe('RD5 stance list of a v2 source whose record is seeded short', () => {
+  const shortSheet = () => {
+    const d = live;
+    const ch = { ...choicesFor(d, 'Brawler'), subclass: subclassesOf(d, 'Brawler').find(s => s.includes('Martial Artist'))!, stances: ['Quick', 'Favored'] };
+    const c = buildCharacter(d, ch);
+    c.resources = { focus: 3 };
+    setKnownStances(c, ['Quick']); // an existing character whose record holds fewer stances than it should
+    return c;
+  };
+  const shift = async (c: CharacterSheet, stance: string) => {
+    const { sources } = sheetSources(c);
+    const options: string[][] = [];
+    const ctx: RuntimeContext = { ...sheetContext(c, { sources }), createId: () => 'effect-1',
+      interactions: { choose: request => { options.push(request.options.map(option => option.id)); return [stance]; } } };
+    const result = await runRule(ctx, sources.find(source => source.name === 'Stance Fighter')!, 'action-shift');
+    return { result, options };
+  };
+
+  it('refuses a stance the record does not list, and shifts into it once setKnownStances saved it (the missing-choices dialog)', async () => {
+    const c = shortSheet();
+    const before = await shift(c, 'Reliable');
+    expect(before.result.status).not.toBe('completed');
+    // The dialog's "Save N missing stance choices" saves through setKnownStances, never the sheet list alone.
+    setKnownStances(c, [...c.knownStances!, 'Reliable']);
+    const source = c.features.find(f => stanceCatalog(f.automation).length && isV2(f.automation))!;
+    expect(readAutomationState(c)?.sources[source.instanceId!]?.state?.knownStances).toEqual(['Quick', 'Reliable']);
+    const after = await shift(c, 'Reliable');
+    expect(after.result.status).toBe('completed');
+    expect(after.options[0]).toEqual(['Quick', 'Reliable']);
+  });
+
+  it('would leave the record short if only the sheet list were written (why every writer uses setKnownStances)', async () => {
+    const c = shortSheet();
+    c.knownStances = ['Quick', 'Reliable'];
+    expect((await shift(c, 'Reliable')).result.status).not.toBe('completed');
+  });
+});
+
+describe('RD5 Invigorating of the live Stance Fighter', () => {
+  // v1 checks the d4 on the host (OnlineSessionServerTest.invigoratingChecksEachAttackOnceCapsFocusAndRequiresItsActiveStance):
+  // a 4 gains one Focus up to the cap of 6, any other face reports "No resource gained.", and it needs the Invigorating stance.
+  const invigorating = async (face: number, focus: number, stance = true) => {
+    const d = live;
+    const ch = { ...choicesFor(d, 'Brawler'), subclass: subclassesOf(d, 'Brawler').find(s => s.includes('Martial Artist'))!, stances: ['Quick', 'Favored'] };
+    const c = buildCharacter(d, ch);
+    c.resources = { focus };
+    if (stance) c.effects.push({ id: 'stance', name: 'Invigorating', kind: 'buff', until: 'scene', modifiers: [], stance: true } as never);
+    const { sources } = sheetSources(c);
+    const ctx: RuntimeContext = { ...sheetContext(c, { sources }), rollDie: () => face };
+    const event = { roll: rollEventData(rollEventContext({ kind: 'action', tags: ['attack', 'action'] }), { total: 12 }) };
+    const result = await runRule(ctx, sources.find(source => source.name === 'Stance Fighter')!, 'trigger-invigorating', event);
+    return { result };
+  };
+
+  it.each([[4, 5, 6, 'gains'], [4, 6, 6, 'stays at the cap'], [3, 5, 5, 'gains nothing on a 3'], [3, 6, 6, 'gains nothing on a 3 at the cap']])(
+    'd4 = %i at Focus %i leaves Focus %i (%s)', async (face, focus, expected) => {
+      const { result } = await invigorating(face, focus);
+      expect(result.status).toBe('completed');
+      if (result.status !== 'completed') return;
+      const change = result.operations.find(op => op.type === 'change');
+      const final = change ? (change as unknown as { after: number }).after : focus;
+      expect(final).toBe(expected);
+      if (face !== 4) expect(result.reports).toEqual(['No resource gained.']);
+    });
+});
+
+describe('RD5 unrecognized stance declarations', () => {
+  const declared = (options: unknown[], steps: unknown[] = []) => ({ rules: [
+    { id: 'stances', trigger: { type: 'passive' }, steps: [{ type: 'state', id: 'knownStances', valueType: { array: 'string', maxItems: 1000 }, initial: [] }] },
+    { id: 'shift', trigger: { type: 'action' }, steps: [{ type: 'choose', prompt: 'Shift', options, min: 1, max: 1, as: 'stance' }, ...steps] }] });
+  const mode = (name: string) => ({ type: 'setMode', group: 'stance', mode: name, effect: { key: name, name, kind: 'buff', duration: 'scene', text: name } });
+
+  it('warns once about a stance without a tier condition (read as tier 1) and one without a mode, instead of reading it silently', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const automation = declared([{ id: 'Plain', label: 'Plain' }, { id: 'Orphan', label: 'Orphan', condition: { expr: 'actor.tier >= 2' } }], [mode('Plain')]);
+      expect(stanceCatalog(automation).map(s => [s.name, s.tier])).toEqual([['Plain', 1]]);
+      expect(stanceCatalog(automation)).toHaveLength(1);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toContain('no "actor.tier >= N" condition');
+      expect(stanceCatalog(declared([]))).toEqual([]);
+      expect(String(warn.mock.calls[1][0])).toContain('no choose step "stance"');
+    } finally { warn.mockRestore(); }
   });
 });

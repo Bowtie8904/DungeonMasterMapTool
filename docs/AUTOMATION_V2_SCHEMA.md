@@ -3143,7 +3143,9 @@ and a mixed sheet. The host reads none of them (it never builds a character); it
 **Martial stances.** A v2 source declares its stances as F2 wrote them (`Automation.stances`): the passive state `knownStances` and the
 `shiftStance` action's `choose` (`as: "stance"`, one option per stance whose condition carries `actor.tier >= <tier>`) with one
 `setMode` of group `stance` per stance. `stanceCatalog` reads that shape back: the options in order (a stance an action lists twice, as
-Stance Fighter's flow shift does, counts once), the tier of the condition (1 without one), the stance's `setMode` effect (its text is the
+Stance Fighter's flow shift does, counts once), the tier of the condition (1 without one, with a console warning: the declaration shape is the converter's, and an option without
+`actor.tier >= N`, a source with `knownStances` but no `stance` choice, or a stance without its `setMode` is reported once, never read
+silently differently), the stance's `setMode` effect (its text is the
 stance text) and `chooseTrait` when the branch that shifts into it first asks for a `trait` choice. A source without the
 `knownStances` state has no stances. `martialStances` (the known-stance dialog list, the testing builds), `levelUpStances` (including a
 multiclass Martial Artist foundation), the creation and level-up validation, the Mancer steps and the Demiplane import use it.
@@ -3156,8 +3158,10 @@ v1 dialog's section that saves missing stance choices for an existing character 
 
 **Demiplane aliases.** A catalog entry may list `aliases` (other spellings of its name). The import matches equipment by its exact name
 first and then by an alias, case, spacing and apostrophe-insensitively, as it matched names before; the ambiguity refusal (two entries for
-one spelling) is unchanged. The only alias in the catalogs is "50ft of rope" on "50 feet of rope" (v1 hard-coded it in `demiplane.ts`).
-Nothing else in the import changed.
+one spelling) is unchanged. `aliases` is declared on the catalog entry in the shared JSON Schema (at most 32 nonblank names, checked by both
+validators, fixtures `RD5: ...aliases`). v1 hard-coded "50ft of rope" for "50 feet of rope"; that spelling still matches when no entry lists
+it, and the catalog's own `aliases` for the rope entry is a separate data change (pending the owner's approval). Nothing else in the
+import changed.
 
 **`Step.itemId` (named blocker).** The only producer of a step `{op: "inventory", itemId}` is the host's foraged-item claim of a rest, a
 v1-shaped chat benefit it builds itself; no catalog authors it, and the v2 forage (`restConfig`, RD1) already commits through the host.

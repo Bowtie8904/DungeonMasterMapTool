@@ -36,6 +36,13 @@ export function ignoresBurden(automation: unknown): boolean {
 }
 
 const TIER = /actor\.tier\s*>=\s*(\d+)/;
+const warned = new WeakSet<object>();
+/** A stance declaration that does not have the converter's shape is reported once, never silently read differently. */
+function unrecognized(automation: object, message: string): void {
+  if (warned.has(automation)) return;
+  warned.add(automation);
+  console.warn(`Automation v2 stance declaration not recognized: ${message}`);
+}
 
 /**
  * The martial stances a source declares. v1: `stances`. v2 (`Automation.stances` of the converter): the passive state
@@ -59,7 +66,9 @@ export function stanceCatalog(automation: unknown): Stance[] {
             // The flow shift of Stance Fighter offers the same stances as the shift: each stance is listed once.
             if (options.some(listed => listed.id === option.id)) continue;
             const condition = option.condition && typeof option.condition === 'object' ? option.condition.expr : '';
-            options.push({ id: option.id, tier: Number(TIER.exec(condition)?.[1] ?? 1) });
+            const tier = TIER.exec(condition)?.[1];
+            if (tier === undefined) unrecognized(automation, `the stance "${option.id}" has no "actor.tier >= N" condition, so it is read as tier 1`);
+            options.push({ id: option.id, tier: Number(tier ?? 1) });
           }
           break;
         case 'setMode':
@@ -73,8 +82,10 @@ export function stanceCatalog(automation: unknown): Stance[] {
     }
   };
   for (const rule of automation.rules) if (Array.isArray(rule?.steps)) walk(rule.steps, false);
+  if (!options.length) unrecognized(automation, 'it declares knownStances but no choose step "stance" lists a stance');
   return options.flatMap(option => {
     const mode = modes.get(option.id);
+    if (!mode) unrecognized(automation, `the stance "${option.id}" has no setMode step of group "stance", so it is not offered`);
     return mode ? [{ name: option.id, tier: option.tier, effect: mode.effect, ...mode.chooseTrait && { chooseTrait: true } }] : [];
   });
 }

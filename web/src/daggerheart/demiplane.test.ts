@@ -622,18 +622,19 @@ describe('Demiplane reconstruction', () => {
     expect(recreateDemiplane(source, data, exact).character.inventory.find(e => e.name === '50ft of Rope')?.note).toBe('Host rope entry');
   });
 
-  it('reads the other spellings of an item from its catalog aliases (task RD5), and nowhere else', () => {
+  it('reads the other spellings of an item from its catalog aliases (task RD5), keeping the old rope spelling without them', () => {
     const source = fixture(1);
-    source.engines.push({ name: 'core/selection/equipment/custom/index.eng', key: 'rope', args: { customName: '50ft of Rope' } });
+    source.engines.push({ name: 'core/selection/equipment/custom/index.eng', key: 'rope', args: { customName: 'fifty FEET of rope' } });
     const rope = items.find((e: { name: string }) => e.name === '50 feet of rope')!;
-    expect(rope.aliases).toEqual(['50ft of rope']);
     const bare = items.map((e: { name: string }) => e === rope ? { ...rope, aliases: undefined } : e);
-    expect(recreateDemiplane(source, data, bare).character.inventory.some(e => e.name === '50 feet of rope' && e.qty === 2)).toBe(false);
-    expect(recreateDemiplane(source, data, bare).issues.join('\n')).toContain('Custom item "50ft of Rope"');
-    const renamed = items.map((e: { name: string }) => e === rope ? { ...rope, aliases: ['Fifty feet of rope'] } : e);
-    source.engines.find(e => e.key === 'rope')!.args.customName = 'fifty FEET of rope';
-    expect(recreateDemiplane(source, data, renamed).issues.join('\n')).not.toContain('Custom item');
-    expect(recreateDemiplane(source, data, items).issues.join('\n')).toContain('Custom item "fifty FEET of rope"');
+    // No alias lists the spelling: it is a custom item.
+    expect(recreateDemiplane(source, data, bare).issues.join('\n')).toContain('Custom item "fifty FEET of rope"');
+    const aliased = items.map((e: { name: string }) => e === rope ? { ...rope, aliases: ['Fifty feet of rope'] } : e);
+    expect(recreateDemiplane(source, data, aliased).issues.join('\n')).not.toContain('Custom item');
+    // Until the catalog lists its aliases the previous hard-coded spelling still matches.
+    source.engines.find(e => e.key === 'rope')!.args.customName = '50ft of Rope';
+    expect(recreateDemiplane(source, data, bare).issues.join('\n')).not.toContain('Custom item');
+    expect(recreateDemiplane(source, data, bare).character.inventory.some(e => e.name === '50 feet of rope')).toBe(true);
   });
 
   it('matches SRD 2 keepsakes regardless of typographic apostrophes', () => {

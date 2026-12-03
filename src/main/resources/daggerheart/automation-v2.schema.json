@@ -126,7 +126,10 @@
     },
     "entry": {
       "allOf": [{ "$ref": "#/$defs/source" }],
-      "type": "object", "required": ["id"], "properties": { "id": { "$ref": "#/$defs/id" } }
+      "type": "object", "required": ["id"], "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "aliases": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/label" } }
+      }
     },
     "automation": {
       "type": "object", "required": ["rules"], "additionalProperties": false,
