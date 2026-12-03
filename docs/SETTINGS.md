@@ -318,7 +318,7 @@ Folder holding campaigns: players (password hashes), actors, actor folders, artw
 
 **Default:** empty (a `dmmap-daggerheart` folder beside the settings file). **Applies:** Live (read on every compendium request).
 
-Folder with the Daggerheart compendium JSON files (classes, ancestries, armor, weapons, domain cards, consumables, ...) that players browse in the Compendium tab of the online client and that drive sheet automation. Every `*.json` file in the folder becomes a compendium category, so homebrew files can be added next to the shipped ones; the format is described in `docs/DAGGERHEART_DATA.md`. Relative paths resolve against the folder of the settings file.
+Folder with the Daggerheart compendium JSON files (classes, ancestries, armor, weapons, domain cards, consumables, ...) that players browse in the Compendium tab of the online client and that drive sheet automation. Every `*.json` file in the folder becomes a compendium category, so homebrew files can be added next to the shipped ones; the format (automation v2, `"version": 2`) is described in `docs/DAGGERHEART_DATA.md`; files in the older version-1 format are converted when loaded. Relative paths resolve against the folder of the settings file.
 
 Edit the nine standard JSON files in this directory directly; the app has no catalog editor. Malformed files are
 reported with the file name and JSON line/column, and other validation problems are logged with the file, entry and

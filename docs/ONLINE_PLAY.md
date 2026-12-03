@@ -26,3 +26,40 @@ While a campaign is selected, the left sidebar keeps the campaign's party list v
 The party list shows enabled actors by default. Use the eye toggle to include disabled actors, search by actor or owner, and drag the bottom grip to resize the list; its collapse toggle, disabled-actor choice, density and custom height are remembered. Choose detailed rows or compact chips from **More → Density**. Rows show owner presence, whether the actor has a token on the current map, and available character resources. Hover over the row's map button to locate an existing token or place the actor at the view centre. With a campaign selected, number keys **1–9** locate or place the first nine listed actors alphabetically while the map or party list has focus. **On this map** lists adversary tokens; select one to center it on the map. Disabled actors remain placeable and openable when shown. The last campaign is restored on startup unless you close it.
 
 On the character sheet, the **Loot** tab lists inventory items alphabetically and can be searched by name or description. Weapon traits are written out in full in **Equipment**.
+
+## Character automation and older data
+
+Character sheets, the Compendium and the DM tools run all class, feature, card, item and effect automation from the catalog files in `dmmap-daggerheart` (automation v2: rules with triggers and steps). The format is described in [Daggerheart data](DAGGERHEART_DATA.md#automation-rules); the full reference is the [automation v2 schema](AUTOMATION_V2_SCHEMA.md).
+
+- **Older catalogs and characters convert on load.** Catalog files and saved characters from earlier versions (version-1 automation) are converted to v2 when they load, so they keep working without any action. Customize copies of the DM compendium are rewritten once, with `.bak` backups beside the catalog file.
+- **Automation that cannot be converted does not run.** If a custom card, item, effect or catalog entry holds old automation that cannot be converted exactly, its actions are unavailable instead of being approximated: the sheet row shows "Its automation is in the retired version-1 format and could not be converted to v2, so its actions are unavailable. Re-add it from the compendium, or update its catalog entry.", the browser console names the file, entry and field, and the host reports the same problem when an action of that source is attempted. Everything else keeps working.
+- **One-time data migration.** `npm run automation:migrate-data -- "<data folder>" --dry-run` (in the `web` folder, with the app closed) reports what would change in saved characters and the DM's catalog files. Without `--dry-run` it backs up every file it changes and converts them; `--restore "<backup folder>"` puts everything back. See [Migrating your data to v2](DAGGERHEART_DATA.md#migrating-your-data-to-v2).
+
+Automation v2 changes neither the Online Play protocol version nor the DM Link compatibility version.
+
+## Host capabilities (`hello`)
+
+The host's `hello` message advertises optional boolean capabilities; the browser stores them per connection (`web/src/net.ts`) and resets them on reconnect. The host never reads capabilities from the client. Everything below is the behavior of a newer browser against a host that does not advertise the capability; automation itself is always v2 and runs in the browser, and a capability only says that the host can apply the resulting batch or claim. Unless noted, the browser blocks the action with an "Update the host ..." message.
+
+| Capability | Gates | Without it |
+|---|---|---|
+| `helpAlly` | Help an Ally action | Blocked ("Update the host to use Help an Ally") |
+| `deathMoves` | Death moves | Blocked |
+| `deathMoveOptions` | Expanded death moves and the Risk It All follow-up | Only blaze, avoid and risk are accepted; no follow-up buttons |
+| `keptDice`, `zeroKeptDice` | Damage pools that drop the lowest die, or maximize a die | The damage roll is blocked |
+| `brawlerRolls` | Combo Strike and Exacting (maximum-ones) damage | Blocked |
+| `weaponAutomation` | Weapon damage rules (extra dice, rerolls, conversions) | Blocked, naming the rule |
+| `druidAutomation` | Damage-die rerolls (`rerollBelow`) | Blocked |
+| `seraphAutomation` | Matching-dice damage (Sacred Resonance) | Blocked |
+| `rollMultipliers` | Damage multipliers | Blocked |
+| `boneValorAutomation` | Bone/Valor rest benefits, damage benefits and card rolls | Those actions fail with an "Update the host" error |
+| `domainCardAutomation` (advertised as `domainCardAutomationV3`) | Chat buttons that apply damage actions of domain cards | The buttons are not shown |
+| `partyFeatures` | Per-roll ally claims (`actionBenefits` buttons in chat) | The claim buttons are not shown |
+| `rollRewards` | Claiming a Hope-roll reward from the roll chat card | The claim button is not shown |
+| `chatActionReports` | Browser sends action reports for chat messages | Reports are not sent |
+| `sheetSync` | Host-pushed sheet changes | The browser refreshes sheets itself |
+| `sheetActionResponses`, `sheetPatches`, `sheetActionRebase` | Sheet-action response header, patch updates against the stored sheet version, rebasing incoming-damage and rest requests | The browser uses full requests without the header, patches or rebase |
+| `chatCards`, `transferOffers`, `goldTransfers`, `grabQuantity`, `compendiumChat` | Shared chat cards, inventory links and transfer offers, gold transfers, chosen-quantity grabs, compendium chat links | The matching action is blocked |
+| `playerWhispers`, `measurementColors` | Whispers to other players, measurement colors | No player whisper targets; the color picker is disabled |
+
+Advertised by the host but **not checked by any code today**: `splendorAutomation`, `witchAutomation`, `warriorAutomation`, `sorcererAutomation`, `warlockAutomation`, `bloodAutomation`, `guardianRolls`, `dualityDieBonus`, `glancingBlowDamage`, `specialCardActions` (stored by the browser, passed to the sheet host object as `supports...` callbacks that nothing reads) and `domainCardAutomationV2` (not read at all). The map flags (`tokenRotation`, `tokenConditions`, `portalControls`, `mapPings`, `drawingTools`, `measurementTools`) enable the matching map tools. Adding a capability field is additive and does not change `OnlineProtocol.VERSION`.
