@@ -145,7 +145,7 @@ describe('live compendium loader (tasks R1 and M2)', () => {
     const features = (i: number) => loaded.file.entries[i].features!.map(feature => feature.automation as unknown);
     expect(features(0).every(automation => Object.hasOwn(automation as object, 'rules'))).toBe(true);
     expect(features(1)).toEqual(structuredClone(input.entries[1] as { features: Array<{ automation: unknown }> }).features.map(feature => feature.automation));
-    expect(loaded.legacy).toEqual([expect.objectContaining({ path: '/entries/1/features/1/automation', name: 'D', owners: ['L2'],
+    expect(loaded.legacy).toEqual([expect.objectContaining({ path: '/entries/1/features/1/automation', name: 'D', owners: ['rejected'],
       diagnostics: [expect.objectContaining({ entryId: 'some', entryName: 'Some' })] })]);
   });
 

@@ -28,7 +28,7 @@ describe('incremental v1/v2 coexistence', () => {
     expect(result.sources.map(item => item.status)).toEqual(['converted', 'v2', 'legacy']);
     expect(result.legacy).toHaveLength(1);
     expect(result.legacy[0]).toMatchObject({
-      entryId: 'unsupported', automation: { actions: [{ id: 'forage', label: 'Forage', steps: [{ op: 'inventory', itemId: 'rope' }] }] }, owners: ['L2'],
+      entryId: 'unsupported', automation: { actions: [{ id: 'forage', label: 'Forage', steps: [{ op: 'inventory', itemId: 'rope' }] }] }, owners: ['rejected'],
     });
     expect(() => loadCatalog(mixed)).toThrow(CatalogValidationError);
   });
