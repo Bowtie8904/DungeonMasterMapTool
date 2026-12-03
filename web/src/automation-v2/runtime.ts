@@ -334,6 +334,8 @@ export interface RegisteredHandler {
 export interface RuntimeContext {
   /** The acting actor; must be present in `state.actors`. */
   actor: string;
+  /** The character whose sheet this is, when the caller knows its ID (display only: a held effect applied by this character binds its own pool). */
+  ownActor?: string;
   /**
    * Task I6: `ancestry` is the sheet's ancestry text (a mixed "A / B"; default: the ancestries joined so) and `ancestryFeature` the
    * one ancestry feature the character keeps (absent while it keeps all of them).

@@ -198,6 +198,36 @@ describe('Z5 Zone of Protection (v1 splendorAction zone, protectionZone)', () =>
       expect(held, `${steps}`).toMatchObject({ value, readOnly: true, view: { label: 'Protection', value: steps, shown: 7 - steps } });
     }
   });
+
+  it('shows one Protection field on the caster who joined their own zone, and its use advances the die from 1 to 2', async () => {
+    installFakeDom();
+    const caster = cardHolder('zone-of-protection');
+    const { duration, ...definition } = structuredClone(zone);
+    // The caster joins their own zone: an effect applied by the caster, binding the caster's own pool through the host mirror.
+    caster.effects.push({ ...definition, id: 'zone-1', until: duration, source: 'Zone of Protection', sourceActorId: CASTER,
+      sourceKey: `claim:${CASTER}:card-1`, params: {} } as never);
+    caster.resources = { protection: 6, [sourcePoolKey(CASTER, 'protection')]: 6 };
+    expect(syncAutomationState(caster)).toBeUndefined();
+    const fields = async (ownActor: string | undefined) => {
+      const { sources } = sheetSources(caster);
+      const ctx = { ...sheetContext(caster, { sources }), ...ownActor && { ownActor } };
+      const views = (await Promise.all(sources.map(source => resourceViews(ctx, source)))).flat().filter(view => view.label === 'Protection');
+      return views.map(view => (resourceField(view) as unknown as FakeElement).querySelector('input')!.value);
+    };
+    // A context that does not know its character lists the binding too; the caster's own sheet does not.
+    expect(await fields(undefined)).toEqual(['1', '1']);
+    expect(await fields(CASTER)).toEqual(['1']);
+    for (let value = 1; value <= 5; value++) {
+      const options = availableMitigations(caster);
+      const option = options.find(item => item.option.label === 'Zone of Protection')!;
+      const result = computeDamage(caster, options, { damage: 12, type: 'physical', armor: false, selected: new Set([option.id]) }, () => 1);
+      applyDamage(caster, result, 'physical', () => 1);
+      // The caster's own pool is settled by the host to the mirror's value, as for any holder's use.
+      expect(caster.resources![sourcePoolKey(CASTER, 'protection')]).toBe(6 - value);
+      caster.resources!.protection = 6 - value;
+      expect(await fields(CASTER)).toEqual([String(value + 1)]);
+    }
+  });
 });
 
 describe('Z5 Invigoration (v1 splendorAction invigoration, host-owned Hope dice)', () => {

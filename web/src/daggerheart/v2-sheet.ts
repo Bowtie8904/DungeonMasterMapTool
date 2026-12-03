@@ -162,6 +162,7 @@ function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly Runt
   return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions, party: opts.party?.(), ...all && { actors: all },
     ...selfUses?.length && { selfUses },
     ...ancestries && { ancestries } }),
+    ...opts.actorId && { ownActor: opts.actorId },
     optionTag: (source, optionId) => v2OptionTag(c, source, optionId),
     // Task J1: an item's fixed form reads the served class catalog (v1 assumeBeastform's catalogBeastforms).
     catalogForms: async group => catalogFormSteps(await fetchCompendiumCategory('classes'), group),
