@@ -182,8 +182,9 @@ public final class SourceAutomation {
 
     /**
      * Task F4 ({@code isRollRewardRule} in validate.ts): an automatic after-roll rule for the roller's own roll, with no claims,
-     * chat section, label, description, texts or presentation, whose steps are all {@code rollReward}. Its amounts are added to
-     * the roll's one reward claim; it never runs as a trigger.
+     * chat section or presentation, whose steps are all {@code rollReward}. Its amounts are added to the roll's one reward claim;
+     * it never runs as a trigger. Task TX2a: {@code label}, {@code description} and {@code texts} are display data and never
+     * change the classification (it used to require their absence).
      */
     public static boolean isRollRewardRule(JsonNode rule) {
         JsonNode trigger = rule.path("trigger");
@@ -191,7 +192,7 @@ public final class SourceAutomation {
                 || !"automatic".equals(trigger.path("activation").asText(null))) return false;
         if (trigger.has("audience") && !"self".equals(trigger.path("audience").asText(null))) return false;
         for (String field : List.of("repeatable", "group", "groupScope", "section")) if (trigger.has(field)) return false;
-        for (String field : List.of("label", "description", "texts", "presentation")) if (rule.has(field)) return false;
+        if (rule.has("presentation")) return false;
         JsonNode steps = rule.path("steps");
         if (!steps.isArray() || steps.isEmpty()) return false;
         for (JsonNode step : steps) if (!"rollReward".equals(step.path("type").asText(null)) || isInstead(step)) return false;

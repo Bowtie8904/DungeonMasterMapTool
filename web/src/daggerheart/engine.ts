@@ -390,6 +390,10 @@ function reconcileCapacity(c: CharacterSheet): void {
 
 export type ManualStat = 'hp' | 'stress' | 'proficiency' | 'evasion' | `trait.${TraitName}`;
 export const MANUAL_OVERRIDE_SOURCE = 'manual:armor-slots';
+/** Task TX2a: the Manual override's effect key (stacking identity, stored on sheets); a machine key, kept as saved sheets have it. */
+export const MANUAL_OVERRIDE_KEY = 'Manual override';
+/** The Manual override's shown effect name (display text; the effect is identified by its source, never by this name). */
+const MANUAL_OVERRIDE_NAME = 'Manual override';
 
 export function isManualOverride(effect: ActiveEffect): boolean {
   return effect.source === MANUAL_OVERRIDE_SOURCE;
@@ -404,7 +408,7 @@ let manualCounter = 0;
 function manualOverride(c: CharacterSheet): ActiveEffect {
   const existing = c.effects.find(isManualOverride);
   if (existing) return existing;
-  const effect = { id: `e${Date.now().toString(36)}${manualCounter++}`, key: 'Manual override', name: 'Manual override', kind: 'buff',
+  const effect = { id: `e${Date.now().toString(36)}${manualCounter++}`, key: MANUAL_OVERRIDE_KEY, name: MANUAL_OVERRIDE_NAME, kind: 'buff',
     stacking: 'replaceKey', automation: { rules: [] }, until: 'manual', source: MANUAL_OVERRIDE_SOURCE } as unknown as ActiveEffect;
   c.effects.push(effect);
   return effect;
@@ -430,7 +434,7 @@ function updateManualOverride(c: CharacterSheet, effect: ActiveEffect): void {
   const armor = manualArmor(effect);
   const rows = [...changes.map(([key, value]) => `${key.startsWith('trait.') ? `${key.slice(6)} base trait` : key === 'hp' ? 'HP slots' : key === 'stress' ? 'Stress slots' : key === 'evasion' ? 'Evasion' : 'Proficiency'}: ${signed(value!)}`),
     ...(armor ? [`Armor slots: ${signed(armor)}`] : [])];
-  effect.name = 'Manual override';
+  effect.name = MANUAL_OVERRIDE_NAME;
   effect.kind = 'buff';
   effect.until = 'manual';
   effect.text = rows.join('\n');

@@ -2539,8 +2539,9 @@ public final class OnlineSessionServer {
             ObjectNode message;
             if (result.dice() == null) {
                 message = chatMessage(playerId, campaign.player(playerId).getName(), null,
-                        "ACTION USED\nDeath move - " + result.title() + "\n" + actor.getName()
-                                + "\n• " + actor.getName() + ": " + result.consequence());
+                        ChatReportMarkers.actionReport(ChatReportMarkers.LEGACY_DEATH_MOVE_TITLE_PREFIX + result.title(), actor.getName(),
+                                List.of(actor.getName() + ": " + result.consequence())));
+                message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
             } else {
                 ObjectNode source = MAPPER.createObjectNode().put("name", result.title())
                         .put("source", "Death move").put("text", result.consequence());
@@ -2714,8 +2715,7 @@ public final class OnlineSessionServer {
     /** An "ACTION USED" chat message of an automation batch, in the sheet's report format. */
     private ObjectNode actionMessage(String playerId, String sender, String actorId, String title, String actorName,
                                      List<String> lines, ObjectNode rollSource) {
-        String text = clip("ACTION USED\n" + title + "\n" + actorName
-                + lines.stream().map(line -> "\n• " + line).reduce("", String::concat));
+        String text = clip(ChatReportMarkers.actionReport(title, actorName, lines));
         ObjectNode message = chatMessage(playerId, sender, null, text);
         message.put("actorId", actorId);
         message.set("rollSource", rollSource.deepCopy());
@@ -2920,9 +2920,18 @@ public final class OnlineSessionServer {
                     // Task G3c: the Hope the inviting character's live sheet really gained, where its report snapshot differed.
                     if (claim != null && !batch.inviterGains().isEmpty()) {
                         Campaign.Actor inviter = c.actor(claim.claim().sourceActorId());
-                        for (int[] gain : batch.inviterGains())
-                            lines.replaceAll(line -> inviter != null && line.contains(inviter.getName())
-                                    ? line.replace("gained " + gain[0] + " Hope", "gained " + gain[1] + " Hope") : line);
+                        // Task TX2a: the line is rebuilt from the change (TextTemplates mirrors the browser's wording), not edited.
+                        for (AutomationBatch.InviterGain gain : batch.inviterGains()) {
+                            if (inviter == null || !"gain".equals(gain.operation())) continue;
+                            String reported = TextTemplates.trackGainLine(inviter.getName(), gain.track(), gain.reported());
+                            String applied = TextTemplates.trackGainLine(inviter.getName(), gain.track(), gain.applied());
+                            // A claim rule's own report step that names the gain (Share the Burden: "...; Caster gained 1 Hope.")
+                            // carries no structure yet: its "gained N Hope" is still corrected in the text, as before (TX2c/TX3).
+                            String reportedPart = "gained " + gain.reported() + " " + TextTemplates.trackNoun(gain.track(), gain.reported());
+                            String appliedPart = "gained " + gain.applied() + " " + TextTemplates.trackNoun(gain.track(), gain.applied());
+                            lines.replaceAll(line -> line.equals(reported) ? applied
+                                    : "hope".equals(gain.track()) && line.contains(inviter.getName()) ? line.replace(reportedPart, appliedPart) : line);
+                        }
                     }
                     if (i < postedLines.size()) lines.addAll(postedLines.get(i));
                     if (i == reports.size() - 1) for (int j = reports.size(); j < postedLines.size(); j++) lines.addAll(postedLines.get(j));
@@ -3374,11 +3383,22 @@ public final class OnlineSessionServer {
                 int clientSaved = armorUsed - armorMarked;
                 int difference = clientSaved - saved;
                 next.withObject("/armorTrack").put("on", next.path("armorTrack").path("on").asInt() + difference);
+                int shownMarked = armorMarked;
                 armorMarked += difference;
-                report = report.replaceAll("Unyielding Armor \\[[^\\]]*\\]", "Unyielding Armor " + dice.rolls())
-                        .replaceAll("Used \\d+ Armor Slots?(?: \\(\\d+ marked\\))?",
-                                "Used " + armorUsed + " Armor Slot" + (armorUsed == 1 ? "" : "s")
-                                        + (armorMarked == armorUsed ? "" : " (" + armorMarked + " marked)"));
+                // Task TX2a: the option's and the Armor line of the client's report are found and rebuilt from the damage data
+                // (TextTemplates words them as damage.ts does), not matched by an entry name or a pattern of the shown text.
+                Integer shownQuantity = option.path("quantity").asBoolean() ? quantity : null;
+                String label = option.path("label").asText();
+                String optionLine = "• Used " + TextTemplates.mitigationUsed(label, shownQuantity, null) + " [";
+                String armorLine = "• Used " + TextTemplates.armorUsed(armorUsed, shownMarked);
+                String[] reportLines = report.split("\n", -1);
+                for (int i = 0; i < reportLines.length; i++) {
+                    if (reportLines[i].startsWith(optionLine) && reportLines[i].endsWith("]"))
+                        reportLines[i] = "• Used " + TextTemplates.mitigationUsed(label, shownQuantity, dice.rolls());
+                    else if (reportLines[i].equals(armorLine))
+                        reportLines[i] = "• Used " + TextTemplates.armorUsed(armorUsed, armorMarked);
+                }
+                report = String.join("\n", reportLines);
                 special = true;
             }
         }
@@ -4242,7 +4262,7 @@ public final class OnlineSessionServer {
         if (!sessionRolls.contains(rollKey(id, ts))) throw new IllegalArgumentException("That rest is not from this hosting session.");
         JsonNode entry = store.historyEntry(campaign.getId(), id, ts);
         ObjectNode message = entry instanceof ObjectNode object && "chat".equals(entry.path("type").asText()) ? object : null;
-        if (message == null || !message.path("text").asText().startsWith("SHORT REST\n") || message.has("toId"))
+        if (message == null || !ChatReportMarkers.isShortRestReport(message.path("text").asText()) || message.has("toId"))
             throw new IllegalArgumentException("Choose a public short-rest report.");
         return message;
     }
@@ -4994,9 +5014,11 @@ public final class OnlineSessionServer {
 
     private ObjectNode deathStateMessage(String fromId, String fromName, String actorName, List<String> reports) {
         // Task G3h: a message of effect consequence lines only (no death move) is titled for them.
-        String title = !reports.isEmpty() && effectReportLines.containsAll(reports) ? "Effect ended" : "Death move - Life Ward / Spectral Form";
-        return chatMessage(fromId, fromName, null, "ACTION USED\n" + title + "\n" + actorName
-                + reports.stream().map(line -> "\n• " + line).reduce("", String::concat));
+        boolean effectsOnly = !reports.isEmpty() && effectReportLines.containsAll(reports);
+        String title = effectsOnly ? "Effect ended" : ChatReportMarkers.LEGACY_DEATH_MOVE_TITLE_PREFIX + "Life Ward / Spectral Form";
+        ObjectNode message = chatMessage(fromId, fromName, null, ChatReportMarkers.actionReport(title, actorName, reports));
+        if (!effectsOnly) message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
+        return message;
     }
 
     /** Task G3h: the effect consequence lines normalizeDeathChanges added to its reports (bounded by clearing when large). */
@@ -5082,7 +5104,7 @@ public final class OnlineSessionServer {
         if (configured == null || !configured.isArray() || configured.isEmpty()) return generated;
         List<String> templates = new ArrayList<>();
         configured.forEach(line -> templates.add(line.asText("")));
-        return TextTemplates.applyReport(templates, new ArrayList<>(generated), vars, null);
+        return TextTemplates.applyReport(templates, new ArrayList<>(generated), vars, false);
     }
 
     /** definition.texts.reportTitle formatted, or the fallback when absent or blank. */
@@ -5093,8 +5115,7 @@ public final class OnlineSessionServer {
     }
 
     private ObjectNode actionReportMessage(Campaign.Actor actor, JsonNode source, String title, List<String> lines, ObjectNode roll) {
-        String text = "ACTION USED\n" + title + "\n" + actor.getName()
-                + lines.stream().map(line -> "\n• " + line).reduce("", String::concat);
+        String text = ChatReportMarkers.actionReport(title, actor.getName(), lines);
         String toId = roll == null ? null : roll.path("toId").asText(null);
         ObjectNode message = chatMessage(actor.getOwnerId(), campaign.player(actor.getOwnerId()).getName(), toId, clip(text));
         message.set("rollSource", featureSourceDescription(source));
@@ -6357,7 +6378,7 @@ public final class OnlineSessionServer {
             }
             if (msg.has("restDice")) {
                 Campaign.Actor actor = ownedActor(client.playerId, msg.path("actorId").asText());
-                if (to != null || !text.startsWith("SHORT REST\n") || !msg.path("restDice").isArray() || msg.path("restDice").size() > 100)
+                if (to != null || !ChatReportMarkers.isShortRestReport(text) || !msg.path("restDice").isArray() || msg.path("restDice").size() > 100)
                     throw new IllegalArgumentException("Invalid short-rest dice report.");
                 ArrayNode dice = out.putArray("restDice");
                 String[] lines = text.split("\n");
@@ -6421,6 +6442,7 @@ public final class OnlineSessionServer {
         ObjectNode rollSource;
         List<DiceRoller.Detail> breakdown = null;
         List<ArrayNode> breakdownNotes = new ArrayList<>();
+        int doublingEntry = -1;
         String to;
         ObjectNode helpPool = null;
         try {
@@ -6462,6 +6484,7 @@ public final class OnlineSessionServer {
             result = resolved.result();
             breakdown = resolved.breakdown();
             breakdownNotes = resolved.notes();
+            doublingEntry = resolved.doublingEntry();
         } catch (IllegalArgumentException e) {
             sendTo(client.ctx, error(e.getMessage()));
             return;
@@ -6487,6 +6510,8 @@ public final class OnlineSessionServer {
                 }
             }
             tagOptionDetails(details, msg.path("contributions"));
+            if (doublingEntry >= 0 && details.get(doublingEntry) instanceof ObjectNode doubling)
+                doubling.put(PostedRollEdits.DOUBLING_ENTRY, true);
             out.set("breakdown", details);
         }
         if (helpPool != null) {
@@ -6502,7 +6527,13 @@ public final class OnlineSessionServer {
         completeRoll(client, msg, out, to, result);
     }
 
-    private record ResolvedDice(DiceRoller.Result result, List<DiceRoller.Detail> breakdown, List<ArrayNode> notes) {}
+    /**
+     * {@code doublingEntry}: the index of the breakdown entry a doubling feature's doubled part became (-1: none). Task TX2a: the
+     * posted roll marks it {@code doubling: true}, which later dice edits read instead of the entry's label.
+     */
+    private record ResolvedDice(DiceRoller.Result result, List<DiceRoller.Detail> breakdown, List<ArrayNode> notes, int doublingEntry) {
+        ResolvedDice(DiceRoller.Result result, List<DiceRoller.Detail> breakdown, List<ArrayNode> notes) { this(result, breakdown, notes, -1); }
+    }
 
     /**
      * Task G2e: a roll option's contribution may name its {@code option:} roll tag ({@code option}); the breakdown entry of that
@@ -6530,6 +6561,12 @@ public final class OnlineSessionServer {
         }
     }
 
+    /**
+     * Whether a client roll note names one of v1's doubling features. Task TX2a left this label match on incoming requests: the
+     * browser sends doubling notes for every `outgoingDamage multiplier: 2` option, and only these three are resolved as a
+     * doubled roll today. An explicit request flag (with an entry field for the shown label) would change which rolls double, so it
+     * needs a decision (TX3b). The posted roll marks its doubled entry ({@link PostedRollEdits#DOUBLING_ENTRY}).
+     */
     private static boolean isDoublingLabel(String label) {
         return "Smite".equals(label) || label.startsWith("Smite:")
                 || "Invoke Torment".equals(label) || label.startsWith("Invoke Torment:")
@@ -6580,7 +6617,7 @@ public final class OnlineSessionServer {
             while (notes.size() < details.size()) notes.add(MAPPER.createArrayNode());
             notes.getLast().addObject().put("label", label).put("impact", "Doubled the entire damage total, including all bonuses.");
             return new ResolvedDice(new DiceRoller.Result("(" + resolved.result().expression() + ")*2", resolved.result().rolls(),
-                    Math.multiplyExact(resolved.result().total(), 2)), details, notes);
+                    Math.multiplyExact(resolved.result().total(), 2)), details, notes, details.size() - 1);
         }
         DiceRoller.Result result = DiceRoller.roll(msg.path("expression").asText(""), config.maxDice(), diceRandom);
         List<DiceRoller.Detail> breakdown = null;

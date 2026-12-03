@@ -4,6 +4,7 @@
 // mitigation (L1)" in docs/AUTOMATION_V2_SCHEMA.md.
 
 import { randomId } from '../random-id';
+import { formatText } from './texts';
 import type { CharacterSheet, InventoryItem } from './data';
 import type { CountedRoll, ListedOption, MitigationWhen } from './damage';
 import { armorOverflowHope, noUsesLeftText, syncEffectDependencies, type DiceRoll } from './engine';
@@ -573,7 +574,7 @@ export function v2Blocker(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent,
       } else if (step.type === 'require') {
         const result = ruleValue(scope.ctx, v2.source!, v2.rule!, step.when, `${pointer(v2)}/steps/${index}/when`, 'boolean', eventData(damage));
         if (!result.ok) return result.diagnostic.message;
-        if (!result.value) return step.unavailable.replaceAll('{source}', v2.source!.name);
+        if (!result.value) return formatText(step.unavailable, { source: v2.source!.name });
       } else if (step.type === 'consumeItem') {
         // Task L2b: v1 blocks the option without an item with quantity ("None left").
         if (!item || item.qty <= 0) return 'None left';

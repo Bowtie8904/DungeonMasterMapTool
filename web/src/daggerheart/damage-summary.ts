@@ -11,7 +11,9 @@ export interface DamageReport {
   lines: string[];
 }
 
-const HEAD = 'DAMAGE TAKEN';
+/** Task TX2a: machine marker (protocol) on the first line of a damage report message; never shown, not a configurable text. */
+export const DAMAGE_REPORT_MARKER = 'DAMAGE TAKEN';
+const HEAD = DAMAGE_REPORT_MARKER;
 const STATS = /^(\d+) (\w+) damage(?: → (\d+))? · (.+) · (\d+) HP marked$/;
 
 export function formatDamageReport(r: DamageReport): string {

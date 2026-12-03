@@ -86,9 +86,14 @@ describe('applied texts', () => {
     expect(actionButtonText(undefined, 'Use', {}, '')).toBe('Use');
   });
   it('keeps "spent" first in reports', () => {
-    expect(applyReportLines({ report: ['{actor} feels better', '{effects}'] }, ['spent 1 Hope', 'Cleared 2 HP'], { actor: 'Ayla' }, 'spent 1 Hope'))
+    expect(applyReportLines({ report: ['{actor} feels better', '{effects}'] }, ['spent 1 Hope', 'Cleared 2 HP'], { actor: 'Ayla' }, true))
       .toEqual(['spent 1 Hope', 'Ayla feels better', 'Cleared 2 HP']);
     expect(applyReportLines(undefined, ['a'], {})).toEqual(['a']);
+  });
+  it('keeps the cost line by structure, not by its text (task TX2a)', () => {
+    // A cost line with any wording stays first when the caller says it leads; a line that only reads like one does not.
+    expect(applyReportLines({ report: ['{effects}', 'done'] }, ['paid: 1 Hope', 'Cleared 2 HP'], {}, true)).toEqual(['paid: 1 Hope', 'Cleared 2 HP', 'done']);
+    expect(applyReportLines({ report: ['first', '{effects}'] }, ['spent 1 Hope', 'Cleared 2 HP'], {}, false)).toEqual(['first', 'spent 1 Hope', 'Cleared 2 HP']);
   });
 });
 

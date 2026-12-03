@@ -63,7 +63,7 @@ final class AutomationBatch {
      */
     record Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged,
                   List<String> reports, ObjectNode postedRoll, List<Message> messages, List<List<String>> postedReports,
-                  List<int[]> inviterGains, List<ObjectNode> reposted, List<NewCountdown> countdowns, List<HostRoll> hostRolls,
+                  List<InviterGain> inviterGains, List<ObjectNode> reposted, List<NewCountdown> countdowns, List<HostRoll> hostRolls,
                   List<Borrowing> borrowings, List<Help> helps, List<AncestryChange> ancestries, List<RestReroll> restRerolls) {
         Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged, List<String> reports) {
             this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()), List.of(), List.of(),
@@ -110,6 +110,13 @@ final class AutomationBatch {
     /** Task I5: a countdown a batch starts at {@code start}, named {@code name} (1-100 characters without control characters). */
     record NewCountdown(String name, int start) { }
     /** A client-supplied action report; {@code rollSource} is null or a validated {name, text, source} object. */
+    /**
+     * Task G3c: a change of the inviting character's Hope or gold whose applied amount differs from the amount the claimant's report
+     * line names (the live sheet capped it). Task TX2a: the host rebuilds that report line from these fields (TextTemplates), it does
+     * not edit the shown text.
+     */
+    record InviterGain(String track, String operation, int reported, int applied) { }
+
     record Message(String title, List<String> lines, ObjectNode rollSource, ObjectNode followUp, Invite invite) {
         Message(String title, List<String> lines, ObjectNode rollSource) { this(title, lines, rollSource, null, null); }
         Message(String title, List<String> lines, ObjectNode rollSource, ObjectNode followUp) { this(title, lines, rollSource, followUp, null); }
@@ -332,7 +339,7 @@ final class AutomationBatch {
         List<String> reports = new ArrayList<>();
         List<List<String>> postedReports = new ArrayList<>();
         // Task G3c: {staged, applied} Hope of a claim's gain for the inviting character, when its live sheet capped it differently.
-        List<int[]> inviterGains = new ArrayList<>();
+        List<InviterGain> inviterGains = new ArrayList<>();
         // Task H1: rolls the batch posts again without some of their dice (repostRoll).
         List<ObjectNode> reposted = new ArrayList<>();
         for (int r = 0; r < runs.size(); r++) postedReports.add(new ArrayList<>());
@@ -1160,7 +1167,7 @@ final class AutomationBatch {
     private static void validateResourceOp(JsonNode op, String type, Map<String, ObjectNode> sheets,
                                            Map<String, SourceMeta> metadata, Map<String, Double> sourceResources,
                                            Set<String> changed, String actorId, int fear, Set<String> disabledActors,
-                                           String workflowSource, String claimSource, List<int[]> inviterGains) {
+                                           String workflowSource, String claimSource, List<InviterGain> inviterGains) {
         if (type.equals("spend"))
             closed(op, Set.of("type", "resource", "amount", "before", "after"),
                     Set.of("type", "resource", "amount", "before", "after"));
@@ -1301,7 +1308,7 @@ final class AutomationBatch {
                 reject(400, "This action cannot clear HP below the character's locked HP.", actorId);
             if (!foreign) checkAfter(op.path("after"), next, "resource", actorId);
             else if (amountTrack && (int) (next - current) != (int) op.path("amount").asDouble())
-                inviterGains.add(new int[] {(int) op.path("amount").asDouble(), (int) (next - current)});
+                inviterGains.add(new InviterGain(target, type.equals("spend") ? "spend" : op.path("operation").asText(), (int) op.path("amount").asDouble(), (int) (next - current)));
             if (target.equals("gold")) {
                 if (next > 1_000_000_000) reject(400, "Gold must be at most 1000000000 coins.", actorId);
                 sheet.put("gold", (long) next);

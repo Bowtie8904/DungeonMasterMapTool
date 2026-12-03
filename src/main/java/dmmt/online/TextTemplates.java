@@ -72,6 +72,33 @@ public final class TextTemplates {
         return nouns == null ? track : plural(n, nouns.get(0), nouns.get(1));
     }
 
+    /**
+     * Task TX2a: the report line of a core track gain for another character, as the browser's {@code operationLine}
+     * (surfaces.ts) words it: "Mira: gained 2 Hope". The host rebuilds such a line from data instead of editing its text.
+     */
+    public static String trackGainLine(String actorName, String track, long amount) {
+        return actorName + ": gained " + amount + " " + trackNoun(track, amount);
+    }
+
+    /**
+     * Task TX2a: a damage report's Armor line as the browser's {@code damageSummary} (damage.ts) words it, without the "Used "
+     * prefix: "2 Armor Slots", "2 Armor Slots (1 marked)".
+     */
+    public static String armorUsed(int used, int marked) {
+        return used + " Armor Slot" + (used == 1 ? "" : "s") + (marked == used ? "" : " (" + marked + " marked)");
+    }
+
+    /**
+     * Task TX2a: a damage report's mitigation line as {@code damageSummary} words it, without the "Used " prefix: the option label,
+     * " x" and the quantity for a quantity option, and the dice faces in brackets ("Unyielding Armor [6, 2]").
+     */
+    public static String mitigationUsed(String label, Integer quantity, List<Integer> faces) {
+        StringBuilder text = new StringBuilder(label);
+        if (quantity != null) text.append(" x").append(quantity);
+        if (faces != null && !faces.isEmpty()) text.append(" ").append(faces);
+        return text.toString();
+    }
+
     /** Why a core track cannot pay a cost: "Not enough Hope", "Not enough free Stress". */
     public static String notEnoughTrack(String track) {
         return "hope".equals(track) ? "Not enough Hope" : "gold".equals(track) ? "Not enough gold" : "Not enough free " + trackNoun(track, 2);
@@ -143,15 +170,16 @@ public final class TextTemplates {
      * Applies a configured report: "spent &lt;cost&gt;" stays first, a line equal to {@code {effects}} inserts the generated lines, empty
      * results are dropped. Without configured lines the generated lines are returned unchanged.
      */
-    public static List<String> applyReport(List<String> configured, List<String> generated, Map<String, ?> vars, String costLine) {
+    public static List<String> applyReport(List<String> configured, List<String> generated, Map<String, ?> vars, boolean leadingCost) {
         if (configured == null || configured.isEmpty()) {
             return generated;
         }
-        boolean keepCost = costLine != null && !generated.isEmpty() && generated.get(0).equals(costLine);
+        // Task TX2a: the caller says whether the first generated line is the cost line; the shown text is never compared.
+        boolean keepCost = leadingCost && !generated.isEmpty();
         List<String> rest = keepCost ? generated.subList(1, generated.size()) : generated;
         List<String> result = new ArrayList<>();
         if (keepCost) {
-            result.add(costLine);
+            result.add(generated.get(0));
         }
         for (String line : configured) {
             if (line.trim().equals("{effects}")) {

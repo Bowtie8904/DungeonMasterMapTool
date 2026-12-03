@@ -526,7 +526,7 @@ async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule
   for (const step of rule.steps) {
     if (step.type !== 'require') break;
     if (await probe(ctx, source, step.when, { trigger: rule.trigger, event }) === false)
-      return step.unavailable.replaceAll('{source}', source.name);
+      return formatText(step.unavailable, { source: source.name });
   }
   // Task RD4: v1 reports a death-move action's death-state checks before its uses.
   for (const step of rule.steps) {
@@ -577,7 +577,7 @@ async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule
   if (diagnostic.code === 'nodice') return NOTHING_TO_EDIT;
   if (diagnostic.code === 'unpayable') {
     const pool = step?.type === 'spend' ? await resolvePool(ctx, source, step.resource, { trigger: rule.trigger, event }) : undefined;
-    return pool ? unpayableText(ctx, pool, Number(/^Cannot pay (\d+) /.exec(diagnostic.message)?.[1] ?? NaN) || undefined) : diagnostic.message;
+    return pool ? unpayableText(ctx, pool, diagnostic.amount || undefined) : diagnostic.message;
   }
   if (diagnostic.code === 'exhausted')
     return noUsesLeftText(step?.type === 'use' ? counters.find(item => item.id === step.counter)?.per : undefined);
@@ -885,7 +885,7 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
     if (line) lines.push(line);
   });
   // v1 reports a sheet action that changed nothing visible as "used"; an action roll posts its own roll card instead.
-  const reported = applyReportLines(rule.texts, lines, vars, costLine);
+  const reported = applyReportLines(rule.texts, lines, vars, costLine !== undefined);
   return {
     title: title ? formatText(title, vars) : sourceActionLabel(labels.origin, source.name, rule.label ?? source.name),
     // `explicitReport` (task I5): a run without a cost line or report step of its own reports nothing; its chat roll is its record.
@@ -1209,7 +1209,8 @@ export function rollModifierParts(view: Pick<RollRuleView, 'source' | 'rule'>, o
 
 /**
  * Task I4b: v1's "Dice resource" note naming the pool a contribution's dice belong to (`rollModifier.diceResource`). The host keeps
- * it on the breakdown entry, where after-roll rules read it as `event.roll.dice[].resource` and v1's readers find it too.
+ * it on the breakdown entry, where after-roll rules read it as `event.roll.dice[].resource` and v1's readers find it too. Task
+ * TX2a: a machine marker (protocol, also matched by the host's WarriorAutomation), not a configurable text.
  */
 export const DICE_RESOURCE_NOTE = 'Dice resource';
 export function diceResourceNotes(pool: JsonValue | undefined): { notes?: { label: string; impact: string }[] } {

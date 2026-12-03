@@ -424,6 +424,8 @@ export interface RuntimeDiagnostic {
   source?: string;
   /** Template call chain, outermost first. */
   calls?: string[];
+  /** Task TX2a: the amount an `unpayable` spend could not pay (structured; `message` is display text only). */
+  amount?: number;
 }
 
 export type Operation = { type: string } & { [key: string]: JsonValue };
@@ -449,7 +451,8 @@ export type RuntimeResult =
 export type RuntimeEvent = { [key: string]: unknown };
 
 class RuntimeFailure extends Error {
-  constructor(readonly path: string, readonly code: string, readonly detail: string, readonly calls: readonly string[]) {
+  constructor(readonly path: string, readonly code: string, readonly detail: string, readonly calls: readonly string[],
+    readonly amount?: number) {
     super(`${path}: ${detail}`);
   }
 }
@@ -1070,7 +1073,7 @@ class Execution {
       case 'requestChatRoll': return this.requestChatRoll(frame, step, path);
       case 'require':
         if (!this.boolean(frame, step.when, `${path}/when`))
-          this.fail(frame, path, 'unavailable', step.unavailable.replaceAll('{source}', frame.source.name));
+          this.fail(frame, path, 'unavailable', formatText(step.unavailable, { source: frame.source.name }));
         return undefined;
       case 'requestDamage': return this.requestDamage(frame, step, path);
       case 'requestAmount': return this.requestAmount(frame, step, path);
@@ -1311,8 +1314,8 @@ class Execution {
     const pool = this.pool(frame, handle, `${path}/resource`);
     const next = pool.marks ? pool.current + amount : pool.current - amount;
     if (pool.marks ? next > pool.max! : next < 0)
-      this.fail(frame, path, 'unpayable', `Cannot pay ${amount} ${handle.id}: ${pool.marks
-        ? `only ${pool.max! - pool.current} unmarked` : `only ${pool.current} available`}`);
+      throw new RuntimeFailure(path, 'unpayable', `Cannot pay ${amount} ${handle.id}: ${pool.marks
+        ? `only ${pool.max! - pool.current} unmarked` : `only ${pool.current} available`}`, frame.calls, amount);
     this.write(frame, handle, path, next, pool.source);
     this.emit({ type: 'spend', resource: toJson(handle), amount, before: pool.current, after: next });
     return undefined;
@@ -1557,7 +1560,7 @@ class Execution {
       eligible.push(i);
     });
     if (eligible.length <= step.count)
-      this.fail(frame, `${path}/where`, 'unavailable', (step.unavailable ?? '{source}: no dice are left to remove').replaceAll('{source}', frame.source.name));
+      this.fail(frame, `${path}/where`, 'unavailable', formatText(step.unavailable ?? '{source}: no dice are left to remove', { source: frame.source.name }));
     const options = eligible.map(i => ({ id: String(i), label: `Die ${i + 1}: ${roll.data.dice[i].face}` }));
     const answer = await this.answer(path, this.provider(frame, 'choose', path)({ prompt: step.prompt, options, min: step.count, max: step.count }));
     const dice = this.selection(frame, answer, options.map(option => option.id), step.count, step.count, path).map(Number).sort((a, b) => a - b);
@@ -2350,7 +2353,7 @@ class Execution {
     const { pools, total, held, room } = this.at(frame, path, () => this.entityPools(frame.source));
     // v1 actionBlocker: "Your Entity limit is reached" when the group is full or no pool has room.
     if (room !== null && room <= 0 || !pools.some(pool => pool.space > 0))
-      this.fail(frame, path, 'unavailable', (step.unavailable ?? 'Your Entity limit is reached').replaceAll('{source}', frame.source.name));
+      this.fail(frame, path, 'unavailable', formatText(step.unavailable ?? 'Your Entity limit is reached', { source: frame.source.name }));
     const rule = frame.rule === undefined ? undefined : frame.source.automation.rules.find(item => item.id === frame.rule);
     const request: SummonRequest = { prompt: rule?.label ?? frame.source.name,
       pools: pools.map(({ id, name, label, held: count, space }) => ({ id, name, label, held: count, space })), perAction, total, held, room };
@@ -2762,7 +2765,7 @@ export function eventRules(source: RuntimeSource, event: string): Rule[] {
 function diagnosticOf(error: unknown, source: RuntimeSource | undefined): RuntimeDiagnostic {
   if (error instanceof RuntimeFailure)
     return { path: error.path, code: error.code, message: error.detail, ...source && { source: source.key },
-      ...error.calls.length && { calls: [...error.calls] } };
+      ...error.calls.length && { calls: [...error.calls] }, ...error.amount !== undefined && { amount: error.amount } };
   if (error instanceof EvaluationError) return { path: '', code: error.code, message: error.message, ...source && { source: source.key } };
   throw error;
 }
@@ -3184,7 +3187,7 @@ export function summonUnavailable(ctx: RuntimeContext, source: RuntimeSource, st
   try {
     const { pools, room } = new Execution({ ...ctx, interactions: undefined }, false).entityPools(source);
     if (room !== null && room <= 0 || !pools.some(pool => pool.space > 0))
-      return (step.unavailable ?? 'Your Entity limit is reached').replaceAll('{source}', source.name);
+      return formatText(step.unavailable ?? 'Your Entity limit is reached', { source: source.name });
     return undefined;
   } catch (error) {
     if (error instanceof RuntimeFailure) return error.detail;
@@ -3229,15 +3232,16 @@ export function collectPassiveStats(ctx: RuntimeContext, sources: readonly Runti
 }
 
 /**
- * Whether a rule is a passive roll modifier: an automatic before-roll rule that only adds `rollModifier` steps and
- * has nothing to show in the roll dialog (no label, description, texts or presentation). Such a rule is the v2
- * form of a v1 roll-scoped `modifier`: the sheet folds it into the roll's bonus (`collectPassiveRollModifiers`)
- * instead of listing it as an option row. Rules with any presentation stay option rows.
+ * Whether a rule is a passive roll modifier: an automatic before-roll rule without `presentation` whose steps are all
+ * `rollModifier`. Such a rule is the v2 form of a v1 roll-scoped `modifier`: the sheet folds it into the roll's bonus
+ * (`collectPassiveRollModifiers`) instead of listing it as an option row. Rules with a `presentation` stay option rows.
+ * Task TX2a: derived from the trigger, steps and presentation only; `label`, `description` and `texts` are display data and
+ * never change the classification (it used to require their absence).
  */
 export function isPassiveRollModifier(rule: Rule): boolean {
   const trigger = rule.trigger;
   return trigger.type === 'roll' && trigger.phase === 'before' && trigger.activation === 'automatic'
-    && rule.label === undefined && rule.description === undefined && rule.texts === undefined && rule.presentation === undefined
+    && rule.presentation === undefined
     && rule.steps.length > 0 && rule.steps.every(step => step.type === 'rollModifier');
 }
 
