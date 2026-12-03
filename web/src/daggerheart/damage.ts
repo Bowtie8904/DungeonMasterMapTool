@@ -578,7 +578,10 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
   c.stress.on = Math.min(c.stress.slots, c.stress.on + (r.costs.stress ?? 0));
   c.hope.on = Math.max(0, c.hope.on - (r.costs.hope ?? 0));
   if (r.hp > 0) for (const effect of c.effects) {
-    if (effect.endOnMarkedHp && r.applied.some(m => m.option.preserveEffect === effect.name))
+    if (effect.endOnMarkedHp && r.applied.some(m => m.option.preserveEffect === effect.name)
+        // Task L2c: a v2 effect kept by its own option gets the same receipt, which the host's hp.marked of the saved change
+        // reads (HostEffectLifecycle), as v1's WitchEffects.normalize reads v1's.
+        || r.applied.some(m => m.option.preserveOnHp && m.v2?.source?.key === `effect:${effect.id}`))
       effect.hpMaintenance = (effect.hpMaintenance ?? 0) + 1;
   }
   c.effects = c.effects.filter(e => !(e.stance && ((!r.negated && r.final >= 3) || c.hp.on >= c.hp.slots))

@@ -404,15 +404,17 @@ public final class PassiveStatFold {
     }
 
     /**
-     * Task L2c ({@code ruleCondition} in runtime.ts): the condition of {@code rule} (true when it has none) of the v2 automation
+     * Task L2c ({@code ruleCondition} in runtime.ts): false for an inactive source, else the condition of {@code rule} (true when it has none) of the v2 automation
      * object {@code automation} of this fold's sheet, evaluated in its source's scope with {@code event} (a damage.after rule of a
      * loadout card). Throws {@link EvaluationException} (or {@link IllegalArgumentException} when the source cannot run here).
      */
     public boolean eventCondition(JsonNode automation, JsonNode rule, Map<String, Object> event) {
-        JsonNode condition = rule.get("condition");
-        if (condition == null) return true;
         Source source = prepare().byAutomation.get(automation);
         if (source == null) throw new IllegalArgumentException("This automation v2 source cannot run on this sheet.");
+        // An inactive source applies no rule, as the browser's applyV2DamageRules skips it.
+        if (!source.active()) return false;
+        JsonNode condition = rule.get("condition");
+        if (condition == null) return true;
         Exec exec = new Exec(source);
         exec.event = event;
         try {

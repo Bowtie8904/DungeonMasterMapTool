@@ -3917,7 +3917,6 @@ public final class OnlineSessionServer {
                             || !"damage.after".equals(rule.path("trigger").path("event").asText())) continue;
                     if (rewardFold == null)
                         rewardFold = CharacterSheetRules.lifecycleFold(before, campaign.getFear(), CharacterSheetRules.disabledActors(campaign));
-                    int[] reward = MitigationRules.damageReward(rule);
                     boolean holds;
                     try {
                         holds = rewardFold.eventCondition(card.path("automation"), rule, Map.of("damage", Map.of(
@@ -3929,7 +3928,9 @@ public final class OnlineSessionServer {
                     } catch (RuntimeException error) {
                         throw new IllegalArgumentException("This mitigation uses a value the host cannot apply.");
                     }
+                    // An inactive card, or a reward whose condition fails, gives nothing (as the browser skips it).
                     if (!holds) continue;
+                    int[] reward = MitigationRules.damageReward(rule);
                     gainHope += reward[0];
                     if (reward[1] > 0) {
                         int cleared = Math.min(armorBeforeRewards, reward[1]);

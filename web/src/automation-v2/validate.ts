@@ -95,9 +95,9 @@ const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state'
   'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax',
   'entityPool', 'companion', 'companionTraining', 'helpDie', 'helpExperiences', 'helpEvasion', 'form', 'formWaiver', 'unarmoredBase']);
 /** Task L2c: the unarmored base the stat derivation reads from an active loadout card without running the rule. */
-export const UNARMORED_CONTEXT = 'unarmoredBase must be directly in an unconditional passive rule of a domain card';
+export const UNARMORED_CONTEXT = 'unarmoredBase must be directly in an unconditional passive rule of a domain card, not of an effect';
 /** Task L2c: the damage resolution applies the damage.after rules of the character's active loadout cards. */
-export const DAMAGE_AFTER_CONTEXT = 'A damage.after rule runs only from a domain card';
+export const DAMAGE_AFTER_CONTEXT = 'A damage.after rule runs only from a domain card, not from an effect';
 /** Task K1: Help an Ally markers the host reads from the source without running a rule. */
 export const HELP_MARKER_CONTEXT = 'helpExperiences and helpEvasion must be directly in an unconditional passive rule';
 export const HELP_ALLY_CONTEXT = 'helpAlly must be directly in an action rule, at most once';
@@ -306,6 +306,8 @@ class Validator {
   private readonly sizes = new Map<string, { count: number; depth: number }>();
   private readonly templateContexts = new Set<string>();
   private readonly handlers: Readonly<Record<string, Signature>>;
+  /** Task L2c: the depth of effect automation being validated (an effect's damage.after rules and unarmored base never run). */
+  private effectDepth = 0;
   private readonly catalogs?: CatalogIds;
 
   constructor(private readonly category: Category | undefined, templates: readonly Template[] | undefined,
@@ -508,7 +510,7 @@ class Validator {
       if ((activation !== undefined || defaultOn !== undefined) && event !== 'damage.before' && event !== 'rest.started')
         reject(`${path}/trigger/${activation !== undefined ? 'activation' : 'defaultOn'}`, 'trigger',
           'Activation only applies to damage.before and rest.started choices');
-      if (event === 'damage.after' && this.category !== 'domain-cards') reject(`${path}/trigger/event`, 'context', DAMAGE_AFTER_CONTEXT);
+      if (event === 'damage.after' && (this.category !== 'domain-cards' || this.effectDepth > 0)) reject(`${path}/trigger/event`, 'context', DAMAGE_AFTER_CONTEXT);
       if (defaultOn !== undefined && activation !== 'optional')
         reject(`${path}/trigger/defaultOn`, 'trigger', 'defaultOn is only valid for optional choices');
     }
@@ -689,7 +691,13 @@ class Validator {
       reject(`${path}/name`, 'effect', `An effect showing the "${condition!.id}" token condition must be named "${builtIn.name}"`);
     if (builtIn && condition!.iconId !== undefined && condition!.iconId !== builtIn.iconId)
       reject(`${path}/onlineCondition/iconId`, 'effect', `The "${condition!.id}" token condition uses the icon "${builtIn.iconId}"`);
-    const declared = effect.automation ? this.automation(effect.automation, `${path}/automation`, false, bindings) : declarations();
+    this.effectDepth++;
+    let declared: Declarations;
+    try {
+      declared = effect.automation ? this.automation(effect.automation, `${path}/automation`, false, bindings) : declarations();
+    } finally {
+      this.effectDepth--;
+    }
     // Task J1: each feature the effect grants is a nested source with its own automation.
     effect.features?.forEach((feature, i) => {
       if (feature.automation) this.automation(feature.automation, `${path}/features/${i}/automation`, false);
@@ -1277,7 +1285,8 @@ class Validator {
           if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', COMPANION_CONTEXT);
           break;
         case 'unarmoredBase':
-          if (!topLevel || context.trigger?.type !== 'passive' || this.category !== 'domain-cards') reject(at, 'context', UNARMORED_CONTEXT);
+          if (!topLevel || context.trigger?.type !== 'passive' || this.category !== 'domain-cards' || this.effectDepth > 0)
+            reject(at, 'context', UNARMORED_CONTEXT);
           for (const [tier, pair] of Object.entries(step.thresholdsByTier))
             if (pair[0] > pair[1]) reject(pointer(`${at}/thresholdsByTier`, tier), 'bounds', 'The Major threshold cannot exceed the Severe threshold');
           break;

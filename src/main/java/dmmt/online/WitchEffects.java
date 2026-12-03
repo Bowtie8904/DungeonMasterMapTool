@@ -210,7 +210,8 @@ final class WitchEffects {
         }
     }
 
-    private static boolean maintenancePaid(JsonNode effect, ObjectNode previous) {
+    /** Whether the damage that marked HP paid this effect's maintenance: its {@code hpMaintenance} receipt rose by exactly 1 (v1 and, task L2c, v2 instances). */
+    static boolean maintenancePaid(JsonNode effect, JsonNode previous) {
         JsonNode receipt = effect.path("hpMaintenance");
         if (!receipt.isIntegralNumber() || !receipt.canConvertToLong() || receipt.asLong() < 1) return false;
         if (effect.path("id").asText().isBlank()) return false;

@@ -41,9 +41,9 @@ final class AutomationValidator {
     /** Task J2: the context message of a misplaced companion declaration. */
     static final String COMPANION_CONTEXT = "companion and companionTraining must be directly in an unconditional passive rule";
     /** Task L2c: the unarmored base the stat derivation reads from an active loadout card without running the rule. */
-    static final String UNARMORED_CONTEXT = "unarmoredBase must be directly in an unconditional passive rule of a domain card";
+    static final String UNARMORED_CONTEXT = "unarmoredBase must be directly in an unconditional passive rule of a domain card, not of an effect";
     /** Task L2c: the damage resolution applies the damage.after rules of the character's active loadout cards. */
-    static final String DAMAGE_AFTER_CONTEXT = "A damage.after rule runs only from a domain card";
+    static final String DAMAGE_AFTER_CONTEXT = "A damage.after rule runs only from a domain card, not from an effect";
     /** Task K1: the context messages of a misplaced Help an Ally marker and help step. */
     static final String HELP_MARKER_CONTEXT = "helpExperiences and helpEvasion must be directly in an unconditional passive rule";
     static final String HELP_ALLY_CONTEXT = "helpAlly must be directly in an action rule, at most once";
@@ -139,6 +139,8 @@ final class AutomationValidator {
     }
 
     private final String category;
+    /** Task L2c: the depth of effect automation being validated (an effect's damage.after rules and unarmored base never run). */
+    private int effectDepth;
     private final Map<String, Located> templates = new LinkedHashMap<>();
     private final List<String> own = new ArrayList<>();
     private final Map<String, Size> sizes = new HashMap<>();
@@ -592,7 +594,7 @@ final class AutomationValidator {
             if ((activation || defaultOn) && !"damage.before".equals(event) && !"rest.started".equals(event))
                 throw reject(path + "/trigger/" + (activation ? "activation" : "defaultOn"), "trigger",
                         "Activation only applies to damage.before and rest.started choices");
-            if ("damage.after".equals(event) && !"domain-cards".equals(category))
+            if ("damage.after".equals(event) && (!"domain-cards".equals(category) || effectDepth > 0))
                 throw reject(path + "/trigger/event", "context", DAMAGE_AFTER_CONTEXT);
             if (defaultOn && !"optional".equals(text(trigger, "activation")))
                 throw reject(path + "/trigger/defaultOn", "trigger", "defaultOn is only valid for optional choices");
@@ -836,8 +838,14 @@ final class AutomationValidator {
             if (builtIn != null && present(condition, "iconId") && !builtIn[1].equals(text(condition, "iconId")))
                 throw reject(path + "/onlineCondition/iconId", "effect", "The \"" + id + "\" token condition uses the icon \"" + builtIn[1] + "\"");
         }
-        Declarations declared = Js.truthy(effect.get("automation"))
-                ? automation(effect.get("automation"), path + "/automation", false, bindings, null) : new Declarations();
+        Declarations declared;
+        effectDepth++;
+        try {
+            declared = Js.truthy(effect.get("automation"))
+                    ? automation(effect.get("automation"), path + "/automation", false, bindings, null) : new Declarations();
+        } finally {
+            effectDepth--;
+        }
         // Task J1: each feature the effect grants is a nested source with its own automation.
         List<JsonNode> features = list(effect, "features");
         for (int i = 0; i < features.size(); i++)
@@ -1490,7 +1498,7 @@ final class AutomationValidator {
                     if (!topLevel || !"passive".equals(type(context.trigger()))) throw reject(at, "context", COMPANION_CONTEXT);
                 }
                 case "unarmoredBase" -> {
-                    if (!topLevel || !"passive".equals(type(context.trigger())) || !"domain-cards".equals(category))
+                    if (!topLevel || !"passive".equals(type(context.trigger())) || !"domain-cards".equals(category) || effectDepth > 0)
                         throw reject(at, "context", UNARMORED_CONTEXT);
                     for (String tier : Js.keys(step.get("thresholdsByTier"))) {
                         JsonNode pair = step.get("thresholdsByTier").get(tier);

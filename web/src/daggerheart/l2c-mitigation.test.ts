@@ -204,10 +204,12 @@ describe('L2c effect mitigation: an effect\'s own options resolve like the v1 ef
         const options = availableMitigations(c);
         const r = computeDamage(c, options, { damage: 30, type: 'physical', armor: false, selected: new Set(keep ? options.map(m => m.id) : []) }, () => 1);
         expect(applyDamage(c, r, 'physical', () => 1)).toBeTruthy();
-        return { kept: c.effects.some(e => e.name === 'Night\'s Glamour'), stress: c.stress.on };
+        const held = c.effects.find(e => e.name === 'Night\'s Glamour');
+        // The receipt the host's hp.marked reads when another option cleared the Stress the maintenance paid.
+        return { kept: !!held, stress: c.stress.on, receipt: held?.hpMaintenance };
       });
       expect(results[1]).toEqual(results[0]);
-      expect(results[0]).toEqual({ kept: keep, stress: keep ? 1 : 0 });
+      expect(results[0]).toEqual({ kept: keep, stress: keep ? 1 : 0, receipt: keep ? 1 : undefined });
     }
   });
 });

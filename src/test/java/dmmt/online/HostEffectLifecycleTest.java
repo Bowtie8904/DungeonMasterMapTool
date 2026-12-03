@@ -196,6 +196,31 @@ class HostEffectLifecycleTest {
         }
     }
 
+    /**
+     * Task L2c: "Maintain Glamour" pays a Stress that a Stress-clearing option of the same HP-marking damage clears again, so the
+     * saved change marks HP without raising Stress. The browser's hpMaintenance receipt (raised by 1) keeps the v2 Night's Glamour
+     * on the host's hp.marked, as it keeps the v1 one in WitchEffects.normalize; without the receipt both end.
+     */
+    @Test
+    void liveV2NightsGlamourKeptByItsMaintenanceReceiptWhenStressWasClearedToo() throws Exception {
+        for (boolean receipt : new boolean[] { true, false }) {
+            ObjectNode v1Previous = sheet();
+            v1Previous.withArray("effects").add(glamour(V1Catalogs.directory(), "g"));
+            ObjectNode v1 = v1Previous.deepCopy();
+            v1.withObject("/hp").put("on", 1);
+            if (receipt) ((ObjectNode) v1.path("effects").get(0)).put("hpMaintenance", 1);
+            WitchEffects.normalize(v1, v1Previous);
+            ObjectNode v2Previous = sheet();
+            v2Previous.withArray("effects").add(glamour(java.nio.file.Path.of("dmmap-daggerheart"), "g"));
+            ObjectNode v2 = v2Previous.deepCopy();
+            v2.withObject("/hp").put("on", 1);
+            if (receipt) ((ObjectNode) v2.path("effects").get(0)).put("hpMaintenance", 1);
+            HostEffectLifecycle.afterChange(v2, v2Previous, "a1", Campaign.builder().id("campaign").build());
+            assertEquals(names(v1), names(v2), "receipt: " + receipt);
+            assertEquals(receipt ? List.of("Night's Glamour") : List.of(), names(v2), "receipt: " + receipt);
+        }
+    }
+
     @Test
     void tokenPoolsRequiredEffectsAndWhileResourcesSettleLikeWitchNormalize() {
         String feature = "{'name':'Walk Between Worlds','instanceId':'feat-1','automation':{'rules':[{'id':'resources','trigger':{'type':'passive'},"
