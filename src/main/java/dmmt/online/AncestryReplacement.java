@@ -135,11 +135,10 @@ final class AncestryReplacement {
     }
 
     /**
-     * The creation grant {@code stat} of a source, as task RD5's {@code creationGrant} (creation-declarations.ts) reads it: v1
-     * {@code automation.creation.<stat>}, or the first v2 {@code creation} declaration of an unconditional passive rule.
+     * The creation grant {@code stat} of a source, as task RD5's {@code creationGrant} (creation-declarations.ts) reads it: the first v2
+     * {@code creation} declaration of an unconditional passive rule (task M3: v1 {@code automation.creation} is no longer read).
      */
     static double grant(JsonNode automation, String stat) {
-        if (!automation.has("rules")) return automation.path("creation").path(stat).asDouble(0);
         for (JsonNode rule : automation.path("rules")) {
             if (!"passive".equals(rule.path("trigger").path("type").asText()) || rule.has("condition")) continue;
             for (JsonNode step : rule.path("steps"))

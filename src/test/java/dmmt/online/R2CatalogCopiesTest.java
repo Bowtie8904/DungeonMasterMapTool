@@ -95,36 +95,4 @@ class R2CatalogCopiesTest {
         assertEquals(json("{\"modifiers\":[]}"), sheet.path("activeArmor").get("automation"), "a catalog v1 copy wins over a stored v2 copy");
     }
 
-    @Test
-    void deathSourcesKeepThePreR2CatalogOnlyRule() {
-        ObjectNode sheet = json("""
-                {"features":[{"name":"Hand Added","automation":{"deathMove":{"kind":"bonus","bonus":1}}},
-                             {"name":"Migrated","automation":{"deathMove":{"kind":"bonus","bonus":1}}},
-                             {"name":"Catalog Only","automation":{}}]}""");
-        Map<String, JsonNode> catalog = Map.<String, JsonNode>of("Migrated", json(V2), "Catalog Only", json("{\"deathMove\":{\"kind\":\"bonus\",\"bonus\":2}}"));
-        // With a compendium folder only the catalog copy counts, by name: a hand-added row's stored deathMove does not, a
-        // catalog v2 copy (no deathMove: not converted) wins over the stored v1 copy.
-        List<String> names = OnlineSessionServer.deathSources(sheet, catalog::get).stream().map(DeathMoves.Source::name).toList();
-        assertEquals(List.of("Catalog Only"), names);
-        // Without a folder the stored copies are read.
-        assertEquals(List.of("Hand Added", "Migrated"),
-                OnlineSessionServer.deathSources(sheet, null).stream().map(DeathMoves.Source::name).toList());
-    }
-
-    @Test
-    void totalsAndActionsReadTheSameCatalogCopyAfterHydration() {
-        // A feature migrated to v2 in the catalog: before hydration the stored v1 copy would give +1 Proficiency to totals
-        // while actions read the catalog's v2 copy (+2); after it both read the catalog copy.
-        ObjectNode sheet = json("""
-                {"name":"Ari","level":1,"proficiency":{"on":1},"traits":[],"hp":{"on":0,"slots":6},"stress":{"on":0,"slots":6},
-                 "hope":{"on":2,"slots":6},"armorTrack":{"on":0,"slots":0},
-                 "features":[{"name":"Drill","instanceId":"i-drill","automation":{"modifiers":[{"stat":"proficiency","value":1}]}}]}""");
-        assertEquals(2, CharacterSheetRules.proficiencyTotal(sheet, 0, Set.of()));
-        JsonNode v2 = json("""
-                {"rules":[{"id":"p","trigger":{"type":"passive"},"steps":[{"type":"modify","stat":"proficiency","value":2}]}]}""");
-        OnlineSessionServer.preferCatalogCopies(sheet, (key, name) -> "feat:Drill".equals(key) ? v2 : null);
-        assertEquals(v2, sheet.path("features").get(0).get("automation"));
-        assertEquals(3, CharacterSheetRules.proficiencyTotal(sheet, 0, Set.of()));
-        assertFalse(sheet.path("features").get(0).path("automation").has("modifiers"));
-    }
 }

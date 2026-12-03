@@ -146,17 +146,4 @@ class K4HostTest {
         for (String id : List.of("warrior", "ally", "offline"))
             assertTrue(linkedCopy(party.get(id)) == null, id + " has no copy of a grant that is gone");
     }
-
-    @Test
-    void v1sHostLeavesAV2SheetAndItsCopiesAlone() throws Exception {
-        Map<String, ObjectNode> party = granted();
-        Map<String, ObjectNode> before = copy(party);
-        WarriorAutomation.synchronizeDowntime(party);
-        assertEquals(before, party, "synchronizeDowntime reads only the v1 partyDowntime field");
-        // And it still gives a v1 holder's party the v1 copy (kept until task M).
-        Map<String, ObjectNode> v1 = party(sheet(true, true));
-        WarriorAutomation.synchronizeDowntime(v1);
-        assertTrue(v1.get("ally").path("effects").path(0).path("partyDowntimeGrant").asBoolean());
-        assertEquals(0, v1.get("warrior").path("effects").size());
-    }
 }

@@ -102,21 +102,4 @@ class Q1StoredCopiesTest {
                     assertFalse(SourceAutomation.of(entry.get("automation")).isV2(), entry.path("name").asText());
     }
 
-    @Test
-    void hostTotalsAreUnchangedByTheConversionAndMatchTheBrowser() throws Exception {
-        JsonNode fixture = fixture();
-        HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(Path.of("dmmap-daggerheart"));
-        JsonNode before = hostOutcome(hydrate((ObjectNode) fixture.get("stored").deepCopy(), snapshot));
-        JsonNode after = hostOutcome(hydrate((ObjectNode) fixture.get("converted").deepCopy(), snapshot));
-        assertEquals(before.path("derived"), after.path("derived"));
-        assertEquals(before.path("proficiency"), after.path("proficiency"));
-        assertEquals(before.path("traits"), after.path("traits"));
-        JsonNode browser = fixture.get("browser");
-        for (String field : List.of("evasion", "armorScore", "majorThreshold", "severeThreshold"))
-            assertEquals(browser.get(field).intValue(), after.path("derived").path(field).intValue(), field);
-        assertEquals(browser.get("proficiency").intValue(), after.path("proficiency").intValue());
-        List<String> traits = List.of("Agility", "Strength", "Knowledge");
-        for (int i = 0; i < traits.size(); i++)
-            assertEquals(browser.get("traits").get(i).intValue(), after.path("traits").path(traits.get(i)).intValue(), traits.get(i));
-    }
 }

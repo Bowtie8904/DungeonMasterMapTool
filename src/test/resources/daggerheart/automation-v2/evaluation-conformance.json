@@ -234,35 +234,46 @@
      "name": "Companion",
      "text": "",
      "automation": {
-      "companion": {
-       "evasion": 10,
-       "stress": 3,
-       "maxStress": 6,
-       "damage": "d6",
-       "range": "Melee",
-       "dice": [
-        "d6",
-        "d8"
-       ],
-       "ranges": [
-        "Melee",
-        "Close"
-       ],
-       "options": [
-        {
-         "id": "intelligent",
-         "name": "Intelligent",
-         "text": "",
-         "max": 1
+      "rules": [
+       {
+        "id": "companion",
+        "trigger": {
+         "type": "passive"
         },
-        {
-         "id": "vicious",
-         "name": "Vicious",
-         "text": "",
-         "max": 3
-        }
-       ]
-      }
+        "steps": [
+         {
+          "type": "companion",
+          "evasion": 10,
+          "stress": 3,
+          "maxStress": 6,
+          "damage": "d6",
+          "range": "Melee",
+          "dice": [
+           "d6",
+           "d8"
+          ],
+          "ranges": [
+           "Melee",
+           "Close"
+          ],
+          "options": [
+           {
+            "id": "intelligent",
+            "name": "Intelligent",
+            "text": "",
+            "max": 1
+           },
+           {
+            "id": "vicious",
+            "name": "Vicious",
+            "text": "",
+            "max": 3
+           }
+          ]
+         }
+        ]
+       }
+      ]
      }
     }
    ],
@@ -550,35 +561,46 @@
      "name": "Companion",
      "text": "",
      "automation": {
-      "companion": {
-       "evasion": 10,
-       "stress": 3,
-       "maxStress": 6,
-       "damage": "d6",
-       "range": "Melee",
-       "dice": [
-        "d6",
-        "d8"
-       ],
-       "ranges": [
-        "Melee",
-        "Close"
-       ],
-       "options": [
-        {
-         "id": "intelligent",
-         "name": "Intelligent",
-         "text": "",
-         "max": 1
+      "rules": [
+       {
+        "id": "companion",
+        "trigger": {
+         "type": "passive"
         },
-        {
-         "id": "vicious",
-         "name": "Vicious",
-         "text": "",
-         "max": 3
-        }
-       ]
-      }
+        "steps": [
+         {
+          "type": "companion",
+          "evasion": 10,
+          "stress": 3,
+          "maxStress": 6,
+          "damage": "d6",
+          "range": "Melee",
+          "dice": [
+           "d6",
+           "d8"
+          ],
+          "ranges": [
+           "Melee",
+           "Close"
+          ],
+          "options": [
+           {
+            "id": "intelligent",
+            "name": "Intelligent",
+            "text": "",
+            "max": 1
+           },
+           {
+            "id": "vicious",
+            "name": "Vicious",
+            "text": "",
+            "max": 3
+           }
+          ]
+         }
+        ]
+       }
+      ]
      }
     }
    ],
@@ -850,35 +872,46 @@
      "name": "Companion",
      "text": "",
      "automation": {
-      "companion": {
-       "evasion": 10,
-       "stress": 3,
-       "maxStress": 6,
-       "damage": "d6",
-       "range": "Melee",
-       "dice": [
-        "d6",
-        "d8"
-       ],
-       "ranges": [
-        "Melee",
-        "Close"
-       ],
-       "options": [
-        {
-         "id": "intelligent",
-         "name": "Intelligent",
-         "text": "",
-         "max": 1
+      "rules": [
+       {
+        "id": "companion",
+        "trigger": {
+         "type": "passive"
         },
-        {
-         "id": "vicious",
-         "name": "Vicious",
-         "text": "",
-         "max": 3
-        }
-       ]
-      }
+        "steps": [
+         {
+          "type": "companion",
+          "evasion": 10,
+          "stress": 3,
+          "maxStress": 6,
+          "damage": "d6",
+          "range": "Melee",
+          "dice": [
+           "d6",
+           "d8"
+          ],
+          "ranges": [
+           "Melee",
+           "Close"
+          ],
+          "options": [
+           {
+            "id": "intelligent",
+            "name": "Intelligent",
+            "text": "",
+            "max": 1
+           },
+           {
+            "id": "vicious",
+            "name": "Vicious",
+            "text": "",
+            "max": 3
+           }
+          ]
+         }
+        ]
+       }
+      ]
      }
     }
    ],
@@ -1347,26 +1380,37 @@
      "name": "Companion",
      "text": "",
      "automation": {
-      "companion": {
-       "evasion": 10,
-       "stress": 3,
-       "maxStress": 6,
-       "damage": "d6",
-       "range": "Melee",
-       "dice": [
-        "d6"
-       ],
-       "ranges": [
-        "Melee"
-       ],
-       "options": [
-        {
-         "name": "Nameless Trick",
-         "text": "",
-         "max": 1
-        }
-       ]
-      }
+      "rules": [
+       {
+        "id": "companion",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "companion",
+          "evasion": 10,
+          "stress": 3,
+          "maxStress": 6,
+          "damage": "d6",
+          "range": "Melee",
+          "dice": [
+           "d6"
+          ],
+          "ranges": [
+           "Melee"
+          ],
+          "options": [
+           {
+            "name": "Nameless Trick",
+            "text": "",
+            "max": 1
+           }
+          ]
+         }
+        ]
+       }
+      ]
      }
     }
    ],
@@ -6646,7 +6690,7 @@
    }
   },
   {
-   "name": "companionAvailable v1 companion",
+   "name": "companionAvailable v2 companion",
    "expr": "companionAvailable()",
    "verified": "spec",
    "expect": {
@@ -6672,7 +6716,7 @@
    }
   },
   {
-   "name": "companionTraining v1 picks",
+   "name": "companionTraining picks",
    "expr": "companionTraining(\"intelligent\") * 10 + companionTraining(\"vicious\")",
    "verified": "spec",
    "expect": {

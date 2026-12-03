@@ -44,18 +44,10 @@ final class BoneValorRules {
         var weaponDie = Pattern.compile("(?i)(\\d*)d(\\d+)").matcher(damage);
         if (proficiency < 1 || !damage.matches("(?i)^(?:\\d*d\\d+\\+)*\\d*d\\d+(?:[+-]\\d+)?$"))
             throw new IllegalArgumentException("Deathrun must use the current remaining weapon dice.");
-        // Task R2: the damage pools through the P4 accessor: v1 Automation.damage and EffectDef.damage of the stored copies, plus
-        // the v2 damageRules pools of the sheet's runnable sources (the browser's damage dialog adds both).
-        JsonNode weaponPool = OnlineSessionServer.storedV1(weapon.path("automation")).path("damage");
-        boolean skipWeaponPool = weaponPool.path("proficiencyOnly").asBoolean() && weapon.path("fixedDice").asBoolean();
-        int extra = skipWeaponPool ? 0 : weaponPool.path("extraDice").asInt();
-        int drop = skipWeaponPool ? 0 : weaponPool.path("dropLowest").asInt();
-        for (JsonNode effect : sheet.path("effects")) {
-            JsonNode pool = OnlineSessionServer.storedV1(effect).path("damage");
-            if (pool.path("proficiencyOnly").asBoolean() && weapon.path("fixedDice").asBoolean()) continue;
-            extra += pool.path("extraDice").asInt();
-            drop += pool.path("dropLowest").asInt();
-        }
+        // Task R2: the v2 damageRules pools of the sheet's runnable sources (task M3: v1 Automation.damage and EffectDef.damage
+        // are no longer read).
+        int extra = 0;
+        int drop = 0;
         for (HostWeaponRules.Pool pool : v2Pools) {
             if (pool.proficiencyOnly() && weapon.path("fixedDice").asBoolean()) continue;
             extra += pool.extraDice();
@@ -125,54 +117,6 @@ final class BoneValorRules {
         return snapshot;
     }
 
-    static ObjectNode continueDeathrun(ObjectNode run, JsonNode removedIndex) {
-        if (!removedIndex.isInt() || !(run.path("deathrunRoll") instanceof ObjectNode original)
-                || !(run.path("deathrunRemaining") instanceof ArrayNode remaining))
-            throw new IllegalArgumentException("Choose a remaining Deathrun weapon die to remove.");
-        int remove = removedIndex.asInt(), position = -1;
-        for (int i = 0; i < remaining.size(); i++) if (remaining.get(i).asInt() == remove) position = i;
-        if (position < 0 || remaining.size() <= 1)
-            throw new IllegalArgumentException("That die was already removed or Deathrun has no more targets.");
-        remaining.remove(position);
-        Set<Integer> kept = new HashSet<>();
-        remaining.forEach(index -> kept.add(index.asInt()));
-        ObjectNode result = original.deepCopy();
-        JsonNode base = original.path("breakdown").path(0);
-        int multiplier = base.path("expression").asText().matches("^\\(.*\\)\\*2$") ? 2 : 1;
-        Set<Integer> initial = new HashSet<>(keptWeaponDice(base));
-        ArrayNode faces = result.putArray("rolls"), baseFaces = ((ObjectNode) result.path("breakdown").path(0)).putArray("rolls");
-        int lost = 0;
-        for (int i = 0; i < original.path("rolls").size(); i++) {
-            JsonNode face = original.path("rolls").path(i);
-            if (i >= base.path("rolls").size() || kept.contains(i)) {
-                faces.add(face);
-                if (i < base.path("rolls").size()) baseFaces.add(face);
-            } else if (initial.contains(i)) lost += face.asInt() * multiplier;
-        }
-        result.put("total", original.path("total").asInt() - lost);
-        ObjectNode detail = (ObjectNode) result.path("breakdown").path(0);
-        detail.put("total", base.path("total").asInt() - lost);
-        String originalBase = base.path("expression").asText();
-        String updatedBase = remainingExpression(originalBase, kept);
-        detail.put("expression", updatedBase);
-        String originalExpression = original.path("expression").asText();
-        String search = originalBase.replaceFirst("^\\((.*)\\)\\*2$", "$1");
-        String replacement = updatedBase.replaceFirst("^\\((.*)\\)\\*2$", "$1");
-        int baseStart = originalExpression.indexOf(search);
-        if (baseStart < 0) throw new IllegalArgumentException("Deathrun damage no longer matches its weapon dice.");
-        result.put("expression", originalExpression.substring(0, baseStart) + replacement
-                + originalExpression.substring(baseStart + search.length()));
-        for (JsonNode part : result.path("breakdown")) {
-            if (!List.of("Smite", "Invoke Torment", "First Strike").contains(part.path("label").asText()) || !part.path("rolls").isEmpty()) continue;
-            ObjectNode smite = (ObjectNode) part;
-            int bonus = smite.path("total").asInt() - lost;
-            smite.put("total", bonus).put("expression", String.valueOf(bonus));
-            result.put("total", result.path("total").asInt() - lost);
-        }
-        result.remove("deathrun");
-        return result;
-    }
-
     static List<Integer> keptWeaponDice(JsonNode base) {
         List<Integer> indices = new java.util.ArrayList<>();
         var pools = Pattern.compile("(\\d+)d(\\d+)(?:kh(\\d+))?", Pattern.CASE_INSENSITIVE).matcher(base.path("expression").asText());
@@ -189,21 +133,6 @@ final class BoneValorRules {
         }
         indices.sort(Integer::compareTo);
         return indices;
-    }
-
-    private static String remainingExpression(String expression, Set<Integer> kept) {
-        var pools = Pattern.compile("(\\d+)d(\\d+)(?:kh(\\d+))?", Pattern.CASE_INSENSITIVE).matcher(expression);
-        List<String> parts = new ArrayList<>();
-        int offset = 0;
-        while (pools.find()) {
-            int rolled = Integer.parseInt(pools.group(1)), count = 0;
-            for (int i = offset; i < offset + rolled; i++) if (kept.contains(i)) count++;
-            if (count > 0) parts.add(count + "d" + pools.group(2));
-            offset += rolled;
-        }
-        if (parts.isEmpty()) throw new IllegalArgumentException("Deathrun has no remaining weapon dice.");
-        String result = String.join("+", parts);
-        return expression.matches("^\\(.*\\)\\*2$") ? "(" + result + ")*2" : result;
     }
 
     static void validateRest(ObjectNode before, ObjectNode next, JsonNode request) {
@@ -256,11 +185,10 @@ final class BoneValorRules {
     }
 
     /**
-     * Task Z2: whether a rest of the sheet can gain Hope beyond Prepare: its active armor's v1 {@code overflowHope}, or a v2 rule of one
-     * of its rows or effects that the rest runs (a rule on a rest event, or a downtime action) with a {@code change} step that gains Hope.
+     * Task Z2: whether a rest of the sheet can gain Hope beyond Prepare: a v2 rule of one of its rows or effects that the rest runs (a
+     * rule on a rest event, or a downtime action) with a {@code change} step that gains Hope (task M3: v1 {@code overflowHope} is gone).
      */
     static boolean restGrantsHope(JsonNode sheet) {
-        if (sheet.path("activeArmor").path("automation").path("overflowHope").asInt() > 0) return true;
         // Task Z5: a v2 armor's armor.cleared rule (the converted overflowHope) that gains Hope runs on the resting character's own
         // Armor clears in the rest (the dialog's Repair move, a rest rule's clear), as v1's overflowHope did.
         for (JsonNode rule : sheet.path("activeArmor").path("automation").path("rules")) {
@@ -295,11 +223,10 @@ final class BoneValorRules {
     }
 
     /**
-     * Whether a source lets a short rest take a long-rest move: v1's {@code rest.longMovesInShort}, or (task RD1) the
-     * {@code longMovesInShort} of a top-level {@code restConfig} in an unconditional passive rule of a v2 source.
+     * Whether a source lets a short rest take a long-rest move (task RD1): the {@code longMovesInShort} of a top-level
+     * {@code restConfig} in an unconditional passive rule of a v2 source (task M3: v1 {@code rest.longMovesInShort} is gone).
      */
     static boolean longMovesInShort(JsonNode automation) {
-        if (automation.path("rest").path("longMovesInShort").asBoolean()) return true;
         for (JsonNode rule : automation.path("rules")) {
             if (!"passive".equals(rule.path("trigger").path("type").asText()) || rule.has("condition")) continue;
             for (JsonNode step : rule.path("steps"))

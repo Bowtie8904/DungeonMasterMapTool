@@ -24,14 +24,13 @@ final class HostWeaponRules {
     /** A weapon's reload check: the dice text ({@code 1d6}) and the failing face. */
     record Reloading(String dice, int fail) { }
 
-    /** A weapon's alternate profiles (v1 {@code alternateProfiles}, v2 {@code weaponProfile} steps), in order. */
+    /**
+     * A weapon's alternate profiles (its v2 {@code weaponProfile} steps), in order. Task M3: a weapon still in v1 form fails
+     * visibly ({@link SourceAutomation#requireCurrent}).
+     */
     static List<Profile> profiles(SourceAutomation automation, JsonNode weapon, PassiveStatFold fold) {
+        automation.requireCurrent(weapon.path("name").asText("A weapon"));
         List<Profile> out = new ArrayList<>();
-        if (automation.isV1()) {
-            for (JsonNode profile : automation.v1().path("alternateProfiles"))
-                out.add(new Profile(profile.path("label").asText(), profile.path("range").asText(null), profile.path("damage").asText(null)));
-            return out;
-        }
         for (PassiveStatFold.PassiveOperation operation : weaponOperations(automation, weapon, fold, "weaponProfile")) {
             JsonNode step = operation.operation();
             out.add(new Profile(step.path("label").asText(), step.path("range").asText(null), dice(step.path("damage"))));
@@ -39,27 +38,21 @@ final class HostWeaponRules {
         return out;
     }
 
-    /** The weapon's reload check (v1 {@code reloading}, else the first v2 {@code reloading} step), or null without one. */
+    /** The weapon's reload check (its first v2 {@code reloading} step), or null without one; a v1 weapon fails visibly. */
     static Reloading reloading(SourceAutomation automation, JsonNode weapon, PassiveStatFold fold) {
-        if (automation.isV1()) {
-            JsonNode reloading = automation.v1().path("reloading");
-            return reloading.isObject() ? new Reloading(reloading.path("dice").asText("1d6"), reloading.path("fail").asInt(1)) : null;
-        }
+        automation.requireCurrent(weapon.path("name").asText("A weapon"));
         for (PassiveStatFold.PassiveOperation operation : weaponOperations(automation, weapon, fold, "reloading"))
             return new Reloading(dice(operation.operation().path("dice")), operation.operation().path("fail").asInt(1));
         return null;
     }
 
     /**
-     * The damage-die sizes a weapon declares for an attack-linked {@code damageDie:N} tag: v1 roll options' {@code damageDie},
-     * v2 the {@code damageDie} of the weapon's before-roll rules' {@code outgoingDamage} steps.
+     * The damage-die sizes a weapon declares for an attack-linked {@code damageDie:N} tag: the {@code damageDie} of the weapon's
+     * before-roll rules' {@code outgoingDamage} steps. A weapon still in v1 form fails visibly.
      */
     static List<String> declaredDamageDice(SourceAutomation automation, String name) {
+        automation.requireCurrent(name);
         List<String> out = new ArrayList<>();
-        if (automation.isV1()) {
-            for (JsonNode option : automation.v1().path("rollOptions")) out.add(option.path("damageDie").asText());
-            return out;
-        }
         if (!automation.isV2()) return out;
         SourceAutomation.Validation validation = automation.validate("weapons", name);
         if (!validation.valid()) return out; // an invalid v2 weapon declares nothing, as in the browser

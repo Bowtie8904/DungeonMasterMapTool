@@ -87,35 +87,6 @@ class G3hHostTest {
     }
 
     @Test
-    void equipEffectWatchRulesMatchArmorFeatureRules() {
-        for (Slot from : Slot.values()) {
-            for (Slot to : Slot.values()) {
-                for (boolean held : List.of(false, true)) {
-                    ObjectNode v1Before = state(from, false);
-                    ObjectNode v2Before = state(from, true);
-                    // Settle both previous states as their own saves did (v1 normalizes, v2 runs the watch from no previous sheet).
-                    ArmorFeatureRules.normalize(null, v1Before);
-                    EffectLifecycle.watch(v2Before, null, "a1", FOLDS);
-                    assertEquals(names(v1Before), names(v2Before), from + " first save");
-                    ObjectNode v1 = state(to, false);
-                    ObjectNode v2 = state(to, true);
-                    v1.set("effects", v1Before.get("effects").deepCopy());
-                    v2.set("effects", v2Before.get("effects").deepCopy());
-                    if (held && names(v1).isEmpty()) {
-                        // Another source's effect of the same name keeps v1 from adding one.
-                        v1.withArray("effects").add(json("{'id':'x','name':'Oathbound','kind':'buff'}"));
-                        v2.withArray("effects").add(json("{'id':'x','name':'Oathbound','kind':'buff'}"));
-                    }
-                    ArmorFeatureRules.normalize(v1Before, v1);
-                    EffectLifecycle.Result result = EffectLifecycle.watch(v2, v2Before, "a1", FOLDS);
-                    assertEquals(List.of(), result.problems(), from + " -> " + to);
-                    assertEquals(names(v1), names(v2), from + " -> " + to + (held ? " (held)" : ""));
-                }
-            }
-        }
-    }
-
-    @Test
     void aCatalogSwitchOfTheWornArmorIsNoEdge() {
         // v1 -> v2 after "Break vow": the stored sheet holds the v1 armor without Oathbound; the refreshed save holds the v2 armor.
         ObjectNode broken = state(Slot.WORN, false);
@@ -219,21 +190,6 @@ class G3hHostTest {
                     + "'surgeResource':'wild-surge','source':'Wild Surge'}"));
         }
         return sheet;
-    }
-
-    @Test
-    void surgeConsequencesMatchFinishForms() {
-        for (int pool : List.of(1, 6, 7, 9)) {
-            ObjectNode v1 = surging(false, pool);
-            ObjectNode v2 = surging(true, pool);
-            List<String> v1Lines = ArcanaSageRules.finishForms(v1, json("{'id':1,'ts':1,'actorId':'a1','label':'Spell','total':9,'source':'action,trait:Knowledge'}"));
-            EffectLifecycle.Result result = EffectLifecycle.settle(v2, "a1", FOLDS);
-            assertEquals(List.of(), result.problems(), "pool " + pool);
-            assertEquals(names(v1), names(v2), "pool " + pool);
-            assertEquals(v1.path("stress").path("on").asInt(), v2.path("stress").path("on").asInt(), "pool " + pool);
-            assertEquals(v1.path("resources").path("wild-surge").asInt(), v2.path("resources").path("wild-surge").asInt(), "pool " + pool);
-            assertEquals(v1Lines, result.reports(), "pool " + pool);
-        }
     }
 
     @Test

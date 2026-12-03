@@ -74,35 +74,6 @@ class I7HostTest {
     }
 
     @Test
-    void aV2ChannelEffectLinksTheBenefitsOfV1FeaturesAsChannelElementDoes() {
-        JsonNode dominion = FIXTURE.path("dominion");
-        ArrayNode features = MAPPER.createArrayNode();
-        for (JsonNode feature : dominion.path("v1Features")) {
-            ObjectNode row = features.addObject();
-            row.setAll((ObjectNode) feature.deepCopy());
-            row.put("source", "Subclass");
-        }
-        ObjectNode previous = sheet(features);
-        ObjectNode current = sheet(features, dominion.path("v2Channel"));
-        DruidEffects.linkLegacyChannelBenefits(current, previous, Set::of);
-        assertEquals(texts(dominion.path("v1LinkedNames")), names(current));
-        ObjectNode linked = (ObjectNode) current.path("effects").get(1).deepCopy();
-        linked.remove("id");
-        assertEquals(dominion.path("v1LinkedBenefit"), linked, "the linked effect is v1's addEffect result");
-        // The channel effect was already held: nothing is linked again.
-        ObjectNode again = current.deepCopy();
-        DruidEffects.linkLegacyChannelBenefits(again, current, Set::of);
-        assertEquals(current, again);
-        // Through the host's normalized change too, and the benefit ends with its channel (requiresEffect, v1's normalize).
-        ObjectNode saved = sheet(features, dominion.path("v2Channel"));
-        HostEffectLifecycle.afterChange(saved, previous, "a1", campaign());
-        assertEquals(texts(dominion.path("v1LinkedNames")), names(saved));
-        saved.withArray("effects").remove(0);
-        DruidEffects.normalize(saved);
-        assertEquals(List.of(), names(saved));
-    }
-
-    @Test
     void theV2DominionBenefitEntersOnAV1ChannelAndEndsWithIt() {
         JsonNode dominion = FIXTURE.path("dominion");
         ArrayNode features = feature("Elemental Dominion: Fire", dominion.path("v2Fire"));

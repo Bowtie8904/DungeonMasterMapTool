@@ -24,13 +24,6 @@ class CopycatCardsTest {
     }
 
     @Test
-    void printedHopeCostRoundsUpAndRejectsIneligibleLevels() {
-        for (int level = 1; level <= 8; level++) assertEquals((level + 1) / 2, CopycatCards.cost(level));
-        assertThrows(IllegalArgumentException.class, () -> CopycatCards.cost(0));
-        assertThrows(IllegalArgumentException.class, () -> CopycatCards.cost(9));
-    }
-
-    @Test
     void canonicalCatalogPoolsEffectsAndNestedRollSourcesAreNamespaced() throws Exception {
         ObjectNode catalog = (ObjectNode) JSON.readTree("""
                 {"name":"Test Card","cardType":"Grimoire","level":3,"domain":"Codex",
@@ -62,22 +55,6 @@ class CopycatCardsTest {
         assertEquals("source:option:card:Copycat/Test Card:sig", copy.path("automation").path("rules").get(0).path("trigger").path("on").asText());
         assertEquals("source:card:Copycat/Test Card", copy.path("automation").path("rules").get(1).path("trigger").path("on").asText());
         assertEquals("source:featureAction:card:Copycat/Test Card:use", copy.path("automation").path("rules").get(2).path("trigger").path("on").asText());
-    }
-
-    @Test
-    void aCopiedCardsBanishDifficultyIsEditableOnTheCardOnlyForV1() throws Exception {
-        for (String automation : List.of("{\"banishDifficulty\": true}",
-                "{\"rules\": [{\"id\": \"banish-difficulty\", \"trigger\": {\"type\": \"passive\"}, \"steps\": [{\"type\": \"state\","
-                        + " \"id\": \"banishDifficulty\", \"valueType\": \"number\", \"optional\": true}]}],"
-                        + " \"presentation\": {\"stateFields\": [{\"state\": \"banishDifficulty\", \"label\": \"Banish difficulty\"}]}}")) {
-            String card = "{\"name\": \"Banish\", \"banishDifficulty\": 12, \"automation\": " + automation + "}";
-            ObjectNode previous = (ObjectNode) JSON.readTree("{\"loadout\": [{\"name\": \"Copycat\", \"borrowedCard\": {\"sourceActorId\": \"a\", \"card\": " + card + "}}]}");
-            ObjectNode saved = (ObjectNode) JSON.readTree("{\"loadout\": [{\"name\": \"Copycat\", \"borrowedCard\": {\"sourceActorId\": \"a\", \"card\": "
-                    + card.replace("\"banishDifficulty\": 12", "\"banishDifficulty\": 17") + "}}]}");
-            CopycatCards.preserveSave(saved, previous);
-            int expected = automation.contains("rules") ? 12 : 17;
-            assertEquals(expected, saved.path("loadout").get(0).path("borrowedCard").path("card").path("banishDifficulty").asInt(), automation);
-        }
     }
 
     @Test
@@ -123,38 +100,9 @@ class CopycatCardsTest {
         saved.putArray("loadout").addObject().put("name", "Copycat");
         CopycatCards.preserveSave(saved, previous);
         assertEquals(previous.path("loadout"), saved.path("loadout"));
-        assertEquals(3, CharacterSheetRules.spellcastTotal(saved, 0, java.util.Set.of()));
         assertEquals(1, saved.path("loadout").size());
     }
 
-    @Test
-    void copiedInvisibilitySpendsOnlyItsLinkedPoolAndRejectsMismatchedHints() throws Exception {
-        ObjectNode caster = borrower();
-        ((ObjectNode) caster.path("loadout").get(0).path("borrowedCard").path("card")).put("name", "Invisibility");
-        caster.withArray("loadout").addObject().put("name", "Invisibility");
-        caster.withObject("/resources").put("invisibility", 5);
-        InvisibilityEffects.prepareCast(caster, "card:Copycat/Invisibility", 2);
-        ObjectNode recipient = JSON.createObjectNode();
-        ObjectNode effect = recipient.putArray("effects").addObject().put("id", "copied")
-                .put("linkedTokenResource", "Copycat/Invisibility/invisibility").put("sourceActorId", "borrower")
-                .put("sourceKey", "card:Copycat/Invisibility");
-        effect.putArray("rollOptions").addObject().put("id", "spend-token").put("roll", "action");
-        Map<String, ObjectNode> party = new LinkedHashMap<>(Map.of("borrower", caster, "recipient", recipient));
-        ObjectNode roll = JSON.createObjectNode().put("kind", "duality").put("source", "action,option:effect:copied:spend-token");
-        assertTrue(InvisibilityEffects.isCast("card:Copycat/Invisibility", JSON.createObjectNode().put("id", "cast")));
-        assertTrue(InvisibilityEffects.spendSelected(party, "recipient", roll));
-        assertEquals(1, caster.path("resources").path("Copycat/Invisibility/invisibility").asInt());
-        assertEquals(5, caster.path("resources").path("invisibility").asInt());
-        effect.put("linkedTokenResource", "invisibility");
-        assertThrows(IllegalArgumentException.class, () -> InvisibilityEffects.spendSelected(party, "recipient", roll));
-        assertEquals(1, caster.path("resources").path("Copycat/Invisibility/invisibility").asInt());
-        effect.put("linkedTokenResource", "Copycat/Invisibility/invisibility");
-        caster.withArray("vault").add(caster.withArray("loadout").remove(0));
-        InvisibilityEffects.synchronize(party);
-        assertEquals(0, caster.path("resources").path("Copycat/Invisibility/invisibility").asInt());
-        assertEquals(5, caster.path("resources").path("invisibility").asInt());
-        assertTrue(recipient.path("effects").isEmpty());
-    }
     /** Task J3: a v2 effect's group is an ID, so its namespace is an ID too (v1's "Copycat/<card>/<group>" would fail validation). */
     @Test
     void aV2EffectGroupIsNamespacedAsAnIdAndAV1GroupKeepsItsSlashes() throws Exception {

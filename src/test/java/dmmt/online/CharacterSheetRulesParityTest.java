@@ -28,12 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * P3: the host's stat totals ({@link CharacterSheetRules}) against the browser's for the shared fixture
- * host-stat-parity.json (generated and asserted by web/src/daggerheart/p3-host-stat-parity.test.ts). A case's
- * {@code host} block replaces {@code expect} only where the host differs on purpose: v1 sources whose host rules P3
- * leaves unchanged ({@code hostV1Divergence}) or expressions outside the host subset ({@code hostOnly}).
- *
- * <p>Run with {@code -Dp3.hostOut=<file>} to write the host outcome of every such case for review.
+ * P3: the host's stat totals ({@link CharacterSheetRules}) on the sheets of the shared fixture host-stat-parity.json (generated
+ * by web/src/daggerheart/p3-host-stat-parity.test.ts). Task M3: the fixture's browser totals include v1 sources, which the host
+ * no longer reads, so the host checks here that such sources fail visibly instead of comparing totals.
  */
 class CharacterSheetRulesParityTest {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -84,90 +81,6 @@ class CharacterSheetRulesParityTest {
         return out;
     }
 
-    /** The host outcome a case expects: its {@code host} block where present, with the browser's derived values. */
-    static JsonNode expected(JsonNode item) {
-        if (!item.has("host")) return item.get("expect");
-        ObjectNode host = item.get("host").deepCopy();
-        host.set("derived", item.get("expect").get("derived"));
-        return host;
-    }
-
-    private static boolean hostDiffers(JsonNode item) {
-        return item.has("hostV1Divergence") || item.has("hostOnly");
-    }
-
-    @TestFactory
-    Stream<DynamicTest> hostTotalsMatchTheBrowser() throws IOException {
-        JsonNode fixture = fixture();
-        String out = System.getProperty("p3.hostOut");
-        if (out != null && !out.isBlank()) {
-            ObjectNode dump = JSON.createObjectNode();
-            for (JsonNode item : fixture.get("cases")) if (hostDiffers(item)) dump.set(item.get("name").textValue(), outcome(item));
-            Files.writeString(Path.of(out), JSON.writerWithDefaultPrettyPrinter().writeValueAsString(dump));
-        }
-        List<DynamicTest> tests = new ArrayList<>();
-        for (JsonNode item : fixture.get("cases")) {
-            tests.add(DynamicTest.dynamicTest(item.get("name").textValue(), () -> {
-                assertEquals(hostDiffers(item), item.has("host"), "a case has a host block exactly when it names why the host differs");
-                if (item.has("host")) assertFalse(Js.deepEqual(item.get("host"), item.get("expect")), "a host block must differ from expect");
-                JsonNode expected = expected(item);
-                JsonNode actual = outcome(item);
-                assertTrue(Js.deepEqual(expected, actual), () -> "expected " + expected + "\n but got " + actual);
-            }));
-        }
-        assertTrue(tests.size() >= 30);
-        return tests.stream();
-    }
-
-    @Test
-    void everyHostDivergenceIsLimitedToTheV1SourcesOrTheSubset() throws IOException {
-        int matched = 0;
-        for (JsonNode item : fixture().get("cases")) {
-            if (!item.has("v2")) continue;
-            // Converting the sources whose v1 host rules differ makes the host match the browser exactly.
-            if (!item.has("hostV1Divergence")) matched++;
-        }
-        // all-v2 and "host-divergent sources as v2" in each of the four scenarios, plus the host-safe split where it is safe.
-        assertTrue(matched >= 8, "mixed and all-v2 cases must match the browser on the host");
-    }
-
-    /**
-     * Task R2's v1 fold fix (user-approved bug fix): v1-only totals now equal the browser's, and differ from the pre-R2 host
-     * rules ({@link LegacyCharacterSheetRules}) exactly where the fixture's browser values differ from them. The save
-     * check's capacity is the browser's {@code derivedStat(c, 'loadoutMax')}.
-     */
-    @Test
-    void v1OnlyTotalsEqualTheBrowserAfterTheV1FoldFix() throws IOException {
-        int compared = 0, changed = 0;
-        for (JsonNode item : fixture().get("cases")) {
-            if (!item.has("v2") || item.get("v2").size() > 0) continue;
-            ObjectNode sheet = (ObjectNode) item.get("sheet");
-            int fear = item.get("fear").intValue();
-            Set<String> disabled = disabled(item);
-            JsonNode expect = item.get("expect");
-            for (String trait : HostActor.TRAITS) {
-                assertEquals(expect.get("traits").get(trait).intValue(), CharacterSheetRules.traitTotal(sheet, trait, fear, disabled));
-                if (LegacyCharacterSheetRules.traitTotal(sheet, trait, fear) != expect.get("traits").get(trait).intValue()) changed++;
-            }
-            assertEquals(expect.get("spellcast").intValue(), CharacterSheetRules.spellcastTotal(sheet, fear, disabled));
-            // The fixture's proficiency is deathrunProficiency(c, 1) = max(0, total); derivedStat floors it at 1.
-            assertEquals(expect.get("proficiency").intValue(), CharacterSheetRules.deathrunProficiency(sheet, fear, disabled));
-            assertEquals(Math.max(1, expect.get("proficiency").intValue()), CharacterSheetRules.proficiencyTotal(sheet, fear, disabled));
-            ObjectNode crowded = sheet.deepCopy();
-            for (int i = 0; i < 12; i++) {
-                ObjectNode previous = JSON.createObjectNode();
-                boolean fits = crowded.path("loadout").size() <= expect.get("loadoutMax").doubleValue();
-                assertEquals(fits, CharacterSheetRules.problem(crowded, previous, false, fear, disabled) == null,
-                        item.get("name") + " with " + crowded.path("loadout").size() + " cards");
-                // A domain no modifier counts, so the capacity stays the fixture's.
-                crowded.withArray("loadout").addObject().put("name", "Extra " + i).put("domain", "Arcana");
-            }
-            compared++;
-        }
-        assertEquals(4, compared);
-        assertTrue(changed > 0, "the v1-only scenarios exercise the v1 fold fix");
-    }
-
     /**
      * The v1 fold fix's Proficiency floor: base 1 with a -2 modifier is derivedStat's 1 (the pre-R2 host gave 0), while
      * Deathrun keeps deathrunProficiency's floor of 0.
@@ -177,16 +90,22 @@ class CharacterSheetRulesParityTest {
         ObjectNode sheet = (ObjectNode) JSON.readTree("""
                 {"name":"Low","level":1,"proficiency":{"on":1},"traits":[],"hp":{"on":0,"slots":6},"stress":{"on":0,"slots":6},
                  "hope":{"on":2,"slots":6},"armorTrack":{"on":0,"slots":0},
-                 "features":[{"name":"Burden","automation":{"modifiers":[{"stat":"proficiency","value":-2}]}}]}""");
+                 "features":[{"name":"Burden","instanceId":"f1","automation":{"rules":[{"id":"burden","trigger":{"type":"passive"},
+                   "steps":[{"type":"modify","stat":"proficiency","value":-2}]}]}}]}""");
         assertEquals(1, CharacterSheetRules.proficiencyTotal(sheet, 0, Set.of()));
         assertEquals(0, CharacterSheetRules.deathrunProficiency(sheet, 0, Set.of()));
-        assertEquals(0, LegacyCharacterSheetRules.proficiencyTotal(sheet, 0));
     }
 
+    /**
+     * The checked totals fail exactly where the shown totals have a problem row, naming it: a v2 source that cannot be evaluated or
+     * (task M3) a source still in v1 form, which the host no longer reads (the shared fixture's sheets hold both).
+     */
     @Test
-    void checkedTotalsFailVisiblyWhenAV2SourceCannotBeEvaluated() throws IOException {
+    void checkedTotalsFailVisiblyWhenASourceCannotBeEvaluated() throws IOException {
+        int legacy = 0;
         for (JsonNode item : fixture().get("cases")) {
-            JsonNode problems = (item.has("host") ? item.get("host") : item.get("expect")).get("problems");
+            JsonNode problems = outcome(item).get("problems");
+            if (problems.toString().contains("still uses version-1 automation")) legacy++;
             JsonNode sheet = item.get("sheet");
             int fear = item.get("fear").intValue();
             Set<String> disabled = disabled(item);
@@ -209,6 +128,7 @@ class CharacterSheetRulesParityTest {
                 assertEquals(totals.loadoutCapacity(), CharacterSheetRules.loadoutCapacity(sheet, fear, disabled));
             }
         }
+        assertTrue(legacy > 0, "the fixture's v1 sources fail visibly");
     }
 
     @Test
@@ -237,19 +157,4 @@ class CharacterSheetRulesParityTest {
         assertEquals(Set.of("off"), CharacterSheetRules.disabledActors(campaign));
     }
 
-    @Test
-    void effectFeaturesAndBorrowedCardsFromDisabledActorsDoNotCountOnTheHost() throws IOException {
-        JsonNode item = null;
-        for (JsonNode candidate : fixture().get("cases"))
-            if (candidate.get("name").textValue().startsWith("disabled actor:")) item = candidate;
-        assertNotNull(item);
-        JsonNode sheet = item.get("sheet");
-        assertEquals(Set.of("ally"), disabled(item));
-        // Gift (from the disabled ally) is skipped; Own Gift (from an enabled actor) counts.
-        assertEquals(2, CharacterSheetRules.proficiencyTotal(sheet, 0, Set.of("ally")));
-        assertEquals(2, CharacterSheetRules.traitTotal(sheet, "Knowledge", 0, Set.of("ally")));
-        // With nobody disabled both effect features and the borrowed card count.
-        assertEquals(5, CharacterSheetRules.proficiencyTotal(sheet, 0, Set.of()));
-        assertEquals(6, CharacterSheetRules.traitTotal(sheet, "Knowledge", 0, Set.of()));
-    }
 }

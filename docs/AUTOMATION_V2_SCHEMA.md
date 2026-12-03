@@ -4157,10 +4157,14 @@ A v2 weapon source that cannot run contributes no reload check, profiles or dama
 give the same automation but report `origin() == CATALOG` for what is really the stored copy. The accessor never falls back from a v2 copy to a v1 copy and never converts: v2 state is keyed by the source
 instance key (see [Persisted automation state](#persisted-automation-state)), which the caller derives as before.
 
-**R2 ports.** `OnlineSessionServer.sourceAutomation(key, name, stored)` is the action-scope accessor, `v1Automation` its v1
-view (a missing node for a v2 source, whose behaviour runs through its rules and the automation batch) and `storedV1`
-the v1 view of a copy read directly. Every host read of a converted (A2) field goes through them; the v1 feature-action
-path (`handleFeature`, including `check` and `advanceEffect`) refuses a v2 source with a visible message (G2a). Converted
+**R2 ports.** `OnlineSessionServer.sourceAutomation(key, name, stored)` is the action-scope accessor. Since task M3 the host
+reads no v1 automation: the v1 feature-action path (`handleFeature`, including `check` and `advanceEffect`), the v1 card
+roll options, roll rewards, help, rest, mitigation, period-reset and stat-fold reads are gone. A source still in v1 form
+fails visibly: `requireCurrent(name)` throws `IllegalArgumentException` with `legacyProblem(name)` (a rejected request or
+batch), the stat fold reports it as a problem of every stat (`PassiveStatFold.contributions`), and `HostCatalog` logs the
+v1 sources of each catalog file at load. The one-time conversions stay: DM effects on hydration (`DmCustomEffects
+.migrateStored`), Customize copies (`CatalogFiles.convertCopies`), rows that take a v2 catalog copy (`preferCatalogCopies`,
+`CatalogSheets`) and paired weapon rows holding only the catalog light (`PairedEquipment`). Converted
 fields the host itself acts on read their v2 form through `HostWeaponRules` and `PassiveStatFold.passiveOperations`
 (`collectPassive`'s passive operations of the sheet's runnable sources): `reloading`, `alternateProfiles`
 (`weaponProfile`, also in `RollIdentity`), the weapon and effect damage pools (`damageRules`, as `passiveDamagePools`
@@ -4173,7 +4177,8 @@ catalog copy was read. `NONE` is host-only: TypeScript's `automationKind` calls 
 must not read `NONE` as "TypeScript says v1". Like the host's v1 reads before P4, a `NONE` source has no automation
 to read; catalog validation rejects a non-object `automation`.
 
-- `v1()` returns the raw v1 automation and throws for any other version, so a v1 read cannot silently read a v2 block.
+- Task M3: there is no v1 view. `isLegacy()` is true for a `V1` source with at least one field (`{}` carries nothing),
+  `requireCurrent(name)` throws for it, and `legacyProblem(name)` is the message.
 - `validate(category, name)` validates a v2 source as a single-entry catalog of the source's category and returns the
   validated `V2` view or the problem text (up to five `<path>: <message>` diagnostics). `v2(category, name)` returns
   the view or throws `IllegalArgumentException` naming the source. Catalog validation only logs problems at load,
@@ -4188,8 +4193,8 @@ to read; catalog validation rejects a non-object `automation`.
   evaluates a rule's condition. Evaluation failures, including `unsupported` constructs, throw `EvaluationException`;
   report them with the step's pointer instead of substituting a value.
 
-`CharacterSheetRules` reads its v1 `modifiers`/`conditionalModifiers` through `of(...).v1()` and skips every other
-version, and `PassiveStatFold` validates and reads v2 rules and declarations through the same view.
+`PassiveStatFold` validates and reads v2 rules and declarations through the view; since task M3 the host totals
+(`BrowserStatRules`) read no v1 `modifiers`.
 
 **Worked example: porting `reloading`.** v1 `automation.reloading: {dice: "1d6", fail: 1}` converts to a passive
 rule step `{type: "reloading", dice: {count: 1, sides: 6}, fail: 1}` (`fail` is an integer literal; the dice counts
@@ -4214,20 +4219,16 @@ int fail = reloading.fail();
 ```
 
 `reloading(automation, weaponName, env)` is in `src/test/java/dmmt/online/automation/ReloadingPortExampleTest.java`,
-which compiles it against the real API and tests it. Its v1 branch is the unchanged v1 read. Its v2 branch calls
+which compiles it against the real API and tests it. A v1 source fails visibly (`requireCurrent`, task M3). It calls
 `v2("weapons", weaponName)`, so an invalid v2 source fails naming the weapon. It then takes the first `reloading`
 step of a passive rule that `applies(rule, env)`, and evaluates the dice counts with `evaluate(value, env)`. A whole
 number is required. An `EvaluationException` from a condition or a value becomes an `IllegalArgumentException`
 naming the weapon and the pointer (`/rules/0/condition`, `/rules/0/steps/0/dice/sides`). `applyReloading`'s caller
-reports it as the request's error, as it already does for "is unloaded". The environment is built lazily, so the v1
-branch never reads it.
+reports it as the request's error, as it already does for "is unloaded".
 
 `applyReloading` has no actor, stats or campaign today. The port passes the rolling actor's ID and the session's
 `campaign` down from its caller. It also needs a `HostActor.Stats` for `actor.stats`; `CharacterSheetRules.Totals`
-is private, so the port adds a package-level way to get one. These three names are illustrative until then. The
-port adds host parity tests that run the same weapon as a v1 source and as its converted v2 source and expect the
-same outcome, and a test that a stored v1 copy beside a v2 catalog copy is ignored. The v1 branch keeps its v1
-semantics until M removes it.
+is private, so the port adds a package-level way to get one. These three names are illustrative until then.
 
 ### Runtime
 

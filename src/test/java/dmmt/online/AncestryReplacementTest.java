@@ -148,13 +148,14 @@ class AncestryReplacementTest {
     }
 
     @Test
-    void aV2CreationDeclarationIsReversedAndAppliedLikeV1Creation() throws Exception {
+    void aV2CreationDeclarationIsReversedAndApplied() throws Exception {
         ObjectNode v2 = (ObjectNode) MAPPER.readTree("{\"rules\":[{\"id\":\"creation\",\"trigger\":{\"type\":\"passive\"},"
                 + "\"steps\":[{\"type\":\"creation\",\"hp\":1,\"evasion\":2}]}]}");
         assertEquals(1, AncestryReplacement.grant(v2, "hp"));
         assertEquals(2, AncestryReplacement.grant(v2, "evasion"));
         assertEquals(0, AncestryReplacement.grant(v2, "stress"));
-        assertEquals(1, AncestryReplacement.grant(MAPPER.readTree("{\"creation\":{\"stress\":1}}"), "stress"));
+        // Task M3: a v1 creation grant is no longer read.
+        assertEquals(0, AncestryReplacement.grant(MAPPER.readTree("{\"creation\":{\"stress\":1}}"), "stress"));
         ArrayNode entries = MAPPER.createArrayNode();
         ObjectNode stone = entries.addObject().put("name", "Stonekin");
         stone.putArray("features").addObject().put("name", "Bulk").put("text", "").set("automation", v2);

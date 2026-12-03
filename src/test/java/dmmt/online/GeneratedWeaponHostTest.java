@@ -45,11 +45,13 @@ class GeneratedWeaponHostTest {
     }
 
     @Test
-    void criticalProficiencyReadsV1CriticalMeleeAndTheConvertedCriticalOnlyDamageProficiency() throws IOException {
+    void criticalProficiencyReadsTheConvertedCriticalOnlyDamageProficiencyAndRefusesV1() throws IOException {
         JsonNode v1 = MAPPER.readTree("{\"criticalMelee\":{\"hope\":1,\"stress\":1,\"proficiency\":1}}");
         JsonNode v2 = fixture().get("pummeljoy");
         assertTrue(v2.has("rules"));
-        assertEquals(1, OnlineSessionServer.criticalProficiency(SourceAutomation.of(v1), "classes", "Pummeljoy"));
+        // Task M3: v1 criticalMelee is no longer read; the source fails visibly.
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> OnlineSessionServer.criticalProficiency(SourceAutomation.of(v1), "classes", "Pummeljoy"));
         assertEquals(1, OnlineSessionServer.criticalProficiency(SourceAutomation.of(v2), "classes", "Pummeljoy"));
         assertEquals(0, OnlineSessionServer.criticalProficiency(SourceAutomation.of(MAPPER.readTree("{}")), "classes", "Plain"));
     }

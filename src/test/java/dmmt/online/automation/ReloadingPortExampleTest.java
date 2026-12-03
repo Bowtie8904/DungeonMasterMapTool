@@ -24,17 +24,13 @@ class ReloadingPortExampleTest {
     record Reloading(String dice, int fail) { }
 
     /**
-     * The reloading rule of a weapon's resolved automation, or null when it has none. The v1 branch is the host's
-     * existing v1 read; the v2 branch reads the first applicable passive {@code reloading} step. An invalid v2 source
+     * The reloading rule of a weapon's resolved automation, or null when it has none: the first applicable passive
+     * {@code reloading} step. A source still in v1 form fails visibly (task M3: the host reads no v1 field). An invalid v2 source
      * or an expression that cannot be evaluated throws {@link IllegalArgumentException} naming the weapon and the
      * pointer inside its automation, which the server reports as the request's error.
      */
     static Reloading reloading(SourceAutomation automation, String weaponName, HostEnv env) {
-        if (automation.isV1()) {
-            JsonNode reloading = automation.v1().path("reloading");
-            if (!reloading.isObject()) return null;
-            return new Reloading(reloading.path("dice").asText("1d6"), reloading.path("fail").asInt(1));
-        }
+        automation.requireCurrent(weaponName);
         if (!automation.isV2()) return null;
         SourceAutomation.V2 rules = automation.v2("weapons", weaponName);
         for (SourceAutomation.Rule rule : rules.rules("passive")) {
@@ -115,13 +111,15 @@ class ReloadingPortExampleTest {
     }
 
     @Test
-    void v1AndConvertedV2SourcesReadTheSameRule() {
+    void aV2SourceIsReadAndAV1SourceFailsVisibly() {
         JsonNode v1 = json("{\"reloading\":{\"dice\":\"1d6\",\"fail\":1}}");
         JsonNode v2 = v2("""
                 {"id":"reloading","trigger":{"type":"passive"},"steps":[
                   {"type":"reloading","dice":{"count":1,"sides":6},"fail":1}]}""");
         Reloading expected = new Reloading("1d6", 1);
-        assertEquals(expected, reloading(SourceAutomation.resolve(null, v1), "Crossbow", env(1)));
+        IllegalArgumentException legacy = assertThrows(IllegalArgumentException.class,
+                () -> reloading(SourceAutomation.resolve(null, v1), "Crossbow", env(1)));
+        assertTrue(legacy.getMessage().contains("Crossbow still uses version-1 automation"));
         assertEquals(expected, reloading(SourceAutomation.resolve(v2, null), "Crossbow", env(1)));
         // The catalog's v2 copy wins over a stale stored v1 copy with a different rule.
         assertEquals(expected, reloading(SourceAutomation.resolve(v2, json("{\"reloading\":{\"dice\":\"1d8\",\"fail\":2}}")),

@@ -56,12 +56,12 @@ public final class DmCustomEffects {
     }
 
     /**
-     * The effect instance for a DM dialog definition (task K6): the typed v2 instance ({@link #toV2}) unless a preset needs a
-     * primitive v2 lacks ({@link #v2Blocker}), in which case the v1 instance ({@link #createV1}). Invalid definitions throw.
+     * The effect instance for a DM dialog definition (task K6): the typed v2 instance ({@link #toV2}) of the dialog's presets.
+     * Invalid definitions throw; so (task M3) does a preset that needs a primitive v2 lacks ({@link #v2Blocker}), which the
+     * host no longer stores as a v1 instance.
      */
     public static ObjectNode create(JsonNode definition) {
-        ObjectNode legacy = createV1(definition);
-        return v2Blocker(legacy) == null ? toV2(legacy) : legacy;
+        return toV2(createV1(definition));
     }
 
     /**
@@ -404,11 +404,11 @@ public final class DmCustomEffects {
     }
 
     /**
-     * The remaining uses of a DM effect, or null when it has no use limit: v1's {@code dmUsesRemaining}, or a v2 effect's saved
+     * The remaining uses of a DM effect, or null when it has no use limit (or, task M3, is a v1 instance): a v2 effect's saved
      * {@value #USES_STATE} state (its declared initial value until a use is spent), read through the P4 accessor.
      */
     public static Integer usesRemaining(JsonNode sheet, JsonNode effect) {
-        if (!isV2(effect)) return effect.has("dmUsesRemaining") ? effect.path("dmUsesRemaining").asInt() : null;
+        if (!isV2(effect)) return null;
         SourceAutomation.Declaration declaration = declaredUses(effect);
         if (declaration == null) return null;
         JsonNode saved = sheet.path("automationState").path("sources").path("effect:" + effect.path("id").asText())
@@ -416,9 +416,9 @@ public final class DmCustomEffects {
         return saved.isNumber() ? saved.asInt() : declaration.step().node().path("initial").asInt();
     }
 
-    /** The total uses of a DM effect, or null when it has no use limit (v1 {@code dmUsesMax}, v2 the state's maximum). */
+    /** The total uses of a v2 DM effect (its state's maximum), or null when it has no use limit or is a v1 instance. */
     public static Integer usesMax(JsonNode effect) {
-        if (!isV2(effect)) return effect.has("dmUsesRemaining") ? effect.path("dmUsesMax").asInt(effect.path("dmUsesRemaining").asInt()) : null;
+        if (!isV2(effect)) return null;
         SourceAutomation.Declaration declaration = declaredUses(effect);
         return declaration == null ? null : declaration.step().node().path("max").asInt();
     }
@@ -556,43 +556,6 @@ public final class DmCustomEffects {
             if (hope > 0) cost.put("hope", hope);
             if (stress > 0) cost.put("stress", stress);
         }
-    }
-
-    /**
-     * v1 DM effects only: spends one use of each named effect (removing it with its last use). A v2 DM effect (task K6) spends
-     * its uses through its own rules ({@code setState}) and ends through the effect lifecycle, so it is never named here: it has
-     * no {@code dmUsesRemaining}.
-     */
-    static void consume(ObjectNode sheet, Set<String> effectIds) {
-        ArrayNode effects = sheet.withArray("effects");
-        for (String id : effectIds) {
-            boolean found = false;
-            for (int i = effects.size() - 1; i >= 0; i--) {
-                JsonNode raw = effects.get(i);
-                if (!raw.path("dmManaged").asBoolean() || !id.equals(raw.path("id").asText())) continue;
-                found = true;
-                if (!raw.has("dmUsesRemaining")) continue;
-                int remaining = raw.path("dmUsesRemaining").asInt();
-                if (remaining <= 0) throw new IllegalArgumentException("This effect has no uses remaining.");
-                if (remaining == 1) effects.remove(i);
-                else ((ObjectNode) raw).put("dmUsesRemaining", remaining - 1);
-            }
-            if (!found) throw new IllegalArgumentException("This effect is no longer active.");
-        }
-    }
-
-    /** v1 DM effects only (a v2 one has no {@code dmConsumeOnRoll}: its after-roll rule spends the use, task K6). */
-    static Set<String> matchingRolls(JsonNode sheet, java.util.List<String> tags, boolean duality) {
-        Set<String> result = new java.util.HashSet<>();
-        for (JsonNode effect : sheet.path("effects")) {
-            String trigger = effect.path("dmConsumeOnRoll").asText("");
-            if (effect.path("dmManaged").asBoolean() && effect.path("dmUsesRemaining").asInt() > 0
-                    && tags.contains(trigger)
-                    && (duality && !Set.of("damage", "physicaldamage", "magicdamage", "spelldamage").contains(trigger)
-                    || !duality && tags.contains("damage") && Set.of("damage", "physicaldamage", "magicdamage", "spelldamage").contains(trigger)))
-                result.add(effect.path("id").asText());
-        }
-        return result;
     }
 
     private static int integer(JsonNode node, String field, int min, int max) {

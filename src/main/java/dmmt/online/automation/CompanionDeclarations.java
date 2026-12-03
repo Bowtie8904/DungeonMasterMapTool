@@ -5,39 +5,25 @@ import com.fasterxml.jackson.databind.JsonNode;
 /**
  * Task J2 (companion lifecycle): host reads of a source's companion declarations, mirroring {@code companionDeclaration},
  * {@code companionTrainingCount}, {@code companionRules}, {@code companionAvailable} and the option capabilities in
- * companion.ts. A source declares the companion either as v1 {@code automation.companion} or as a v2 {@code companion} step of
- * an unconditional passive rule; {@code companionTraining} likewise. The v2 step carries v1's fields, so readers of the rules
- * (options, stress, dice...) read either. A v2 option names its capabilities ({@code stat: "hope"}, {@code armored},
- * {@code rescue}); v1 rules keep v1's option IDs ({@code light-in-the-dark}, {@code armored}, {@code bonded}). See
+ * companion.ts. A source declares the companion as a v2 {@code companion} step of an unconditional passive rule;
+ * {@code companionTraining} likewise. A v2 option names its capabilities ({@code stat: "hope"}, {@code armored},
+ * {@code rescue}). Task M3: v1 {@code automation.companion} and {@code companionTraining} are no longer read. See
  * "Companion lifecycle (J2)" in docs/AUTOMATION_V2_SCHEMA.md.
  */
 public final class CompanionDeclarations {
     private CompanionDeclarations() { }
 
-    /**
-     * The companion rules an automation object declares: v1 {@code companion} as it is (any JSON value; callers keep v1's own
-     * truthiness or object check), or the first v2 {@code companion} step of an unconditional passive rule; null when neither.
-     */
+    /** The first v2 {@code companion} step of an unconditional passive rule of an automation object, or null. */
     public static JsonNode of(JsonNode automation) {
-        if (automation == null || !automation.isObject()) return null;
-        if (automation.has("rules")) return declaration(automation, "companion");
-        return automation.get("companion");
+        if (automation == null || !automation.isObject() || !automation.has("rules")) return null;
+        return declaration(automation, "companion");
     }
 
-    /** The extra training picks an automation object grants: v1 {@code companionTraining}, or a v2 {@code companionTraining} step. */
+    /** The extra training picks an automation object grants: its v2 {@code companionTraining} step's count, or 0. */
     public static double trainingCount(JsonNode automation) {
-        if (automation == null || !automation.isObject()) return 0;
-        if (automation.has("rules")) {
-            JsonNode step = declaration(automation, "companionTraining");
-            return step == null ? 0 : step.path("count").asDouble();
-        }
-        JsonNode count = automation.get("companionTraining");
-        return count == null || count.isNull() ? 0 : Js.toNumber(count);
-    }
-
-    /** True for a v2 {@code companion} step rather than v1 {@code automation.companion}. */
-    public static boolean isV2(JsonNode rules) {
-        return rules != null && rules.isObject() && "companion".equals(rules.path("type").asText(null));
+        if (automation == null || !automation.isObject() || !automation.has("rules")) return 0;
+        JsonNode step = declaration(automation, "companionTraining");
+        return step == null ? 0 : step.path("count").asDouble();
     }
 
     /** The first sheet feature whose automation declares truthy companion rules ({@code companionRules}), or null. */
@@ -72,18 +58,13 @@ public final class CompanionDeclarations {
     }
 
     /**
-     * Whether the companion was trained in an option with the capability {@code armored} or {@code rescue}. With v2 rules a
-     * trained option must name it; with v1 rules, or none, v1's training ID decides ({@code armored}, {@code bonded}), as v1's
-     * readers checked the saved training alone.
+     * Whether the companion was trained in an option with the capability {@code armored} or {@code rescue}: a trained option of
+     * the declared v2 rules must name it (task M3: v1's training IDs no longer decide); false without rules.
      */
     public static boolean trainedCapability(JsonNode sheet, String capability) {
         JsonNode rules = rules(sheet);
         JsonNode trainings = sheet.path("companion").path("training");
-        if (!isV2(rules)) {
-            String id = capability.equals("armored") ? "armored" : "bonded";
-            for (JsonNode training : trainings) if (id.equals(training.path("id").asText())) return true;
-            return false;
-        }
+        if (rules == null) return false;
         for (JsonNode option : rules.path("options")) {
             if (!option.path(capability).asBoolean()) continue;
             for (JsonNode training : trainings)

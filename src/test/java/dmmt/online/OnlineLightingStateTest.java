@@ -28,9 +28,9 @@ class OnlineLightingStateTest {
         var project = new DmProject();
         var token = DmProject.TokenInstance.builder().id("hero").build();
         ActorEquipmentLights.synchronize(token, new com.fasterxml.jackson.databind.ObjectMapper().readTree("""
-                {"activeWeapons":[{"automation":{"tokenLight":"torch","tokenLightSettings":{
+                {"activeWeapons":[{"automation":{"rules":[{"id":"light","trigger":{"type":"passive"},"steps":[{"type":"tokenLight","preset":"torch",
                   "rangeTiles":12,"brightness":0.65,"color":"#112233","flicker":0.3,"flickerSpeed":2,
-                  "castsShadows":false,"revealMode":"NONE"}}}]}
+                  "castsShadows":false,"revealMode":"NONE"}]}]}}]}
                 """), 50);
         project.getTokens().add(token);
         var state = new OnlineStateBuilder(file -> null).build(project,
