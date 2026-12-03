@@ -25,7 +25,8 @@ if exist jpackage-input rmdir /s /q jpackage-input
 if exist dist rmdir /s /q dist
 mkdir jpackage-input
 for %%F in (target\DungeonMasterMapTool-*-all.jar) do copy /y "%%F" jpackage-input\DungeonMasterMapTool.jar >nul
-xcopy /i /y "dmmap-daggerheart\*.json" "jpackage-input\dmmap-daggerheart\" >nul
+rem The catalogs: one folder per category, one JSON file per entry (docs/DAGGERHEART_DATA.md, "Catalog layout").
+xcopy /s /i /y "dmmap-daggerheart\*.json" "jpackage-input\dmmap-daggerheart\" >nul
 if errorlevel 1 goto :failed
 
 echo [3/3] Creating the app image with jpackage...

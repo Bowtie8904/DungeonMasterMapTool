@@ -1,16 +1,69 @@
 # Daggerheart data format
 
-`dmmap-daggerheart/*.json` is the maintained Daggerheart catalog and source of truth. Edit these files directly
-when correcting data or adding entries; there is no in-app catalog editor, converter or source-export dependency. The folder is configured
+`dmmap-daggerheart/` is the maintained Daggerheart catalog and source of truth: one folder per category with one JSON
+file per entry (see [Catalog layout](#catalog-layout)). Edit these files directly when correcting data or adding entries; there is no in-app catalog editor, converter or source-export dependency. The folder is configured
 with `online.daggerheartDirectory`. The host serves it at `GET /api/compendium` and
 `GET /api/compendium/{category}`.
 
-Windows batch and CI app images include all nine catalogs in `app\dmmap-daggerheart`,
+Windows batch and CI app images include all nine catalog folders in `app\dmmap-daggerheart`,
 beside the packaged JAR and default settings file. These are editable files, not JAR resources;
 keep this folder when copying the application. Standalone JAR distributions still need the catalog
 folder beside their settings file, or an explicit `online.daggerheartDirectory` path.
 
-Each file: `{ "format": "dmmap-daggerheart", "version": 2, "category", "label", "entries": [] }`.
+The host serves each category as one envelope, `{ "format": "dmmap-daggerheart", "version": 2, "category", "label", "entries": [] }`,
+assembled from its folder.
+
+### Catalog layout
+
+```
+dmmap-daggerheart/
+  weapons/
+    _category.json        envelope fields and the entry order
+    torch.json            one entry, exactly as it appears in "entries"
+    broadsword.json
+    ...
+  classes/
+    ...
+```
+
+- **`<category>/_category.json`** (optional) holds every envelope field except `entries` (`format`, `version`, `category`,
+  `label`, and anything else the envelope holds) plus `order`: the entry file names without `.json`, in the order the
+  compendium lists them. Without it, a folder named after one of the nine categories gets `format`, `version` 2, the category
+  and its usual label, and its entries in file-name order. Any other folder is a category only if it has `_category.json`.
+- **`<category>/<file>.json`** holds one entry object. The host serves the category as the `_category.json` fields followed by
+  `entries`: the listed files in `order` (a name listed twice counts once, a name with no file is ignored), then every file not
+  listed, by name (case-insensitively, then exactly), so a new or copied file appears at the end. Only `*.json` files count;
+  `_category.json`, names starting with `.`, backups (`*.bak`) and temporary files (`*.tmp`) are not entries.
+- **File names** come from the entry `id` when the file is created (the split, Customize copy, the tooling): every character
+  other than `A-Z a-z 0-9 _ -` becomes `_`, an empty result is `entry`, at most 100 characters; a Windows device name (`CON`,
+  `PRN`, `AUX`, `NUL`, `COM0`-`COM9`, `LPT0`-`LPT9`, any case) or `_category` gets a trailing `_`; a name already taken in
+  the folder ignoring case gets `-2`, `-3`, ... (`Torch` next to `torch.json` becomes `Torch-2.json`). Valid entry ids
+  (letters, digits, `_`, `-`) therefore name their file directly. The file name is only where the entry lives: the host reads
+  the `id` inside the file, so renaming a file, or changing an `id` without renaming it, is fine (update `order` to keep its
+  place). The rules are pinned by `src/test/resources/daggerheart/catalog-entry-file-names.json` for both the host and the tools.
+
+**Find, copy and edit one entry.** Open `dmmap-daggerheart/<category>/<id>.json`. To add an entry, copy a similar entry's file
+to `<new id>.json` in the same folder, change its `id` and `name` (both must stay unique in the category), and add the new
+file name to `order` in `_category.json` where it should be listed (or leave it out: it is then listed at the end). To remove
+an entry, delete its file (its name in `order` is then ignored). While hosting, the DM compendium picks up the change within a
+few seconds, as it did for the single files.
+
+**How the host reads it.** Each category is read once (on first use after start) and kept in memory. Every later request only
+lists the folder (names, sizes and modification times) and rereads the files whose size or time changed; a file changed less
+than three seconds before it was read is compared byte for byte on the next requests until it settles, so even an edit that
+keeps the size and time is picked up. The host's own writes drop the category from memory. A malformed entry file makes the
+category unreadable, as a malformed single file did, with an error naming `<category>/<file>.json` and the line and column.
+
+**Old single files.** A catalog folder written before this layout has `<category>.json` files. The first time the host reads
+one, it converts it to `<category>/` (each entry keeps its text, moved to column 0; the folder is written under a hidden
+temporary name, read back and compared with the file, then renamed into place) and renames the old file to
+`<category>.json.single-file.bak` (kept; delete it once you are happy). A file that cannot be laid out (not valid JSON, no
+`entries` list, an entry without a text `id`, or two entries with the same `id`) is not converted: it is served as a single
+file as before, the host logs why, and Customize copy refuses to write to it until it is fixed. **If both a folder and a single
+file exist, the folder wins:** the single file is never read and the host logs once that it is ignored (move it aside). To
+convert a folder without starting the app, run `npm run catalogs:split -- "<catalog folder>"` in `web` (same conversion and
+backup; `--no-backup` for a folder under version control). The maintained catalogs were converted with
+`npm run catalogs:split -- --no-backup`.
 
 Automation is stored in the automation v2 format (`rules` with triggers, conditions and steps; see [automation](#automation-rules)
 below). The [automation v2 contract](AUTOMATION_V2.md) explains the design and the
@@ -116,7 +169,7 @@ authoritative base values and existing Armor modifier; no compatibility-version 
 
 ## Editing catalogs, compendium copies and live catalog links
 
-Edit the JSON files directly with a text editor; the app has no general catalog editor. While hosting, the DM
+Edit the entry files directly with a text editor (see [Catalog layout](#catalog-layout)); the app has no general catalog editor. While hosting, the DM
 compendium checks the catalog revision every few seconds and reloads after a direct edit. Keep each entry's `id`
 stable: sheets saved since an entry was added link it by ID (older unlinked copies match its exact name), so
 changing an ID detaches existing copies.
@@ -125,8 +178,10 @@ In the DM compendium, the copy button on armor, weapons, consumables and items r
 customize-copy dialog (name, descriptions, numbers, dice) and appends the copy with a generated id and `variantOf: <base id>`;
 effect names it creates get a " (New name)" suffix (hidden in the UI) so its buffs stack separately from the base item's.
 It is a snapshot of the base. Customize copy is append-only: `GET/PUT /api/dm/catalog/{category}` serves only those four
-catalogs, rejects requests that name an existing entry, requires `variantOf` to name an existing entry, checks the file's
-content revision and replaces the file atomically. Other entries, file metadata, unknown fields and formatting are preserved.
+catalogs (the combined envelope and its revision, as before), rejects requests that name an existing entry, requires
+`variantOf` to name an existing entry and checks the category's content revision. It then adds the new file name to `order`
+in `_category.json` (an atomic replace that rechecks that file first) and creates `<category>/<new id>.json` atomically; it never
+replaces an existing file. Other entry files are never written.
 The one exception is the automation v2 conversion of existing copies, `POST /api/dm/catalog/{category}/convert` (task Q2,
 described under "Old (version-1) catalogs and saved data" below), which rewrites only the `automation` of `variantOf` copies and keeps a backup.
 Player cookies and character-sheet DM grants cannot authorize it; it requires the loopback DM-compendium capability.
@@ -136,11 +191,12 @@ including disabled fields, with contrasting light text on dark backgrounds in bo
 
 ### Catalog validation
 
-The host loads catalog files directly and never rewrites them (Customize copies and the one-time migration are the only
-exceptions, described below). A file that is not valid JSON, is larger than 8 MB or lacks
-an `entries` list cannot be used: sheet loads, saves and catalog-backed feature actions fail with an error naming the file and, for
+The host loads catalog files directly and never rewrites them (Customize copies, the conversion of an old single file to
+its folder, and the one-time migration are the only exceptions, described here). A file that is not valid JSON, a category
+larger than 8 MB, or an old single file that lacks an `entries` list cannot be used: sheet loads, saves and catalog-backed feature actions fail with an error naming the file and, for
 JSON syntax, its line and column. Fix the file and reload. Other validation problems do not block loading; the host logs
-`Catalog validation warning:` with the file, entry index, ID, name and field path. Customize copy rejects the same problems
+`Catalog validation warning:` with the category (`items.json`), entry index, ID, name and field path; the entry's file is
+`<category>/<id>.json`. Customize copy rejects the same problems
 before writing. To check every maintained catalog, run `mvn "-Dtest=CatalogFilesTest" test` from the project root.
 
 Validation requires the envelope fields above, entry IDs of 1-128 letters, digits, underscores or hyphens, unique IDs,
@@ -215,8 +271,8 @@ validation error; this document does not repeat it.
 
 The shipped catalogs were produced from the old version-1 files by the converter, and their v2 blocks are now edited by hand like
 any other catalog content. `npm run automation:rewrite-catalogs` (in `web`) still regenerates the sources it has an archived
-v1 original for (`src/test/resources/daggerheart/automation-v2/catalog-v1-sources.json`, keyed by file, entry ID and the
-source's `_catalogFeatureId` or name); `-- --check` writes nothing and exits 1 when the catalogs or the archive are out of date,
+v1 original for (`src/test/resources/daggerheart/automation-v2/catalog-v1-sources.json`, keyed by category file name such as
+`classes.json`, entry ID and the source's `_catalogFeatureId` or name; it rewrites only the entry files whose text changes); `-- --check` writes nothing and exits 1 when the catalogs or the archive are out of date,
 and `npm test` runs that check. To change the mechanics of such a source by hand, delete its archive record in the same
 change; the script never touches a v2 block it has no record of. Text, artwork and other non-automation fields are edited
 in the catalog as usual.
@@ -386,11 +442,11 @@ to v2 by the same conservative converter that produced the maintained catalogs
   catalog's v2 copy for sheet rows that follow one. It does not convert anything else on its own: use the data migration
   below for saved characters and the DM's catalog files.
 - **Customized copies.** When the DM opens the compendium, each version-1 Customize-copy entry (`variantOf`) whose
-  automation converts as a whole is rewritten as v2 in its catalog file, once
-  (`POST /api/dm/catalog/{category}/convert`). Two backups are kept beside the file:
-  `<category>.json.v1-original.bak` holds the file as it was before its first conversion (rename it back to
-  `<category>.json` to restore it), and `<category>.json.v1-copies.bak` lists the old automation of every copy ever
-  converted, by entry ID. A copy that cannot convert keeps its old text and does not run its automation. Maintained entries
+  automation converts as a whole is rewritten as v2 in its entry file, once (`POST /api/dm/catalog/{category}/convert`); each
+  entry file is replaced on its own, atomically, after rechecking that file. Two backups are kept beside each converted entry
+  file: `<id>.json.v1-original.bak` holds the file as it was before its first conversion (rename it back to `<id>.json` to
+  restore it), and `<id>.json.v1-copies.bak` lists the old automation of every conversion of that copy. (Catalogs converted
+  before the folder layout keep their `<category>.json.v1-*.bak` backups beside the folder.) A copy that cannot convert keeps its old text and does not run its automation. Maintained entries
   are never touched.
 - **Hand-edited equipment.** An equipment row whose automation was edited by hand and differs from the catalog entry it is
   linked to keeps its own copy; if that copy is still version 1 and does not convert, it does not run. Remove the row and add
@@ -424,8 +480,9 @@ What it converts, through the same converter as everything else:
   pools, counters, effect IDs and `automationState` are not edited; the next load reads them into the converted sources.
 - **The DM's catalog files** (`dmmap-daggerheart`): each version-1 Customize copy (`variantOf`) that converts as a whole,
   exactly as the DM compendium does when it opens, and every other version-1 entry (your homebrew and third-party entries, and
-  outdated copies of maintained entries) that converts as a whole entry. Only those entries' `automation` texts change. An
-  entry the converter cannot convert is left as it is and listed with the converter's reasons.
+  outdated copies of maintained entries) that converts as a whole entry. Only those entries' `automation` texts change: in a
+  category folder only those entries' files are backed up and written (an old single file the host has not converted yet is
+  handled as one file). An entry the converter cannot convert is left as it is and listed with the converter's reasons.
 
 **Verification.** Before writing, the command loads every character as the browser does, as stored (with the catalogs as
 they were) and converted (with the converted catalogs), and compares the traits, Evasion, Armor Score, damage thresholds,
@@ -486,7 +543,7 @@ HP, Stress, Hope and Armor stay ordinary sheet tracks. The format and the mappin
 
 ## Maintenance and validation
 
-Maintain entries and automation directly in `dmmap-daggerheart/*.json`; do not infer conditional rules from prose.
+Maintain entries and automation directly in the entry files of `dmmap-daggerheart/<category>/`; do not infer conditional rules from prose.
 Keep ids unique within each category and keep the envelope at `"version": 2` with only v2 automation sources (a v1 source in
 a version-2 file fails with diagnostic code `v1-source` and does not run). Every v2 source must validate against the
 [schema reference](AUTOMATION_V2_SCHEMA.md); run `npm test` in `web` (the catalog and coverage tests load every
