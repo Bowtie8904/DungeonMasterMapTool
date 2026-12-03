@@ -73,7 +73,7 @@
   "proficiency": {
    "slots": 6,
    "total": 6,
-   "on": 1
+   "on": 4
   },
   "traits": [
    {
@@ -297,6 +297,66 @@
      ]
     },
     "instanceId": "feat-3"
+   },
+   {
+    "source": "Class feature - warrior-call-of-the-slayer-foundation",
+    "name": "Slayer",
+    "text": "",
+    "automation": {
+     "classResourceOnly": true,
+     "hopeReward": {
+      "resource": "slayer-dice",
+      "amount": 1,
+      "roll": "action"
+     },
+     "resources": [
+      {
+       "id": "slayer-dice",
+       "label": "Slayer Dice",
+       "initial": 0,
+       "max": "@proficiency",
+       "session": true,
+       "sessionHope": true
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "slayer-attack",
+       "label": "Slayer Dice",
+       "roll": "attack",
+       "dice": "1d6",
+       "diceResource": "slayer-dice",
+       "quantity": {
+        "resource": "slayer-dice",
+        "label": "Slayer Dice to spend"
+       },
+       "cost": {
+        "slayer-dice": 1
+       },
+       "texts": {
+        "option": "Spend Slayer Dice on the roll"
+       }
+      },
+      {
+       "id": "slayer-damage",
+       "label": "Slayer Dice",
+       "roll": "damage",
+       "dice": "1d6",
+       "diceResource": "slayer-dice",
+       "quantity": {
+        "resource": "slayer-dice",
+        "label": "Slayer Dice to spend"
+       },
+       "cost": {
+        "slayer-dice": 1
+       },
+       "texts": {
+        "option": "Spend Slayer Dice on the roll"
+       }
+      }
+     ]
+    },
+    "instanceId": "feat-4"
    }
   ],
   "heritage": [
@@ -335,7 +395,7 @@
       }
      ]
     },
-    "instanceId": "heritage-4"
+    "instanceId": "heritage-5"
    },
    {
     "source": "Ancestry - aetheris",
@@ -361,7 +421,7 @@
       }
      ]
     },
-    "instanceId": "heritage-5"
+    "instanceId": "heritage-6"
    },
    {
     "source": "Ancestry - faerie",
@@ -404,7 +464,7 @@
       }
      ]
     },
-    "instanceId": "heritage-6"
+    "instanceId": "heritage-7"
    },
    {
     "source": "Ancestry - goblin",
@@ -427,7 +487,60 @@
       }
      ]
     },
-    "instanceId": "heritage-7"
+    "instanceId": "heritage-8"
+   },
+   {
+    "source": "Ancestry - seaborne",
+    "name": "Know the Tide",
+    "text": "",
+    "automation": {
+     "resources": [
+      {
+       "id": "tide",
+       "label": "Tide",
+       "initial": 0,
+       "max": "@level",
+       "session": true
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "gain",
+       "label": "Gain Tide token",
+       "texts": {
+        "chatButton": "Gain Tide token"
+       },
+       "on": "duality",
+       "when": "fear",
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "tide",
+         "amount": 1
+        }
+       ]
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "tide",
+       "label": "Spend Tide token",
+       "roll": "action",
+       "value": 1,
+       "quantity": {
+        "resource": "tide",
+        "label": "Tide tokens"
+       },
+       "cost": {
+        "tide": 1
+       },
+       "texts": {
+        "option": "Spend Tide tokens for a bonus"
+       }
+      }
+     ]
+    },
+    "instanceId": "heritage-9"
    }
   ],
   "activeWeapons": [],
@@ -458,7 +571,7 @@
       }
      ]
     },
-    "instanceId": "armor-12"
+    "instanceId": "armor-16"
    }
   ],
   "gold": 0,
@@ -513,7 +626,7 @@
       }
      ]
     },
-    "instanceId": "item-13"
+    "instanceId": "item-17"
    },
    {
     "name": "Corrector Sprite",
@@ -539,7 +652,7 @@
       }
      ]
     },
-    "instanceId": "item-14"
+    "instanceId": "item-18"
    }
   ],
   "loadout": [
@@ -619,7 +732,7 @@
       }
      }
     ],
-    "instanceId": "card-8"
+    "instanceId": "card-10"
    },
    {
     "level": 4,
@@ -637,7 +750,7 @@
       }
      ]
     },
-    "instanceId": "card-9"
+    "instanceId": "card-11"
    },
    {
     "level": 9,
@@ -712,7 +825,161 @@
       }
      ]
     },
-    "instanceId": "card-10"
+    "instanceId": "card-12"
+   },
+   {
+    "level": 2,
+    "domain": "Bone",
+    "type": "Ability",
+    "name": "Strategic Approach",
+    "text": "After a long rest, place a number of tokens equal to your Knowledge on this card (minimum 1). The first time you move within Close range of an adversary and make an attack against them, you can spend one token to choose one of the following options:\n\n- You make the attack with advantage.\n- You clear a Stress on an ally within Melee range of the adversary.\n- You add a **d8** to your damage roll.\nWhen you take a long rest, clear all unspent tokens.",
+    "recall": 1,
+    "automation": {
+     "resources": [
+      {
+       "id": "strategic",
+       "label": "Strategic Approach tokens",
+       "initial": 0,
+       "resetOn": "longRest",
+       "resetValue": "@total_knowledge",
+       "minimumReset": 1
+      }
+     ],
+     "actions": [
+      {
+       "id": "spend",
+       "label": "First Close attack: clear eligible ally Stress",
+       "texts": {
+        "button": "First Close attack: clear eligible ally Stress",
+        "chatButton": "First Close attack: clear eligible ally Stress",
+        "roll": "First Close attack: clear eligible ally Stress",
+        "reportTitle": "{source} - First Close attack: clear eligible ally Stress"
+       },
+       "target": "actor",
+       "cost": {
+        "strategic": 1
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": 1
+        }
+       ]
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "strategic-advantage",
+       "label": "Strategic Approach: first Close attack advantage",
+       "roll": "attack",
+       "advantage": "advantage",
+       "cost": {
+        "strategic": 1
+       },
+       "description": "Only the first Close attack against this adversary; choose one card benefit.",
+       "texts": {
+        "option": "Advantage on your first Close attack"
+       }
+      },
+      {
+       "id": "strategic-d8",
+       "label": "Strategic Approach: +d8 damage",
+       "roll": "damage",
+       "dice": "1d8",
+       "cost": {
+        "strategic": 1
+       },
+       "description": "Only the first Close attack against this adversary, if you did not choose another benefit.",
+       "texts": {
+        "option": "Add a d8 to damage"
+       }
+      }
+     ]
+    },
+    "instanceId": "card-13"
+   },
+   {
+    "level": 1,
+    "domain": "Grace",
+    "type": "Ability",
+    "name": "Inspirational Words",
+    "text": "Your speech is imbued with power. After a long rest, place a number of tokens on this card equal to your Presence. When you speak with an ally, you can spend a token from this card to give them one benefit from the following options:\n\n- Your ally clears a Stress.\n- Your ally clears a Hit Point.\n- Your ally gains a Hope.\nWhen you take a long rest, clear all unspent tokens.",
+    "recall": 1,
+    "automation": {
+     "resources": [
+      {
+       "id": "inspiration",
+       "label": "Inspiration tokens",
+       "initial": 0,
+       "resetOn": "longRest",
+       "resetValue": "@total_presence"
+      }
+     ],
+     "actions": [
+      {
+       "id": "give",
+       "label": "Give ally a benefit",
+       "texts": {
+        "button": "Give ally a benefit",
+        "chatButton": "Give ally a benefit",
+        "roll": "Give ally a benefit",
+        "reportTitle": "{source} - Give ally a benefit"
+       },
+       "cost": {
+        "inspiration": 1
+       },
+       "chatBenefits": [
+        {
+         "id": "stress",
+         "label": "Ally clears 1 Stress",
+         "exclusiveClaim": true,
+         "steps": [
+          {
+           "op": "clear",
+           "resource": "stress",
+           "amount": 1
+          }
+         ],
+         "report": {
+          "text": "The ally clears 1 Stress."
+         }
+        },
+        {
+         "id": "hp",
+         "label": "Ally clears 1 HP",
+         "exclusiveClaim": true,
+         "steps": [
+          {
+           "op": "clear",
+           "resource": "hp",
+           "amount": 1
+          }
+         ],
+         "report": {
+          "text": "The ally clears 1 Hit Point."
+         }
+        },
+        {
+         "id": "hope",
+         "label": "Ally gains 1 Hope",
+         "exclusiveClaim": true,
+         "steps": [
+          {
+           "op": "gain",
+           "resource": "hope",
+           "amount": 1
+          }
+         ],
+         "report": {
+          "text": "The ally gains 1 Hope."
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "instanceId": "card-14"
    }
   ],
   "vault": [],
@@ -782,14 +1049,18 @@
      }
     ]
    },
-   "instanceId": "armor-11"
+   "instanceId": "armor-15"
   },
   "resources": {
    "twilight": 3,
    "poison": 4,
-   "feedTokens": 5
+   "feedTokens": 5,
+   "tide": 3,
+   "slayer-dice": 4,
+   "strategic": 0,
+   "inspiration": 0
   },
-  "nextInstanceId": 15,
+  "nextInstanceId": 19,
   "automationState": {
    "version": 1,
    "sources": {
@@ -826,7 +1097,17 @@
       "feedTokens": 5
      }
     },
-    "heritage-4": {
+    "feat-4": {
+     "source": {
+      "kind": "feature",
+      "name": "Slayer"
+     },
+     "legacy": true,
+     "resources": {
+      "slayer-dice": 4
+     }
+    },
+    "heritage-5": {
      "source": {
       "kind": "heritage",
       "name": "Hallowed Aura"
@@ -839,7 +1120,7 @@
       }
      }
     },
-    "heritage-5": {
+    "heritage-6": {
      "source": {
       "kind": "heritage",
       "name": "Celestial Wings"
@@ -852,7 +1133,7 @@
       }
      }
     },
-    "heritage-6": {
+    "heritage-7": {
      "source": {
       "kind": "heritage",
       "name": "Luckbender"
@@ -865,7 +1146,7 @@
       }
      }
     },
-    "heritage-7": {
+    "heritage-8": {
      "source": {
       "kind": "heritage",
       "name": "Danger Sense"
@@ -878,7 +1159,17 @@
       }
      }
     },
-    "card-8/spell:Arcane Deflection": {
+    "heritage-9": {
+     "source": {
+      "kind": "heritage",
+      "name": "Know the Tide"
+     },
+     "legacy": true,
+     "resources": {
+      "tide": 3
+     }
+    },
+    "card-10/spell:Arcane Deflection": {
      "source": {
       "kind": "spell",
       "name": "Arcane Deflection"
@@ -891,7 +1182,7 @@
       }
      }
     },
-    "card-10": {
+    "card-12": {
      "source": {
       "kind": "card",
       "name": "Twilight Toll"
@@ -901,7 +1192,27 @@
       "twilight": 3
      }
     },
-    "armor-11": {
+    "card-13": {
+     "source": {
+      "kind": "card",
+      "name": "Strategic Approach"
+     },
+     "legacy": true,
+     "resources": {
+      "strategic": 0
+     }
+    },
+    "card-14": {
+     "source": {
+      "kind": "card",
+      "name": "Inspirational Words"
+     },
+     "legacy": true,
+     "resources": {
+      "inspiration": 0
+     }
+    },
+    "armor-15": {
      "source": {
       "kind": "armor",
       "name": "Heartsteel Armor"
@@ -914,7 +1225,7 @@
       }
      }
     },
-    "item-14": {
+    "item-18": {
      "source": {
       "kind": "item",
       "name": "Corrector Sprite"
@@ -1005,7 +1316,7 @@
   "proficiency": {
    "slots": 6,
    "total": 6,
-   "on": 1
+   "on": 4
   },
   "traits": [
    {
@@ -1455,6 +1766,214 @@
      ]
     },
     "instanceId": "feat-3"
+   },
+   {
+    "source": "Class feature - warrior-call-of-the-slayer-foundation",
+    "name": "Slayer",
+    "text": "",
+    "automation": {
+     "rules": [
+      {
+       "id": "resources",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "resource",
+         "id": "slayer-dice",
+         "label": "Slayer Dice",
+         "initial": {
+          "expr": "min(0, max(0, actor.base.proficiency))"
+         },
+         "pool": "slayer-dice",
+         "max": {
+          "expr": "max(0, actor.base.proficiency)"
+         },
+         "reset": {
+          "per": "session",
+          "to": 0
+         }
+        }
+       ]
+      },
+      {
+       "id": "session-hope-slayer-dice",
+       "label": "Slayer Dice",
+       "trigger": {
+        "type": "event",
+        "event": "session.started"
+       },
+       "steps": [
+        {
+         "type": "change",
+         "resource": {
+          "track": "hope"
+         },
+         "operation": "gain",
+         "amount": {
+          "expr": "resources[\"slayer-dice\"]"
+         }
+        }
+       ]
+      },
+      {
+       "id": "hope-reward-pool",
+       "trigger": {
+        "type": "roll",
+        "phase": "after",
+        "on": "action",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any",
+        "section": "result"
+       },
+       "condition": {
+        "expr": "!event.roll.critical"
+       },
+       "label": "Gain a Slayer Die instead of Hope",
+       "texts": {
+        "chatButton": "Gain a Slayer Die instead of Hope",
+        "reportTitle": "Slayer"
+       },
+       "steps": [
+        {
+         "type": "require",
+         "when": {
+          "expr": "resources[\"slayer-dice\"] < max(0, actor.base.proficiency)"
+         },
+         "unavailable": "The Slayer Dice pool is full."
+        },
+        {
+         "type": "rollReward",
+         "instead": true
+        },
+        {
+         "type": "change",
+         "resource": {
+          "resource": "slayer-dice"
+         },
+         "operation": "gain",
+         "amount": 1
+        },
+        {
+         "type": "report",
+         "text": "Instead of gaining Hope from this roll."
+        }
+       ]
+      },
+      {
+       "id": "option-slayer-attack",
+       "label": "Slayer Dice",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "attack",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "requestAmount",
+         "prompt": "Slayer Dice to spend",
+         "min": 1,
+         "max": {
+          "expr": "resources[\"slayer-dice\"]"
+         },
+         "maxLimit": 1000,
+         "as": "quantity",
+         "inline": true,
+         "costSuffix": " per token",
+         "bonusSuffix": " per token"
+        },
+        {
+         "type": "rollModifier",
+         "dice": {
+          "count": {
+           "expr": "(1) * results.quantity"
+          },
+          "sides": 6
+         },
+         "diceResource": "slayer-dice"
+        },
+        {
+         "type": "spend",
+         "resource": {
+          "resource": "slayer-dice"
+         },
+         "amount": {
+          "expr": "(1) * results.quantity"
+         }
+        }
+       ],
+       "texts": {
+        "option": "Spend Slayer Dice on the roll"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "slayer-attack"
+       }
+      },
+      {
+       "id": "option-slayer-damage",
+       "label": "Slayer Dice",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "damage",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "requestAmount",
+         "prompt": "Slayer Dice to spend",
+         "min": 1,
+         "max": {
+          "expr": "resources[\"slayer-dice\"]"
+         },
+         "maxLimit": 1000,
+         "as": "quantity",
+         "inline": true,
+         "costSuffix": " per token",
+         "bonusSuffix": " per token"
+        },
+        {
+         "type": "rollModifier",
+         "dice": {
+          "count": {
+           "expr": "(1) * results.quantity"
+          },
+          "sides": 6
+         },
+         "diceResource": "slayer-dice"
+        },
+        {
+         "type": "spend",
+         "resource": {
+          "resource": "slayer-dice"
+         },
+         "amount": {
+          "expr": "(1) * results.quantity"
+         }
+        }
+       ],
+       "texts": {
+        "option": "Spend Slayer Dice on the roll"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "slayer-damage"
+       }
+      }
+     ],
+     "presentation": {
+      "resourceLayout": "card"
+     }
+    },
+    "instanceId": "feat-4"
    }
   ],
   "heritage": [
@@ -1529,7 +2048,7 @@
       }
      ]
     },
-    "instanceId": "heritage-4"
+    "instanceId": "heritage-5"
    },
    {
     "source": "Ancestry - aetheris",
@@ -1584,7 +2103,7 @@
       }
      ]
     },
-    "instanceId": "heritage-5"
+    "instanceId": "heritage-6"
    },
    {
     "source": "Ancestry - faerie",
@@ -1681,7 +2200,7 @@
       }
      ]
     },
-    "instanceId": "heritage-6"
+    "instanceId": "heritage-7"
    },
    {
     "source": "Ancestry - goblin",
@@ -1725,7 +2244,118 @@
       }
      ]
     },
-    "instanceId": "heritage-7"
+    "instanceId": "heritage-8"
+   },
+   {
+    "source": "Ancestry - seaborne",
+    "name": "Know the Tide",
+    "text": "",
+    "automation": {
+     "rules": [
+      {
+       "id": "resources",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "resource",
+         "id": "tide",
+         "label": "Tide",
+         "initial": {
+          "expr": "min(0, max(0, actor.level))"
+         },
+         "pool": "tide",
+         "max": {
+          "expr": "max(0, actor.level)"
+         },
+         "reset": {
+          "per": "session",
+          "to": 0
+         }
+        }
+       ]
+      },
+      {
+       "id": "option-tide",
+       "label": "Spend Tide token",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "action",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "requestAmount",
+         "prompt": "Tide tokens",
+         "min": 1,
+         "max": {
+          "expr": "resources[\"tide\"]"
+         },
+         "maxLimit": 1000,
+         "as": "quantity",
+         "inline": true,
+         "costSuffix": " per token",
+         "bonusSuffix": " per token"
+        },
+        {
+         "type": "rollModifier",
+         "value": {
+          "expr": "(1) * results.quantity"
+         }
+        },
+        {
+         "type": "spend",
+         "resource": {
+          "resource": "tide"
+         },
+         "amount": {
+          "expr": "(1) * results.quantity"
+         }
+        }
+       ],
+       "texts": {
+        "option": "Spend Tide tokens for a bonus"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "tide"
+       }
+      },
+      {
+       "id": "trigger-gain",
+       "label": "Gain Tide token",
+       "trigger": {
+        "type": "roll",
+        "phase": "after",
+        "on": "duality",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "change",
+         "operation": "gain",
+         "resource": {
+          "resource": "tide"
+         },
+         "amount": 1
+        }
+       ],
+       "texts": {
+        "chatButton": "Gain Tide token"
+       },
+       "condition": {
+        "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\")"
+       }
+      }
+     ]
+    },
+    "instanceId": "heritage-9"
    }
   ],
   "activeWeapons": [],
@@ -1766,7 +2396,7 @@
       }
      ]
     },
-    "instanceId": "armor-12"
+    "instanceId": "armor-16"
    }
   ],
   "gold": 0,
@@ -1859,7 +2489,7 @@
       }
      ]
     },
-    "instanceId": "item-13"
+    "instanceId": "item-17"
    },
    {
     "name": "Corrector Sprite",
@@ -1920,7 +2550,7 @@
       }
      ]
     },
-    "instanceId": "item-14"
+    "instanceId": "item-18"
    }
   ],
   "loadout": [
@@ -2061,7 +2691,7 @@
       }
      }
     ],
-    "instanceId": "card-8"
+    "instanceId": "card-10"
    },
    {
     "level": 4,
@@ -2090,7 +2720,7 @@
       }
      ]
     },
-    "instanceId": "card-9"
+    "instanceId": "card-11"
    },
    {
     "level": 9,
@@ -2225,7 +2855,299 @@
       }
      ]
     },
-    "instanceId": "card-10"
+    "instanceId": "card-12"
+   },
+   {
+    "level": 2,
+    "domain": "Bone",
+    "type": "Ability",
+    "name": "Strategic Approach",
+    "text": "After a long rest, place a number of tokens equal to your Knowledge on this card (minimum 1). The first time you move within Close range of an adversary and make an attack against them, you can spend one token to choose one of the following options:\n\n- You make the attack with advantage.\n- You clear a Stress on an ally within Melee range of the adversary.\n- You add a **d8** to your damage roll.\nWhen you take a long rest, clear all unspent tokens.",
+    "recall": 1,
+    "automation": {
+     "rules": [
+      {
+       "id": "resources",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "resource",
+         "id": "strategic",
+         "label": "Strategic Approach tokens",
+         "initial": 0,
+         "pool": "strategic",
+         "reset": {
+          "per": "longRest",
+          "to": {
+           "expr": "max(1, actor.stats.traits.Knowledge)"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": "action-spend",
+       "label": "First Close attack: clear eligible ally Stress",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "spend",
+         "resource": {
+          "resource": "strategic"
+         },
+         "amount": 1
+        },
+        {
+         "type": "selectTargets",
+         "prompt": "Choose a character",
+         "from": "connectedParty",
+         "includeSelf": true,
+         "min": 1,
+         "max": 1,
+         "as": "targets"
+        },
+        {
+         "type": "forEach",
+         "collection": {
+          "expr": "results.targets"
+         },
+         "item": "target",
+         "maxIterations": 1,
+         "steps": [
+          {
+           "type": "change",
+           "operation": "clear",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1,
+           "target": {
+            "expr": "locals.target"
+           }
+          }
+         ]
+        }
+       ],
+       "texts": {
+        "button": "First Close attack: clear eligible ally Stress",
+        "chatButton": "First Close attack: clear eligible ally Stress",
+        "roll": "First Close attack: clear eligible ally Stress",
+        "reportTitle": "{source} - First Close attack: clear eligible ally Stress"
+       }
+      },
+      {
+       "id": "option-strategic-advantage",
+       "label": "Strategic Approach: first Close attack advantage",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "attack",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "rollModifier",
+         "value": 0
+        },
+        {
+         "type": "dualityDice",
+         "operation": "advantage"
+        },
+        {
+         "type": "spend",
+         "resource": {
+          "resource": "strategic"
+         },
+         "amount": 1
+        }
+       ],
+       "description": "Only the first Close attack against this adversary; choose one card benefit.",
+       "texts": {
+        "option": "Advantage on your first Close attack"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "strategic-advantage"
+       }
+      },
+      {
+       "id": "option-strategic-d8",
+       "label": "Strategic Approach: +d8 damage",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "damage",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "rollModifier",
+         "dice": {
+          "count": 1,
+          "sides": 8
+         }
+        },
+        {
+         "type": "spend",
+         "resource": {
+          "resource": "strategic"
+         },
+         "amount": 1
+        }
+       ],
+       "description": "Only the first Close attack against this adversary, if you did not choose another benefit.",
+       "texts": {
+        "option": "Add a d8 to damage"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "strategic-d8"
+       }
+      }
+     ]
+    },
+    "instanceId": "card-13"
+   },
+   {
+    "level": 1,
+    "domain": "Grace",
+    "type": "Ability",
+    "name": "Inspirational Words",
+    "text": "Your speech is imbued with power. After a long rest, place a number of tokens on this card equal to your Presence. When you speak with an ally, you can spend a token from this card to give them one benefit from the following options:\n\n- Your ally clears a Stress.\n- Your ally clears a Hit Point.\n- Your ally gains a Hope.\nWhen you take a long rest, clear all unspent tokens.",
+    "recall": 1,
+    "automation": {
+     "rules": [
+      {
+       "id": "resources",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "resource",
+         "id": "inspiration",
+         "label": "Inspiration tokens",
+         "initial": 0,
+         "pool": "inspiration",
+         "reset": {
+          "per": "longRest",
+          "to": {
+           "expr": "max(0, actor.stats.traits.Presence)"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": "action-give",
+       "label": "Give ally a benefit",
+       "trigger": {
+        "type": "action",
+        "timing": "action",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "spend",
+         "resource": {
+          "resource": "inspiration"
+         },
+         "amount": 1
+        }
+       ],
+       "texts": {
+        "button": "Give ally a benefit",
+        "chatButton": "Give ally a benefit",
+        "roll": "Give ally a benefit",
+        "reportTitle": "{source} - Give ally a benefit"
+       },
+       "invite": {
+        "rules": [
+         "action-give-claim-stress",
+         "action-give-claim-hp",
+         "action-give-claim-hope"
+        ]
+       }
+      },
+      {
+       "id": "action-give-claim-stress",
+       "label": "Ally clears 1 Stress",
+       "trigger": {
+        "type": "claim",
+        "exclusive": true
+       },
+       "steps": [
+        {
+         "type": "change",
+         "operation": "clear",
+         "resource": {
+          "track": "stress"
+         },
+         "amount": 1
+        },
+        {
+         "type": "report",
+         "text": "The ally clears 1 Stress."
+        }
+       ]
+      },
+      {
+       "id": "action-give-claim-hp",
+       "label": "Ally clears 1 HP",
+       "trigger": {
+        "type": "claim",
+        "exclusive": true
+       },
+       "steps": [
+        {
+         "type": "change",
+         "operation": "clear",
+         "resource": {
+          "track": "hp"
+         },
+         "amount": 1
+        },
+        {
+         "type": "report",
+         "text": "The ally clears 1 Hit Point."
+        }
+       ]
+      },
+      {
+       "id": "action-give-claim-hope",
+       "label": "Ally gains 1 Hope",
+       "trigger": {
+        "type": "claim",
+        "exclusive": true
+       },
+       "steps": [
+        {
+         "type": "change",
+         "operation": "gain",
+         "resource": {
+          "track": "hope"
+         },
+         "amount": 1
+        },
+        {
+         "type": "report",
+         "text": "The ally gains 1 Hope."
+        }
+       ]
+      }
+     ]
+    },
+    "instanceId": "card-14"
    }
   ],
   "vault": [],
@@ -2336,14 +3258,18 @@
      }
     ]
    },
-   "instanceId": "armor-11"
+   "instanceId": "armor-15"
   },
   "resources": {
    "twilight": 3,
    "poison": 4,
-   "feedTokens": 5
+   "feedTokens": 5,
+   "tide": 3,
+   "slayer-dice": 4,
+   "strategic": 0,
+   "inspiration": 0
   },
-  "nextInstanceId": 15,
+  "nextInstanceId": 19,
   "automationState": {
    "version": 1,
    "sources": {
@@ -2359,7 +3285,7 @@
       }
      }
     },
-    "heritage-4": {
+    "heritage-5": {
      "source": {
       "kind": "heritage",
       "name": "Hallowed Aura"
@@ -2371,7 +3297,7 @@
       }
      }
     },
-    "heritage-5": {
+    "heritage-6": {
      "source": {
       "kind": "heritage",
       "name": "Celestial Wings"
@@ -2383,7 +3309,7 @@
       }
      }
     },
-    "heritage-6": {
+    "heritage-7": {
      "source": {
       "kind": "heritage",
       "name": "Luckbender"
@@ -2395,7 +3321,7 @@
       }
      }
     },
-    "heritage-7": {
+    "heritage-8": {
      "source": {
       "kind": "heritage",
       "name": "Danger Sense"
@@ -2407,7 +3333,7 @@
       }
      }
     },
-    "card-8/spell:Arcane Deflection": {
+    "card-10/spell:Arcane Deflection": {
      "source": {
       "kind": "spell",
       "name": "Arcane Deflection"
@@ -2419,7 +3345,7 @@
       }
      }
     },
-    "armor-11": {
+    "armor-15": {
      "source": {
       "kind": "armor",
       "name": "Heartsteel Armor"
@@ -2431,7 +3357,7 @@
       }
      }
     },
-    "item-14": {
+    "item-18": {
      "source": {
       "kind": "item",
       "name": "Corrector Sprite"
@@ -2483,37 +3409,47 @@
       "per": "longRest"
      }
     },
-    "heritage-4": {
+    "heritage-5": {
      "source": {
       "used": 1,
       "per": "longRest"
-     }
-    },
-    "heritage-6": {
-     "source": {
-      "used": 1,
-      "per": "session"
      }
     },
     "heritage-7": {
      "source": {
       "used": 1,
+      "per": "session"
+     }
+    },
+    "heritage-8": {
+     "source": {
+      "used": 1,
       "per": "rest"
      }
     },
-    "card-8/spell:Arcane Deflection": {
+    "card-10/spell:Arcane Deflection": {
      "source": {
       "used": 1,
       "per": "longRest"
      }
     },
-    "item-14": {
+    "item-18": {
      "option-advantage": {
       "used": 1,
       "per": "shortRest"
      }
     }
-   }
+   },
+   "pools": {
+    "twilight": 3,
+    "poison": 4,
+    "feedTokens": 5,
+    "tide": 3,
+    "slayer-dice": 4,
+    "strategic": 0,
+    "inspiration": 0
+   },
+   "hope": 3
   },
   "session": {
    "usage": {
@@ -2545,31 +3481,41 @@
       "per": "longRest"
      }
     },
-    "heritage-4": {
+    "heritage-5": {
      "source": {
       "used": 1,
       "per": "longRest"
      }
     },
-    "heritage-7": {
+    "heritage-8": {
      "source": {
       "used": 1,
       "per": "rest"
      }
     },
-    "card-8/spell:Arcane Deflection": {
+    "card-10/spell:Arcane Deflection": {
      "source": {
       "used": 1,
       "per": "longRest"
      }
     },
-    "item-14": {
+    "item-18": {
      "option-advantage": {
       "used": 1,
       "per": "shortRest"
      }
     }
-   }
+   },
+   "pools": {
+    "twilight": 3,
+    "poison": 4,
+    "feedTokens": 5,
+    "tide": 0,
+    "slayer-dice": 0,
+    "strategic": 0,
+    "inspiration": 0
+   },
+   "hope": 6
   }
  }
 }

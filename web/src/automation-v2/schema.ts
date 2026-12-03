@@ -723,6 +723,11 @@ export interface FormStep {
 export interface AutomationPresentation {
   hideProseControls?: boolean;
   spellcastDifficulty?: number;
+  /**
+   * Task RD3 (v1 `automaticRestUse`): the declared counter the card's own Spellcast roll spends by an automatic after-roll rule;
+   * the sheet's prose Spellcast roll button is blocked while it has no use left (v1 blocked it likewise).
+   */
+  spellcastCounter?: string;
   /** Read-only displays of the number state `counter` of the first active effect with this name (a converted effect's key) (`cardOnly` keeps it off the sheet header). */
   effectCounters?: { label: string; effect: string; cardOnly?: boolean }[];
   /** `card`: resources show in the sheet header and on the compact source card, not repeated in the action row. */

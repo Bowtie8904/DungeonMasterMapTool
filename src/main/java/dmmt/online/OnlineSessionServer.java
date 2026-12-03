@@ -7119,9 +7119,48 @@ public final class OnlineSessionServer {
                     if (!ended.isEmpty()) sheet.set("effects", kept);
                 }
                 List<String> cleared = new ArrayList<>();
+                // Task RD3: v2 sources run their `session.started` / `scene.ended` rules (a new session also ends the scene) before
+                // their resources reset, since a rule reads the value the reset clears (Slayer Dice into Hope); then the v2
+                // resources reset by their period (a new session: scene and session, a scene end: scene).
+                List<String> v2Parts = new ArrayList<>();
+                {
+                    var disabledActors = CharacterSheetRules.disabledActors(c);
+                    for (String event : session ? List.of("scene.ended", "session.started") : List.of("scene.ended")) {
+                        var run = CharacterSheetRules.lifecycleFold(sheet, c.getFear(), disabledActors).runHostEvent(sheet, event);
+                        v2Parts.addAll(run.lines());
+                        v2Parts.addAll(run.problems());
+                    }
+                    var resets = CharacterSheetRules.lifecycleFold(sheet, c.getFear(), disabledActors).periodResets(periods);
+                    v2Parts.addAll(resets.problems());
+                    ObjectNode pools = resets.pools().isEmpty() ? null : sheet.withObject("/resources");
+                    for (var entry : resets.pools().entrySet()) {
+                        double value = entry.getValue();
+                        double before = pools.path(entry.getKey()).asDouble(0);
+                        if (value == Math.rint(value) && Math.abs(value) < Integer.MAX_VALUE) pools.put(entry.getKey(), (int) value);
+                        else pools.put(entry.getKey(), value);
+                        if (before != value) v2Parts.add("reset " + entry.getKey() + " to " + dmmt.online.automation.HostValues.numberText(value));
+                    }
+                    for (var entry : resets.resources().entrySet()) {
+                        var info = resets.sources().get(entry.getKey());
+                        if (!(sheet.get("automationState") instanceof ObjectNode state) || !(state.get("sources") instanceof ObjectNode sources)) continue;
+                        ObjectNode record = sources.get(entry.getKey()) instanceof ObjectNode existing ? existing : sources.putObject(entry.getKey());
+                        if (record.path("legacy").asBoolean(false)) continue;
+                        if (!record.has("source")) record.putObject("source").put("kind", info.get(0)).put("name", info.get(1));
+                        ObjectNode values = record.withObject("/resources");
+                        for (var value : entry.getValue().entrySet()) {
+                            double next = value.getValue();
+                            if (next == Math.rint(next) && Math.abs(next) < Integer.MAX_VALUE) values.put(value.getKey(), (int) next);
+                            else values.put(value.getKey(), next);
+                            v2Parts.add("reset " + value.getKey() + " to " + dmmt.online.automation.HostValues.numberText(next));
+                        }
+                    }
+                }
                 if (session && !sheet.has("resources")) sheet.putObject("resources");
                 if (sheet.get("resources") instanceof ObjectNode resources) {
-                    for (String id : resourceIds) {
+                    // A v1 source the sheet itself holds (a stored copy) is reset too, whatever the catalog says now.
+                    Set<String> sheetResourceIds = new LinkedHashSet<>(resourceIds);
+                    if (session) collectSessionResources(sheet, sheetResourceIds);
+                    for (String id : sheetResourceIds) {
                         if (resources.path(id).asInt(0) != 0) {
                             JsonNode definition = findResourceDefinition(sheet, id);
                             if (definition != null && definition.path("sessionHope").asBoolean()) {
@@ -7141,10 +7180,11 @@ public final class OnlineSessionServer {
                         }
                     }
                 }
-                if (uses == 0 && ended.isEmpty() && cleared.isEmpty()) continue;
+                if (uses == 0 && ended.isEmpty() && cleared.isEmpty() && v2Parts.isEmpty()) continue;
                 changed.put(actor.getId(), sheet);
                 List<String> parts = new ArrayList<>();
                 if (uses > 0) parts.add(uses + (uses == 1 ? " use" : " uses") + " refreshed");
+                if (!v2Parts.isEmpty()) parts.add(String.join("; ", v2Parts));
                 if (!ended.isEmpty()) parts.add("ended " + String.join(", ", new LinkedHashSet<>(ended)));
                 if (!cleared.isEmpty()) parts.add("cleared " + String.join(", ", cleared) + " tokens");
                 lines.add(actor.getName() + ": " + String.join("; ", parts));

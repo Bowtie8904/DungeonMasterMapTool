@@ -459,6 +459,164 @@ public final class PassiveStatFold {
     }
 
     /**
+     * Task RD3: the new values of declared resources after a period reset ({@code periodResourceResets} in runtime.ts without
+     * the long-rest loss): shared pools by key in the sheet's {@code resources} map (clamped to their maximum and group room as
+     * the browser's resource sync does), local resources by source key. Every resource whose {@code reset.per} is in
+     * {@code periods} is set to its {@code reset.to}, else its initial value, at least 0; a pool is reset once per key by its
+     * defining active source (else the last source sharing it), a local resource of every source. A value that cannot be
+     * evaluated is left unchanged and reported in {@code problems}.
+     */
+    public record PeriodResets(Map<String, Double> pools, Map<String, Map<String, Double>> resources, Map<String, List<String>> sources,
+                               List<String> problems) { }
+
+    public PeriodResets periodResets(Set<String> periods) {
+        Map<String, Double> pools = new LinkedHashMap<>();
+        Map<String, Map<String, Double>> locals = new LinkedHashMap<>();
+        Map<String, List<String>> infos = new LinkedHashMap<>();
+        List<String> problems = new ArrayList<>();
+        Map<String, Definition> byKey = new LinkedHashMap<>();
+        for (Source source : prepare().ordered)
+            for (SourceAutomation.Declaration resource : source.v2().declarations().resources()) {
+                if (resource.pool() == null) continue;
+                String key = poolKey(source, resource.pool());
+                Definition active = definition(key);
+                byKey.put(key, active != null ? active : new Definition(source, resource.id()));
+            }
+        for (Source source : prepare().ordered)
+            for (SourceAutomation.Declaration resource : source.v2().declarations().resources()) {
+                if (resource.pool() != null) continue;
+                JsonNode reset = resource.step().node().get("reset");
+                if (reset == null || !periods.contains(reset.path("per").asText())) continue;
+                try {
+                    Exec exec = new Exec(source);
+                    double value = exec.resetTarget(resource.id());
+                    Double max = exec.resourceMax(resource.id());
+                    locals.computeIfAbsent(source.key(), k -> new LinkedHashMap<>()).put(resource.id(), max == null ? value : Math.min(value, max));
+                    infos.put(source.key(), List.of(source.kind(), source.name().length() > SavedAutomationState.MAX_STATE_STRING
+                            ? source.name().substring(0, SavedAutomationState.MAX_STATE_STRING) : source.name()));
+                } catch (Failure | EvaluationException error) {
+                    problems.add(source.name() + ": resource \"" + resource.id() + "\" reset: " + error.getMessage());
+                }
+            }
+        for (Map.Entry<String, Definition> entry : byKey.entrySet()) {
+            Definition definition = entry.getValue();
+            JsonNode reset = declarationsOf(definition.source()).resources().get(definition.id()).step().get("reset");
+            if (reset == null || !periods.contains(reset.path("per").asText())) continue;
+            try {
+                double value = new Exec(definition.source()).resetTarget(definition.id());
+                try {
+                    Double capacity = poolWrite(entry.getKey(), definition.source().key()).capacity();
+                    if (capacity != null) value = Math.min(value, capacity);
+                } catch (IllegalArgumentException inactive) {
+                    // An inactive source's pool has no capacity to clamp to (the browser clamps it when a source defines it again).
+                }
+                pools.put(entry.getKey(), value);
+            } catch (Failure | EvaluationException error) {
+                problems.add(definition.source().name() + ": resource \"" + definition.id() + "\" reset: " + error.getMessage());
+            }
+        }
+        return new PeriodResets(pools, locals, infos, problems);
+    }
+
+    /** Task RD3: the lines a host-produced event rule printed, and why a rule could not run (those it skipped). */
+    public record EventRun(List<String> lines, List<String> problems) { }
+
+    /**
+     * Task RD3, the host producer of {@code session.started} and {@code scene.ended}: every automatic rule of an active runnable
+     * v2 source on that event whose condition holds runs its steps on {@code sheet} (this fold's own sheet), in source and rule
+     * order. A {@code change} of a core track or a shared pool (amounts evaluated in the source's scope; a pool clamped to its
+     * capacity) and a {@code report} are supported; any other step fails its rule visibly (a problem). The change lines are v1's
+     * rest wording ("gained 2 Hope"); callers run the event before they reset resources, since a rule reads the values the reset
+     * would clear.
+     */
+    public EventRun runHostEvent(ObjectNode sheet, String event) {
+        List<String> lines = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        // A source that cannot run (invalid automation or saved state) and holds a rule on this event is reported, not skipped.
+        for (Map.Entry<JsonNode, String> instance : prepare().instances.entrySet()) {
+            String problem = prepare().problems.get(instance.getValue());
+            if (problem == null || !holdsEventRule(instance.getKey(), event)) continue;
+            problems.add(instance.getValue() + ": " + event + " rules cannot run on the host: " + problem);
+        }
+        for (Source source : prepare().ordered) {
+            if (!source.active()) continue;
+            for (SourceAutomation.Rule rule : source.v2().rules("event")) {
+                if (!event.equals(rule.node().path("trigger").path("event").asText(null))) continue;
+                Exec exec = new Exec(source);
+                Frame frame = exec.frame();
+                try {
+                    if (rule.condition() != null && !exec.bool(frame, rule.condition(), rule.path() + "/condition")) continue;
+                    JsonNode steps = rule.steps();
+                    for (int i = 0; i < steps.size(); i++) hostEventStep(sheet, source, exec, frame, steps.get(i), rule.path() + "/steps/" + i, lines);
+                } catch (Failure | EvaluationException | IllegalArgumentException error) {
+                    problems.add(source.name() + ": " + event + " rule \"" + rule.id() + "\" cannot run on the host: " + error.getMessage());
+                }
+            }
+        }
+        return new EventRun(lines, problems);
+    }
+
+    private static boolean holdsEventRule(JsonNode automation, String event) {
+        for (JsonNode rule : automation.path("rules"))
+            if ("event".equals(rule.path("trigger").path("type").asText(null)) && event.equals(rule.path("trigger").path("event").asText(null))) return true;
+        return false;
+    }
+
+    private static final Map<String, String> EVENT_TRACKS =Map.of("hp", "hp", "stress", "stress", "armor", "armorTrack", "hope", "hope");
+    private static final Map<String, String> TRACK_NAMES = Map.of("hp", "HP", "stress", "Stress", "armor", "Armor", "hope", "Hope");
+
+    private void hostEventStep(ObjectNode sheet, Source source, Exec exec, Frame frame, JsonNode step, String path, List<String> lines) {
+        String type = step.path("type").asText();
+        if ("report".equals(type)) {
+            String text = step.path("text").asText();
+            JsonNode values = step.get("values");
+            if (values != null && values.isObject())
+                for (String key : Js.keys(values)) {
+                    Object value = exec.value(frame, values.get(key), path + "/values/" + key);
+                    text = text.replace("{" + key + "}", value instanceof Double number ? HostValues.numberText(number) : String.valueOf(value));
+                }
+            lines.add(source.name() + ": " + text.replace("{{", "{").replace("}}", "}"));
+            return;
+        }
+        if (!"change".equals(type)) throw new IllegalArgumentException(type + " cannot run when the host produces an event");
+        JsonNode resource = step.path("resource");
+        String operation = step.path("operation").asText();
+        JsonNode amountNode = step.get("amount");
+        boolean all = amountNode != null && amountNode.isTextual() && "all".equals(amountNode.textValue());
+        String track = resource.path("track").asText(null);
+        if (track != null) {
+            if (!EVENT_TRACKS.containsKey(track)) throw new IllegalArgumentException("the track " + track + " cannot be changed by the host");
+            ObjectNode values = sheet.withObject("/" + EVENT_TRACKS.get(track));
+            int slots = values.path("slots").asInt(), on = values.path("on").asInt();
+            int amount = all ? slots : (int) Math.max(0, Math.floor(exec.number(frame, amountNode, path + "/amount")));
+            boolean raise = "hope".equals(track) ? "gain".equals(operation) : "mark".equals(operation);
+            int next = "set".equals(operation) ? Math.max(0, Math.min(slots, amount)) : raise ? Math.min(slots, on + amount) : Math.max(0, on - amount);
+            values.put("on", next);
+            String name = TRACK_NAMES.get(track);
+            int delta = Math.abs(next - on);
+            if ("set".equals(operation)) lines.add(source.name() + ": set " + name + " to " + next);
+            else if ("hope".equals(track)) lines.add(source.name() + ": " + (raise ? "gained " : "spent ") + delta + " " + name);
+            else lines.add(source.name() + ": " + (raise ? "marked " : "cleared ") + delta + " " + name);
+            return;
+        }
+        String id = resource.path("resource").asText(null);
+        if (id == null) throw new IllegalArgumentException("only a core track or a shared pool can be changed by the host");
+        Declaration binding = frame.declared.bindings().get(id);
+        Declaration declaration = declarationsOf(source).resources().get(id);
+        String pool = binding != null ? binding.step().path("pool").asText(null) : declaration == null ? null : declaration.step().path("pool").asText(null);
+        if (pool == null) throw new IllegalArgumentException("\"" + id + "\" is not a shared pool; the host cannot change a local resource");
+        String key = poolKey(source, pool);
+        PoolWrite write = poolWrite(key, source.key());
+        double amount = all ? write.current() : exec.number(frame, amountNode, path + "/amount");
+        double next = "set".equals(operation) ? Math.max(0, amount) : "gain".equals(operation) ? write.current() + amount : Math.max(0, write.current() - amount);
+        if (write.capacity() != null) next = Math.min(next, write.capacity());
+        if (next == Math.rint(next) && Math.abs(next) < Integer.MAX_VALUE) sheet.withObject("/resources").put(key, (int) next);
+        else sheet.withObject("/resources").put(key, next);
+        String label = declaration != null ? declaration.step().path("label").asText(id) : id;
+        lines.add(source.name() + ": " + label + " " + HostValues.numberText(write.current()) + " to " + HostValues.numberText(next));
+    }
+
+    /**
      * Task G3h ({@code counterOverride} in runtime.ts, its v2 part): the highest {@code counterMax} the sheet's active runnable v2
      * sources set for the counter {@code counter} of the source whose usage key is {@code legacyKey}, or 0. The host's v1
      * {@code effectiveFeatureUses} reads it for a v1 source's uses ({@code counter} {@code source}).
@@ -1460,6 +1618,25 @@ public final class PassiveStatFold {
             JsonNode stored = prepare().savedSources.path(source.key()).path("resources").get(id);
             if (stored != null) return stored.doubleValue();
             return initialValue(id);
+        }
+
+        /** {@code unclampedInitial}: a declared resource's initial value, at least 0, not clamped to its maximum (v1's rest reset). */
+        private double unclampedInitial(String id) {
+            Declaration declaration = declarationsOf(source).resources().get(id);
+            Declared all = declarationsOf(source);
+            Frame frame = new Frame(new Declared(Map.of(), all.bindings(), all.states(), all.modes()), new LinkedHashMap<>(), new LinkedHashMap<>(), 1);
+            String path = declaration.path() + "/initial";
+            return guarded(source.key() + "/" + id, path, () -> Math.max(0, number(frame, declaration.step().get("initial"), path)));
+        }
+
+        /** Task RD3: the value a period reset gives a declared resource, {@code max(0, reset.to)} else its unclamped initial value. */
+        private double resetTarget(String id) {
+            Declaration declaration = declarationsOf(source).resources().get(id);
+            JsonNode to = declaration.step().path("reset").get("to");
+            if (to == null) return unclampedInitial(id);
+            Frame frame = frame();
+            String path = declaration.path() + "/reset/to";
+            return guarded(source.key() + "/" + id + "/reset/to", path, () -> Math.max(0, number(frame, to, path)));
         }
 
         /** {@code initialValue}: a declared resource's initial value, clamped to its maximum. */

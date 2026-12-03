@@ -2223,11 +2223,49 @@
      "name": "Pass Through",
      "text": "Make a **Spellcast Roll (13)**. Once per rest on a success, you and all creatures touching you can pass through a wall or door within Close range. The effect ends once everyone is on the other side.",
      "automation": {
-      "spellcastDifficulty": 13,
-      "automaticRestUse": true,
-      "uses": {
-       "max": 1,
-       "per": "rest"
+      "rules": [
+       {
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
+       {
+        "id": "rest-use",
+        "label": "Pass Through",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "source:card:Pass Through",
+         "activation": "automatic",
+         "audience": "self",
+         "scope": "any"
+        },
+        "condition": {
+         "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\") && (event.roll.critical || event.roll.total >= 13)"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
+        "presentation": {
+         "noReport": true
+        }
+       }
+      ],
+      "presentation": {
+       "spellcastDifficulty": 13,
+       "spellcastCounter": "source"
       }
      }
     },
@@ -2235,11 +2273,49 @@
      "name": "Plane Gate",
      "text": "Make a **Spellcast Roll (14)**. Once per long rest on a success, open a gateway to a location in another dimension or plane of existence you’ve been to before. This gateway lasts until your next rest.",
      "automation": {
-      "spellcastDifficulty": 14,
-      "automaticRestUse": true,
-      "uses": {
-       "max": 1,
-       "per": "longRest"
+      "rules": [
+       {
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
+       {
+        "id": "rest-use",
+        "label": "Plane Gate",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "source:card:Plane Gate",
+         "activation": "automatic",
+         "audience": "self",
+         "scope": "any"
+        },
+        "condition": {
+         "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\") && (event.roll.critical || event.roll.total >= 14)"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
+        "presentation": {
+         "noReport": true
+        }
+       }
+      ],
+      "presentation": {
+       "spellcastDifficulty": 14,
+       "spellcastCounter": "source"
       }
      }
     }
@@ -2884,11 +2960,49 @@
      "name": "Runic Lock",
      "text": "Make a **Spellcast Roll (15)** on an object you’re touching that can close (such as a lock, chest, or box). Once per rest on a success, you can lock the object so it can only be opened by creatures of your choice. Someone with access to magic and an hour of time to study the spell can break it.",
      "automation": {
-      "spellcastDifficulty": 15,
-      "automaticRestUse": true,
-      "uses": {
-       "max": 1,
-       "per": "rest"
+      "rules": [
+       {
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
+       {
+        "id": "rest-use",
+        "label": "Runic Lock",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "source:card:Runic Lock",
+         "activation": "automatic",
+         "audience": "self",
+         "scope": "any"
+        },
+        "condition": {
+         "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\") && (event.roll.critical || event.roll.total >= 15)"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         }
+        ],
+        "presentation": {
+         "noReport": true
+        }
+       }
+      ],
+      "presentation": {
+       "spellcastDifficulty": 15,
+       "spellcastCounter": "source"
       }
      }
     },
@@ -2896,20 +3010,36 @@
      "name": "Arcane Door",
      "text": "When you have no adversaries within Melee range, make a **Spellcast Roll (13)**. On a success, **spend a Hope** to create a portal from where you are to a point within Far range you can see. It closes once a creature has passed through it.",
      "automation": {
-      "spellcastDifficulty": 13,
-      "conditionalRollTriggers": [
+      "rules": [
        {
-        "id": "portal",
+        "id": "trigger-portal",
         "label": "Successful Arcane Door: spend Hope",
-        "on": "card:Arcane Door",
-        "when": "success",
-        "difficulty": 13,
-        "cost": {
-         "hope": 1
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "source:card:Arcane Door",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
-        "description": "Portal travel and closure are table-managed."
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         }
+        ],
+        "description": "Portal travel and closure are table-managed.",
+        "condition": {
+         "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13))"
+        }
        }
-      ]
+      ],
+      "presentation": {
+       "spellcastDifficulty": 13
+      }
      }
     },
     {
@@ -6457,28 +6587,89 @@
    "recall": 4,
    "text": "Make a **Spellcast Roll (18)**. Once per long rest on a success, the GM tells you which adversaries within Far range have a Difficulty of 18 or lower. **Mark a Stress** for each one you wish to hit with this spell. They are killed and can’t come back to life by any means.",
    "automation": {
-    "spellcastDifficulty": 18,
-    "automaticRestUse": true,
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "conditionalRollTriggers": [
+    "rules": [
      {
-      "id": "targets",
-      "label": "Disintegration Wave: mark Stress and kill one eligible target",
-      "on": "card:Disintegration Wave",
-      "successIfKnown": true,
-      "repeatable": true,
-      "usesSource": false,
-      "cost": {
-       "stress": 1
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
       },
-      "report": {
-       "text": "Choose one GM-identified adversary within Far range with Difficulty 18 or lower to kill. Mark 1 Stress; repeat this option once per target you choose."
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "rest-use",
+      "label": "Disintegration Wave",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Disintegration Wave",
+       "activation": "automatic",
+       "audience": "self",
+       "scope": "any"
+      },
+      "condition": {
+       "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\") && (event.roll.critical || event.roll.total >= 18)"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      }
+     },
+     {
+      "id": "trigger-targets",
+      "label": "Disintegration Wave: mark Stress and kill one eligible target",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Disintegration Wave",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "repeatable": true
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "report",
+        "text": "Choose one GM-identified adversary within Far range with Difficulty 18 or lower to kill. Mark 1 Stress; repeat this option once per target you choose.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
       }
      }
-    ]
+    ],
+    "presentation": {
+     "spellcastDifficulty": 18,
+     "spellcastCounter": "source"
+    }
    }
   },
   {
@@ -7058,40 +7249,109 @@
    "recall": 2,
    "text": "After a long rest, place a number of tokens equal to the number of Sage domain cards in your loadout and vault on this card.\n\nWhen you would make a Spellcast Roll, you can spend any number of tokens after the roll to gain a +1 bonus for each token spent.\n\nWhen you critically succeed on a Spellcast Roll for a Sage domain spell, gain a token.\n\nWhen you take a long rest, clear all unspent tokens.",
    "automation": {
-    "resources": [
+    "rules": [
      {
-      "id": "fane",
-      "label": "Fane of the Wilds tokens",
-      "initial": 0,
-      "resetOn": "longRest",
-      "resetValue": "@cards_sage"
-     }
-    ],
-    "conditionalRollTriggers": [
-     {
-      "id": "bonus",
-      "label": "Fane of the Wilds: spend tokens",
-      "on": "spellcast",
-      "repeatable": true,
-      "selectAmount": {
-       "resource": "fane",
-       "label": "Tokens to spend",
-       "addToRoll": true
-      }
-     },
-     {
-      "id": "crit",
-      "label": "Critical Sage spell: gain a token",
-      "on": "spellcast",
-      "criticalOnly": true,
-      "spellDomain": "Sage",
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
       "steps": [
        {
-        "op": "gain",
-        "resource": "fane",
-        "amount": 1
+        "type": "resource",
+        "id": "fane",
+        "label": "Fane of the Wilds tokens",
+        "initial": 0,
+        "pool": "fane",
+        "reset": {
+         "per": "longRest",
+         "to": {
+          "expr": "max(0, cardCount(\"sage\"))"
+         }
+        }
        }
       ]
+     },
+     {
+      "id": "trigger-bonus",
+      "label": "Fane of the Wilds: spend tokens",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "spellcast",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "repeatable": true
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "(resources[\"fane\"]) >= 1"
+        },
+        "unavailable": "Not enough fane"
+       },
+       {
+        "type": "requestAmount",
+        "prompt": "Tokens to spend",
+        "min": 1,
+        "max": {
+         "expr": "resources[\"fane\"]"
+        },
+        "maxLimit": 1000,
+        "as": "amount",
+        "unavailable": "Not enough fane"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "fane"
+        },
+        "amount": {
+         "expr": "results.amount"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Selected {amount} fane.",
+        "values": {
+         "amount": {
+          "expr": "results.amount"
+         }
+        }
+       },
+       {
+        "type": "rollModifier",
+        "value": {
+         "expr": "results.amount"
+        }
+       }
+      ]
+     },
+     {
+      "id": "trigger-crit",
+      "label": "Critical Sage spell: gain a token",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "spellcast",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "fane"
+        },
+        "amount": 1
+       }
+      ],
+      "condition": {
+       "expr": "(event.roll.hasDuality && event.roll.critical) && (event.roll.spellDomain == \"Sage\")"
+      }
      }
     ]
    }
@@ -9313,73 +9573,122 @@
    "recall": 1,
    "text": "Your speech is imbued with power. After a long rest, place a number of tokens on this card equal to your Presence. When you speak with an ally, you can spend a token from this card to give them one benefit from the following options:\n\n- Your ally clears a Stress.\n- Your ally clears a Hit Point.\n- Your ally gains a Hope.\nWhen you take a long rest, clear all unspent tokens.",
    "automation": {
-    "resources": [
+    "rules": [
      {
-      "id": "inspiration",
-      "label": "Inspiration tokens",
-      "initial": 0,
-      "resetOn": "longRest",
-      "resetValue": "@total_presence"
-     }
-    ],
-    "actions": [
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "inspiration",
+        "label": "Inspiration tokens",
+        "initial": 0,
+        "pool": "inspiration",
+        "reset": {
+         "per": "longRest",
+         "to": {
+          "expr": "max(0, actor.stats.traits.Presence)"
+         }
+        }
+       }
+      ]
+     },
      {
-      "id": "give",
+      "id": "action-give",
       "label": "Give ally a benefit",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "inspiration"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Give ally a benefit",
        "chatButton": "Give ally a benefit",
        "roll": "Give ally a benefit",
        "reportTitle": "{source} - Give ally a benefit"
       },
-      "cost": {
-       "inspiration": 1
+      "invite": {
+       "rules": [
+        "action-give-claim-stress",
+        "action-give-claim-hp",
+        "action-give-claim-hope"
+       ]
+      }
+     },
+     {
+      "id": "action-give-claim-stress",
+      "label": "Ally clears 1 Stress",
+      "trigger": {
+       "type": "claim",
+       "exclusive": true
       },
-      "chatBenefits": [
+      "steps": [
        {
-        "id": "stress",
-        "label": "Ally clears 1 Stress",
-        "exclusiveClaim": true,
-        "steps": [
-         {
-          "op": "clear",
-          "resource": "stress",
-          "amount": 1
-         }
-        ],
-        "report": {
-         "text": "The ally clears 1 Stress."
-        }
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
        },
        {
-        "id": "hp",
-        "label": "Ally clears 1 HP",
-        "exclusiveClaim": true,
-        "steps": [
-         {
-          "op": "clear",
-          "resource": "hp",
-          "amount": 1
-         }
-        ],
-        "report": {
-         "text": "The ally clears 1 Hit Point."
-        }
+        "type": "report",
+        "text": "The ally clears 1 Stress."
+       }
+      ]
+     },
+     {
+      "id": "action-give-claim-hp",
+      "label": "Ally clears 1 HP",
+      "trigger": {
+       "type": "claim",
+       "exclusive": true
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
        },
        {
-        "id": "hope",
-        "label": "Ally gains 1 Hope",
-        "exclusiveClaim": true,
-        "steps": [
-         {
-          "op": "gain",
-          "resource": "hope",
-          "amount": 1
-         }
-        ],
-        "report": {
-         "text": "The ally gains 1 Hope."
-        }
+        "type": "report",
+        "text": "The ally clears 1 Hit Point."
+       }
+      ]
+     },
+     {
+      "id": "action-give-claim-hope",
+      "label": "Ally gains 1 Hope",
+      "trigger": {
+       "type": "claim",
+       "exclusive": true
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "report",
+        "text": "The ally gains 1 Hope."
        }
       ]
      }
@@ -12655,69 +12964,158 @@
    "recall": 2,
    "text": "After a long rest, place a number of tokens equal to your Spellcast trait on this card. Touch a creature and spend any number of tokens to clear 2 Hit Points or 2 Stress for each token spent.\n\nYou can also spend a token from this card when touching a creature to clear the *Vulnerable* condition or heal a physical or magical ailment (the GM might require additional tokens depending on the strength of the ailment).\n\nWhen you take a long rest, clear all unspent tokens.",
    "automation": {
-    "resources": [
+    "rules": [
      {
-      "id": "restoration",
-      "label": "Restoration tokens",
-      "initial": 0,
-      "resetOn": "longRest",
-      "resetValue": "@total_spellcast"
-     }
-    ],
-    "actions": [
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "restoration",
+        "label": "Restoration tokens",
+        "initial": 0,
+        "pool": "restoration",
+        "reset": {
+         "per": "longRest",
+         "to": {
+          "expr": "max(0, actor.stats.spellcast)"
+         }
+        }
+       }
+      ]
+     },
      {
-      "id": "hp",
+      "id": "action-hp",
       "label": "Clear 2 HP",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "restoration"
+        },
+        "amount": 1
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": 2,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
       "texts": {
        "button": "Clear 2 HP",
        "chatButton": "Clear 2 HP",
        "roll": "Clear 2 HP",
        "reportTitle": "{source} - Clear 2 HP"
+      }
+     },
+     {
+      "id": "action-stress",
+      "label": "Clear 2 Stress",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
       },
       "steps": [
        {
-        "op": "clear",
-        "resource": "hp",
-        "amount": 2
+        "type": "spend",
+        "resource": {
+         "resource": "restoration"
+        },
+        "amount": 1
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 2,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
        }
       ],
-      "cost": {
-       "restoration": 1
-      },
-      "target": "actor"
-     },
-     {
-      "id": "stress",
-      "label": "Clear 2 Stress",
       "texts": {
        "button": "Clear 2 Stress",
        "chatButton": "Clear 2 Stress",
        "roll": "Clear 2 Stress",
        "reportTitle": "{source} - Clear 2 Stress"
+      }
+     },
+     {
+      "id": "action-other",
+      "label": "Heal or clear condition",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
       },
       "steps": [
        {
-        "op": "clear",
-        "resource": "stress",
-        "amount": 2
+        "type": "spend",
+        "resource": {
+         "resource": "restoration"
+        },
+        "amount": 1
        }
       ],
-      "cost": {
-       "restoration": 1
-      },
-      "target": "actor"
-     },
-     {
-      "id": "other",
-      "label": "Heal or clear condition",
       "texts": {
        "button": "Heal or clear condition",
        "chatButton": "Heal or clear condition",
        "roll": "Heal or clear condition",
        "reportTitle": "{source} - Heal or clear condition"
-      },
-      "cost": {
-       "restoration": 1
       }
      }
     ]
@@ -14001,13 +14399,50 @@
    "recall": 0,
    "text": "Once per rest, make a **Spellcast Roll (15)**. On a success, drop into a vision that lets you clearly see and hear any place you have been before as though you are standing there in this moment. You can move freely in this vision and are not constrained by the physics or impediments of a physical body. This spell cannot be detected by mundane or magical means. You drop out of this vision upon taking damage or casting another spell.",
    "automation": {
-    "spellcastDifficulty": 15,
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "automaticRestUse": true,
-    "automaticRestUseOnAttempt": true
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "rest-use",
+      "label": "Sensory Projection",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Sensory Projection",
+       "activation": "automatic",
+       "audience": "self",
+       "scope": "any"
+      },
+      "condition": {
+       "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\")"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      }
+     }
+    ],
+    "presentation": {
+     "spellcastDifficulty": 15,
+     "spellcastCounter": "source"
+    }
    }
   },
   {
@@ -15838,64 +16273,153 @@
    "recall": 1,
    "text": "After a long rest, place a number of tokens equal to your Knowledge on this card (minimum 1). The first time you move within Close range of an adversary and make an attack against them, you can spend one token to choose one of the following options:\n\n- You make the attack with advantage.\n- You clear a Stress on an ally within Melee range of the adversary.\n- You add a **d8** to your damage roll.\nWhen you take a long rest, clear all unspent tokens.",
    "automation": {
-    "resources": [
+    "rules": [
      {
-      "id": "strategic",
-      "label": "Strategic Approach tokens",
-      "initial": 0,
-      "resetOn": "longRest",
-      "resetValue": "@total_knowledge",
-      "minimumReset": 1
-     }
-    ],
-    "actions": [
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "strategic",
+        "label": "Strategic Approach tokens",
+        "initial": 0,
+        "pool": "strategic",
+        "reset": {
+         "per": "longRest",
+         "to": {
+          "expr": "max(1, actor.stats.traits.Knowledge)"
+         }
+        }
+       }
+      ]
+     },
      {
-      "id": "spend",
+      "id": "action-spend",
       "label": "First Close attack: clear eligible ally Stress",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "strategic"
+        },
+        "amount": 1
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
       "texts": {
        "button": "First Close attack: clear eligible ally Stress",
        "chatButton": "First Close attack: clear eligible ally Stress",
        "roll": "First Close attack: clear eligible ally Stress",
        "reportTitle": "{source} - First Close attack: clear eligible ally Stress"
-      },
-      "target": "actor",
-      "cost": {
-       "strategic": 1
-      },
-      "steps": [
-       {
-        "op": "clear",
-        "resource": "stress",
-        "amount": 1
-       }
-      ]
-     }
-    ],
-    "rollOptions": [
-     {
-      "id": "strategic-advantage",
-      "label": "Strategic Approach: first Close attack advantage",
-      "roll": "attack",
-      "advantage": "advantage",
-      "cost": {
-       "strategic": 1
-      },
-      "description": "Only the first Close attack against this adversary; choose one card benefit.",
-      "texts": {
-       "option": "Advantage on your first Close attack"
       }
      },
      {
-      "id": "strategic-d8",
-      "label": "Strategic Approach: +d8 damage",
-      "roll": "damage",
-      "dice": "1d8",
-      "cost": {
-       "strategic": 1
+      "id": "option-strategic-advantage",
+      "label": "Strategic Approach: first Close attack advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "strategic"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Only the first Close attack against this adversary; choose one card benefit.",
+      "texts": {
+       "option": "Advantage on your first Close attack"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "strategic-advantage"
+      }
+     },
+     {
+      "id": "option-strategic-d8",
+      "label": "Strategic Approach: +d8 damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": 8
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "strategic"
+        },
+        "amount": 1
+       }
+      ],
       "description": "Only the first Close attack against this adversary, if you did not choose another benefit.",
       "texts": {
        "option": "Add a d8 to damage"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "strategic-d8"
       }
      }
     ]
@@ -16355,50 +16879,130 @@
    "recall": 2,
    "text": "Once per long rest, you can instantly teleport yourself and any number of willing targets within Close range to a place you’ve been before. Choose one of the following options, then make a **Spellcast Roll (16)**:\n\n- If you know the place very well, gain a +3 bonus.\n- If you’ve visited the place frequently, gain a +1 bonus.\n- If you’ve visited the place infrequently, gain no modifier.\n- If you’ve only been there once, gain a −2 penalty.\nOn a success, you appear where you were intending to go. On a failure, you appear off course, with the range of failure determining how far off course.",
    "automation": {
-    "spellcastDifficulty": 16,
-    "automaticRestUse": true,
-    "automaticRestUseOnAttempt": true,
-    "rollOptions": [
+    "rules": [
      {
-      "id": "familiar",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "rest-use",
+      "label": "Teleport",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Teleport",
+       "activation": "automatic",
+       "audience": "self",
+       "scope": "any"
+      },
+      "condition": {
+       "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\")"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      }
+     },
+     {
+      "id": "option-familiar",
       "label": "Teleport: know it very well",
-      "roll": "card:Teleport",
-      "value": 3,
-      "exclusive": "teleport-familiarity",
-      "usesSource": false,
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "source:card:Teleport",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 3
+       }
+      ],
+      "description": "Spellcast Roll; takes you and willing targets within Close range.",
       "texts": {
        "option": "Teleport to a place you know very well"
       },
-      "description": "Spellcast Roll; takes you and willing targets within Close range."
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "familiar",
+       "selectionGroup": "teleport-familiarity"
+      }
      },
      {
-      "id": "frequent",
+      "id": "option-frequent",
       "label": "Teleport: frequent visits",
-      "roll": "card:Teleport",
-      "value": 1,
-      "exclusive": "teleport-familiarity",
-      "usesSource": false,
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "source:card:Teleport",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 1
+       }
+      ],
+      "description": "Spellcast Roll; takes you and willing targets within Close range.",
       "texts": {
        "option": "Teleport to a place you visit frequently"
       },
-      "description": "Spellcast Roll; takes you and willing targets within Close range."
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "frequent",
+       "selectionGroup": "teleport-familiarity"
+      }
      },
      {
-      "id": "once",
+      "id": "option-once",
       "label": "Teleport: visited only once",
-      "roll": "card:Teleport",
-      "value": -2,
-      "exclusive": "teleport-familiarity",
-      "usesSource": false,
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "source:card:Teleport",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": -2
+       }
+      ],
+      "description": "Spellcast Roll; takes you and willing targets within Close range.",
       "texts": {
        "option": "Teleport to a place you visited only once"
       },
-      "description": "Spellcast Roll; takes you and willing targets within Close range."
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "once",
+       "selectionGroup": "teleport-familiarity"
+      }
      }
     ],
-    "uses": {
-     "max": 1,
-     "per": "longRest"
+    "presentation": {
+     "spellcastDifficulty": 16,
+     "spellcastCounter": "source"
     }
    }
   },

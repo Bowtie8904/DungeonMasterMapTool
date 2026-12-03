@@ -310,6 +310,8 @@ class SourceConverter {
       'unarmoredBase', 'conditionalDamageRewards',
       // Task RD1.
       'rest',
+      // Task RD3.
+      'automaticRestUse', 'automaticRestUseOnAttempt',
       // Task K9: the Lunar Phases effects the witchAction lunarRoll/lunarAdvance actions apply.
       'lunarPhases',
       // Task RD4.
@@ -402,7 +404,7 @@ class SourceConverter {
       const definitions = array(input.resources, `${path}/resources`).map((value, i) => {
         const at = `${path}/resources/${i}`;
         const definition = object(value, at, ['id', 'label', 'initial', 'max', 'resetOn', 'longRestLoss',
-          'group', 'groupMax', 'cardOnly', 'whileEffect']);
+          'group', 'groupMax', 'cardOnly', 'whileEffect', 'session', 'sessionReset', 'sessionHope', 'resetValue', 'minimumReset']);
         const id = identifier(definition.id, `${at}/id`);
         if (CORE.some(track => track === id.toLowerCase()))
           reject(`${at}/id`, 'v1-ambiguous', `Resource "${id}" collides with a core track`);
@@ -426,8 +428,31 @@ class SourceConverter {
           else step.initial = formula(`min(${expression(step.initial)}, ${expression(step.max)})`);
         }
         this.resourceInitial.set(id, step.initial);
-        if (definition.resetOn !== undefined)
+        if (definition.resetOn !== undefined) {
           step.reset = { per: oneOf(definition.resetOn, ['rest', 'shortRest', 'longRest'], `${at}/resetOn`) };
+          // Task RD3: v1 `applyRest` sets a resource to max(minimumReset ?? 0, resetValue ?? initial) (unclamped; the rest's resource
+          // sync clamps it), which is the reset's `to` (floored at 0 by the runtime).
+          if (definition.resetValue !== undefined || definition.minimumReset !== undefined) {
+            const minimum = definition.minimumReset === undefined ? 0 : numeric(definition.minimumReset, `${at}/minimumReset`);
+            const value = definition.resetValue === undefined ? this.resourceInitial.get(id)! : this.amount(definition.resetValue, `${at}/resetValue`);
+            step.reset.to = nonnegative(value, minimum);
+          }
+        } else if (definition.resetValue !== undefined || definition.minimumReset !== undefined)
+          reject(`${at}/${definition.resetValue !== undefined ? 'resetValue' : 'minimumReset'}`, 'v1-ambiguous',
+            'v1 reads resetValue and minimumReset only for a resource with resetOn; add resetOn or remove them');
+        // Task RD3: v1's host (new session only, never a scene end or a rest) clears every `session` resource to 0 (`sessionReset`:
+        // sets it to that amount instead). A v2 resource has one reset, so a resource that is also reset by a rest cannot convert.
+        if (definition.sessionReset !== undefined || definition.sessionHope !== undefined) {
+          if (definition.session === undefined)
+            reject(`${at}/${definition.sessionReset !== undefined ? 'sessionReset' : 'sessionHope'}`, 'v1-ambiguous',
+              'v1 reads sessionReset and sessionHope only for a session resource; add session or remove them');
+        }
+        if (definition.session !== undefined && flag(definition.session, `${at}/session`)) {
+          if (definition.resetOn !== undefined)
+            reject(`${at}/session`, 'v1-ambiguous', 'v1 resets this resource at a rest and at a new session; a v2 resource has one reset period');
+          step.reset = { per: 'session', to: definition.sessionReset === undefined ? 0 : nonnegative(this.amount(definition.sessionReset, `${at}/sessionReset`)) };
+        } else if (definition.sessionReset !== undefined || definition.sessionHope !== undefined)
+          reject(`${at}/session`, 'v1-ambiguous', 'v1 reads sessionReset and sessionHope only for a session resource; remove them');
         if (definition.longRestLoss !== undefined) {
           const loss = numeric(definition.longRestLoss, `${at}/longRestLoss`);
           if (loss < 0) reject(`${at}/longRestLoss`, 'v1-bounds', 'Long-rest loss cannot be negative');
@@ -442,6 +467,13 @@ class SourceConverter {
         return step;
       });
       result.rules.push({ id: 'resources', trigger: { type: 'passive' }, steps });
+      // Task RD3: v1's host converts a session resource's unspent value into Hope (capped by the Hope slots) before it clears the
+      // resource at a new session: a `session.started` rule that the host runs before the resources' resets.
+      for (const { definition, id, at } of definitions)
+        if (definition.sessionHope !== undefined && flag(definition.sessionHope, `${at}/sessionHope`))
+          result.rules.push({ id: `session-hope-${id}`, label: this.resourceLabels.get(id),
+            trigger: { type: 'event', event: 'session.started' },
+            steps: [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: formula(`resources[${JSON.stringify(id)}]`) }] });
     }
     // v1's useConsumableUnit refills the portion pools of the item's `actions` (not its conditional actions) when it uses up a unit.
     if (this.category === 'consumables' && Array.isArray(input.actions))
@@ -576,6 +608,13 @@ class SourceConverter {
       if (input[key] !== undefined) result.rules.push(...this.armorStateEffect(key, input[key], `${path}/${key}`));
     if (input.zeroHopeClearArmor !== undefined) result.rules.push(...this.zeroHopeClearArmor(input.zeroHopeClearArmor, `${path}/zeroHopeClearArmor`));
     if (input.spellcastSuccessSteps !== undefined) result.rules.push(this.spellcastSuccess(input, path));
+    if (input.automaticRestUse !== undefined || input.automaticRestUseOnAttempt !== undefined) {
+      const rule = this.automaticRestUse(input, path);
+      if (rule) {
+        result.rules.push(rule);
+        result.presentation = { ...result.presentation, spellcastCounter: 'source' };
+      }
+    }
     this.damageDuplicates(input, path);
     for (const key of ['modifiers', 'conditionalModifiers'] as const) {
       if (input[key] === undefined) continue;
@@ -4839,6 +4878,34 @@ class SourceConverter {
       trigger: { type: 'roll', phase: 'after', on: this.rollTarget(`card:${this.entryName}`, at), activation: 'automatic', audience: 'self', scope: 'any' },
       condition: formula(`event.roll.hasDuality && contains(event.roll.tags, "spellcast") && !contains(event.roll.tags, "reaction") && (event.roll.critical || event.roll.total >= ${difficulty})`),
       steps, presentation: { noReport: true } };
+  }
+
+  /**
+   * v1 `automaticRestUse` (task RD3): a spell with a rest limit (`uses`) that spends one use by itself when its own Spellcast roll
+   * succeeds against the card's `spellcastDifficulty` or is critical (`automaticRestUseOnAttempt`: on every roll). v1's
+   * Spellcast button is blocked while no use is left and the host refuses the roll then; v2 spends the use in an automatic
+   * after-roll rule of the card's own roll and blocks the prose Spellcast button through `presentation.spellcastCounter`.
+   * Returns undefined for `automaticRestUse: false` (v1 reads only a true flag).
+   */
+  private automaticRestUse(input: LegacyObject, path: string): Rule | undefined {
+    const at = `${path}/automaticRestUse`;
+    const automatic = input.automaticRestUse === undefined ? false : flag(input.automaticRestUse, at);
+    const attempt = input.automaticRestUseOnAttempt === undefined ? false : flag(input.automaticRestUseOnAttempt, `${path}/automaticRestUseOnAttempt`);
+    if (!automatic) {
+      if (attempt) reject(`${path}/automaticRestUseOnAttempt`, 'v1-ambiguous', 'v1 reads automaticRestUseOnAttempt only beside automaticRestUse; add or remove it');
+      return undefined;
+    }
+    if (this.category !== 'domain-cards' || !this.sourceName)
+      reject(at, 'v1-ambiguous', "v1 spends the use automatically only for a domain card's or grimoire spell's own Spellcast roll");
+    // v1's host refuses the Spellcast roll without a whole spellcastDifficulty and a rest limit.
+    const difficulty = input.spellcastDifficulty === undefined ? NaN : numeric(input.spellcastDifficulty, `${path}/spellcastDifficulty`);
+    if (!Number.isInteger(difficulty)) reject(at, 'v1-ambiguous', "v1's host refuses the card's Spellcast roll without a whole spellcastDifficulty; add one");
+    if (!this.sourceLimit) reject(at, 'v1-ambiguous', "v1's host refuses the card's Spellcast roll without a use limit (uses); add one");
+    return { id: 'rest-use', label: this.sourceName,
+      trigger: { type: 'roll', phase: 'after', on: this.rollTarget(`card:${this.sourceName}`, at), activation: 'automatic', audience: 'self', scope: 'any' },
+      condition: formula('event.roll.hasDuality && contains(event.roll.tags, "spellcast") && !contains(event.roll.tags, "reaction")'
+        + (attempt ? '' : ` && (event.roll.critical || event.roll.total >= ${difficulty})`)),
+      steps: [{ type: 'use', counter: 'source' }], presentation: { noReport: true } };
   }
 
   /**

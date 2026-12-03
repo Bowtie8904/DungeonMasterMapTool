@@ -2773,6 +2773,17 @@ class OnlineSessionServerTest {
      * the live catalogs.
      */
     private static final java.util.Set<String> V1_ENGINE_TESTS = java.util.Set.of(
+            // Task RD3 released Seaborne (session), Fane of the Wilds (resetValue), the Slayer foundation (session, sessionHope), Teleport,
+            // Book of Homet and Book of Vagras (automaticRestUse) as v2. These drive v1-only endpoints (/api/roll-reward, v1 roll triggers,
+            // v1 featureUses on a posted roll). Live v2 counterparts: the Slayer's new session in
+            // sceneEndAndNewSessionMatchTheSharedPeriodResetFixture and HostPeriodResetsTest; the Spellcast rest use runs in the browser
+            // (rd3-resets.test.ts) and commits through the generic batch `use`; Tide and Fane rewards are v2 roll triggers/rollReward rules.
+            "tideFearReactionIsCappedIdempotentAndSessionOnlyAndDedicatedD20KeepsDualityAndRewards",
+            "teleportConsumesLongRestUseOnFailedAndSuccessfulAttemptsIncludingCopiedCards",
+            "faneCriticalRewardAcceptsSageSpellcastsButRejectsOtherRollsAndDuplicateClaims",
+            "hometSpellsTrackOnlySuccessfulRollsSeparately",
+            "runicLockConsumesItsRestUseOnlyOnSuccess",
+            "slayerRewardIsExclusiveRejectsReactionsAndConvertsUnspentDiceOnNewSessionOnly",
             // Task RD1 released the Warlock class entry (Favor) and Superior Alconite Crystal as v2 (their downtime moves run in the rest
             // dialog). These test v1's /api/roll-reward "favor" value and v1's host expendOn on a posted roll; the live v2 behaviour is
             // v2WarlockFavorRewardIsExclusiveAndClosesTheClaimInOneTransaction and v2SuperiorAlconiteExpendsItsChargeThroughTheAfterRollBatch.
@@ -11995,6 +12006,11 @@ class OnlineSessionServerTest {
                 JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), actor));
                 assertEquals(expected.path("usage"), saved.path("usage"), event + " usage of " + actor);
                 assertTrue(dmmt.online.automation.SavedAutomationState.valid(saved.path("automationState")), event + " " + actor);
+                // Task RD3: session resources (v1 `session`, v2 `reset {per: "session"}`) are cleared at a new session, and the
+                // Slayer Dice first become Hope (v1 `sessionHope`, v2 a `session.started` rule), on both sheets alike.
+                expected.path("pools").fields().forEachRemaining(pool ->
+                        assertEquals(pool.getValue().asInt(), saved.path("resources").path(pool.getKey()).asInt(), event + " pool " + pool.getKey() + " of " + actor));
+                assertEquals(expected.path("hope").asInt(), saved.path("hope").path("on").asInt(), event + " Hope of " + actor);
             }
             JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "v2"));
             ObjectNode counters = MAPPER.createObjectNode();
