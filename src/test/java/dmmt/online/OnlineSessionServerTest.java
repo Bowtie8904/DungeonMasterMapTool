@@ -5852,37 +5852,32 @@ class OnlineSessionServerTest {
         assertFalse(java.nio.file.Files.exists(file));
         Path torchFile = compendiumDir.resolve("items").resolve("torch.json");
         String unchanged = java.nio.file.Files.readString(torchFile);
-        ObjectNode edit = ((ObjectNode) loaded.path("file").path("entries").get(0)).deepCopy();
-        edit.put("name", "Renamed torch").put("text", "New rules");
-        ObjectNode editRequest = MAPPER.createObjectNode().put("revision", loaded.path("revision").asText()).put("existingId", "torch");
-        editRequest.set("entry", edit);
-        var rejectedEdit = http.send(HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Bearer " + token)
-                .PUT(HttpRequest.BodyPublishers.ofString(editRequest.toString())).build(), HttpResponse.BodyHandlers.ofString());
-        assertEquals(400, rejectedEdit.statusCode(), rejectedEdit.body());
-        assertTrue(rejectedEdit.body().contains("Edit items entry files directly"), rejectedEdit.body());
-        assertEquals(unchanged, java.nio.file.Files.readString(torchFile));
+        // Task CE3: the old append-only PUT is gone; copies are saved as new entries.
+        assertEquals(404, http.send(HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Bearer " + token)
+                .PUT(HttpRequest.BodyPublishers.ofString("{}")).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
         var classes = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/dm/catalog/classes"))
                 .header("Authorization", "Bearer " + token).build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(404, classes.statusCode(), classes.body());
         ObjectNode copy = MAPPER.createObjectNode().put("id", "torch-custom").put("name", "Host torch (custom)")
                 .put("text", "Brighter.").put("variantOf", "torch");
-        ObjectNode request = MAPPER.createObjectNode().put("revision", loaded.path("revision").asText()).put("existingId", "");
+        ObjectNode request = MAPPER.createObjectNode().put("name", "Host torch (custom)");
         request.set("entry", copy);
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
         try {
             inbox.next("hello"); inbox.next("snapshot"); inbox.next("roster");
-            var appended = http.send(HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Bearer " + token)
-                    .PUT(HttpRequest.BodyPublishers.ofString(request.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            var appended = http.send(HttpRequest.newBuilder(URI.create(url + "/entries")).header("Authorization", "Bearer " + token)
+                    .POST(HttpRequest.BodyPublishers.ofString(request.toString())).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, appended.statusCode(), appended.body());
+            assertEquals("host-torch-custom", MAPPER.readTree(appended.body()).path("id").asText());
             assertEquals("catalogChanged", inbox.next("catalogChanged").path("type").asText());
             JsonNode disk = LiveCatalogs.read(compendiumDir, "items");
             assertEquals(document.path("entries").get(0), disk.path("entries").get(0));
             assertEquals(unchanged, java.nio.file.Files.readString(torchFile), "the copy is a new file; the base is not rewritten");
-            assertEquals(disk.path("entries").get(1), MAPPER.readTree(compendiumDir.resolve("items").resolve("torch-custom.json").toFile()));
+            assertEquals(disk.path("entries").get(1), MAPPER.readTree(compendiumDir.resolve("items").resolve("host-torch-custom.json").toFile()));
             assertEquals("torch", disk.path("entries").get(1).path("variantOf").asText());
-            assertEquals(409, http.send(HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Bearer " + token)
-                    .PUT(HttpRequest.BodyPublishers.ofString(request.toString())).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+            assertEquals(409, http.send(HttpRequest.newBuilder(URI.create(url + "/entries")).header("Authorization", "Bearer " + token)
+                    .POST(HttpRequest.BodyPublishers.ofString(request.toString())).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
 
             // Saving the sheet stores its catalog ID link, so a later direct rename stays attached.
             var linkedSheet = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/target"))
@@ -5910,6 +5905,131 @@ class OnlineSessionServerTest {
             var persist = saveDeathSheet(cookie, "target", (ObjectNode) sheet);
             assertEquals(200, persist.statusCode(), persist.body());
             assertEquals("Renamed torch", MAPPER.readTree(store.loadSheet(campaign.getId(), "target")).path("inventory").get(0).path("name").asText());
+        } finally { ws.abort(); }
+    }
+
+    private HttpResponse<String> dmEntryHttp(String method, String path, JsonNode body, String token, String cookie) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/dm/catalog/items/entries" + path));
+        if (token != null) request.header("Authorization", "Bearer " + token);
+        if (cookie != null) request.header("Cookie", cookie);
+        request.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body.toString()));
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    /**
+     * Task CE3: the hosting DM saves an entry in place (same id and file, revision-checked, validated, backed up) or as a new
+     * entry under a unique name; every save broadcasts catalogChanged, and a character holding a linked copy follows the
+     * overwritten entry as it follows a catalog update.
+     */
+    @Test
+    void dmEntrySavesOverwriteInPlaceCreateNewEntriesAndLinkedCharactersFollow() throws Exception {
+        String token = dmCompendiumData();
+        Files.delete(compendiumDir.resolve("items.json"));
+        Path items = Files.createDirectories(compendiumDir.resolve("items"));
+        Files.writeString(items.resolve("_category.json"), "{\r\n \"format\": \"dmmap-daggerheart\",\r\n \"version\": 2,\r\n"
+                + " \"category\": \"items\",\r\n \"label\": \"Items\",\r\n \"order\": [\r\n  \"torch\"\r\n ]\r\n}\r\n");
+        String original = "{\r\n \"id\": \"torch\",\r\n \"name\": \"Host torch\",\r\n \"text\": \"Light.\"\r\n}\r\n";
+        Files.writeString(items.resolve("torch.json"), original);
+        server.publish(state("m1", 0), "m1/l1");
+        ObjectNode savedSheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "target"));
+        CompendiumEntries.add(savedSheet, "items", MAPPER.readTree(original));
+        store.saveSheet(campaign.getId(), "target", savedSheet.toString());
+        String cookie = cookie();
+        ObjectNode edit = (ObjectNode) MAPPER.readTree(original);
+        edit.put("name", "Bright torch").put("text", "Brighter.");
+
+        // Hosting DM only: no token and a player cookie are refused, and nothing is written.
+        for (String auth : new String[] {null, cookie}) {
+            assertEquals(403, dmEntryHttp("GET", "/torch", null, null, auth).statusCode());
+            assertEquals(403, dmEntryHttp("PUT", "/torch", MAPPER.createObjectNode().put("revision", "x").set("entry", edit), null, auth).statusCode());
+            assertEquals(403, dmEntryHttp("POST", "", MAPPER.createObjectNode().put("name", "Other").set("entry", edit), null, auth).statusCode());
+        }
+        assertEquals(original, Files.readString(items.resolve("torch.json")));
+
+        // The sheet is saved once, which stores its catalog link (the linked copy).
+        var linkedSheet = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/target"))
+                .header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, linkedSheet.statusCode(), linkedSheet.body());
+        var link = saveDeathSheet(cookie, "target", (ObjectNode) MAPPER.readTree(linkedSheet.body()).path("sheet"));
+        assertEquals(200, link.statusCode(), link.body());
+        assertEquals("torch", MAPPER.readTree(store.loadSheet(campaign.getId(), "target")).path("inventory").get(0).path("catalog").path("id").asText());
+
+        var read = dmEntryHttp("GET", "/torch", null, token, null);
+        assertEquals(200, read.statusCode(), read.body());
+        JsonNode opened = MAPPER.readTree(read.body());
+        assertEquals("items/torch.json", opened.path("file").asText());
+        assertEquals(CampaignStore.sha256(original.getBytes(java.nio.charset.StandardCharsets.UTF_8)), opened.path("revision").asText());
+        assertEquals(MAPPER.readTree(original), opened.path("entry"));
+        assertEquals(404, dmEntryHttp("GET", "/missing", null, token, null).statusCode());
+
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello"); inbox.next("snapshot"); inbox.next("roster");
+            ObjectNode save = MAPPER.createObjectNode().put("revision", opened.path("revision").asText());
+            save.set("entry", edit);
+            var saved = dmEntryHttp("PUT", "/torch", save, token, null);
+            assertEquals(200, saved.statusCode(), saved.body());
+            assertEquals("catalogChanged", inbox.next("catalogChanged").path("type").asText());
+            JsonNode result = MAPPER.readTree(saved.body());
+            assertEquals("torch", result.path("id").asText());
+            assertEquals("items/torch.json", result.path("file").asText());
+            String written = Files.readString(items.resolve("torch.json"));
+            assertEquals("{\r\n \"id\": \"torch\",\r\n \"name\": \"Bright torch\",\r\n \"text\": \"Brighter.\"\r\n}\r\n", written);
+            assertEquals(CampaignStore.sha256(written.getBytes(java.nio.charset.StandardCharsets.UTF_8)), result.path("revision").asText());
+            assertTrue(result.path("backup").asText().startsWith(".entry-backups/items/torch/"), saved.body());
+            assertEquals(original, Files.readString(compendiumDir.resolve(result.path("backup").asText())), "the backup holds the replaced text");
+
+            // The linked copy follows the overwritten entry on the next sheet read, as after a catalog update.
+            var current = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/target"))
+                    .header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, current.statusCode(), current.body());
+            JsonNode row = MAPPER.readTree(current.body()).path("sheet").path("inventory").get(0);
+            assertEquals("Bright torch", row.path("name").asText());
+            assertEquals("Brighter.", row.path("note").asText());
+            assertEquals("Keep me", MAPPER.readTree(current.body()).path("sheet").path("notes").asText());
+
+            // A save that started from the old revision is refused; nothing changes.
+            ObjectNode stale = save.deepCopy();
+            ((ObjectNode) stale.get("entry")).put("text", "Lost update");
+            var conflict = dmEntryHttp("PUT", "/torch", stale, token, null);
+            assertEquals(409, conflict.statusCode(), conflict.body());
+            assertTrue(MAPPER.readTree(conflict.body()).path("error").asText().contains("items/torch.json changed since you opened it"), conflict.body());
+            assertEquals(written, Files.readString(items.resolve("torch.json")));
+
+            String revision = result.path("revision").asText();
+            ObjectNode renamed = MAPPER.createObjectNode().put("revision", revision);
+            renamed.set("entry", edit.deepCopy().put("id", "other"));
+            assertEquals(400, dmEntryHttp("PUT", "/torch", renamed, token, null).statusCode(), "Save keeps the id");
+            ObjectNode broken = edit.deepCopy();
+            broken.putObject("automation").putArray("rules").addObject().put("id", "r").putObject("trigger").put("type", "bogus");
+            ObjectNode invalid = MAPPER.createObjectNode().put("revision", revision);
+            invalid.set("entry", broken);
+            var rejected = dmEntryHttp("PUT", "/torch", invalid, token, null);
+            assertEquals(400, rejected.statusCode(), rejected.body());
+            JsonNode diagnostics = MAPPER.readTree(rejected.body()).path("diagnostics");
+            assertTrue(diagnostics.size() > 0, rejected.body());
+            assertEquals("torch", diagnostics.get(0).path("entryId").asText(), rejected.body());
+            assertTrue(diagnostics.get(0).path("path").asText().startsWith("/automation"), rejected.body());
+            assertEquals(written, Files.readString(items.resolve("torch.json")), "an entry with errors is not saved");
+
+            // Save as new: a required, unique name; the id comes from it and the file is appended to the order.
+            ObjectNode unnamed = MAPPER.createObjectNode();
+            unnamed.set("entry", edit);
+            assertEquals(400, dmEntryHttp("POST", "", unnamed, token, null).statusCode());
+            var duplicate = dmEntryHttp("POST", "", unnamed.deepCopy().put("name", " bright TORCH "), token, null);
+            assertEquals(409, duplicate.statusCode(), duplicate.body());
+            assertTrue(duplicate.body().contains("already exists in the items catalog"), duplicate.body());
+            var created = dmEntryHttp("POST", "", unnamed.deepCopy().put("name", "Torch: Deluxe"), token, null);
+            assertEquals(200, created.statusCode(), created.body());
+            assertEquals("catalogChanged", inbox.next("catalogChanged").path("type").asText());
+            assertEquals("torch-deluxe", MAPPER.readTree(created.body()).path("id").asText());
+            assertEquals("items/torch-deluxe.json", MAPPER.readTree(created.body()).path("file").asText());
+            JsonNode header = MAPPER.readTree(items.resolve("_category.json").toFile());
+            assertEquals("[\"torch\",\"torch-deluxe\"]", header.path("order").toString());
+            JsonNode copy = MAPPER.readTree(items.resolve("torch-deluxe.json").toFile());
+            assertEquals("Torch: Deluxe", copy.path("name").asText());
+            assertEquals(written, Files.readString(items.resolve("torch.json")), "the original is unchanged");
         } finally { ws.abort(); }
     }
 

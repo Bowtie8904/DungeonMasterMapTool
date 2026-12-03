@@ -114,7 +114,7 @@ class CatalogFilesTest {
     }
 
     @Test
-    void appendsCustomizedCopiesWithoutRewritingExistingEntries() throws Exception {
+    void savesCustomizedCopiesAsNewEntriesWithoutRewritingExistingEntries() throws Exception {
         ObjectNode original = file("""
                 [{"id":"one","name":"One","text":"Old","extra":{"keep":42}},{"id":"two","name":"Two","text":"Untouched"}]
                 """);
@@ -123,36 +123,45 @@ class CatalogFilesTest {
         Path folder = temp.resolve("items");
         String one = Files.readString(folder.resolve("one.json"));
         String two = Files.readString(folder.resolve("two.json"));
-        ObjectNode copy = copyOf("one", "one-custom", "One (custom)").put("text", "Copy");
+        ObjectNode copy = copyOf("one", "client-id", "Client name").put("text", "Copy");
         copy.putObject("_editorOriginal").put("name", "Stale snapshot");
-        var saved = CatalogFiles.appendCopy(temp, "items", loaded.revision(), copy);
+        var saved = CatalogFiles.createEntry(temp, "items", "  One (custom) ", copy);
+        assertEquals("one-custom", saved.id(), "the id comes from the name, not from the request");
+        assertEquals("items/one-custom.json", saved.file());
         ObjectNode disk = LiveCatalogs.read(temp, "items");
         assertEquals(original.path("entries").get(0), disk.path("entries").get(0));
         assertEquals(original.path("entries").get(1), disk.path("entries").get(1));
         assertEquals(original.path("extension"), disk.path("extension"));
         assertEquals("one-custom", disk.path("entries").get(2).path("id").asText());
+        assertEquals("One (custom)", disk.path("entries").get(2).path("name").asText(), "the name is trimmed");
         assertEquals("one", disk.path("entries").get(2).path("variantOf").asText());
         assertFalse(disk.path("entries").get(2).has("_editorOriginal"));
-        assertNotEquals(loaded.revision(), saved.revision());
-        assertEquals(saved.file(), disk);
+        assertNotEquals(loaded.revision(), saved.document().revision());
+        assertEquals(saved.document().file(), disk);
+        assertEquals(CampaignStore.sha256(Files.readAllBytes(folder.resolve("one-custom.json"))), saved.revision());
         assertEquals(one, Files.readString(folder.resolve("one.json")), "existing entry files are never rewritten");
         assertEquals(two, Files.readString(folder.resolve("two.json")));
         assertEquals(MAPPER.readTree(Files.readString(folder.resolve("one-custom.json"))), disk.path("entries").get(2));
 
-        var stale = assertThrows(CatalogFiles.Rejected.class,
-                () -> CatalogFiles.appendCopy(temp, "items", loaded.revision(), copyOf("one", "other", "Other")));
-        assertEquals(409, stale.status());
-        assertTrue(stale.getMessage().startsWith("The items catalog changed"), stale.getMessage());
-        assertEquals(400, assertThrows(CatalogFiles.Rejected.class,
-                () -> CatalogFiles.appendCopy(temp, "items", saved.revision(), copyOf("one", "one-custom", "Another"))).status());
-        for (ObjectNode unrelated : List.of(copyOf("missing", "new", "New"),
-                MAPPER.createObjectNode().put("id", "new").put("name", "New"))) {
-            var rejected = assertThrows(CatalogFiles.Rejected.class,
-                    () -> CatalogFiles.appendCopy(temp, "items", saved.revision(), unrelated));
-            assertEquals(400, rejected.status());
-            assertEquals("A customized copy must name an existing items entry ID in variantOf.", rejected.getMessage());
+        for (String taken : List.of("one (CUSTOM)", " two ")) {
+            var duplicate = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.createEntry(temp, "items", taken, copyOf("one", "x", "X")));
+            assertEquals(409, duplicate.status());
+            assertTrue(duplicate.getMessage().endsWith("already exists in the items catalog. Choose another name."), duplicate.getMessage());
         }
-        assertEquals(disk, LiveCatalogs.read(temp, "items"));
+        for (String blank : java.util.Arrays.asList("", "   ", null)) {
+            var missing = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.createEntry(temp, "items", blank, copyOf("one", "x", "X")));
+            assertEquals(400, missing.status());
+            assertEquals("Enter a name for the new entry.", missing.getMessage());
+        }
+        assertEquals(400, assertThrows(CatalogFiles.Rejected.class,
+                () -> CatalogFiles.createEntry(temp, "items", "x".repeat(101), copyOf("one", "x", "X"))).status());
+        var rejected = assertThrows(CatalogFiles.Rejected.class,
+                () -> CatalogFiles.createEntry(temp, "items", "New", copyOf("missing", "new", "New")));
+        assertEquals(400, rejected.status());
+        assertEquals("A customized copy must name an existing items entry ID in variantOf.", rejected.getMessage());
+        // An entry without variantOf is a plain new entry (the entry editor's Save as new).
+        assertEquals("new", CatalogFiles.createEntry(temp, "items", "New", MAPPER.createObjectNode().put("text", "Plain")).id());
+        assertEquals(List.of("one", "two", "one-custom", "new"), stems(folder));
     }
 
     @Test
@@ -166,8 +175,9 @@ class CatalogFilesTest {
         var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.readCopyable(temp, "classes"));
         assertEquals(404, rejected.status());
         assertTrue(rejected.getMessage().contains("Edit the classes entry files directly"), rejected.getMessage());
-        assertEquals(404, assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.appendCopy(temp, "classes",
-                document.revision(), copyOf("bard", "bard-copy", "Bard Copy"))).status());
+        assertNotNull(document.revision());
+        assertEquals(404, assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.createEntry(temp, "../items", "X",
+                copyOf("bard", "bard-copy", "Bard Copy"))).status());
         assertEquals(404, assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.readCopyable(temp, "../items")).status());
         assertEquals(classes, LiveCatalogs.read(temp, "classes"));
     }
@@ -189,15 +199,16 @@ class CatalogFilesTest {
                 Files.readString(folder.resolve("one.json")), "the converted entry keeps its own text at column 0");
         ObjectNode added = copyOf("one", "two", "Two");
         added.putObject("extra").putArray("list").add(1);
-        var saved = CatalogFiles.appendCopy(temp, "items", loaded.revision(), added);
+        CatalogFiles.createEntry(temp, "items", "Two", added);
         String after = Files.readString(folder.resolve("two.json"));
         assertTrue(after.startsWith("{\r\n \"id\": \"two\",\r\n \"name\": \"Two\",\r\n"), after);
         assertTrue(after.endsWith("}\r\n"), after);
         assertEquals(List.of("one", "two"), stems(folder));
-        var upper = CatalogFiles.appendCopy(temp, "items", saved.revision(), copyOf("one", "TWO", "Two upper"));
-        var device = CatalogFiles.appendCopy(temp, "items", upper.revision(), copyOf("one", "con", "Console"));
-        assertEquals(List.of("one", "two", "TWO-2", "con_"), stems(folder));
-        assertEquals(List.of("one", "two", "TWO", "con"), java.util.stream.StreamSupport.stream(device.file().path("entries").spliterator(), false)
+        // Task CE3: the id comes from the name with the C1 file-name rules (collisions get -2, device names a trailing _).
+        CatalogFiles.createEntry(temp, "items", "Two!", copyOf("one", "ignored", "Ignored"));
+        var device = CatalogFiles.createEntry(temp, "items", "Con", copyOf("one", "ignored", "Ignored")).document();
+        assertEquals(List.of("one", "two", "two-2", "con_"), stems(folder));
+        assertEquals(List.of("one", "two", "two-2", "con_"), java.util.stream.StreamSupport.stream(device.file().path("entries").spliterator(), false)
                 .map(entry -> entry.path("id").asText()).toList());
         try (var files = Files.list(folder)) {
             assertEquals(5, files.count(), "four entry files and _category.json, no staging leftovers");
@@ -216,12 +227,12 @@ class CatalogFilesTest {
         var loaded = CatalogFiles.read(temp, "items");
         ObjectNode invalid = copyOf("one", "new", "New");
         invalid.putObject("automation").putObject("uses").put("max", -1).put("per", "never");
-        var uses = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.appendCopy(temp, "items", loaded.revision(), invalid));
+        var uses = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.createEntry(temp, "items", "New", invalid));
         assertEquals("items.json entries[1] (id \"new\", name \"New\"): automation.uses.max must be a whole number between 1 and 1000.",
                 uses.getMessage());
         invalid.remove("automation");
         invalid.putObject("automation").put("actions", "not a list");
-        assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.appendCopy(temp, "items", loaded.revision(), invalid));
+        assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.createEntry(temp, "items", "New", invalid));
         assertEquals(original, LiveCatalogs.read(temp, "items"));
         assertFalse(Files.exists(temp.resolve("items").resolve("new.json")));
     }

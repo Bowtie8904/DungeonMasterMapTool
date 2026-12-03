@@ -163,7 +163,7 @@ class CatalogFilesQ2Test {
         String copyBefore = Files.readString(entry("red-potion"));
         CatalogFiles.convertCopies(temp, "items", CatalogFiles.readCopyable(temp, "items").revision(), conversion("red-potion", V1, V2));
         ObjectNode later = copy("purple-potion", "Purple Potion");
-        CatalogFiles.appendCopy(temp, "items", CatalogFiles.readCopyable(temp, "items").revision(), later);
+        CatalogFiles.createEntry(temp, "items", "Purple Potion", later);
         String purpleBefore = Files.readString(entry("purple-potion"));
         CatalogFiles.convertCopies(temp, "items", CatalogFiles.readCopyable(temp, "items").revision(), conversion("purple-potion", V1, V2));
         assertEquals(copyBefore, Files.readString(folder.resolve("red-potion.json" + CatalogFiles.ORIGINAL_BACKUP)), "never replaced");
@@ -173,7 +173,7 @@ class CatalogFilesQ2Test {
                 java.util.stream.StreamSupport.stream(record.path("copies").spliterator(), false).map(copy -> copy.path("id").asText()).toList());
         assertEquals(9, names(folder).size(), "four entries, _category.json and two backups for each of the two converted copies");
         // An unreadable record is never replaced: the conversion is refused and nothing changes.
-        CatalogFiles.appendCopy(temp, "items", CatalogFiles.readCopyable(temp, "items").revision(), copy("grey-potion", "Grey Potion"));
+        CatalogFiles.createEntry(temp, "items", "Grey Potion", copy("grey-potion", "Grey Potion"));
         Files.writeString(folder.resolve("grey-potion.json" + CatalogFiles.COPIES_BACKUP), "not json");
         String before = Files.readString(entry("grey-potion"));
         assertEquals(409, assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.convertCopies(temp, "items",

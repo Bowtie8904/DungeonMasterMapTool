@@ -113,7 +113,8 @@ export async function openVariantDialog(request: Request, category: string, entr
       const variant = createVariant(working, nameInput.value, entries());
       const invalidAutomation = variantAutomationProblem(category, variant);
       if (invalidAutomation) { status.textContent = invalidAutomation; refresh(); return; }
-      await request(`/api/dm/catalog/${category}`, { revision: doc.revision, existingId: '', entry: variant }, 'PUT');
+      // Task CE3: a copy is saved as a new entry; the host requires the name to be unique and derives the id from it.
+      await request(`/api/dm/catalog/${category}/entries`, { name: String(variant.name), entry: variant }, 'POST');
       const name = String(variant.name);
       dialog.close();
       await saved(name);

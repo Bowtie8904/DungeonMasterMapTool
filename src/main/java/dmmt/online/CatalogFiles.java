@@ -30,11 +30,11 @@ import java.util.regex.Pattern;
 
 /**
  * The maintained Daggerheart catalogs: reading, validation with file/entry context, learned-feature
- * identities and the append-only path behind the compendium's "Customize copy". Since task C1 each category is a
- * folder with one file per entry ({@link CatalogFolders}); every write is one entry file (plus the order in
- * {@code _category.json}), atomic and rechecked against that file's bytes. Existing entries are edited directly in their
- * files, never rewritten by the app, except the one-time automation v2 conversion of customized copies (task Q2,
- * {@link #convertCopies}), which keeps a backup of each converted entry file.
+ * identities and the DM's entry saves. Since task C1 each category is a folder with one file per entry
+ * ({@link CatalogFolders}); every write is one entry file (plus the order in {@code _category.json}), atomic and rechecked
+ * against that file's bytes. Task CE3: the DM saves an existing entry in place ({@link #overwriteEntry}, revision-checked,
+ * with a backup of the replaced file) or as a new entry ({@link #createEntry}, which Customize copy uses); the one-time
+ * automation v2 conversion of customized copies (task Q2, {@link #convertCopies}) keeps its own backups.
  */
 final class CatalogFiles {
     static final List<String> CATEGORIES = List.of("ancestries", "armor", "classes", "communities",
@@ -56,8 +56,17 @@ final class CatalogFiles {
 
     static final class Rejected extends IllegalArgumentException {
         private final int status;
-        Rejected(int status, String message) { super(message); this.status = status; }
+        private final com.fasterxml.jackson.databind.node.ArrayNode diagnostics;
+        Rejected(int status, String message) { this(status, message, null); }
+        /** {@code diagnostics}: validation findings as {@code {entryId, entryName, path, message}} ({@code path} inside the entry). */
+        Rejected(int status, String message, com.fasterxml.jackson.databind.node.ArrayNode diagnostics) {
+            super(message);
+            this.status = status;
+            this.diagnostics = diagnostics;
+        }
         int status() { return status; }
+        /** The validator's findings when a validation rejected the write, else null. */
+        com.fasterxml.jackson.databind.node.ArrayNode diagnostics() { return diagnostics; }
     }
 
     /** Pretty printer that mimics compact hand-written JSON: "key": value and [] / {} for empty containers. */
@@ -168,42 +177,170 @@ final class CatalogFiles {
         return read.assembled();
     }
 
+    /** Folder beside the categories (never read as a category) that keeps the previous text of every overwritten entry file. */
+    static final String BACKUP_FOLDER = ".entry-backups";
+    /** How many backups each entry file keeps; older ones are removed after a successful overwrite. */
+    static final int MAX_ENTRY_BACKUPS = 20;
+    /** Longest entry name Save as new accepts (the compendium's limit for a customized copy). */
+    static final int MAX_NAME = 100;
+    private static final java.time.format.DateTimeFormatter BACKUP_TIME =
+            java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss.SSS'Z'").withZone(java.time.ZoneOffset.UTC);
+
+    /** One entry as stored: its object, its file relative to the catalog folder ({@code <category>/<stem>.json}) and revision. */
+    record Entry(ObjectNode entry, String file, String revision) { }
+
     /**
-     * Appends a customized copy of an existing entry as a new entry file (task C1). Existing entries are never rewritten. The
-     * request names the category revision it started from; a category changed since is refused (409). The new stem is added to
-     * {@code _category.json}'s order first (an atomic replace that rechecks that file's bytes, so a concurrent edit of it is never
-     * overwritten), then the entry file is created atomically and never replaces an existing file. A stem left in the order by a
-     * failed create names no file and is ignored.
+     * The result of a save: the entry's id, its file and new revision (sha256 of the file), the backup of the replaced text
+     * (relative to the catalog folder, or null) and the category after the write.
      */
-    static Document appendCopy(Path directory, String category, String revision, ObjectNode entry) throws IOException {
+    record Saved(String id, String file, String revision, String backup, Document document) { }
+
+    /**
+     * Task CE3: one entry of any category as its file holds it, with that file's revision (sha256 of its bytes): the revision
+     * an overwrite must name.
+     */
+    static Entry readEntry(Path directory, String category, String id) throws IOException {
         synchronized (CatalogFolders.LOCK) {
-            requireCopyable(category);
+            CatalogFolders.Assembled assembled = writable(category, folder(directory, category));
+            String stem = assembled.stemOf(id);
+            if (stem == null) throw missing(category, id);
+            return new Entry((ObjectNode) assembled.file().path("entries").get(assembled.stems().indexOf(stem)),
+                    category + "/" + stem + ".json", CampaignStore.sha256(assembled.entries().get(stem)));
+        }
+    }
+
+    private static Rejected missing(String category, String id) {
+        return new Rejected(404, "The " + category + " catalog has no entry \"" + id + "\" (it may have been removed). Reload the compendium.");
+    }
+
+    /**
+     * Task CE3 "Save": replaces an existing entry in place, in its own file (file name and id unchanged). {@code revision} is the
+     * sha256 of the entry file the edit started from; a file changed since (another save, a direct edit) is refused (409). The
+     * whole category is validated with the new entry first (the real validator; any error rejects the save with its
+     * diagnostics). The previous file text is backed up to {@value #BACKUP_FOLDER}{@code /<category>/<stem>/<UTC time>.json}
+     * (the newest {@value #MAX_ENTRY_BACKUPS} are kept) and flushed before the atomic replace, which rechecks the file's bytes
+     * right before the move. A text identical to the file writes nothing (no backup).
+     */
+    static Saved overwriteEntry(Path directory, String category, String id, String revision, ObjectNode entry) throws IOException {
+        synchronized (CatalogFolders.LOCK) {
             CatalogFolders.Read read = folder(directory, category);
             CatalogFolders.Assembled before = writable(category, read);
-            String name = category + ".json";
-            if (!before.revision().equals(revision))
-                throw new Rejected(409, "The " + category + " catalog changed since this copy was started. Reload the compendium, then customize the copy again.");
-            String base = entry.path("variantOf").asText();
-            boolean found = false;
-            for (JsonNode existing : before.file().path("entries"))
-                found |= !base.isBlank() && base.equals(existing.path("id").asText());
-            if (!found)
-                throw new Rejected(400, "A customized copy must name an existing " + category + " entry ID in variantOf.");
-            ObjectNode file = before.file().deepCopy();
+            String stem = before.stemOf(id);
+            if (stem == null) throw missing(category, id);
+            if (!id.equals(entry.path("id").asText(null)))
+                throw new Rejected(400, "Save keeps the entry's id \"" + id + "\". To make a separate entry, use Save as new.");
+            String relative = category + "/" + stem + ".json";
+            byte[] old = before.entries().get(stem);
+            String conflict = relative + " changed since you opened it (saved from another window or edited directly). Nothing was saved: "
+                    + "reload the entry and make your changes again.";
+            if (revision == null || !CampaignStore.sha256(old).equals(revision)) throw new Rejected(409, conflict);
             ObjectNode saved = entry.deepCopy();
             saved.remove("_editorOriginal");
-            file.withArray("entries").add(saved);
+            ObjectNode file = before.file().deepCopy();
+            file.withArray("entries").set(before.stems().indexOf(stem), saved);
             validate(file, category);
-            for (String problem : TextTemplates.diagnostics(name, saved)) LOG.warning("Catalog text warning: " + problem);
-            Path folder = read.path();
+            for (String problem : TextTemplates.diagnostics(relative, saved)) LOG.warning("Catalog text warning: " + problem);
+            byte[] bytes = entryText(old, saved);
+            if (before.bytes().length - old.length + bytes.length > MAX_BYTES) throw new Rejected(413, tooLarge(category));
+            if (java.util.Arrays.equals(bytes, old)) return new Saved(id, relative, revision, null, read(directory, category));
+            Path backups = directory.resolve(BACKUP_FOLDER).resolve(category).resolve(stem);
+            Path[] backup = new Path[1];
+            replaceFile(read.path().resolve(stem + ".json"), revision, bytes, conflict, replaced -> {
+                Files.createDirectories(backups);
+                // Names are UTC times and sort by age: a name never precedes the newest existing backup.
+                java.time.Instant time = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+                java.time.Instant newest = newestBackup(backups);
+                if (newest != null && !time.isAfter(newest)) time = newest.plusMillis(1);
+                Path target = backups.resolve(BACKUP_TIME.format(time) + ".json");
+                writeDurably(target, replaced, false);
+                backup[0] = target;
+            });
+            pruneBackups(backups);
+            String kept = directory.relativize(backup[0]).toString().replace('\\', '/');
+            LOG.info("Saved catalog entry " + relative + "; its previous text is kept as " + kept + ".");
+            return new Saved(id, relative, CampaignStore.sha256(bytes), kept, read(directory, category));
+        }
+    }
+
+    /** The time of the newest backup in {@code backups} (by its name), or null. */
+    private static java.time.Instant newestBackup(Path backups) throws IOException {
+        java.time.Instant newest = null;
+        try (var files = Files.list(backups)) {
+            for (Path file : files.toList()) {
+                String name = file.getFileName().toString();
+                if (!name.endsWith(".json")) continue;
+                try {
+                    java.time.Instant time = java.time.Instant.from(BACKUP_TIME.parse(name.substring(0, name.length() - 5)));
+                    if (newest == null || time.isAfter(newest)) newest = time;
+                } catch (java.time.format.DateTimeParseException ignored) {
+                    // Not a backup this code wrote.
+                }
+            }
+        }
+        return newest;
+    }
+
+    /** Keeps the newest {@value #MAX_ENTRY_BACKUPS} backups of one entry (names sort by time). A failure only leaves extra files. */
+    private static void pruneBackups(Path backups) {
+        try (var files = Files.list(backups)) {
+            List<Path> list = new ArrayList<>(files.filter(path -> path.getFileName().toString().endsWith(".json")).toList());
+            list.sort(java.util.Comparator.comparing((Path path) -> path.getFileName().toString()).reversed());
+            for (Path old : list.subList(Math.min(MAX_ENTRY_BACKUPS, list.size()), list.size())) Files.deleteIfExists(old);
+        } catch (IOException e) {
+            LOG.warning("Could not remove old catalog entry backups in " + backups + ": " + e.getMessage());
+        }
+    }
+
+    /** The id Save as new derives from a name: lower case, accents dropped, every run of other characters one {@code -}. */
+    static String idFromName(String name) {
+        String plain = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        String slug = plain.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        return slug.length() > 100 ? slug.substring(0, 100).replaceAll("-+$", "") : slug;
+    }
+
+    /**
+     * Task CE3 "Save as new": creates a separate entry from {@code entry} under {@code name}, which is required (trimmed, at most
+     * {@value #MAX_NAME} characters) and must be unique in the category ignoring case (409 otherwise). The new id (and file
+     * name) is derived from the name ({@link #idFromName}) with the C1 file-name rules ({@link CatalogFolders#stem}): an empty
+     * result is {@code entry}, a Windows device name gets {@code _}, and an id or file name already taken (ignoring case) gets
+     * {@code -2}, {@code -3}, ...; an id in the request is replaced. A {@code variantOf} must name an existing entry. The
+     * category is validated with the new entry first. The new stem is appended to {@code _category.json}'s order (an atomic
+     * replace that rechecks that file's bytes), then the entry file is created atomically; an existing file is never replaced.
+     * A stem left in the order by a failed create names no file and is ignored.
+     */
+    static Saved createEntry(Path directory, String category, String name, ObjectNode entry) throws IOException {
+        synchronized (CatalogFolders.LOCK) {
+            String trimmed = name == null ? "" : name.strip();
+            if (trimmed.isEmpty()) throw new Rejected(400, "Enter a name for the new entry.");
+            if (trimmed.length() > MAX_NAME) throw new Rejected(400, "Use at most " + MAX_NAME + " characters for the name.");
+            CatalogFolders.Read read = folder(directory, category);
+            CatalogFolders.Assembled before = writable(category, read);
             Set<String> taken = new HashSet<>(Set.of("_category"));
+            for (JsonNode existing : before.file().path("entries")) {
+                if (existing.path("name").asText("").strip().equalsIgnoreCase(trimmed))
+                    throw new Rejected(409, "\"" + trimmed + "\" already exists in the " + category + " catalog. Choose another name.");
+                taken.add(existing.path("id").asText("").toLowerCase(java.util.Locale.ROOT));
+            }
+            String base = entry.path("variantOf").asText("");
+            if (!base.isBlank() && before.stemOf(base) == null)
+                throw new Rejected(400, "A customized copy must name an existing " + category + " entry ID in variantOf.");
+            Path folder = read.path();
             try (var files = Files.list(folder)) {
                 for (Path existing : files.toList()) {
                     String fileName = existing.getFileName().toString();
                     if (fileName.endsWith(".json")) taken.add(fileName.substring(0, fileName.length() - 5).toLowerCase(java.util.Locale.ROOT));
                 }
             }
-            String stem = CatalogFolders.stem(saved.path("id").asText(), taken);
+            String stem = CatalogFolders.stem(idFromName(trimmed), taken);
+            ObjectNode saved = entry.deepCopy();
+            saved.remove("_editorOriginal");
+            saved.put("id", stem);
+            saved.put("name", trimmed);
+            ObjectNode file = before.file().deepCopy();
+            file.withArray("entries").add(saved);
+            validate(file, category);
+            String relative = category + "/" + stem + ".json";
+            for (String problem : TextTemplates.diagnostics(relative, saved)) LOG.warning("Catalog text warning: " + problem);
             String linefeed = linefeed(before);
             byte[] bytes = CatalogFolders.entryBytes(saved, " ", linefeed);
             if (before.bytes().length + bytes.length > MAX_BYTES) throw new Rejected(413, tooLarge(category));
@@ -213,11 +350,11 @@ final class CatalogFiles {
             order.add(stem);
             Path headerPath = folder.resolve(CatalogFolders.CATEGORY_FILE);
             byte[] headerBytes = CatalogFolders.entryBytes(header, " ", linefeed);
-            String conflict = "The " + category + " catalog changed while the copy was being saved. Reload the compendium before retrying.";
+            String conflict = "The " + category + " catalog changed while the new entry was being saved. Reload the compendium before retrying.";
             if (before.header() != null) replaceFile(headerPath, CampaignStore.sha256(before.header()), headerBytes, conflict, null);
             else createFile(headerPath, headerBytes, conflict);
             createFile(folder.resolve(stem + ".json"), bytes, conflict);
-            return read(directory, category);
+            return new Saved(stem, relative, CampaignStore.sha256(bytes), null, read(directory, category));
         }
     }
 
@@ -287,7 +424,7 @@ final class CatalogFiles {
     }
 
     /** Writes a file durably (flushed temporary file, then an atomic move), replacing it when {@code replace}. */
-    private static void writeDurably(Path target, byte[] bytes, boolean replace) throws IOException {
+    static void writeDurably(Path target, byte[] bytes, boolean replace) throws IOException {
         Path temporary = Files.createTempFile(target.getParent(), "." + target.getFileName() + "-", ".tmp");
         try {
             writeSynced(temporary, bytes);
@@ -540,7 +677,9 @@ final class CatalogFiles {
             try {
                 validateEntry(entry, category, ids, names);
             } catch (Rejected e) {
-                throw new Rejected(e.status(), describe(name, index, entry) + ": " + e.getMessage());
+                com.fasterxml.jackson.databind.node.ArrayNode details = MAPPER.createArrayNode();
+                details.add(finding(entry, "", e.getMessage()));
+                throw new Rejected(e.status(), describe(name, index, entry) + ": " + e.getMessage(), details);
             }
             index++;
         }
@@ -560,8 +699,25 @@ final class CatalogFiles {
                 CatalogSources.validateV2Sources(file, category, CatalogSources.Options.NONE);
             }
         } catch (CatalogValidationException e) {
-            throw new Rejected(400, describe(name, file, e.diagnostics()));
+            com.fasterxml.jackson.databind.node.ArrayNode details = MAPPER.createArrayNode();
+            for (Diagnostic diagnostic : e.diagnostics()) {
+                Matcher entry = ENTRY_PATH.matcher(diagnostic.path());
+                if (entry.find()) {
+                    int at = Integer.parseInt(entry.group(1));
+                    details.add(finding(file.path("entries").path(at),
+                            diagnostic.path().substring(("/entries/" + at).length()), diagnostic.message()));
+                } else details.add(finding(null, diagnostic.path(), diagnostic.message()));
+            }
+            throw new Rejected(400, describe(name, file, e.diagnostics()), details);
         }
+    }
+
+    /** One structured validation finding: the entry's id and name (when inside an entry), a JSON Pointer inside it, the reason. */
+    private static ObjectNode finding(JsonNode entry, String path, String message) {
+        ObjectNode finding = MAPPER.createObjectNode();
+        if (entry != null && entry.path("id").isTextual()) finding.put("entryId", entry.path("id").asText());
+        if (entry != null && entry.path("name").isTextual()) finding.put("entryName", entry.path("name").asText());
+        return finding.put("path", path).put("message", message);
     }
 
     /** One line per diagnostic: file, entry index/ID/name when the path is inside an entry, JSON Pointer and reason. */

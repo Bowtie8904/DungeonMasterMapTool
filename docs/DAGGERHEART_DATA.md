@@ -1,14 +1,18 @@
 # Daggerheart data format
 
 `dmmap-daggerheart/` is the maintained Daggerheart catalog and source of truth: one folder per category with one JSON
-file per entry (see [Catalog layout](#catalog-layout)). Edit these files directly when correcting data or adding entries; there is no in-app catalog editor, converter or source-export dependency. The folder is configured
+file per entry (see [Catalog layout](#catalog-layout)). Edit these files directly when correcting data or adding entries, or
+let the hosting DM save entries from the compendium ([Saving entries in the app](#saving-entries-in-the-app)); there is no
+converter or source-export dependency. The folder is configured
 with `online.daggerheartDirectory`. The host serves it at `GET /api/compendium` and
 `GET /api/compendium/{category}`.
 
-Windows batch and CI app images include all nine catalog folders in `app\dmmap-daggerheart`,
-beside the packaged JAR and default settings file. These are editable files, not JAR resources;
-keep this folder when copying the application. Standalone JAR distributions still need the catalog
-folder beside their settings file, or an explicit `online.daggerheartDirectory` path.
+Windows batch and CI app images ship all nine catalog folders as `app\dmmap-daggerheart-shipped`, beside the packaged JAR
+and default settings file. The app reads and writes its own copy, `app\dmmap-daggerheart`, which it creates from the shipped
+folder on first start and updates from it after an app update without replacing entries the DM changed (see
+[Shipped catalogs and app updates](#shipped-catalogs-and-app-updates)). These are editable files, not JAR resources; keep
+`app\dmmap-daggerheart` (with your campaigns and settings) when moving the application. Standalone JAR distributions still
+need the catalog folder beside their settings file, or an explicit `online.daggerheartDirectory` path.
 
 The host serves each category as one envelope, `{ "format": "dmmap-daggerheart", "version": 2, "category", "label", "entries": [] }`,
 assembled from its folder.
@@ -34,7 +38,8 @@ dmmap-daggerheart/
   `entries`: the listed files in `order` (a name listed twice counts once, a name with no file is ignored), then every file not
   listed, by name (case-insensitively, then exactly), so a new or copied file appears at the end. Only `*.json` files count;
   `_category.json`, names starting with `.`, backups (`*.bak`) and temporary files (`*.tmp`) are not entries.
-- **File names** come from the entry `id` when the file is created (the split, Customize copy, the tooling): every character
+- **File names** come from the entry `id` when the file is created (the split, the tooling; Save as new and Customize copy
+  derive the id from the name first, see [Saving entries in the app](#saving-entries-in-the-app)): every character
   other than `A-Z a-z 0-9 _ -` becomes `_`, an empty result is `entry`, at most 100 characters; a Windows device name (`CON`,
   `PRN`, `AUX`, `NUL`, `COM0`-`COM9`, `LPT0`-`LPT9`, any case) or `_category` gets a trailing `_`; a name already taken in
   the folder ignoring case gets `-2`, `-3`, ... (`Torch` next to `torch.json` becomes `Torch-2.json`). Valid entry ids
@@ -169,34 +174,98 @@ authoritative base values and existing Armor modifier; no compatibility-version 
 
 ## Editing catalogs, compendium copies and live catalog links
 
-Edit the entry files directly with a text editor (see [Catalog layout](#catalog-layout)); the app has no general catalog editor. While hosting, the DM
-compendium checks the catalog revision every few seconds and reloads after a direct edit. Keep each entry's `id`
-stable: sheets saved since an entry was added link it by ID (older unlinked copies match its exact name), so
-changing an ID detaches existing copies.
+Edit the entry files directly with a text editor (see [Catalog layout](#catalog-layout)), or save entries from the DM
+compendium (below). While hosting, the DM compendium checks the catalog revision every few seconds and reloads after a
+direct edit. Keep each entry's `id` stable: sheets saved since an entry was added link it by ID (older unlinked copies match
+its exact name), so changing an ID detaches existing copies.
 
 In the DM compendium, the copy button on armor, weapons, consumables and items rows opens a flat
-customize-copy dialog (name, descriptions, numbers, dice) and appends the copy with a generated id and `variantOf: <base id>`;
-effect names it creates get a " (New name)" suffix (hidden in the UI) so its buffs stack separately from the base item's.
-It is a snapshot of the base. Customize copy is append-only: `GET/PUT /api/dm/catalog/{category}` serves only those four
-catalogs (the combined envelope and its revision, as before), rejects requests that name an existing entry, requires
-`variantOf` to name an existing entry and checks the category's content revision. It then adds the new file name to `order`
-in `_category.json` (an atomic replace that rechecks that file first) and creates `<category>/<new id>.json` atomically; it never
-replaces an existing file. Other entry files are never written.
-The one exception is the automation v2 conversion of existing copies, `POST /api/dm/catalog/{category}/convert` (task Q2,
-described under "Old (version-1) catalogs and saved data" below), which rewrites only the `automation` of `variantOf` copies and keeps a backup.
-Player cookies and character-sheet DM grants cannot authorize it; it requires the loopback DM-compendium capability.
+customize-copy dialog (name, descriptions, numbers, dice) and saves the copy as a new entry (Save as new, below) with
+`variantOf: <base id>`; the name is required and must be unique in the category, and the id is derived from it.
+Effect names it creates get a " (New name)" suffix (hidden in the UI) so its buffs stack separately from the base item's.
+It is a snapshot of the base. `GET /api/dm/catalog/{category}` serves those four catalogs to the dialog (the combined
+envelope and its revision, as before).
+The automation v2 conversion of existing copies, `POST /api/dm/catalog/{category}/convert` (task Q2,
+described under "Old (version-1) catalogs and saved data" below), rewrites only the `automation` of `variantOf` copies and keeps a backup.
+Player cookies and character-sheet DM grants cannot authorize any of these; they require the loopback DM-compendium capability.
 
 The compendium and customize-copy dialog explicitly theme all input types, text areas, dropdowns and placeholders,
 including disabled fields, with contrasting light text on dark backgrounds in both browsers and the embedded DM view.
 
+### Saving entries in the app
+
+Task CE3 (the host side of the entry editor, `docs/CATALOG_EDITOR.md`). Only the hosting DM can save (the loopback
+DM-compendium capability); any category can be saved.
+
+| Request | Body | Answer |
+|---|---|---|
+| `GET /api/dm/catalog/{category}/entries/{id}` | none | `{id, file, revision, entry}`: the entry as its file holds it; `file` is `<category>/<stem>.json`, `revision` the sha256 of that file's bytes |
+| `PUT /api/dm/catalog/{category}/entries/{id}` (Save) | `{revision, entry}` | `{id, file, revision, backup}` |
+| `POST /api/dm/catalog/{category}/entries` (Save as new) | `{name, entry}` | `{id, file, revision}` |
+
+- **Save** replaces the entry in place, in its own file: same id (an `entry.id` other than `{id}` is refused, 400) and same
+  file name. `revision` must be the file's revision the edit started from; if the file changed since (another save, a direct
+  edit) the save is refused with 409 and nothing is written. Saving a text identical to the file writes nothing.
+- **Save as new** creates a separate entry. `name` is required (trimmed, at most 100 characters; 400 otherwise) and must be
+  unique in the category ignoring case (409 otherwise). The id and file name are derived from the name: lower case, accents
+  dropped, every run of other characters one `-` (`Torch: Deluxe` becomes `torch-deluxe`), then the file-name rules of
+  [Catalog layout](#catalog-layout) (`entry` when empty, a Windows device name gets `_`, an id or file name already taken
+  ignoring case gets `-2`, `-3`, ...). An `id` in the request is replaced. A `variantOf` must name an existing entry. The new
+  file name is appended to `order` in `_category.json` (an atomic replace that rechecks that file first), then the entry file
+  is created atomically; an existing file is never replaced.
+- **Validation.** Both run the host's catalog validator on the category with the new entry before writing (the checks of
+  [Catalog validation](#catalog-validation), including the automation v2 validator). An entry with errors is not saved: 400
+  with `error` (one line per problem) and `diagnostics`, a list of `{entryId, entryName, path, message}` where `path` is a
+  JSON Pointer inside the entry (for example `/automation/rules/0/steps/0/type`).
+- **Writes** are atomic and durable: the new text is staged beside the file and flushed, the file is re-read and its revision
+  rechecked right before the atomic move. Each save drops the category from the host's cache and broadcasts
+  `catalogChanged`, so compendiums reload and open sheets request current rules; characters holding a linked copy of a
+  saved entry follow it exactly as they follow a catalog update ([Live catalog links](#live-catalog-links)).
+- **Backups.** Before every Save that changes the file, the file's previous bytes are written (and flushed) to
+  `<catalog folder>/.entry-backups/<category>/<file name without .json>/<UTC time>.json`, for example
+  `.entry-backups/weapons/broadsword/20261203T183405.636Z.json`; the answer names it in `backup`. The newest 20 backups of
+  each entry are kept; older ones are deleted after a successful save. The folder starts with `.`, so it is never read as a
+  category, and the packaging never ships it. **To restore** an entry, copy one of its backups over
+  `<category>/<file>.json` (the app may keep running: the host picks up the direct edit like any other; reload open sheets).
+  Save as new writes no backup (it never replaces a file).
+
+### Shipped catalogs and app updates
+
+The Windows package does not contain the folder the app writes to. It ships the maintained catalogs as
+`app\dmmap-daggerheart-shipped` (replaced by every update, never written by the app). When `online.daggerheartDirectory` is
+empty and that folder exists beside the settings file, the first catalog use in each run brings the working folder
+`app\dmmap-daggerheart` up to the shipped version, file by file, against the shipped version last applied there (recorded in
+`app\dmmap-daggerheart\.shipped-manifest`):
+
+- On first start the working folder is created as a copy of the shipped catalogs.
+- A file still identical to the shipped version last applied takes the new shipped version.
+- A file that differs from it (an entry the DM saved, a direct edit) is **kept**; so is any differing file when no manifest
+  exists yet (a folder from a package before this layout, whose differences may be your edits). Kept files are logged and
+  listed in `app\dmmap-daggerheart\.shipped-update-report.txt`. To take the shipped version of a listed file instead, copy
+  it from `app\dmmap-daggerheart-shipped` over yours.
+- A new shipped entry is added, unless another entry file in that category already uses its id (then it is listed as kept).
+  A shipped entry the DM deleted is not brought back. Entries the DM created (Save as new, Customize copy) stay, and stay
+  in the order: `_category.json` takes the new shipped `order` followed by the folder's own extra entries, and keeps the
+  DM's envelope fields (such as the label) when they were changed.
+- When the setting names a folder, the app uses that folder as it is and never changes it from the shipped catalogs (copy
+  or merge shipped changes into it yourself, as before).
+- If the working folder cannot be created (a read-only installation folder), the app reads the shipped folder instead;
+  saving entries then fails with "Check that the Daggerheart data folder is writable". Install the app in a writable folder
+  (as for settings and campaigns) or point `online.daggerheartDirectory` at a writable copy.
+
+Why this design: before task CE3 the package contained `app\dmmap-daggerheart` itself, so extracting an update over an
+installation silently replaced every shipped entry the DM had changed, and a fresh extraction lost them. Keeping one working
+folder (instead of a second folder of DM overrides that wins by id) keeps a single place where every entry lives, so direct
+file edits, the host's reader and cache, the Node tooling and the editor's Save all work on the same files.
+
 ### Catalog validation
 
-The host loads catalog files directly and never rewrites them (Customize copies, the conversion of an old single file to
-its folder, and the one-time migration are the only exceptions, described here). A file that is not valid JSON, a category
+The host loads catalog files directly and never rewrites them (the DM's saves and Customize copies, the conversion of an old
+single file to its folder, the shipped-catalog update and the one-time migration are the only exceptions, described here). A file that is not valid JSON, a category
 larger than 8 MB, or an old single file that lacks an `entries` list cannot be used: sheet loads, saves and catalog-backed feature actions fail with an error naming the file and, for
 JSON syntax, its line and column. Fix the file and reload. Other validation problems do not block loading; the host logs
 `Catalog validation warning:` with the category (`items.json`), entry index, ID, name and field path; the entry's file is
-`<category>/<id>.json`. Customize copy rejects the same problems
+`<category>/<id>.json`. Saving an entry in the app (and Customize copy) rejects the same problems
 before writing. To check every maintained catalog, run `mvn "-Dtest=CatalogFilesTest" test` from the project root.
 
 Validation requires the envelope fields above, entry IDs of 1-128 letters, digits, underscores or hyphens, unique IDs,
@@ -206,7 +275,7 @@ see [Validation and errors](#validation-and-errors)).
 
 ### Live catalog links
 
-Customize-copy writes emit an additive `catalogChanged` notification. Browser/DM compendiums reload their caches;
+Entry saves in the app (Save, Save as new, Customize copy) emit an additive `catalogChanged` notification. Browser/DM compendiums reload their caches;
 open sheets flush pending player edits and request current rules. Direct file edits do not send this notification;
 reload open sheets to apply them. The host also resolves rules on sheet reads,
 saves and authoritative feature actions, so closed/offline sheets use current JSON after reopening/restarting.

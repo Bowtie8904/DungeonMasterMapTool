@@ -23,9 +23,10 @@ describe('legacy catalog editor removal', () => {
     }
   });
 
-  it('keeps Customize copy on the append-only catalog endpoint', () => {
+  it('saves Customize copy through the Save as new endpoint', () => {
     const dialog = readFileSync(new URL('variant-dialog.ts', source), 'utf8');
-    expect(dialog).toContain("existingId: ''");
+    expect(dialog).toContain('/entries`');
+    expect(dialog).not.toContain('existingId');
     expect(readFileSync(new URL('dm-compendium.ts', source), 'utf8')).toContain('openVariantDialog');
   });
 });
