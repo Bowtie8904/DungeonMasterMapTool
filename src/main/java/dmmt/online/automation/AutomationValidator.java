@@ -202,9 +202,8 @@ final class AutomationValidator {
         String triggerType = trigger == null ? null : type(trigger);
         if (!topLevel || trigger == null || !"passive".equals(triggerType) && !restRule(trigger)) throw reject(path, "context", REST_CONFIG_CONTEXT);
         List<String> allowed = "passive".equals(triggerType) ? List.of("extraMoves", "longMovesInShort")
-                : "event".equals(triggerType) ? ("rest.move".equals(text(trigger, "event"))
-                        ? List.of("extraMoves", "longMovesInShort", "rest", "reroll", "move", "bonus")
-                        : List.of("extraMoves", "longMovesInShort", "rest", "reroll"))
+                : "event".equals(triggerType) ? ("rest.started".equals(text(trigger, "event")) ? List.of("rest", "extraMoves", "reroll")
+                        : "rest.move".equals(text(trigger, "event")) ? List.of("rest", "move", "bonus") : List.of("rest"))
                 : List.of("rest", "additional", "table", "craft", "forage");
         java.util.Iterator<String> fields = step.fieldNames();
         while (fields.hasNext()) {

@@ -5,6 +5,7 @@
 // docs/AUTOMATION_V2_SCHEMA.md.
 
 import type { CharacterSheet } from './data';
+import { randomId } from '../random-id';
 import { armorOverflowHope, syncEffectDependencies, type DiceRoll, type RestKind } from './engine';
 import { hpHealingFloor } from './death';
 import { formatText, applyReportLines } from './texts';
@@ -357,7 +358,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         };
         c.effects = c.effects.filter(effect => !replaced(effect));
         // The instance the host's batch stores for an applied effect (AutomationBatch.apply), as the damage resolution stores one.
-        c.effects.push({ ...definition, id: globalThis.crypto.randomUUID(), until: duration, source: source.name, sourceKey: source.key,
+        c.effects.push({ ...definition, id: randomId(), until: duration, source: source.name, sourceKey: source.key,
           params } as unknown as CharacterSheet['effects'][number]);
         syncEffectDependencies(c);
         lines.push(`${step.effect.kind === 'debuff' ? 'afflicted by' : 'gained'} ${step.effect.name}`);

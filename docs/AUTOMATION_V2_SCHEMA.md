@@ -2726,9 +2726,9 @@ order (its HP cost is marked after the resets either way).
 `defaultOn`; an `automatic` one always applies and is not offered; `required` is rejected (code `trigger`). The dialog offers a choice
 whose `restConfig.rest` (if any) is the rest's kind and whose requirements, costs and uses can be met (v1 hides a blocked benefit); its
 `condition` is read only as its event fires, and a false condition skips it silently (v1 `condition`: `armorMarked`, `noArmorMarked`,
-`noRecovery`). A choice's `restConfig` may declare `extraMoves` (a slot per move while it is on), `longMovesInShort`, `rest`, `reroll`
-(every rest die rolled twice, the higher kept) and, on `rest.move` only, `move` and `bonus` (the named move recovers that much more,
-named in its line as v1 does). A passive rule's `restConfig` (`extraMoves`, `longMovesInShort`) holds for every rest.
+`noRecovery`). A choice's `restConfig` may declare `rest`; on `rest.started` also `extraMoves` (a slot per move while it is on) and
+`reroll` (every rest die rolled twice, the higher kept), which the rest reads before the moves; on `rest.move` also `move` and `bonus`
+(the named move recovers that much more, named in its line as v1 does). `longMovesInShort` belongs to a passive rule only. A passive rule's `restConfig` (`extraMoves`, `longMovesInShort`) holds for every rest.
 
 **Downtime actions.** An action rule with `timing: "downtime"` is a move of the rest dialog (the sheet hides it; `timing: "rest"` is
 listed nowhere, as in v1). It is offered while its condition holds and its requirements, costs and uses can be met, as `<source>:
@@ -2752,6 +2752,9 @@ amount); no maintained entry has one.
 **Validation** (TypeScript and Java, conformance fixtures `RD1: ...`): `restConfig` directly in a passive rule, a rule on a rest event or
 a downtime (or rest) action rule, at most one in a non-passive rule, with only the fields its rule kind reads (code `context`); `bonus`
 requires `move`, and a downtime move has at most one of `table`, `craft` and `forage` (code `value`).
+
+**Effects a rest creates** (an applied effect of a rest move or choice) last until the next rest: this rest neither ends them nor
+runs their `effect.expired` consequences (`applyRest`'s `keep`, as v1 keeps them by adding them back).
 
 **Accepted differences.** A table's repeat line shows the evaluated dice (`1d4+2`) where v1 shows them as written (`1d4+@instinct`); an
 effect a v2 rest rule applies names its source (as every v2 run does) where v1 named the source and action; on a sheet that mixes v1 and

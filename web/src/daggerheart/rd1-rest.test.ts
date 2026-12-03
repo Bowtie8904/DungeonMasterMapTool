@@ -7,6 +7,7 @@ import { addEffect, syncDerived, type RestKind } from './engine';
 import { availableMoves, resolveRest, restPassives, restSlots, type RestOptions } from './rest';
 import { restStart } from './rest-v2';
 import { syncAutomationState } from './automation-state';
+import { sheetSources } from '../automation-v2/dispatch';
 
 // Task RD1: v2 rest choices and downtime actions in the rest dialog. Every maintained entry RD1 makes live is compared with its v1
 // original: the rest dialog offers the same moves, switches and slots (by label), and resolving the same picks with the same dice
@@ -65,9 +66,36 @@ function sheets(picks: Pick[], setup: (c: CharacterSheet) => void = () => undefi
 /** Rolls a fixed cycle of faces, whatever the dice expression. */
 const dice = (...faces: number[]) => { let i = 0; return () => faces[i++ % faces.length]; };
 
+/**
+ * The limited uses a sheet holds, by v1 usage key: v1's `usage` and the v2 counters of its automation state (each mapped onto the
+ * source's legacy key, as the state migration maps them), so a v1 use and the v2 counter it became compare as one.
+ */
+function uses(c: CharacterSheet): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [key, entry] of Object.entries(c.usage ?? {})) if (entry.used) out[key] = entry.used;
+  for (const source of sheetSources(c).sources) {
+    const counters = c.automationState?.sources[source.key]?.counters ?? {};
+    for (const [counter, entry] of Object.entries(counters)) if (entry.used) {
+      const key = counter === 'source' ? source.legacyKey ?? source.key : `${source.legacyKey ?? source.key}:${counter.replace(/^action-/, 'action:')}`;
+      out[key] = entry.used;
+    }
+  }
+  return out;
+}
+
+/** The v2 local resources (not shared pools) of the sheet's sources, by source name. */
+function localResources(c: CharacterSheet): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  for (const source of sheetSources(c).sources) {
+    const values = c.automationState?.sources[source.key]?.resources;
+    if (values && Object.keys(values).length) out[source.name] = values;
+  }
+  return out;
+}
+
 /** The comparable state a rest leaves. */
 function state(c: CharacterSheet) {
-  return { hp: c.hp.on, stress: c.stress.on, armor: c.armorTrack.on, hope: c.hope.on, gold: c.gold,
+  return { uses: uses(c), localResources: localResources(c), hp: c.hp.on, stress: c.stress.on, armor: c.armorTrack.on, hope: c.hope.on, gold: c.gold,
     resources: Object.fromEntries(Object.entries(c.resources ?? {}).sort()),
     inventory: c.inventory.map(item => [item.name, item.qty]),
     effects: c.effects.map(effect => [effect.name, effect.kind, effect.until]).sort(),
@@ -200,6 +228,45 @@ describe('v2 downtime actions in the rest dialog (RD1)', () => {
   });
 });
 
+describe('rest-created effects and limited uses (RD1)', () => {
+  it('keeps a rest-duration v2 effect a downtime move applies until the next rest, expiring it then', () => {
+    const c = emptyCharacter('Brewer');
+    c.mancer = { done: true };
+    c.level = 3;
+    c.features.push({ source: 'Test', name: 'Brewing', text: '', automation: { rules: [{ id: 'action-brew', label: 'Brew',
+      trigger: { type: 'action', timing: 'downtime' }, steps: [{ type: 'applyEffect', effect: { key: 'Brew', name: 'Brew', kind: 'buff',
+        duration: 'rest', stacking: 'replaceKey', text: 'Brewed.', automation: { rules: [{ id: 'expired', trigger: { type: 'event', event: 'effect.expired' },
+          steps: [{ type: 'report', text: 'The brew wears off.' }] }] } } }] }] } } as never);
+    syncAutomationState(c);
+    const move = availableMoves(c, 'short').find(item => item.label === 'Brewing: Brew')!;
+    const first = resolveRest(c, 'short', [{ move: move.id }]);
+    expect(c.effects.map(effect => effect.name)).toEqual(['Brew']);
+    expect(first.lines.some(line => line.includes('wears off'))).toBe(false);
+    const second = resolveRest(c, 'short', []);
+    expect(c.effects).toEqual([]);
+    expect(second.lines).toContain('The brew wears off.');
+  });
+
+  it("spends Witherroot Charm's long-rest use with its purge like v1 and refreshes it on a long rest", () => {
+    const charm = { slot: 'item', category: 'items', id: 'witherroot-charm' } as const;
+    const residue = (c: CharacterSheet) => {
+      addEffect(c, { name: 'Psychic Residue', kind: 'debuff', until: 'manual', text: 'Disadvantage.' }, 'Witherroot Charm');
+    };
+    const { v1 } = compare([charm], 'short', ['Witherroot Charm: Purge the charm'], { setup: residue });
+    expect(uses(v1)).toEqual({ 'item:Witherroot Charm': 1 });
+    const both = sheets([charm], residue);
+    for (const c of [both.v1, both.v2]) {
+      const move = availableMoves(c, 'short').find(item => item.label === 'Witherroot Charm: Purge the charm')!;
+      resolveRest(c, 'short', [{ move: move.id }]);
+    }
+    expect(uses(both.v2)).toEqual(uses(both.v1));
+    expect(uses(both.v2)).toEqual({ 'item:Witherroot Charm': 1 });
+    for (const c of [both.v1, both.v2]) resolveRest(c, 'long', []);
+    expect(uses(both.v2)).toEqual({});
+    expect(uses(both.v1)).toEqual({});
+  });
+});
+
 describe('v2 rest choices in the rest dialog (RD1)', () => {
   const sigil = { slot: 'armor', category: 'armor', id: 'dormant-sigil-armor' } as const;
   const bastion = { slot: 'armor', category: 'armor', id: 'patchwork-bastion' } as const;
@@ -249,6 +316,14 @@ describe('v2 rest choices in the rest dialog (RD1)', () => {
   it('reads the rest start every rest event receives', () => {
     const { v2 } = sheets([sigil], c => { c.hp.on = 2; c.stress.on = 1; c.armorTrack.on = 3; c.hope.on = 4; });
     expect(restStart(v2)).toEqual({ hp: 2, stress: 1, armor: 3, hope: 4 });
+  });
+});
+
+describe('the live Warlock Favor reward (RD1 released the class entry)', () => {
+  it('is the conversion of its v1 original, whose roll card offers and refusals i8-parity.test.ts compares with v1', () => {
+    const v1 = lookup(v1Files, warlock);
+    const live = lookup(liveFiles, warlock);
+    expect(live.automation).toEqual(convertV1Automation(v1.automation, 'classes', '/automation', new Map(), 'Favor'));
   });
 });
 

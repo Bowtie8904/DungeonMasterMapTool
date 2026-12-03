@@ -5732,6 +5732,17 @@ class OnlineSessionServerTest {
             assertEquals(400, rewardHttp(cookie, "reward-actor", roll).statusCode());
             assertTrue(List.of(400, 409).contains(automationBatchHttp(cookie, favorBatch("reward-actor", roll, 13)).statusCode()));
             assertEquals(13, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("favor").asInt());
+            // The v1 test's other outcomes: the host refuses the alternative on a roll with Fear, a critical and a reaction (the claim's
+            // own checks). A missed difficulty is the rule's condition, which the roll card checks (the host does not re-check rule
+            // conditions, user decision): i8-parity.test.ts offers no Favor button there, as v1.
+            for (int i = 0; i < 3; i++) {
+                ObjectNode other = rewardRoll(5601 + i, i == 0 ? 2 : 10, i == 1 ? 10 : 3);
+                other.put("source", i == 2 ? "reaction" : "action");
+                store.replaceHistoryEntry(campaign.getId(), 5601 + i, 1234, other);
+                var refused = automationBatchHttp(cookie, favorBatch("reward-actor", other, 13));
+                assertEquals(400, refused.statusCode(), refused.body());
+                assertEquals(13, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("favor").asInt());
+            }
         } finally { ws.abort(); }
     }
 
@@ -5747,7 +5758,7 @@ class OnlineSessionServerTest {
         change.put("operation", "gain").put("requested", 1).put("amount", 1).put("before", favorBefore).put("after", favorBefore + 1);
         ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
         reference.set("rolls", roll.path("rolls").deepCopy());
-        reference.set("total", roll.path("total").deepCopy());
+        if (roll.has("total")) reference.set("total", roll.path("total").deepCopy());
         return request;
     }
 
