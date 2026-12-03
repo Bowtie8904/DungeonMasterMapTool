@@ -1,5 +1,5 @@
 import { CatalogValidationError, isObject, pointer, reject } from './diagnostics';
-import { CATEGORIES, DEATH_MOVE_KINDS, DEATH_MOVES, HELP_DICE, TOKEN_CONDITION_ICONS, TRAITS, type Automation, type HelpDie, type Catalog, type Category, type Dice, type Effect,
+import { CATEGORIES, DEATH_MOVE_KINDS, DEATH_MOVES, HELP_DICE, TOKEN_CONDITION_ICONS, TRAITS, type Automation, type HelpDie, type Catalog, type Category, type Dice, type RollModifierDice, type Effect,
   type EffectFeature, type EffectWeapon, type FormFeature, type FormStep, type Invite, type LinkedItem,
   ROLL_TRAITS, type Expression, type NumberValue, type ResourceRef, type RollTarget, type Rule, type Stat, type Step,
   type Texts, type Trigger, type ValidationOptions } from './schema';
@@ -965,6 +965,20 @@ class SourceConverter {
     return result;
   }
 
+  /**
+   * Task M3b: the dice of a v1 roll modifier or roll option. A leading minus (`-1d6`, `-d6`) subtracts the dice from the roll, as
+   * v1's `signedDice` writes them (a bonus keeps its own sign: `-1d6+2`). v1 reads the sign of each replacement pool on its own,
+   * so subtracted dice beside level-, feature- or condition-scaled dice or die sizes are refused.
+   */
+  private rollDice(input: LegacyObject, path: string, option: boolean): RollModifierDice | undefined {
+    const text = typeof input.dice === 'string' ? input.dice.trim() : undefined;
+    if (!text?.startsWith('-')) return this.scaledDice(input, path, option);
+    for (const field of ['diceByLevel', 'diceByFeature', 'diceConditions', 'dieSizes'])
+      if (input[field] !== undefined)
+        reject(pointer(path, field), 'v1-unsupported', `Subtracted dice (${text}) cannot be combined with ${field}; v1 signs each replacement pool on its own`);
+    return { ...this.scaledDice({ ...input, dice: text.slice(1) }, path, option)!, subtract: true };
+  }
+
   private available(resource: string, path: string): NumberValue {
     if (resource === 'hope') return formula('actor.tracks.hope.current');
     if (resource === 'stress') return formula('actor.tracks.stress.max - actor.tracks.stress.marked');
@@ -999,8 +1013,8 @@ class SourceConverter {
     return result;
   }
 
-  private optionDice(input: LegacyObject, path: string): Dice | undefined {
-    let dice = this.scaledDice(input, path);
+  private optionDice(input: LegacyObject, path: string): RollModifierDice | undefined {
+    let dice = this.rollDice(input, path, true);
     if (!dice && input.diceByFeature === undefined && input.diceConditions === undefined) return undefined;
     dice ??= { count: 0, sides: 6 };
     if (input.diceByFeature !== undefined) {
@@ -2005,7 +2019,7 @@ class SourceConverter {
         scope: input.weapon === undefined ? this.category === 'weapons' ? 'sourceWeapon' : 'any'
           : oneOf(input.weapon, ['primary', 'secondary'], `${path}/weapon`) === 'primary' ? 'primaryWeapon' : 'secondaryWeapon' };
       step = { type: 'rollModifier', value: amount };
-      const dice = this.scaledDice(input, path, false);
+      const dice = this.rollDice(input, path, false);
       if (dice) step.dice = dice;
     }
     return { id, trigger, ...(gates.length ? { condition: formula(gates.map(gate => `(${gate})`).join(' && ')) } : {}), steps: [step] };

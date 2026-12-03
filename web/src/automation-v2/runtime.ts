@@ -1175,7 +1175,8 @@ class Execution {
         this.evaluationState = frame.trigger?.type === 'roll' && frame.trigger.phase === 'before' ? this.ctx.rollSnapshot : undefined;
         try {
           this.emit({ type: 'rollModifier', source, ...number('value', step.value),
-            ...step.dice && { dice: dice(step.dice, `${path}/dice`) },
+            // Task M3b: subtracted dice (a penalty die) stay marked, so the roll owner writes them as a negative dice term.
+            ...step.dice && { dice: { ...dice(step.dice, `${path}/dice`), ...step.dice.subtract && { subtract: true } } },
             // Task I4b: the roll owner marks the contribution's dice as dice of this pool.
             ...step.diceResource !== undefined && { diceResource: step.diceResource } });
         } finally { this.evaluationState = undefined; }
@@ -3255,7 +3256,8 @@ function passiveRollMatches(trigger: Trigger, roll: RollContextData, meta: RollM
 }
 
 /** One passive roll modifier contribution of a source: its evaluated flat value and dice. */
-export interface PassiveRollModifier { source: string; rule: string; value: number; dice?: { count: number; sides: number; bonus?: number } }
+export interface PassiveRollModifier { source: string; rule: string; value: number;
+  dice?: { count: number; sides: number; bonus?: number; subtract?: true } }
 
 /**
  * Synchronously collects the `rollModifier` contributions of the passive roll modifier rules of `sources` that

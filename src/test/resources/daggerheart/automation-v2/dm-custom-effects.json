@@ -1,5 +1,5 @@
 {
-  "description": "Task K6: DM dialog definitions, the v1 instance DmCustomEffects.createV1 builds (id \"dm-fixture\"), and the v2 instance DmCustomEffects.create and convertV1DmEffect build from it (null with v2Blocker when a preset stays v1; mitigation presets convert since task L3). rollMatching: whether a posted roll (its source tags, Duality or not) spends a use of an effect expiring on consumeOn, as the host's v1 DmCustomEffects.matchingRolls decides and the v2 dm-use-on-roll rule must.",
+  "description": "Task K6: DM dialog definitions, the v1 instance DmCustomEffects.createV1 builds (id \"dm-fixture\"), and the v2 instance DmCustomEffects.create and convertV1DmEffect build from it (null with v2Blocker when a preset stays v1; mitigation presets convert since task L3, penalty dice as subtracted rollModifier dice since task M3b). rollMatching: whether a posted roll (its source tags, Duality or not) spends a use of an effect expiring on consumeOn, as the host's v1 DmCustomEffects.matchingRolls decides and the v2 dm-use-on-roll rule must.",
   "rollMatching": [
     {"consumeOn": "action", "tags": ["action"], "duality": true, "spends": true},
     {"consumeOn": "action", "tags": ["reaction"], "duality": true, "spends": false},
@@ -1227,7 +1227,7 @@
       }
     },
     {
-      "name": "penalty dice stay v1",
+      "name": "penalty dice become subtracted roll option dice",
       "definition": {
         "name": "Bane",
         "kind": "debuff",
@@ -1262,8 +1262,146 @@
           }
         ]
       },
-      "v2Blocker": "penalty dice stay on the v1 path: a v2 roll modifier has no subtracted dice",
-      "v2": null
+      "v2": {
+        "key": "Bane",
+        "name": "Bane",
+        "kind": "debuff",
+        "stacking": "stack",
+        "text": "",
+        "automation": {
+          "rules": [
+            {
+              "id": "dm-uses",
+              "trigger": {
+                "type": "passive"
+              },
+              "steps": [
+                {
+                  "type": "state",
+                  "id": "dmUses",
+                  "valueType": "number",
+                  "initial": 1,
+                  "max": 1
+                }
+              ]
+            },
+            {
+              "id": "option-part-0",
+              "label": "Bane",
+              "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "action",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+              },
+              "steps": [
+                {
+                  "type": "require",
+                  "when": {
+                    "expr": "state.dmUses > 0"
+                  },
+                  "unavailable": "This effect has no uses remaining."
+                },
+                {
+                  "type": "rollModifier",
+                  "value": 0,
+                  "dice": {
+                    "count": 1,
+                    "sides": 6,
+                    "subtract": true
+                  }
+                },
+                {
+                  "type": "setState",
+                  "state": "dmUses",
+                  "value": {
+                    "expr": "state.dmUses - 1"
+                  }
+                }
+              ],
+              "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "part-0",
+                "selectionGroup": "dm-effect:dm-fixture"
+              }
+            }
+          ]
+        },
+        "while": {
+          "expr": "state.dmUses > 0"
+        },
+        "id": "dm-fixture",
+        "until": "manual",
+        "dmManaged": true
+      }
+    },
+    {
+      "name": "a penalty die to attack rolls becomes a subtracted passive roll modifier",
+      "definition": {
+        "name": "Curse",
+        "kind": "debuff",
+        "until": "scene",
+        "parts": [
+          {
+            "type": "roll",
+            "target": "attack",
+            "value": 0,
+            "dice": "-1d6"
+          }
+        ]
+      },
+      "v1": {
+        "id": "dm-fixture",
+        "name": "Curse",
+        "kind": "debuff",
+        "until": "scene",
+        "dmManaged": true,
+        "text": "",
+        "modifiers": [
+          {
+            "roll": "attack",
+            "value": 0,
+            "dice": "-1d6"
+          }
+        ]
+      },
+      "v2": {
+        "key": "Curse",
+        "name": "Curse",
+        "kind": "debuff",
+        "stacking": "stack",
+        "text": "",
+        "automation": {
+          "rules": [
+            {
+              "id": "modifiers-0",
+              "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "attack",
+                "activation": "automatic",
+                "scope": "any"
+              },
+              "steps": [
+                {
+                  "type": "rollModifier",
+                  "value": 0,
+                  "dice": {
+                    "count": 1,
+                    "sides": 6,
+                    "subtract": true
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "id": "dm-fixture",
+        "until": "scene",
+        "dmManaged": true
+      }
     },
     {
       "name": "damage modifiers differing only in their damage tag stay v1",

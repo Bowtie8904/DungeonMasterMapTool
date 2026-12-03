@@ -65,16 +65,19 @@ class DmCustomEffectsTest {
     }
 
     @Test
-    void refusesPenaltyDiceVisiblyAndRejectsMalformedDice() {
+    void createsPenaltyDiceAsSubtractedRollModifierDiceAndRejectsMalformedDice() {
         ObjectNode definition = mapper.createObjectNode().put("name", "Hex").put("kind", "debuff");
         ObjectNode part = definition.putArray("parts").addObject().put("type", "roll")
                 .put("target", "attack").put("value", -1).put("dice", "-d6");
-        // The v1 instance still reads the preset; task M3: the host no longer stores it, and v2 has no subtracted dice.
         var modifier = DmCustomEffects.createV1(definition).path("modifiers").get(0);
         assertEquals(-1, modifier.path("value").asInt());
         assertEquals("-1d6", modifier.path("dice").asText());
-        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.create(definition));
-        org.junit.jupiter.api.Assertions.assertTrue(refused.getMessage().contains("penalty dice"), refused.getMessage());
+        // Task M3b: the penalty die is a subtracted rollModifier die of an automatic before-roll rule.
+        var rule = DmCustomEffects.create(definition).path("automation").path("rules").get(0);
+        assertEquals("before", rule.path("trigger").path("phase").asText());
+        var step = rule.path("steps").get(0);
+        assertEquals(-1, step.path("value").asInt());
+        assertEquals(mapper.createObjectNode().put("count", 1).put("sides", 6).put("subtract", true), step.path("dice"));
         part.put("dice", "1d6+100");
         assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.create(definition));
     }

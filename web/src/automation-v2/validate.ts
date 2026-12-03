@@ -1523,6 +1523,9 @@ class Validator {
           // Task I4b: dice of a pool are marked on the roll the rule's options build, so only before a roll and only with dice.
           if (step.diceResource !== undefined && (context.trigger?.type !== 'roll' || context.trigger.phase !== 'before' || !step.dice))
             reject(`${at}/diceResource`, 'context', 'diceResource marks the dice a before-roll rule adds to the roll');
+          // Task M3b: subtracted dice (a penalty die) are part of the roll a before-roll rule builds, never added to a roll in chat.
+          if (step.dice?.subtract && (context.trigger?.type !== 'roll' || context.trigger.phase !== 'before'))
+            reject(`${at}/dice/subtract`, 'context', 'Only a before-roll rule subtracts dice from the roll');
           break;
         case 'rollOutcome': break;
         case 'selectDice': {

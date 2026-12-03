@@ -543,6 +543,52 @@ class OnlineSessionServerTest {
     }
 
     /**
+     * Task M3b: the DM creates "-1d6 to attack rolls" again, as a v2 effect whose automatic before-roll rule subtracts the die. The
+     * player's attack roll carries it as v1 did (a negative dice term, contribution "0-1d6"), and the host rolls it as a subtracted
+     * die: a negative face that lowers the total, like a disadvantage die.
+     */
+    @Test
+    void dmPenaltyDiceAreCreatedAsSubtractedDiceThatTheHostRollsNegative() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("cursed").name("Cursed").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "cursed", sageArcanaSheet("Flight").toString());
+        ObjectNode definition = MAPPER.createObjectNode().put("name", "Curse").put("kind", "debuff").put("until", "scene");
+        definition.putArray("parts").addObject().put("type", "roll").put("target", "attack").put("value", 0).put("dice", "-1d6");
+        server.applyDmEffect(List.of("cursed"), definition, false);
+        JsonNode effect = server.dmEffects("cursed").get(0);
+        assertTrue(DmCustomEffects.isV2(effect));
+        JsonNode rule = effect.path("automation").path("rules").get(0);
+        assertEquals("before", rule.path("trigger").path("phase").asText());
+        assertEquals("attack", rule.path("trigger").path("on").asText());
+        assertEquals(MAPPER.readTree("{\"count\":1,\"sides\":6,\"subtract\":true}"), rule.path("steps").get(0).path("dice"));
+        assertTrue(dmmt.online.automation.SourceAutomation.of(effect.path("automation")).validate("classes", "Curse").valid());
+
+        Inbox inbox = new Inbox();
+        WebSocket socket = connect(cookie(), inbox);
+        try {
+            inbox.next("hello");
+            socket.sendText("""
+                    {"type":"roll","actorId":"cursed","kind":"duality","expression":"2d12+2-1d6","source":"attack,action","contributions":[
+                      {"label":"Hope die","expression":"1d12"},{"label":"Fear die","expression":"1d12"},
+                      {"label":"Strength","expression":"2"},{"label":"Curse","expression":"0-1d6"}]}
+                    """, true).join();
+            JsonNode roll = inbox.next("roll");
+            JsonNode curse = null;
+            int sum = 0;
+            for (JsonNode part : roll.path("breakdown")) {
+                sum += part.path("total").asInt();
+                if ("Curse".equals(part.path("label").asText())) curse = part;
+            }
+            assertNotNull(curse, roll.toString());
+            assertEquals(1, curse.path("rolls").size(), curse.toString());
+            int face = curse.path("rolls").get(0).asInt();
+            assertTrue(face <= -1 && face >= -6, "the penalty die is rolled as a subtracted die: " + curse);
+            assertEquals(face, curse.path("total").asInt());
+            assertEquals(roll.path("total").asInt(), sum);
+            assertTrue(roll.path("expression").asText().endsWith("-1d6"), roll.toString());
+        } finally { socket.abort(); }
+    }
+
+    /**
      * Task Q2: a saved v1 DM effect that converts is hydrated as its v2 instance (same id, the remaining uses as the use state),
      * the browser loads that copy, and both a full save of it and a compact save of another field (which patches the raw v1 file)
      * pass the DM effect protection; the stored file converges to v2 on the save. An effect v2 cannot represent stays v1.
@@ -554,8 +600,10 @@ class OnlineSessionServerTest {
         ObjectNode definition = MAPPER.createObjectNode().put("name", "Rally Die").put("kind", "buff").put("until", "scene").put("uses", 3);
         definition.putArray("parts").addObject().put("type", "option").put("target", "action").put("value", 0).put("dice", "1d6");
         ObjectNode v1 = DmCustomEffects.createV1(definition).put("dmUsesRemaining", 2);
+        // Task M3b: penalty dice convert now; a damage modifier pair differing only in its damage tag still stays v1.
         ObjectNode hex = MAPPER.createObjectNode().put("name", "Hex").put("kind", "debuff").put("until", "scene");
-        hex.putArray("parts").addObject().put("type", "roll").put("target", "action").put("value", 0).put("dice", "-d6");
+        hex.putArray("parts").addObject().put("type", "roll").put("target", "magicdamage").put("value", 1);
+        hex.withArray("parts").addObject().put("type", "roll").put("target", "spelldamage").put("value", 1);
         ObjectNode blocked = DmCustomEffects.createV1(hex);
         sheet.withArray("effects").add(v1).add(blocked);
         store.saveSheet(campaign.getId(), "blessed", sheet.toString());
@@ -563,7 +611,7 @@ class OnlineSessionServerTest {
 
         JsonNode effects = server.dmEffects("blessed");
         assertEquals(DmCustomEffects.toV2(v1), effects.get(0));
-        assertEquals(blocked, effects.get(1), "penalty dice stay on the v1 path");
+        assertEquals(blocked, effects.get(1), "a damage modifier pair differing only in its tag stays on the v1 path");
         assertEquals(2, server.dmEffectUsesRemaining("blessed", v1.path("id").asText()));
         assertEquals(3, DmCustomEffects.usesMax(effects.get(0)));
         assertEquals(stored, store.loadSheet(campaign.getId(), "blessed"), "hydration never writes the stored file");

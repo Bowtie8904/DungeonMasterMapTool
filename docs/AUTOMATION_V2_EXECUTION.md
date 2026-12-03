@@ -404,6 +404,8 @@ A session that hits a gap in the contract stops and reports it. The orchestrator
 
 Rows are never reassigned to a merged subtask, and the pinned `automationEntries` count never drops.
 
+- **M3b, 2026-12-03 (user decision): subtracted `rollModifier` dice.** `rollModifier.dice.subtract: true` (before-roll rules only) subtracts the dice like v1's penalty die (`-1d6`); `convert-v1.ts` and `DmCustomEffects.toV2` convert DM penalty dice instead of refusing them (schema "Subtracted dice (M3b)"). No protocol version change.
+
 ## Stop conditions
 
 The orchestrator pauses and asks the user before continuing when:

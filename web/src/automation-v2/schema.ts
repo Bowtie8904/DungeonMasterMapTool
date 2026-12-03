@@ -176,6 +176,14 @@ export interface Dice {
 }
 
 /**
+ * Task M3b: the dice of a `rollModifier`. `subtract` subtracts the dice from the roll instead of adding them (a penalty die
+ * such as v1's `-1d6`); a `bonus` keeps its own sign, as v1's `-1d6+2` does. Only a before-roll rule subtracts dice.
+ */
+export interface RollModifierDice extends Dice {
+  subtract?: true;
+}
+
+/**
  * An effect end condition (task G3a, see "Effect lifecycle" in docs/AUTOMATION_V2_SCHEMA.md): the effect ends when `event`
  * happens to its holder (or, with `actor: "source"`, to the actor that applied it) and `when` holds, on the `count`-th such
  * event. `unlessOption` keeps the effect when the roll that produced the event selected the effect's own before-roll rule
@@ -541,7 +549,7 @@ export type Step =
   | { type: 'rollDifficulty'; value: NumberValue }
   /** The roll uses this trait (a trait name) instead of the trait it names: its contribution and trait-keyed modifiers follow. */
   | { type: 'rollTrait'; trait: Value }
-  | { type: 'rollModifier'; value?: NumberValue; dice?: Dice;
+  | { type: 'rollModifier'; value?: NumberValue; dice?: RollModifierDice;
       /**
        * Task I4b: the ID of a pool whose dice these are (v1 `diceResource`). The roll owner marks the contribution with v1's
        * "Dice resource" note, and after-roll rules of any source read its dice as `event.roll.dice[].resource`.
