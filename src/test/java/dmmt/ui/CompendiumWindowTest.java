@@ -46,6 +46,8 @@ class CompendiumWindowTest {
                 """);
         Path data = temp.resolve("data");
         Files.createDirectories(data);
+        // Task TX2a: hosting needs the catalog folder's shared texts file.
+        Files.copy(Path.of("dmmap-daggerheart", dmmt.online.TextCatalog.FILE), data.resolve(dmmt.online.TextCatalog.FILE));
         String image = dmmt.online.LiveCatalogs.read("items").path("entries").get(0).path("image").asText();
         Files.writeString(data.resolve("items.json"), """
                 {"format":"dmmap-daggerheart","version":1,"category":"items","label":"Items","entries":[{

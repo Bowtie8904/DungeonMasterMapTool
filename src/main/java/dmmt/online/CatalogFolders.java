@@ -64,9 +64,12 @@ final class CatalogFolders {
 
     private CatalogFolders() { }
 
-    /** A category name a folder or old single file may have. */
+    /**
+     * A category name a folder or old single file may have. Task TX2a: not {@code texts}, whose {@code texts.json} at the catalog
+     * root is the shared texts file (TextCatalog).
+     */
     static boolean isCategoryName(String name) {
-        return NAME.matcher(name).matches();
+        return NAME.matcher(name).matches() && !TextCatalog.FILE.equals(name + ".json");
     }
 
     /** An entry file of a category folder: {@code *.json}, not {@code _category.json}, not hidden. */
@@ -216,6 +219,7 @@ final class CatalogFolders {
      */
     static Read read(Path root, String category) throws IOException {
         synchronized (LOCK) {
+            if (!isCategoryName(category)) return null;
             Path folder = root.resolve(category);
             Path single = root.resolve(category + ".json");
             if (!isCategoryFolder(root, category) && Files.isRegularFile(single)) {

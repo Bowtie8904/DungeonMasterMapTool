@@ -354,6 +354,11 @@ public final class OnlineSessionServer {
         if (app != null) {
             return;
         }
+        // Task TX2a: the shared texts file of the catalog folder must be present and valid before hosting starts; a missing or
+        // invalid file is reported here (TextCatalog.InvalidTexts names the file), never replaced by wording in code. Without a
+        // catalog folder (none configured or created) hosting runs without catalogs, as before.
+        java.nio.file.Path catalogFolder = host.compendiumDirectory();
+        if (catalogFolder != null && java.nio.file.Files.isDirectory(catalogFolder)) TextCatalog.load(catalogFolder);
         sessionId = java.util.UUID.randomUUID().toString();
         dmSheetGrants.clear();
         dmChatClients.clear();
@@ -409,6 +414,7 @@ public final class OnlineSessionServer {
         javalin.post("/api/chat-cards", ctx -> withSheetOperation(ctx, this::handleShareCard));
         javalin.get("/api/chat-cards/{id}", ctx -> withSheetOperation(ctx, this::handleCardStock));
         javalin.post("/api/chat-cards/{id}/grab", ctx -> withSheetOperation(ctx, this::handleGrabCard));
+        javalin.get("/api/texts", this::handleTexts);
         javalin.get("/api/compendium", this::handleCompendiumIndex);
         javalin.get("/api/compendium/{category}", this::handleCompendiumCategory);
         javalin.get("/api/dm/compendium/actors", this::handleDmCompendiumActors);
@@ -1672,7 +1678,7 @@ public final class OnlineSessionServer {
                         || path.equals("/api/copycat/" + grant.actorId())
                         || path.equals("/api/splendor/" + grant.actorId())
                         || path.equals("/api/death-move/" + grant.actorId())
-                        || path.startsWith("/api/compendium") || path.startsWith("/a/") || path.startsWith("/t/"))
+                        || path.startsWith("/api/compendium") || path.equals("/api/texts") || path.startsWith("/a/") || path.startsWith("/t/"))
                     return grant.ownerId();
                 if (List.of("/api/feature", "/api/death-move", "/api/death-recovery", "/api/damage-taken",
                         "/api/chat-cards", "/api/roll-reward", "/api/automation/batch").contains(path)) {
@@ -1872,6 +1878,30 @@ public final class OnlineSessionServer {
             }
         }
         return false;
+    }
+
+    /**
+     * Task TX2a: the shared texts file ({@code texts.json} of the catalog folder, validated by {@link TextCatalog}) for players, the
+     * DM's compendium and DM-opened sheets, with the catalogs' revision headers. 404 without a catalog folder; 500 naming the problem
+     * when the file is missing or invalid.
+     */
+    private void handleTexts(Context ctx) {
+        if (!isDmCompendium(ctx) && !isDmChat(ctx) && requirePlayer(ctx) == null) {
+            return;
+        }
+        java.nio.file.Path folder = host.compendiumDirectory();
+        if (folder == null) {
+            json(ctx, 404, errorBody("No catalog folder"));
+            return;
+        }
+        try {
+            byte[] bytes = TextCatalog.load(folder).bytes();
+            if (catalogNotModified(ctx, CampaignStore.sha256(bytes))) return;
+            ctx.status(200).contentType("application/json").result(bytes);
+        } catch (TextCatalog.InvalidTexts e) {
+            LOG.warning(e.getMessage());
+            json(ctx, 500, errorBody(e.getMessage()));
+        }
     }
 
     private void handleCompendiumCategory(Context ctx) {

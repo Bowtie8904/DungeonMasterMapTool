@@ -132,4 +132,28 @@ class ShippedCatalogsTest {
         assertEquals(temp.resolve("app").resolve(ShippedCatalogs.DEFAULT_FOLDER).toAbsolutePath().normalize(), working);
         assertTrue(Files.isRegularFile(working.resolve("items/torch.json")));
     }
+
+    /** Task TX2a: the shared texts file at the root ships and updates like an entry file, and is never read as a catalog. */
+    @Test
+    void theSharedTextsFileShipsAndUpdatesLikeAnEntryFile() throws Exception {
+        String v1 = "{\"format\":\"dmmap-daggerheart-texts\",\"version\":1,\"texts\":{}}\n";
+        String v2 = "{\"format\":\"dmmap-daggerheart-texts\",\"version\":1,\"texts\":{} }\n";
+        Path shipped = ship(1_000_000, header("torch"), "torch", entry("torch", "Torch", "Light."));
+        Files.writeString(shipped.resolve(TextCatalog.FILE), v1);
+        Path working = temp.resolve("app").resolve(ShippedCatalogs.DEFAULT_FOLDER);
+        assertEquals(List.of("texts.json", "items/torch.json"), ShippedCatalogs.update(shipped, working).added());
+        assertEquals(v1, Files.readString(working.resolve(TextCatalog.FILE)));
+        assertEquals(List.of("items"), new HostCatalog().snapshot(working).categories(), "texts.json is not a catalog");
+        // An unchanged copy takes the new shipped version.
+        Files.writeString(shipped.resolve(TextCatalog.FILE), v2);
+        Files.setLastModifiedTime(shipped.resolve(TextCatalog.FILE), FileTime.fromMillis(2_000_000));
+        assertEquals(List.of("texts.json"), ShippedCatalogs.update(shipped, working).updated());
+        assertEquals(v2, Files.readString(working.resolve(TextCatalog.FILE)));
+        // A copy the DM edited is kept.
+        Files.writeString(working.resolve(TextCatalog.FILE), v1);
+        Files.writeString(shipped.resolve(TextCatalog.FILE), v1 + " ");
+        Files.setLastModifiedTime(shipped.resolve(TextCatalog.FILE), FileTime.fromMillis(3_000_000));
+        assertEquals(List.of("texts.json: kept your version, it differs from the shipped one"), ShippedCatalogs.update(shipped, working).kept());
+        assertEquals(v1, Files.readString(working.resolve(TextCatalog.FILE)));
+    }
 }

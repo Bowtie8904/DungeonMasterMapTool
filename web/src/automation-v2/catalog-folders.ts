@@ -22,7 +22,9 @@ export const ORDER_FIELD = 'order';
 export const LEGACY_BACKUP_SUFFIX = '.single-file.bak';
 /** The maintained categories; a folder with one of these names is a category even without `_category.json`. */
 export const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'transformations', 'weapons'] as const;
-const CATEGORY_NAME = /^[A-Za-z0-9_-]{1,64}$/;
+const CATEGORY_NAME = /^(?!texts$)[A-Za-z0-9_-]{1,64}$/;
+/** Task TX2a: the shared texts file at the catalog root (`text-catalog.ts`); never a category, so `texts` is not a category name. */
+export const TEXTS_FILE = 'texts.json';
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
 const MAX_STEM = 100;
 

@@ -103,7 +103,8 @@ final class HostCatalog {
                 for (Path path : stream) {
                     String name = path.getFileName().toString();
                     if (CatalogFolders.isCategoryFolder(root, name)) folders.add(name);
-                    else if (name.endsWith(".json") && Files.isRegularFile(path)) singles.add(name);
+                    // Task TX2a: texts.json is the shared texts file (TextCatalog), not an old single-file catalog.
+                    else if (name.endsWith(".json") && !TextCatalog.FILE.equals(name) && Files.isRegularFile(path)) singles.add(name);
                 }
             }
             for (String name : singles) {
