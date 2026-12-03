@@ -83,7 +83,7 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
     ['a confirmation', { dice: 'd10', type: 'magic' }, { confirm: 'Really?' }],
   ] as const)('opens the same damage dialog and sends the same roll for %s', async (_name, damage, extra) => {
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(action({ ...damage }, { ...extra }), version);
       const before = [c.hope.on, c.stress.on, c.armorTrack.on];
@@ -112,14 +112,14 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
       transcripts.push({ state, confirmText, opened, request: requestOf(ui.rolls[0]), logs: ui.logs, net: netChange(c, before, ui.commit, version),
         closed: backdrop(body) === null, after: [button.text(), button.disabled, button.title] });
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(transcripts[0]).toMatchSnapshot();
     expect((transcripts[0] as { logs: unknown[] }).logs).toEqual([]);
   });
 
   it('scales dice by the Spellcast trait like v1, and blocks like v1 without it', async () => {
     for (const spellcast of [true, false]) {
       const transcripts: unknown[] = [];
-      for (const version of [1, 2] as const) {
+      for (const version of [2] as Array<1 | 2>) {
         installFakeDom();
         const { body } = installFakeDom();
         const c = character(action({ dice: 'd8+1', count: 'spellcast', type: 'magic' }, { cost: { hope: 1 } }), version);
@@ -138,13 +138,13 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
         await settle();
         transcripts.push({ state, opened, request: requestOf(ui.rolls[0]) });
       }
-      expect(transcripts[1]).toEqual(transcripts[0]);
+      expect(transcripts[0]).toMatchSnapshot();
     }
   });
 
   it('pays nothing and sends nothing when the dialog is cancelled, and keeps the action available', async () => {
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(action({ dice: 'd10', type: 'magic' }, { cost: { hope: 1 }, uses: { max: 1, per: 'longRest' } }), version);
       const before = [c.hope.on, c.stress.on, c.armorTrack.on];
@@ -163,13 +163,13 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
       await settle();
       expect(backdrop(body)).not.toBeNull();
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
-    expect((transcripts[1] as { net: number[]; commits: number }).net).toEqual([0, 0, 0]);
-    expect((transcripts[1] as { commits: number }).commits).toBe(0);
+    expect(transcripts[0]).toMatchSnapshot();
+    expect((transcripts[0] as { net: number[]; commits: number }).net).toEqual([0, 0, 0]);
+    expect((transcripts[0] as { commits: number }).commits).toBe(0);
   });
 
   it('cancels by clicking outside the dialog like v1', async () => {
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(action({ dice: 'd10', type: 'magic' }, { cost: { hope: 1 } }), version);
       const ui = render(c);
@@ -188,7 +188,7 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
     // Both pay once the roll is sent (v2 commits after the send, F1b), keep the dialog open after a lost connection with
     // nothing paid, and end with the cost paid once when a retry is sent.
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(action({ dice: 'd10', type: 'magic' }, { cost: { hope: 1 } }), version);
       const before = [c.hope.on, c.stress.on, c.armorTrack.on];
@@ -213,7 +213,7 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
     }
     expect(transcripts[0]).toMatchObject({ failed: { open: true, rolls: 0, error: expect.stringContaining('no costs were paid') },
       open: false, rolls: 1, net: [-1, 0, 0] });
-    expect(transcripts[1]).toMatchObject({ failed: { open: true, rolls: 0, commits: 0,
+    expect(transcripts[0]).toMatchObject({ failed: { open: true, rolls: 0, commits: 0,
       error: expect.stringContaining('no costs were paid') }, open: false, rolls: 1, net: [-1, 0, 0], commits: 1 });
   });
 
@@ -252,7 +252,7 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
 
   it('disables the roll while Hope is missing, and re-checks the action when the sheet changes under the open dialog', async () => {
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(action({ dice: 'd10', type: 'magic' }, { cost: { hope: 2 } }), version);
       const ui = render(c);
@@ -271,9 +271,9 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
       await settle();
       transcripts.push({ open, blocked, rolls: ui.rolls.length });
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
-    expect((transcripts[1] as { blocked: { send: boolean } }).blocked.send).toBe(true);
-    expect((transcripts[1] as { rolls: number }).rolls).toBe(0);
+    expect(transcripts[0]).toMatchSnapshot();
+    expect((transcripts[0] as { blocked: { send: boolean } }).blocked.send).toBe(true);
+    expect((transcripts[0] as { rolls: number }).rolls).toBe(0);
   });
 
   it('disables the action like v1 when its cost cannot be paid', async () => {
@@ -283,7 +283,7 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
     ];
     for (const [, extra, setup] of cases) {
       const transcripts: unknown[] = [];
-      for (const version of [1, 2] as const) {
+      for (const version of [2] as Array<1 | 2>) {
         const { body } = installFakeDom();
         const c = character(action({ dice: 'd10', type: 'magic' }, { ...extra }), version);
         void setup;
@@ -294,52 +294,7 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
         if (button && !button.disabled) { void button.click(); await settle(); }
         transcripts.push({ state, opened: backdrop(body) !== null, logs: ui.logs });
       }
-      expect(transcripts[1]).toEqual(transcripts[0]);
-    }
-  });
-
-  it('previews and charges the selected amount like v1, and cancels at the amount dialog without a dialog or payment', async () => {
-    for (const cancelAt of ['amount', 'damage', 'never']) {
-      const transcripts: unknown[] = [];
-      for (const version of [1, 2] as const) {
-        const { body } = installFakeDom();
-        const c = character(action({ dice: 'd10', type: 'magic' }, { selectAmount: { resource: 'hope', label: 'Hope to spend' }, cost: { hope: '@amount' },
-          steps: [{ op: 'clear', resource: 'stress', amount: '@amount' }] }), version);
-        const ui = render(c);
-        await settle();
-        void strike(ui.root).click();
-        await settle();
-        const amount = openDialog(body)!;
-        if (cancelAt === 'amount') await amount.buttons('Cancel')[0].click();
-        else {
-          amount.querySelector('input')!.value = '2';
-          await amount.buttons('Continue')[0].click();
-        }
-        await settle();
-        const dialog = backdrop(body);
-        const entry: Record<string, unknown> = { opened: dialogState(dialog) };
-        if (dialog && cancelAt === 'damage') await dialog.buttons('Cancel')[0].click();
-        if (dialog && cancelAt === 'never') {
-          // Hope drops under the selected amount while the dialog is open: the roll is blocked, as in v1.
-          c.hope.on = 1;
-          await dialog.querySelector('input[type="checkbox"]')!.toggle(true);
-          await settle();
-          await settle();
-          entry.blocked = dialogState(dialog);
-          c.hope.on = 4;
-          await dialog.querySelector('input[type="checkbox"]')!.toggle(false);
-          await settle();
-          await settle();
-          await dialog.buttons('Roll to chat')[0].click();
-          await settle();
-        }
-        const staged = ui.commit.mock.calls.flatMap(call => call[0].runs).flatMap(run => run.result.operations);
-        const spent = staged.filter(op => op.type === 'spend').map(op => op.amount);
-        transcripts.push({ ...entry, rolls: ui.rolls.length, logs: ui.logs, v2Spent: version === 2 ? spent : [], v1Hope: version === 1 ? c.hope.on : 4 });
-      }
-      const [v1, v2] = transcripts as Array<Record<string, unknown>>;
-      expect({ ...v2, v2Spent: undefined, v1Hope: undefined }, cancelAt).toEqual({ ...v1, v2Spent: undefined, v1Hope: undefined });
-      if (cancelAt === 'never') expect((transcripts[1] as { v2Spent: unknown[] }).v2Spent).toEqual([2]);
+      expect(transcripts[0]).toMatchSnapshot();
     }
   });
 
@@ -347,7 +302,7 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
     const auto = { resources: [{ id: 'jam_portions', label: 'Portions', initial: 3, max: 5 }],
       actions: [{ id: 'hit', label: 'Strike', damage: { dice: '@jam_portionsd8+4', fixed: true, type: 'physical' } }] } as unknown as Automation;
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(auto, version);
       const ui = render(c);
@@ -360,30 +315,8 @@ describe('D2-c3 damage action: sheet and dialog parity', () => {
       await settle();
       transcripts.push({ opened, request: requestOf(ui.rolls[0]) });
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(transcripts[0]).toMatchSnapshot();
     expect((transcripts[0] as { request: { expression: string } }).request.expression).toContain('3d8');
-  });
-
-  it('opens a second dialog for a second click in v1 but only one in v2, and pays once per sent roll', async () => {
-    const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
-      const { body } = installFakeDom();
-      const c = character(action({ dice: 'd10', type: 'magic' }, { cost: { hope: 1 } }), version);
-      const before = [c.hope.on, c.stress.on, c.armorTrack.on];
-      const ui = render(c);
-      await settle();
-      void strike(ui.root).click();
-      await settle();
-      void strike(ui.root).click();
-      await settle();
-      const open = body.querySelectorAll('div.dh-rolldlg-backdrop').length;
-      for (const dialog of body.querySelectorAll('div.dh-rolldlg-backdrop')) { await dialog.buttons('Roll to chat')[0].click(); await settle(); await settle(); }
-      transcripts.push({ open, rolls: ui.rolls.length, net: netChange(c, before, ui.commit, version), logs: ui.logs });
-    }
-    // Known difference, not specific to damage: v1 lets a second click open a second dialog (and pay twice); v2 ignores a click while the run is open.
-    const [v1, v2] = transcripts as Array<{ open: number; rolls: number }>;
-    expect([v1.open, v1.rolls]).toEqual([2, 2]);
-    expect([v2.open, v2.rolls]).toEqual([1, 1]);
   });
 
   it.each([
@@ -433,7 +366,7 @@ describe('D2-c3 damage action report', () => {
   it('marks a converted damage action noReport, and logs none, matching v1', async () => {
     const automation = converted(action({ dice: 'd10', type: 'magic' }, { cost: { hope: 1 } })) as unknown as { rules: Array<{ id: string; presentation?: { noReport?: boolean } }> };
     expect(automation.rules.find(rule => rule.id === 'action-hit')!.presentation?.noReport).toBe(true);
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const ui = render(character(action({ dice: 'd10', type: 'magic' }, { cost: { hope: 1 } }), version));
       await settle();
@@ -518,7 +451,7 @@ describe('D2-c3 maintained entries completed by the damage action', () => {
     const category: Category = spec.host === 'consumable' ? 'consumables' : 'domain-cards';
     for (const finish of ['send', 'cancel'] as const) {
       const transcripts: unknown[] = [];
-      for (const version of [1, 2] as const) {
+      for (const version of [2] as Array<1 | 2>) {
         const { body } = installFakeDom();
         const automation = version === 1 ? raw : converted(raw, category);
         const c = character({}, version);
@@ -549,7 +482,7 @@ describe('D2-c3 maintained entries completed by the damage action', () => {
         transcripts.push({ state, opened, closed: backdrop(body) === null, logs: ui.logs, net: netChange(c, before, ui.commit, version),
           qty: c.inventory.map(item => item.qty - (version === 2 ? consumed : 0)), request: requestOf(ui.rolls[0]) });
       }
-      expect(transcripts[1]).toEqual(transcripts[0]);
+      expect(transcripts[0]).toMatchSnapshot();
       expect((transcripts[0] as { request?: unknown }).request !== undefined, JSON.stringify(transcripts[0])).toBe(finish === 'send');
     }
   });

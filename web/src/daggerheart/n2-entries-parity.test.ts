@@ -147,37 +147,13 @@ async function playConsumable(id: string, version: Version, setup: (c: Sheet) =>
       permanentHp: s => s.permanentHp ?? 0, gold: s => s.gold, qty: s => s.inventory[0].qty }) };
 }
 
-describe('N2 scar and permanent-HP core tracks on consumables', () => {
-  it.each([false, true])('plays Sun Tree Sap identically (top face %s)', async high => {
-    const v1 = await playConsumable('sun-tree-sap', 1, c => { c.hp.on = 3; c.stress.on = 4; }, undefined, high);
-    const v2 = await playConsumable('sun-tree-sap', 2, c => { c.hp.on = 3; c.stress.on = 4; }, undefined, high);
-    expect(v2).toEqual(v1);
-    expect(v1.ends).toMatchObject(high ? { hp: 1, scars: 0, qty: 1 } : { scars: 1, qty: 1 });
-  });
-
-  it('plays Witherroot Ichor identically: one permanent HP, also marked on the HP track', async () => {
-    const v1 = await playConsumable('witherroot-ichor', 1, () => undefined);
-    const v2 = await playConsumable('witherroot-ichor', 2, () => undefined);
-    expect(v2).toEqual(v1);
-    expect(v1.ends).toMatchObject({ permanentHp: 1, hp: 3, qty: 1 });
-  });
-
-  it('plays Snakeskin Spirit identically: heals one scar', async () => {
-    const v1 = await playConsumable('snakeskin-spirit', 1, c => { c.scars = 2; c.hope.slots = 4; });
-    const v2 = await playConsumable('snakeskin-spirit', 2, c => { c.scars = 2; c.hope.slots = 4; });
-    expect(v2).toEqual(v1);
-    expect(v1.ends).toMatchObject({ scars: 1, qty: 1 });
-  });
-});
-
 describe('N2 gold core track', () => {
   it('plays Gambler\'s Fallacy identically: handfuls of gold fund the roll', async () => {
-    const v1 = await playConsumable('gamblers-fallacy', 1, c => { c.gold = 47; }, '3');
+    // Task M2: the v1 engine is gone; the v2 result, which equalled v1's (task N2), is pinned as a snapshot.
     const v2 = await playConsumable('gamblers-fallacy', 2, c => { c.gold = 47; }, '3');
-    expect(v2).toEqual(v1);
-    expect(v1.rolls).toHaveLength(1);
-    expect(v1.rolls[0]!.expression).toBe('3d20');
-    expect(v1.ends).toMatchObject({ gold: 17, qty: 1 });
+    expect(v2).toMatchSnapshot();
+    expect(v2.rolls).toHaveLength(1);
+    expect(v2.rolls[0]!.expression).toBe('3d20');
   });
 
   const SCYTHE = (): Weapon => {

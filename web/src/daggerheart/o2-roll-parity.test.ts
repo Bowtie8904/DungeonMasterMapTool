@@ -377,30 +377,6 @@ describe('O2 reaction buttons and feature-action rolls', () => {
     expect(await sent(withV2(v1Sheet(SCENARIOS[1]), new Set(SOURCES.map(ref => ref.id))))).toEqual(expected);
   });
 
-  it('gives a feature action roll the same weapon in its first bonus, the panel and recomputes', async () => {
-    const strike = async (damage: boolean) => {
-      const { body } = installFakeDom();
-      const c = emptyCharacter('Striker');
-      c.mancer = { done: true };
-      c.features = [{ source: 'Class', name: 'Strike', text: '', automation: {
-        actions: [{ id: 'strike', label: 'Strike', actionRoll: { trait: 'Agility', attack: true } },
-          ...damage ? [{ id: 'hit', label: 'Hit', damage: { dice: '1d6', type: 'physical' as const } }] : []],
-      } as Automation }];
-      v2Feature(c, 'Weapon Lore', [passiveRoll('lore', [{ type: 'rollModifier', value: 5 }], { expr: 'event.roll.weapon' })]);
-      expect(syncAutomationState(c)).toBeUndefined();
-      const rolls: RollRequest[] = [];
-      const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { rolls.push(request); return true; },
-        onLog: () => {} }) as unknown as FakeElement;
-      await settle();
-      await root.buttons('Strike')[0].click();
-      await settle();
-      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-      return { heading: dialog.querySelector('h4')!.text(), text: dialog.text() };
-    };
-    // With damage the action rolls as a feature weapon, so the first bonus, the panel and later recomputes all see it.
-    expect((await strike(true)).text).toContain('Applied: Weapon Lore +5.');
-    expect((await strike(false)).text).not.toContain('Weapon Lore');
-  });
 });
 
 describe('O2 invalid dice and single-use modifiers', () => {

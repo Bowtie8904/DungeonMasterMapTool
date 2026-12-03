@@ -1,0 +1,1646 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`D2 effect options, counters and layout parity > keeps class resources out of the action row, and in the header, for classResourceOnly 1`] = `
+{
+  "buttons": 1,
+  "circleInputs": 1,
+  "rowHasResource": false,
+}
+`;
+
+exports[`D2 effect options, counters and layout parity > matches the counter option value and header at level 1 1`] = `
+{
+  "checked": true,
+  "contributions": [
+    [
+      "Sword damage (Proficiency 1)",
+      "1d8",
+    ],
+    [
+      "Surge - Surge Die",
+      "3",
+    ],
+  ],
+  "expression": "1d8+3",
+  "hidden": true,
+  "outputs": [
+    "3 / d4",
+    "3 / d4",
+  ],
+  "preview": undefined,
+  "row": "Surge - Surge Die (+3)",
+}
+`;
+
+exports[`D2 effect options, counters and layout parity > matches the counter option value and header at level 4 1`] = `
+{
+  "checked": true,
+  "contributions": [
+    [
+      "Sword damage (Proficiency 1)",
+      "1d8",
+    ],
+    [
+      "Surge - Surge Die",
+      "3",
+    ],
+  ],
+  "expression": "1d8+3",
+  "hidden": true,
+  "outputs": [
+    "3 / d4",
+    "3 / d4",
+  ],
+  "preview": undefined,
+  "row": "Surge - Surge Die (+3)",
+}
+`;
+
+exports[`D2 effect options, counters and layout parity > matches the counter option value and header at level 5 1`] = `
+{
+  "checked": true,
+  "contributions": [
+    [
+      "Sword damage (Proficiency 1)",
+      "1d8",
+    ],
+    [
+      "Surge - Surge Die",
+      "3",
+    ],
+  ],
+  "expression": "1d8+3",
+  "hidden": true,
+  "outputs": [
+    "3 / d6",
+    "3 / d6",
+  ],
+  "preview": undefined,
+  "row": "Surge - Surge Die (+3)",
+}
+`;
+
+exports[`D2 effect options, counters and layout parity > matches the counter option value and header at level 10 1`] = `
+{
+  "checked": true,
+  "contributions": [
+    [
+      "Sword damage (Proficiency 1)",
+      "1d8",
+    ],
+    [
+      "Surge - Surge Die",
+      "3",
+    ],
+  ],
+  "expression": "1d8+3",
+  "hidden": true,
+  "outputs": [
+    "3 / d6",
+    "3 / d6",
+  ],
+  "preview": undefined,
+  "row": "Surge - Surge Die (+3)",
+}
+`;
+
+exports[`D2 effect options, counters and layout parity > offers only the first matching roll option of a unique effect (unique false, 'damage' roll) 1`] = `
+[
+  "Boon - First (+1)",
+  "Boon - Second (+2)",
+]
+`;
+
+exports[`D2 effect options, counters and layout parity > offers only the first matching roll option of a unique effect (unique true, 'damage' roll) 1`] = `
+[
+  "Boon - First (+1)",
+]
+`;
+
+exports[`D2 effect options, counters and layout parity > offers only the first matching roll option of a unique effect (unique true, 'trait' roll) 1`] = `
+[
+  "Boon - Trait (+3)",
+]
+`;
+
+exports[`D2 effect options, counters and layout parity > shows Inactive for an effect counter with no active effect 1`] = `
+[
+  "Inactive",
+  "Inactive",
+]
+`;
+
+exports[`D2 real sheet and dialog parity > does not duplicate a custom option label containing the base bonus for an inline input 1`] = `"Ward - Fortune +2Amount"`;
+
+exports[`D2 real sheet and dialog parity > folds a passive modifier added after the dialog opened into the staged roll, as v1 does 1`] = `
+{
+  "contributions": [
+    [
+      "Hope die",
+      "1d12",
+    ],
+    [
+      "Fear die",
+      "1d12",
+    ],
+    [
+      "Agility trait",
+      "0",
+    ],
+    [
+      "Class - Ward - Fortune",
+      "0+1d6",
+    ],
+  ],
+  "expression": "2d12+1d6",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches Experience refund alongside same-source and cross-source passive sheet stats 1`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +6",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Ward",
+        "4",
+        undefined,
+      ],
+      [
+        "Experience - Trail",
+        "2",
+        undefined,
+      ],
+      [
+        "Ward: 1d6 = 1",
+        "0",
+        [
+          {
+            "impact": "1 Hope spent",
+            "label": "Experience cost",
+          },
+        ],
+      ],
+    ],
+    "expression": "2d12+6",
+  },
+  "resources": [
+    3,
+    2,
+  ],
+  "rows": [],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches Experience refund alongside same-source and cross-source passive sheet stats 2`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +6",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Ward",
+        "4",
+        undefined,
+      ],
+      [
+        "Experience - Trail",
+        "2",
+        undefined,
+      ],
+      [
+        "Ward: 1d6 = 6",
+        "0",
+        [
+          {
+            "impact": "1 Hope refunded",
+            "label": "Experience cost",
+          },
+        ],
+      ],
+    ],
+    "expression": "2d12+6",
+  },
+  "resources": [
+    4,
+    2,
+  ],
+  "rows": [],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches Experience refund alongside same-source and cross-source passive sheet stats 3`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +6",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Another Modifier",
+        "4",
+        undefined,
+      ],
+      [
+        "Experience - Trail",
+        "2",
+        undefined,
+      ],
+      [
+        "Ward: 1d6 = 1",
+        "0",
+        [
+          {
+            "impact": "1 Hope spent",
+            "label": "Experience cost",
+          },
+        ],
+      ],
+    ],
+    "expression": "2d12+6",
+  },
+  "resources": [
+    3,
+    2,
+  ],
+  "rows": [],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches Experience refund alongside same-source and cross-source passive sheet stats 4`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +6",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Another Modifier",
+        "4",
+        undefined,
+      ],
+      [
+        "Experience - Trail",
+        "2",
+        undefined,
+      ],
+      [
+        "Ward: 1d6 = 6",
+        "0",
+        [
+          {
+            "impact": "1 Hope refunded",
+            "label": "Experience cost",
+          },
+        ],
+      ],
+    ],
+    "expression": "2d12+6",
+  },
+  "resources": [
+    4,
+    2,
+  ],
+  "rows": [],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches Experience replacement alongside same-source and cross-source passive sheet stats 1`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +8",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Ward",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "0",
+        undefined,
+      ],
+      [
+        "Experience - Trail (Adept: doubled)",
+        "4",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+8",
+  },
+  "resources": [
+    4,
+    3,
+  ],
+  "rows": [
+    "Ward - Choice",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches Experience replacement alongside same-source and cross-source passive sheet stats 2`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +8",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Ward",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "0",
+        undefined,
+      ],
+      [
+        "Experience - Trail (Adept: doubled)",
+        "4",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+8",
+  },
+  "resources": [
+    4,
+    3,
+  ],
+  "rows": [
+    "Ward - Choice",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches Experience replacement alongside same-source and cross-source passive sheet stats 3`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +8",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Another Modifier",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "0",
+        undefined,
+      ],
+      [
+        "Experience - Trail (Adept: doubled)",
+        "4",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+8",
+  },
+  "resources": [
+    4,
+    3,
+  ],
+  "rows": [
+    "Ward - Choice",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches Experience replacement alongside same-source and cross-source passive sheet stats 4`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +8",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Another Modifier",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "0",
+        undefined,
+      ],
+      [
+        "Experience - Trail (Adept: doubled)",
+        "4",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+8",
+  },
+  "resources": [
+    4,
+    3,
+  ],
+  "rows": [
+    "Ward - Choice",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches attack-Fear input initialization for 1.5 1`] = `
+{
+  "contributions": [
+    [
+      "Sword damage (Proficiency 1)",
+      "1d8",
+    ],
+    [
+      "Class - Ward - Fear Leaf",
+      "1",
+    ],
+  ],
+  "expression": "1d8+1",
+  "initial": "1",
+  "preview": "1d8+1",
+  "row": "Ward - Afflict with Fear Leaf poison (1 Poison)Successful weapon attack; don't spend another token for the same poison.Fear Die result on the attack",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches attack-Fear input initialization for 8 1`] = `
+{
+  "contributions": [
+    [
+      "Sword damage (Proficiency 1)",
+      "1d8",
+    ],
+    [
+      "Class - Ward - Fear Leaf",
+      "8",
+    ],
+  ],
+  "expression": "1d8+8",
+  "initial": "8",
+  "preview": "1d8+8",
+  "row": "Ward - Afflict with Fear Leaf poison (1 Poison)Successful weapon attack; don't spend another token for the same poison.Fear Die result on the attack",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches attack-Fear input initialization for 21 1`] = `
+{
+  "contributions": [
+    [
+      "Sword damage (Proficiency 1)",
+      "1d8",
+    ],
+    [
+      "Class - Ward - Fear Leaf",
+      "1",
+    ],
+  ],
+  "expression": "1d8+1",
+  "initial": "1",
+  "preview": "1d8+1",
+  "row": "Ward - Afflict with Fear Leaf poison (1 Poison)Successful weapon attack; don't spend another token for the same poison.Fear Die result on the attack",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches attack-Fear input initialization for undefined 1`] = `
+{
+  "contributions": [
+    [
+      "Sword damage (Proficiency 1)",
+      "1d8",
+    ],
+    [
+      "Class - Ward - Fear Leaf",
+      "1",
+    ],
+  ],
+  "expression": "1d8+1",
+  "initial": "1",
+  "preview": "1d8+1",
+  "row": "Ward - Afflict with Fear Leaf poison (1 Poison)Successful weapon attack; don't spend another token for the same poison.Fear Die result on the attack",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches die sizes alongside same-source and cross-source passive sheet stats 1`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +4; extra dice 1d6",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Ward",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "0+1d6",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+4+1d6",
+  },
+  "resources": [
+    4,
+    2,
+  ],
+  "rows": [
+    "Ward - Choice +1d6Die sized6d8",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches die sizes alongside same-source and cross-source passive sheet stats 2`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +4; extra dice 1d6",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Ward",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "0+1d6",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+4+1d6",
+  },
+  "resources": [
+    4,
+    2,
+  ],
+  "rows": [
+    "Ward - Choice +1d6Die sized6d8",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches die sizes alongside same-source and cross-source passive sheet stats 3`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +4; extra dice 1d6",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Another Modifier",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "0+1d6",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+4+1d6",
+  },
+  "resources": [
+    4,
+    2,
+  ],
+  "rows": [
+    "Ward - Choice +1d6Die sized6d8",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches die sizes alongside same-source and cross-source passive sheet stats 4`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +4; extra dice 1d6",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Another Modifier",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "0+1d6",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+4+1d6",
+  },
+  "resources": [
+    4,
+    2,
+  ],
+  "rows": [
+    "Ward - Choice +1d6Die sized6d8",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches numeric input alongside same-source and cross-source passive sheet stats 1`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +5",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Ward",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "1",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+5",
+  },
+  "resources": [
+    4,
+    2,
+  ],
+  "rows": [
+    "Ward - ChoiceAmount",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches numeric input alongside same-source and cross-source passive sheet stats 2`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +5",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Ward",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "1",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+5",
+  },
+  "resources": [
+    4,
+    2,
+  ],
+  "rows": [
+    "Ward - ChoiceAmount",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches numeric input alongside same-source and cross-source passive sheet stats 3`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +5",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Another Modifier",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "1",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+5",
+  },
+  "resources": [
+    4,
+    2,
+  ],
+  "rows": [
+    "Ward - ChoiceAmount",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches numeric input alongside same-source and cross-source passive sheet stats 4`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +5",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Another Modifier",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "1",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+5",
+  },
+  "resources": [
+    4,
+    2,
+  ],
+  "rows": [
+    "Ward - ChoiceAmount",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches rendered Experience replacement and refund for 'Adept' 1`] = `
+{
+  "contributions": [
+    [
+      "Hope die",
+      "1d12",
+      undefined,
+    ],
+    [
+      "Fear die",
+      "1d12",
+      undefined,
+    ],
+    [
+      "Agility trait",
+      "0",
+      undefined,
+    ],
+    [
+      "Class - Adept",
+      "0",
+      undefined,
+    ],
+    [
+      "Experience - Trail (Adept: doubled)",
+      "4",
+      undefined,
+    ],
+    [
+      "Honed Expertise: 1d6 = 1",
+      "0",
+      [
+        {
+          "impact": "1 Stress spent",
+          "label": "Experience cost",
+        },
+      ],
+    ],
+  ],
+  "experienceLabel": "Experience (1 Hope, or 1 Stress with Adept)NoneTrail (+2)",
+  "expression": "2d12+4",
+  "preview": "Modifier +4",
+  "resources": [
+    4,
+    3,
+  ],
+  "rowText": "Adept - Mark a Stress instead of spending Hope; double the Experience modifierRequires an Experience.",
+  "source": "action,trait:Agility,experience",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches rendered Experience replacement and refund for 'Adept' 2`] = `
+{
+  "contributions": [
+    [
+      "Hope die",
+      "1d12",
+      undefined,
+    ],
+    [
+      "Fear die",
+      "1d12",
+      undefined,
+    ],
+    [
+      "Agility trait",
+      "0",
+      undefined,
+    ],
+    [
+      "Class - Adept",
+      "0",
+      undefined,
+    ],
+    [
+      "Experience - Trail (Adept: doubled)",
+      "4",
+      undefined,
+    ],
+    [
+      "Honed Expertise: 1d6 = 6",
+      "0",
+      [
+        {
+          "impact": "1 Stress refunded",
+          "label": "Experience cost",
+        },
+      ],
+    ],
+  ],
+  "experienceLabel": "Experience (1 Hope, or 1 Stress with Adept)NoneTrail (+2)",
+  "expression": "2d12+4",
+  "preview": "Modifier +4",
+  "resources": [
+    4,
+    2,
+  ],
+  "rowText": "Adept - Mark a Stress instead of spending Hope; double the Experience modifierRequires an Experience.",
+  "source": "action,trait:Agility,experience",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches rendered Experience replacement and refund for 'Another Specialist' 1`] = `
+{
+  "contributions": [
+    [
+      "Hope die",
+      "1d12",
+      undefined,
+    ],
+    [
+      "Fear die",
+      "1d12",
+      undefined,
+    ],
+    [
+      "Agility trait",
+      "0",
+      undefined,
+    ],
+    [
+      "Class - Another Specialist - Substitute",
+      "0",
+      undefined,
+    ],
+    [
+      "Experience - Trail (Adept: doubled)",
+      "6",
+      undefined,
+    ],
+    [
+      "Another Refund: 1d6 = 1",
+      "0",
+      [
+        {
+          "impact": "1 Stress spent",
+          "label": "Experience cost",
+        },
+      ],
+    ],
+  ],
+  "experienceLabel": "Experience (1 Hope, or 1 Stress with Adept)NoneTrail (+2)",
+  "expression": "2d12+6",
+  "preview": "Modifier +6",
+  "resources": [
+    4,
+    3,
+  ],
+  "rowText": "Another Specialist - Substitute",
+  "source": "action,trait:Agility,experience",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches rendered Experience replacement and refund for 'Another Specialist' 2`] = `
+{
+  "contributions": [
+    [
+      "Hope die",
+      "1d12",
+      undefined,
+    ],
+    [
+      "Fear die",
+      "1d12",
+      undefined,
+    ],
+    [
+      "Agility trait",
+      "0",
+      undefined,
+    ],
+    [
+      "Class - Another Specialist - Substitute",
+      "0",
+      undefined,
+    ],
+    [
+      "Experience - Trail (Adept: doubled)",
+      "6",
+      undefined,
+    ],
+    [
+      "Another Refund: 1d6 = 6",
+      "0",
+      [
+        {
+          "impact": "1 Stress refunded",
+          "label": "Experience cost",
+        },
+      ],
+    ],
+  ],
+  "experienceLabel": "Experience (1 Hope, or 1 Stress with Adept)NoneTrail (+2)",
+  "expression": "2d12+6",
+  "preview": "Modifier +6",
+  "resources": [
+    4,
+    2,
+  ],
+  "rowText": "Another Specialist - Substitute",
+  "source": "action,trait:Agility,experience",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches rendered selector and outgoing roll for 'Another Selector' 1`] = `
+{
+  "contributions": [
+    [
+      "Hope die",
+      "1d12",
+    ],
+    [
+      "Fear die",
+      "1d12",
+    ],
+    [
+      "Agility trait",
+      "3",
+    ],
+    [
+      "Class - Ward - Adapt",
+      "2+1d10",
+    ],
+  ],
+  "controls": [
+    {
+      "label": "Amount",
+      "max": "8",
+      "min": "0",
+      "options": [],
+      "value": "2",
+    },
+    {
+      "label": "Class - Ward - Adapt die size",
+      "max": "",
+      "min": "",
+      "options": [
+        [
+          "4",
+          "d4",
+        ],
+        [
+          "10",
+          "d10",
+        ],
+        [
+          "20",
+          "d20",
+        ],
+      ],
+      "value": "4",
+    },
+  ],
+  "expression": "2d12+5+1d10",
+  "preview": "Modifier +5; extra dice 1d10",
+  "rowText": "Ward - Adapt +2d8+1AmountDie sized4d10d20",
+  "source": "action,trait:Agility",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches rendered selector and outgoing roll for 'Found Family' 1`] = `
+{
+  "contributions": [
+    [
+      "Hope die",
+      "1d12",
+    ],
+    [
+      "Fear die",
+      "1d12",
+    ],
+    [
+      "Agility trait",
+      "3",
+    ],
+    [
+      "Class - Ward - Found Family",
+      "6",
+    ],
+  ],
+  "controls": [
+    {
+      "label": "Ally Experience bonus",
+      "max": "20",
+      "min": "0",
+      "options": [],
+      "value": "2",
+    },
+  ],
+  "expression": "2d12+9",
+  "preview": "Modifier +9",
+  "rowText": "Ward - Use an ally's Experience as your own (1 Hope)Describe how that ally prepared you. (1/1 left)Ally Experience bonus",
+  "source": "action,trait:Agility",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches the trait selector with the same-source and cross-source passive trait modifiers a v2 source adds 1`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +8",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Ward",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "4",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+8",
+  },
+  "rows": [
+    "Ward - ChoiceDamage bonus traitFinesse (+0)Agility (+4)",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > matches the trait selector with the same-source and cross-source passive trait modifiers a v2 source adds 2`] = `
+{
+  "blocked": undefined,
+  "preview": "Modifier +8",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Another Modifier",
+        "4",
+        undefined,
+      ],
+      [
+        "Class - Ward - Choice",
+        "4",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+8",
+  },
+  "rows": [
+    "Ward - ChoiceDamage bonus traitFinesse (+0)Agility (+4)",
+  ],
+}
+`;
+
+exports[`D2 real sheet and dialog parity > option tables are fixed per roll attempt > replays a failing table outcome instead of letting a retry roll again 1`] = `"Agility (+0)Applied: .Duality roll: Hope d12 + Fear d12 + modifierAlso roll your own advantage die (another source of advantage)Roll withAdvantage (+d6)NormalDisadvantage (-d6)Roll typeNormal rollReaction rollExperience (spend 1 Hope)NoneOptional bonuses (select all that apply)Ward - Omen (+1)Modifier +1Could not use Omen: Cannot pay 99 hope: only 4 availableCancelRoll to chat"`;
+
+exports[`D2 real sheet and dialog parity > option tables are fixed per roll attempt > replays the first table result when a declined post-send commit is retried, and gives up on cancel 1`] = `0`;
+
+exports[`D2 real sheet and dialog parity > preserves per-unit row text separately from the unscaled alternative bonus: {"derivedProficiency":true} 1`] = `"Ward - BoostHope"`;
+
+exports[`D2 real sheet and dialog parity > preserves per-unit row text separately from the unscaled alternative bonus: {"derivedProficiency":true} 2`] = `"Modifier +1"`;
+
+exports[`D2 real sheet and dialog parity > preserves per-unit row text separately from the unscaled alternative bonus: {"resourceMultiplier":{"resource":"tide","value":2}} 1`] = `"Ward - BoostHope"`;
+
+exports[`D2 real sheet and dialog parity > preserves per-unit row text separately from the unscaled alternative bonus: {"resourceMultiplier":{"resource":"tide","value":2}} 2`] = `"Modifier +6"`;
+
+exports[`D2 real sheet and dialog parity > preserves per-unit row text separately from the unscaled alternative bonus: {"traitValue":"Strength"} 1`] = `"Ward - BoostHope"`;
+
+exports[`D2 real sheet and dialog parity > preserves per-unit row text separately from the unscaled alternative bonus: {"traitValue":"Strength"} 2`] = `"Modifier +3"`;
+
+exports[`D2 real sheet and dialog parity > preserves per-unit row text separately from the unscaled alternative bonus: {"value":4,"traitValue":"Strength","derivedProficiency":true,"resourceMultiplier":{"resource":"tide","value":2}} 1`] = `"Ward - Boost (+4 per token)Hope"`;
+
+exports[`D2 real sheet and dialog parity > preserves per-unit row text separately from the unscaled alternative bonus: {"value":4,"traitValue":"Strength","derivedProficiency":true,"resourceMultiplier":{"resource":"tide","value":2}} 2`] = `"Modifier +6"`;
+
+exports[`D2 real sheet and dialog parity > preserves selected card-option identity with own uses false 1`] = `
+{
+  "contributions": [
+    [
+      "Hope die",
+      "1d12",
+    ],
+    [
+      "Fear die",
+      "1d12",
+    ],
+    [
+      "Agility trait",
+      "0",
+    ],
+    [
+      "Another Source - Fortune",
+      "0+1d8",
+    ],
+  ],
+  "expression": "2d12+1d8",
+  "source": "action,trait:Agility,option:card:Another Source:fortune",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > preserves selected card-option identity with own uses true 1`] = `
+{
+  "contributions": [
+    [
+      "Hope die",
+      "1d12",
+    ],
+    [
+      "Fear die",
+      "1d12",
+    ],
+    [
+      "Agility trait",
+      "0",
+    ],
+    [
+      "Another Source - Fortune",
+      "0+1d8",
+    ],
+  ],
+  "expression": "2d12+1d8",
+  "source": "action,trait:Agility,option:card:Another Source:roll:fortune:fortune",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > preserves selected item-option identity with own uses false 1`] = `
+{
+  "contributions": [
+    [
+      "Hope die",
+      "1d12",
+    ],
+    [
+      "Fear die",
+      "1d12",
+    ],
+    [
+      "Agility trait",
+      "0",
+    ],
+    [
+      "Another Source - Fortune",
+      "0+1d8",
+    ],
+  ],
+  "expression": "2d12+1d8",
+  "source": "action,trait:Agility,option:item:Another Source:fortune",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > preserves selected item-option identity with own uses true 1`] = `
+{
+  "contributions": [
+    [
+      "Hope die",
+      "1d12",
+    ],
+    [
+      "Fear die",
+      "1d12",
+    ],
+    [
+      "Agility trait",
+      "0",
+    ],
+    [
+      "Another Source - Fortune",
+      "0+1d8",
+    ],
+  ],
+  "expression": "2d12+1d8",
+  "source": "action,trait:Agility,option:item:Another Source:roll:fortune:fortune",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > previews the base cost, pays the conditioned cost and blocks like v1 on a conditioned option row: {"marked":0,"hope":4} 1`] = `
+{
+  "blocked": undefined,
+  "disabled": false,
+  "net": [
+    -1,
+    0,
+  ],
+  "rowText": "Ward - Pay (+1) (1 Hope)",
+  "sent": 1,
+}
+`;
+
+exports[`D2 real sheet and dialog parity > previews the base cost, pays the conditioned cost and blocks like v1 on a conditioned option row: {"marked":1,"hope":2} 1`] = `
+{
+  "blocked": undefined,
+  "disabled": true,
+  "net": [
+    0,
+    0,
+  ],
+  "rowText": "Ward - Pay (+1) (1 Hope)Not enough Hope",
+  "sent": 0,
+}
+`;
+
+exports[`D2 real sheet and dialog parity > previews the base cost, pays the conditioned cost and blocks like v1 on a conditioned option row: {"marked":1,"hope":4} 1`] = `
+{
+  "blocked": undefined,
+  "disabled": false,
+  "net": [
+    -3,
+    0,
+  ],
+  "rowText": "Ward - Pay (+1) (1 Hope)",
+  "sent": 1,
+}
+`;
+
+exports[`D2 real sheet and dialog parity > renders quantity inline with v1 per-unit previews, updates the total, and sends without a later amount dialog 1`] = `"Ward - Boost (+2 per token) +1d8 (1 Hope per token)Hope to spend"`;
+
+exports[`D2 real sheet and dialog parity > renders the real Hero’s Powder die sizes and uses the selected die in critical damage 1`] = `
+{
+  "contributions": [
+    [
+      "Sword damage (Proficiency 1)",
+      "1d8",
+    ],
+    [
+      "Class - Ward - Hero’s Powder",
+      "0+1d10",
+    ],
+    [
+      "Critical hit (maximum dice)",
+      "18",
+    ],
+  ],
+  "controls": [
+    "4",
+    [
+      [
+        "4",
+        "d4",
+      ],
+      [
+        "6",
+        "d6",
+      ],
+      [
+        "8",
+        "d8",
+      ],
+      [
+        "10",
+        "d10",
+      ],
+      [
+        "12",
+        "d12",
+      ],
+      [
+        "20",
+        "d20",
+      ],
+    ],
+  ],
+  "expression": "1d8+1d10+18",
+  "preview": "1d8+1d10+18",
+  "row": "Ward - Add a die to an action or reaction roll +1d4Once this scene; the die grows with each death you witness before using it.Die sized4d6d8d10d12d20",
+}
+`;
+
+exports[`D2 real sheet and dialog parity > rolls an option table on send and applies its steps like v1 (random 0) 1`] = `
+{
+  "expression": "2d12+1",
+  "logs": 0,
+  "net": [
+    1,
+    0,
+  ],
+  "rowText": "Ward - Omen (+1)",
+  "sent": 1,
+}
+`;
+
+exports[`D2 real sheet and dialog parity > rolls an option table on send and applies its steps like v1 (random 0.9) 1`] = `
+{
+  "expression": "2d12+1",
+  "logs": 0,
+  "net": [
+    0,
+    2,
+  ],
+  "rowText": "Ward - Omen (+1)",
+  "sent": 1,
+}
+`;
+
+exports[`D2 real sheet and dialog parity > shows the same inventory-consumption note on an inline die-size option 1`] = `"Another Tonic - Fortune +1d6Uses up 1 Another Tonic (2 left); requiredDie sized6d8"`;
+
+exports[`D2 real sheet and dialog parity > sums two selected conditioned options like v1 and blocks on the conditioned total 1`] = `
+{
+  "blocked": true,
+  "disabled": true,
+  "rows": [
+    "Ward - first (+1) (1 Hope)",
+    "Other - second (+1) (1 Hope)",
+  ],
+  "sent": 0,
+}
+`;
+
+exports[`D2 real sheet and dialog parity > uses the pre-payment snapshot for a later selected inline option while chaining actual costs 1`] = `
+{
+  "contributions": [
+    [
+      "Hope die",
+      "1d12",
+    ],
+    [
+      "Fear die",
+      "1d12",
+    ],
+    [
+      "Agility trait",
+      "0",
+    ],
+    [
+      "Class - Ward - Pay",
+      "0",
+    ],
+    [
+      "Class - Ward - Boost",
+      "6",
+    ],
+  ],
+  "expression": "2d12+6",
+  "preview": "Modifier +6",
+}
+`;

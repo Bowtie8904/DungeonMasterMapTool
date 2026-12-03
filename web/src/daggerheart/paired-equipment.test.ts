@@ -65,30 +65,6 @@ describe('paired torches', () => {
     expect(c.carriedWeapons).toHaveLength(0);
   });
 
-  it('repairs missing light metadata on existing equipped torch weapons', () => {
-    const c = emptyCharacter('Hero');
-    const weapon = weaponFrom(torch);
-    delete weapon.automation;
-    c.activeWeapons = [weapon];
-    sync(c);
-    expect(c.activeWeapons[0].automation?.tokenLight).toBe('torch');
-    expect(c.activeWeapons[0].automation?.tokenLightSettings).toEqual(torch.automation?.tokenLightSettings);
-    expect(c.inventory[0].qty).toBe(1);
-  });
-
-  it('repairs missing light settings without replacing explicit equipment overrides', () => {
-    const c = emptyCharacter('Hero');
-    const weapon = weaponFrom(torch);
-    weapon.automation = { tokenLight: 'torch' };
-    c.activeWeapons = [weapon];
-    sync(c);
-    expect(weapon.automation.tokenLightSettings?.rangeTiles).toBe(6);
-    expect(weapon.automation.tokenLightSettings).not.toBe(torch.automation?.tokenLightSettings);
-    weapon.automation.tokenLightSettings = { rangeTiles: 12, color: '#ffffff' };
-    sync(c);
-    expect(weapon.automation.tokenLightSettings).toEqual({ rangeTiles: 12, color: '#ffffff' });
-  });
-
   it('keeps distinct item and weapon display names linked by catalog identity', () => {
     const renamed = structuredClone(files);
     renamed[0].entries.find(entry => entry.id === 'torch')!.name = 'Travel light';
@@ -157,7 +133,7 @@ describe('paired torches with a v2 catalog weapon', () => {
     expect(c.carriedWeapons[0].automation).not.toBe(c.carriedWeapons[1].automation);
   });
 
-  it('repairs v1 rows that hold nothing but the catalog light, and keeps an explicit override', () => {
+  it('repairs v1 rows that hold nothing but the catalog light, and converts an explicit override (task M2)', () => {
     const c = emptyCharacter('Hero');
     const bare = weaponFrom(torch), light = weaponFrom(torch), custom = weaponFrom(torch), other = weaponFrom(torch);
     delete bare.automation;
@@ -169,7 +145,8 @@ describe('paired torches with a v2 catalog weapon', () => {
     syncV2(c);
     expect(bare.automation).toEqual(fixture.automation);
     expect(light.automation).toEqual(fixture.automation);
-    expect(custom.automation).toEqual({ tokenLight: 'torch', tokenLightSettings: { rangeTiles: 12 } });
+    expect(Object.hasOwn(custom.automation!, 'rules')).toBe(true);
+    expect(JSON.stringify(custom.automation)).toContain('"rangeTiles":12');
     expect(other.automation).toEqual({ tokenLight: 'torch', notes: 'kept' });
     expect(c.inventory[0].qty).toBe(4);
   });
@@ -185,7 +162,7 @@ describe('paired torches with a v2 catalog weapon', () => {
     expect(list.automation).toEqual(fixture.automation);
   });
 
-  it('keeps a v1 light row when the v2 catalog weapon has no tokenLight step', () => {
+  it('converts a v1 light row on its own when the v2 catalog weapon has no tokenLight step (task M2)', () => {
     const copy = v2Files();
     copy[1].entries.find(entry => entry.id === 'torch')!.automation = { rules: [{ id: 'other', trigger: { type: 'passive' }, steps: [] }] } as never;
     const c = emptyCharacter('Hero');
@@ -194,7 +171,7 @@ describe('paired torches with a v2 catalog weapon', () => {
     delete bare.automation;
     c.activeWeapons = [light, bare];
     syncPairedEquipment(c, undefined, copy);
-    expect(light.automation).toEqual({ tokenLight: 'torch' });
+    expect(light.automation).toEqual({ rules: [{ id: 'token-light', trigger: { type: 'passive' }, steps: [{ type: 'tokenLight', preset: 'torch' }] }] });
     expect(bare.automation).toEqual({ rules: [{ id: 'other', trigger: { type: 'passive' }, steps: [] }] });
   });
 

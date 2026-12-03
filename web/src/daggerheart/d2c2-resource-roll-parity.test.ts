@@ -106,11 +106,11 @@ async function play(automation: Automation, version: 1 | 2, options: Play = {}) 
   return { transcript, c, ui };
 }
 
+/** Task M2: the v1 engine is gone; the v2 transcript, which equalled v1's (task D2-c2), is pinned as a snapshot. */
 async function same(automation: Automation, options: Play = {}) {
-  const v1 = await play(automation, 1, options);
   const v2 = await play(automation, 2, options);
-  expect(v2.transcript).toEqual(v1.transcript);
-  return v1.transcript as { state: unknown[]; dialog?: { text: string; input: string[]; buttons: unknown[] }; error?: string; rolls: Array<{ label: string;
+  expect(v2.transcript).toMatchSnapshot();
+  return v2.transcript as { state: unknown[]; dialog?: { text: string; input: string[]; buttons: unknown[] }; error?: string; rolls: Array<{ label: string;
     source?: string; expression: string; contributions?: unknown[][] }>; logs: unknown[]; net: number[]; closedAfterSend?: boolean };
 }
 
@@ -198,10 +198,8 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
     const sent = await play(auto, 2, { amount: '1' });
     const operations = sent.ui.commit.mock.calls.flatMap(call => call[0].runs).flatMap(run => run.result.operations);
     expect(operations.filter(op => op.type === 'use')).toHaveLength(1);
-    expect(Object.keys((await play(auto, 1, { amount: '1' })).c.usage)).toHaveLength(1);
     const cancelled = await play(auto, 2, { cancel: true });
     expect(cancelled.ui.commit).not.toHaveBeenCalled();
-    expect(Object.keys((await play(auto, 1, { cancel: true })).c.usage)).toHaveLength(0);
   });
 
   it.each([
@@ -218,22 +216,15 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
     expect(transcript.rolls).toEqual([]);
   });
 
-  it('keeps the Hope dice button usable at zero Hope in v1, where v2 disables it with the reason (documented difference)', async () => {
+  it('disables the Hope dice button at zero Hope with the reason (v1 opened a dialog that could not be submitted)', async () => {
     const auto = action({ hopeDice: { sides: 6, type: 'magic' } });
-    const v1 = await play(auto, 1, { setup: c => { c.hope.on = 0; } });
     const v2 = await play(auto, 2, { setup: c => { c.hope.on = 0; } });
-    // v1 opens a dialog whose confirming button is disabled; neither version can send or pay.
-    expect((v1.transcript.state as unknown[]).slice(1)).toEqual([false, '']);
-    expect((v1.transcript.dialog as { buttons: unknown[][] }).buttons).toEqual([['Cancel', false], ['Spend Hope and roll', true]]);
     expect((v2.transcript.state as unknown[]).slice(1)).toEqual([true, 'Not enough hope']);
-    for (const run of [v1, v2]) expect(run.transcript).toMatchObject({ rolls: [], logs: [], net: [0, 0] });
+    expect(v2.transcript).toMatchObject({ rolls: [], logs: [], net: [0, 0] });
   });
 
   it('posts before it pays, as v1 (F1b), and offers the same unpaid roll again when the post fails (documented difference from the open v1 dialog)', async () => {
     const auto = action({ resourceRoll: { resource: 'hope', sides: 6, type: 'magic' } });
-    const v1 = await play(auto, 1, { amount: '2', send: false });
-    expect(v1.transcript.error).toBe('Not connected. Nothing was spent.');
-    expect(v1.transcript.closedAfterSend).toBe(false);
     // The roll is posted first; a commit the host then rejects leaves it in chat, unpaid (as v1 can).
     {
       const { body } = installFakeDom();
@@ -295,27 +286,23 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
 
   it('plays a gold roll like v1: handfuls of 10 coins from the gold core track (task N2)', async () => {
     const gold = action({ resourceRoll: { resource: 'gold', sides: 20, type: 'magic' } });
-    const v1 = await play(gold, 1, { setup: c => { c.gold = 35; }, amount: '2' });
     const v2 = await play(gold, 2, { setup: c => { c.gold = 35; }, amount: '2' });
-    expect(v2.transcript).toEqual(v1.transcript);
-    expect(v1.transcript.dialog).toMatchObject({ text: 'RoarHandfuls of gold to spendCancelSpend handfuls of gold and roll',
+    expect(v2.transcript.dialog).toMatchObject({ text: 'RoarHandfuls of gold to spendCancelSpend handfuls of gold and roll',
       input: ['number', 'Handfuls of gold to spend', '1', '3', '1', '1'] });
-    expect(v1.transcript.rolls).toEqual([expect.objectContaining({ source: 'damage,magicdamage,spelldamage', label: 'Roar damage',
+    expect(v2.transcript.rolls).toEqual([expect.objectContaining({ source: 'damage,magicdamage,spelldamage', label: 'Roar damage',
       expression: '2d20', contributions: [['2 handfuls of gold', '2d20', undefined]] })]);
-    expect(v1.c.gold).toBe(15);
+    expect(v2.transcript.net).toEqual([0, 0]);
     const spends = v2.ui.commit.mock.calls.flatMap(call => call[0].runs).flatMap(run => run.result.operations)
       .filter(op => op.type === 'spend');
     expect(spends).toEqual([expect.objectContaining({ resource: { resource: { actor: 'self', track: 'gold' } }, amount: 20, before: 35, after: 15 })]);
   });
 
-  it('with 1-9 coins: v1 opens a dialog that cannot be submitted, v2 disables the button (documented minor difference)', async () => {
+  it('with 1-9 coins disables the button (v1 opened a dialog that could not be submitted)', async () => {
     const gold = action({ resourceRoll: { resource: 'gold', sides: 20, type: 'magic' } });
-    const v1 = await play(gold, 1, { setup: c => { c.gold = 9; }, cancel: true });
     const v2 = await play(gold, 2, { setup: c => { c.gold = 9; }, cancel: true });
-    expect(v1.transcript.state).toEqual(['Roar', false, '']);
-    expect((v1.transcript.dialog as { buttons: unknown[] }).buttons).toContainEqual(['Spend handfuls of gold and roll', true]);
     expect(v2.transcript.state).toEqual(['Roar', true, 'Not enough gold']);
-    for (const run of [v1, v2]) { expect(run.transcript.rolls).toEqual([]); expect(run.c.gold).toBe(9); }
+    expect(v2.transcript.rolls).toEqual([]);
+    expect(v2.c.gold).toBe(9);
   });
 
   it.each([

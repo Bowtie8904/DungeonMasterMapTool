@@ -1,0 +1,45 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`N2 gold core track > plays Gambler's Fallacy identically: handfuls of gold fund the roll 1`] = `
+{
+  "dialog": {
+    "input": [
+      "number",
+      "Handfuls of gold to spend",
+      "1",
+      "4",
+      "1",
+    ],
+    "text": "Throw the jarHandfuls of gold to spendCancelSpend handfuls of gold and roll",
+  },
+  "ends": {
+    "gold": 17,
+    "hope": 3,
+    "hp": 1,
+    "permanentHp": 0,
+    "qty": 1,
+    "scars": 0,
+    "stress": 2,
+  },
+  "logs": [],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "3 handfuls of gold",
+          "3d20",
+          undefined,
+        ],
+      ],
+      "expression": "3d20",
+      "label": "Throw the jar damage",
+      "source": "damage,magicdamage",
+    },
+  ],
+  "state": [
+    "Throw the jar",
+    false,
+    "",
+  ],
+}
+`;

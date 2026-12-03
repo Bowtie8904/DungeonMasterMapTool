@@ -1,0 +1,1368 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > cancels without rolling, paying or logging 1`] = `
+{
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "logs": [],
+  "net": [
+    0,
+    0,
+  ],
+  "rolls": [],
+  "state": [
+    "Roar (1 Stress)",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > composes with limits, steps, a report and a table, and consumes the limit 1`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -2,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "2 Hope",
+          "2d6",
+          undefined,
+        ],
+      ],
+      "expression": "2d6",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "damage,magicdamage,spelldamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > composes with limits, steps, a report and a table, and consumes the limit 2`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -2,
+    -1,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "2 Hope",
+          "2d6",
+          undefined,
+        ],
+      ],
+      "expression": "2d6",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "damage,magicdamage,spelldamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > composes with limits, steps, a report and a table, and consumes the limit 3`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -2,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "2 Hope",
+          "2d6",
+          undefined,
+        ],
+      ],
+      "expression": "2d6",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "damage,magicdamage,spelldamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > composes with limits, steps, a report and a table, and consumes the limit 4`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -1,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "2 Hope",
+          "2d6",
+          undefined,
+        ],
+      ],
+      "expression": "2d6",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "damage,magicdamage,spelldamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > is blocked before the dialog when another cost cannot be paid, like v1 1`] = `
+{
+  "logs": [],
+  "net": [
+    0,
+    0,
+  ],
+  "rolls": [],
+  "state": [
+    "Roar (3 Stress)",
+    true,
+    "Not enough free STRESS",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > is blocked like v1 when no 'hope' is left 1`] = `
+{
+  "logs": [],
+  "net": [
+    0,
+    0,
+  ],
+  "rolls": [],
+  "state": [
+    "Roar",
+    true,
+    "Not enough hope",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > is blocked like v1 when no 'stress' is left 1`] = `
+{
+  "logs": [],
+  "net": [
+    0,
+    0,
+  ],
+  "rolls": [],
+  "state": [
+    "Roar",
+    true,
+    "Not enough stress",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > pays the chosen amount beside every other cost, and rejects a declared cost of the rolled resource 1`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -3,
+    1,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "3 Hope",
+          "3d6",
+          undefined,
+        ],
+      ],
+      "expression": "3d6",
+      "kind": undefined,
+      "label": "Roar",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "card:Ward",
+    },
+  ],
+  "state": [
+    "Roar (1 Stress)",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > rejects the amount "" without rolling or paying, like v1 1`] = `
+{
+  "closedAfterSend": false,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": "Enter a whole number from 1 to 4.",
+  "logs": [],
+  "net": [
+    0,
+    0,
+  ],
+  "rolls": [],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > rejects the amount "0" without rolling or paying, like v1 1`] = `
+{
+  "closedAfterSend": false,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": "Enter a whole number from 1 to 4.",
+  "logs": [],
+  "net": [
+    0,
+    0,
+  ],
+  "rolls": [],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > rejects the amount "1.5" without rolling or paying, like v1 1`] = `
+{
+  "closedAfterSend": false,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": "Enter a whole number from 1 to 4.",
+  "logs": [],
+  "net": [
+    0,
+    0,
+  ],
+  "rolls": [],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > rejects the amount "5" without rolling or paying, like v1 1`] = `
+{
+  "closedAfterSend": false,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": "Enter a whole number from 1 to 4.",
+  "logs": [],
+  "net": [
+    0,
+    0,
+  ],
+  "rolls": [],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > renders the same amount dialog as v1 and names what was spent in the roll breakdown 1`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -2,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "2 Hope",
+          "2d6",
+          undefined,
+        ],
+      ],
+      "expression": "2d6",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "damage,magicdamage,spelldamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > renders the same amount dialog as v1 and names what was spent in the roll breakdown 2`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Mark Stress and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Stress to mark",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarStress to markCancelMark Stress and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    0,
+    1,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "1 Stress",
+          "1d6",
+          undefined,
+        ],
+      ],
+      "expression": "1d6",
+      "kind": undefined,
+      "label": "Roar",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "card:Ward",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > sends and pays the same roll for Hope dice, magic 1`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -1,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "1 Hope",
+          "1d6",
+          undefined,
+        ],
+      ],
+      "expression": "1d6",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "damage,magicdamage,spelldamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > sends and pays the same roll for Hope dice, physical 1`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -4,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "4 Hope",
+          "4d10",
+          undefined,
+        ],
+      ],
+      "expression": "4d10",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "damage,physicaldamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > sends and pays the same roll for Hope, magic 1`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -2,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "2 Hope",
+          "2d6",
+          undefined,
+        ],
+      ],
+      "expression": "2d6",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "damage,magicdamage,spelldamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > sends and pays the same roll for Hope, no type 1`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -4,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "4 Hope",
+          "4d6",
+          undefined,
+        ],
+      ],
+      "expression": "4d6",
+      "kind": undefined,
+      "label": "Roar",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "card:Ward",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > sends and pays the same roll for Hope, physical 1`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -3,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "3 Hope",
+          "3d8",
+          undefined,
+        ],
+      ],
+      "expression": "3d8",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "damage,physicaldamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > sends and pays the same roll for Stress, bonus per die 1`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Mark Stress and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Stress to mark",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarStress to markCancelMark Stress and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    0,
+    3,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "3 Stress",
+          "3d20+6",
+          undefined,
+        ],
+      ],
+      "expression": "3d20+6",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "damage,magicdamage,spelldamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > sends and pays the same roll for Stress, no type 1`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Mark Stress and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Stress to mark",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarStress to markCancelMark Stress and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    0,
+    2,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "2 Stress",
+          "2d12",
+          undefined,
+        ],
+      ],
+      "expression": "2d12",
+      "kind": undefined,
+      "label": "Roar",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "card:Ward",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > spends one of the resource 1`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -1,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "1 Hope",
+          "1d6",
+          undefined,
+        ],
+      ],
+      "expression": "1d6",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "damage,magicdamage,spelldamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > spends the whole pool of the resource 1`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -4,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "4 Hope",
+          "4d6",
+          undefined,
+        ],
+      ],
+      "expression": "4d6",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "damage,magicdamage,spelldamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > tags a magic roll from a domain card as spell damage and one from an item as plain magic damage, like v1 1`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -2,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "2 Hope",
+          "2d6",
+          undefined,
+        ],
+      ],
+      "expression": "2d6",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "Splendor - Level 1 Ability",
+        "text": "",
+      },
+      "source": "damage,magicdamage,spelldamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > tags a magic roll from a domain card as spell damage and one from an item as plain magic damage, like v1 2`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -2,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "2 Hope",
+          "2d6",
+          undefined,
+        ],
+      ],
+      "expression": "2d6",
+      "kind": undefined,
+      "label": "Roar damage",
+      "rollSource": {
+        "name": "Ward",
+        "source": "gear",
+        "text": "",
+      },
+      "source": "damage,magicdamage",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c2 resourceRoll and hopeDice sheet parity > tags a magic roll from a domain card as spell damage and one from an item as plain magic damage, like v1 3`] = `
+{
+  "closedAfterSend": true,
+  "dialog": {
+    "buttons": [
+      [
+        "Cancel",
+        false,
+      ],
+      [
+        "Spend Hope and roll",
+        false,
+      ],
+    ],
+    "className": "dh dh-rolldlg",
+    "input": [
+      "number",
+      "Hope to spend",
+      "1",
+      "4",
+      "1",
+      "1",
+    ],
+    "text": "RoarHope to spendCancelSpend Hope and roll",
+  },
+  "error": undefined,
+  "logs": [],
+  "net": [
+    -2,
+    0,
+  ],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "2 Hope",
+          "2d6",
+          undefined,
+        ],
+      ],
+      "expression": "2d6",
+      "kind": undefined,
+      "label": "Roar",
+      "rollSource": {
+        "name": "Ward",
+        "source": "gear",
+        "text": "",
+      },
+      "source": "item:Ward",
+    },
+  ],
+  "state": [
+    "Roar",
+    false,
+    "",
+  ],
+}
+`;

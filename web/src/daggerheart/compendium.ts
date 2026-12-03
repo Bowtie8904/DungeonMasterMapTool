@@ -5,7 +5,7 @@ import type { Automation } from './engine';
 import { formatText } from './texts';
 import { creationGrant } from './creation-declarations';
 import { dmSheetAuthorization, hostFetch } from '../api';
-import { LIVE_ON_LOAD_CONVERSION, loadCompendiumFile, type CatalogProblem } from './catalog-loader';
+import { loadCompendiumFile, type CatalogProblem } from './catalog-loader';
 import { convertStoredRow } from './stored-copies';
 
 export interface CompendiumFeature {
@@ -83,14 +83,14 @@ const catalogs = new WeakMap<CompendiumFetch, Map<string, CatalogCache>>();
 const CATEGORY_URL = '/api/compendium/';
 
 /**
- * Every category file goes through the mixed loader once per download (task R1): v2 sources are validated and run in the
- * v2 runtime, v1 sources stay verbatim on the v1 engine. An invalid source runs in neither and never fails the rest of the
- * category: the sheet reports it on that source (v2 dispatch), and its attributed diagnostics (category, entry and JSON
- * Pointer) are logged once per download and kept in `compendiumProblems`.
+ * Every category file goes through the mixed loader once per download (tasks R1 and M2): v2 sources are validated and run
+ * in the v2 runtime, and v1 sources of an external or old catalog are converted on load. A source that is invalid or cannot
+ * convert runs nowhere and never fails the rest of the category: the sheet reports it on that source (v2 dispatch), and its
+ * attributed diagnostics (category, entry and JSON Pointer) are logged once per download and kept in `compendiumProblems`.
  */
 const problems = new Map<string, CatalogProblem[]>();
 function loadedCategory(category: string, body: unknown): CompendiumFile {
-  const loaded = loadCompendiumFile(body, category, { convert: LIVE_ON_LOAD_CONVERSION });
+  const loaded = loadCompendiumFile(body, category);
   if (loaded.problems.length) {
     problems.set(category, loaded.problems);
     console.warn(`Compendium category "${category}": ${loaded.problems.length} automation source(s) cannot run:\n`
