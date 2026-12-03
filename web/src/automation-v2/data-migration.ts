@@ -294,7 +294,8 @@ function readSheets(campaigns: string): { sheets: SheetFile[]; blockers: string[
     let names: Record<string, string> = {};
     try {
       const saved = JSON.parse(readFileSync(join(folder, 'campaign.json'), 'utf8')) as Row;
-      if (typeof saved.system === 'string' && saved.system !== 'daggerheart') continue;
+      // The app compares the system case-insensitively (a saved campaign says "Daggerheart").
+      if (typeof saved.system === 'string' && saved.system.toLowerCase() !== 'daggerheart') continue;
       names = Object.fromEntries((Array.isArray(saved.actors) ? saved.actors : []).filter(isObject)
         .map((actor: Row) => [String(actor.id), String(actor.name ?? actor.id)]));
     } catch (error) {

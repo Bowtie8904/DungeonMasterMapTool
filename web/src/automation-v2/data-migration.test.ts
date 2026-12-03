@@ -177,7 +177,7 @@ function buildDataFolder(): Fixture {
     [join(campaigns, 'westmarch', 'sheets', 'cora.json')]: JSON.stringify(cora(), null, 2),
     [join(campaigns, 'northreach', 'sheets', 'dane.json')]: JSON.stringify(dane(), null, 2),
   };
-  write(join(campaigns, 'westmarch', 'campaign.json'), { id: 'westmarch', name: 'Westmarch', system: 'daggerheart',
+  write(join(campaigns, 'westmarch', 'campaign.json'), { id: 'westmarch', name: 'Westmarch', system: 'Daggerheart',
     actors: [{ id: 'aria', name: 'Aria' }, { id: 'bram', name: 'Bram' }, { id: 'cora', name: 'Cora' }], players: [] });
   write(join(campaigns, 'northreach', 'campaign.json'), { id: 'northreach', name: 'Northreach', actors: [{ id: 'dane', name: 'Dane' }], players: [] });
   for (const [path, text] of Object.entries(sheets)) { mkdirSync(join(path, '..'), { recursive: true }); writeFileSync(path, `${text}\n`); }
