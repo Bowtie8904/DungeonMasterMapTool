@@ -51,4 +51,5 @@ dmmt-settings.ini
 logs/
 /campaigns/
 /dmmap-campaigns/
+/automation-v2-migration-backups/
 /DH_SRD_2_2026_08_25.pdf
