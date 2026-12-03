@@ -17,7 +17,7 @@ import {
 import { comboDie, criticalMeleeBonus, refocus, shiftStance } from './brawler';
 import { chooseStance } from './brawler-view';
 import { activateAura, assumeBeastform, canCastDomain, catalogBeastforms, channelElement, domainCastBlocker, transformBeastform } from './druid';
-import { isTransformationEffect, transformationLabel } from './engine';
+import { effectFeatures, isTransformationEffect, transformationLabel } from './engine';
 import { cachedInventoryRarity, fetchCompendiumCategory, syncPairedEquipment } from './compendium';
 import { gradedItemName, rarityGrade, tierGrade } from './inventory-grade';
 import { chooseBeastform } from './druid-view';
@@ -2269,7 +2269,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
           ? `Deathrun: ${e.counter.value} damage use${e.counter.value === 1 ? '' : 's'}${e.deathrunRemaining ? ` · ${e.deathrunRemaining.length} weapon dice remain` : ''}`
           : `Die: ${e.counter.value} / d${effectCounterMax(c, e)}`))] : []),
         ...(mods.length ? [el('div', { class: 'badges' }, ...mods.map((m) => tag(m)))] : []),
-        ...(isTransformationEffect(e) || !actorAutomationAvailable(e.sourceActorId) ? [] : e.features ?? []).map(f => {
+        ...(isTransformationEffect(e) || !actorAutomationAvailable(e.sourceActorId) ? [] : effectFeatures(e)).map(f => {
           const node = featureCard(f);
           const actions = actionRow(`feat:${f.name}`, f.automation, f.name);
           if (actions) node.append(actions);
@@ -2432,11 +2432,12 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const drop = el('button', { type: 'button', class: 'small' }, `Drop ${transformationLabel(c)!}`);
     drop.addEventListener('click', () => { c.effects = c.effects.filter(e => e !== form); render(); });
     // A v2 form's features are nested sources of the effect (task J1); a v1 form's are keyed by name.
-    const rows = (form.features ?? []).map((f, i) => {
+    const rows = effectFeatures(form).map((f, i) => {
       const node = featureCard(f);
       const actions = actionRow(automationKind(f.automation) === 'v2' ? `effect:${form.id}/feature:${i}` : `feat:${f.name}`, f.automation, f.name);
       if (actions) node.append(actions);
-      return node;
+      // Posted as the sheet stores it (the host finds an effect's features on the sheet), without the displayed source.
+      return share(node, { category: 'feature', item: form.features![i] });
     });
     return card(form.name, drop, ...(form.weapon ? [weaponSlot(form.weapon)] : []), ...rows);
   }
