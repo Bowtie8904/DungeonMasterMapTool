@@ -3687,7 +3687,7 @@
          "chatButton": "True Strike"
         },
         "condition": {
-         "expr": "(event.roll.kind != \"damage\")"
+         "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
         }
        }
       ]
@@ -16783,7 +16783,7 @@
          "chatButton": "Ranger’s Focus: reroll (ends the feature)"
         },
         "condition": {
-         "expr": "(hasEffect(\"Ranger’s Focus\")) && (event.roll.kind != \"damage\")"
+         "expr": "(hasEffect(\"Ranger’s Focus\")) && (event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
         }
        }
       ]
@@ -21461,7 +21461,7 @@
          "chatButton": "Patron’s Boon: reroll with advantage"
         },
         "condition": {
-         "expr": "(event.roll.kind != \"damage\")"
+         "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
         }
        }
       ]

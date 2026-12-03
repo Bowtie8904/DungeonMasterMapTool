@@ -1230,6 +1230,76 @@ class OnlineSessionServerTest {
         } finally { ws.abort(); }
     }
 
+    /**
+     * The v2 Adaptability (Human) on a real posted roll: its batch is accepted only for a roll tagged as using an Experience, and the
+     * repeat its roller posts, rebuilt from the posted breakdown (whose absent part sources the host writes as null), is rolled.
+     */
+    @Test
+    void v2AdaptabilityRerollsARealPostedRollThatUsedAnExperience() throws Exception {
+        ObjectNode sheet = splendorActor("human");
+        JsonNode adaptability = null;
+        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("ancestries.json").toFile()).path("entries"))
+            for (JsonNode feature : entry.path("features")) if ("Adaptability".equals(feature.path("name").asText())) adaptability = feature;
+        assertNotNull(adaptability);
+        assertEquals("source:experience", adaptability.path("automation").path("rules").path(0).path("trigger").path("on").asText());
+        sheet.withArray("heritage").add(((ObjectNode) adaptability.deepCopy()).put("instanceId", "adapt"));
+        store.saveSheet(campaign.getId(), "human", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            java.util.function.Function<String, JsonNode> post = source -> {
+                ObjectNode input = MAPPER.createObjectNode().put("type", "roll").put("kind", "duality").put("actorId", "human")
+                        .put("label", "Instinct").put("expression", "2d12+3+2").put("source", source);
+                ArrayNode parts = input.putArray("contributions");
+                parts.addObject().put("label", "Hope die").put("expression", "1d12");
+                parts.addObject().put("label", "Fear die").put("expression", "1d12");
+                parts.addObject().put("label", "Instinct trait").put("expression", "3");
+                parts.addObject().put("label", "Experience - Trail").put("expression", "2");
+                try {
+                    ws.sendText(input.toString(), true).join();
+                    return inbox.next("roll");
+                } catch (Exception e) { throw new IllegalStateException(e); }
+            };
+            java.util.function.Function<JsonNode, ObjectNode> adapt = roll -> {
+                ObjectNode request = k8Batch("human", "adapt", "Adaptability", "heritage", "trigger-reroll", roll);
+                ObjectNode spend = request.withArray("operations").addObject().put("type", "spend").put("amount", 1).put("before", 0).put("after", 1);
+                spend.putObject("resource").putObject("resource").put("actor", "human").put("track", "stress");
+                request.putArray("reports");
+                return request;
+            };
+            // A roll without an Experience is not one Adaptability reacts to; refusing it spends nothing.
+            var refused = automationBatchHttp(cookie, adapt.apply(post.apply("action,trait:Instinct")));
+            assertEquals(403, refused.statusCode(), refused.body());
+            assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "human")).path("stress").path("on").asInt());
+            JsonNode roll = post.apply("action,trait:Instinct,experience");
+            assertTrue(roll.path("breakdown").path(0).path("rollSource").isNull(), roll.toString());
+            var response = automationBatchHttp(cookie, adapt.apply(roll));
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "human")).path("stress").path("on").asInt());
+            // The repeat as the roller's client posts it: the posted roll's parts, null sources included.
+            ObjectNode repeat = MAPPER.createObjectNode().put("type", "roll").put("kind", "duality").put("actorId", "human")
+                    .put("ref", "adapt-repeat").put("label", "Instinct - Adaptability: reroll").put("expression", roll.path("expression").asText())
+                    .put("source", "action,trait:Instinct,experience,reroll");
+            ArrayNode parts = repeat.putArray("contributions");
+            for (JsonNode part : roll.path("breakdown"))
+                parts.addObject().put("label", part.path("label").asText()).put("expression", part.path("expression").asText())
+                        .set("rollSource", part.path("rollSource"));
+            inbox.messages.clear();
+            ws.sendText(repeat.toString(), true).join();
+            JsonNode reply = null;
+            long end = System.currentTimeMillis() + 5000;
+            while (reply == null && System.currentTimeMillis() < end) {
+                JsonNode next = inbox.messages.poll(200, TimeUnit.MILLISECONDS);
+                if (next != null && List.of("roll", "error").contains(next.path("type").asText())) reply = next;
+            }
+            assertNotNull(reply);
+            assertEquals("roll", reply.path("type").asText(), reply.toString());
+            assertEquals("adapt-repeat", reply.path("ref").asText());
+            assertEquals(4, reply.path("breakdown").size());
+        } finally { ws.abort(); }
+    }
+
     @Test
     void v2ChatRollConsequenceIsShownWithTheHostTotalLikeV1FeatureRolls() throws Exception {
         // Automation v2 (G2c): a chat roll's consequence is the line v1's host-rolled feature roll showed under the source's name.

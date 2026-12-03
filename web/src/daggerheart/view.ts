@@ -11,7 +11,7 @@ import {
 } from './data';
 import {
   ActionDef, ActiveEffect, Automation, RollBonus, StatSource, activeFeatures, activeWeapons, actionBlocker, actionCost, addEffect, asksSpellcastRoll, consumeBonus, costText,
-  availableRollOptions, commitRollOptions, configuredRollOption, criticalBonus, damageContributions, damageRollFormula, derivedStats, deathrunProficiency, unflooredProficiency, evalValue, experienceModifier, experienceRefundResult, resourceDefinitions, rollBonus, rollOptionQuantityMax,
+  availableRollOptions, commitRollOptions, configuredRollOption, criticalBonus, damageContributions, damageRollFormula, derivedStats, deathrunProficiency, unflooredProficiency, evalValue, EXPERIENCE_ROLL_TAG, experienceModifier, experienceRefundResult, resourceDefinitions, rollBonus, rollOptionQuantityMax,
   damagePool, effectCounterMax, effectCounterText, effectiveAdvantage, maximizeDamageDie, maximizableDamageDice, poolDice, rollAdvantageDie, rollDisadvantageDie, rollLocal, rollOptionDice, rollOptionLabel, rollOptionSourceIndex, optionRowParts, actionButtonText, actionTextVars, blockedTitle, rollTargets, routeDeathAction, runActionDetailed, selectedRollBonus, selectionBlocker, setTrackSlots, sheetActions, signedDice, statBreakdown, syncDerived, withDerivedValues, traitContributions, traitTotal, usesLeft, usesMax,
 } from './engine';
 import { comboDie, criticalMeleeBonus, refocus, shiftStance } from './brawler';
@@ -3665,6 +3665,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
       } : {
         label,
         source: [...effectiveTargets(),
+          ...(e && !targets.includes('companion') ? [EXPERIENCE_ROLL_TAG] : []),
           ...selectedOptionTags(staged),
           ...(selected().some(s => s.option.proficiency) || v2Outgoing().some(s => s.proficiency)
             ? [`proficiency:${selected().reduce((n, s) => n + (s.option.proficiency ?? 0), 0) + v2Outgoing().reduce((n, s) => n + (s.proficiency ?? 0), 0)}`] : []),

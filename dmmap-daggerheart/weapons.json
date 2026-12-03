@@ -3303,7 +3303,7 @@
        "chatButton": "Lucky: reroll the failed attack"
       },
       "condition": {
-       "expr": "(event.roll.kind != \"damage\")"
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
       }
      }
     ]
@@ -9765,7 +9765,7 @@
        "chatButton": "Rebounding: reroll with disadvantage"
       },
       "condition": {
-       "expr": "(event.roll.kind != \"damage\")"
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
       }
      }
     ]
@@ -12709,7 +12709,7 @@
        "chatButton": "Targeted: next weapon attack succeeds"
       },
       "condition": {
-       "expr": "(event.roll.kind != \"damage\") && (event.roll.weapon && contains(event.roll.tags, \"attack\"))"
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (event.roll.weapon && contains(event.roll.tags, \"attack\"))"
       }
      }
     ]

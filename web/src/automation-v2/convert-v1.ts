@@ -1763,6 +1763,9 @@ class SourceConverter {
     for (const trait of TRAITS) if (target === `trait:${trait}`) return `trait:${trait}`;
     // Task J2: v1 matches the `companion` tag of a companion command or attack roll, as any roll tag.
     if (target === 'companion') return 'source:companion';
+    // The roll owner tags a roll that used one of the character's own Experiences `experience` (EXPERIENCE_ROLL_TAG); v1 matches
+    // it as any roll tag.
+    if (target === 'experience') return 'source:experience';
     // Task K6: the damage-type roll tags v1 matches by tag (engine.ts rollBonus) select the roll by that exact tag.
     if ((DAMAGE_TAGS as readonly string[]).includes(target) && target !== 'damage') return `source:${target}`;
     if (/^(?:card:|feat:|featureAction:(?:card:|feat:))/.test(target) && target.length <= 505)
@@ -6257,7 +6260,10 @@ class SourceConverter {
     if (when !== 'always') gates.push('event.roll.kind != "damage"');
     if (when === 'fear' || when === 'hope') gates.push(`!event.roll.critical && event.roll.outcome == "${when}"`);
     if (when === 'hopeOrCritical') gates.push('(event.roll.critical || event.roll.outcome == "hope")');
-    // "failure" is deliberately table-confirmed in v1, including rolls with Hope.
+    // "failure" is table-confirmed, including rolls with Hope, while the difficulty is unknown; a roll known to succeed (a critical
+    // or a total at the known difficulty) never offers it. A failedOnly trigger's own gate below already says so.
+    const failedOnly = input.failedOnly !== undefined && flag(input.failedOnly, `${path}/failedOnly`);
+    if (when === 'failure' && !failedOnly) gates.push('!event.roll.critical && (!event.roll.successKnown || !event.roll.success)');
     if (when === 'success') {
       if (input.difficulty !== undefined)
         gates.push(`(event.roll.critical || event.roll.total >= ${numeric(input.difficulty, `${path}/difficulty`)})`);
@@ -6276,7 +6282,7 @@ class SourceConverter {
     if (input.successIfKnown !== undefined && flag(input.successIfKnown, `${path}/successIfKnown`))
       gates.push('!event.roll.successKnown || event.roll.critical || event.roll.success');
     // Task K7: v1's host reads a failed-only trigger's own difficulty when it has one (validateTrigger), else the roll's.
-    if (input.failedOnly !== undefined && flag(input.failedOnly, `${path}/failedOnly`))
+    if (failedOnly)
       gates.push(when !== 'success' && input.difficulty !== undefined
         ? `!event.roll.critical && event.roll.total < ${numeric(input.difficulty, `${path}/difficulty`)}`
         : '!event.roll.critical && (!event.roll.successKnown || !event.roll.success)');

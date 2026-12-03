@@ -724,7 +724,8 @@
        "texts": {
         "chatButton": "Adaptability: reroll"
        },
-       "on": "duality",
+       "on": "experience",
+       "rollSection": "other",
        "when": "failure",
        "description": "Only when the failed roll used one of your Experiences.",
        "cost": {
