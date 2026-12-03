@@ -306,6 +306,9 @@ final class AutomationBatch {
         }
 
         Set<String> changed = new java.util.LinkedHashSet<>();
+        // Task K8: effects this batch applied; a replaceSourceEverywhere sweep removes only effects held before the batch, so one
+        // batch can apply the caster's effect to several characters (v1 swept once before applying to every target).
+        Set<String> appliedEffects = new java.util.HashSet<>();
         Set<String> stockChanged = new java.util.LinkedHashSet<>();
         // Inventory rows a consumeItem emptied: like v1's useConsumableUnit they leave the sheet once the whole batch applied.
         List<Object[]> emptied = new ArrayList<>();
@@ -474,16 +477,17 @@ final class AutomationBatch {
                         // Task K8: the caster's earlier effect leaves the holder too, also where the sheet could not see it (an
                         // NPC token is known by identity only), as v1's sweep included the target.
                         if ("replaceSourceEverywhere".equals(effect.path("stacking").asText()))
-                            removeCasterEffects(target, effect.path("key").asText(), key, effect.path("sourceActorId").asText());
+                            removeCasterEffects(target, effect.path("key").asText(), key, effect.path("sourceActorId").asText(), appliedEffects);
                         rejectStackConflict(effects, effect, actorId);
                         effects.add(effect);
+                        appliedEffects.add(id);
                         // Task K8 (v1 exclusiveSource): the caster's effect of this key and source leaves every other character
                         // the batch holds (the caller loads every active character's saved sheet that holds one); the runtime
                         // replaced it on the holder only (as replaceSource), so the other characters' copies are the host's.
                         if ("replaceSourceEverywhere".equals(effect.path("stacking").asText()))
                             for (Map.Entry<String, ObjectNode> other : sheets.entrySet())
                                 if (!other.getKey().equals(targetId)
-                                        && removeCasterEffects(other.getValue(), effect.path("key").asText(), key, effect.path("sourceActorId").asText()))
+                                        && removeCasterEffects(other.getValue(), effect.path("key").asText(), key, effect.path("sourceActorId").asText(), appliedEffects))
                                     changed.add(other.getKey());
                     } else {
                         closed(op, Set.of("type", "holder", "id", "key", "reason"),
@@ -1925,7 +1929,7 @@ final class AutomationBatch {
      * {@code permanent} marks the vaulted card permanently vaulted; a fixed testing loadout keeps it in place, marked, and cannot swap.
      */
     private static void applyCardMove(JsonNode op, Map<String, ObjectNode> sheets, Map<String, SourceMeta> metadata, String actorId) {
-        closed(op, Set.of("type", "source", "operation", "card", "at", "own", "permanent", "take", "takeAt"),
+        closed(op, Set.of("type", "source", "operation", "card", "at", "own", "permanent", "locked", "take", "takeAt"),
                 Set.of("type", "source", "operation", "card", "at"));
         String key = sourceKey(op, metadata, actorId);
         ObjectNode sheet = sheetForSource(sheets, key, actorId);
@@ -1955,12 +1959,19 @@ final class AutomationBatch {
         } else {
             if (op.has("take") || op.has("takeAt")) reject(400, "Only a swap takes a vault card.", actorId);
             boolean permanent = op.path("permanent").asBoolean(false);
+            // Task K8: a locked card (v1 Resurrection's resurrectionVaulted) stays vaulted against any later save (preserveSave).
+            boolean locked = op.path("locked").asBoolean(false);
+            if (locked && !permanent) reject(400, "Only a permanently vaulted card can be locked.", actorId);
             if (permanent && testing) {
                 if (!(loadout.get(at) instanceof ObjectNode card)) reject(400, "The saved loadout is invalid.", actorId);
-                else card.put("permanentlyVaulted", true);
+                else {
+                    card.put("permanentlyVaulted", true);
+                    if (locked) card.put("vaultLocked", true);
+                }
             } else {
                 JsonNode moved = loadout.remove(at);
                 if (permanent && moved instanceof ObjectNode flagged) flagged.put("permanentlyVaulted", true);
+                if (locked && moved instanceof ObjectNode flagged) flagged.put("vaultLocked", true);
                 vault.add(moved);
             }
         }
@@ -1983,13 +1994,18 @@ final class AutomationBatch {
      * stay. Returns whether one was removed.
      */
     static boolean removeCasterEffects(ObjectNode sheet, String key, String source, String caster) {
+        return removeCasterEffects(sheet, key, source, caster, Set.of());
+    }
+
+    /** As above, keeping the effects whose IDs are in {@code keep} (the ones the current batch applied). */
+    static boolean removeCasterEffects(ObjectNode sheet, String key, String source, String caster, Set<String> keep) {
         if (!(sheet.get("effects") instanceof ArrayNode effects)) return false;
         boolean removed = false;
         for (int i = effects.size() - 1; i >= 0; i--) {
             JsonNode effect = effects.get(i);
             if (!key.equals(effectKey(effect)) || !source.equals(effect.path("sourceKey").asText())
                     || !caster.equals(effect.path("sourceActorId").asText()) || effect.path("dmManaged").asBoolean(false)
-                    || PERMANENT.equals(effect.path("until").asText())) continue;
+                    || PERMANENT.equals(effect.path("until").asText()) || keep.contains(effect.path("id").asText())) continue;
             effects.remove(i);
             removed = true;
         }

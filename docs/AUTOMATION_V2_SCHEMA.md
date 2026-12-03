@@ -2169,9 +2169,9 @@ Hope's extra Hope die, `AutomationBatchG2eTest`.
 
 Task K8 converts the K rows and blockers that the agreed primitives, plus four small reusable extensions, express, with **primitives, not a
 registered handler**: `EffectDef.exclusiveSource`, `ActionDef.otherPlayerOnly`, the `party`, `allActors` and `anyActor` targets, a host-run
-`endOnSourceSevere` and the Splendor kind `resurrection`. Floor **895/994** (887 before K8): Halfling (Luckbringer), Skykin (Eye of the Storm),
-the `bard` class entry (Rally), Reassurance, Resurrection, Book of Ava (Tava's Armor), Book of Sitil (Parallela) and Wall Walk convert and are
-rewritten in the maintained catalogs.
+`endOnSourceSevere` and the Splendor kind `resurrection`. Floor **912/994** (904 before K8, after L2c): Halfling (Luckbringer), Skykin (Eye of the
+Storm), the `bard` class entry (Rally), Reassurance, Resurrection, Book of Ava (Tava's Armor), Book of Sitil (Parallela) and Wall Walk convert and
+are rewritten in the maintained catalogs.
 
 **Extensions** (each in `schema.ts`, the JSON Schema, both validators where a constraint applies, and the shared conformance fixtures):
 - *Roll audience `otherPlayer`* (v1 `otherPlayerOnly`): an after-roll rule for a roll that another player posted. The sheet decides it from the
@@ -2184,12 +2184,17 @@ rewritten in the maintained catalogs.
   sheet adds every other active actor of the campaign without a host-linked copy as an identity-only snapshot (`sheetless`, `sheetlessActor` in
   evaluate.ts), offered by `anyActor` alone, as v1's picker listed the campaign's actors (no new data crosses the wire). Reading its level, stats or
   tracks, or changing a track, fails (`reference`, "<name> has no character sheet"). The host accepts a batch whose operations name such an actor only
-  to apply or remove its effects, and starts its sheet empty, as v1's `storedSheet` did; anything else still refuses (403).
+  to apply or remove its effects, and starts its sheet empty, as v1's `storedSheet` did; anything else still refuses (403). Such a sheet holds no
+  character data (`LinkedActors.hasCharacter`: no HP track), so the host sends no copy of it: a player's character that received an effect this way
+  stays identity-only, offered to `anyActor` alone, never as a party, allActors or Salvation candidate.
 - *Effect stacking `replaceSourceEverywhere`* (v1 `exclusiveSource`, and `endOnSourceSevere` on an effect v1's host feature action applies): the
   same caster's effect of that key and source is removed from every character before it is applied, so one character holds it at a time. Only on
   an `applyEffect` step of an action, roll or claim rule (code `context`, TS and Java). The run replaces it on the holder as `replaceSource`; the
   host loads every other active character's saved sheet that holds one and the batch removes it there (`AutomationBatch.removeCasterEffects`: same
-  key, `sourceKey` and `sourceActorId`; DM-managed and permanent effects stay), as v1's `removeSevereEffectsFromSource` swept every actor.
+  key, `sourceKey` and `sourceActorId`; DM-managed and permanent effects stay), as v1's `removeSevereEffectsFromSource` swept every actor. The
+  sweep removes only effects held before the batch (the run, only those held before the run), so one batch can give the caster's effect to
+  several characters, as v1 swept once before applying to every target. Accepted difference: v1 swept every exclusive effect of that caster and
+  source whatever its name, and DM-managed or permanent ones too; v2 sweeps only the same key and keeps DM-managed and permanent effects.
   A unique exclusive effect (Tava's Armor, Parallela) also removes any caster's effect of that name from the target first (a `removeEffect` step,
   v1's removal by name); the host now accepts removing another caster's effect from another character when a later operation of the same batch
   applies an effect of the same key to that character, and still refuses it otherwise (403).
@@ -2202,10 +2207,11 @@ rewritten in the maintained catalogs.
   such an effect: stacking `replaceSourceEverywhere`. Elsewhere v1 never read `exclusiveSource` (rejected); a claimed benefit's or Spellcast
   success's `endOnSourceSevere` keeps `v1-host-stacking`.
 - `splendorAction: "resurrection"` (after its card's Spellcast roll, as v1's host checks): `roll` 1d6, a report "Resurrection d6: N.", and on 5 or
-  lower `moveCard {operation: "vault", permanent: true}` of its own card (for a Copycat-borrowed Resurrection, the Copycat card, as v1), else
-  "Resurrection remains available.". v1 also set the sheet flag `resurrectionVaulted`; `SplendorActions.preserveSave` now keeps any card that was
-  permanently vaulted in the previous save vaulted against a stale save (by the card's mark, the v1 flag still honoured), which also guards a
-  converted Vitality's card.
+  lower `moveCard {operation: "vault", permanent: true, locked: true}` of its own card (for a Copycat-borrowed Resurrection, the Copycat card, as
+  v1), else "Resurrection remains available.". v1 also set the sheet flag `resurrectionVaulted`, with which `SplendorActions.preserveSave` kept
+  the card vaulted against any later save. The new `moveCard.locked` (only with `permanent`; schema, both validators, conformance fixtures) is that
+  marker made generic: the host marks the card `vaultLocked`, and `preserveSave` keeps a locked card vaulted as it keeps a flagged sheet's cards.
+  Other permanently vaulted cards (a converted Vitality) are not guarded there, as v1 did not guard them there.
 
 **Differences from v1.** Resurrection's d6 is rolled by the sheet, and the move's line "moved Resurrection to the vault permanently" stands for
 v1's "Resurrection is permanently vaulted.". Report lines of party and allActors actions follow the v2 runtime, not v1's ("Ally: Gained 1 hope.",
@@ -2220,12 +2226,17 @@ sweep of `replaceSourceEverywhere` on other characters before the host's next co
   rules with the inviting character's current instance id of each effect key that a claim rule's effect names in `hasSourceEffect`, refuses a claim
   whose stamped instance is gone, stores it on the claimed effect, and the effect lifecycle (browser and host) evaluates `hasSourceEffect(key)`
   against the applying character's sheet and that instance; plus an expression-valued `invite.maxClaims` for Conjured Steeds (Hope spent − 1).
-  Vital Ward and Zone of Protection are also held by L2c (effect mitigation, `protectionZone`) and Zone by L2 (`resetValue`).
+  Vital Ward is held only by this since L2c; Zone of Protection also by L2c's `protectionZone` and L2 (`resetValue`).
 - `linkedTokenResource` (Invisibility): the recipient's action roll option spends the caster's token pool and the effect ends with the last token;
   needs a recipient pool binding to another character's source pool, spent in the recipient's roll commit. Its target and stacking convert.
-- `witchGrant` talisman/lifeblood/runeWard/sprites, `witchLinked`, `witchAction` and `lunarPhases`: each linked or lunar effect carries effect
-  mitigation (task L2c); the item-held recipient and the recipient pool binding stay proposed as in K2.
-- Shield Aura (anyActor, exclusiveSource convert): its effect's mitigation (`endEffectIfNoHp`, L2c).
+- `witchGrant` talisman/lifeblood/runeWard/sprites, `witchLinked` and `witchAction` talisman/lifeblood (re-checked after L2c converted their
+  effect mitigation): the linked effect goes to the holder of a transferable item the host creates, or every recipient spends the caster's pool
+  through a mirrored resource; the item-held recipient and the recipient pool binding stay proposed as in K2.
+- `lunarPhases` and `witchAction` lunarRoll/lunarAdvance (the face-1 mitigation converts since L2c): lunarAdvance reads the counter of the held
+  lunar-phases effect, which the player can also edit on the card, and no expression reads another effect's state. Proposed: an
+  `effectState(key, state)` expression (both evaluators, conformance fixtures); the roll is then `roll` + `branch` per face + `applyEffect` with the
+  face as the effect counter's initial value.
+- Shield Aura (its anyActor target and exclusiveSource convert): its effect's mitigation option `endEffectIfNoHp` (owner L).
 - Invigoration keeps `v1-splendor` (cross-actor use restore and host-rolled Hope dice).
 
 **Parity.** `k8-host-linked-workflows.test.ts` runs each converted entry on a v2 sheet with host-linked party copies and NPC tokens and compares it
@@ -2640,7 +2651,7 @@ conformance fixtures); the host skips an inactive card's rewards as the browser 
 - `storeRoll` (Sparkleweave) and `storeHalvedDamage` (Claws of Yifang): typed effect-instance `params` (browser
   `validationProblem`, host `SourceAutomation.validate`) and an `effectParam(key, name, default)` expression (browser, host
   evaluator, evaluation conformance fixtures), as proposed in L2a; not built.
-- `endEffectIfNoHp`: its only user, Shield Aura, is held by `ActionDef.target` and `exclusiveSource` (K); the proposed
+- `endEffectIfNoHp`: its only user, Shield Aura, was held by `ActionDef.target` and `exclusiveSource` (K; both convert since K8); the proposed
   `event.damage.markedHpWithout` consequence value is not built.
 - `protectionZone` (L2b) and an attachment's mitigation (Valorstone, `v1-attached-mitigation`) stay open as before.
 
@@ -3826,8 +3837,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **904/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **912/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

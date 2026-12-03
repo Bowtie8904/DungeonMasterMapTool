@@ -558,6 +558,8 @@ class Execution {
   private evaluationState?: WorkflowState;
   readonly operations: Operation[] = [];
   readonly reports: string[] = [];
+  /** Task K8: effects this run applied; a replaceSourceEverywhere replacement removes only effects held before the run. */
+  private readonly appliedEffects = new Set<string>();
   /** Task J0: finished parts of the run that ran as another source (see `RunSegment`), and where the current part starts. */
   readonly segments: RunSegment[] = [];
   private segment?: { source: string; start: number };
@@ -1971,9 +1973,11 @@ class Execution {
     // key and source from every other character (AutomationBatch.removeCasterEffects, v1 exclusiveSource), which only the host knows.
     else if (effect.stacking === 'replaceSource' || effect.stacking === 'replaceSourceEverywhere')
       this.removeEffects(holder, list, other => other.key === effect.key && other.source === frame.source.key
-        && !(other as { protected?: boolean }).protected, 'replaced');
+        && !(other as { protected?: boolean }).protected
+        && !(effect.stacking === 'replaceSourceEverywhere' && this.appliedEffects.has(other.id)), 'replaced');
     if (list.length >= MAX_RUNTIME_ITEMS) this.fail(frame, path, 'limit', `A holder carries at most ${MAX_RUNTIME_ITEMS} effects`);
     const id = this.newId(frame, path);
+    this.appliedEffects.add(id);
     list.push({ id, key: effect.key, source: frame.source.key, ...effect.group !== undefined && { group: effect.group },
       ...effect.tags !== undefined && { tags: [...effect.tags] } });
     const { bindings: _unused, ...definition } = structuredClone(effect);
@@ -2370,7 +2374,7 @@ class Execution {
     } else if (own < 0) this.fail(frame, path, 'reference', 'This card is no longer in your active loadout.');
     const card = zones.loadout[index];
     this.emit({ type: 'moveCard', source: frame.source.key, operation: 'vault', card: card.name, at: index,
-      ...step.prompt === undefined && { own: true }, ...step.permanent && { permanent: true } });
+      ...step.prompt === undefined && { own: true }, ...step.permanent && { permanent: true }, ...step.locked && { locked: true } });
     return summary(card);
   }
 

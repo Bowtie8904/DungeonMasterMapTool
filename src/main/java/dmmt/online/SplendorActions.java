@@ -69,21 +69,25 @@ final class SplendorActions {
                 effects.add(effect.deepCopy());
             }
         }
-        // v1's Resurrection marks the sheet (resurrectionVaulted); a v2 permanent card move (moveCard {permanent}, task K8's converted
-        // Resurrection, Vitality) marks only the card. Either way a permanently vaulted card stays vaulted against a stale save.
+        // v1's Resurrection marks the sheet (resurrectionVaulted) and keeps its permanently vaulted cards; a v2 locked card move
+        // (moveCard {permanent, locked}, task K8's converted Resurrection) marks only the card (vaultLocked), which stays vaulted alike.
+        // Other permanently vaulted cards (a v2 Vitality) are not guarded here, as v1 did not guard them here.
         boolean flagged = previous.path("resurrectionVaulted").asBoolean();
         if (flagged) saved.put("resurrectionVaulted", true);
         else saved.remove("resurrectionVaulted");
         for (JsonNode card : previous.path("vault")) {
-            if (!card.path("permanentlyVaulted").asBoolean() && !(flagged && "Resurrection".equals(card.path("name").asText()))) continue;
+            boolean locked = card.path("vaultLocked").asBoolean();
+            if (!locked && !(flagged && (card.path("permanentlyVaulted").asBoolean() || "Resurrection".equals(card.path("name").asText()))))
+                continue;
             String name = card.path("name").asText();
             ObjectNode permanent = card.deepCopy();
             permanent.put("permanentlyVaulted", true);
-            // A save that already keeps the card permanently vaulted is left as it is (its vault order and refreshed card data included).
+            // A save that still keeps a locked card locked in the vault is left as it is (its vault order and refreshed card data included).
             boolean inLoadout = false, kept = false;
             for (JsonNode row : saved.path("loadout")) inLoadout |= name.equals(row.path("name").asText());
-            for (JsonNode row : saved.path("vault")) kept |= name.equals(row.path("name").asText()) && row.path("permanentlyVaulted").asBoolean();
-            if (kept && !inLoadout) continue;
+            for (JsonNode row : saved.path("vault"))
+                kept |= name.equals(row.path("name").asText()) && row.path("permanentlyVaulted").asBoolean() && row.path("vaultLocked").asBoolean();
+            if (!flagged && kept && !inLoadout) continue;
             ArrayNode loadout = saved.withArray("loadout"), vault = saved.withArray("vault");
             for (int i = loadout.size() - 1; i >= 0; i--)
                 if (name.equals(loadout.path(i).path("name").asText())) loadout.remove(i);

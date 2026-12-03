@@ -12483,7 +12483,8 @@
          {
           "type": "moveCard",
           "operation": "vault",
-          "permanent": true
+          "permanent": true,
+          "locked": true
          }
         ],
         "else": [

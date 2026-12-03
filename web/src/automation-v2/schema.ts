@@ -637,7 +637,11 @@ export type Step =
    * the source's own card in the loadout, without a Recall cost; a fixed testing loadout cannot swap. `as` binds the card that went
    * to the vault (`{name, level, domain}`).
    */
-  | { type: 'moveCard'; operation: 'vault' | 'swap'; prompt?: string; permanent?: true; as?: string };
+  /**
+   * `locked` (task K8, only with `permanent`; v1 Resurrection's `resurrectionVaulted`): the host also keeps the card in the vault
+   * against any later save of the sheet (`vaultLocked` on the card, `SplendorActions.preserveSave`).
+   */
+  | { type: 'moveCard'; operation: 'vault' | 'swap'; prompt?: string; permanent?: true; locked?: true; as?: string };
 
 /** The card a `moveCard` step binds. */
 export const MOVED_CARD: ValueType = { object: { name: 'string', level: 'number', domain: 'string' } };

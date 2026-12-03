@@ -17,6 +17,14 @@ final class LinkedActors {
 
     private LinkedActors() { }
 
+    /**
+     * Task K8: whether a saved sheet holds character data (its HP track). A sheet that only an effect started (an anyActor target
+     * without a sheet, as v1's host stored it) has none and gets no copy.
+     */
+    static boolean hasCharacter(JsonNode sheet) {
+        return sheet != null && sheet.isObject() && sheet.path("hp").isObject();
+    }
+
     /** The copy of an active party member with a saved sheet that clients turn into a v2 actor snapshot. */
     static ObjectNode snapshot(String id, String name, JsonNode sheet) {
         ObjectNode out = MAPPER.createObjectNode().put("id", id).put("name", name).put("level", Math.max(1, sheet.path("level").asInt(1)));

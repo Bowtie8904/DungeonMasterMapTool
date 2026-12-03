@@ -3870,7 +3870,7 @@ class SourceConverter {
         { type: 'roll', dice: { count: 1, sides: 6 }, as: 'resurrectionDie' },
         { type: 'report', text: 'Resurrection d6: {die}.', values: { die: formula('results.resurrectionDie.total') } },
         { type: 'branch', condition: formula('results.resurrectionDie.total <= 5'),
-          then: [{ type: 'moveCard', operation: 'vault', permanent: true }],
+          then: [{ type: 'moveCard', operation: 'vault', permanent: true, locked: true }],
           else: [{ type: 'report', text: 'Resurrection remains available.' }] },
       ] };
     const track = (resource: string): ResourceRef => ({ track: resource as 'hp' | 'stress' });
@@ -5003,7 +5003,7 @@ function linkedGrant(input: LegacyObject, path: string): { duration: Effect['dur
   const kind = oneOf(input.witchGrant, WITCH_GRANTS, at);
   const grant = LINKED_GRANTS[kind];
   if (!grant)
-    reject(at, 'v1-unsupported', `v1's "${kind}" grant gives its linked effect to the holder of a transferable item or spends the caster's token pool from every recipient, and its effect carries incoming-damage mitigation (task L); no lossless conversion is defined`);
+    reject(at, 'v1-unsupported', `v1's "${kind}" grant gives its linked effect to the holder of a transferable item or spends the caster's token pool from every recipient (talisman-tokens mirrors); that needs an item-held linked recipient (a host-created transferable item row) and a recipient pool binding to the caster's pool, which no v2 primitive expresses (its effect mitigation converts since L2c)`);
   // v1 ends a token-bound grant when the kind's own pool is empty, whichever pool the definition names.
   if (grant.tokens !== undefined && input.tokenResource !== grant.tokens)
     reject(at, 'v1-ambiguous', `v1 ends a "${kind}" grant when the pool "${grant.tokens}" is empty; set tokenResource to "${grant.tokens}"`);

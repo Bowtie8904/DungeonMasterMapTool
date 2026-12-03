@@ -2129,7 +2129,9 @@ public final class OnlineSessionServer {
                 if (stored == null) return null;
                 sheet = MAPPER.readTree(stored);
             }
-            return sheet.isObject() ? LinkedActors.snapshot(actor.getId(), actor.getName(), sheet) : null;
+            // Task K8: a sheet without character data (one an effect started, selectTargets "anyActor") gets no copy, so the sheet knows
+            // the character by identity only and offers it to anyActor alone, not as a party or allActors member.
+            return LinkedActors.hasCharacter(sheet) ? LinkedActors.snapshot(actor.getId(), actor.getName(), sheet) : null;
         } catch (IOException e) {
             return null;
         }

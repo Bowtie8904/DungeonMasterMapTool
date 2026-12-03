@@ -108,10 +108,41 @@ class AutomationBatchK8Test {
         assertEquals(0, attempted.path("loadout").size());
         assertEquals("Resurrection", attempted.path("vault").path(0).path("name").asText());
         assertTrue(attempted.path("vault").path(0).path("permanentlyVaulted").asBoolean());
+        assertTrue(attempted.path("vault").path(0).path("vaultLocked").asBoolean());
         // A save that keeps it vaulted is left as it is.
         ObjectNode unchanged = saved.deepCopy();
         SplendorActions.preserveSave(unchanged, saved);
         assertEquals(saved.path("vault"), unchanged.path("vault"));
+        // A permanently vaulted card without the lock (a v2 Vitality's) is not forced back, as v1 guarded only Resurrection here.
+        ObjectNode vitality = saved.deepCopy();
+        ((ObjectNode) vitality.withArray("vault").get(0)).remove("vaultLocked");
+        ObjectNode edited = vitality.deepCopy();
+        edited.withArray("vault").removeAll();
+        SplendorActions.preserveSave(edited, vitality);
+        assertEquals(0, edited.path("vault").size());
+    }
+
+    /** v1 swept once before applying to every target: one batch can give the caster's effect to two characters. */
+    @Test
+    void oneBatchAppliesAnExclusiveEffectToTwoCharacters() throws Exception {
+        JsonNode scenario = scenario("Eye of the Storm on an ally leaves the other ally");
+        Map<String, ObjectNode> sheets = sheets(scenario);
+        ObjectNode request = scenario.path("request").deepCopy();
+        com.fasterxml.jackson.databind.node.ArrayNode operations = request.withArray("operations");
+        for (int i = 0; i < operations.size(); i++)
+            if ("applyEffect".equals(operations.get(i).path("type").asText())) {
+                ObjectNode second = operations.get(i).deepCopy();
+                second.put("holder", "pc-3").put("id", "second-eye");
+                operations.insert(i + 1, second);
+                break;
+            }
+        request.remove("reports");
+        AutomationBatch.apply(request, "pc-1", sheets, 0);
+        assertEquals(List.of("Eye of the Storm"), effectKeys(sheets.get("pc-2")));
+        List<String> ids = new ArrayList<>();
+        for (JsonNode effect : sheets.get("pc-3").path("effects")) ids.add(effect.path("id").asText());
+        // The other ally's earlier copy of the caster went; both copies of this batch stay.
+        assertEquals(List.of("second-eye"), ids);
     }
 
     /**
@@ -174,6 +205,9 @@ class AutomationBatchK8Test {
         assertEquals(List.of("Wall Walk"), effectKeys(sheets.get("npc-1")));
         assertEquals("scene", sheets.get("npc-1").path("effects").path(0).path("until").asText());
         assertTrue(result.changedActors().contains("npc-1"));
+        // Such a sheet holds no character data: it gets no host-linked copy (not a party, allActors or help candidate).
+        assertFalse(LinkedActors.hasCharacter(sheets.get("npc-1")));
+        assertTrue(LinkedActors.hasCharacter(sheets.get("pc-1")));
         // Cast again on the token, whose effects the sheet cannot see: the caster's earlier Wall Walk is replaced, as v1's sweep did.
         ObjectNode again = scenario.path("request").deepCopy();
         for (JsonNode op : again.withArray("operations")) {

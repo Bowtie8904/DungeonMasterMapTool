@@ -249,6 +249,26 @@ describe('K8 anyActor targets and replaceSourceEverywhere (v1 exclusiveSource, e
     expect(hope(result, 'self')).toBe(0);
   });
 
+  it('one run gives the caster\'s exclusive effect to several characters and replaces only the earlier copies (v1 swept once)', async () => {
+    const c = bare('Caster');
+    c.features.push({ name: 'Ward Song', text: '', source: 'Homebrew', automation: { rules: [{ id: 'action-use', label: 'Ward Song',
+      trigger: { type: 'action' }, steps: [
+        { type: 'selectTargets', prompt: 'Everyone', all: true, from: 'allActors', includeSelf: false, min: 0, max: 100, as: 'targets' },
+        { type: 'forEach', collection: { expr: 'results.targets' }, item: 'target', maxIterations: 100, steps: [
+          { type: 'applyEffect', target: { expr: 'locals.target' },
+            effect: { key: 'Ward', name: 'Ward', kind: 'buff', duration: 'manual', stacking: 'replaceSourceEverywhere' } }] }] }] } as never });
+    expect(syncAutomationState(c)).toBeUndefined();
+    const key = SOURCE(c).key;
+    const b = bare('B');
+    b.effects = [{ id: 'old-ward', name: 'Ward', key: 'Ward', kind: 'buff', until: 'manual', sourceKey: key } as never];
+    const { result } = await run(c, { a: { name: 'A', sheet: bare('A'), owner: 'p1', connected: true },
+      b: { name: 'B', sheet: b, owner: 'p2', connected: true } }, 'action-use');
+    const ops = completed(result).operations;
+    expect(ops.filter(op => op.type === 'applyEffect').map(op => op.holder)).toEqual(['a', 'b']);
+    expect(ops.filter(op => op.type === 'removeEffect').map(op => op.id)).toEqual(['old-ward']);
+    expect([effectKeys(result, 'a'), effectKeys(result, 'b')]).toEqual([['Ward'], ['Ward']]);
+  });
+
   it('Tava\'s Armor (unique) replaces any caster\'s Tava\'s Armor on the target', async () => {
     const c = caster('domain-cards', 'book-of-ava', 'Tava’s Armor');
     const ally = bare('Ally');

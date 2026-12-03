@@ -1708,7 +1708,7 @@ class OnlineSessionServerTest {
             ObjectNode request = k8Batch("sun", "res-card", "Resurrection", "card", "trigger-resurrect", roll);
             request.withArray("operations").addObject().put("type", "report").put("source", "res-card").put("text", "Resurrection d6: 3.");
             request.withArray("operations").addObject().put("type", "moveCard").put("source", "res-card").put("operation", "vault")
-                    .put("card", "Resurrection").put("at", 0).put("own", true).put("permanent", true);
+                    .put("card", "Resurrection").put("at", 0).put("own", true).put("permanent", true).put("locked", true);
             var response = automationBatchHttp(cookie, request);
             assertEquals(200, response.statusCode(), response.body());
             ObjectNode saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "sun"));
@@ -1841,6 +1841,21 @@ class OnlineSessionServerTest {
             assertEquals(200, response.statusCode(), response.body());
             JsonNode token = MAPPER.readTree(store.loadSheet(campaign.getId(), "goblin"));
             assertEquals("Wall Walk", token.path("effects").path(0).path("key").asText());
+            // A player's character without a sheet that receives it gets a sheet without character data: it is no linked party
+            // member afterwards (no copy), so the sheets keep offering it to anyActor alone.
+            campaign.getActors().add(Campaign.Actor.builder().id("newcomer").name("Newcomer").ownerId(playerId()).build());
+            ObjectNode recast = walk.deepCopy();
+            ((ObjectNode) recast.withArray("operations").get(0)).put("before", walkerHope - 1).put("after", walkerHope - 2);
+            ((ObjectNode) recast.withArray("operations").get(1)).put("holder", "newcomer").put("id", "walk-2");
+            response = automationBatchHttp(cookie, recast);
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals("Wall Walk", MAPPER.readTree(store.loadSheet(campaign.getId(), "newcomer")).path("effects").path(0).path("key").asText());
+            JsonNode copies = inbox.next("linkedActors");
+            while (java.util.stream.StreamSupport.stream(copies.path("actors").spliterator(), false)
+                    .noneMatch(copy -> "walker".equals(copy.path("id").asText()) && copy.path("hope").path("on").asInt() == walkerHope - 2))
+                copies = inbox.next("linkedActors");
+            assertTrue(java.util.stream.StreamSupport.stream(copies.path("actors").spliterator(), false)
+                    .noneMatch(copy -> "newcomer".equals(copy.path("id").asText())));
             // A token without a sheet still has no track to change.
             ObjectNode heal = k8Batch("walker", "walk", "Wall Walk", "card", "action-use", null);
             ObjectNode change = heal.withArray("operations").addObject().put("type", "change").put("operation", "gain").put("requested", 1)

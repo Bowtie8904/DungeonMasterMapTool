@@ -76,7 +76,8 @@
                         {
                           "type": "moveCard",
                           "operation": "vault",
-                          "permanent": true
+                          "permanent": true,
+                          "locked": true
                         }
                       ],
                       "else": [
@@ -167,7 +168,8 @@
           "card": "Resurrection",
           "at": 0,
           "own": true,
-          "permanent": true
+          "permanent": true,
+          "locked": true
         }
       ]
     },
