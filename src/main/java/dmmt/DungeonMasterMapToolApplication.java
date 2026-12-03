@@ -382,7 +382,7 @@ public class DungeonMasterMapToolApplication extends Application {
     private dmmt.ui.FearOverlay fearOverlay;
     private dmmt.ui.ConnectedPlayersOverlay connectedPlayersOverlay;
     private dmmt.ui.CountdownOverlay countdownOverlay;
-    /** The DM chat: the browser chat page (DC3) in a WebView; the native ChatPanel is no longer wired (DC4). */
+    /** The DM chat: the browser chat page (DC3) in a WebView; it replaced the former native chat panel. */
     private dmmt.ui.DmChatView chatView;
     private final Map<String, dmmt.ui.AdversaryStatblockWindow> adversaryWindows = new java.util.HashMap<>();
     private Runnable flyoutRelayout;

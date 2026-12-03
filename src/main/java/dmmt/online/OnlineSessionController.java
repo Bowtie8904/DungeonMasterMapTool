@@ -116,8 +116,6 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     private final App app;
     private final OnlineStateBuilder builder = new OnlineStateBuilder();
     private final Deque<JsonNode> chatTail = new ArrayDeque<>();
-    private final java.util.List<java.util.function.Consumer<JsonNode>> chatListeners = new java.util.ArrayList<>();
-    private final java.util.List<java.util.function.Consumer<String>> stockListeners = new java.util.ArrayList<>();
     private OnlineSessionServer server;
     private AssetRegistry assets;
     private Campaign campaign;
@@ -1030,7 +1028,6 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     public void dmMessage(JsonNode message) {
         Platform.runLater(() -> {
             if ("chatActions".equals(message.path("type").asText())) {
-                for (var listener : java.util.List.copyOf(chatListeners)) listener.accept(message);
                 return;
             }
             if ("chatDeleted".equals(message.path("type").asText())) {
@@ -1064,30 +1061,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             while (chatTail.size() > 50) {
                 chatTail.removeFirst();
             }
-            for (java.util.function.Consumer<JsonNode> listener : java.util.List.copyOf(chatListeners)) {
-                listener.accept(message);
-            }
             app.changed();
         });
-    }
-
-    /** Chat/roll and deletion events for the DM, on the JavaFX thread. Secret rolls keep their real values. */
-    public void addChatListener(java.util.function.Consumer<JsonNode> listener) {
-        chatListeners.add(listener);
-    }
-
-    @Override
-    public void cardStockChanged(String actorId) {
-        Platform.runLater(() -> {
-            for (java.util.function.Consumer<String> listener : java.util.List.copyOf(stockListeners)) {
-                listener.accept(actorId);
-            }
-        });
-    }
-
-    /** Listener for changed transfer-offer stock of an actor; called on the JavaFX thread. */
-    public void addCardStockListener(java.util.function.Consumer<String> listener) {
-        stockListeners.add(listener);
     }
 
     /** Units of a shared transfer offer still available; 0 when no session runs. */

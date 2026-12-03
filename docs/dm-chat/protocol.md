@@ -1,6 +1,6 @@
 # DM chat page protocol (task DC2)
 
-The DM app's chat is moving from the native JavaFX panel (`ui/ChatPanel.java`) to the browser chat in a WebView (DC3 page, DC4 embedding). This is the host side the page talks to. It is served by the Online Play server (`online/OnlineSessionServer.java`) of the same app, so it is not versioned separately: no `OnlineProtocol.VERSION` or `RemoteCompatibility` change, and players are unaffected.
+The DM app's chat is the browser chat in a WebView (DC3 page, DC4 embedding); it replaced the native JavaFX panel, which DC5 deleted. This is the host side the page talks to. It is served by the Online Play server (`online/OnlineSessionServer.java`) of the same app, so it is not versioned separately: no `OnlineProtocol.VERSION` or `RemoteCompatibility` change, and players are unaffected.
 
 ## Grant and authentication
 
@@ -110,7 +110,7 @@ The adversary statblock rolls stay in Java (`OnlineSessionController.rollDice` w
 
 ## The DM window (task DC4)
 
-`ui/DmChatView.java` is the chat in the DM window: a WebView (context menu off) plus a "Not hosting" placeholder. `DungeonMasterMapToolApplication` uses it in place of the native `ChatPanel` (DC5 deletes that).
+`ui/DmChatView.java` is the chat in the DM window: a WebView (context menu off) plus a "Not hosting" placeholder. `DungeonMasterMapToolApplication` uses it as the only DM chat.
 
 - Loading: `syncDmChat()` (run by `applySectionVisibility`, so on every hosting change and settings change) loads `dmChatUrl()` while a campaign is hosted and `online.chat` is shown, otherwise it unloads to the placeholder. The same URL does not reload. A new hosting session has a new token and so a new URL, which loads the new page. A page that got `kicked` is replaced the same way.
 - Bridge: on `SUCCEEDED` the view sets `window.dmChatHost` (a strong Java reference) and calls `pageReady()` once `window.dmChat` exists. WebKit can report `SUCCEEDED` before the module script ran, so it waits for the window `load` event then. `pageReady` mirrors `ui.chat.secretRoll` (`setSecretRoll`) and the shown state (`setVisible`, `markRead`). `unreadChanged` drives the dot on the rail button, and `secretRollChanged` saves the setting.
