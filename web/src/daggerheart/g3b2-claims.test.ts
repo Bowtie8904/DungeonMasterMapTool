@@ -235,6 +235,35 @@ describe('G3b2 chat buttons', () => {
     expect(box.buttons()).toHaveLength(0);
   });
 
+  it('shows the inviting source on hover of a v2 claim button, like v1', async () => {
+    installFakeDom();
+    const card = fixture.converted.find(item => item.id === 'battle-cry')!;
+    const message = { ...hostReport('cry-hover', 'Battle Cry', 'card', 'domain-cards', card.automation, ['action-use-claim-battle-cry']),
+      rollSource: { name: 'Battle Cry', text: 'Roll a d6 and rally your allies.', source: 'Valor - Level 1 Ability' } };
+    const { host: claimHost } = host({ run: vi.fn(async () => ({ claimed: true })) });
+    const box = rollButtons(message, claimHost) as unknown as FakeElement;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const anchor = box.querySelectorAll('div').find(node => node.className.includes('action-source-anchor'))!;
+    const preview = anchor.querySelectorAll('div').find(node => node.className.includes('roll-source-preview'))!;
+    expect(anchor.buttons()).toHaveLength(1);
+    expect(preview.text()).toContain('Battle Cry');
+    expect(preview.text()).toContain('rally your allies');
+  });
+
+  it('names the inviting source, with its text, in the claim\'s own report', async () => {
+    installFakeDom();
+    const card = fixture.converted.find(item => item.id === 'battle-cry')!;
+    const message = hostReport('cry-report', 'Battle Cry', 'card', 'domain-cards', card.automation, ['action-use-claim-battle-cry']);
+    const c = sheet(2, 3);
+    expect(syncAutomationState(c)).toBeUndefined();
+    const commit = vi.fn(async (_request: V2CommitRequest) => true);
+    const rollSource = { name: 'Battle Cry', text: 'Rally your allies.', source: 'Valor - Level 1 Ability' };
+    const claim = (await v2Claim(c, { commit, commitReports: true }, { id: message.id, ts: message.ts, claims: message.actionBenefits!, rollSource },
+      'action-use-claim-battle-cry'))!;
+    await claim.run();
+    expect(commit.mock.calls[0][0].reports![0].rollSource).toMatchObject({ text: 'Rally your allies.', source: 'Valor - Level 1 Ability' });
+  });
+
   it('keeps the claim open and shows why when it was not applied, and shows a blocked claim disabled', async () => {
     installFakeDom();
     const card = fixture.converted.find(item => item.id === 'battle-cry')!;

@@ -2,7 +2,7 @@
 // roll results (Hope, weapon and feature damage), effects of the feature that made the roll, and other features' roll triggers.
 
 import { el } from '../login';
-import { sourcePreview } from '../chat';
+import { actionPreview } from '../chat';
 import { applyDeathRecovery, claimRollReward } from '../api';
 import { useSheetAction, type SheetSave } from './persist';
 import { openDeathRecovery } from './death-view';
@@ -82,21 +82,6 @@ export function rollContext(m: RollMessage): RollContext | null {
 
 const SECTION_BUTTON_CLASS: Record<RollActionSection, string> = { result: 'small primary', feature: 'small', other: 'small related' };
 const SECTION_LABEL: Record<RollActionSection, string> = { result: 'Roll result', feature: 'Feature effects', other: 'Other features' };
-
-function actionPreview(button: HTMLButtonElement, source: RollSource | undefined): HTMLElement {
-  if (!source?.text?.trim()) return button;
-  const detail = button.title;
-  if (detail) button.setAttribute('data-chat-action-detail', detail);
-  button.title = '';
-  const anchor = el('div', { class: 'action-source-anchor' }, button);
-  sourcePreview(anchor, source, button, detail.trim() === source.name.trim() ? undefined : detail);
-  if (button.disabled) {
-    anchor.tabIndex = 0;
-    anchor.setAttribute('aria-label', `${button.textContent}. Unavailable`);
-    anchor.setAttribute('aria-describedby', button.getAttribute('aria-describedby')!);
-  }
-  return anchor;
-}
 
 function rewardSource(c: CharacterSheet, reward: NonNullable<Automation['hopeReward']>): RollSource | undefined {
   const feature = [...activeFeatures(c), ...c.heritage].find(item => item.automation?.hopeReward === reward);
@@ -290,7 +275,7 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
           if (benefit.sourceOnly && actorId !== m.actorId) continue;
           // Task G3b2: a v2 option is a claim rule of the inviting character's source, which this sheet runs for its character.
           const v2 = benefit.source !== undefined && benefit.rule !== undefined;
-          const claim = v2 ? await sheet.bus.v2Claim?.({ id: m.id, ts: m.ts, claims }, benefit.id) : undefined;
+          const claim = v2 ? await sheet.bus.v2Claim?.({ id: m.id, ts: m.ts, claims, ...m.rollSource && { rollSource: m.rollSource } }, benefit.id) : undefined;
           if (v2 && !claim) continue;
           if (!v2 && (benefit.sourceOnly || benefit.cost || benefit.steps.some(step => step.effect?.requiresSourceEffect))
               && !host.supportsBloodAutomation?.()) continue;

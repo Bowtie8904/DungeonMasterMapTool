@@ -58,6 +58,22 @@ export function sourcePreview(row: HTMLElement, source: RollSource | undefined,
   return row;
 }
 
+/** A chat action button with its source feature shown on hover and focus (nothing without source text). */
+export function actionPreview(button: HTMLButtonElement, source: RollSource | undefined): HTMLElement {
+  if (!source?.text?.trim()) return button;
+  const detail = button.title;
+  if (detail) button.setAttribute('data-chat-action-detail', detail);
+  button.title = '';
+  const anchor = el('div', { class: 'action-source-anchor' }, button);
+  sourcePreview(anchor, source, button, detail.trim() === source.name.trim() ? undefined : detail);
+  if (button.disabled) {
+    anchor.tabIndex = 0;
+    anchor.setAttribute('aria-label', `${button.textContent}. Unavailable`);
+    anchor.setAttribute('aria-describedby', button.getAttribute('aria-describedby')!);
+  }
+  return anchor;
+}
+
 export function keptRolls(expression: string, rolls: number[]): boolean[] {
   const kept = rolls.map(() => true);
   let index = 0;

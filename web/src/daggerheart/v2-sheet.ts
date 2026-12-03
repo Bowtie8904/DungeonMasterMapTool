@@ -5,7 +5,7 @@
 // applies nothing. Changes to a roll already in chat go to the commit with that roll, for the host to apply (G2a).
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Sheet UI surfaces".
 
-import { keptRolls } from '../chat';
+import { actionPreview, keptRolls } from '../chat';
 import { loadAncestryCatalog, loadedAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
 import { confirmDialog, noticeDialog } from '../dialogs';
 import { el } from '../login';
@@ -226,8 +226,10 @@ export function sourceLabels(c: CharacterSheet, source: Pick<RuntimeSource, 'key
 
 /** The chat roll source of a v2 source, resolved like its v1 counterpart. */
 export function v2RollSource(c: CharacterSheet, source: Pick<RuntimeSource, 'key'>): RollSource | undefined {
-  const legacyKey = sourceInstances(c).find(instance => instance.key === source.key)?.legacyKey;
-  return legacyKey ? rollSourceFor(c, legacyKey) : undefined;
+  const instance = sourceInstances(c).find(item => item.key === source.key);
+  const resolved = instance ? rollSourceFor(c, instance.legacyKey) : undefined;
+  // A nested source (an effect's feature, a trained option) that v1's key lookup cannot reach describes itself.
+  return resolved ?? (instance?.text?.trim() ? { name: instance.name, text: instance.text, source: instance.kind === 'training' ? 'Companion training' : 'Effect feature' } : undefined);
 }
 
 /** A run's chat report for this character, with the "ACTION USED" length limit applied as the chat shows it. */
@@ -501,7 +503,9 @@ function claimSourceSnapshot(source: ActionBenefitSourceActor): ActorSnapshot {
 }
 
 /** A chat report that offers benefits (task G3b2): its message identity and its `actionBenefits`. */
-export interface V2ClaimMessage { id: string | number; ts: number; claims: NonNullable<ChatMessage['actionBenefits']> }
+export interface V2ClaimMessage { id: string | number; ts: number; claims: NonNullable<ChatMessage['actionBenefits']>;
+  /** The source of the inviting report, which the claim's own report names in chat. */
+  rollSource?: RollSource }
 
 /** A v2 claim button of a chat report (task G3b2): why it is disabled, and the claim its click runs. */
 export interface V2Claim { blocker?: string;
@@ -563,7 +567,8 @@ export async function v2Claim(c: CharacterSheet, opts: V2SheetOptions, message: 
     const commit = opts.commit ?? unavailableCommit;
     const claim = { message: { id: message.id, ts: message.ts }, benefit: option.id };
     // v1 titles the claim report with the benefit's label (or its reportTitle) and sources it by that label.
-    const rollSource: RollSource = { name: label, text: '', source: '' };
+    // v1 titles the claim report with the benefit's label; the inviting report's source text (when it carries one) gives it its hover.
+    const rollSource: RollSource = { name: label, text: message.rollSource?.text ?? '', source: message.rollSource?.source ?? '' };
     const outcome = await runAndCommit({ ...ctx, interactions: interactionsFor(opts, label) }, sources, source, rule, { actor: c.name },
       request => commit({ ...request, claim }), { event, confirm: text => confirmDialog(text, label),
         reports: run => [{ ...chatReport(c, run.report, rollSource), title: rule.texts?.reportTitle ? run.report.title : label }] });
@@ -1852,7 +1857,8 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
         running.delete(key);
       }
     });
-    wrapper.append(button, message);
+    // The source hover every v1 chat action button has (the rule's source card or feature).
+    wrapper.append(actionPreview(button, v2RollSource(c, view.source)), message);
     const action = { section: view.section, element: wrapper };
     manualActions.set(key, action);
     if (manualActions.size > REMEMBERED) manualActions.delete(manualActions.keys().next().value!);
