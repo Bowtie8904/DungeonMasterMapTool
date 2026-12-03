@@ -447,8 +447,8 @@ as "<Entity> - <Circle>"; a circle unlocks when its feature, carrying `entity: {
 Limits: each circle's own maximum, the level-sized total, and the tier-sized amount per action. The Divine
 Manifestation's `entity.steps` place its three Hallowed Hope dice on summon. Texts follow the playtest PDF.
 In v2 (task J0) `entity` converts to an `entityPool {resource, name}` declaration (plus an `entities.summoned` rule for
-`steps`) and `summon` to a `summonEntities {count}` step; see "Entities (J0)" in `AUTOMATION_V2_SCHEMA.md`. The Summoner
-entries stay v1 in the catalog until the class entry's `distributeHope` converts.
+`steps`) and `summon` to a `summonEntities {count}` step; see "Entities (J0)" in `AUTOMATION_V2_SCHEMA.md`. Since task K7
+converted the class entry's `distributeHope` ("Host-linked actors (K7)"), the Summoner entries are v2 in the catalog.
 Necromancy uses circle 1 for Fate Spirits, 2 for Shambling Corpses, 3 for Ghosts and 4 for the Death Knight.
 Theurgy uses circle 2 for Angels, 3 for Archangels and 4 for the Divine Manifestation. The manifestation's
 three extra Hope dice are a card-only pool shown on the Hallowed Hope card and count as one entity.

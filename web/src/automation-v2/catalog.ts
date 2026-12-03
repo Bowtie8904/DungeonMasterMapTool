@@ -155,6 +155,12 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
         // Task K3: an entry with a Splendor kind other than Stunning Sunlight (`splendorAction`) has a named blocker; task K owns it, even when
         // another of its fields (Invigoration's host-rolled resource dice) is what the converter reports first.
         if ((error.diagnostics.some(diagnostic => diagnostic.code === 'v1-splendor') || JSON.stringify(automation).includes('"splendorAction":')) && !owners.includes('K')) owners.push('K');
+        // Task K7: an anyActor, party or allActors target (code `v1-target`) has a named blocker; task K owns it.
+        if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-target') && !owners.includes('K')) owners.push('K');
+        // Task K7: an effect v1's host replaces on every character (endOnSourceSevere or exclusiveSource on a target action) needs the
+        // proposed replaceSourceEverywhere stacking; task K owns it.
+        if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-host-stacking' && /endOnSourceSevere|exclusiveSource/.test(diagnostic.path))
+          && !owners.includes('K')) owners.push('K');
         // Task I7: an aura channel benefit needs its element named in the catalog data (`channelBenefit.auraElement`), a catalog
         // change awaiting approval; task I owns it.
         if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-aura-element') && !owners.includes('I')) owners.push('I');

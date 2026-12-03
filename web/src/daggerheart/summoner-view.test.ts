@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
@@ -66,7 +66,7 @@ it('shows the four Summoning circles as one header widget with a level-capped to
   vi.stubGlobal('requestAnimationFrame', () => {});
   vi.stubGlobal('HTMLInputElement', Element);
   vi.stubGlobal('HTMLTextAreaElement', Element);
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url), 'utf8'));
+  const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
   const c = emptyCharacter('Summoner');
   c.mancer = { done: true };
   c.className = 'Summoner';

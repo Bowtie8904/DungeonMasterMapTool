@@ -17,6 +17,7 @@ import { availableActions, collectPassiveRollModifiers, collectPassiveStats, gro
 import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
 import { V1_FORM_GROUP } from './transform';
+import type { LinkedActor } from '../protocol';
 
 export interface DispatchOptions {
   /** Acting actor ID used in the workflow state; defaults to `"self"`. */
@@ -342,6 +343,23 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
           : effect.source !== undefined ? { source: effect.source } : {}) };
     }),
   };
+}
+
+/**
+ * Task K7: the read model of another party member from its host-linked copy (`linkedActors`): identity, level, core tracks, the
+ * HP floor (permanently marked and locked HP) and effects. Every derived stat and trait reads 0, as a claim's inviting character
+ * does; the host applies a change of it to the live sheet and refuses one staged from a stale copy.
+ */
+export function linkedActorSnapshot(linked: LinkedActor): ActorSnapshot {
+  const traits = traitValues(() => 0);
+  return { id: linked.id, name: linked.name, level: linked.level, tier: tierOf(linked.level), lockedHp: linked.lockedHp,
+    base: { proficiency: 0, spellcast: 0, traits },
+    stats: { proficiency: 0, spellcast: 0, evasion: 0, armorScore: 0, majorThreshold: 0, severeThreshold: 0, traits },
+    tracks: { hp: { marked: linked.hp.on, max: linked.hp.slots }, stress: { marked: linked.stress.on, max: linked.stress.slots },
+      armor: { marked: linked.armorTrack.on, max: linked.armorTrack.slots }, hope: { current: linked.hope.on, max: linked.hope.slots },
+      permanentHp: { marked: linked.permanentHp, max: linked.hp.slots } },
+    effects: linked.effects.map(effect => ({ id: effect.id, key: effect.key, ...effect.source !== undefined && { source: effect.source },
+      ...effect.protected && { protected: true }, ...effect.group !== undefined && { group: effect.group } })) };
 }
 
 const catalogId = (row: { catalog?: { id?: unknown } } | undefined) => typeof row?.catalog?.id === 'string' ? row.catalog.id : undefined;

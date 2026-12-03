@@ -5664,46 +5664,143 @@
    "rarity": "Rare",
    "text": "Rub onto a creature to clear 1d4 HP, 1d4 Stress, or one condition.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "hp",
+      "id": "action-hp",
       "label": "Rub on: clear 1d4 HP",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "roll",
+          "dice": {
+           "count": 1,
+           "sides": 4
+          },
+          "as": "stepRoll0"
+         },
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": {
+           "expr": "max(0, results.stepRoll0.total)"
+          },
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Rub on: clear 1d4 HP",
        "chatButton": "Rub on: clear 1d4 HP",
        "roll": "Rub on: clear 1d4 HP",
        "reportTitle": "{source} - Rub on: clear 1d4 HP"
-      },
-      "target": "actor",
-      "steps": [
-       {
-        "op": "clear",
-        "resource": "hp",
-        "amount": "1d4"
-       }
-      ]
+      }
      },
      {
-      "id": "stress",
+      "id": "action-stress",
       "label": "Rub on: clear 1d4 Stress",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "roll",
+          "dice": {
+           "count": 1,
+           "sides": 4
+          },
+          "as": "stepRoll0"
+         },
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": {
+           "expr": "max(0, results.stepRoll0.total)"
+          },
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Rub on: clear 1d4 Stress",
        "chatButton": "Rub on: clear 1d4 Stress",
        "roll": "Rub on: clear 1d4 Stress",
        "reportTitle": "{source} - Rub on: clear 1d4 Stress"
-      },
-      "target": "actor",
-      "steps": [
-       {
-        "op": "clear",
-        "resource": "stress",
-        "amount": "1d4"
-       }
-      ]
+      }
      },
      {
-      "id": "other",
+      "id": "action-other",
       "label": "Rub on: clear one condition",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Rub on: clear one condition",
        "chatButton": "Rub on: clear one condition",

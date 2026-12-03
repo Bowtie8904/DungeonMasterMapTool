@@ -3217,28 +3217,71 @@
    "rarity": "Uncommon",
    "text": "Once per session, when you use a feature that restores HP to a creature, restore one additional HP.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "session"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Restore 1 additional HP",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": 1,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
       "texts": {
        "button": "Restore 1 additional HP",
        "chatButton": "Restore 1 additional HP",
        "roll": "Restore 1 additional HP",
        "reportTitle": "{source} - Restore 1 additional HP"
-      },
-      "target": "actor",
-      "steps": [
-       {
-        "op": "clear",
-        "resource": "hp",
-        "amount": 1
-       }
-      ]
+      }
      }
     ]
    }

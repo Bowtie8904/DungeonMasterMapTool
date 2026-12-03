@@ -1411,6 +1411,49 @@ class OnlineSessionServerTest {
         } finally { ws.abort(); }
     }
 
+    /** Task K7 (the R2 carried item): a live (v1) Invigoration lists and restores a spent use of a live v2 source, kept in its counters. */
+    @Test
+    void splendorInvigorationRestoresASpentUseOfALiveV2SourcesCounter() throws Exception {
+        splendorActor("invigorator", "Invigoration");
+        ObjectNode target = splendorActor("limited", "Second Wind");
+        String key = null;
+        for (JsonNode card : target.withArray("loadout"))
+            if ("Second Wind".equals(card.path("name").asText())) {
+                if (!card.path("instanceId").isTextual()) ((ObjectNode) card).put("instanceId", "card-wind");
+                key = card.path("instanceId").asText();
+            }
+        ObjectNode record = target.putObject("automationState").put("version", 1).putObject("sources").putObject(key);
+        record.putObject("source").put("kind", "card").put("name", "Second Wind");
+        record.putObject("counters").putObject("source").put("used", 1).put("per", "rest");
+        store.saveSheet(campaign.getId(), "limited", target.toString());
+        String cookie = cookie();
+        var choices = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/splendor/invigorator"))
+                .header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, choices.statusCode(), choices.body());
+        JsonNode features = MAPPER.readTree(choices.body()).path("features");
+        String restoreKey = "v2:" + key + "/source";
+        JsonNode listed = null;
+        for (JsonNode feature : features) if (restoreKey.equals(feature.path("key").asText())) listed = feature;
+        assertNotNull(listed, features.toString());
+        assertEquals("Second Wind", listed.path("name").asText());
+        assertEquals(1, listed.path("used").asInt());
+        assertEquals(1, listed.path("max").asInt());
+        long seed = 0;
+        while (new java.util.Random(seed).nextInt(6) != 5) seed++;
+        diceSeed(seed);
+        var response = featureHttp(cookie, splendorRequest("invigorator", "Invigoration", "restore", null).put("amount", 1));
+        assertEquals(200, response.statusCode(), response.body());
+        JsonNode rolled = dmMessages.stream().filter(m -> m.path("source").asText().equals("featureAction:card:Invigoration:restore"))
+                .findFirst().orElseThrow();
+        ObjectNode request = splendorRequest("invigorator", "Invigoration", "restore-use", rolled)
+                .put("restoreActorId", "limited").put("restoreKey", restoreKey);
+        response = featureHttp(cookie, request);
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "limited")).path("automationState").path("sources").path(key)
+                .path("counters").path("source").path("used").asInt());
+        assertEquals(400, featureHttp(cookie, request).statusCode());
+    }
+
     @Test
     void splendorInvigorationOffersSpentUsesAndRestoresExactlyOneFromHostDice() throws Exception {
         ObjectNode source = splendorActor("invigorator", "Invigoration");
@@ -2491,7 +2534,23 @@ class OnlineSessionServerTest {
             // Task K4 rewrote the Troubadour foundation (the songs) as v2; the v2 song tests are beside them.
             "bardSongsApplyOwnerBenefitsAndPersistOneClaimPerPlayerWithVirtuosoLimits", "interruptedSongClaimRecoversTheSheetAndMarkerBeforeRetrying",
             // Task I8 rewrote the Winged Sentinel (Ethereal Visage) as v2; /api/roll-reward {reward: "removeFear"} stays for v1 sources.
-            "etherealVisageRemovesFearInsteadOfHopeAndCannotClaimBothOrUseReactions");
+            "etherealVisageRemovesFearInsteadOfHopeAndCannotClaimBothOrUseReactions",
+            // Task K7 rewrote these entries as v2 (host-linked actors: target actions, transferHope, distributeHope, the Splendor healing
+            // kinds and the released Summoner entries); their v1 feature endpoint stays for v1 sources. The live v2 behaviour is tested
+            // through the batch by AutomationBatchK7Test (Hallowed Hope's extra Hope die by AutomationBatchG2eTest), and Invigoration's
+            // restore of a live v2 counter below.
+            "closeKnitValidatesAmountAndAllyThenTransfersHopeAndCountsOneUse", "closeKnitReportKeepsDefaultTextWithoutConfiguredTexts",
+            "configuredReportTextsReplaceTitleAndLinesOfHostActions", "devoutSparingTouchHasTwoSharedUsesAndReportsSelfRecipient",
+            "druidRegenerationRollsHealingOnTheHostAndReportsActualRecovery", "mendingTouchSharesUpgradeLimitButNotBaseHealing",
+            "splendorHealingHandsUsesActualSuccessAndTargetLongRestLock", "splendorInvigorationOffersSpentUsesAndRestoresExactlyOneFromHostDice",
+            "splendorSalvationAllocationsAreAtomicAndBoundedByStressAndWounds", "splendorSecondWindAcceptsHiddenDifficultyButRejectsKnownFailedAttack",
+            "splendorSecondWindReportsAllyStressInTitleCase", "splendorSecondWindSharesCardAndAttackLimitAndOnlyHopeCanTargetAllies",
+            "summonerAidOfTheSpiritsDistributesExactlyTwoHopeToOtherPlayersAndPaysItsCost",
+            "summonerHallowedHopeRollsTheExtraHopeDieSpendsItAndDismissesTheManifestationWhenEmpty",
+            "summonerHopefulStrikeUsesTheArchangelDieOnlyWithAThirdCircleAndSpendsOneAngel",
+            "summonerHungerSpendsACorpseOnlyOnASuccessfulCastAndReportsManualDamage",
+            // The Necromancy mastery (L2b converted its Knightly Bulwark; K7 released it): its v2 Deathly Warrior is in k7-host-linked-actors.test.ts.
+            "summonerDeathKnightRequiresTheFourthCircleConvertsHopeToFearAndRejectsDuplicateUse");
     /** The catalog folder this test reads: the live one, or the pre-R3 v1 one for {@link #V1_ENGINE_TESTS}. */
     private Path catalogs = LIVE;
 

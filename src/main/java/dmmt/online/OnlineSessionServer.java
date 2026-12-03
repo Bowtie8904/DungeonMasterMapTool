@@ -2087,6 +2087,11 @@ public final class OnlineSessionServer {
     }
 
     public synchronized void sheetChanged(String actorId) {
+        sheetChanged(actorId, null);
+    }
+
+    /** {@link #sheetChanged(String)} with the sheet just saved, when the caller has it (task K7: no read of the store). */
+    private synchronized void sheetChanged(String actorId, JsonNode saved) {
         Campaign.Actor actor = campaign.actor(actorId);
         if (actor == null) return;
         host.actorSheetChanged(actorId);
@@ -2101,6 +2106,72 @@ public final class OnlineSessionServer {
             if (client.fullSheets && actor.getOwnerId() != null && actor.getOwnerId().equals(client.playerId)
                     && (client.dmActorId == null || client.dmActorId.equals(actorId)))
                 sendTo(client.ctx, message);
+        broadcastLinkedActor(actor, saved);
+    }
+
+    /**
+     * Task K7: the host-linked copies of the campaign's party members by actor ID, kept in memory while clients are connected
+     * (built from the store when the first client joins) and updated from each saved sheet.
+     */
+    private final Map<String, ObjectNode> linkedCopies = new java.util.LinkedHashMap<>();
+    private String linkedCampaignId;
+
+    private boolean linkedMember(Campaign.Actor actor) {
+        return !actor.isDisabled() && actor.getOwnerId() != null && campaign.player(actor.getOwnerId()) != null;
+    }
+
+    /** The host-linked copy of an active party member from its sheet (the store's when {@code sheet} is null), or null. */
+    private ObjectNode linkedActor(Campaign.Actor actor, JsonNode sheet) {
+        if (!linkedMember(actor)) return null;
+        try {
+            if (sheet == null) {
+                String stored = store.loadSheet(campaign.getId(), actor.getId());
+                if (stored == null) return null;
+                sheet = MAPPER.readTree(stored);
+            }
+            return sheet.isObject() ? LinkedActors.snapshot(actor.getId(), actor.getName(), sheet) : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** The current copies, rebuilt from the store when the campaign changed or no client held them. */
+    private Map<String, ObjectNode> linkedCopies() {
+        if (!campaign.getId().equals(linkedCampaignId)) {
+            linkedCopies.clear();
+            // A copy of the actor list: the desktop host edits the campaign's actors on its own thread.
+            for (Campaign.Actor actor : campaign.getActors().toArray(Campaign.Actor[]::new)) {
+                ObjectNode copy = linkedActor(actor, null);
+                if (copy != null) linkedCopies.put(actor.getId(), copy);
+            }
+            linkedCampaignId = campaign.getId();
+        }
+        return linkedCopies;
+    }
+
+    /**
+     * Task K7: after a change of an actor's sheet every client gets the full set of copies under one outbox key, so a newer set
+     * replaces one still queued and a burst of saves queues one message per connection. Runs under the server lock, as the set a
+     * joining client gets (onConnect), so no older copy can follow a newer one.
+     */
+    private void broadcastLinkedActor(Campaign.Actor actor, JsonNode saved) {
+        if (clients.isEmpty()) {
+            linkedCampaignId = null;
+            return;
+        }
+        Map<String, ObjectNode> copies = linkedCopies();
+        ObjectNode copy = linkedActor(actor, saved);
+        if (copy == null) copies.remove(actor.getId());
+        else copies.put(actor.getId(), copy);
+        String message = linkedActorsMessage();
+        for (Client client : clients.values()) sendLatestTo(client.ctx, LINKED_ACTORS_KEY, message);
+    }
+
+    private static final String LINKED_ACTORS_KEY = "linkedActors";
+
+    /** Task K7: the full set of host-linked copies (on joining and after each sheet change). */
+    private String linkedActorsMessage() {
+        return LinkedActors.message(List.copyOf(linkedCopies().values()), List.of(), true).toString();
     }
 
     private void validateDeathSave(ObjectNode saved, ObjectNode previous) {
@@ -2483,6 +2554,14 @@ public final class OnlineSessionServer {
                         features.add(feature);
                     }
                 }
+                // Task K7 (the R2 carried item): a v2 source keeps its uses in its saved automation state, listed by its counters.
+                for (String key : SplendorActions.v2CounterKeys(sheet)) {
+                    ObjectNode feature = splendorLimitedFeature(sheet, key);
+                    if (feature != null) {
+                        feature.put("actorId", actor.getId()).put("actorName", actor.getName());
+                        features.add(feature);
+                    }
+                }
             }
             ctx.header("Cache-Control", "no-store");
             json(ctx, 200, response);
@@ -2494,6 +2573,7 @@ public final class OnlineSessionServer {
     }
 
     private ObjectNode splendorLimitedFeature(ObjectNode sheet, String key) {
+        if (key.startsWith(SplendorActions.V2_COUNTER)) return SplendorActions.v2LimitedFeature(sheet, key);
         JsonNode counter = sheet.path("usage").path(key);
         if (counter.path("used").asInt() < 1
                 || !List.of("rest", "shortRest", "longRest", "scene", "session").contains(counter.path("per").asText())) return null;
@@ -6552,7 +6632,7 @@ public final class OnlineSessionServer {
     }
 
     private void sendFeatureState(Campaign.Actor actor, ObjectNode sheet) {
-        sheetChanged(actor.getId());
+        sheetChanged(actor.getId(), sheet);
         List<Client> recipients = partialSheetClients(actor);
         if (recipients.isEmpty()) return;
         ObjectNode message = MAPPER.createObjectNode().put("type", "sheetFeature").put("actorId", actor.getId())
@@ -7575,6 +7655,7 @@ public final class OnlineSessionServer {
             hello.put("sheetActionRebase", true);
             hello.put("handouts", true);
             sendTo(ctx, hello.toString());
+            sendLatestTo(ctx, LINKED_ACTORS_KEY, linkedActorsMessage());
             sendHandouts(handouts(), client);
             if (audioJson != null) {
                 sendTo(ctx, audioJson);

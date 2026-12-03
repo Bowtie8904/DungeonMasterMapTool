@@ -216,7 +216,9 @@ public final class Expressions {
                             "majorThreshold", NUMBER, "severeThreshold", NUMBER, "traits", TRAITS),
                     "tracks", object("hp", MARKED_TRACK, "stress", MARKED_TRACK, "armor", MARKED_TRACK,
                             "hope", object("current", NUMBER, "max", NUMBER), "scars", MARKED_TRACK, "permanentHp", MARKED_TRACK,
-                            "gold", object("current", NUMBER), "companionStress", MARKED_TRACK)),
+                            "gold", object("current", NUMBER), "companionStress", MARKED_TRACK),
+                    // Task K7: the keys of the effects the actor holds (a v1 effect's name).
+                    "effectKeys", new ArrayType(STRING, 1000)),
             "roll", rollResult(),
             "entity", object("id", STRING, "kind", STRING, "name", STRING),
             "effect", object("id", STRING, "key", STRING),

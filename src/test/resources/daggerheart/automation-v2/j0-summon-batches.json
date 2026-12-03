@@ -83,24 +83,107 @@
           "type": "hope",
           "text": "Spend 3 Hope to conjure otherworldly aid. Distribute 2 Hope among one or more other PCs within Far range, and you clear a Stress.",
           "automation": {
-            "actions": [
+            "rules": [
               {
-                "id": "use",
+                "id": "action-use",
                 "label": "Aid of the Spirits",
-                "cost": {
-                  "hope": 3
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
                 },
-                "distributeHope": 2,
                 "steps": [
                   {
-                    "op": "clear",
-                    "resource": "stress",
+                    "type": "spend",
+                    "resource": {
+                      "track": "hope"
+                    },
+                    "amount": 3
+                  },
+                  {
+                    "type": "let",
+                    "as": "reportAmount",
+                    "value": 0
+                  },
+                  {
+                    "type": "selectTargets",
+                    "prompt": "Choose other characters to gain Hope (2 Hope in all)",
+                    "from": "allActors",
+                    "includeSelf": false,
+                    "min": 1,
+                    "max": 2,
+                    "as": "recipients"
+                  },
+                  {
+                    "type": "forEach",
+                    "collection": {
+                      "expr": "results.recipients"
+                    },
+                    "item": "recipient",
+                    "maxIterations": 2,
+                    "steps": [
+                      {
+                        "type": "require",
+                        "when": {
+                          "expr": "locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current >= 1"
+                        },
+                        "unavailable": "That character cannot receive that much Hope."
+                      },
+                      {
+                        "type": "requestAmount",
+                        "prompt": "Hope to give",
+                        "min": 1,
+                        "max": {
+                          "expr": "min(2 - count(results.recipients) + 1, locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current)"
+                        },
+                        "maxLimit": 2,
+                        "as": "share",
+                        "unavailable": "That character cannot receive that much Hope."
+                      },
+                      {
+                        "type": "change",
+                        "resource": {
+                          "track": "hope"
+                        },
+                        "operation": "gain",
+                        "amount": {
+                          "expr": "results.share"
+                        },
+                        "target": {
+                          "expr": "locals.recipient"
+                        }
+                      }
+                    ],
+                    "collect": {
+                      "expr": "results.share"
+                    },
+                    "as": "shares"
+                  },
+                  {
+                    "type": "require",
+                    "when": {
+                      "expr": "sum(results.shares) <= 2"
+                    },
+                    "unavailable": "Distribute 1 to 2 Hope."
+                  },
+                  {
+                    "type": "change",
+                    "operation": "clear",
+                    "resource": {
+                      "track": "stress"
+                    },
                     "amount": 1
+                  },
+                  {
+                    "type": "report",
+                    "text": "Distributed 2 Hope among other PCs within Far range.",
+                    "values": {
+                      "amount": {
+                        "expr": "max(0, results.reportAmount)"
+                      }
+                    }
                   }
-                ],
-                "report": {
-                  "text": "Distributed 2 Hope among other PCs within Far range."
-                }
+                ]
               }
             ]
           },
@@ -1090,24 +1173,107 @@
           "type": "hope",
           "text": "Spend 3 Hope to conjure otherworldly aid. Distribute 2 Hope among one or more other PCs within Far range, and you clear a Stress.",
           "automation": {
-            "actions": [
+            "rules": [
               {
-                "id": "use",
+                "id": "action-use",
                 "label": "Aid of the Spirits",
-                "cost": {
-                  "hope": 3
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
                 },
-                "distributeHope": 2,
                 "steps": [
                   {
-                    "op": "clear",
-                    "resource": "stress",
+                    "type": "spend",
+                    "resource": {
+                      "track": "hope"
+                    },
+                    "amount": 3
+                  },
+                  {
+                    "type": "let",
+                    "as": "reportAmount",
+                    "value": 0
+                  },
+                  {
+                    "type": "selectTargets",
+                    "prompt": "Choose other characters to gain Hope (2 Hope in all)",
+                    "from": "allActors",
+                    "includeSelf": false,
+                    "min": 1,
+                    "max": 2,
+                    "as": "recipients"
+                  },
+                  {
+                    "type": "forEach",
+                    "collection": {
+                      "expr": "results.recipients"
+                    },
+                    "item": "recipient",
+                    "maxIterations": 2,
+                    "steps": [
+                      {
+                        "type": "require",
+                        "when": {
+                          "expr": "locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current >= 1"
+                        },
+                        "unavailable": "That character cannot receive that much Hope."
+                      },
+                      {
+                        "type": "requestAmount",
+                        "prompt": "Hope to give",
+                        "min": 1,
+                        "max": {
+                          "expr": "min(2 - count(results.recipients) + 1, locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current)"
+                        },
+                        "maxLimit": 2,
+                        "as": "share",
+                        "unavailable": "That character cannot receive that much Hope."
+                      },
+                      {
+                        "type": "change",
+                        "resource": {
+                          "track": "hope"
+                        },
+                        "operation": "gain",
+                        "amount": {
+                          "expr": "results.share"
+                        },
+                        "target": {
+                          "expr": "locals.recipient"
+                        }
+                      }
+                    ],
+                    "collect": {
+                      "expr": "results.share"
+                    },
+                    "as": "shares"
+                  },
+                  {
+                    "type": "require",
+                    "when": {
+                      "expr": "sum(results.shares) <= 2"
+                    },
+                    "unavailable": "Distribute 1 to 2 Hope."
+                  },
+                  {
+                    "type": "change",
+                    "operation": "clear",
+                    "resource": {
+                      "track": "stress"
+                    },
                     "amount": 1
+                  },
+                  {
+                    "type": "report",
+                    "text": "Distributed 2 Hope among other PCs within Far range.",
+                    "values": {
+                      "amount": {
+                        "expr": "max(0, results.reportAmount)"
+                      }
+                    }
                   }
-                ],
-                "report": {
-                  "text": "Distributed 2 Hope among other PCs within Far range."
-                }
+                ]
               }
             ]
           },
@@ -2086,24 +2252,107 @@
           "type": "hope",
           "text": "Spend 3 Hope to conjure otherworldly aid. Distribute 2 Hope among one or more other PCs within Far range, and you clear a Stress.",
           "automation": {
-            "actions": [
+            "rules": [
               {
-                "id": "use",
+                "id": "action-use",
                 "label": "Aid of the Spirits",
-                "cost": {
-                  "hope": 3
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
                 },
-                "distributeHope": 2,
                 "steps": [
                   {
-                    "op": "clear",
-                    "resource": "stress",
+                    "type": "spend",
+                    "resource": {
+                      "track": "hope"
+                    },
+                    "amount": 3
+                  },
+                  {
+                    "type": "let",
+                    "as": "reportAmount",
+                    "value": 0
+                  },
+                  {
+                    "type": "selectTargets",
+                    "prompt": "Choose other characters to gain Hope (2 Hope in all)",
+                    "from": "allActors",
+                    "includeSelf": false,
+                    "min": 1,
+                    "max": 2,
+                    "as": "recipients"
+                  },
+                  {
+                    "type": "forEach",
+                    "collection": {
+                      "expr": "results.recipients"
+                    },
+                    "item": "recipient",
+                    "maxIterations": 2,
+                    "steps": [
+                      {
+                        "type": "require",
+                        "when": {
+                          "expr": "locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current >= 1"
+                        },
+                        "unavailable": "That character cannot receive that much Hope."
+                      },
+                      {
+                        "type": "requestAmount",
+                        "prompt": "Hope to give",
+                        "min": 1,
+                        "max": {
+                          "expr": "min(2 - count(results.recipients) + 1, locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current)"
+                        },
+                        "maxLimit": 2,
+                        "as": "share",
+                        "unavailable": "That character cannot receive that much Hope."
+                      },
+                      {
+                        "type": "change",
+                        "resource": {
+                          "track": "hope"
+                        },
+                        "operation": "gain",
+                        "amount": {
+                          "expr": "results.share"
+                        },
+                        "target": {
+                          "expr": "locals.recipient"
+                        }
+                      }
+                    ],
+                    "collect": {
+                      "expr": "results.share"
+                    },
+                    "as": "shares"
+                  },
+                  {
+                    "type": "require",
+                    "when": {
+                      "expr": "sum(results.shares) <= 2"
+                    },
+                    "unavailable": "Distribute 1 to 2 Hope."
+                  },
+                  {
+                    "type": "change",
+                    "operation": "clear",
+                    "resource": {
+                      "track": "stress"
+                    },
                     "amount": 1
+                  },
+                  {
+                    "type": "report",
+                    "text": "Distributed 2 Hope among other PCs within Far range.",
+                    "values": {
+                      "amount": {
+                        "expr": "max(0, results.reportAmount)"
+                      }
+                    }
                   }
-                ],
-                "report": {
-                  "text": "Distributed 2 Hope among other PCs within Far range."
-                }
+                ]
               }
             ]
           },

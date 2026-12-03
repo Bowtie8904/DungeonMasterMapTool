@@ -475,6 +475,20 @@ export interface Hello {
 
 export interface HandoutFile { id: string; name: string; folder: string; ext: string; size: number }
 
+/**
+ * Task K7: the host-linked copy of an active party member's sheet (identity, level, core tracks, effects), which v2 workflows
+ * stage another character's changes from. `lockedHp` is the HP the character's effects lock.
+ */
+export interface LinkedActor {
+  id: string; name: string; level: number;
+  hp: { on: number; slots: number }; stress: { on: number; slots: number }; hope: { on: number; slots: number };
+  armorTrack: { on: number; slots: number }; permanentHp: number; lockedHp: number;
+  effects: Array<{ id: string; key: string; source?: string; sourceActorId?: string; group?: string; protected?: boolean }>;
+}
+
+/** Task K7: copies of linked actors; `full` replaces every copy (on joining), `removed` names actors no longer linked. */
+export interface LinkedActorsMessage { type: 'linkedActors'; full: boolean; actors: LinkedActor[]; removed: string[] }
+
 import type { AudioMessage } from './audio';
 
 export type ServerMessage =
@@ -484,6 +498,7 @@ export type ServerMessage =
   | { type: 'cardStock'; actorId: string }
   | { type: 'sheetInventory'; actorId: string; inventory: Partial<import('./daggerheart/data').CharacterSheet> }
   | FeatureSheetMessage
+  | LinkedActorsMessage
   | { type: 'roster'; dmColor?: string; players: Array<{ playerId: string; playerName: string; color?: string; chatIdentity?: string; pronouns?: string; connections: number; pingMs: number }> }
   | { type: 'measurements'; mapKey: string; items: Measurement[] }
   | { type: 'snapshot'; seq: number; state: GameState }

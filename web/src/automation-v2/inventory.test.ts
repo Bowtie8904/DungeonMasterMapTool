@@ -271,7 +271,9 @@ describe('v1 inventory vocabulary', () => {
         'Automation.helpAllyDie', 'Automation.helpAllyEvasion', 'Automation.helpAllyExperience',
         'EffectDef.dmConsumeOnRoll', 'EffectDef.dmManaged', 'EffectDef.dmUsesMax', 'EffectDef.dmUsesRemaining',
         // Task K2 (source ends).
-        'EffectDef.endOnSourceSevere', 'EffectDef.helpAlly', 'RollOption.helpAllyDie']);
+        'EffectDef.endOnSourceSevere', 'EffectDef.helpAlly', 'RollOption.helpAllyDie',
+        // Task K7 (host-linked actors).
+        'ActionDef.distributeHope', 'ActionDef.excludeSourceActor', 'ActionDef.target', 'ActionDef.transferHope'].sort());
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'N').map(([key]) => key).sort())
       .toEqual(['Automation.banishDifficulty', 'RollTrigger.banishDifficulty']);
     expect(attributed.map(([key]) => key)).toEqual(expect.arrayContaining([
