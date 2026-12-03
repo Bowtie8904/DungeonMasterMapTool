@@ -108,6 +108,9 @@ class OnlineSessionServerTest {
         for (JsonNode forms : classes.findValues("beastforms")) for (JsonNode form : forms)
             for (JsonNode feature : form.path("features"))
                 if ("Companion".equals(feature.path("name").asText())) companion = feature;
+        // Task G3x: the Druid class entry is v2, its Beastform categories are `form` steps (they carry a `group`).
+        for (JsonNode form : classes.findParents("group")) for (JsonNode feature : form.path("features"))
+            if (form.path("type").asText().equals("form") && "Companion".equals(feature.path("name").asText())) companion = feature;
         assertNotNull(epic);
         assertNotNull(eloquent);
         assertNotNull(companion);
@@ -158,8 +161,14 @@ class OnlineSessionServerTest {
             assertEquals(expected, helpBuffDie(buff), scenario);
             assertTrue(buff.has("key"), "Task K1: the host gives every new help as a v2 effect");
             if (scenario.equals("companion")) {
-                request.put("key", "feat:Companion").put("actionId", "help");
-                response = featureHttp(cookie, request);
+                if (v1Catalogs) {
+                    request.put("key", "feat:Companion").put("actionId", "help");
+                    response = featureHttp(cookie, request);
+                } else {
+                    // Task G3x: the live Druid class entry is v2, so the granted Companion is the nested feature source of the effect.
+                    int hope = MAPPER.readTree(store.loadSheet(campaign.getId(), "helper")).path("hope").path("on").asInt();
+                    response = automationBatchHttp(cookie, helpBatch("effect:form/feature:0", "Companion", "effectFeature", "action-help", 8, hope));
+                }
                 assertEquals(200, response.statusCode(), "The granted Companion action must use beastform rules: " + response.body());
                 assertEquals(8, helpBuffDie(MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").get(1)));
             }
@@ -2757,7 +2766,11 @@ class OnlineSessionServerTest {
             // sources. The live v2 behaviour: liveV2ResurrectionVaultsItsCardForGoodThroughTheBatch,
             // liveV2ReassuranceRerollsAnotherPlayersRollAndRefusesItsOwnPlayers and liveV2RallyGivesEveryCharacterWithASheetTheBardsDie.
             "splendorResurrectionVaultsPermanently", "splendorReassuranceRerollsOtherPlayersDiceOnHostAndPreservesModifiers",
-            "bardRallyGrantsResolvedDiceToOfflineActorsAndClearsThemOnlyOnNewSessions");
+            "bardRallyGrantsResolvedDiceToOfflineActorsAndClearsThemOnlyOnNewSessions",
+            // Task G3x rewrote the Druid class entry as v2 (Cannonball's featureAction converted); these test v1's /api/feature claim and
+            // trigger paths. The live v2 behaviour: liveV2CannonballInvitationCanBeClaimedByExactlyOneAllyUsingTheChosenTrait and
+            // liveV2BeastformMeleeTriggersUseTheFormWeaponAndClaimOncePerRoll.
+            "cannonballInvitationCanBeClaimedByExactlyOneAllyUsingTheChosenTrait", "beastformMeleeTriggersUseTheFormWeaponInsteadOfEquippedWeapons");
     /** The catalog folder this test reads: the live one, or the pre-R3 v1 one for {@link #V1_ENGINE_TESTS}. */
     private Path catalogs = LIVE;
 
@@ -11004,6 +11017,115 @@ class OnlineSessionServerTest {
         assertTrue(store.historyTail(campaign.getId(), 20).stream()
                 .anyMatch(m -> m.path("text").asText().contains("Patient: Cleared") && m.path("text").asText().contains("1d4 = ")));
         } finally { socket.sendClose(WebSocket.NORMAL_CLOSURE, "done").join(); }
+    }
+
+    /** The v2 automation of the live Druid class entry's Beastform category {@code name}: its {@code form} step. */
+    private JsonNode liveDruidForm(String name) throws Exception {
+        for (JsonNode entry : MAPPER.readTree(catalogs.resolve("classes.json").toFile()).path("entries"))
+            if ("druid".equals(entry.path("id").asText()))
+                for (JsonNode feature : entry.path("features"))
+                    for (JsonNode rule : feature.path("automation").path("rules"))
+                        for (JsonNode step : rule.path("steps"))
+                            if ("form".equals(step.path("type").asText()) && name.equals(step.path("name").asText())) return step;
+        throw new AssertionError(name);
+    }
+
+    private static JsonNode namedFeature(JsonNode form, String name) {
+        for (JsonNode feature : form.path("features")) if (name.equals(feature.path("name").asText())) return feature;
+        throw new AssertionError(name);
+    }
+
+    /**
+     * Task G3x: the live Druid class entry is v2 (the v1 test below keeps pinning /api/feature). Cannonball's invitation and its
+     * claim batches go through the real host: the first throw claim closes the report for every other claim (exclusive), and the
+     * claimant's effect carries the chosen trait's attack and the d12+2 damage with its end, as v1's claimed benefit does.
+     */
+    @Test
+    void liveV2CannonballInvitationCanBeClaimedByExactlyOneAllyUsingTheChosenTrait() throws Exception {
+        JsonNode cannonball = namedFeature(liveDruidForm("Armored Sentry"), "Cannonball").path("automation");
+        JsonNode claimRule = null;
+        for (JsonNode rule : cannonball.path("rules")) if ("action-launch-claim-strength".equals(rule.path("id").asText())) claimRule = rule;
+        assertNotNull(claimRule);
+        assertEquals("action-attack", claimRule.path("trigger").path("opens").path("rule").asText());
+        campaign.getActors().add(Campaign.Actor.builder().id("druid").name("Druid").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("thrower").name("Thrower").ownerId(playerId()).build());
+        ObjectNode source = claimSheet(2, 3, 3);
+        source.withArray("features").addObject().put("instanceId", "cannon-1").put("name", "Cannonball").set("automation", cannonball.deepCopy());
+        compendiumDir = null;
+        store.saveSheet(campaign.getId(), "druid", source.toString());
+        store.saveSheet(campaign.getId(), "thrower", claimSheet(2, 3, 3).toString());
+        String cookie = cookie();
+        ObjectNode launch = inviting(v2ClaimBatch("druid", "cannon-1", "Cannonball", "feature", "action-launch"), "Cannonball", "cannon-1", "action-launch");
+        assertEquals(200, automationBatchHttp(cookie, launch).statusCode());
+        JsonNode invitation = lastInvitation();
+        assertTrue(invitation.path("actionBenefits").path("allowSourceOwner").asBoolean());
+        assertEquals(2, invitation.path("actionBenefits").path("options").size());
+        String key = "claim:druid:cannon-1";
+        ObjectNode claim = v2ClaimBatch("thrower", key, "Cannonball", "feature", "action-launch-claim-strength");
+        claim.remove("reports");
+        ObjectNode apply = claim.withArray("operations").addObject().put("type", "applyEffect").put("holder", "thrower").put("id", "throw-1")
+                .put("source", key);
+        apply.putObject("params");
+        apply.set("effect", claimRule.path("steps").path(0).path("effect").deepCopy());
+        claim.putObject("claim").put("benefit", "action-launch-claim-strength").putObject("message")
+                .put("id", invitation.path("id").asLong()).put("ts", invitation.path("ts").asLong());
+        var claimed = automationBatchHttp(cookie, claim);
+        assertEquals(200, claimed.statusCode(), claimed.body());
+        JsonNode grant = savedSheet("thrower").path("effects").get(0);
+        assertEquals("druid", grant.path("sourceActorId").asText());
+        JsonNode feature = grant.path("features").get(0);
+        assertEquals("Strength", feature.path("automation").path("rules").path(0).path("steps").path(0).path("trait").asText());
+        // v1's claim closed the exclusive report for the other benefit and for a second claim of the same one.
+        claim.put("requestId", "second-claim");
+        assertEquals(409, automationBatchHttp(cookie, claim).statusCode());
+        ObjectNode other = (ObjectNode) claim.deepCopy();
+        other.put("rule", "action-launch-claim-agility").put("requestId", "agility-claim");
+        ((ObjectNode) other.path("claim")).put("benefit", "action-launch-claim-agility");
+        assertEquals(409, automationBatchHttp(cookie, other).statusCode());
+    }
+
+    /**
+     * Task G3x: the live Druid class entry is v2, so the Pack Predator form's Hobbling Strike is the after-roll rule trigger-hobble of
+     * the effect's nested feature source, claimed through the v2 batch for a roll made with the form weapon. The host pays the Stress
+     * once per roll; its attack-only condition is checked by the browser that offers the chat button (the host does not re-check
+     * v2 after-roll conditions), so the v1 test below keeps pinning the v1 host path.
+     */
+    @Test
+    void liveV2BeastformMeleeTriggersUseTheFormWeaponAndClaimOncePerRoll() throws Exception {
+        ObjectNode sheet = weaponSheet("scepter-of-elias");
+        ObjectNode form = sheet.withArray("effects").addObject().put("id", "form").put("name", "Beastform: Pack Predator").put("kind", "buff")
+                .put("until", "manual").put("beastform", true);
+        form.putObject("weapon").put("name", "Beastform: Pack Predator").put("range", "Melee").put("trait", "Strength").put("damage", "d8+2");
+        JsonNode pack = liveDruidForm("Pack Predator");
+        form.putArray("features").addAll((com.fasterxml.jackson.databind.node.ArrayNode) pack.path("features").deepCopy());
+        store.saveSheet(campaign.getId(), "gunner", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            ws.sendText("""
+                    {"type":"roll","kind":"duality","expression":"2d12","source":"attack,trait:Strength,action","actorId":"gunner","weapon":"Beastform: Pack Predator"}
+                    """, true).join();
+            JsonNode roll = inbox.next("roll");
+            int before = savedSheet("gunner").path("stress").path("on").asInt();
+            String key = "effect:form/feature:0";
+            ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "gunner").put("rule", "trigger-hobble").put("label", "Hobbling Strike");
+            request.putObject("source").put("key", key).put("name", "Hobbling Strike");
+            request.putObject("sources").putObject(key).putNull("expected").put("kind", "effectFeature").put("name", "Hobbling Strike");
+            ObjectNode spend = request.putArray("operations").addObject().put("type", "spend");
+            spend.putObject("resource").putObject("resource").put("actor", "gunner").put("track", "stress");
+            spend.put("amount", 1).put("before", before).put("after", before + 1);
+            ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            reference.set("rolls", roll.path("rolls").deepCopy());
+            reference.set("total", roll.path("total").deepCopy());
+            var applied = automationBatchHttp(cookie, request);
+            assertEquals(200, applied.statusCode(), applied.body());
+            assertEquals(before + 1, savedSheet("gunner").path("stress").path("on").asInt());
+            ((ObjectNode) request.path("operations").path(0)).put("before", before + 1).put("after", before + 2);
+            assertEquals(409, automationBatchHttp(cookie, request).statusCode());
+            assertEquals(before + 1, savedSheet("gunner").path("stress").path("on").asInt());
+        } finally { ws.abort(); }
     }
 
     @Test
