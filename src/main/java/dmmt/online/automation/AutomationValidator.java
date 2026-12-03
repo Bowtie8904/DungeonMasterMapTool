@@ -1409,6 +1409,8 @@ final class AutomationValidator {
                     if (present(step, "bonus")) value(step.get("bonus"), at + "/bonus", context, NUMBER);
                     if (present(step, "spent") && (!step.get("spent").isTextual() || Js.trim(step.get("spent").textValue()).isEmpty()))
                         throw reject(at + "/spent", "value", "spent must be a nonblank label");
+                    if (present(step, "spentOne") && !present(step, "spent"))
+                        throw reject(at + "/spentOne", "value", "spentOne requires spent");
                     boolean pool = present(step, "spent") || present(step, "damage");
                     if (pool && !present(step, "sides"))
                         throw reject(at + "/sides", "value", "A spent or damage roll requires sides");

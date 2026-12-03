@@ -1186,6 +1186,8 @@ class Validator {
           if (step.bonus !== undefined) this.value(step.bonus, `${at}/bonus`, context, 'number');
           if (step.spent !== undefined && (typeof step.spent !== 'string' || !step.spent.trim()))
             reject(`${at}/spent`, 'value', 'spent must be a nonblank label');
+          if (step.spentOne !== undefined && step.spent === undefined)
+            reject(`${at}/spentOne`, 'value', 'spentOne requires spent');
           // A resource (`spent`) or damage roll is a plain pool of dice plus an optional flat bonus (task G2c: damage alone is a
           // damage roll the host's feature roll posted in v1).
           if ((step.spent !== undefined || step.damage !== undefined) && step.sides === undefined)

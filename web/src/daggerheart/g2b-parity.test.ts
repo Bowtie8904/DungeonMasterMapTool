@@ -82,7 +82,7 @@ describe('G2b field conversion', () => {
   it('converts spendHopeAmount to an amount request before the costs and a Hope spend with v1\'s host line', () => {
     expect(steps(convert(trigger({ spendHopeAmount: true, cost: { stress: 1 } })))).toEqual([
       { type: 'requestAmount', prompt: 'Hope to spend', min: 1, max: { expr: 'actor.tracks.hope.current' }, maxLimit: 1000,
-        as: 'hopeAmount', unavailable: 'Not enough hope', submit: 'Spend Hope' },
+        as: 'hopeAmount', unavailable: 'Not enough Hope', submit: 'Spend Hope' },
       { type: 'spend', resource: { track: 'stress' }, amount: 1 },
       { type: 'spend', resource: { track: 'hope' }, amount: { expr: 'results.hopeAmount' } },
       { type: 'report', text: 'Spent {amount} Hope.', values: { amount: { expr: 'results.hopeAmount' } } }]);
@@ -102,7 +102,7 @@ describe('G2b field conversion', () => {
   it('converts the selectAmount heal form (G2c) to an uncharged amount whose marked HP are cleared after the steps', () => {
     expect(steps(convert(trigger({ selectAmount: { resource: 'hp', label: 'HP', min: 0, heal: true }, steps: [{ op: 'gain', resource: 'hope', amount: 1 }] })))).toEqual([
       { type: 'requestAmount', prompt: 'HP', min: 0, max: 1000, as: 'amount' },
-      { type: 'report', text: 'Selected {amount} hp.', values: { amount: { expr: 'results.amount' } } },
+      { type: 'report', text: 'Selected {amount} HP.', values: { amount: { expr: 'results.amount' } } },
       { type: 'change', operation: 'gain', resource: { track: 'hope' }, amount: 1 },
       { type: 'change', resource: { track: 'hp' }, operation: 'clear', amount: { expr: 'results.amount' } }]);
     expect(rejection(trigger({ selectAmount: { resource: 'stress', label: 'S', heal: true } }))).toMatch(/^\/rollTriggers\/0\/selectAmount\/resource: /);
@@ -146,21 +146,21 @@ describe('G2b field conversion', () => {
   it('converts a trigger selectAmount like v1\'s host: added to the cost, stored, or added to the roll', () => {
     const pool = { resources: [{ id: 'fane', label: 'Fane', initial: 0 }, { id: 'layers', label: 'Layers', initial: 0 }] };
     expect(steps(convert(trigger({ selectAmount: { resource: 'hope', label: 'Hope to spend' }, cost: { hope: 1 } })))).toEqual([
-      { type: 'require', when: { expr: '(actor.tracks.hope.current) >= 1' }, unavailable: 'Not enough hope' },
-      { type: 'requestAmount', prompt: 'Hope to spend', min: 1, max: { expr: 'actor.tracks.hope.current' }, maxLimit: 1000, as: 'amount', unavailable: 'Not enough hope' },
+      { type: 'require', when: { expr: '(actor.tracks.hope.current) >= 1' }, unavailable: 'Not enough Hope' },
+      { type: 'requestAmount', prompt: 'Hope to spend', min: 1, max: { expr: 'actor.tracks.hope.current' }, maxLimit: 1000, as: 'amount', unavailable: 'Not enough Hope' },
       { type: 'spend', resource: { track: 'hope' }, amount: { expr: '(1) + results.amount' } },
-      { type: 'report', text: 'Selected {amount} hope.', values: { amount: { expr: 'results.amount' } } }]);
+      { type: 'report', text: 'Selected {amount} Hope.', values: { amount: { expr: 'results.amount' } } }]);
     expect(steps(convert(trigger({ selectAmount: { resource: 'stress', label: 'Extra', min: 0, store: 'layers', base: 1 } }, pool)))).toEqual([
       { type: 'requestAmount', prompt: 'Extra', min: 0, max: { expr: 'actor.tracks.stress.max - actor.tracks.stress.marked' }, maxLimit: 1000,
-        as: 'amount', unavailable: 'Not enough stress' },
+        as: 'amount', unavailable: 'Not enough free Stress' },
       { type: 'spend', resource: { track: 'stress' }, amount: { expr: 'results.amount' } },
-      { type: 'report', text: 'Selected {amount} stress.', values: { amount: { expr: 'results.amount' } } },
+      { type: 'report', text: 'Selected {amount} Stress.', values: { amount: { expr: 'results.amount' } } },
       { type: 'change', resource: { resource: 'layers' }, operation: 'clear', amount: 'all' },
       { type: 'change', resource: { resource: 'layers' }, operation: 'gain', amount: { expr: 'results.amount + 1' } }]);
     expect(steps(convert(trigger({ on: 'spellcast', selectAmount: { resource: 'fane', label: 'Tokens', addToRoll: true } }, pool))).slice(1)).toEqual([
-      { type: 'requestAmount', prompt: 'Tokens', min: 1, max: { expr: 'resources["fane"]' }, maxLimit: 1000, as: 'amount', unavailable: 'Not enough fane' },
+      { type: 'requestAmount', prompt: 'Tokens', min: 1, max: { expr: 'resources["fane"]' }, maxLimit: 1000, as: 'amount', unavailable: 'Not enough Fane' },
       { type: 'spend', resource: { resource: 'fane' }, amount: { expr: 'results.amount' } },
-      { type: 'report', text: 'Selected {amount} fane.', values: { amount: { expr: 'results.amount' } } },
+      { type: 'report', text: 'Selected {amount} Fane.', values: { amount: { expr: 'results.amount' } } },
       { type: 'rollModifier', value: { expr: 'results.amount' } }]);
     expect(rejection(trigger({ selectAmount: { resource: 'hope', label: 'H', addToRoll: true }, addDice: '1' })))
       .toBe('/rollTriggers/0/addDice: v1 adds the selected amount to the roll instead of addDice; remove addDice');

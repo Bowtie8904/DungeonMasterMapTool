@@ -64,7 +64,7 @@
      },
      {
       "type": "report",
-      "text": "Selected {amount} hope.",
+      "text": "Selected {amount} Hope.",
       "values": {
        "amount": {
         "expr": "results.amount"

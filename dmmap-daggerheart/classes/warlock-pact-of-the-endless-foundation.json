@@ -274,10 +274,13 @@
        },
        {
         "type": "report",
-        "text": "{hits} results of 4+: cleared {cleared} HP.",
+        "text": "{hits} {results} of 4+: cleared {cleared} HP.",
         "values": {
          "hits": {
           "expr": "results.hits"
+         },
+         "results": {
+          "expr": "results.hits == 1 ? \"result\" : \"results\""
          },
          "cleared": {
           "expr": "results.cleared"

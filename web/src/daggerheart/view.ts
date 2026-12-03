@@ -37,7 +37,7 @@ import { addHelperDice, openHelpAlly, type HelpAllyRequest, type V2HelpChoice } 
 import { openDamageDialog } from './damage-view';
 import { canMakeDeathMove, hpHealingFloor, type DeathMove, type DeathMoveExtras, type DeathOptions } from './death';
 import { openDeathDialog, openScarsDialog } from './death-view';
-import { damageRollLabel } from './texts';
+import { countText, damageRollLabel } from './texts';
 import { formatActionReport } from './action-summary';
 import { iconButton } from '../icons';
 import { INVENTORY_DRAG, prepareInventoryDrag, transferable, type SharedEntry } from '../shared-cards';
@@ -675,11 +675,13 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       // A resource roll: the dice the player paid for, a damage roll when it has a type (v1's resource-roll dialog).
       const key = sourceInstances(c).find(instance => instance.key === request.origin.source)?.legacyKey;
       const expression = `${request.count}d${request.sides}${request.bonus ? `+${request.bonus}` : ''}`;
+      // Task TX0b: "1 handful of gold", "2 handfuls of gold".
+      const breakdown = countText(request.count, request.spentOne ?? request.spent, request.spent);
       const post = () => sendRoll(request.damage
         ? `damage,${request.damage === 'magic' ? `magicdamage${key?.startsWith('card:') ? ',spelldamage' : ''}` : 'physicaldamage'}`
         : key ?? '', undefined, rollSource)({
         label: request.damage ? damageRollLabel(request.label) : request.label, expression,
-        contributions: [{ label: `${request.count} ${request.spent}`, expression }],
+        contributions: [{ label: breakdown, expression }],
       });
       // v1 keeps its amount dialog open with this message so the player can retry; the amount is already chosen here, so retry offers the same roll.
       while (!await post())

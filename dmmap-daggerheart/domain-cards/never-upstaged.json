@@ -51,7 +51,7 @@
    },
    {
     "id": "option-upstaged",
-    "label": "Never Upstaged: spend ALL tokens",
+    "label": "Never Upstaged: spend all tokens",
     "trigger": {
      "type": "roll",
      "phase": "before",
@@ -125,10 +125,13 @@
        },
        {
         "type": "report",
-        "text": "{source}: gained {tokens} Never Upstaged tokens.",
+        "text": "{source}: gained {tokens} {noun}.",
         "values": {
          "tokens": {
           "expr": "results.tokens"
+         },
+         "noun": {
+          "expr": "results.tokens == 1 ? \"Never Upstaged token\" : \"Never Upstaged tokens\""
          }
         }
        }

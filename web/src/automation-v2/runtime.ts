@@ -243,6 +243,8 @@ export interface ChatRollRequest { label: string; count: number; sides?: number;
   base?: { label: string; value: number }; origin: { source: string; rule?: string };
   /** A damage roll of this type, with a flat `bonus` after the dice, paid for by `spent` (named in the roll's breakdown). */
   damage?: 'magic' | 'physical'; bonus?: number; spent?: string;
+  /** Task TX0b: the singular of `spent`, named when exactly one die was paid for. */
+  spentOne?: string;
   /** Shown on the posted roll's card; `{result}` becomes its total. */
   consequence?: string;
   /** The v1 action ID the roll is also tagged with (`featureAction:<source key>:<action>`). */
@@ -1860,7 +1862,7 @@ class Execution {
     const request: ChatRollRequest = { label: step.label, count, ...step.sides !== undefined && { sides: step.sides },
       ...step.keep !== undefined && { keep: step.keep }, ...base && { base },
       ...step.damage !== undefined && { damage: step.damage }, ...bonus !== undefined && { bonus },
-      ...step.spent !== undefined && { spent: step.spent },
+      ...step.spent !== undefined && { spent: step.spent }, ...step.spentOne !== undefined && { spentOne: step.spentOne },
       ...consequence !== undefined && { consequence }, ...step.action !== undefined && { action: step.action },
       origin: { source: frame.source.key, ...frame.rule && { rule: frame.rule } } };
     const answer = await this.answer(path, this.provider(frame, 'requestChatRoll', path)(request));

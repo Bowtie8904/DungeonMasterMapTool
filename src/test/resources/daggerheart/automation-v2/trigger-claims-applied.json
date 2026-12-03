@@ -94,7 +94,7 @@
         "die": "duality"
        }
       ],
-      "description": "Use after failing a Agility Reaction Roll.",
+      "description": "Use after failing an Agility Reaction Roll.",
       "texts": {
        "chatButton": "Brace Point: reroll"
       },
@@ -723,7 +723,7 @@
         },
         "maxLimit": 1000,
         "as": "hopeAmount",
-        "unavailable": "Not enough hope",
+        "unavailable": "Not enough Hope",
         "submit": "Spend Hope"
        },
        {

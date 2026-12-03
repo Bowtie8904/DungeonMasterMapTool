@@ -516,7 +516,7 @@
         "base": { "type": "object", "required": ["label", "value"], "additionalProperties": false,
           "properties": { "label": { "$ref": "#/$defs/label" }, "value": { "$ref": "#/$defs/count" } } },
         "minimumCount": { "type": "integer", "minimum": 0, "maximum": 1000 }, "unavailable": { "$ref": "#/$defs/text" },
-        "damage": { "enum": ["magic", "physical"] }, "bonus": { "$ref": "#/$defs/count" }, "spent": { "$ref": "#/$defs/label" },
+        "damage": { "enum": ["magic", "physical"] }, "bonus": { "$ref": "#/$defs/count" }, "spent": { "$ref": "#/$defs/label" }, "spentOne": { "$ref": "#/$defs/label" },
         "consequence": { "type": "string", "minLength": 1, "maxLength": 1000, "pattern": "\\S" }, "values": { "$ref": "#/$defs/arguments" }, "host": { "const": true }, "action": { "$ref": "#/$defs/id" } }
     },
     "requireStep": {

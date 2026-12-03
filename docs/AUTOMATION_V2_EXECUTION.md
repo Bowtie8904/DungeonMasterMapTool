@@ -442,6 +442,7 @@ A session that hits a gap in the contract stops and reports it. The orchestrator
 Rows are never reassigned to a merged subtask, and the pinned `automationEntries` count never drops.
 
 - **M3b, 2026-12-03 (user decision): subtracted `rollModifier` dice.** `rollModifier.dice.subtract: true` (before-roll rules only) subtracts the dice like v1's penalty die (`-1d6`); `convert-v1.ts` and `DmCustomEffects.toV2` convert DM penalty dice instead of refusing them (schema "Subtracted dice (M3b)"). No protocol version change.
+- **TX0b, 2026-12-03: singular label of a resource roll.** `requestChatRoll.spentOne` (a nonblank label, requires `spent`) names one die's payment in the breakdown line, so a count of 1 reads "1 handful of gold" instead of "1 handfuls of gold"; identical in validate.ts, AutomationValidator, the JSON Schema and validation-conformance, read by the sheet (`view.ts`); the host never builds this line. `convert-v1.ts` emits it for gold resource rolls (Gambler's Fallacy).
 
 ## Stop conditions
 

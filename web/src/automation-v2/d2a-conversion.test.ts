@@ -105,7 +105,7 @@ describe('D2-a row blockers (leading require steps)', () => {
       sendRoll: { dice: '@spellcastd6', label: 'Zap' } }] }), 'option-all');
     expect(option.steps.map(step => step.type)).toEqual(['require', 'require', 'require', 'require', 'rollModifier']);
     expect(option.steps.slice(0, 4).map(step => (step as Extract<Step, { type: 'require' }>).unavailable)).toEqual([
-      'Not enough hope', 'No Spellcast trait is available', 'Requires a positive Spellcast trait to roll dice', 'Choose this move in the rest dialog']);
+      'Not enough Hope', 'No Spellcast trait is available', 'Requires a positive Spellcast trait to roll dice', 'Choose this move in the rest dialog']);
     expect((option.steps[0] as Extract<Step, { type: 'require' }>).when).toEqual({ expr: '(actor.tracks.hope.current) >= 2' });
     expect((option.steps[1] as Extract<Step, { type: 'require' }>).when).toEqual({ expr: 'actor.hasSpellcast' });
   });
@@ -114,7 +114,7 @@ describe('D2-a row blockers (leading require steps)', () => {
     const automation = convert({ rollOptions: [{ id: 'blocked', label: 'Blocked', roll: 'action', value: 1, cost: { stress: 9 },
       selectAmount: { resource: 'hope', label: 'Hope' }, timing: 'rest' }] });
     const test = async (hope: number) => ruleBlocker(sheetContext(sheet(c => { c.hope.on = hope; })), source(automation), rule(automation, 'option-blocked'), { roll: damage });
-    expect(await test(0)).toBe('Not enough hope');
+    expect(await test(0)).toBe('Not enough Hope');
     expect(await test(2)).toBe('Choose this move in the rest dialog');
   });
 

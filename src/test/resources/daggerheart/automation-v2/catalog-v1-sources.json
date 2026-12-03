@@ -1726,7 +1726,7 @@
         "armor": 1
        },
        "reroll": "duality",
-       "description": "Use after failing a Agility Reaction Roll."
+       "description": "Use after failing an Agility Reaction Roll."
       },
       {
        "id": "reroll-finesse",
@@ -6239,7 +6239,7 @@
        },
        "report": {
         "dice": "1d4",
-        "text": "Clear 2 HP on each of up to {amount} allies within Close range."
+        "text": "Clear 2 HP each on a number of allies within Close range equal to {amount}."
        }
       }
      ]
@@ -20845,7 +20845,7 @@
      "rollOptions": [
       {
        "id": "upstaged",
-       "label": "Never Upstaged: spend ALL tokens",
+       "label": "Never Upstaged: spend all tokens",
        "roll": "damage",
        "defaultOn": true,
        "resourceMultiplier": {
@@ -22320,10 +22320,10 @@
      "rollOptions": [
       {
        "id": "damage",
-       "label": "Sigil: roll ALL d8s",
+       "label": "Sigil: roll all d8s",
        "texts": {
         "option": "Roll all d8s on the card and add them to damage",
-        "applied": "{source} - Sigil: roll ALL d8s"
+        "applied": "{source} - Sigil: roll all d8s"
        },
        "roll": "damage",
        "allResourceDice": {

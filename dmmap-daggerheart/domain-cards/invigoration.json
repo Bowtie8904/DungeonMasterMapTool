@@ -28,7 +28,7 @@
        "expr": "results.amount"
       },
       "sides": 6,
-      "consequence": "Selected {amount} hope. If any die shows 6, restore one spent limited feature use.",
+      "consequence": "Selected {amount} Hope. If any die shows 6, restore one spent limited feature use.",
       "values": {
        "amount": {
         "expr": "results.amount"

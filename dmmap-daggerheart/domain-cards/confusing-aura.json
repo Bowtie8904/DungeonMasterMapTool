@@ -168,7 +168,7 @@
      },
      {
       "type": "report",
-      "text": "Selected {amount} stress.",
+      "text": "Selected {amount} Stress.",
       "values": {
        "amount": {
         "expr": "results.amount"
