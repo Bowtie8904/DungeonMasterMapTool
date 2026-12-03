@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
-import type { Automation as V1Automation } from '../daggerheart/engine';
+import type { Automation as V1Automation } from './v1-types';
 import { syncDerived } from '../daggerheart/engine';
 import { resolveRest, restSlots } from '../daggerheart/rest';
 import { loadCatalogSources } from './catalog';

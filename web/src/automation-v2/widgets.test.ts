@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type Feature } from '../daggerheart/data';
-import type { Automation as V1Automation } from '../daggerheart/engine';
+import type { Automation as V1Automation } from './v1-types';
 import { sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import type { Automation, Reset } from './schema';

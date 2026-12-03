@@ -6,12 +6,13 @@ import {
   readAutomationState, sourceInstances, syncAutomationState, validateAutomationState, type AutomationState, type SourceState,
 } from './automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem, type Weapon } from './data';
-import type { ActiveEffect, Automation } from './engine';
+import type { ActiveEffect } from './engine';
 import { autosave, loadCharacter } from './persist';
 import { syncGeneratedWeapon as syncBrawler } from './generated-weapon';
 import type { CompendiumEntry } from './compendium';
 import { replaceAncestry, setTransformation, type RulesData } from './rules';
-import { convertV1Automation } from '../automation-v2/convert-v1';
+import { convertV1Automation } from '../automation-v2/convert-v1';
+import type { Automation } from '../automation-v2/v1-types';
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual<typeof import('../api')>('../api');

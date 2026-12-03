@@ -12,11 +12,12 @@ import { sheetSources } from './dispatch';
 import type { V2CommitRequest } from './surfaces';
 import { armorFrom, cardFrom, weaponFrom, type CompendiumEntry } from '../daggerheart/compendium';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard } from '../daggerheart/data';
-import { derivedStats, isManualOverride, removeManualOverride, setManualStat, setTrackSlots, type ActiveEffect, type Automation } from '../daggerheart/engine';
+import { derivedStats, isManualOverride, removeManualOverride, setManualStat, setTrackSlots, type ActiveEffect } from '../daggerheart/engine';
 import { holdBackRuleReason } from './hold-back';
 import { CATALOG_DIRECTORY, replaceAutomationTexts } from './rewrite-catalogs';
 import { convertV1EffectInstance, MANUAL_OVERRIDE_SOURCE } from './convert-v1';
 import { differences, featureId, main, migrate, observe, planMigration, restore, type Finding, type MigrationOptions } from './data-migration';
+import type { Automation } from './v1-types';
 
 // Task Q3: the one-time migration of a user's saved data folder to v2 (data-migration.ts). The fixture is a realistic data folder:
 // two campaigns, four played characters (one stored in the host's compact form) and the DM's catalog folder with Customize copies,
@@ -164,8 +165,9 @@ function buildDataFolder(): Fixture {
   };
   addCopies('weapons', [{ ...copyBase, id: 'dm-copy-blade', name: `${copyBase.name} of Embers`, variantOf: copyBase.id }]);
   addCopies('items', [{ ...structuredClone(unconvertibleItem), id: 'dm-copy-odd', name: `${unconvertibleItem.name} (Odd)`, variantOf: unconvertibleItem.id },
-    // The DM's own homebrew entry (no variantOf, unknown to the shipped catalogs).
-    { ...structuredClone(staleItem), id: 'homebrew-trinket', name: 'Homebrew Trinket' }]);
+    // The DM's own homebrew entries (no variantOf, unknown to the shipped catalogs): one converts, one cannot.
+    { ...structuredClone(staleItem), id: 'homebrew-trinket', name: 'Homebrew Trinket' },
+    { ...structuredClone(unconvertibleItem), id: 'homebrew-odd', name: 'Homebrew Odd Trinket' }]);
   // An outdated copy of a maintained file: one entry still holds its pre-R3 v1 automation.
   const items = join(catalogs, 'items.json');
   const json = JSON.parse(readFileSync(items, 'utf8')) as { version: number; entries: Entry[] };
@@ -254,10 +256,14 @@ describe('the dry run', () => {
     expect(find(all, 'Cora', 'effects "Hidden"')).toMatchObject({ status: 'converted' });
     // Catalogs: one Customize copy converts, one cannot.
     expect(find(all, 'weapons.json', 'dm-copy-blade')).toMatchObject({ status: 'converted' });
-    expect(find(all, 'items.json', 'dm-copy-odd')).toMatchObject({ status: 'stays-v1', owners: ['L'] });
-    // Other v1 entries of the DM's folder are reported, never rewritten: an outdated maintained entry and the DM's homebrew entry.
-    expect(find(all, 'items.json', `(${staleItem.id})`)).toMatchObject({ status: 'stays-v1', reason: expect.stringMatching(/Outdated copy.*replace this catalog file/) });
-    expect(find(all, 'items.json', 'homebrew-trinket')).toMatchObject({ status: 'stays-v1', reason: expect.stringMatching(/shipped catalogs do not have/) });
+    expect(find(all, 'items.json', 'dm-copy-odd')).toMatchObject({ status: 'stays-v1', owners: ['rejected'] });
+    // Task M5: every other v1 entry of the DM's folder converts as a whole entry when the converter can convert it (an outdated
+    // maintained entry, the DM's homebrew entry); one it cannot convert stays v1 with the reason and the converter's diagnostics.
+    expect(find(all, 'items.json', `(${staleItem.id})`)).toMatchObject({ status: 'converted', reason: expect.stringMatching(/^Outdated copy of a maintained entry converted/) });
+    expect(find(all, 'items.json', 'homebrew-trinket')).toMatchObject({ status: 'converted', reason: expect.stringMatching(/^Your own entry \(homebrew or external\) converted/) });
+    const odd = find(all, 'items.json', 'homebrew-odd')!;
+    expect(odd).toMatchObject({ status: 'stays-v1', reason: expect.stringMatching(/^Your own entry .* stays v1: 1 of 1 automation source\(s\) cannot convert; rewrite it as v2 by hand/) });
+    expect(odd.diagnostics!.length).toBeGreaterThan(0);
     // Every character verifies; Dane has nothing to change.
     expect(result.characters.map(item => [item.name, item.verified, item.differences])).toEqual([
       ['Dane', true, []], ['Aria', true, []], ['Bram', true, []], ['Cora', true, []]]);
@@ -275,16 +281,23 @@ describe('the migration', () => {
     expect(result.blockers).toEqual([]);
     expect(result.backup).toBe(join(f.options.backups, 'automation-v2-2026-12-02T12-00-00-000Z'));
     const changed = Object.keys(before).filter(name => dataFiles(f)[name] !== before[name]).sort();
-    expect(changed).toEqual(['catalogs/weapons.json', 'westmarch/sheets/aria.json', 'westmarch/sheets/bram.json', 'westmarch/sheets/cora.json']);
-    expect(result.written).toHaveLength(4);
+    // Task M5: items.json changes too (its outdated maintained entry and the DM's convertible homebrew entry convert).
+    expect(changed).toEqual(['catalogs/items.json', 'catalogs/weapons.json', 'westmarch/sheets/aria.json', 'westmarch/sheets/bram.json', 'westmarch/sheets/cora.json']);
+    expect(result.written).toHaveLength(5);
     // The backup holds the exact original bytes of every changed file, and a manifest and the report.
     const manifest = JSON.parse(readFileSync(join(result.backup!, 'manifest.json'), 'utf8')) as { files: Array<{ target: string; backup: string }> };
-    expect(manifest.files).toHaveLength(4);
+    expect(manifest.files).toHaveLength(5);
     for (const file of manifest.files) {
       const name = Object.keys(before).find(key => file.target.replace(/\\/g, '/').endsWith(key.replace(/^catalogs\//, 'dmmap-daggerheart/')))!;
       expect(readFileSync(join(result.backup!, file.backup), 'utf8')).toBe(before[name]);
     }
     expect(readFileSync(join(result.backup!, 'report.txt'), 'utf8')).toBe(result.report);
+    // Task M5: the DM's convertible entries are v2 in the file; the unconvertible one stays v1 byte for byte.
+    const items = (JSON.parse(dataFiles(f)['catalogs/items.json']) as { entries: Array<Record<string, any>> }).entries;
+    const itemsBefore = (JSON.parse(before['catalogs/items.json']) as { entries: Array<Record<string, any>> }).entries;
+    expect(isV2(items.find(entry => entry.id === 'homebrew-trinket')!.automation)).toBe(true);
+    expect(isV2(items.find(entry => entry.id === staleItem.id)!.automation)).toBe(true);
+    expect(items.find(entry => entry.id === 'homebrew-odd')!.automation).toEqual(itemsBefore.find(entry => entry.id === 'homebrew-odd')!.automation);
 
     const sheet = (name: string) => JSON.parse(dataFiles(f)[`westmarch/sheets/${name}.json`]) as Record<string, any>;
     const aria = sheet('aria');
@@ -319,7 +332,11 @@ describe('the migration', () => {
     expect(dataFiles(f)['catalogs/weapons.json']).toBe(replaceAutomationTexts(before['catalogs/weapons.json'],
       [{ pointer: `/entries/${copyIndex}/automation`, automation: weapons.entries[copyIndex].automation }]));
     expect(weapons.entries[copyIndex].automation).toEqual(live('weapons', copyBase.id).automation);
-    expect(dataFiles(f)['catalogs/items.json']).toBe(before['catalogs/items.json']);
+    // Task M5: in items.json only the converted entries' automation texts changed.
+    const itemIndex = (id: string) => items.findIndex(entry => entry.id === id);
+    expect(dataFiles(f)['catalogs/items.json']).toBe(replaceAutomationTexts(before['catalogs/items.json'], ['homebrew-trinket', staleItem.id]
+      .map(id => ({ pointer: `/entries/${itemIndex(id)}/automation`, automation: items[itemIndex(id)].automation }))));
+    expect(items[itemIndex(staleItem.id)].automation).toEqual(live('items', staleItem.id).automation);
 
     // Idempotent: a second run plans no change and writes nothing (not even a backup).
     const after = dataFiles(f);
@@ -388,7 +405,7 @@ describe('the migration', () => {
     writeFileSync(bram, '{"edited": true}');
     const partial = restore(result.backup!);
     expect(partial.skipped).toEqual([bram]);
-    expect(partial.restored).toHaveLength(3);
+    expect(partial.restored).toHaveLength(4);
     const forced = restore(result.backup!, true);
     expect(forced.skipped).toEqual([]);
     expect(dataFiles(f)).toEqual(before);

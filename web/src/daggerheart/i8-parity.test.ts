@@ -13,7 +13,7 @@ import type { V2CommitRequest } from '../automation-v2/surfaces';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 import { rollButtons, type RollButtonHost } from './rollbuttons';
 import { renderSheetView, SheetBus } from './view';
 
@@ -122,8 +122,7 @@ async function card(test: Case, v2: boolean, m: RollMessage, options: { fear?: n
   await settle();
   const host: RollButtonHost = { actorIds: () => ['actor-b'], targetActors: () => [], send: () => true, log: () => undefined, toast: vi.fn(),
     sheet: async () => ({ character: c, bus, save: Object.assign(() => undefined, { flush: async () => undefined }) }),
-    playerId: 'player-b', supportsRollRewards: () => true, supportsSeraphAutomation: () => true, supportsWarlockAutomation: () => true,
-    supportsWarriorAutomation: () => true };
+    playerId: 'player-b', supportsRollRewards: () => true, supportsSeraphAutomation: () => true };
   const box = rollButtons(m, host) as unknown as FakeElement;
   await settle();
   return { box, commits, message: m, buttons: box.buttons().map(button => ({ text: button.text(), disabled: button.disabled })) };

@@ -116,16 +116,20 @@ class DmCustomEffectsV2Test {
         assertDoesNotThrow(() -> DmEffectProtection.validate(before, dropped, "short"), "until: rest ends on a short rest");
     }
 
-    /** v1's hpSlots/stressSlots modifiers and v2 slot grants change the track capacity alike (reconcileCapacity). */
+    /**
+     * v2 slot grants change the track capacity as v1's hpSlots/stressSlots modifiers did (reconcileCapacity). Task M5: a stored v1
+     * instance's modifiers are not folded, as in the browser (v1 automation does not run).
+     */
     @Test
     void slotGrantsReconcileCapacityLikeV1Modifiers() throws Exception {
         for (String version : List.of("v1", "v2")) {
+            int granted = version.equals("v2") ? 1 : 0;
             ObjectNode sheet = sheet();
             ((ArrayNode) sheet.path("effects")).add(fixtureCase("Blessing").path(version).deepCopy());
             PassiveStatFold fold = FOLDS.apply(sheet);
             DmCustomEffects.reconcileCapacity(sheet, kind -> (int) fold.total(List.of(kind)));
-            assertEquals(7, sheet.path("hp").path("slots").asInt(), version);
-            assertEquals(1, sheet.path("capacityApplied").path("hp").asInt(), version);
+            assertEquals(6 + granted, sheet.path("hp").path("slots").asInt(), version);
+            assertEquals(granted, sheet.path("capacityApplied").path("hp").asInt(), version);
             ((ArrayNode) sheet.path("effects")).removeAll();
             DmCustomEffects.reconcileCapacity(sheet, kind -> (int) FOLDS.apply(sheet).total(List.of(kind)));
             assertEquals(6, sheet.path("hp").path("slots").asInt(), version);

@@ -6,10 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { applyDamage, availableMitigations, computeDamage } from '../daggerheart/damage';
 import { mockCharacter, type CharacterSheet, type InventoryItem } from '../daggerheart/data';
-import {
-  syncEffectDependencies, syncResources,
-  type ActiveEffect, type Automation as V1Automation,
-} from '../daggerheart/engine';
+import { syncEffectDependencies, syncResources, type ActiveEffect } from '../daggerheart/engine';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { convertV1Automation, convertV1Effect } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
@@ -17,7 +14,8 @@ import { sheetContext, sheetSources } from './dispatch';
 import { endEffects, settleEffects } from './lifecycle';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Effect } from './schema';
-import { rollOptionViews } from './surfaces';
+import { rollOptionViews } from './surfaces';
+import type { Automation as V1Automation } from './v1-types';
 
 type Entry = { id: string; name: string; automation?: V1Automation; features?: Array<{ name: string; automation: V1Automation }> };
 const catalog = (file: string): Entry[] =>

@@ -15,10 +15,11 @@ import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { derivedStats, traitTotal, type Automation } from './engine';
+import { derivedStats, traitTotal } from './engine';
 import { attackDamageContext, v2WeaponTag } from './rollbuttons';
 import { postedRoll, v2DamageRule } from './v2-sheet';
-import { renderSheetView, SheetBus, type RollRequest as SheetRollRequest } from './view';
+import { renderSheetView, SheetBus, type RollRequest as SheetRollRequest } from './view';
+import type { Automation } from '../automation-v2/v1-types';
 
 type Entry = { id: string; name: string; domain?: string; text?: string; automation?: Automation; features?: { name: string; automation?: Automation }[] };
 function entry(file: string, id: string): Entry {

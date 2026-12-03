@@ -5,7 +5,7 @@ import {
   Advancement, AdvancementType, CharacterSheet, CreationChoices, Feature, LevelUpRecord, TRAIT_ORDER, TraitName, emptyCharacter, tierOf,
 } from './data';
 import { CompendiumEntry, addToSheet, armorFrom, cardFrom, fetchCompendiumCategory, weaponFrom, syncPairedEquipment } from './compendium';
-import { Automation, syncDerived } from './engine';
+import { syncDerived } from './engine';
 import { CLASS_GUIDES, ClassGuide, GENERIC_GUIDE } from './guide';
 import { martialStances, setKnownStances, stanceProblems } from './brawler';
 import { creationGrant, ignoresBurden, stanceCatalog, type Stance } from './creation-declarations';
@@ -13,7 +13,8 @@ import { applyCompanionTraining, buildCompanion, companionChoiceProblems, compan
 import type { CompanionRules } from './companion';
 import { syncBackgroundDetails } from './background';
 import { carryInstanceIds, syncAutomationState } from './automation-state';
-import { grantedWeaponName } from './generated-weapon';
+import { grantedWeaponName } from './generated-weapon';
+import type { Automation } from '../automation-v2/v1-types';
 
 export interface RulesData {
   classes: CompendiumEntry[];

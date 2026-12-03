@@ -1,4 +1,4 @@
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 
 type GroupableFeature = {
   name: string;

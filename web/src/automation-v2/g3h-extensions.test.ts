@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet, type Feature } from '../daggerheart/data';
-import { applyRest, type Automation as V1Automation } from '../daggerheart/engine';
+import { applyRest } from '../daggerheart/engine';
 import { v1CatalogText } from '../catalog-fixtures';
 import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
@@ -14,7 +14,8 @@ import { holdsBrowserWatch, isHostWatch, settleEffects, takeLifecycleReports, wa
 import { syncEffectDependencies } from '../daggerheart/engine';
 import { counterOverride, runRule } from './runtime';
 import type { Automation, Effect, Rule } from './schema';
-import { validateCatalog } from './validate';
+import { validateCatalog } from './validate';
+import type { Automation as V1Automation } from './v1-types';
 
 type Entry = { id: string; name: string; automation?: V1Automation; features?: { name: string; automation?: V1Automation }[] };
 const catalog = (file: string): Entry[] =>

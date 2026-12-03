@@ -21,7 +21,7 @@ import { syncAutomationState } from './automation-state';
 import { cardFrom, type CompendiumEntry } from './compendium';
 import { mockCharacter, type CharacterSheet } from './data';
 import { syncDeathState } from './death';
-import type { Automation as V1Automation } from './engine';
+import type { Automation as V1Automation } from '../automation-v2/v1-types';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './v2-host';
 import { deathMoveStep } from './v2-sheet';
 import { renderSheetView, SheetBus } from './view';

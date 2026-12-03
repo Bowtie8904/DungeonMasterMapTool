@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard, type Feature } from '../daggerheart/data';
-import type { Automation as V1Automation } from '../daggerheart/engine';
+import type { Automation as V1Automation } from './v1-types';
 import { runSheetRule, sheetActor, sheetContext, sheetSources, v2Actions } from './dispatch';
 import type { Automation } from './schema';
 

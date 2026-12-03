@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 import { renderSheetView, SheetBus, type RollRequest, type SheetViewOptions } from './view';
 import { postedRoll, type SentSheetRoll } from './v2-sheet';
 import { COMMIT_UNAVAILABLE } from '../automation-v2/interactions';

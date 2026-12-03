@@ -7,11 +7,7 @@ import {
   Advantage, Armor, CharacterSheet, DomainCard, Feature, InventoryItem, Spell, Track, TRAIT_ACTIONS, TRAIT_ORDER, TraitName, Weapon,
   dualityExpression, handsUsed, ignoresWeaponBurden, isSourceWeapon, multiclassesOf, signed, tierOf,
 } from './data';
-import {
-  ActionDef, ActiveEffect, Automation, RollBonus, StatSource, actionButtonText, activeFeatures, activeWeapons, asksSpellcastRoll,
-  criticalBonus, damageContributions, damageRollFormula, derivedStats, unflooredProficiency, evalValue, EXPERIENCE_ROLL_TAG, experienceModifier, experienceRefundResult, rollBonus,
-  damagePool, maximizeDamageDie, maximizableDamageDice, rollLocal, rollOptionSourceIndex, payExperience, rollCostBlocker, rollTargets, setTrackSlots, signedDice, statBreakdown, syncDerived, withDerivedValues, traitContributions, traitTotal,
-} from './engine';
+import { ActiveEffect, RollBonus, StatSource, actionButtonText, activeFeatures, activeWeapons, asksSpellcastRoll, criticalBonus, damageContributions, damageRollFormula, derivedStats, unflooredProficiency, evalValue, EXPERIENCE_ROLL_TAG, experienceModifier, experienceRefundResult, rollBonus, damagePool, maximizeDamageDie, maximizableDamageDice, rollLocal, rollOptionSourceIndex, payExperience, rollCostBlocker, rollTargets, setTrackSlots, signedDice, statBreakdown, syncDerived, withDerivedValues, traitContributions, traitTotal } from './engine';
 import { comboDie } from './brawler';
 import { canCastDomain } from './druid';
 import { effectFeatures, isTransformationEffect, transformationLabel } from './engine';
@@ -50,7 +46,7 @@ import { pickCopycatCard } from './copycat-view';
 import type { CardPreferences, CardPreferenceState } from './card-preferences';
 import type { DomainCardView } from '../api';
 import { favoriteKey, isFavorite, quickAccessEntries, type FavoriteCategory } from './quick-access';
-import { automationKind, UNCONVERTED_AUTOMATION, unconvertedAutomation } from '../automation-v2/catalog';
+import { automationKind, storedV1EffectAutomation, UNCONVERTED_AUTOMATION, unconvertedAutomation } from '../automation-v2/catalog';
 import { sheetContext, sheetSources, spellcastCounterSpent } from '../automation-v2/dispatch';
 import { takeLifecycleReports } from '../automation-v2/lifecycle';
 import { effectCounterViews, headerResources, resourceViews } from '../automation-v2/surfaces';
@@ -62,7 +58,8 @@ import type { RollGate } from '../automation-v2/interactions';
 import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
   requestedRollTrait, requestedRollTags, v2AllyDamageReactions, v2DamageRule, v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2RestRerolls, v2SetState, v2WatchRules, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 import { GENERATED_WEAPON_EFFECT, generatedWeaponEffectModifiers, generatedWeaponTraitChoice } from './generated-weapon';
-import { dicePoolEffectKeys, dicePoolLayout, dicePoolViews, hasDicePools, isPoolDie, type PoolView } from './dice-pool-v2';
+import { dicePoolEffectKeys, dicePoolLayout, dicePoolViews, hasDicePools, isPoolDie, type PoolView } from './dice-pool-v2';
+import type { ActionDef, Automation } from '../automation-v2/v1-types';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
 export interface RollRequest {
@@ -170,13 +167,8 @@ export interface SheetViewOptions {
   /** Hidden windows retain their live model and dialog handlers without building sheet DOM. */
   visible?: () => boolean;
   gmFear?: () => number;
-  supportsSorcererAutomation?: () => boolean;
-  supportsWarlockAutomation?: () => boolean;
-  supportsWitchAutomation?: () => boolean;
   supportsDomainCardAutomation?: () => boolean;
-  supportsSplendorAutomation?: () => boolean;
   supportsWeaponAutomation?: () => boolean;
-  supportsBloodAutomation?: () => boolean;
   supportsSeraphAutomation?: () => boolean;
   supportsDruidAutomation?: () => boolean;
   supportsBrawlerRolls?: () => boolean;
@@ -998,9 +990,10 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
 
   const v2HidesProse = (automation: unknown) => sheetSources(c).sources.some(source =>
     source.automation === automation && source.automation.presentation?.hideProseControls === true);
+  // Task M5: only a v2 source's presentation names a Spellcast Difficulty; v1 automation runs nowhere.
   const spellcastDifficulty = (automation: Automation | undefined) => automationKind(automation) === 'v2'
     ? sheetSources(c).sources.find(source => source.automation === automation)?.automation.presentation?.spellcastDifficulty
-    : automation?.spellcastDifficulty;
+    : undefined;
   /** Re-evaluates rendered action buttons after a resource changes without re-rendering the sheet. */
   let actionRefreshers: Array<() => void> = [];
   const refreshActions = () => actionRefreshers.forEach((fn) => fn());
@@ -1693,7 +1686,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         // A v2 effect carries its actions in its own automation. Task M2: a stored v1 effect's own `actions` no longer run.
         ...(automationKind((e as { automation?: Automation }).automation) === 'v2' && actorAutomationAvailable(e.sourceActorId)
           ? [actionRow(`effect:${e.id}`, (e as { automation?: Automation }).automation, e.name)].flatMap(row => row ? [row] : []) : []),
-        ...(e.actions?.length ? [el('div', { class: 'error' }, `${e.name}: ${UNCONVERTED_AUTOMATION}`)] : []),
+        // Task M5: any stored v1 effect automation (actions, modifiers, roll options, ...) shows the notice, since none of it runs.
+        ...(storedV1EffectAutomation(e) ? [el('div', { class: 'error' }, `${e.name}: ${UNCONVERTED_AUTOMATION}`)] : []),
       );
     });
     const name = el('input', { placeholder: 'Condition or effect name' });

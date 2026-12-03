@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { v1CatalogText } from '../catalog-fixtures';
 import { emptyCharacter, type Weapon } from './data';
-import { damageContributions, rollBonus, type RollOption } from './engine';
+import { damageContributions, rollBonus } from './engine';
+import type { RollOption } from '../automation-v2/v1-types';
 
 const files = ['classes', 'ancestries', 'communities', 'weapons', 'armor', 'consumables', 'domain-cards', 'transformations', 'items'];
 const linkedOptions: Array<{ catalog: string; name: string; option: RollOption }> = [];

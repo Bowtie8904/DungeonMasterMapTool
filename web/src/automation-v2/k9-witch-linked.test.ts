@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { v1Catalog } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import type { Automation as V1Automation } from '../daggerheart/engine';
+import type { Automation as V1Automation } from './v1-types';
 import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
 import { effectStateOf, sheetContext, sheetSources } from './dispatch';

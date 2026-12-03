@@ -13,8 +13,9 @@ import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
-import { EXPERIENCE_ROLL_TAG, type Automation } from './engine';
-import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { EXPERIENCE_ROLL_TAG } from './engine';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
+import type { Automation } from '../automation-v2/v1-types';
 
 type Entry = { id: string; name: string; automation?: Automation; features?: { name: string; automation?: Automation }[] };
 function entry(file: string, id: string): Entry {

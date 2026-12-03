@@ -13,7 +13,7 @@ import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { type FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 import { renderSheetView, SheetBus } from './view';
 
 const entry = (JSON.parse(v1CatalogText('domain-cards.json')) as

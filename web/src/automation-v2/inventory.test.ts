@@ -5,9 +5,12 @@ import ts from 'typescript';
 import { v1CatalogText } from '../catalog-fixtures';
 import { INVENTORY_DOC, renderInventory } from './inventory-doc';
 import { INVENTORY, OVERRIDES, PARENTS, ROOT, UNDECLARED, inspectAutomation, owningTasks, resolveField, unconverted, type FieldMapping } from './inventory';
+import { convertV1Automation } from './convert-v1';
+import { CatalogValidationError } from './diagnostics';
 
 const here = (relative: string): string => fileURLToPath(new URL(relative, import.meta.url));
-const SOURCES = ['engine.ts', 'damage.ts', 'companion.ts'].map(file => here(`../daggerheart/${file}`));
+// Task M5: the v1 automation shapes moved from engine.ts to v1-types.ts; engine.ts keeps SheetCondition.
+const SOURCES = [here('./v1-types.ts'), ...['engine.ts', 'damage.ts', 'companion.ts'].map(file => here(`../daggerheart/${file}`))];
 const SCHEMA = JSON.parse(readFileSync(here('../../../src/main/resources/daggerheart/automation-v2.schema.json'), 'utf8')) as Record<string, any>;
 const CATALOG_DIR = here('../../../dmmap-daggerheart/');
 const INVENTORIED = [
@@ -391,6 +394,52 @@ describe('v1 inventory against the real catalogs', () => {
     const owners = owningTasks(all);
     expect([...owners].sort()).toEqual(owners);
     expect(new Set(owners).size).toBe(owners.length);
+  });
+});
+
+/**
+ * Task M5: a minimal v1 automation that carries the field `key` (`Interface.property`) in its interface's place, with the value
+ * `true`; undefined for an interface this does not place.
+ */
+function carrying(key: string): unknown {
+  const [type, field] = key.split('.');
+  const action = (extra: Record<string, unknown>) => ({ id: 'a', label: 'A', ...extra });
+  switch (type) {
+    case 'EffectDef': return { actions: [action({ steps: [{ op: 'effect', effect: { name: 'E', kind: 'buff', [field]: true } }] })] };
+    case 'Step': return { actions: [action({ steps: [{ op: 'inventory', [field]: true }] })] };
+    case 'RollOption': return { rollOptions: [action({ [field]: true })] };
+    case 'RollTrigger': return { rollTriggers: [action({ [field]: true })] };
+    case 'RestBenefit': return { rest: { passives: [action({ defaultOn: true, [field]: true })] } };
+    case 'RestMoveModifier': return { rest: { modifiers: [{ move: 'Tend to Wounds', bonus: 1, [field]: true }] } };
+    case 'MitigationOption': return { mitigation: [action({ [field]: true })] };
+    default: return undefined;
+  }
+}
+
+describe('rejected inventory rows (task M5)', () => {
+  const rejected = everyMapping.filter(([, mapping]) => !mapping.converts);
+
+  it('leaves no non-converting row with an open owner: each is rejected with a visible diagnostic', () => {
+    expect(rejected.length).toBeGreaterThan(0);
+    expect(rejected.filter(([, mapping]) => mapping.owner !== 'rejected').map(([key]) => key)).toEqual([]);
+  });
+
+  it('is rejected by the converter on the field itself, so a v1 source using it reports a visible diagnostic', () => {
+    const failures: string[] = [];
+    for (const [key] of rejected) {
+      const automation = carrying(key);
+      if (automation === undefined) { failures.push(`${key}: no fixture places this interface`); continue; }
+      try {
+        convertV1Automation(automation, 'domain-cards', '/automation');
+        failures.push(`${key}: converts`);
+      } catch (error) {
+        if (!(error instanceof CatalogValidationError)) throw error;
+        const field = key.split('.')[1];
+        if (!error.diagnostics.some(diagnostic => diagnostic.path.endsWith(`/${field}`)))
+          failures.push(`${key}: rejected elsewhere (${error.diagnostics.map(diagnostic => `${diagnostic.path} ${diagnostic.code}`).join('; ')})`);
+      }
+    }
+    expect(failures).toEqual([]);
   });
 });
 

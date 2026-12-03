@@ -357,19 +357,25 @@ catalog templates.
 
 Catalogs written for earlier versions (a copy of an old `dmmap-daggerheart` folder, third-party or homebrew files, an
 envelope with `"version": 1`) and saved characters that hold version-1 automation (`modifiers`, `actions`, `rollOptions`,
-`uses`, `resources` and so on) still load. There is no version-1 interpreter any more; instead v1 automation is converted
-to v2 when it is loaded, by the same conservative converter that produced the maintained catalogs
+`uses`, `resources` and so on) still load, but there is no version-1 interpreter any more. Version-1 automation is converted
+to v2 by the same conservative converter that produced the maintained catalogs
 (`web/src/automation-v2/convert-v1.ts`, described in the [schema reference](AUTOMATION_V2_SCHEMA.md#stored-copies-q1)):
 
+- **Catalog files: once, with the data migration.** The host runs only the catalog's own copy of an entry, so a version-1
+  entry in the DM's catalog files runs nowhere, on the host or in the browser, until the DM converts the files once with
+  the [data migration](#migrating-your-data-to-v2). The browser does not convert catalog entries on load. The host logs, when it
+  loads such a file, which entries are affected and the exact command to run; the browser logs each entry with the code
+  `v1-source` ("Version-1 automation in the DM's catalog; it does not run on the host or in the browser. The DM converts it once
+  with npm run automation:migrate-data ...").
 - **Whole entries only.** An entry becomes v2 only when every automation source of it (its own, its `features[]` and its
-  `spells[]`) converts. The converted copy is used in memory; the file is not rewritten (except Customize copies, below).
+  `spells[]`) converts.
 - **Nothing is approximated.** Automation the converter cannot convert exactly, or that is ambiguous, is kept
   verbatim and **runs nowhere**. The diagnostic is visible: the browser logs the file, entry ID, name and JSON Pointer with the code
   `v1-source` and the reason, the sheet row shows "Its automation is in the retired version-1 format and could not be
-  converted to v2, so its actions are unavailable. Re-add it from the compendium, or update its catalog entry.", and the host reports
-  "<name> still uses version-1 automation, which this host no longer runs. Convert it to automation v2 (npm run
-  automation:migrate-data, or edit its catalog entry)." when an action of it is attempted. The entry's text, stats and
-  every other entry keep working.
+  converted to v2, so its actions are unavailable. Re-add it from the compendium, or have the DM convert the data once (npm run
+  automation:migrate-data).", and the host reports "<name> still uses version-1 automation, which this host no longer runs.
+  Convert it to automation v2 (npm run automation:migrate-data, or edit its catalog entry)." when an action of it is attempted.
+  The entry's text, stats and every other entry keep working.
 - **Version-2 files stay strict.** A `"version": 2` file may contain only v2 sources; a version-1 source in it fails with
   `v1-source` and does not run.
 - **Sheet rows.** Rows that follow a catalog entry take the catalog's v2 copy on load. Rows no catalog names (custom
@@ -417,7 +423,9 @@ What it converts, through the same converter as everything else:
   effect, with where it came from (`sourceActorId`, and `sourceKey` mapped to the applying row's instance ID). Uses,
   pools, counters, effect IDs and `automationState` are not edited; the next load reads them into the converted sources.
 - **The DM's catalog files** (`dmmap-daggerheart`): each version-1 Customize copy (`variantOf`) that converts as a whole,
-  exactly as the DM compendium does when it opens. Only that copy's `automation` text changes.
+  exactly as the DM compendium does when it opens, and every other version-1 entry (your homebrew and third-party entries, and
+  outdated copies of maintained entries) that converts as a whole entry. Only those entries' `automation` texts change. An
+  entry the converter cannot convert is left as it is and listed with the converter's reasons.
 
 **Verification.** Before writing, the command loads every character as the browser does, as stored (with the catalogs as
 they were) and converted (with the converted catalogs), and compares the traits, Evasion, Armor Score, damage thresholds,
@@ -448,8 +456,8 @@ is converted, does not run.
 | `does not identify exactly one source with a v2 instance key` | An effect whose source character or row is gone, appears more than once (same name) or has no instance ID yet (open the character once in the app). Fix that, or remove the effect, or leave it to end at its duration. |
 | `Equipment override of a v2 catalog entry` | Equipment whose mechanics were edited by hand. Remove it and add the catalog item again. |
 | `Linked to ..., which the catalogs no longer hold` | Restore the catalog entry (or remove the row), then rerun. |
-| `Outdated copy of a maintained entry` | Your `dmmap-daggerheart` file is older than the shipped one. Replace it with the shipped file (keep your Customize copies, which are appended at its end), then rerun. |
-| `An entry the shipped catalogs do not have` | Your own homebrew entry. The migration does not rewrite it. Convert it by hand (see [Writing an entry](#writing-an-entry)) or remove it. |
+| `Outdated copy of a maintained entry converted` | Your `dmmap-daggerheart` file is older than the shipped one; the entry was converted. Replacing the file with the shipped one (keep your Customize copies, which are appended at its end) also picks up later catalog changes. |
+| `Your own entry (homebrew or external) stays v1 ... cannot convert` | The converter cannot convert that entry exactly (the diagnostics under it say why). Rewrite it as v2 by hand (see [Writing an entry](#writing-an-entry)) or remove it. Until then it does not run. |
 | `VERIFICATION` | Nothing was written for that character. Keep the report and the character file for a bug report; the character keeps loading as before. |
 
 

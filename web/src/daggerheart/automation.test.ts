@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter } from './data';
-import { Automation, asksSpellcastRoll, criticalBonus, damageExpression, evalValue, setGmFear, syncDerived } from './engine';
+import { asksSpellcastRoll, criticalBonus, damageExpression, evalValue, setGmFear, syncDerived } from './engine';
 import { updateCharacterAutomation } from './persist';
-import type { CompendiumFile } from './compendium';
+import type { CompendiumFile } from './compendium';
+import type { Automation } from '../automation-v2/v1-types';
 
 function warlock() {
   const c = emptyCharacter('Warlock');

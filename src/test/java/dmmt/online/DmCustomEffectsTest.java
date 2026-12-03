@@ -31,22 +31,36 @@ class DmCustomEffectsTest {
     }
 
     @Test
-    void capacityEffectsAdjustSlotsAndRestoreThemWhenRemoved() {
-        ObjectNode definition = mapper.createObjectNode().put("name", "Vigor").put("kind", "buff");
-        definition.putArray("parts").addObject().put("type", "stat").put("target", "hpSlots").put("value", 2);
-        ObjectNode effect = DmCustomEffects.v1Shape(definition);
+    void capacityGrantsAdjustSlotsAndRestoreThemWhenRemoved() {
         ObjectNode sheet = mapper.createObjectNode();
         sheet.putObject("hp").put("total", 12).put("slots", 6).put("on", 6);
         sheet.putObject("stress").put("total", 12).put("slots", 6).put("on", 0);
-        sheet.putArray("effects").add(effect);
-        DmCustomEffects.reconcileCapacity(sheet);
-        DmCustomEffects.reconcileCapacity(sheet);
+        int[] grant = {2};
+        DmCustomEffects.reconcileCapacity(sheet, kind -> kind.equals("hp") ? grant[0] : 0);
+        DmCustomEffects.reconcileCapacity(sheet, kind -> kind.equals("hp") ? grant[0] : 0);
         assertEquals(8, sheet.path("hp").path("slots").asInt());
         assertEquals(2, sheet.path("capacityApplied").path("hp").asInt());
-        ((com.fasterxml.jackson.databind.node.ArrayNode) sheet.path("effects")).removeAll();
-        DmCustomEffects.reconcileCapacity(sheet);
+        grant[0] = 0;
+        DmCustomEffects.reconcileCapacity(sheet, kind -> kind.equals("hp") ? grant[0] : 0);
         assertEquals(6, sheet.path("hp").path("slots").asInt());
         assertEquals(6, sheet.path("hp").path("on").asInt());
+        assertFalse(sheet.has("capacityApplied"));
+    }
+
+    /** Task M5: a stored v1 effect's hpSlots/stressSlots modifiers are not folded into capacity, as in the browser (v2 only). */
+    @Test
+    void storedV1EffectModifiersDoNotChangeCapacity() {
+        ObjectNode definition = mapper.createObjectNode().put("name", "Vigor").put("kind", "buff");
+        definition.putArray("parts").addObject().put("type", "stat").put("target", "hpSlots").put("value", 2);
+        ObjectNode sheet = mapper.createObjectNode();
+        sheet.putObject("hp").put("total", 12).put("slots", 6).put("on", 6);
+        sheet.putObject("stress").put("total", 12).put("slots", 6).put("on", 0);
+        sheet.putArray("effects").add(DmCustomEffects.v1Shape(definition));
+        sheet.withArray("effects").addObject().put("id", "s").put("name", "Strain")
+                .putArray("modifiers").addObject().put("stat", "stressSlots").put("value", 1);
+        DmCustomEffects.reconcileCapacity(sheet, kind -> 0);
+        assertEquals(6, sheet.path("hp").path("slots").asInt());
+        assertEquals(6, sheet.path("stress").path("slots").asInt());
         assertFalse(sheet.has("capacityApplied"));
     }
 

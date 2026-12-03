@@ -122,7 +122,7 @@ Every migrated behavior must:
 - A catalog entry converts only when every field it uses converts. The task that converts the last open field of an entry adds that entry's end-to-end parity test and, after R, rewrites it as v2. Earlier owners add field-level fixtures and parity tests.
 - The coverage test's converted floor (`src/test/resources/daggerheart/automation-v2/coverage-baseline.json`) rises with each task. A coverage entry owned by finished task A2 is a converter gap that the test rejects.
 - The baseline's `automationEntries` count (994) is pinned. No task may lower it by deleting, merging or de-automating a maintained entry, or by removing its automation, to avoid converting it. Changing it requires a catalog content change made for gameplay reasons. That change must be explained in the same commit and give each affected entry's v1 behavior and its replacement, and it must not drop the behavior.
-- **The feature is complete when M's exit criteria hold:** all 994 maintained automation entries (the pinned baseline count) load as v2 with parity, every inventory row converts, the live browser and host run only the v2 runtime, and the v1 interpreter and Java v1 reads are removed.
+- **The feature is complete when M's exit criteria hold:** all 994 maintained automation entries (the pinned baseline count) load as v2 with parity, every inventory row converts or is rejected visibly, the live browser and host run only the v2 runtime, and the v1 interpreter and Java v1 reads are removed.
 
 ## Dependency-ordered implementation backlog
 

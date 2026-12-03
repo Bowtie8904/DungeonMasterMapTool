@@ -11,10 +11,11 @@ import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
-import { derivedStats, statBreakdown, syncDerived, type Automation } from './engine';
+import { derivedStats, statBreakdown, syncDerived } from './engine';
 import type { RollMessage } from '../protocol';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
-import { F4_HOST_FIXTURE, f4HostFixtureText } from './f4-host-fixture';
+import { F4_HOST_FIXTURE, f4HostFixtureText } from './f4-host-fixture';
+import type { Automation } from '../automation-v2/v1-types';
 
 type Entry = { id: string; features: Array<{ name: string; text: string; automation: Automation }> };
 const classes = (JSON.parse(v1CatalogText('classes.json')) as

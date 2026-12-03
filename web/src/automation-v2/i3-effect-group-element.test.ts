@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import type { ActionDef, ActiveEffect, Automation as V1Automation } from '../daggerheart/engine';
+import type { ActiveEffect } from '../daggerheart/engine';
 import { buildCharacter, creationProblems, elementChoices, emptyChoices, type RulesData } from '../daggerheart/rules';
 import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
@@ -17,7 +17,8 @@ import { runRule, type RuntimeSource } from './runtime';
 import type { Automation, Effect } from './schema';
 import { stateFieldEdit, stateFieldViews } from './surfaces';
 import { FakeElement, installFakeDom } from './test-dom';
-import { stateField } from './widgets';
+import { stateField } from './widgets';
+import type { ActionDef, Automation as V1Automation } from './v1-types';
 
 const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/effect-group-parity.json', import.meta.url));
 const fixture = JSON.parse(readFileSync(fixturePath, 'utf8')) as {

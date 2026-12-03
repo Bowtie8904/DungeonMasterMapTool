@@ -8,7 +8,8 @@ import { convertV1Automation } from '../automation-v2/convert-v1';
 import { v1CatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
-import { derivedStats, syncDerived, type Automation } from './engine';
+import { derivedStats, syncDerived } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 
 export const F4_HOST_FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/generated-weapon-host.json', import.meta.url));
 

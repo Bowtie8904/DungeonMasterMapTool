@@ -12,8 +12,9 @@ import type { V2CommitRequest } from '../automation-v2/surfaces';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
-import { derivedStats, type Automation, type RollTrigger } from './engine';
-import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { derivedStats } from './engine';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
+import type { Automation, RollTrigger } from '../automation-v2/v1-types';
 
 type Row = Record<string, unknown>;
 type Entry = Row & { id: string; features?: { name: string; automation?: Automation }[]; automation?: Automation };

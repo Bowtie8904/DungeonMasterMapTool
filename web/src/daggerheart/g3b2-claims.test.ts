@@ -14,10 +14,11 @@ import { installFakeDom, type FakeElement } from '../automation-v2/test-dom';
 import type { ActionBenefitOption, ChatMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { actionButtonText, type ChatBenefit } from './engine';
+import { actionButtonText } from './engine';
 import { rollButtons, type RollButtonHost } from './rollbuttons';
 import { v2Claim, v2RunAction, type V2Claim } from './v2-sheet';
-import { SheetBus } from './view';
+import { SheetBus } from './view';
+import type { ChatBenefit } from '../automation-v2/v1-types';
 
 const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
 const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3b2-claims.json', import.meta.url)), 'utf8')) as

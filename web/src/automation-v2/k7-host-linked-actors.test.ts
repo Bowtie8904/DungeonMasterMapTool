@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { v1Catalog } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import type { Automation as V1Automation } from '../daggerheart/engine';
+import type { Automation as V1Automation } from './v1-types';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from '../daggerheart/v2-host';
 import type { LinkedActor } from '../protocol';
 import { buildBatch } from './batch';

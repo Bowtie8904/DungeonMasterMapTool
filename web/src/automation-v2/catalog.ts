@@ -84,11 +84,26 @@ export interface CatalogSources {
  * load). The stored data is kept as it is; the v2 runtime never runs it.
  */
 export const UNCONVERTED_AUTOMATION = 'Its automation is in the retired version-1 format and could not be converted to v2, so its actions are '
-  + 'unavailable. Re-add it from the compendium, or update its catalog entry.';
+  + 'unavailable. Re-add it from the compendium, or have the DM convert the data once (npm run automation:migrate-data).';
 
 /** Whether a source's automation is non-empty version-1 automation (an empty object or no automation carries nothing). */
 export function unconvertedAutomation(automation: unknown): boolean {
   return isObject(automation) && !Object.hasOwn(automation, 'rules') && Object.keys(automation).length > 0;
+}
+
+/** The fields through which a stored version-1 effect instance carried automation (task M5: none of them runs any more). */
+const V1_EFFECT_AUTOMATION = ['actions', 'modifiers', 'rollOptions', 'rollTriggers', 'mitigation', 'resources', 'damage', 'die', 'rest'] as const;
+
+/**
+ * Task M5: whether a stored effect instance is a version-1 instance (no v2 `key` or `automation`) that carries automation in any of
+ * its v1 fields. Such automation does not run, so the effects page shows `UNCONVERTED_AUTOMATION` for it.
+ */
+export function storedV1EffectAutomation(effect: unknown): boolean {
+  if (!isObject(effect) || typeof effect.key === 'string' || Object.hasOwn(effect, 'automation')) return false;
+  return V1_EFFECT_AUTOMATION.some(field => {
+    const value = effect[field];
+    return Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null;
+  });
 }
 
 /** Rules is a reserved v2 discriminator; an empty object remains a v1 source. */

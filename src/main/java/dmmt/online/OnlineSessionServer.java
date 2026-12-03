@@ -4058,24 +4058,14 @@ public final class OnlineSessionServer {
                 option.put("source", key);
                 v2Sources.set(key, option.remove("$source"));
             }
+        // Task M5: the options are v2 claim rules (claimOptions, empty steps) or the host's own plain options (Forager's choice);
+        // no catalog source offers v1 benefit steps any more (v1's activationId and stressCapacity are not needed).
         boolean self = false;
-        for (JsonNode benefit : benefits) {
-            self |= benefit.path("sourceOnly").asBoolean();
-            for (JsonNode step : benefit.path("steps")) {
-                if (!(step.path("effect") instanceof ObjectNode effect) || !effect.has("requiresSourceEffect")) continue;
-                JsonNode marker = null;
-                for (JsonNode candidate : sheet.path("effects"))
-                    if (effect.path("requiresSourceEffect").asText().equals(candidate.path("name").asText())) marker = candidate;
-                if (marker == null) throw new IllegalArgumentException("The source effect is no longer active.");
-                effect.put("activationId", marker.path("id").asText());
-            }
-        }
+        for (JsonNode benefit : benefits) self |= benefit.path("sourceOnly").asBoolean();
         ObjectNode claims = message.putObject("actionBenefits").put("sessionId", sessionId);
         if (action.has("chatBenefitLimit")) claims.put("maxClaims", action.path("chatBenefitLimit").asInt());
         if (action.path("excludeSourceActor").asBoolean()) claims.put("excludeSourceActor", true);
         if (self || action.path("allowSourceOwner").asBoolean()) claims.put("allowSourceOwner", true);
-        if (java.util.stream.StreamSupport.stream(benefits.spliterator(), false).anyMatch(b -> b.path("transferStress").asBoolean()))
-            claims.put("stressCapacity", Math.max(0, sheet.path("stress").path("slots").asInt() - sheet.path("stress").path("on").asInt()));
         claims.set("options", benefits);
         if (!v2Sources.isEmpty()) claims.set("sources", v2Sources);
         claims.putArray("claimedBy");
@@ -4125,43 +4115,10 @@ public final class OnlineSessionServer {
         Campaign.Actor caster = campaign.actor(message.path("actorId").asText());
         if (caster == null || caster.isDisabled())
             throw new IllegalArgumentException("The source actor is disabled or no longer available.");
-        ObjectNode casterSheetForEffects = storedSheet(caster.getId());
+        // Task M5: only the host's own plain options reach here (Forager's choice of consumable: an inventory step, no cost, no
+        // effect); v1 catalog benefits (costs, requiresSourceEffect effects, transferStress) are v2 claim rules.
         benefit = benefit.deepCopy();
-        for (JsonNode step : benefit.path("steps")) {
-            JsonNode effect = step.path("effect");
-            if (!effect.has("requiresSourceEffect")) continue;
-            boolean active = false;
-            for (JsonNode marker : casterSheetForEffects.path("effects"))
-                if (effect.path("requiresSourceEffect").equals(marker.path("name"))
-                        && effect.path("activationId").equals(marker.path("id"))) active = true;
-            if (!active) throw new IllegalArgumentException("That circle has ended. Use the invitation from the current cast.");
-        }
-        if (benefit.has("cost") && DeathMoves.recoverableHp(sheet) <= 0
-                && java.util.stream.StreamSupport.stream(benefit.path("steps").spliterator(), false)
-                .anyMatch(step -> "clear".equals(step.path("op").asText()) && "hp".equals(step.path("resource").asText())))
-            throw new IllegalArgumentException("There is no recoverable HP to clear. No Stress was marked.");
-        applyFeatureCost(sheet, benefit.path("cost"));
-        if (benefit.path("transferStress").asBoolean()) {
-            if (caster == null || caster.getId().equals(actor.getId()))
-                throw new IllegalArgumentException("Choose another willing creature to transfer Stress.");
-            ObjectNode casterSheet = storedSheet(caster.getId());
-            ObjectNode from = requireTrack(sheet, "stress");
-            ObjectNode to = requireTrack(casterSheet, "stress");
-            int max = Math.min(from.path("on").asInt(), Math.max(0, to.path("slots").asInt() - to.path("on").asInt()));
-            JsonNode input = request.path("amount");
-            if (!input.isInt() || input.asInt() < 1 || input.asInt() > max)
-                throw new IllegalArgumentException("Transfer a whole number from 1 to " + max + " Stress.");
-            int amount = input.asInt();
-            from.put("on", from.path("on").asInt() - amount);
-            to.put("on", to.path("on").asInt() + amount);
-            int hope = gainTrack(casterSheet, "hope", amount);
-            lines.add("Transferred " + amount + " Stress from " + actor.getName() + " to " + caster.getName()
-                    + "; " + caster.getName() + " gained " + hope + " Hope.");
-            changed.put(caster.getId(), casterSheet);
-        } else {
-            applyFeatureSteps(sheet, benefit.path("steps"), benefit.path("label").asText(),
-                    caster == null ? actor : caster, "", lines);
-        }
+        applyFeatureSteps(sheet, benefit.path("steps"), benefit.path("label").asText(), caster, "", lines);
         if (sheet.equals(before)) throw new IllegalArgumentException("No benefit available: already at maximum Hope or nothing to clear.");
         if (benefit.path("report").has("text")) lines.add(benefit.path("report").path("text").asText());
         claims.withArray("claimedBy").add(actor.getOwnerId());
@@ -4774,10 +4731,6 @@ public final class OnlineSessionServer {
             ObjectNode sheet = changes.get(id);
             ObjectNode previous = normalizationOriginal(originals, id);
             if (sheet.path("longRestRevision").asLong() > previous.path("longRestRevision").asLong()) {
-                if (sheet.path("effects") instanceof ArrayNode effects)
-                    for (int i = effects.size() - 1; i >= 0; i--)
-                        if (effects.path(i).path("healingHands").asBoolean() || effects.path(i).path("protectionZoneSource").asBoolean())
-                            effects.remove(i);
                 if (removeLifeWards(changes, id, originals))
                     reports.add(campaign.actor(id).getName() + ": long rest ended all Life Wards cast by this character.");
             }
@@ -4837,26 +4790,11 @@ public final class OnlineSessionServer {
         LinkedGrants.synchronize(party, previousParty);
         // Task Z1: mirrors of the copies and items the grants just gave, and of pools the lifecycle changed.
         LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
-        // Task K9: v2 effects that last while their applier holds a cast's effect (Effect.requiresSourceEffect), as v1's pass below.
+        // Task K9: v2 effects that last while their applier holds a cast's effect (Effect.requiresSourceEffect). Task M5: nothing
+        // writes v1's requiresSourceEffect instances any more, so v1's pass is gone.
         Set<String> disabledAppliers = new java.util.HashSet<>();
         for (Campaign.Actor actor : campaign.getActors()) if (actor.isDisabled()) disabledAppliers.add(actor.getId());
         LinkedGrants.reconcileSourceEffects(party, disabledAppliers);
-        for (ObjectNode sheet : party.values()) {
-            if (!(sheet.path("effects") instanceof ArrayNode effects)) continue;
-            for (int i = effects.size() - 1; i >= 0; i--) {
-                JsonNode effect = effects.get(i);
-                // Task K9: a v2 instance (it has a key) is LinkedGrants.reconcileSourceEffects' (above).
-                if (!effect.has("requiresSourceEffect") || effect.path("key").isTextual()) continue;
-                Campaign.Actor source = campaign.actor(effect.path("sourceActorId").asText());
-                if (source != null && source.isDisabled()) continue;
-                ObjectNode caster = party.get(effect.path("sourceActorId").asText());
-                boolean active = false;
-                if (caster != null) for (JsonNode marker : caster.path("effects"))
-                    if (effect.path("requiresSourceEffect").equals(marker.path("name"))
-                            && effect.path("activationId").equals(marker.path("id"))) active = true;
-                if (!active) effects.remove(i);
-            }
-        }
         DruidEffects.synchronizeEarth(party);
         Map<String, ObjectNode> warriors = new java.util.LinkedHashMap<>(party);
         for (Campaign.Actor actor : campaign.getActors())

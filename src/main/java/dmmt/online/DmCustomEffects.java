@@ -24,22 +24,15 @@ public final class DmCustomEffects {
 
     private DmCustomEffects() { }
 
-    /** Mirrors the browser's capacity reconciliation so host-side apply, removal and expiry keep slots exact. */
-    public static void reconcileCapacity(ObjectNode sheet) {
-        reconcileCapacity(sheet, kind -> 0);
-    }
-
     /**
-     * {@link #reconcileCapacity(ObjectNode)} with the v2 slot grants of the sheet (task K6): {@code v2Grants} returns the summed
-     * source-lifetime {@code grant} of {@code hp} or {@code stress} of the sheet's v2 sources (the browser folds them into
-     * {@code hpSlots}/{@code stressSlots}, engine.ts V2_STATS).
+     * Mirrors the browser's capacity reconciliation (engine.ts {@code reconcileCapacity}) so host-side apply, removal and expiry
+     * keep slots exact: {@code v2Grants} returns the summed source-lifetime {@code grant} of {@code hp} or {@code stress} of the
+     * sheet's v2 sources, effects included (the browser folds them into {@code hpSlots}/{@code stressSlots}, engine.ts V2_STATS).
+     * Like the browser (task M2), a stored v1 effect's {@code modifiers} are not folded: v1 automation does not run.
      */
     public static void reconcileCapacity(ObjectNode sheet, ToIntFunction<String> v2Grants) {
         for (String kind : new String[]{"hp", "stress"}) {
             int desired = v2Grants.applyAsInt(kind);
-            for (JsonNode effect : sheet.path("effects"))
-                for (JsonNode modifier : effect.path("modifiers"))
-                    if ((kind + "Slots").equals(modifier.path("stat").asText())) desired += modifier.path("value").asInt();
             int applied = sheet.path("capacityApplied").path(kind).asInt(0);
             int delta = desired - applied;
             if (delta == 0 || !(sheet.get(kind) instanceof ObjectNode track)) continue;

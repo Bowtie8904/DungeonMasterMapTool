@@ -6,7 +6,7 @@ import type { V2CommitRequest } from '../automation-v2/surfaces';
 import type { Category } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Sheet = ReturnType<typeof emptyCharacter>;

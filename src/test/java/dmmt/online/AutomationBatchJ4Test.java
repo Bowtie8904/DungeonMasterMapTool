@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Task J4: the host side of card vaulting ({@code moveCard}). The batches the v2 runtime builds for Channel Raw Power, the Codex swap,
  * Counterspell's vaulting and the Vitality card, pinned by the browser test {@code j4-card-vaulting.test.ts} in
  * {@code j4-card-batches.json}, apply on the host and leave the cards as v1 did. Vitality is compared with v1's
- * {@code SpecialCardActions.apply} on the same start sheet (slots, totals, the recorded effect, the vaulted card); the other
+ * {@code SpecialCardActions.apply} (the frozen {@code V1SpecialCardActions}) on the same start sheet (slots, totals, the recorded effect, the vaulted card); the other
  * scenarios carry the result v1's code produced in the browser test.
  */
 class AutomationBatchJ4Test {
@@ -90,7 +90,7 @@ class AutomationBatchJ4Test {
                 scenario.path("choices").forEach(choice -> picked.add(choice.asText()));
                 var actor = Campaign.Actor.builder().id("pc-1").name("Ana").testingCharacter(testing).build();
                 Campaign campaign = Campaign.builder().id("campaign").name("Campaign").build();
-                SpecialCardActions.apply(v1, actor, campaign, "vitality", choices, 50, new Random(1));
+                V1SpecialCardActions.apply(v1, actor, campaign, "vitality", choices, 50, new Random(1));
                 AutomationBatch.apply(scenario.path("request"), "pc-1", sheets(v2), 0);
 
                 for (String track : List.of("hp", "stress")) {

@@ -1,6 +1,7 @@
 import type { CharacterSheet, CompanionChoices, CompanionTraining, Feature, RangerCompanion, Weapon } from './data';
-import type { Automation, DiceRoll } from './engine';
-import { hpHealingFloor } from './death';
+import type { DiceRoll } from './engine';
+import { hpHealingFloor } from './death';
+import type { Automation } from '../automation-v2/v1-types';
 
 export interface CompanionOption {
   id: string;

@@ -16,8 +16,7 @@ import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/au
 import type { CompendiumFile } from '../daggerheart/compendium';
 import { emptyCharacter, type CharacterSheet, type InventoryItem } from '../daggerheart/data';
 import { canCastDomain, catalogFormSteps, domainCastBlocker, type BeastformChoice } from '../daggerheart/druid';
-import { activeFeatures, activeWeapons, derivedStats, hasFeature, syncDerived, syncEffectDependencies,
-  traitTotal, transformationLabel, type ActiveEffect, type Automation as V1Automation, type BeastformDef } from '../daggerheart/engine';
+import { activeFeatures, activeWeapons, derivedStats, hasFeature, syncDerived, syncEffectDependencies, traitTotal, transformationLabel, type ActiveEffect } from '../daggerheart/engine';
 import { buildRequestBatch } from './batch';
 import { convertV1Automation, convertV1Effect } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
@@ -26,7 +25,8 @@ import { CANCELLED, runRule, type Operation, type RuntimeContext } from './runti
 import type { Automation, Effect, FormStep } from './schema';
 import { actionReport, commitRuns, ruleBlocker, ruleCost } from './surfaces';
 import { composeForm, linkFormFeatures, type TransformChoice, type TransformRequest } from './transform';
-import { validateCatalog } from './validate';
+import { validateCatalog } from './validate';
+import type { Automation as V1Automation, BeastformDef } from './v1-types';
 
 type Feature = { name: string; text?: string; automation?: V1Automation };
 type Entry = { id: string; name: string; features?: Feature[]; automation?: V1Automation };

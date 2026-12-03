@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { derivedStats, syncDerived, type ActiveEffect, type Automation as V1Automation } from '../daggerheart/engine';
+import { derivedStats, syncDerived, type ActiveEffect } from '../daggerheart/engine';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { v1CatalogText } from '../catalog-fixtures';
 import { loadCatalogSources } from './catalog';
@@ -15,7 +15,8 @@ import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
 import { endEffects } from './lifecycle';
 import type { Automation, Effect, Step } from './schema';
-import { rollOptionViews } from './surfaces';
+import { rollOptionViews } from './surfaces';
+import type { Automation as V1Automation } from './v1-types';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k2-linked-grants.json', import.meta.url));
 

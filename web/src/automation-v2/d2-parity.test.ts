@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { emptyCharacter } from '../daggerheart/data';
-import {
-  experienceModifier, experienceRefundResult, experienceResource, type Automation as V1Automation, type RollOption,
-} from '../daggerheart/engine';
+import { experienceModifier, experienceRefundResult, experienceResource } from '../daggerheart/engine';
 import { convertV1Catalog, convertV1Effect } from './convert-v1';
 import { validateCatalog } from './validate';
 import { CatalogValidationError } from './diagnostics';
@@ -16,7 +14,8 @@ import { rollEventContext } from './roll-event';
 import { installFakeDom } from './test-dom';
 import { v1CatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
-import { sheetSources } from './dispatch';
+import { sheetSources } from './dispatch';
+import type { Automation as V1Automation, RollOption } from './v1-types';
 
 // v1/v2 parity on the archived v1 catalog entries. The v1 engine half (availableRollOptions, actionCost, rollOptionDice,
 // selectedRollBonus, runAction, addEffect, effectCounterMax...) is retired (task M2): the values it gave are literals here.

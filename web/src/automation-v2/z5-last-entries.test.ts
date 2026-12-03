@@ -11,7 +11,7 @@ import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { availableMitigations, applyDamage, computeDamage } from '../daggerheart/damage';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { syncEffectDependencies, type Automation as V1Automation } from '../daggerheart/engine';
+import { syncEffectDependencies } from '../daggerheart/engine';
 import { rollContext, V2_PLAIN_ROLL_TAG } from '../daggerheart/rollbuttons';
 import { buildBatch } from './batch';
 import { loadCatalogSources } from './catalog';
@@ -22,7 +22,8 @@ import { runRule, sourcePoolKey, type RuntimeSource } from './runtime';
 import type { Automation, Effect, SpentUse, Step } from './schema';
 import { actionReport, resourceViews } from './surfaces';
 import { FakeElement, installFakeDom } from './test-dom';
-import { resourceField } from './widgets';
+import { resourceField } from './widgets';
+import type { Automation as V1Automation } from './v1-types';
 
 const CASTER = 'pc-1';
 const ALLY = 'pc-2';

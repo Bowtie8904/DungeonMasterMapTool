@@ -1,0 +1,32 @@
+[
+  {
+    "name": "HP and thresholds, HP total at its slots",
+    "sheet": {"vitalityBenefits": ["hp", "thresholds"], "hp": {"total": 7, "slots": 7, "on": 0}, "stress": {"total": 12, "slots": 6, "on": 0}},
+    "thresholds": 2,
+    "effect": {"key": "Vitality", "name": "Vitality", "kind": "buff", "stacking": "stack",
+      "text": "Permanent benefits: +1 HP slot, +2 to both damage thresholds. Removable only in sheet edit mode; removal reverses these benefits.",
+      "automation": {"rules": [{"id": "modifiers-0", "trigger": {"type": "passive"}, "steps": [{"type": "modify", "stat": "thresholds", "value": 2}]}]},
+      "id": "vitality-permanent", "until": "permanent", "source": "Vitality",
+      "permanentGrants": [{"stat": "hp", "slots": 1, "total": 1}], "vitality": true}
+  },
+  {
+    "name": "HP and Stress",
+    "sheet": {"vitalityBenefits": ["hp", "stress"], "hp": {"total": 7, "slots": 7, "on": 0}, "stress": {"total": 12, "slots": 6, "on": 0}},
+    "thresholds": 0,
+    "effect": {"key": "Vitality", "name": "Vitality", "kind": "buff", "stacking": "stack",
+      "text": "Permanent benefits: +1 HP slot, +1 Stress slot. Removable only in sheet edit mode; removal reverses these benefits.",
+      "automation": {"rules": []},
+      "id": "vitality-permanent", "until": "permanent", "source": "Vitality",
+      "permanentGrants": [{"stat": "hp", "slots": 1, "total": 1}, {"stat": "stress", "slots": 1, "total": 0}], "vitality": true}
+  },
+  {
+    "name": "thresholds and Stress, listed in that order",
+    "sheet": {"vitalityBenefits": ["thresholds", "stress"], "hp": {"total": 7, "slots": 7, "on": 0}, "stress": {"total": 6, "slots": 6, "on": 0}},
+    "thresholds": 2,
+    "effect": {"key": "Vitality", "name": "Vitality", "kind": "buff", "stacking": "stack",
+      "text": "Permanent benefits: +2 to both damage thresholds, +1 Stress slot. Removable only in sheet edit mode; removal reverses these benefits.",
+      "automation": {"rules": [{"id": "modifiers-0", "trigger": {"type": "passive"}, "steps": [{"type": "modify", "stat": "thresholds", "value": 2}]}]},
+      "id": "vitality-permanent", "until": "permanent", "source": "Vitality",
+      "permanentGrants": [{"stat": "stress", "slots": 1, "total": 1}], "vitality": true}
+  }
+]

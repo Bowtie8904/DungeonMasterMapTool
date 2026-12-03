@@ -39,7 +39,7 @@ export interface CustomizedCopyReport {
 }
 
 /** v1 resource and pool IDs declared anywhere in a v2 block (a v1 copy that declares the same global pool stays v1). */
-function v2PoolIds(value: unknown, out: Set<string>): Set<string> {
+export function v2PoolIds(value: unknown, out: Set<string>): Set<string> {
   if (Array.isArray(value)) value.forEach(item => v2PoolIds(item, out));
   else if (isObject(value)) {
     if (value.type === 'resource') for (const key of ['id', 'pool'] as const)

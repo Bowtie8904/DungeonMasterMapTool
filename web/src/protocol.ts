@@ -204,7 +204,7 @@ export interface Actor {
  * A benefit a chat report offers: v1's `ChatBenefit`, or (task G3b2) a v2 claim rule, which names its source instance key and
  * rule (its `steps` are empty) and which the claimant's sheet runs with `ActionBenefitSource` of the report.
  */
-export type ActionBenefitOption = import('./daggerheart/engine').ChatBenefit & { source?: string; rule?: string };
+export type ActionBenefitOption = import('./automation-v2/v1-types').ChatBenefit & { source?: string; rule?: string };
 
 /** The source of v2 claim rules a chat report offers (task G3b2): its name, kind, category and the offered claim rules. */
 export interface ActionBenefitSource { name: string; kind: string; category: string; automation: { rules: unknown[] } }
@@ -238,7 +238,7 @@ export interface ChatMessage {
     sources?: Record<string, ActionBenefitSource>;
     /** Task G3c: the inviting character of a v2 report, which a claim rule reads as `event.claim.source`. */
     sourceActor?: ActionBenefitSourceActor };
-  actionDamage?: { label: string; damage: NonNullable<import('./daggerheart/engine').ActionDef['damage']> };
+  actionDamage?: { label: string; damage: NonNullable<import('./automation-v2/v1-types').ActionDef['damage']> };
   /** `source` and `rule` (task G2e): a v2 follow-up, the source instance key and chat action rule its button runs. */
   actionFollowUp?: { name: string; id: string; label: string; source?: string; rule?: string };
   /** Client-trusted v2 roll operations committed in the same automation batch as this action. */

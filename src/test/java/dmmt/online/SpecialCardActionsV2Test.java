@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Task I5: the host side of the converted v1 special card actions, compared with v1's {@code SpecialCardActions.apply}. Mass
+ * Task I5: the host side of the converted v1 special card actions, compared with v1's {@code SpecialCardActions.apply} (the frozen {@code V1SpecialCardActions}). Mass
  * Disguise and Night Terror run as v2 batches (a Stress spend and a new {@code startCountdown} operation; a {@code changeFear}),
  * read through the P4 accessor from the maintained catalog. Vitality's permanent slot grants are the new recorded {@code grant}
  * operation on a {@code permanent} effect, whose record is what v1 wrote on its Vitality effect.
@@ -69,7 +69,7 @@ class SpecialCardActionsV2Test {
     void massDisguiseMarksAStressAndStartsTheCountdownV1Started() throws Exception {
         var actor = Campaign.Actor.builder().id("hero").name("Ana").build();
         ObjectNode v1 = sheet("Mass Disguise");
-        var legacy = SpecialCardActions.apply(v1, actor, campaign(0), "massDisguise", MAPPER.createObjectNode(), 50, new Random(1));
+        var legacy = V1SpecialCardActions.apply(v1, actor, campaign(0), "massDisguise", MAPPER.createObjectNode(), 50, new Random(1));
         Campaign.Countdown started = legacy.countdowns().getLast();
 
         JsonNode steps = steps("mass-disguise");
@@ -97,7 +97,7 @@ class SpecialCardActionsV2Test {
     @Test
     void aCountdownNameIsClippedAndCleanedAsV1DidAndItsStartIsBounded() {
         var actor = Campaign.Actor.builder().id("hero").name("A\nvery " + "long ".repeat(30) + "name").build();
-        var legacy = SpecialCardActions.apply(sheet("Mass Disguise"), actor, campaign(0), "massDisguise", MAPPER.createObjectNode(), 50, new Random(1));
+        var legacy = V1SpecialCardActions.apply(sheet("Mass Disguise"), actor, campaign(0), "massDisguise", MAPPER.createObjectNode(), 50, new Random(1));
         ObjectNode request = request("Mass Disguise");
         op(request, "startCountdown").put("source", "c1").put("name", "Mass Disguise — " + actor.getName()).put("start", 8);
         var result = AutomationBatch.apply(request, "hero", sheets(sheet("Mass Disguise")), 0);
@@ -144,7 +144,7 @@ class SpecialCardActionsV2Test {
     @Test
     void nightTerrorDiscardsTheStolenFearAndItsHostRollCarriesV1sLines() throws Exception {
         var actor = Campaign.Actor.builder().id("hero").name("Ana").build();
-        var legacy = SpecialCardActions.apply(sheet("Night Terror"), actor, campaign(3), "nightTerror",
+        var legacy = V1SpecialCardActions.apply(sheet("Night Terror"), actor, campaign(3), "nightTerror",
                 MAPPER.createObjectNode().put("amount", 2), 50, new Random(1));
         JsonNode steps = steps("night-terror");
         var result = AutomationBatch.apply(nightTerror(steps, 2, 3), "hero", sheets(sheet("Night Terror")), 3);
@@ -161,7 +161,7 @@ class SpecialCardActionsV2Test {
     @Test
     void nightTerrorWithoutStolenFearReportsV1sLines() throws Exception {
         var actor = Campaign.Actor.builder().id("hero").name("Ana").build();
-        var legacy = SpecialCardActions.apply(sheet("Night Terror"), actor, campaign(3), "nightTerror",
+        var legacy = V1SpecialCardActions.apply(sheet("Night Terror"), actor, campaign(3), "nightTerror",
                 MAPPER.createObjectNode().put("amount", 0), 50, new Random(1));
         List<String> lines = new java.util.ArrayList<>();
         for (JsonNode step : step(steps("night-terror"), "branch").path("else"))
@@ -178,7 +178,7 @@ class SpecialCardActionsV2Test {
         assertEquals(1, raised.hostRolls().size());
         assertEquals(2, raised.hostRolls().getFirst().count());
         var actor = Campaign.Actor.builder().id("hero").name("Ana").build();
-        assertThrows(IllegalArgumentException.class, () -> SpecialCardActions.apply(sheet("Night Terror"), actor, campaign(1),
+        assertThrows(IllegalArgumentException.class, () -> V1SpecialCardActions.apply(sheet("Night Terror"), actor, campaign(1),
                 "nightTerror", MAPPER.createObjectNode().put("amount", 2), 50, new Random(1)));
         // v1 refused the same: no roll is posted, no Fear or use is spent (the whole batch is refused).
         assertEquals(409, status(() -> AutomationBatch.apply(nightTerror(steps, 2, 3), "hero", sheets(sheet("Night Terror")), 1)));
@@ -204,7 +204,7 @@ class SpecialCardActionsV2Test {
     void aRecordedPermanentGrantChangesTheTracksAsV1VitalityAndRecordsWhatItsEffectRecorded() throws Exception {
         var actor = Campaign.Actor.builder().id("hero").name("Ana").testingCharacter(true).build();
         ObjectNode v1 = sheet("Vitality");
-        SpecialCardActions.apply(v1, actor, campaign(0), "vitality", MAPPER.readTree("{\"choices\":[\"hp\",\"stress\"]}"), 50, new Random(1));
+        V1SpecialCardActions.apply(v1, actor, campaign(0), "vitality", MAPPER.readTree("{\"choices\":[\"hp\",\"stress\"]}"), 50, new Random(1));
         JsonNode legacyEffect = v1.path("effects").get(0);
 
         ObjectNode v2 = sheet("Vitality");

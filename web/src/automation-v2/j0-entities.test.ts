@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { v1Catalog } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
-import { syncDerived, type Automation as V1Automation } from '../daggerheart/engine';
+import { syncDerived } from '../daggerheart/engine';
 import { buildRequestBatch } from './batch';
 import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
@@ -21,7 +21,8 @@ import type { Automation, Rule } from './schema';
 import { actionReport, commitRuns, ruleBlocker, sourceView, type V2CommitRequest } from './surfaces';
 import { validateCatalog } from './validate';
 import { entityField, sourceRow, summonDialog } from './widgets';
-import { installFakeDom, openDialog, type FakeElement } from './test-dom';
+import { installFakeDom, openDialog, type FakeElement } from './test-dom';
+import type { Automation as V1Automation } from './v1-types';
 
 type Feature = { name: string; text?: string; automation?: V1Automation };
 type Entry = { id: string; kind: string; stage?: string; features?: Feature[] };

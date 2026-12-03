@@ -18,10 +18,11 @@ import type { CompendiumFile } from './compendium';
 import { applyDamage, availableMitigations, computeDamage, type DamageInput } from './damage';
 import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
 import { dicePoolEffectKeys, dicePoolViews, isPoolDie } from './dice-pool-v2';
-import { evalValue, type ActiveEffect, type Automation } from './engine';
+import { evalValue, type ActiveEffect } from './engine';
 import { updateCharacterAutomation } from './persist';
 import { postedRoll, v2RollTriggers, v2RunAction } from './v2-sheet';
-import { renderSheetView, SheetBus } from './view';
+import { renderSheetView, SheetBus } from './view';
+import type { Automation } from '../automation-v2/v1-types';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { v1Catalog } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard } from '../daggerheart/data';
-import { syncDerived, type Automation as V1Automation } from '../daggerheart/engine';
+import { syncDerived } from '../daggerheart/engine';
 import { buildRequestBatch } from './batch';
 import { loadCatalogSources } from './catalog';
 import { convertV1Automation } from './convert-v1';
@@ -19,7 +19,8 @@ import { sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { CANCELLED, runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
-import { commitRuns, type V2CommitRequest } from './surfaces';
+import { commitRuns, type V2CommitRequest } from './surfaces';
+import type { Automation as V1Automation } from './v1-types';
 
 type Feature = { name: string; text?: string; automation?: V1Automation };
 type Entry = { id: string; name: string; kind: string; stage?: string; features?: Feature[]; automation?: V1Automation };

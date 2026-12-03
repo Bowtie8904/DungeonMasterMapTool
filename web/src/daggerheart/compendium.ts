@@ -1,7 +1,7 @@
 // Compendium data (dmmap-daggerheart files served by the host) and helpers that move entries onto a sheet.
 
 import { Armor, CharacterSheet, DomainCard, InventoryItem, Spell, Weapon } from './data';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 import { dmSheetAuthorization, hostFetch } from '../api';
 import { loadCompendiumFile, type CatalogProblem } from './catalog-loader';
 import { convertStoredRow } from './stored-copies';
@@ -82,13 +82,15 @@ const CATEGORY_URL = '/api/compendium/';
 
 /**
  * Every category file goes through the mixed loader once per download (tasks R1 and M2): v2 sources are validated and run
- * in the v2 runtime, and v1 sources of an external or old catalog are converted on load. A source that is invalid or cannot
- * convert runs nowhere and never fails the rest of the category: the sheet reports it on that source (v2 dispatch), and its
- * attributed diagnostics (category, entry and JSON Pointer) are logged once per download and kept in `compendiumProblems`.
+ * in the v2 runtime. Task M5: these are the DM's catalog files the host serves, and the host runs only their own copy, so a v1
+ * source in them is not converted on load (it would run here and be refused by the host): it runs nowhere, on both sides, with
+ * the `v1-source` diagnostic `V1_CATALOG_SOURCE` telling the DM to convert the catalog once (npm run automation:migrate-data).
+ * A source that is invalid or v1 never fails the rest of the category: the sheet reports it on that source (v2 dispatch), and
+ * its attributed diagnostics (category, entry and JSON Pointer) are logged once per download and kept in `compendiumProblems`.
  */
 const problems = new Map<string, CatalogProblem[]>();
 function loadedCategory(category: string, body: unknown): CompendiumFile {
-  const loaded = loadCompendiumFile(body, category);
+  const loaded = loadCompendiumFile(body, category, { convert: false });
   if (loaded.problems.length) {
     problems.set(category, loaded.problems);
     console.warn(`Compendium category "${category}": ${loaded.problems.length} automation source(s) cannot run:\n`

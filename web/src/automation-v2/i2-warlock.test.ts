@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { syncResources, type Automation as V1Automation } from '../daggerheart/engine';
+import { syncResources } from '../daggerheart/engine';
 import { v1CatalogText } from '../catalog-fixtures';
 import { buildBatch } from './batch';
 import { convertV1Automation } from './convert-v1';
@@ -17,7 +17,8 @@ import { sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation, Category } from './schema';
-import { actionReport, rollTriggerViews, ruleBlocker } from './surfaces';
+import { actionReport, rollTriggerViews, ruleBlocker } from './surfaces';
+import type { Automation as V1Automation } from './v1-types';
 
 type Entry = { id: string; name: string; features?: Array<{ name: string; automation?: V1Automation }> };
 const classes = (JSON.parse(v1CatalogText('classes.json')) as { entries: Entry[] }).entries;

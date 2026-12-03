@@ -19,14 +19,14 @@ class SpecialCardActionsTest {
                 {"loadout":[{"name":"Vitality"}],"hp":{"slots":6,"total":6},"stress":{"slots":6,"total":6}}
                 """);
         var request = mapper.readTree("{\"choices\":[\"hp\",\"stress\"]}");
-        SpecialCardActions.apply(sheet, actor, campaign, "vitality", request, 50, new Random(1));
+        V1SpecialCardActions.apply(sheet, actor, campaign, "vitality", request, 50, new Random(1));
         assertEquals(7, sheet.path("hp").path("slots").asInt());
         assertEquals(7, sheet.path("hp").path("total").asInt());
         assertEquals(7, sheet.path("stress").path("slots").asInt());
         assertEquals(1, sheet.path("loadout").size());
         assertFalse(sheet.has("vault"));
         assertThrows(IllegalArgumentException.class,
-                () -> SpecialCardActions.apply(sheet, actor, campaign, "vitality", request, 50, new Random(1)));
+                () -> V1SpecialCardActions.apply(sheet, actor, campaign, "vitality", request, 50, new Random(1)));
         var incoming = sheet.deepCopy();
         incoming.remove("vitalityBenefits");
         SpecialCardActions.preserveSave(incoming, sheet, true);
@@ -64,7 +64,9 @@ class SpecialCardActionsTest {
         assertEquals(7, previous.path("hp").path("slots").asInt());
         assertEquals(1, previous.path("effects").size());
         assertEquals("buff", previous.path("effects").get(0).path("kind").asText());
-        assertEquals(2, previous.path("effects").get(0).path("modifiers").get(0).path("value").asInt());
+        // Task M5: the v2 permanent instance (its +2 thresholds a passive modify), as the browser's migrateVitality writes it.
+        assertEquals("permanent", previous.path("effects").get(0).path("until").asText());
+        assertEquals(2, previous.path("effects").get(0).path("automation").path("rules").get(0).path("steps").get(0).path("value").asInt());
         var stale = previous.deepCopy();
         var incoming = previous.deepCopy();
         incoming.putArray("effects");
@@ -86,9 +88,33 @@ class SpecialCardActionsTest {
         SpecialCardActions.migrateVitality(incoming);
         assertTrue(incoming.path("effects").isEmpty());
         var actor = Campaign.Actor.builder().id("hero").name("Hero").testingCharacter(true).build();
-        assertThrows(IllegalArgumentException.class, () -> SpecialCardActions.apply(incoming, actor,
+        assertThrows(IllegalArgumentException.class, () -> V1SpecialCardActions.apply(incoming, actor,
                 Campaign.builder().id("campaign").name("Campaign").build(), "vitality",
                 mapper.readTree("{\"choices\":[\"hp\",\"stress\"]}"), 50, new Random(1)));
+    }
+
+    /**
+     * Task M5: the host records the browser's v2 Vitality instance (vitality-migration.json, pinned by vitality.test.ts), and its
+     * +2 thresholds apply on the host as in the browser.
+     */
+    @Test
+    void migrateVitalityWritesTheBrowsersV2InstanceAndItsThresholdsApply() throws Exception {
+        var cases = mapper.readTree(java.nio.file.Path.of("src/test/resources/daggerheart/automation-v2/vitality-migration.json").toFile());
+        assertTrue(cases.size() > 0);
+        for (var item : cases) {
+            String name = item.path("name").asText();
+            ObjectNode sheet = (ObjectNode) mapper.readTree("""
+                    {"name":"Hero","level":1,"evasion":10,"proficiency":{"on":1},"traits":[],"loadout":[],"effects":[],
+                     "activeArmor":{"name":"Leather","instanceId":"armor-1","score":3,"major":6,"severe":13}}""");
+            sheet.setAll((ObjectNode) item.path("sheet").deepCopy());
+            var before = CharacterSheetRules.browserRules(sheet, 0, java.util.Set.of());
+            double major = before.majorThreshold(), severe = before.severeThreshold();
+            SpecialCardActions.migrateVitality(sheet);
+            assertEquals(mapper.createArrayNode().add(item.path("effect")), sheet.path("effects"), name);
+            var after = CharacterSheetRules.browserRules(sheet, 0, java.util.Set.of());
+            assertEquals(item.path("thresholds").asInt(), after.majorThreshold() - major, name);
+            assertEquals(item.path("thresholds").asInt(), after.severeThreshold() - severe, name);
+        }
     }
 
     @Test
@@ -99,7 +125,7 @@ class SpecialCardActionsTest {
             ObjectNode previous = (ObjectNode) mapper.readTree("""
                     {"hp":{"slots":6,"total":%d,"on":6},"stress":{"slots":6,"total":12,"on":0}}
                     """.formatted(total));
-            SpecialCardActions.apply(previous, actor, campaign, "vitality",
+            V1SpecialCardActions.apply(previous, actor, campaign, "vitality",
                     mapper.readTree("{\"choices\":[\"hp\",\"stress\"]}"), 50, new Random(1));
             var incoming = previous.deepCopy();
             incoming.putArray("effects");
@@ -116,14 +142,14 @@ class SpecialCardActionsTest {
     void nightTerrorRollsExactlyStolenFearAndAcceptsZeroWithoutDice() throws Exception {
         var actor = Campaign.Actor.builder().id("hero").name("Hero").build();
         var campaign = Campaign.builder().id("campaign").name("Campaign").fear(3).build();
-        var result = SpecialCardActions.apply(mapper.createObjectNode(), actor, campaign, "nightTerror",
+        var result = V1SpecialCardActions.apply(mapper.createObjectNode(), actor, campaign, "nightTerror",
                 mapper.readTree("{\"amount\":3}"), 50, new Random(1));
         assertEquals(0, result.fear());
         assertEquals(3, result.roll().rolls().size());
         assertEquals("3d6", result.roll().expression());
         assertTrue(result.roll().total() >= 3 && result.roll().total() <= 18);
         assertEquals(3, campaign.getFear(), "Only a committed transaction changes the campaign.");
-        result = SpecialCardActions.apply(mapper.createObjectNode(), actor, campaign, "nightTerror",
+        result = V1SpecialCardActions.apply(mapper.createObjectNode(), actor, campaign, "nightTerror",
                 mapper.readTree("{\"amount\":0}"), 50, new Random(1));
         assertNull(result.roll());
         assertEquals(3, result.fear());

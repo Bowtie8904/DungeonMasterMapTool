@@ -1,18 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { hostCommit, type AutomationBatch } from '../automation-v2/batch';
+import { unconvertedAutomation } from '../automation-v2/catalog';
 import { sheetSources, v2Actions } from '../automation-v2/dispatch';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import { TRAITS } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
-import { loadCompendiumFile } from './catalog-loader';
+import { loadCompendiumFile, V1_CATALOG_SOURCE } from './catalog-loader';
 import { addToSheet, armorFrom, compendiumProblems, fetchCompendiumCategory, invalidateCompendium, weaponFrom, type CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
-import { derivedStats, rollBonus, statBreakdown, syncDerived, traitTotal, type Automation } from './engine';
+import { derivedStats, rollBonus, statBreakdown, syncDerived, traitTotal } from './engine';
 import { refreshCharacterAutomation, updateCharacterAutomation } from './persist';
 import { classEntries, loadRulesData, STAGES, subclassesOf, type RulesData } from './rules';
 import { applyTestingBuild } from './testing';
 import { renderSheetView } from './view';
+import type { Automation } from '../automation-v2/v1-types';
 
 // Task R1 end-to-end parity: the live loaders read every category through the mixed loader; a source that is v2 (authored,
 // or converted by the loader) runs in the v2 runtime and the F1 commit path. v1 automation on a sheet is retired (task M2):
@@ -83,25 +85,32 @@ function routedOnce(c: CharacterSheet) {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); invalidateCompendium(); });
 
 describe('live catalog loading (tasks R1 and M2)', () => {
-  it('serves the maintained catalogs unchanged, and converts a v1 catalog on load to exactly the maintained v2 sources', async () => {
+  it('serves the maintained catalogs unchanged, and a v1 catalog the host serves verbatim and visibly unrunnable (task M5)', async () => {
     serve(Object.fromEntries(CATEGORIES.map(category => [category, live(category)])));
     for (const category of CATEGORIES) expect(await fetchCompendiumCategory(category)).toEqual(live(category));
     expect(await loadRulesData()).toEqual(v2Data);
-    // A v1 catalog (external, or the pre-R3 maintained files) is converted on load (task M2): every source as R3 wrote it.
+    // Task M5: a v1 catalog the host serves (an old DM folder, or the pre-R3 maintained files) is not converted on load, since the
+    // host runs only the catalog's own copy: its v1 sources run nowhere and report V1_CATALOG_SOURCE until the DM migrates it.
     serve(Object.fromEntries(CATEGORIES.map(category => [category, raw(category)])));
-    for (const category of CATEGORIES) expect(await fetchCompendiumCategory(category)).toEqual({ ...live(category), version: 1 });
-    expect(compendiumProblems('classes')).toEqual([]);
+    for (const category of CATEGORIES) expect(await fetchCompendiumCategory(category)).toEqual(raw(category));
+    const problems = compendiumProblems('classes');
+    expect(problems.length).toBeGreaterThan(0);
+    expect(problems.every(problem => problem.diagnostics[0].code === 'v1-source' && problem.diagnostics[0].message === V1_CATALOG_SOURCE)).toBe(true);
+    // The one-time migration's conversion of the same files (the loader's conversion mode) gives exactly the maintained v2 sources.
+    for (const category of CATEGORIES) expect(loadCompendiumFile(raw(category), category).file).toEqual({ ...live(category), version: 1 });
   });
 
-  it('refreshes a saved sheet from a v1 catalog as from its on-load conversion', async () => {
+  it('refreshes a saved sheet from a served v1 catalog without converting it (task M5)', async () => {
     const c = Object.assign(emptyCharacter('Tester'), { testingCharacter: true as const });
     applyTestingBuild(v1Data, c, { className: 'Guardian', subclass: subclassesOf(v1Data, 'Guardian')[0], stage: 'mastery', level: 7,
       ancestry: v1Data.ancestries[1].name, community: v1Data.communities[2].name, multiclasses: [] });
     const before = structuredClone(c);
-    updateCharacterAutomation(before, CATEGORIES.map(category => loadCompendiumFile(raw(category), category).file));
+    updateCharacterAutomation(before, CATEGORIES.map(category => loadCompendiumFile(raw(category), category, { convert: false }).file));
     serve(Object.fromEntries(CATEGORIES.map(category => [category, raw(category)])));
     await refreshCharacterAutomation(c);
     expect(c).toEqual(before);
+    // Its v1 rows stay v1 (the sheet shows UNCONVERTED_AUTOMATION on them) and run nowhere.
+    expect([...c.features, ...c.loadout].some(row => unconvertedAutomation(row.automation))).toBe(true);
   });
 
   it('isolates an invalid v2 source to that source: the category, sheet refresh and Mancer data still load', async () => {
@@ -255,9 +264,10 @@ describe('an authored v2 catalog source through the live loader, the v2 runtime 
   async function sheet() {
     serve({ 'domain-cards': catalog });
     const file = await fetchCompendiumCategory('domain-cards');
-    // Task M2: the v1 card is converted on load; the v2 card is served as authored.
+    // Task M5: the v2 card is served as authored; the v1 card of the served catalog is not converted on load (the host would
+    // refuse it), so it runs nowhere until the DM migrates the catalog.
     expect(file.entries[1]).toEqual(v2Card);
-    expect(isV2(file.entries[0].automation)).toBe(true);
+    expect(file.entries[0].automation).toEqual(v1Card.automation);
     const c = emptyCharacter('Hero');
     c.mancer = { done: true };
     c.hope.on = 3;
@@ -267,16 +277,19 @@ describe('an authored v2 catalog source through the live loader, the v2 runtime 
     return c;
   }
 
-  it('runs the v2 card and the converted v1 card in the v2 runtime, and folds both into the sheet totals', async () => {
+  it('runs the v2 card in the v2 runtime and reports the served v1 card as unrunnable, as the host does (task M5)', async () => {
     const c = await sheet();
+    expect(loadCompendiumFile(catalog, 'domain-cards', { convert: false }).sources.map(source => [source.name, source.status, source.route]))
+      .toEqual([['Loud Ward', 'v1', 'none'], ['Quiet Ward', 'v2', 'v2']]);
+    expect(compendiumProblems('domain-cards').map(problem => [problem.name, problem.diagnostics[0].code, problem.diagnostics[0].message]))
+      .toEqual([['Loud Ward', 'v1-source', V1_CATALOG_SOURCE]]);
+    expect(sheetSources(c).sources.map(source => source.name)).toEqual(['Quiet Ward']);
+    expect(unconvertedAutomation(c.loadout.find(card => card.name === 'Loud Ward')!.automation)).toBe(true);
+    expect(v2Actions(c).actions.map(action => action.rule.label)).toEqual(['Mend']);
+    expect(derivedStats(c).evasion).toBe(c.evasion + 1);
+    // The one-time migration converts it (the loader's conversion mode), after which it runs like the v2 card.
     expect(loadCompendiumFile(catalog, 'domain-cards').sources.map(source => [source.name, source.status, source.route]))
       .toEqual([['Loud Ward', 'converted', 'v2'], ['Quiet Ward', 'v2', 'v2']]);
-    expect(sheetSources(c).sources.map(source => source.name)).toEqual(['Loud Ward', 'Quiet Ward']);
-    expect(v2Actions(c).actions.map(action => action.rule.label)).toEqual(['Shout', 'Mend']);
-    expect(derivedStats(c).evasion).toBe(c.evasion + 2);
-    expect(statBreakdown(c).evasion.filter(row => row.value).map(row => [row.label, row.value, row.problem]))
-      .toEqual(expect.arrayContaining([['Loud Ward', 1, undefined], ['Quiet Ward', 1, undefined]]));
-    routedOnce(c);
   });
 
   it('runs the v2 action from the live sheet as one host batch', async () => {

@@ -3,7 +3,8 @@
 import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
-import { maximizeDamageDie, maximizableDamageDice, type Automation } from './engine';
+import { maximizeDamageDie, maximizableDamageDice } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 
 const catalog: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
 

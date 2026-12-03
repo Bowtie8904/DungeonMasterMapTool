@@ -18,7 +18,9 @@
 //     every other instance (Q3 `convertV1EffectInstance`: `manualChanges`, `sourceActorId`, `sourceKey`). An instance applied by
 //     a source that is still v1, or named by a v1 source of its holder, stays v1 (v1 reads it by its v1 fields) and is reported;
 //   - every other v1 automation left on the sheet is reported with its location;
-// - the DM's Customize copies (`variantOf` entries) in the catalog folder, exactly as task Q2's `customizedCopyConversions`.
+// - the DM's Customize copies (`variantOf` entries) in the catalog folder, exactly as task Q2's `customizedCopyConversions`;
+// - every other v1 entry of the catalog folder (homebrew, external, outdated maintained entries) as a whole entry (task M5,
+//   `catalogEntryConversions`); one the converter cannot convert stays v1 and is reported with its diagnostics.
 // Each source converts whole or stays v1 byte for byte; saved state (`usage`, `resources`, `automationState`, tracks, effect
 // IDs and counters) is never edited: the next load seeds the v2 state from it (task B), as for every other v2 source.
 //
@@ -43,7 +45,7 @@ import { CATALOG_DIRECTORY, replaceAutomationTexts } from './rewrite-catalogs';
 import { sheetSources } from './dispatch';
 import { loadCompendiumFile } from '../daggerheart/catalog-loader';
 import { carriesOnlyCatalogLight, type CompendiumFile } from '../daggerheart/compendium';
-import { COPY_CATEGORIES, customizedCopyConversions, type CopyConversion } from '../daggerheart/customized-copies';
+import { COPY_CATEGORIES, customizedCopyConversions, v2PoolIds, type CopyConversion } from '../daggerheart/customized-copies';
 import { normalizeSheet, type CharacterSheet } from '../daggerheart/data';
 import { dmEffectUses } from '../daggerheart/dm-effects';
 import { referenceDerivedStats, referenceSyncDerived, referenceTraitTotal } from './migration-v1-reference';
@@ -236,12 +238,80 @@ function catalogNameSet(catalogs: readonly CatalogFile[]): Set<string> {
 const entryHasV1 = (entry: Row): boolean => isV1(entry.automation)
   || (['features', 'spells'] as const).some(key => Array.isArray(entry[key]) && entry[key].some((child: Json) => isObject(child) && entryHasV1(child)));
 
-/** Plans the conversion of the DM's catalog folder: Customize copies as task Q2; other v1 entries are reported. */
-function planCatalog(file: CatalogFile, shipped: readonly CatalogFile[], sameFolder: boolean): { plan: CatalogPlan; conversions: CopyConversion[] } {
+/** One automation value of a catalog file to replace: its JSON Pointer and the v2 automation. */
+interface CatalogReplacement { pointer: string; automation: unknown }
+
+/** The value at a JSON Pointer of the loaded catalog (pointers of `loadCompendiumFile` sources). */
+function valueAt(root: unknown, pointer: string): unknown {
+  return pointer.split('/').slice(1).map(part => part.replace(/~1/g, '/').replace(/~0/g, '~'))
+    .reduce<unknown>((value, key) => (isObject(value) || Array.isArray(value) ? (value as Record<string, unknown>)[key] : undefined), root);
+}
+
+/**
+ * Task M5 (user decision: v1 data conversion is a one-time job): every v1 entry of the DM's catalog file other than a Customize
+ * copy (those follow task Q2 above) converts as a whole entry, exactly as the loader's conversion mode converts it: within its whole
+ * file (so the converter's catalog-wide checks see every other entry), only when every one of its sources (its own, its features'
+ * and its spells') converts, no HOLD_BACK_RULES reason holds it and it declares no v1 character pool a v2 entry of the file also
+ * declares. Anything else stays v1, unchanged, and is reported with the reason and the converter's diagnostics. The host and the
+ * browser run neither a v1 catalog entry nor an on-load conversion of it (catalog-loader.ts `V1_CATALOG_SOURCE`).
+ */
+function catalogEntryConversions(file: CatalogFile, shipped: readonly CatalogFile[], owner: string, skip: ReadonlySet<number>)
+  : { replacements: CatalogReplacement[]; findings: Finding[] } {
+  const replacements: CatalogReplacement[] = [];
+  const findings: Finding[] = [];
+  const entries = file.json.entries as Json[];
+  const candidates = entries.flatMap((entry, index) => isObject(entry) && !skip.has(index) && entryHasV1(entry) ? [{ entry: entry as Row, index }] : []);
+  if (!candidates.length) return { replacements, findings };
+  const silent = console.warn;
+  console.warn = () => undefined;
+  let load: ReturnType<typeof loadCompendiumFile>;
+  try { load = loadCompendiumFile(file.json, file.category, { convert: true }); } finally { console.warn = silent; }
+  const v2Pools = new Set<string>();
+  entries.forEach(entry => { if (isObject(entry) && entry.automation !== undefined && automationKind(entry.automation) === 'v2') v2PoolIds(entry.automation, v2Pools); });
+  const reference = shipped.find(item => item.name === file.name);
+  for (const { entry, index } of candidates) {
+    const where = `entries "${String(entry.name)}" (${String(entry.id)})`;
+    const shippedEntry = (reference?.json.entries as Json[] | undefined)?.find(item => isObject(item) && item.id === entry.id) as Row | undefined;
+    const kind = !shippedEntry ? 'Your own entry (homebrew or external)' : entryHasV1(shippedEntry) ? 'Maintained entry'
+      : 'Outdated copy of a maintained entry';
+    const prefix = `/entries/${index}`;
+    const sources = load.sources.filter(source => source.path === `${prefix}/automation` || source.path.startsWith(`${prefix}/`));
+    const blocked = sources.filter(source => source.status !== 'converted' && source.status !== 'v2');
+    const holders: Row[] = [entry, ...(['features', 'spells'] as const).flatMap(key => Array.isArray(entry[key]) ? (entry[key] as Json[]).filter(isObject) : [])];
+    const held = holders.map(holder => holder.automation !== undefined ? holdBackRuleReason({ name: holder.name, automation: holder.automation }) : undefined)
+      .find(reason => reason !== undefined);
+    const pools = holders.flatMap(holder => isObject(holder.automation) && Array.isArray(holder.automation.resources)
+      ? holder.automation.resources.flatMap((resource: Json) => isObject(resource) && typeof resource.id === 'string' ? [resource.id.toLowerCase()] : []) : []);
+    if (blocked.length) {
+      const legacy = load.legacy.filter(source => sources.some(item => item.path === source.path));
+      const owners = [...new Set(legacy.flatMap(source => source.owners))].sort();
+      const diagnostics = [...legacy.flatMap(source => source.diagnostics),
+        ...load.problems.filter(problem => sources.some(item => item.path === problem.path)).flatMap(problem => problem.diagnostics)]
+        .filter(diagnostic => diagnostic.code !== 'v1-source').map(message);
+      findings.push({ owner, where, status: 'stays-v1', owners: owners.length ? owners : ['M'],
+        reason: `${kind} stays v1: ${blocked.length} of ${sources.length} automation source(s) cannot convert; rewrite it as v2 by hand or remove it`,
+        ...diagnostics.length && { diagnostics } });
+    } else if (held) findings.push({ owner, where, status: 'stays-v1', owners: ['L2'], reason: `${kind} stays v1: ${held}` });
+    else if (pools.some(id => v2Pools.has(id)))
+      findings.push({ owner, where, status: 'stays-v1', owners: ['M'],
+        reason: `${kind} stays v1: it declares a v1 character pool that a v2 entry of the file also declares; choose an explicit shared-source binding by hand` });
+    else {
+      for (const source of sources) if (source.status === 'converted') replacements.push({ pointer: source.path, automation: structuredClone(valueAt(load.file, source.path)) });
+      findings.push({ owner, where, status: 'converted', reason: `${kind} converted to v2 as a whole entry (task M5)${kind.startsWith('Outdated')
+        ? '; replacing the file with the shipped one also picks up later catalog changes' : ''}` });
+    }
+  }
+  return { replacements, findings };
+}
+
+/** Plans the conversion of the DM's catalog folder: Customize copies as task Q2, every other v1 entry as task M5. */
+function planCatalog(file: CatalogFile, shipped: readonly CatalogFile[]): { plan: CatalogPlan; replacements: CatalogReplacement[] } {
   const owner = `catalog ${file.name}`;
   const findings: Finding[] = [];
   let conversions: CopyConversion[] = [];
+  const copies = new Set<number>();
   if ((COPY_CATEGORIES as readonly string[]).includes(file.category)) {
+    (file.json.entries as Json[]).forEach((entry, index) => { if (isObject(entry) && typeof entry.variantOf === 'string' && entry.variantOf.trim()) copies.add(index); });
     const result = customizedCopyConversions(file.json, file.category);
     conversions = result.conversions;
     for (const report of result.reports) {
@@ -256,21 +326,12 @@ function planCatalog(file: CatalogFile, shipped: readonly CatalogFile[], sameFol
       }
     }
   }
-  // Every other v1 entry: either a maintained entry (the shipped catalogs decide) or the DM's own entry, which this migration
-  // does not rewrite (only Customize copies are the DM's catalog data the user decision names).
-  if (!sameFolder) {
-    const reference = shipped.find(item => item.name === file.name);
-    for (const entry of file.json.entries as Json[]) {
-      if (!isObject(entry) || typeof entry.variantOf === 'string' || !entryHasV1(entry)) continue;
-      const where = `entries "${String(entry.name)}" (${String(entry.id)})`;
-      const shippedEntry = (reference?.json.entries as Json[] | undefined)?.find(item => isObject(item) && item.id === entry.id) as Row | undefined;
-      if (!shippedEntry) findings.push({ owner, where, status: 'stays-v1', owners: ['M'],
-        reason: 'An entry the shipped catalogs do not have (homebrew or external): not converted by this migration; convert it by hand or remove it' });
-      else if (!entryHasV1(shippedEntry)) findings.push({ owner, where, status: 'stays-v1', owners: ['M'],
-        reason: 'Outdated copy of a maintained entry that the shipped catalogs hold as v2: replace this catalog file with the shipped one' });
-    }
-  }
-  return { plan: { file: file.path, before: file.text, findings }, conversions };
+  const index = new Map((file.json.entries as Json[]).map((entry, i) => [isObject(entry) ? entry.id : undefined, i]));
+  const others = catalogEntryConversions(file, shipped, owner, copies);
+  findings.push(...others.findings);
+  return { plan: { file: file.path, before: file.text, findings },
+    replacements: [...conversions.map(conversion => ({ pointer: `/entries/${index.get(conversion.id)}/automation`, automation: conversion.automation })),
+      ...others.replacements] };
 }
 
 // ------------------------------------------------------------------------------------------------------------- characters
@@ -762,12 +823,12 @@ export function planMigration(options: MigrationOptions): MigrationPlan {
   const sameFolder = shippedFolder === resolve(options.catalogs);
   const shipped = sameFolder ? catalogsBefore : readCatalogs(shippedFolder);
 
-  // Catalogs first: the converted Customize copies are what linked sheet rows follow.
+  // Catalogs first: the converted Customize copies and entries are what linked sheet rows follow.
   const catalogs: CatalogPlan[] = [];
   const catalogsAfter: CatalogFile[] = catalogsBefore.map(file => {
-    const { plan, conversions } = planCatalog(file, shipped, sameFolder);
+    const { plan, replacements } = planCatalog(file, shipped);
     catalogs.push(plan);
-    if (!conversions.length) return file;
+    if (!replacements.length) return file;
     const seen = new Set<unknown>();
     let duplicated = false;
     for (const entry of file.json.entries as Json[]) {
@@ -776,9 +837,7 @@ export function planMigration(options: MigrationOptions): MigrationPlan {
       seen.add(id);
     }
     if (duplicated) return file;
-    const index = new Map((file.json.entries as Json[]).map((entry, i) => [isObject(entry) ? entry.id : undefined, i]));
-    const text = replaceAutomationTexts(file.text, conversions.map(conversion =>
-      ({ pointer: `/entries/${index.get(conversion.id)}/automation`, automation: conversion.automation })));
+    const text = replaceAutomationTexts(file.text, replacements);
     const json = JSON.parse(text) as Row;
     plan.after = text;
     return { ...file, text, json };

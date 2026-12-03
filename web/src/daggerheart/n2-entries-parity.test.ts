@@ -14,7 +14,7 @@ import { syncAutomationState } from './automation-state';
 import { prepareBorrowedCard } from './copycat';
 import { sheetSources } from '../automation-v2/dispatch';
 import { emptyCharacter, type DomainCard, type Weapon } from './data';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 import { rollMatches } from '../automation-v2/runtime';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 

@@ -18,15 +18,6 @@ final class SplendorActions {
     }
 
     static void preserveSave(ObjectNode saved, ObjectNode previous) {
-        if (saved.path("longRestRevision").asLong() <= previous.path("longRestRevision").asLong()) {
-            for (JsonNode effect : previous.path("effects")) {
-                if (!effect.path("healingHands").asBoolean()) continue;
-                ArrayNode effects = saved.withArray("effects");
-                for (int i = effects.size() - 1; i >= 0; i--)
-                    if (effects.path(i).path("id").equals(effect.path("id"))) effects.remove(i);
-                effects.add(effect.deepCopy());
-            }
-        }
         // v1's Resurrection marks the sheet (resurrectionVaulted) and keeps its permanently vaulted cards; a v2 locked card move
         // (moveCard {permanent, locked}, task K8's converted Resurrection) marks only the card (vaultLocked), which stays vaulted alike.
         // Other permanently vaulted cards (a v2 Vitality) are not guarded here, as v1 did not guard them here.

@@ -1,12 +1,13 @@
 // Daggerheart character sheet model, mock character and pure rule helpers.
 // Rules content follows the Daggerheart SRD 1.0 (Darrington Press Community Gaming License).
 
-import type { ActiveEffect, Automation } from './engine';
+import type { ActiveEffect } from './engine';
 import type { Reset } from '../automation-v2/schema';
 import { syncDeathState } from './death';
 import { migrateVitality } from './vitality';
 import { syncAutomationState, type AutomationState } from './automation-state';
-import { ignoresBurden } from './creation-declarations';
+import { ignoresBurden } from './creation-declarations';
+import type { Automation } from '../automation-v2/v1-types';
 
 export type TraitName = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 

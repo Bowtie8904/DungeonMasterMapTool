@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { v1CatalogText } from '../catalog-fixtures';
 import { mockCharacter, normalizeSheet, type CharacterSheet } from '../daggerheart/data';
-import type { ActiveEffect, Automation as V1Automation } from '../daggerheart/engine';
+import type { ActiveEffect } from '../daggerheart/engine';
 import { removePermanentEffect } from '../daggerheart/permanent-effect';
 import { migrateVitality, removeVitality } from '../daggerheart/vitality';
 import { buildBatch } from './batch';
@@ -14,7 +14,8 @@ import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Automation, Rule } from './schema';
-import { actionReport } from './surfaces';
+import { actionReport } from './surfaces';
+import type { Automation as V1Automation } from './v1-types';
 
 type Entry = { id: string; name: string; automation?: V1Automation };
 const domainCards = JSON.parse(v1CatalogText('domain-cards.json')) as { entries: Entry[] } & Record<string, unknown>;

@@ -17,10 +17,11 @@ import { catalogFormSteps } from './druid';
 import type { CompendiumFile } from './compendium';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { activeWeapons, syncDerived, type ActiveEffect, type Automation } from './engine';
+import { activeWeapons, syncDerived, type ActiveEffect } from './engine';
 import { rollSourceFor } from './roll-source';
 import type { SharedEntry } from '../shared-cards';
-import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
+import type { Automation } from '../automation-v2/v1-types';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/beastform-page-batches.json', import.meta.url));
 

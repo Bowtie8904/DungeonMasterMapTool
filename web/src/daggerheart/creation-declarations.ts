@@ -2,7 +2,7 @@
 // source's v2 automation (the `creation` and `ignoreWeaponBurden` steps of an unconditional passive rule, and the stance
 // declaration below). They never run a rule. A v1 source runs nowhere (task M2) and declares nothing (task M2c).
 import type { Automation as V2Automation, Step } from '../automation-v2/schema';
-import type { EffectDef } from './engine';
+import type { EffectDef } from '../automation-v2/v1-types';
 
 type Creation = Omit<Extract<Step, { type: 'creation' }>, 'type'>;
 /** A martial stance a source declares: its name, the tier it needs, the effect it applies and whether it asks a Damage bonus trait. */

@@ -3,7 +3,7 @@
 // its effect's extra move), Cockerel Claw Tea (refreshUses) and Duneborne's Oasis (a rest report reroll). Contract: "Cross-actor rest
 // operations, casts and rerolls (Z2)" in docs/AUTOMATION_V2_SCHEMA.md.
 import { describe, expect, it } from 'vitest';
-import { type Automation as V1Automation } from './engine';
+import type { Automation as V1Automation } from '../automation-v2/v1-types';
 import { canTakeLongMovesInShortRest, resolveRest, restPassives, restSlots } from './rest';
 import { v2RestChoices, v2RestId, v2RestRule, v2RestTargetQuestion } from './rest-v2';
 import { syncAutomationState } from './automation-state';
