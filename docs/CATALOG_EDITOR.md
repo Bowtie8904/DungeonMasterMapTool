@@ -65,18 +65,24 @@ An expression that does not match a pattern exactly stays a custom formula.
 
 ### Screens (inside the DM compendium window, `dm-compendium.ts`)
 
-Entry list per category with search, new entry and copy; tabs Basics (per-category fields, reusing
-`variant-fields.ts`), Automation and Test it; Save, Discard, Revert to original; live card preview using the sheet's
-own rendering (`surfaces.ts` `sourceView`).
+Entry list per category with search and new entry; tabs Basics (per-category fields, reusing `variant-fields.ts`),
+Automation and Test it; Save, Save as new…, Discard changes; live card preview using the sheet's own rendering
+(`surfaces.ts` `sourceView`).
 
-### Saving
+### Saving (user decision 2026-12-03)
 
-Editing a shipped entry saves the DM's version into the DM catalog folder as one file per entry (C1 layout); the
-shipped file is never changed. "Revert to original" deletes the DM's version. New entries and copies are saved the
-same way. A new host endpoint replaces today's append-only rule ("Existing catalog entries cannot be edited in the
-app"): per-entry revision check (409 on a stale revision), atomic write, per-entry backup, `catalogChanged`
-broadcast. Only the hosting DM may call it (`requireDmCompendium`). An entry the validator rejects can be saved as a
-draft that is not served to players until it is valid.
+Two actions:
+- **Save** overwrites the entry itself, in the catalog it lives in (shipped or DM catalog), as its one file in the
+  C1 layout. Its id stays the same, so characters and Customize copies that point to it keep working.
+- **Save as new…** asks for a new name (required, unique in the category) and creates a separate entry with a new id
+  derived from that name; the original is unchanged. This replaces Customize copy's append-only flow.
+
+A new host endpoint replaces today's append-only rule ("Existing catalog entries cannot be edited in the app"):
+per-entry revision check (409 when someone saved the entry meanwhile), atomic write, a backup of the previous entry
+file before every overwrite (restorable), `catalogChanged` broadcast. Only the hosting DM may call it
+(`requireDmCompendium`). Save is blocked while the checks report an error (each error has a fix button); warnings
+do not block. Characters holding a linked copy of an overwritten entry follow it the way they follow catalog updates
+today.
 
 ### Test it
 
@@ -90,7 +96,7 @@ and a trace of which conditions passed and what each step did.
 |---|---|---|---|
 | CE1 | Descriptors for every trigger, event, step type and field, plus the coverage test against the JSON Schema and the plain-words summary generator. | C1 | Opus |
 | CE2 | Formula patterns for conditions and number sources, two-way, with a test that every maintained expression either maps exactly back to itself or stays a custom formula. | CE1 | Opus |
-| CE3 | Host: per-entry save/revert/draft endpoint for DM versions of shipped and new entries (revision, backup, broadcast, DM-only), replacing the append-only rule; Customize copy moves onto it. | C1 | Opus |
+| CE3 | Host: per-entry overwrite and save-as-new endpoint (revision 409, atomic write, backup before overwrite, unique name and id, broadcast, DM-only), replacing the append-only rule; Customize copy becomes Save as new. | C1 | Opus |
 | CE4 | Editor screens: entry list, Basics, Automation (cards, steps, picker, number sources, conditions, texts), checks mapped from validator diagnostics, expert view; in the DM compendium. | CE1, CE2, CE3 | Opus |
 | CE5 | Test it: sample characters, sandboxed runtime run, player view, chat preview and trace. | CE4 | Opus |
 | CE6 | Round-trip guarantee: every maintained entry loads into the editor and saves back deep-equal; a scripted edit of each common step type validates. Docs (USER_GUIDE, DAGGERHEART_DATA, ONLINE_PLAY). | CE4 | Sonnet |
@@ -98,8 +104,12 @@ and a trace of which conditions passed and what each step did.
 
 CE1 and CE3 can run in parallel; CE2 follows CE1; CE4 needs all three.
 
-## Assumptions to confirm before CE3
+## Decisions
 
-- Only the hosting DM can edit.
-- Shipped entries are edited as the DM's own versions (revertible); the shipped files stay untouched.
-- An invalid entry is saved as a draft and not served to players.
+- Save overwrites the existing entry; Save as new requires a new name (user, 2026-12-03).
+- Only the hosting DM can edit (assumed; the DM compendium is already DM-only).
+- An entry with errors cannot be saved (no drafts): with in-place overwrite a draft would need a second copy of every
+  entry, and the checks show a fix for each error.
+- To check in CE3: how shipped catalog files reach an installation and whether an app update replaces them. If it
+  does, an overwritten shipped entry must survive the update (e.g. the update skips entries whose file differs from
+  the previous shipped version and reports them).
