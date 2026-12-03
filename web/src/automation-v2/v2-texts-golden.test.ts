@@ -92,5 +92,6 @@ describe('golden v2 texts (task M5)', () => {
     }
     expect(Object.keys(result).length).toBeGreaterThan(500);
     await expect(`${JSON.stringify(result, null, 1)}\n`).toMatchFileSnapshot('__snapshots__/v2-texts-golden.json');
-  });
+    // Walks every maintained entry; takes ~5 s under full-suite load, above vitest's 5 s default.
+  }, 30_000);
 });
