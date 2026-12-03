@@ -9,7 +9,7 @@ import { sheetContext } from './dispatch';
 import type { RollContextData } from './evaluate';
 import { collectPassive, runRule, type RuntimeSource } from './runtime';
 import type { Automation as V2Automation, Category } from './schema';
-import { v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 
 // v1/v2 parity on the archived v1 catalog entries. The v1 engine half (availableRollOptions, availableRollTriggers, statSources,
 // rollBonus, runAction...) is retired (task M2): the values it gave are asserted as literals beside the v2 runtime's.
@@ -449,14 +449,15 @@ function testWeapon(name: string, range: string, damageType: Weapon['damageType'
   return { name, slot: 'Primary', damageType, trait: 'Strength', range, damage: '1d8', hands: 1, tier: 1 };
 }
 
-/** Adds the real Beastbound companion rules and a companion; returns the v1 companion weapon. */
+/** Adds the served (v2) Beastbound companion rules and a companion; returns the companion weapon. */
 function addCompanion(c: CharacterSheet): Weapon {
-  const rules = featureNamed(entry('classes.json', 'ranger-beastbound-foundation'), 'Companion');
+  const served = object(JSON.parse(liveCatalogText('classes.json'))).entries as Record<string, unknown>[];
+  const rules = featureNamed(served.find(candidate => candidate.id === 'ranger-beastbound-foundation')!, 'Companion');
   c.features.push({ source: 'Class', name: 'Companion', text: '', automation: object(rules.automation) as V1Automation });
   c.companion = { name: 'Rook', animal: 'Wolf', attack: 'Bite', damageType: 'phys', experiences: [], experienceStats: [],
     training: [], stress: { slots: 3, total: 6, on: 0 }, evasion: 10, damage: 'd6', range: 'Melee' };
   const weapon = companionWeapon(c);
-  if (!weapon) throw new Error('The v1 engine did not expose the companion weapon');
+  if (!weapon) throw new Error('The companion rules did not expose the companion weapon');
   return weapon;
 }
 

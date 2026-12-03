@@ -24,10 +24,9 @@ export interface CompanionRules {
   options: CompanionOption[];
 }
 
-// Task J2 (companion lifecycle): a source declares the companion either as v1 `automation.companion` or as a v2 `companion`
-// step (an unconditional passive rule of a v2 source); `companionTraining` likewise. The v2 step carries the same fields, and
-// its options name their capabilities (`stat: "hope"`, `armored`, `rescue`) instead of v1's hard-coded option IDs, which
-// `optionCapabilities` keeps reading for v1 rules only. See "Companion lifecycle (J2)" in docs/AUTOMATION_V2_SCHEMA.md.
+// Task J2 (companion lifecycle): a source declares the companion as a v2 `companion` step (an unconditional passive rule of its
+// v2 automation); `companionTraining` likewise. Its options name their capabilities (`stat: "hope"`, `armored`, `rescue`).
+// See "Companion lifecycle (J2)" in docs/AUTOMATION_V2_SCHEMA.md.
 
 type V2Companion = CompanionRules & { type: 'companion'; options: (CompanionOption & { armored?: true; rescue?: true })[] };
 
@@ -44,65 +43,41 @@ function declarations<T>(automation: { rules: unknown }, type: string): T[] {
   });
 }
 
-/** The companion rules an automation object declares (v1 `companion`, or a v2 `companion` step), or undefined. */
-export function companionDeclaration(automation: unknown): CompanionRules | undefined {
-  if (isV2Automation(automation)) return declarations<V2Companion>(automation, 'companion')[0];
-  const v1 = (automation as Automation | undefined)?.companion;
-  return v1 || undefined;
+/** The companion rules a v2 automation declares (its `companion` step), or undefined. */
+export function companionDeclaration(automation: unknown): V2Companion | undefined {
+  return isV2Automation(automation) ? declarations<V2Companion>(automation, 'companion')[0] : undefined;
 }
 
-/** The extra companion training picks an automation object grants (v1 `companionTraining`, or a v2 `companionTraining` step). */
+/** The extra companion training picks a v2 automation grants (its `companionTraining` step). */
 export function companionTrainingCount(automation: unknown): number {
-  if (isV2Automation(automation)) return declarations<{ count: number }>(automation, 'companionTraining')[0]?.count ?? 0;
-  return (automation as Automation | undefined)?.companionTraining ?? 0;
+  return isV2Automation(automation) ? declarations<{ count: number }>(automation, 'companionTraining')[0]?.count ?? 0 : 0;
 }
 
-/** A v2 `companion` step rather than v1 `automation.companion`. */
-const isV2Rules = (rules: CompanionRules): rules is V2Companion => (rules as { type?: unknown }).type === 'companion';
-
-/**
- * What training an option gives beyond its own fields: extra owner Hope slots, the Armored and the last-HP rescue capabilities.
- * A v2 option names them; v1 knew them only by option ID (`light-in-the-dark`: one Hope slot whatever its `stat`, `armored`,
- * `bonded`), so v1 rules keep that reading.
- */
-export function optionCapabilities(rules: CompanionRules, option: CompanionOption): { hope: number; armored: boolean; rescue: boolean } {
-  if (isV2Rules(rules)) {
-    const v2 = option as V2Companion['options'][number];
-    return { hope: v2.stat === 'hope' ? v2.value ?? 0 : 0, armored: v2.armored === true, rescue: v2.rescue === true };
-  }
-  return { hope: option.id === 'light-in-the-dark' ? 1 : 0, armored: option.id === 'armored', rescue: option.id === 'bonded' };
+/** What training an option gives beyond its own fields: extra owner Hope slots, the Armored and the last-HP rescue capabilities. */
+export function optionCapabilities(option: CompanionOption): { hope: number; armored: boolean; rescue: boolean } {
+  const v2 = option as V2Companion['options'][number];
+  return { hope: v2.stat === 'hope' ? v2.value ?? 0 : 0, armored: v2.armored === true, rescue: v2.rescue === true };
 }
 
-/**
- * The trained option that gives a capability: its name, or undefined while none is trained. v1 rules read the training ID
- * alone, as v1 did (`hasCompanionTraining(c, 'armored')`), with the option name v1 hard-coded.
- */
+/** The trained option that gives a capability: its name, or undefined while none is trained. */
 function trainedCapability(c: CharacterSheet, capability: 'armored' | 'rescue'): string | undefined {
   const rules = companionRules(c);
   if (!rules || !c.companion) return undefined;
-  if (!isV2Rules(rules)) {
-    const id = capability === 'armored' ? 'armored' : 'bonded';
-    return hasCompanionTraining(c, id) ? (capability === 'armored' ? 'Armored' : 'Bonded') : undefined;
-  }
-  return rules.options.find(option => optionCapabilities(rules, option)[capability]
+  return rules.options.find(option => optionCapabilities(option)[capability]
     && c.companion!.training.some(t => t.id === option.id))?.name;
 }
 
-/** The trained option that lets an owner Armor Slot replace companion Stress (v1 Armored), by name. */
+/** The trained option that lets an owner Armor Slot replace companion Stress (Armored), by name. */
 export const armoredTraining = (c: CharacterSheet): string | undefined => trainedCapability(c, 'armored');
-/** The trained last-HP rescue option (v1 Bonded), by name. */
+/** The trained last-HP rescue option (Bonded), by name. */
 export const rescueTraining = (c: CharacterSheet): string | undefined => trainedCapability(c, 'rescue');
 
-/**
- * The trained options that give the owner extra Hope slots, each with its name and slot count (v1: Light in the Dark, one
- * slot). An option counts once however often it was picked.
- */
+/** The trained options that give the owner extra Hope slots, each with its name and slot count, once however often picked. */
 export function companionHopeTraining(c: CharacterSheet): { name: string; slots: number }[] {
   const rules = companionRules(c);
   if (!rules || !c.companion) return [];
-  if (!isV2Rules(rules)) return hasCompanionTraining(c, 'light-in-the-dark') ? [{ name: 'Light in the Dark', slots: 1 }] : [];
   return rules.options.filter(option => c.companion!.training.some(t => t.id === option.id))
-    .map(option => ({ name: option.name, slots: optionCapabilities(rules, option).hope })).filter(item => item.slots > 0);
+    .map(option => ({ name: option.name, slots: optionCapabilities(option).hope })).filter(item => item.slots > 0);
 }
 
 export function companionRules(c: CharacterSheet): CompanionRules | undefined {
