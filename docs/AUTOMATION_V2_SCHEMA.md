@@ -4931,7 +4931,7 @@ are rewritten in the maintained catalogs (`SPLENDOR_BLOCKERS` is empty).
   presentation only): the number the sheet shows for the resource instead of its stored value, in a read-only field (a displayed value
   cannot be set by hand). `ResourceView.shown` carries it and `ResourceView.value` stays the raw value that costs, rules and
   availability read. A `bindPool` with a `display` is listed too, under its `label` (else the pool ID): it is the holder's field for a
-  pool the holder does not declare; a binding without `display` shows no field, as before.
+  pool the holder does not declare; a binding without `display` shows no field, as before. A binding of the applying character's pool (`actor: "source"`) is not listed on that character's own sheet (`RuntimeContext.ownActor`, from the sheet's `actorId`), where the character's own resource already shows the pool, so a caster who joins their own zone sees one field.
 
 **v1 conversion.**
 - `splendorAction: "invigoration"` (a roll trigger, beside `containsDie` and `usesSource`): the trigger's steps are one `restoreUse`

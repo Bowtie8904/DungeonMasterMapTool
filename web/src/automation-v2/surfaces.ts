@@ -264,6 +264,9 @@ export async function resourceViews(ctx: RuntimeContext, source: RuntimeSource):
     if (rule.trigger.type !== 'passive' || rule.condition !== undefined) continue;
     for (const step of rule.steps) {
       if (step.type === 'bindPool' && step.display !== undefined) {
+        // A binding of the pool of the character that applied the effect is that character's own pool when it is this sheet's: the
+        // sheet's own resource field already shows it, so the binding adds no second field.
+        if (step.actor === 'source' && source.applier !== undefined && source.applier === ctx.ownActor) continue;
         // A bound pool with a display is shown read-only under its binding's label (the applying character's pool, for a held effect).
         const value = await resourceRead(ctx, source, step.id);
         const shown = value === undefined ? undefined : number(await probe(ctx, source, step.display));

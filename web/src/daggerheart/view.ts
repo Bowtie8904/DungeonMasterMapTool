@@ -1792,7 +1792,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
           const sources = sheetSources(c).sources;
           const featureAutomations = new Set<unknown>([...activeFeatures(c), ...c.heritage].map(f => f.automation));
           void Promise.all(sources.map(async source => {
-            const ctx = sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 } });
+            const ctx = { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 } }), ...opts.actorId && { ownActor: opts.actorId } };
             return { source, resources: await resourceViews(ctx, source),
               counters: featureAutomations.has(source.automation) ? await effectCounterViews(ctx, source) : [] };
           })).then(rows => {
