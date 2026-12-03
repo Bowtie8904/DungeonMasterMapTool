@@ -2835,8 +2835,9 @@ reusable primitives only; nothing names a feature.
   (`dice-pool-v2.ts`, view.ts) shows, in the header vital box and on the feature's quick-access card, the held effects of key
   `effect` in effect order with their saved binding `face` and, as each die's controls, the die effect's own sheet action rules
   (`texts.button` text, the description as title, the label as accessible name, disabled with the rule's blocker), run and
-  committed through `v2RunAction`; "No dice rolled" without dice. Effects of such a key are left out of the effects list and its tab count
-  (as v1's `dicePool` effects). This replaces L3's proposed `Effect.presentation.pool`: the source names the pool, the dice need no new
+  committed through `v2RunAction`; "No dice rolled" without dice. The dice are drawn at once from the sheet (controls disabled until their
+blockers are read), so a re-render never shows an empty box; the blockers fill only a box that is still current. Effects of such a key are left out of the effects list, its tab count
+  and the effects panel, and so is every v1 `dicePool` die, as v1 hid them (one rule, `isPoolDie`, for all three). This replaces L3's proposed `Effect.presentation.pool`: the source names the pool, the dice need no new
   effect field and the host's effect validation is unchanged.
 
 **v1 conversion.** `Automation.dicePool {id, label, count, sides, extraByFeature}` becomes `presentation.dicePools` (effect = the
@@ -2862,7 +2863,10 @@ v1's own code labels every pool's dice "Prayer die"; the converter keeps that te
 **Saved dice.** A held v1 die (`dicePool`, `counter`, named "<pool> <n> (<face>)" by v1's roll, until session) converts in the
 one-time data migration (`convertV1EffectInstance`, `convertV1PoolDie`) to the die effect the v2 roll applies, keeping its ID, with
 `params {n, value}`; a renamed die stays v1 (`v1-shape`). There is no `pool-<id>` state for a v2 source: the dice are the effects
-(v1's mirror is read only for a v1 owner, so a hydrated v2 Seraph drops it on the next save).
+(v1's mirror is read only for a v1 owner, so a hydrated v2 Seraph drops it on the next save). The migration's verification
+(`observe`) compares a pool die by its face (v1 `counter.value`, the converted die's saved binding, `poolDieFace`) and leaves v1's
+`pool-<id>` mirror out of the comparison; `data-migration.test.ts` migrates a Seraph with held dice end to end (verified, then a die is
+spent for Hope) and `Q3DataMigrationTest` checks the host keeps the migrated dice as valid v2 sources.
 
 **Host.** Nothing new: the batch applies the dice (`applyEffect` with the filled definition and `params`), the after-roll rule's
 `rollModifier` is authorized by the die's own stored rule (G2b), `removeEffect` by ID, the Hope gain as any `change`, the session
@@ -2882,8 +2886,8 @@ v1's `/api/feature` die test `prayerDiceSpendOnPlainAndAllyRollsOnceAndExpireWit
 
 **Differences from v1.** A die's removal line in a chat report names the pool's key ("ended Prayer Dice"), not the die's name (the
 batch's `removeEffect` carries the key). The pool rolls at most 100 dice (the `forEach` bound). Held v1 dice convert only with the
-one-time data migration; until it runs, a hydrated v2 Seraph lists its held v1 dice in the effects list (with their v1 roll
-trigger and option, which the host no longer serves for a v2 feature) rather than in its pool box.
+one-time data migration; until it runs, a hydrated v2 Seraph's held v1 dice stay hidden (as v1 hides every `dicePool` die) and its
+pool box does not show them (the host no longer serves their v1 roll trigger for a v2 feature).
 
 ### Hope reward alternatives (I8)
 

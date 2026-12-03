@@ -122,4 +122,25 @@ class Q3DataMigrationTest {
         assertFalse(manual.has("modifiers"), "a converted Manual override has no v1 modifiers");
         assertEquals(1, manual.path("manualChanges").path("evasion").intValue());
     }
+    /**
+     * Task Z3: a Seraph with held v1 Prayer Dice: the host keeps the migrated v2 die effects as migrated, each a valid v2 source with its
+     * saved bindings, and the migration leaves the host totals unchanged.
+     */
+    @Test
+    void theHostKeepsMigratedPrayerDiceAsValidV2Dice(@TempDir Path folder) throws Exception {
+        JsonNode fixture = fixture();
+        HostCatalog.Snapshot snapshot = catalogs(folder, fixture.get("weaponCopy"));
+        JsonNode seraph = fixture.get("seraph");
+        ObjectNode sheet = hydrate(seraph.get("migrated"), snapshot);
+        assertEquals(seraph.get("migrated").get("effects"), sheet.get("effects"));
+        assertEquals(hostOutcome(hydrate(seraph.get("stored"), snapshot)), hostOutcome(sheet));
+        int dice = 0;
+        for (JsonNode effect : sheet.get("effects")) {
+            assertEquals("Prayer Dice", effect.path("key").asText(), effect.toString());
+            assertTrue(SourceAutomation.of(effect.get("automation")).validate("classes", effect.path("name").asText(),
+                    SourceAutomation.paramTypes(effect)).valid(), effect.toString());
+            dice++;
+        }
+        assertEquals(2, dice);
+    }
 }

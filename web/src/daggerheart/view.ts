@@ -73,7 +73,7 @@ import type { RollGate } from '../automation-v2/interactions';
 import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
   requestedRollTrait, requestedRollTags, v2DamageRule, v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2SetState, v2WatchRules, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 import { generatedWeaponTraitChoice } from './generated-weapon';
-import { dicePoolEffectKeys, dicePoolViews, hasDicePools, isPoolDie, type PoolView } from './dice-pool-v2';
+import { dicePoolEffectKeys, dicePoolLayout, dicePoolViews, hasDicePools, isPoolDie, type PoolView } from './dice-pool-v2';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
 export interface RollRequest {
@@ -1869,10 +1869,15 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   function v2DicePoolBoxes(automation: unknown): { label: string; box: HTMLElement }[] {
     if (!hasDicePools(automation)) return [];
     const pools = (automation as Automation & { presentation: { dicePools: { label: string }[] } }).presentation.dicePools;
-    const boxes = pools.map(pool => el('div', { class: 'dh-dice-pool', ariaLabel: pool.label }));
+    // The dice are drawn at once from the sheet (their controls disabled until their blockers are read), so a re-render never shows
+    // an empty box; the blockers then fill only a box that is still the current one (a later render replaced any other).
+    const layout = dicePoolLayout(c, automation);
+    const boxes = pools.map((pool, i) => el('div', { class: 'dh-dice-pool', ariaLabel: pool.label }, ...v2PoolDice(layout[i])));
+    const effects = c.effects;
+    const current = (box: HTMLElement) => box.isConnected && c.effects === effects;
     void dicePoolViews(c, automation, opts.gmFear?.() ?? 0)
-      .then(views => views.forEach((view, i) => boxes[i]?.replaceChildren(...v2PoolDice(view))))
-      .catch((error: Error) => boxes.forEach(box => box.replaceChildren(inlineMessage(`Automation v2 dice are unavailable: ${error.message}`))));
+      .then(views => views.forEach((view, i) => { if (boxes[i] && current(boxes[i])) boxes[i].replaceChildren(...v2PoolDice(view)); }))
+      .catch((error: Error) => boxes.forEach(box => { if (current(box)) box.replaceChildren(inlineMessage(`Automation v2 dice are unavailable: ${error.message}`)); }));
     return boxes.map((box, i) => ({ label: pools[i].label, box }));
   }
 
@@ -1880,7 +1885,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (!view.dice.length) return [el('span', { class: 'muted' }, 'No dice rolled')];
     return view.dice.map(die => el('span', { class: 'dh-pool-die' }, el('strong', {}, String(die.face)), ...die.actions.map(action => {
       const button = el('button', { type: 'button', class: `dh-die-action dh-die-${action.rule.id}`, title: action.title, ariaLabel: action.label }, action.text);
-      button.disabled = !!action.blocker || v2Options.readOnly?.() === true;
+      button.disabled = !!action.pending || !!action.blocker || v2Options.readOnly?.() === true;
       button.addEventListener('click', async () => {
         if (button.disabled) return;
         button.disabled = true;

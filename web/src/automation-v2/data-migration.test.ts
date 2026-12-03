@@ -5,6 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
+import type { CompendiumFile } from '../daggerheart/compendium';
+import { updateCharacterAutomation } from '../daggerheart/persist';
+import { v2RunAction } from '../daggerheart/v2-sheet';
+import { sheetSources } from './dispatch';
+import type { V2CommitRequest } from './surfaces';
 import { armorFrom, cardFrom, weaponFrom, type CompendiumEntry } from '../daggerheart/compendium';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard } from '../daggerheart/data';
 import { derivedStats, isManualOverride, removeManualOverride, setManualStat, setTrackSlots, type ActiveEffect, type Automation } from '../daggerheart/engine';
@@ -531,6 +536,82 @@ describe('convertV1EffectInstance (task Q3 rows)', () => {
 // Shared with the host: Q3DataMigrationTest hydrates each character's stored and migrated sheets against the converted fixture
 // catalogs and checks that the host's totals are equal and match the browser's. Regenerate with
 // Q3_FIXTURE_OUT=1 npx vitest run src/automation-v2/data-migration.test.ts after a converter change.
+// Task Z3: a Seraph saved with the v1 class entry and held v1 Prayer Dice (as v1's rollDicePool left them on the sheet).
+function seraSheet(): Record<string, any> {
+  const entry = v1('classes', 'seraph');
+  const c = played('Sera', 'Seraph');
+  c.hope.slots = 6; c.hope.on = 2;
+  c.traits = c.traits.map(trait => trait.name === 'Strength' ? { ...trait, mod: 2, spellcast: true } : trait);
+  c.features = entry.features!.map((feature, i) => ({ source: 'Class feature - Seraph', name: feature.name, text: '',
+    automation: structuredClone(feature.automation), catalog: { category: 'classes', id: entry.id,
+      featureId: featureId(entry, feature, 'features', i), values: {} } })) as never;
+  c.effects = [
+    { id: 'e1', name: 'Prayer Dice 1 (4)', dicePool: 'prayer', kind: 'buff', until: 'session', counter: { value: 4, max: 4 } },
+    { id: 'e2', name: 'Prayer Dice 2 (2)', dicePool: 'prayer', kind: 'buff', until: 'session', counter: { value: 2, max: 4 } },
+  ] as never;
+  c.usage[`feat:Prayer Dice`] = { used: 1, per: 'session' };
+  return saved(c);
+}
+
+function withSera(): { f: Fixture; path: string } {
+  const f = fixture();
+  const path = join(f.options.campaigns, 'westmarch', 'sheets', 'sera.json');
+  writeFileSync(path, `${JSON.stringify(seraSheet(), null, 2)}\n`);
+  const campaign = join(f.options.campaigns, 'westmarch', 'campaign.json');
+  const json = JSON.parse(readFileSync(campaign, 'utf8')) as { actors: Array<{ id: string; name: string }> };
+  json.actors.push({ id: 'sera', name: 'Sera' });
+  writeFileSync(campaign, JSON.stringify(json, null, 2));
+  return { f, path };
+}
+
+describe('held Prayer Dice of a v1 Seraph (task Z3)', () => {
+  it('migrate to usable v2 dice: verified, same faces and lifetime, and a die can still be spent for Hope', async () => {
+    const { f, path } = withSera();
+    const plan = planMigration(f.options);
+    expect(plan.blockers).toEqual([]);
+    const sera = plan.characters.find(item => item.name === 'Sera')!;
+    expect(sera.differences).toEqual([]);
+    expect(sera.verified).toBe(true);
+    expect(sera.findings.filter(item => item.where.startsWith('effects ')).map(item => item.status)).toEqual(['converted', 'converted']);
+    const result = migrate(f.options);
+    expect(result.blockers).toEqual([]);
+    const stored = JSON.parse(readFileSync(path, 'utf8')) as Record<string, any>;
+    expect((stored.effects as Array<Record<string, any>>).map(effect => [effect.id, effect.key, effect.name, effect.until, effect.params]))
+      .toEqual([['e1', 'Prayer Dice', 'Prayer Dice 1 (4)', 'session', { n: 1, value: 4 }], ['e2', 'Prayer Dice', 'Prayer Dice 2 (2)', 'session', { n: 2, value: 2 }]]);
+    // Loaded as the browser loads it, the dice are v2 sources of the v2 pool: spending one for Hope commits like a freshly rolled die.
+    const c = normalizeSheet(structuredClone(stored) as never, 'Sera');
+    updateCharacterAutomation(c, [JSON.parse(liveCatalogText('classes')) as CompendiumFile]);
+    expect(syncAutomationState(c)).toBeUndefined();
+    expect(sheetSources(c).problems).toEqual([]);
+    const commit = vi.fn(async (request: V2CommitRequest) => {
+      for (const op of request.runs.flatMap(run => run.result.operations)) {
+        if (op.type === 'removeEffect') c.effects = c.effects.filter(effect => effect.id !== op.id);
+        if (op.type === 'change') c.hope.on = op.after as number;
+      }
+      return true;
+    });
+    expect(await v2RunAction(c, { commit }, { sourceKey: 'effect:e1', ruleId: 'action-hope', changed: 'Spend', rowLabel: 'Prayer Dice' })).toBe('');
+    expect(commit.mock.calls[0][0].runs[0].result.operations.map(op => op.type)).toEqual(['removeEffect', 'change', 'report']);
+    expect(c.hope.on).toBe(6);
+    expect(c.effects.map(effect => effect.id)).toEqual(['e2']);
+  });
+
+  it('verification still catches a die whose face changed', () => {
+    const { f } = withSera();
+    const plan = planMigration(f.options);
+    const files = Object.entries(snapshot(f.options.catalogs)).map(([name, text]) => {
+      const json = JSON.parse(text);
+      return { name, path: name, text, json, category: json.category as string };
+    });
+    const migrated = JSON.parse(plan.characters.find(item => item.name === 'Sera')!.after!);
+    const base = observe(migrated, files, 'Sera');
+    expect(base.state['effect Prayer Dice 1 (4) (e1)']).toBe('until session; die 4');
+    const changed = structuredClone(migrated);
+    changed.effects[0].params.value = 3;
+    expect(differences(base, observe(changed, files, 'Sera'))).toEqual(['effect Prayer Dice 1 (4) (e1): until session; die 4 before, until session; die 3 after']);
+  });
+});
+
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/q3-data-migration.json', import.meta.url));
 function fixtureContent() {
   const f = fixture();
@@ -540,11 +621,17 @@ function fixtureContent() {
   return {
     description: 'Task Q3, written by web/src/automation-v2/data-migration.test.ts: each fixture character as stored (stored), as the one-time '
       + 'migration wrote it (migrated), and the browser\'s derived values of the migrated sheet. The Customize copy the migration converted is '
-      + '"weaponCopy" (append it to weapons.json). Asserted by data-migration.test.ts and Q3DataMigrationTest.',
+      + '"weaponCopy" (append it to weapons.json); "seraph" is a Seraph with held Prayer Dice migrated on its own. Asserted by data-migration.test.ts and Q3DataMigrationTest.',
     weaponCopy: (JSON.parse(catalogs['weapons.json']) as { entries: Entry[] }).entries.find(entry => entry.id === 'dm-copy-blade'),
     characters: result.characters.filter(character => character.after).map(character => ({ name: character.name,
       stored: JSON.parse(character.before), migrated: JSON.parse(character.after!),
       browser: observe(JSON.parse(character.after!), files, character.name).stats })),
+    // Task Z3: a v1 Seraph with held Prayer Dice, migrated in its own data folder (the dice become v2 die effects).
+    seraph: (() => {
+      const { f: folder } = withSera();
+      const sera = migrate(folder.options).characters.find(character => character.name === 'Sera')!;
+      return { name: sera.name, stored: JSON.parse(sera.before), migrated: JSON.parse(sera.after!) };
+    })(),
   };
 }
 if (process.env.Q3_FIXTURE_OUT) writeFileSync(FIXTURE, `${JSON.stringify(fixtureContent(), null, 1)}\n`);

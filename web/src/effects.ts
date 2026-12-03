@@ -74,9 +74,9 @@ export function renderEffects(
 ): void {
   const blocks: HTMLElement[] = [];
   for (const g of groups) {
-    // Task Z3: a v2 dice pool's dice are hidden as v1's are.
+    // Task Z3: the dice of a pool the sheet shows are hidden, as on the sheet's effects page (isPoolDie, v1 and v2 dice alike).
     const pools = dicePoolEffectKeys(g.character);
-    const effects = (g.character.effects ?? []).filter(e => !e.dicePool && !isPoolDie(e, pools) && !isManualOverride(e) && !isVitalityEffect(e));
+    const effects = (g.character.effects ?? []).filter(e => !isPoolDie(e, pools) && !isManualOverride(e) && !isVitalityEffect(e));
     if (!effects.length) continue;
     const rows = effects.map((e) => {
       const key = `${g.actorId}:${e.id}`;

@@ -276,8 +276,8 @@ describe('Z3 Prayer Dice: saved sheets', () => {
     expect(feature.automation).toEqual(LIVE.features.find(item => item.name === PRAYER)!.automation);
     // A v2 source declares no pool state: the legacy mirror record of the feature is gone.
     expect(readAutomationState(saved)?.sources[feature.instanceId!]?.state).toBeUndefined();
-    // Until the migration runs, the held v1 dice stay in the effects list (no v1 pool shows them any more).
-    expect(saved.effects.map(effect => isPoolDie(effect, dicePoolEffectKeys(saved)))).toEqual([false, false]);
+    // Until the migration runs, the held v1 dice stay hidden from the effects lists, as v1 hid them.
+    expect(saved.effects.map(effect => isPoolDie(effect, dicePoolEffectKeys(saved)))).toEqual([true, true]);
     // The one-time data migration converts each held v1 die to the die effect the v2 roll applies.
     const migrated = saved.effects.map(effect => convertV1EffectInstance(effect));
     const fresh = seraph(LIVE, 2, false);

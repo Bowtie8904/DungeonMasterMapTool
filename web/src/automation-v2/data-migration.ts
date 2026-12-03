@@ -50,6 +50,7 @@ import { derivedStats, syncDerived, traitTotal } from '../daggerheart/engine';
 import { updateCharacterAutomation } from '../daggerheart/persist';
 import { convertStoredCopies } from '../daggerheart/stored-copies';
 import { sourceInstances, syncAutomationState } from '../daggerheart/automation-state';
+import { poolDieFace } from '../daggerheart/dice-pool-v2';
 
 type Json = any;
 type Row = Record<string, Json>;
@@ -576,7 +577,9 @@ export function observe(raw: Row, catalogs: readonly CatalogFile[], name: string
     const resources = Object.values(record.resources ?? {}).map(String).sort();
     // An effect's state is its counter (v1 mirrors `counter.value`; a v2 effect reads its declared initial value until it first
     // changes): compared with the effects below, by value.
-    const values = key.startsWith('effect:') ? [] : Object.values(record.state ?? {}).map(value => JSON.stringify(value)).sort();
+    // Task Z3: v1's `pool-<id>` state only mirrors the pool's dice, which are compared as effects (a v2 pool has no such state).
+    const values = key.startsWith('effect:') ? [] : Object.entries(record.state ?? {}).filter(([id]) => !id.startsWith('pool-'))
+      .map(([, value]) => JSON.stringify(value)).sort();
     if (counters.length || resources.length || values.length)
       state[`source ${record.source.name} (${key})`] = `uses ${counters.join(', ') || '-'}; resources ${resources.join(', ') || '-'}; state ${values.join(', ') || '-'}`;
   }
@@ -585,9 +588,11 @@ export function observe(raw: Row, catalogs: readonly CatalogFile[], name: string
   for (const effect of c.effects) {
     const until = effect.vitality && (effect.until as string) === 'permanent' ? 'manual' : effect.until ?? 'manual';
     const dm = dmEffectUses(c, effect);
-    const counter = effectCounter(c, effect);
+    // Task Z3: a pool die's face (v1 `counter.value`, a converted die's saved binding) instead of an effect counter.
+    const face = poolDieFace(c, effect);
+    const counter = face === undefined ? effectCounter(c, effect) : undefined;
     state[`effect ${effect.name} (${effect.id})`] = [`until ${until}`, ...dm ? [`DM uses ${dm.remaining}/${dm.max}`] : [],
-      ...counter !== undefined ? [`counter ${counter}`] : []].join('; ');
+      ...face !== undefined ? [`die ${face}`] : [], ...counter !== undefined ? [`counter ${counter}`] : []].join('; ');
   }
   const problems = [...problem ? [problem] : [], ...sheetSources(c).problems.map(item => `${item.source}: ${item.message}`)];
   return { stats, state, problems };
